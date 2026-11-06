@@ -1,7 +1,8 @@
 //! filemar – a fast file manager for Windows and Linux.
 //!
 //! Environment:
-//!   FILEMAR_RENDERER=cpu|gpu   renderer (default: cpu; automatic selection follows in phase 4)
+//!   FILEMAR_RENDERER=auto|cpu|gpu   overrides the renderer setting (default: automatic)
+//!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
 
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -10,19 +11,30 @@ mod app;
 mod render;
 mod runner;
 
+use filemar_core::machine::MachineCache;
+use filemar_core::settings::Settings;
+
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
-    let requested = match std::env::var("FILEMAR_RENDERER") {
-        Ok(value) => render::RendererKind::parse(&value).unwrap_or_else(|| {
-            eprintln!("FILEMAR_RENDERER={value:?} is unknown (expected cpu or gpu), using cpu");
-            render::RendererKind::Cpu
+    let platform = filemar_platform::current();
+    let config_dir = filemar_core::store::config_dir();
+    // Small files read once before the window exists; everything later stays off the UI thread.
+    let settings = Settings::load(&config_dir, platform.path_case());
+    let machine = MachineCache::load(&config_dir);
+
+    let renderer = match std::env::var("FILEMAR_RENDERER") {
+        Ok(value) => render::parse_choice(&value).unwrap_or_else(|| {
+            eprintln!("FILEMAR_RENDERER={value:?} is unknown (expected auto, cpu or gpu), using the setting");
+            settings.renderer
         }),
-        Err(_) => render::RendererKind::Cpu,
+        Err(_) => settings.renderer,
     };
-    if let Err(e) = runner::run(requested) {
+    let app = app::App::new(settings);
+    let startup = runner::Startup { renderer, machine, config_dir };
+    if let Err(e) = runner::run(app, startup) {
         eprintln!("filemar: {e}");
         std::process::exit(1);
     }

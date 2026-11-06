@@ -48,6 +48,10 @@ impl Renderer for CpuRenderer {
         "CPU"
     }
 
+    fn is_cpu(&self) -> bool {
+        true
+    }
+
     fn resize(&mut self, width: u32, height: u32) {
         if (width, height) == (self.width, self.height) {
             return;

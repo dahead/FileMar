@@ -43,6 +43,16 @@ pub enum RendererChoice {
     Gpu,
 }
 
+/// Reduced motion: skip functional animations (tab sliding, collapsing groups) and jump to the end state.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReduceMotion {
+    /// On when the CPU renderer runs on a machine without a real GPU (VM, remote desktop).
+    #[default]
+    Automatic,
+    On,
+    Off,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -51,6 +61,7 @@ pub struct Settings {
     /// "" = follow the operating system.
     pub language: String,
     pub renderer: RendererChoice,
+    pub reduce_motion: ReduceMotion,
     pub show_hidden: bool,
     pub show_thumbnails: bool,
     pub large_icon_size: u32,
@@ -96,6 +107,7 @@ impl Default for Settings {
             theme: Theme::System,
             language: String::new(),
             renderer: RendererChoice::Automatic,
+            reduce_motion: ReduceMotion::Automatic,
             show_hidden: false,
             show_thumbnails: false,
             large_icon_size: 96,
