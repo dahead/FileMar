@@ -75,6 +75,7 @@ impl FileList {
                 clip.min.y += m::LIST_HEADER_HEIGHT;
             }
             let frame = Frame { layout, origin: rect.min, viewport, clip };
+            self.origin = rect.min;
             pointer::handle(self, ui, &response, &frame, env);
             drag::drop_target(self, ui, &frame);
             if let Some(item) = self.scroll_to.take()

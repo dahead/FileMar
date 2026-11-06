@@ -18,16 +18,40 @@ impl App {
             self.native_menu(ctx, shared);
             return;
         }
+        // Menu key or Shift+F10: the menu opens at the cursor item (Explorer).
+        let by_key = !self.modal_open()
+            && !ctx.egui_wants_keyboard_input()
+            && ctx.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Menu)
+                    || i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10)
+            });
+        let mut open_by_key = None;
+        if by_key {
+            let anchor = self.list().and_then(|l| l.context_anchor()).filter(|p| response.rect.contains(*p));
+            self.key_menu_at = Some(anchor.unwrap_or(response.rect.left_top() + egui::vec2(32.0, 32.0)));
+            open_by_key = Some(egui::SetOpenCommand::Bool(true));
+        }
         let mut clicked = None;
-        response.context_menu(|ui| {
+        let contents = |ui: &mut Ui, app: &App, clicked: &mut Option<Cmd>| {
             ui.set_min_width(m::MENU_MIN_WIDTH);
-            let mut menu = MenuBuilder { app: self, ctx, shared, clicked: &mut clicked, last_group: None };
+            let mut menu = MenuBuilder { app, ctx, shared, clicked, last_group: None };
             if has_selection {
                 menu.item_menu(ui);
             } else {
                 menu.background_menu(ui);
             }
-        });
+        };
+        response.context_menu(|ui| contents(ui, self, &mut clicked));
+        if let Some(at) = self.key_menu_at {
+            let shown = egui::Popup::menu(response)
+                .id(egui::Id::unique("list_key_menu"))
+                .at_position(at)
+                .open_memory(open_by_key)
+                .show(|ui| contents(ui, self, &mut clicked));
+            if shown.is_none() {
+                self.key_menu_at = None;
+            }
+        }
         if let Some(cmd) = clicked {
             self.run_command(ctx, cmd, shared);
         }

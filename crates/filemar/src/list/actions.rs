@@ -101,6 +101,15 @@ impl FileList {
         });
     }
 
+    /// Where a context menu opened with the keyboard appears: below the start of the cursor item, if it is in
+    /// view.
+    pub fn context_anchor(&self) -> Option<egui::Pos2> {
+        let cursor = self.sel.cursor?;
+        let row = super::selection::row_of(&self.view, cursor)?;
+        let rect = self.layout.item_rect(row).translate(self.origin.to_vec2());
+        Some(rect.left_bottom() + egui::vec2(24.0, 0.0))
+    }
+
     /// The focused item for previews: the cursor if it is selected, else the first selected item.
     pub fn current_item(&self) -> Option<(PathBuf, bool)> {
         let item =

@@ -45,6 +45,29 @@ impl Default for FileOpsState {
 
 impl App {
     /// A modal dialog is open: commands and the file list get no keys.
+    /// Selects what a finished copy or move (paste, drop) created, in the lists showing the target folder.
+    fn select_results(&mut self, entry: &filemar_core::undo::UndoEntry) {
+        use filemar_core::undo::UndoEntry;
+        let targets: Vec<&std::path::Path> = match entry {
+            UndoEntry::Created { paths } => paths.iter().map(|p| p.as_path()).collect(),
+            UndoEntry::Move { pairs } => pairs.iter().map(|(_, to)| to.as_path()).collect(),
+            UndoEntry::Rename { .. } | UndoEntry::Trashed { .. } => return,
+        };
+        let Some(folder) = targets.first().and_then(|p| p.parent()) else { return };
+        let names: Vec<String> = targets
+            .iter()
+            .filter(|p| p.parent() == Some(folder))
+            .filter_map(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .collect();
+        let lists = [self.tabs.active_list_mut(), self.second.as_mut().map(|s| &mut s.list)];
+        for list in lists.into_iter().flatten().filter(|l| l.folder() == folder) {
+            // Reload now: the new items may not be listed yet; the selection applies when the reload is done.
+            list.refresh();
+            list.reselect_names(names.clone());
+        }
+    }
+
     pub(super) fn modal_open(&self) -> bool {
         self.ops.confirm_delete.is_some() || self.dialog.is_some()
     }
@@ -61,6 +84,7 @@ impl App {
         }
         shared.ops.poll();
         for entry in shared.ops.take_undo(&self.id) {
+            self.select_results(&entry);
             self.ops.undo.push(entry);
         }
         if !shared.ops.moved.is_empty() {
