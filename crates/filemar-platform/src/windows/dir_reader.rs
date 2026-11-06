@@ -123,6 +123,23 @@ impl DirReader for WindowsDirReader {
         }
     }
 
+    fn stat_names(&self, dir: &Path, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
+        use std::os::windows::fs::MetadataExt;
+        for name in names {
+            let meta = dir.join(name).symlink_metadata().ok().map(|m| {
+                let attrs = m.file_attributes();
+                let is_dir = attrs & filemar_core::listing::ATTR_DIRECTORY != 0;
+                ItemMeta {
+                    attrs,
+                    size: if is_dir { 0 } else { m.file_size() },
+                    modified: filetime_to_unix(m.last_write_time() as i64),
+                    created: filetime_to_unix(m.creation_time() as i64),
+                }
+            });
+            out(name, meta);
+        }
+    }
+
     /// Enters cloud folders (OneDrive / cloud-files placeholders are reparse points), but not symbolic links or
     /// junctions.
     fn enter_link(&self, path: &Path) -> bool {

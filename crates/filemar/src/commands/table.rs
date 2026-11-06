@@ -123,6 +123,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::CloseTabsToRight, Tabs, 1, "Close tabs to the right", None, true),
     c(Cmd::AddTabToNewGroup, Tabs, 2, "Add tab to new group", None, true),
     c(Cmd::RemoveTabFromGroup, Tabs, 2, "Remove tab from group", None, true),
+    c(Cmd::ListAllTabs, Tabs, 3, "List all tabs", ctrl_shift(Key::A), true),
     c(Cmd::NextTab, Tabs, 3, "Next tab", ctrl(Key::Tab), true),
     c(Cmd::PreviousTab, Tabs, 3, "Previous tab", ctrl_shift(Key::Tab), true),
     sub_key(Cmd::SwitchTab(1), Tabs, 3, "Go to tab", "Tab 1", ctrl(Key::Num1)),

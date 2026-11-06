@@ -77,6 +77,7 @@ pub enum Cmd {
     PreviousTab,
     /// Ctrl+1 … Ctrl+8 show that tab, Ctrl+9 the last one.
     SwitchTab(u8),
+    ListAllTabs,
     MoveTabToNewWindow,
     CloseOtherTabs,
     CloseTabsToRight,

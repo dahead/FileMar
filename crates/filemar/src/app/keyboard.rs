@@ -17,7 +17,7 @@ impl App {
             self.menu_bar_open = !self.menu_bar_open;
         }
         let typing = ctx.egui_wants_keyboard_input();
-        let mut fired = None;
+        let mut fired = Vec::new();
         ctx.input_mut(|i| {
             if i.events.is_empty() {
                 return;
@@ -26,23 +26,28 @@ impl App {
                 self.menu_bar_open = !self.menu_bar_open;
                 return;
             }
-            if i.consume_key(egui::Modifiers::NONE, Key::Escape) && self.menu_bar_open && !typing {
+            if self.menu_bar_open && !typing && i.consume_key(egui::Modifiers::NONE, Key::Escape) {
                 self.menu_bar_open = false;
                 return;
             }
-            for (shortcut, cmd) in &self.shortcuts {
-                // While a text field has focus, only shortcuts with Ctrl/Alt reach commands (typing stays typing).
-                let plain = !shortcut.modifiers.command && !shortcut.modifiers.ctrl && !shortcut.modifiers.alt;
-                if typing && (plain || is_text_editing(shortcut.logical_key)) {
-                    continue;
+            // Several shortcuts can arrive in one frame (fast typing, slow frames): run them all.
+            'events: loop {
+                for (shortcut, cmd) in &self.shortcuts {
+                    // While a text field has focus, only shortcuts with Ctrl/Alt reach commands (typing stays typing).
+                    let m = shortcut.modifiers;
+                    let plain = !m.command && !m.ctrl && !m.alt;
+                    if typing && (plain || (!m.shift && is_text_editing(shortcut.logical_key))) {
+                        continue;
+                    }
+                    if i.consume_shortcut(shortcut) {
+                        fired.push(*cmd);
+                        continue 'events;
+                    }
                 }
-                if i.consume_shortcut(shortcut) {
-                    fired = Some(*cmd);
-                    break;
-                }
+                break;
             }
         });
-        if let Some(cmd) = fired {
+        for cmd in fired {
             self.run_command(ctx, cmd, shared);
         }
     }

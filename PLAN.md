@@ -399,8 +399,10 @@ Result (2026-11-06):
   unnamed groups, name and count when collapsed), continuous group line, tinted members, click collapses (members
   shrink into the chip), rename, color, new tab in group, ungroup, close, move to new window. Drag & drop: other tabs
   slide aside, the tab joins or leaves groups by where it lands, a group is dragged by its chip; dragged more than
-  40 px above or below the bar it detaches – to the window under the pointer or into a new window. Commands: Ctrl+T,
-  Ctrl+W, Ctrl+Shift+T, Ctrl+Tab, Ctrl+1…9, duplicate, close others / to the right, move to new window.
+  40 px above or below the bar it detaches – to the window under the pointer or into a new window. Tabs that do not
+  fit scroll (wheel, follows the active tab); "List all tabs" (Ctrl+Shift+A) at the right end lists them all.
+  Double click on free title bar space maximizes. Commands: Ctrl+T, Ctrl+W, Ctrl+Shift+T, Ctrl+Tab, Ctrl+1…9,
+  duplicate, close others / to the right, move to new window.
 - Navigation: per-tab history (Alt+Left/Right, Backspace/Alt+Up = parent), navigation bar with breadcrumbs, a
   subfolder picker behind every chevron (read on a worker, virtualized), "…" menu for crumbs that do not fit, edit
   mode (Ctrl+L, click on free space; `~` and relative paths), recent folders (Alt+Down), refresh button.
@@ -408,7 +410,10 @@ Result (2026-11-06):
   forward and up show them at once and re-read in the background. Reloads (refresh, cache, watcher) collect and sort
   on the worker; the UI thread only swaps the result in.
 - Folder watcher (`watch.rs`, `notify`, non-recursive): every folder shown by a tab; changes are debounced (30 ms,
-  at most 500 ms), access events ignored; background tabs reload when shown.
+  at most 500 ms), access events ignored. Only the changed entries are read again (`DirReader::stat_names`, on a
+  worker) and merged in (core `listing::changes`: name index, updates in place, deleted items marked
+  `ATTR_REMOVED`, new ones merged into the sorted order – no re-read, no full sort); a full read only when the folder
+  itself changed, events were lost or > 20,000 entries changed. Background tabs reload when shown.
 - Navigation pane (`sidebar.rs`): pinned folders, favorites (Ctrl+D), locations by group, collapsible sections,
   highlight of the current folder, pin/unpin, open in new tab/window; width saved per window. Status bar: free space.
 - Session: windows with tabs, groups, history, view, geometry and pane width are saved (at most once per second, and
@@ -417,8 +422,7 @@ Result (2026-11-06):
   minimize to tray, keep running in tray, start minimized (`--autostart`).
 - Open: cross-window tab drops need window positions, which Wayland does not provide – there a detached tab always
   opens a new window and dragging every tab out does nothing; no live preview in the target window while dragging;
-  tabs overflowing the bar are clipped (no scrolling); double click on the title bar opens a tab instead of
-  maximizing (`filemar-ui` §3); incremental watcher merge (reload of the whole folder for now).
+  one wgpu device per window (could be shared).
 
 ### Phase 7 – File operations UI
 Background operations with the operations window, per-operation progress, pause/resume, cancel, copyable errors;

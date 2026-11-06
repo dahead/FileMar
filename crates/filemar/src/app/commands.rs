@@ -63,6 +63,7 @@ impl App {
                 self.nav.begin_edit(&path);
             }
             Cmd::RecentFolders => self.nav.open_recent(),
+            Cmd::ListAllTabs => self.tabs.bar.open_list(),
             _ => {
                 if let Some(tab_cmd) = self.tab_command(cmd) {
                     menu::apply(&mut self.tabs, tab_cmd, &mut self.bar_actions);
