@@ -37,7 +37,11 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   ```
   Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline|--add-new]`.
-  Version lives in `[workspace.package]`.
+  Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
+  Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
+- Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs` and
+  `crates/filemar-platform/benches/enumerate.rs`; a single one: `cargo bench -p filemar-core --bench listing`.
+  `scripts/bench_compare.py` compares results against the baseline.
 - **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
   representative. Benchmarks and performance numbers come from the user's real Windows and Linux hardware.
 - Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
@@ -89,3 +93,5 @@ when it is done – the user starts each phase explicitly.
   allocations, read and write files/disk as rarely as possible (batch, cache, avoid repeated stat/open calls). The
   user runs the benchmarks on real hardware; a regression > 10 % there must be fixed.
 - UI functions are registered as commands in the command registry; menus, shortcuts and the command palette use it.
+- UI/UX rules (Explorer-like look, Chrome/Firefox-style tabs, feedback, functional animation, dialogs, UX principles)
+  live in the project skill `.claude/skills/filemar-ui/SKILL.md` – load it before any UI work.
