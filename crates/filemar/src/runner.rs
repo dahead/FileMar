@@ -18,6 +18,8 @@ struct RepaintRequest;
 struct WindowState {
     // Field order matters: the renderer holds a surface of the window and must be dropped first.
     renderer: Box<dyn Renderer>,
+    /// Texture changes the renderer has not applied yet (a skipped frame must not lose e.g. the font texture).
+    pending_textures: egui::TexturesDelta,
     input: egui_winit::State,
     window: Arc<Window>,
 }
@@ -60,7 +62,7 @@ impl Runner {
             None,
         );
         window.request_redraw();
-        self.window = Some(WindowState { renderer, input, window });
+        self.window = Some(WindowState { renderer, pending_textures: Default::default(), input, window });
         Ok(())
     }
 
@@ -68,10 +70,13 @@ impl Runner {
         let Some(state) = &mut self.window else { return };
         let raw_input = state.input.take_egui_input(&state.window);
         let app = &mut self.app;
-        let output = self.ctx.run_ui(raw_input, |ui| app.ui(ui));
+        let mut output = self.ctx.run_ui(raw_input, |ui| app.ui(ui));
         state.input.handle_platform_output(&state.window, output.platform_output);
         let primitives = self.ctx.tessellate(output.shapes, output.pixels_per_point);
-        state.renderer.paint(&primitives, &output.textures_delta, output.pixels_per_point);
+        state.pending_textures.append(std::mem::take(&mut output.textures_delta));
+        if state.renderer.paint(&primitives, &state.pending_textures, output.pixels_per_point) {
+            state.pending_textures.clear();
+        }
 
         let Some(viewport) = output.viewport_output.get(&egui::ViewportId::ROOT) else { return };
         if viewport.commands.iter().any(|c| matches!(c, egui::ViewportCommand::Close)) {
@@ -116,6 +121,9 @@ impl ApplicationHandler<RepaintRequest> for Runner {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(state) = &mut self.window {
+            state.pending_textures.clear(); // dropping unapplied deltas is a debug assertion in epaint
+        }
         self.window = None;
     }
 

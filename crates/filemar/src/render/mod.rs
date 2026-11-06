@@ -17,13 +17,14 @@ pub trait Renderer {
     /// The window's inner size changed (physical pixels).
     fn resize(&mut self, width: u32, height: u32);
 
-    /// Uploads texture changes, draws `primitives` and presents the frame.
+    /// Uploads texture changes, draws `primitives` and presents the frame. Returns false if the texture changes
+    /// were not applied (frame skipped); the caller then passes them again with the next frame.
     fn paint(
         &mut self,
         primitives: &[egui::ClippedPrimitive],
         textures_delta: &egui::TexturesDelta,
         pixels_per_point: f32,
-    );
+    ) -> bool;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
