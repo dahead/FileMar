@@ -4,6 +4,14 @@ filemar is a fast, lightweight file manager written in Rust for **Windows and Li
 FileMan 0.17 (`..\fileman`, C#/WPF, ~17,700 lines), used as a functional reference only: **no compatibility** with
 FileMan (settings, update channel, command line, names) is required or intended.
 
+## Status
+
+| Phase | State |
+|---|---|
+| 0 – Spike | **done** (2026-11-06), results in `docs/spike.md` |
+| 1 – Project setup | **next** – to be started in a fresh session |
+| 2–13 | open |
+
 ## 0. Project rules (apply to the whole project, now and in the future)
 
 1. **600-line limit per code file.** Every source file (`.rs`, `.ps1`, `.sh`, `.py`, build scripts, …) has at most
@@ -43,11 +51,25 @@ the comparison below documents why egui was chosen over the other cross-platform
 Rust (no second language). The immediate-mode model fits a list-heavy app well (only visible rows are built per frame;
 repaint only on input/events).
 
-**Rendering (decided in phase 0, see `docs/spike.md`):** filemar does not use eframe. It has its own small runner:
-`winit` + `egui-winit` + a CPU rasterizer for egui (`egui_software_backend`) + `softbuffer` (GDI on Windows,
-X11/Wayland shared memory on Linux). On the target machine (Windows VM over RDP, no GPU) eframe/wgpu reached
-3.5 frames/s and glow did not start, the CPU path 135 frames/s with the full 100k table. A wgpu renderer may be
-added later as an option for GPU machines.
+**Rendering (decided after phase 0, see `docs/spike.md`):** filemar does not use eframe. It has its own small
+runner (`winit` + `egui-winit`) with **two renderers behind one `Renderer` trait** and automatic selection:
+
+| Renderer | Strength | Measured (100k table, full repaint per frame) |
+|---|---|---|
+| **CPU**: `egui_software_backend` rasterizer + `softbuffer` (GDI / X11 / Wayland) | starts instantly, works everywhere, no GPU/driver needed | Windows VM over RDP: 7.4 ms/frame, 148 ms to first rows; Linux: 18 ms/frame, **4 ms to first frame** |
+| **GPU**: `egui-wgpu` (DX12 / Vulkan / Metal) | far less CPU per frame on a real GPU (high DPI, 4K, laptops on battery) | Linux RTX 4080: 0.9 ms CPU/frame, but **~270 ms to start**; Windows VM (WARP): 282 ms/frame – unusable |
+
+**Automatic mode (default):**
+1. Every window starts with the CPU renderer – first content after a few milliseconds.
+2. In parallel a background thread creates the wgpu instance/adapter/device.
+3. If the adapter is a real GPU (`DiscreteGpu` or `IntegratedGpu`), the window switches to the GPU renderer
+   without a visible flicker (same egui context; textures are re-uploaded; the softbuffer surface is replaced by
+   a wgpu surface on the same window). Software adapters (`Cpu`: WARP, llvmpipe, SwiftShader) are ignored –
+   the window stays on the CPU renderer.
+4. The decision is cached per machine (settings), later starts create the GPU device right away but still show
+   the first frames with the CPU renderer.
+
+Setting "Rendering: Automatic / GPU / CPU" to override. `FILEMAR_RENDERER=cpu|gpu` for tests and benchmarks.
 
 ### 1.2 What changes compared to FileMan because of Linux
 
@@ -69,7 +91,9 @@ added later as an option for GPU machines.
 
 | Crate | Use |
 |---|---|
-| `egui`, `egui_extras`, `egui-winit`, `winit`, `softbuffer`, `egui_software_backend` | UI, own runner, CPU rendering |
+| `egui`, `egui_extras`, `egui-winit`, `winit` | UI and own runner |
+| `softbuffer`, `egui_software_backend` (currently via `hdrshot-egui-backend`, egui 0.37 port) | CPU renderer |
+| `egui-wgpu`, `wgpu` | GPU renderer (used only when a real GPU is found) |
 | `egui_term` | embedded terminals |
 | `serde`, `toml`, `serde_json` | settings (`settings.toml`), session (`session.json`) |
 | `directories` | config/cache paths (`%APPDATA%\filemar`, `~/.config/filemar`) |
@@ -220,6 +244,13 @@ icon/manifest on Windows (PerMonitorV2, long paths), `.desktop` file on Linux, `
 build scripts (version bump), `.gitignore`, README, `git init` with repo-local identity
 (`user.email = dahead@mailbox.org`), remote `origin` → `ssh://git@codeberg.org/dahead/FileMar.git`, `.gitattributes` with LF line
 endings (shell scripts must stay runnable on Linux).
+`git init`, identity, remote and `.gitattributes` are already done (2026-11-06).
+
+Renderer skeleton: `Renderer` trait (`paint(primitives, textures_delta, pixels_per_point)`, `resize`, `name`) with
+`CpuRenderer` (port from `spike/src/bin/list_ui/soft.rs`, incl. the exit fix) and `GpuRenderer` (egui-wgpu);
+`FILEMAR_RENDERER=cpu|gpu` selects one; automatic switching comes in phase 4.
+Exit: `filemar` opens an empty window on Windows and Linux with both renderers, `cargo test` (incl. the line limit)
+passes, the spike benchmarks still run.
 
 ### Phase 2 – Core logic (filemar-core) with tests
 Settings and session model, `FileItem`, natural sort, filter (`*`/`?`), quick filters, folder colors, batch rename engine
@@ -234,7 +265,8 @@ sidebar locations (Windows: known folders, OneDrive, SharePoint, drives, network
 single instance, autostart, tray. Each implementation with its own tests where possible.
 
 ### Phase 4 – UI foundation
-Own runner (winit + egui-winit + CPU rasterizer + softbuffer, from the spike), theme system (System/Light/Dark + Graphite, Midnight, Slate, Cyberpunk, Neon, Miami, Sand, Sage),
+Own runner with **automatic renderer selection** (CPU first, background wgpu probe, switch to GPU only for a real
+GPU, cached decision, setting + env override; verify: no flicker, no lost input, textures re-uploaded), theme system (System/Light/Dark + Graphite, Midnight, Slate, Cyberpunk, Neon, Miami, Sand, Sage),
 own title bar, menu bar with all commands, command registry, keyboard handling, reduced-motion mode for software rendering.
 
 ### Phase 5 – File list
@@ -284,7 +316,9 @@ view, file version/signature (Windows), custom commands, more preview formats, r
 
 | Risk | Countermeasure |
 |---|---|
-| egui rendering without a GPU (RDP/VM) | Solved in phase 0: CPU rasterizer + softbuffer (135 fps vs. 3.5 fps with wgpu/WARP). Risk left: the CPU backend is young (v0.0.3, egui 0.37 port by a third party) – vendor it into the repo if needed. |
+| egui rendering without a GPU (RDP/VM) | Solved in phase 0: CPU renderer (135 fps vs. 3.5 fps with wgpu/WARP). Risk left: the CPU backend is young (v0.0.3, egui 0.37 port by a third party) – vendor it into the repo if needed. |
+| Switching CPU → GPU renderer at runtime is not a standard egui feature | Own runner owns both; prototype it at the start of phase 4; fallback: choose the renderer once at startup from the cached probe result. |
+| CPU renderer slower on high-DPI screens (18 ms/frame on Linux) | GPU renderer takes over where a real GPU exists; later: tile-parallel rasterizing with rayon. |
 | Performance targets missed as features grow | Benchmarks with baseline in every phase (§1.4); > 10 % regression blocks the release. |
 | Linux `statx` for 100k files is slower than Windows' single-call listing | Names first (sort by name needs no stat), `statx` in parallel chunks, columns fill progressively. |
 | egui looks less "native" than WPF Fluent | Own theme tokens and spacing, custom widgets for tabs/menus where needed. |
