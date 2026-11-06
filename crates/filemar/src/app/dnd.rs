@@ -63,7 +63,14 @@ impl App {
                 self.dnd.pending_drop = Some(PendingDrop { pos: to_points(pos), paths, effect });
             }
             DndEvent::DragEnded(_) => self.dnd.dragging_out = false,
+            // Tab drags between windows are the runner's (`runner::tab_drag`).
+            DndEvent::TabsOver { .. } | DndEvent::TabsDrop { .. } => {}
         }
+    }
+
+    /// Hands the current tab drag to the system; false where the app follows it itself.
+    pub(super) fn start_native_tab_drag(&self) -> bool {
+        self.dnd.window.as_ref().is_some_and(|w| w.start_tab_drag().is_ok())
     }
 
     /// Start of the frame: publishes the drag of this frame for the drop targets.

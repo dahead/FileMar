@@ -4,6 +4,7 @@
 
 mod outside;
 mod renderer_switch;
+mod tab_drag;
 mod windows;
 
 pub use renderer_switch::RendererInfo;
@@ -72,6 +73,8 @@ struct Runner {
     last_session_save: Instant,
     error: Option<String>,
     started: Instant,
+    /// The window showing a gap for tabs dragged from another window.
+    tab_hover: Option<WindowId>,
 }
 
 pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
@@ -90,6 +93,7 @@ pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
         last_session_save: Instant::now(),
         error: None,
         started: Instant::now(),
+        tab_hover: None,
     };
     event_loop.run_app(&mut runner).map_err(|e| format!("event loop: {e}"))?;
     runner.error.map_or(Ok(()), Err)
@@ -222,6 +226,7 @@ impl ApplicationHandler<UserEvent> for Runner {
             }
             UserEvent::Accent(None) => {}
             UserEvent::Dnd(id, event) => {
+                let Some(event) = self.tab_dnd(event_loop, id, event) else { return };
                 if let Some(state) = self.windows.get_mut(&id) {
                     let scale = state.window.scale_factor() as f32 * state.ctx.zoom_factor();
                     let zoom = state.ctx.zoom_factor();

@@ -35,8 +35,11 @@ pub struct Offer {
     pub key: u64,
     serial: u32,
     pos: DropPos,
-    /// The file list format we accept; `None` for drags without files (always refused, never reported).
+    /// The file list format we accept (or the tab marker); `None` for drags without files (always refused, never
+    /// reported).
     mime: Option<&'static str>,
+    /// Tabs dragged from a window of this process (`super::tab_mime`), not files.
+    tabs: bool,
     /// The file list; empty until read (`known`).
     paths: Arc<[PathBuf]>,
     known: bool,
@@ -54,10 +57,18 @@ pub fn to_effect(action: WEnum<DndAction>) -> DropEffect {
 }
 
 impl Offer {
-    /// The effect the app chose, unless the drag carries no files.
+    /// The effect the app chose, unless the drag carries no files; tabs always move.
     fn effective(&self, effect: DropEffect) -> DropEffect {
+        if self.tabs {
+            return DropEffect::Move;
+        }
         let refused = self.mime.is_none() || (self.known && self.paths.is_empty());
         if refused { DropEffect::None } else { effect }
+    }
+
+    /// Reported to the app (file drags without a readable list are not).
+    fn reported(&self) -> bool {
+        self.tabs || (self.mime.is_some() && !(self.known && self.paths.is_empty()))
     }
 
     /// Answers the source with `effect` (accepted MIME type and actions) if it changed. The caller flushes.
@@ -81,6 +92,9 @@ impl Offer {
     }
 
     fn over(&self) -> DndEvent {
+        if self.tabs {
+            return DndEvent::TabsOver { pos: self.pos };
+        }
         DndEvent::Over { pos: self.pos, paths: self.paths.clone(), keys: None }
     }
 }
@@ -149,28 +163,34 @@ fn enter(shared: &Arc<Shared>, serial: u32, surface: &WlSurface, x: f64, y: f64,
     };
     let (key, effect) = (win.key, win.effect);
     let mimes = offer.data::<OfferData>().map(|d| lock(&d.0).mimes.clone()).unwrap_or_default();
-    let mime = [URI_LIST, GNOME_FILES].into_iter().find(|m| mimes.iter().any(|o| o == m));
+    let tabs = mimes.iter().any(|m| m == super::tab_mime());
+    let mime = if tabs {
+        Some(super::tab_mime())
+    } else {
+        [URI_LIST, GNOME_FILES].into_iter().find(|m| mimes.iter().any(|o| o == m))
+    };
     let mut current = Offer {
         offer: offer.clone(),
         key,
         serial,
         pos: pos(x, y),
         mime,
+        tabs,
         paths: Arc::from(Vec::new()),
-        known: false,
+        known: tabs,
         applied: None,
     };
-    if mime.is_some() && !spawn_reader(shared.clone(), offer, mimes) {
+    if mime.is_some() && !tabs && !spawn_reader(shared.clone(), offer, mimes) {
         current.known = true; // no thread: an empty, known list refuses the drag
     }
     current.apply(effect, g.version());
-    let e = (mime.is_some() && !current.known).then(|| current.over());
+    let e = (tabs || (mime.is_some() && !current.known)).then(|| current.over());
     g.offer = Some(current);
     e.and_then(|e| g.emit(key, e))
 }
 
 fn motion(g: &mut Inner, x: f64, y: f64) -> Emit {
-    let offer = g.offer.as_mut().filter(|o| o.mime.is_some() && !(o.known && o.paths.is_empty()))?;
+    let offer = g.offer.as_mut().filter(|o| o.reported())?;
     offer.pos = pos(x, y);
     let (key, e) = (offer.key, offer.over());
     g.emit(key, e)
@@ -179,8 +199,7 @@ fn motion(g: &mut Inner, x: f64, y: f64) -> Emit {
 fn leave(g: &mut Inner) -> Emit {
     let offer = g.offer.take()?;
     offer.offer.destroy();
-    let reported = offer.mime.is_some() && !(offer.known && offer.paths.is_empty());
-    reported.then(|| g.emit(offer.key, DndEvent::Leave)).flatten()
+    offer.reported().then(|| g.emit(offer.key, DndEvent::Leave)).flatten()
 }
 
 fn dropped(g: &mut Inner) -> Emit {
@@ -188,6 +207,13 @@ fn dropped(g: &mut Inner) -> Emit {
     if offer.mime.is_none() {
         offer.offer.destroy();
         return None;
+    }
+    if offer.tabs {
+        if g.version() >= 3 {
+            offer.offer.finish();
+        }
+        offer.offer.destroy();
+        return g.emit(offer.key, DndEvent::TabsDrop { pos: offer.pos });
     }
     if offer.known {
         return finish_drop(g, offer);

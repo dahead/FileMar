@@ -65,8 +65,13 @@ pub enum DndEvent {
     /// Files were dropped. `effect` is what source and target agreed on (the app's last answer, possibly changed
     /// by the source or by modifier keys); `None` if unknown, then the app applies its own last answer.
     Drop { pos: DropPos, paths: Arc<[PathBuf]>, effect: Option<DropEffect> },
-    /// A drag started with [`DndWindow::start_drag`] ended: what the target did (`None` = cancelled or refused).
+    /// A drag started with [`DndWindow::start_drag`] or [`DndWindow::start_tab_drag`] ended: what the target did
+    /// (`None` = cancelled or dropped where nobody took it).
     DragEnded(DropEffect),
+    /// Tabs dragged out of a window of this process (with [`DndWindow::start_tab_drag`]) are over this window.
+    TabsOver { pos: DropPos },
+    /// Those tabs were dropped on this window. The drag source then gets `DragEnded(Move)`.
+    TabsDrop { pos: DropPos },
 }
 
 pub type DndCallback = Arc<dyn Fn(DndEvent) + Send + Sync>;
@@ -86,4 +91,11 @@ pub trait DndWindow {
     /// Starts dragging `paths` out of the window while the primary pointer button is down. Returns at once;
     /// [`DndEvent::DragEnded`] follows. `Unsupported` where the platform cannot drag files out.
     fn start_drag(&self, paths: &[PathBuf], allowed: DropEffects) -> io::Result<()>;
+    /// Hands a tab drag that left the window to the system, so windows of this process can be found under the
+    /// pointer where the app cannot tell window positions (Wayland). The windows get [`DndEvent::TabsOver`] /
+    /// [`DndEvent::TabsDrop`], this window [`DndEvent::DragEnded`]. `Unsupported` where the app finds the windows
+    /// itself.
+    fn start_tab_drag(&self) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
 }

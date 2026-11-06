@@ -32,6 +32,10 @@ pub enum Request {
     /// Every tab was dragged out and released at `pointer`: the tabs join the window under the pointer and this
     /// window closes (nothing happens if there is no window there).
     MergeWindow(Pos2),
+    /// Tabs dragged outside the window that the app follows itself (where it knows window positions): pointer
+    /// (window coordinates) and number of tabs, so the window under the pointer can show where they would land.
+    /// `None` when the drag ended.
+    HoverTabs(Option<(Pos2, usize)>),
     /// The system took over a drag (files dragged out of the window): egui must see the pointer button go up.
     ReleasePointer,
     /// Minimize to the tray: hide the window.

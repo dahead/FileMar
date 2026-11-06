@@ -208,7 +208,9 @@ impl Runner {
                         }
                     }
                 }
+                Request::HoverTabs(hover) => self.hover_tabs(source, hover),
                 Request::DropTabs { bundle, pointer } => {
+                    self.set_tab_hover(None);
                     let screen = self.to_screen(source, pointer);
                     match screen.and_then(|p| self.window_at(p, source)) {
                         Some((target, x)) => self.give_tabs(target, bundle, x),
@@ -219,6 +221,7 @@ impl Runner {
                     }
                 }
                 Request::MergeWindow(pointer) => {
+                    self.set_tab_hover(None);
                     let target = self.to_screen(source, pointer).and_then(|p| self.window_at(p, source));
                     if let Some((target, x)) = target
                         && let Some(mut state) = self.windows.remove(&source)
@@ -243,7 +246,7 @@ impl Runner {
         }
     }
 
-    fn give_tabs(&mut self, target: WindowId, bundle: TabBundle, x: f32) {
+    pub(super) fn give_tabs(&mut self, target: WindowId, bundle: TabBundle, x: f32) {
         if let Some(state) = self.windows.get_mut(&target) {
             state.app.receive_tabs(bundle, Some(x));
         }
@@ -253,7 +256,7 @@ impl Runner {
 
     /// Screen position (physical pixels) of a point in window `id` (points). `None` where the window system does
     /// not tell window positions (Wayland).
-    fn to_screen(&self, id: WindowId, p: Pos2) -> Option<Pos2> {
+    pub(super) fn to_screen(&self, id: WindowId, p: Pos2) -> Option<Pos2> {
         let state = self.windows.get(&id)?;
         let origin = state.window.inner_position().ok()?;
         let scale = state.window.scale_factor() as f32;
@@ -261,7 +264,7 @@ impl Runner {
     }
 
     /// The visible window (other than `except`) under screen point `p`, with `p`'s x in its coordinates (points).
-    fn window_at(&self, p: Pos2, except: WindowId) -> Option<(WindowId, f32)> {
+    pub(super) fn window_at(&self, p: Pos2, except: WindowId) -> Option<(WindowId, f32)> {
         // Most recently focused first: it is most likely on top.
         self.order.iter().rev().filter(|id| **id != except).find_map(|id| {
             let state = self.windows.get(id)?;

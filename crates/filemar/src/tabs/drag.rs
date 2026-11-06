@@ -19,6 +19,10 @@ pub(super) struct Drag {
     pub detached: bool,
     /// Width of the dragged tabs (and chip) in the bar.
     pub width: f32,
+    /// The pointer left the window once (reported with [`BarAction::LeftWindow`]).
+    pub left_window: bool,
+    /// The system carries the drag (Wayland): the window sees no pointer until it ends.
+    pub native: bool,
 }
 
 impl Drag {
@@ -50,6 +54,9 @@ pub(super) fn insertion(units: &[Unit], center: f32) -> usize {
 /// Updates the drag with the pointer; on release applies the drop (or reports it to the window).
 pub(super) fn update(tabs: &mut Tabs, ctx: &egui::Context, strip: Rect, out: &mut Vec<BarAction>) {
     let Some(drag) = &mut tabs.bar.drag else { return };
+    if drag.native {
+        return; // the runner ends it (drop on a window, or nowhere)
+    }
     let (pointer, down, escape) =
         ctx.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down(), i.key_pressed(egui::Key::Escape)));
     if let Some(p) = pointer {
@@ -60,6 +67,10 @@ pub(super) fn update(tabs: &mut Tabs, ctx: &egui::Context, strip: Rect, out: &mu
     drag.detached = p.y < strip.top() - m::TAB_DETACH_DISTANCE
         || p.y > strip.bottom() + m::TAB_DETACH_DISTANCE
         || !screen.contains(p);
+    if !screen.contains(p) && !drag.left_window {
+        drag.left_window = true;
+        out.push(BarAction::LeftWindow);
+    }
     ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
     if escape {
         tabs.bar.drag = None;
@@ -113,6 +124,46 @@ fn drop_in_bar(tabs: &mut Tabs, drag: &Drag, strip: Rect) {
         && let Some(i) = tabs.position_of(drag.ids[0])
     {
         tabs.activate(i);
+    }
+}
+
+/// Tab drags between windows (see `runner::tab_drag`).
+impl Tabs {
+    /// Tabs from another window hover at window x `x` (`count` tabs): the bar opens a gap there. `None` ends it.
+    pub fn set_incoming(&mut self, hover: Option<(f32, usize)>) {
+        self.bar.incoming = hover;
+    }
+
+    /// The system took the current drag over (it left the window).
+    pub fn mark_native_drag(&mut self) {
+        if let Some(d) = &mut self.bar.drag {
+            d.native = true;
+            d.detached = true;
+        }
+    }
+
+    /// The number of tabs in a drag the system carries.
+    pub fn native_drag(&self) -> Option<usize> {
+        self.bar.drag.as_ref().filter(|d| d.native).map(|d| d.ids.len())
+    }
+
+    /// Pointer and number of tabs of a drag outside the bar that the app follows itself.
+    pub fn detached_drag(&self) -> Option<(Pos2, usize)> {
+        self.bar.drag.as_ref().filter(|d| d.detached && !d.native).map(|d| (d.pointer, d.ids.len()))
+    }
+
+    /// Ends the drag and returns its tabs and whether a whole group is dragged.
+    pub fn take_drag(&mut self) -> Option<(Vec<u64>, bool)> {
+        self.bar.drag.take().map(|d| (d.ids, d.group.is_some()))
+    }
+
+    /// Drops the dragged tabs back into this window's bar, centered at window x `x`.
+    pub fn drop_drag_at(&mut self, x: f32) {
+        let (Some(mut drag), Some(strip)) = (self.bar.drag.take(), self.bar.strip) else { return };
+        drag.native = false;
+        drag.detached = false;
+        drag.pointer.x = x - drag.width / 2.0 + drag.grab.x;
+        drop_in_bar(self, &drag, strip);
     }
 }
 

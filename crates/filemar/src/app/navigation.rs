@@ -197,6 +197,13 @@ impl App {
                 shared.requests.push(Request::DropTabs { bundle, pointer });
             }
             BarAction::MergeWindow(pointer) => shared.requests.push(Request::MergeWindow(pointer)),
+            BarAction::LeftWindow => {
+                if self.start_native_tab_drag() {
+                    self.tabs.mark_native_drag();
+                    // The system has the pointer now: egui must not wait for the button release.
+                    shared.requests.push(Request::ReleasePointer);
+                }
+            }
         }
     }
 
@@ -254,7 +261,7 @@ impl App {
 }
 
 /// Takes tabs out of `tabs`; a single tab dragged out of a group leaves the group.
-fn take(tabs: &mut crate::tabs::Tabs, ids: &[u64], keep_group: bool) -> TabBundle {
+pub(super) fn take(tabs: &mut crate::tabs::Tabs, ids: &[u64], keep_group: bool) -> TabBundle {
     let mut bundle = tabs.take_bundle(ids);
     if !keep_group {
         bundle.groups.clear();

@@ -34,6 +34,8 @@ pub enum BarAction {
     },
     /// Every tab was dragged out: the window joins the one under the pointer.
     MergeWindow(Pos2),
+    /// A tab drag left the window (the system may take it over).
+    LeftWindow,
 }
 
 pub struct BarEnv<'a> {
@@ -92,6 +94,10 @@ pub struct BarState {
     pub(super) open_list: bool,
     /// Tab under a file drag and since when (it is shown after a moment, "spring-loaded").
     pub(super) spring: Option<(u64, f64)>,
+    /// Tabs from another window hovering at this x, and how many (a gap opens there).
+    pub(super) incoming: Option<(f32, usize)>,
+    /// The tab strip of the last frame.
+    pub(super) strip: Option<Rect>,
 }
 
 impl BarState {
@@ -124,6 +130,7 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
     let list = Rect::from_min_max(pos2(strip.right() - m::NEW_TAB_BUTTON, strip.top()), strip.max);
     list_menu::button(ui, list, tabs, env.palette, &mut cmds);
     let strip = Rect::from_min_max(strip.min, pos2(list.left() - 4.0, strip.bottom()));
+    tabs.bar.strip = Some(strip);
     let hovered = ctx.pointer_hover_pos().is_some_and(|p| strip.contains(p));
     if hovered && tabs.bar.drag.is_none() {
         // The wheel scrolls tabs that do not fit.
@@ -192,6 +199,8 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
                         pointer: origin,
                         detached: false,
                         width,
+                        left_window: false,
+                        native: false,
                     });
                 }
                 resp.context_menu(|ui| menu::tab_menu(ui, tabs, i, &mut cmds));
@@ -248,6 +257,8 @@ fn chip(tabs: &mut Tabs, ui: &mut Ui, rect: Rect, g: usize, dragging: bool, cmds
             pointer: origin,
             detached: false,
             width,
+            left_window: false,
+            native: false,
         });
     }
     resp.context_menu(|ui| menu::group_menu(ui, tabs, &gid, cmds));
@@ -324,6 +335,16 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
         for item in &mut items {
             if item.unit >= k {
                 item.x += d.width;
+            }
+        }
+    }
+    // The gap for tabs from another window hovering here.
+    if let Some((x, count)) = tabs.bar.incoming {
+        let k = drag::insertion(&units, x);
+        let w = tab_w * count.clamp(1, 3) as f32;
+        for item in &mut items {
+            if item.unit >= k {
+                item.x += w;
             }
         }
     }
@@ -405,7 +426,7 @@ fn group_lines(tabs: &Tabs, ui: &Ui, items: &[Item], strip: Rect) {
 
 /// The dragged tabs: in the bar at the pointer, or – detached – floating under the pointer.
 fn paint_ghost(tabs: &mut Tabs, ui: &Ui, strip: Rect, env: &mut BarEnv) {
-    let Some(drag) = &tabs.bar.drag else { return };
+    let Some(drag) = tabs.bar.drag.as_ref().filter(|d| !d.native) else { return };
     let top = strip.top() + m::TAB_TOP_GAP;
     let (mut x, y, opacity) = if drag.detached {
         (drag.pointer.x - drag.grab.x, drag.pointer.y - drag.grab.y, 0.75)
