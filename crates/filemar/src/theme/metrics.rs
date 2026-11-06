@@ -162,6 +162,9 @@ pub const SPLITTER_GRIP: f32 = 6.0;
 /// Smallest width/height the terminals or the list next to them can be resized to.
 pub const TERMINAL_MIN_SIZE: f32 = 120.0;
 
+/// Small confirmation dialogs.
+pub const CONFIRM_WIDTH: f32 = 380.0;
+
 // ---- Settings window (phase 11)
 pub const SETTINGS_WIDTH: f32 = 940.0;
 pub const SETTINGS_HEIGHT: f32 = 660.0;

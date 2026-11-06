@@ -50,6 +50,8 @@ pub struct App {
     /// Menu bar shown with Alt/F10 while `always_show_menu` is off.
     menu_bar_open: bool,
     alt: keyboard::AltTracker,
+    /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
+    zoom_rest: f32,
     palette: palette::CommandPalette,
     tabs: Tabs,
     nav: NavBar,
@@ -97,6 +99,7 @@ impl App {
             shortcuts: crate::commands::shortcuts_by_specificity(),
             menu_bar_open: false,
             alt: Default::default(),
+            zoom_rest: 0.0,
             palette: Default::default(),
             tabs: Tabs::from_bundle(bundle),
             nav: NavBar::default(),
@@ -130,6 +133,8 @@ impl App {
             ctx.set_fonts(fonts);
         }
         theme::apply(ctx, shared.settings.theme);
+        // Ctrl+Plus / Ctrl+Minus are the list's zoom (views, icon sizes), not egui's scaling of the whole UI.
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
         self.settings_version = shared.settings_version;
         self.icons = Some(Icons::new(ctx.clone(), shared.platform));
         self.watch = Some(FolderWatch::new(ctx.clone()));
@@ -266,9 +271,14 @@ impl App {
         if focus_main {
             self.second_focused = false;
         }
+        // The whole list area zooms, also below the last item (the list's response ends with its items).
+        if let Some(larger) = self.wheel_zoom(&ctx, central.response.rect) {
+            self.run_command(&ctx, crate::commands::Cmd::Zoom(larger), shared);
+        }
         if let Some(response) = response {
             self.list_context_menu(&ctx, &response, shared);
         }
+        self.poll_open_confirmation();
         self.quick_look_ui(&ctx, shared, palette);
         self.dialog_ui(&ctx, shared, palette);
         self.file_ops_show(&ctx, shared);

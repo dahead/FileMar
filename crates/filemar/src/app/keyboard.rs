@@ -26,6 +26,14 @@ impl App {
             if let Some(cmd) = super::terminal::take_backtick(i) {
                 fired.push(cmd);
             }
+            // Ctrl+= zooms in as well (US layouts have "+" on Shift+=), while Zoom in keeps its default shortcut.
+            let zoom_in = crate::commands::Cmd::Zoom(true);
+            let default = crate::commands::Command::get(zoom_in).default_shortcut;
+            if crate::commands::keymap::shortcut(zoom_in) == default
+                && i.consume_key(egui::Modifiers::COMMAND, Key::Equals)
+            {
+                fired.push(zoom_in);
+            }
             if i.consume_key(egui::Modifiers::NONE, Key::F10) {
                 self.menu_bar_open = !self.menu_bar_open;
                 return;
@@ -85,6 +93,41 @@ impl App {
         }
         tracker.was_down = alt;
         toggle
+    }
+}
+
+impl App {
+    /// Ctrl+wheel over the list area `rect`: one zoom step per wheel notch (`true` = larger); touchpads add up.
+    pub(super) fn wheel_zoom(&mut self, ctx: &egui::Context, rect: egui::Rect) -> Option<bool> {
+        let (over, delta) = ctx.input(|i| {
+            let over = i.pointer.hover_pos().is_some_and(|p| rect.contains(p));
+            let delta: f32 = i
+                .events
+                .iter()
+                .filter_map(|e| match e {
+                    Event::MouseWheel { unit, delta, modifiers, .. } if modifiers.command => Some(match unit {
+                        egui::MouseWheelUnit::Line => delta.y,
+                        egui::MouseWheelUnit::Point => delta.y / 50.0,
+                        egui::MouseWheelUnit::Page => delta.y * 3.0,
+                    }),
+                    _ => None,
+                })
+                .sum();
+            (over, delta)
+        });
+        if !over || delta == 0.0 {
+            if !over {
+                self.zoom_rest = 0.0;
+            }
+            return None;
+        }
+        self.zoom_rest += delta;
+        if self.zoom_rest.abs() < 1.0 {
+            return None;
+        }
+        let larger = self.zoom_rest > 0.0;
+        self.zoom_rest -= self.zoom_rest.signum();
+        Some(larger)
     }
 }
 

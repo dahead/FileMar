@@ -55,11 +55,21 @@ impl App {
         self.dialog = Some(Dialog::Rename(BatchRename::new(shared.platform, folder, sources, existing, options)));
     }
 
+    /// Shows the question of a list that wants to open many files at once.
+    pub(super) fn poll_open_confirmation(&mut self) {
+        if self.dialog.is_none()
+            && let Some(count) = self.list_mut().and_then(|l| l.take_open_confirmation())
+        {
+            self.dialog = Some(Dialog::ConfirmOpen(count));
+        }
+    }
+
     pub(super) fn dialog_ui(&mut self, ctx: &egui::Context, shared: &mut Shared, p: &'static Palette) {
         let Some(dialog) = self.dialog.as_mut() else { return };
         let mut close = false;
         let mut renamed = None;
         let mut extract = None;
+        let mut open_confirmed = false;
         let modal = egui::Modal::new(egui::Id::unique("app_dialog")).show(ctx, |ui| match dialog {
             Dialog::ExtractTo(d) => match super::archive::extract_to_ui(ui, d) {
                 Some(super::archive::ExtractToAnswer::Cancel) => close = true,
@@ -71,6 +81,14 @@ impl App {
             },
             Dialog::Properties(props) => close = props.ui(ui, p),
             Dialog::Settings(settings) => close = settings.ui(ui, shared, p),
+            Dialog::ConfirmOpen(count) => match confirm_open_ui(ui, *count) {
+                Some(true) => {
+                    open_confirmed = true;
+                    close = true;
+                }
+                Some(false) => close = true,
+                None => {}
+            },
             Dialog::Rename(rename) => match rename.ui(ui, p) {
                 RenameOutcome::Open => {}
                 RenameOutcome::Cancelled => close = true,
@@ -83,7 +101,7 @@ impl App {
         });
         // Properties close on Esc or a click outside; batch rename only through its buttons (no lost input).
         let closes_outside = match &self.dialog {
-            Some(Dialog::Properties(_)) => true,
+            Some(Dialog::Properties(_) | Dialog::ConfirmOpen(_)) => true,
             Some(Dialog::Settings(s)) => !s.captures_keys(),
             _ => false,
         };
@@ -92,6 +110,9 @@ impl App {
         }
         if close {
             self.dialog = None;
+        }
+        if open_confirmed && let Some(list) = self.list_mut() {
+            list.open_selected_confirmed(&shared.settings);
         }
         if let Some((archives, target)) = extract {
             self.extract_to(ctx, archives, target);
@@ -111,4 +132,24 @@ impl App {
             }
         }
     }
+}
+
+/// "Open 42 files?" – `Some(true)` opens, `Some(false)` cancels.
+fn confirm_open_ui(ui: &mut egui::Ui, count: usize) -> Option<bool> {
+    ui.set_width(crate::theme::metrics::CONFIRM_WIDTH);
+    ui.heading(tf!("Open {} files?", count));
+    ui.add_space(6.0);
+    ui.label(t("Each file opens in its default application."));
+    ui.add_space(16.0);
+    let mut answer = None;
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if ui.button(t("Cancel")).clicked() {
+            answer = Some(false);
+        }
+        let open = ui.add(egui::Button::new(tf!("Open {} files", count)).fill(ui.visuals().selection.bg_fill));
+        if open.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            answer = Some(true);
+        }
+    });
+    answer
 }

@@ -55,6 +55,8 @@ pub enum Cmd {
     FolderColor(u8),
     // View
     View(ViewMode),
+    /// One zoom step (`true` = larger): through the views, then the size of the large icons.
+    Zoom(bool),
     HiddenItems,
     ShowThumbnails,
     SecondList,
