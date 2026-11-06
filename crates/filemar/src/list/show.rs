@@ -45,7 +45,8 @@ impl FileList {
         let layout = match self.mode {
             ViewMode::Details => {
                 let search = self.search_scope();
-                columns::arrange(&mut self.header, env.settings, cloud, search);
+                let git = self.git_status().is_some();
+                columns::arrange(&mut self.header, env.settings, cloud, git, search);
                 Layout::details(self.header.total_width())
             }
             ViewMode::List => Layout::list(available),
@@ -158,6 +159,15 @@ impl FileList {
             text.push_str("  ·  ");
             text.push_str(&free);
             text.push_str(t(" free"));
+        }
+        if let Some(git) = self.git_status().filter(|g| !g.branch.is_empty()) {
+            text.push_str("  ·  ");
+            text.push_str(&filemar_core::tf!("Git: {}", git.branch));
+            if !git.tracking.is_empty() {
+                text.push_str(" (");
+                text.push_str(&git.tracking);
+                text.push(')');
+            }
         }
         ui.label(egui::RichText::new(text).font(font.clone()).color(palette.text_secondary));
         if let Some((message, error)) = &self.message {

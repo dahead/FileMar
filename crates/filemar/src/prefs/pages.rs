@@ -214,7 +214,11 @@ pub fn files(r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
     r.section(ui, t("Columns of the details view"));
     for column in Column::ALL.into_iter().filter(|&c| c != Column::Name) {
         let mut on = s.columns.contains(&column);
-        let help = if column == Column::Status { t("Shown only in cloud folders (OneDrive).") } else { "" };
+        let help = match column {
+            Column::Status => t("Shown only in cloud folders (OneDrive)."),
+            Column::Git => t("Shown only in Git repositories (needs git)."),
+            _ => "",
+        };
         if r.toggle(ui, column_label(column), help, &mut on) {
             if on {
                 s.columns.push(column);
@@ -242,6 +246,7 @@ fn column_label(c: Column) -> &'static str {
         Column::Status => "Status",
         Column::Folder => "Folder",
         Column::Match => "Match",
+        Column::Git => "Git",
     })
 }
 

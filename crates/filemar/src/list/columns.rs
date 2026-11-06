@@ -25,7 +25,7 @@ impl HeaderState {
 
 /// Lays out the visible columns (the status column only in cloud folders; search results get "Folder" and, for a
 /// full-text search, "Match" right after the name).
-pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, cloud: bool, search: Option<Scope>) {
+pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, cloud: bool, git: bool, search: Option<Scope>) {
     h.cols.clear();
     let mut x = 0.0;
     let mut push = |c: Column, h: &mut HeaderState| {
@@ -36,6 +36,7 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, cloud: bool, sea
     for &c in &settings.columns {
         match c {
             Column::Status if !cloud => continue,
+            Column::Git if !git => continue,
             Column::Folder | Column::Match => continue,
             _ => push(c, h),
         }
@@ -58,6 +59,7 @@ fn default_width(c: Column) -> f32 {
         Column::Status => 64.0,
         Column::Folder => 260.0,
         Column::Match => 360.0,
+        Column::Git => 44.0,
     }
 }
 
@@ -72,6 +74,7 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Status => t("Status"),
         Column::Folder => t("Folder"),
         Column::Match => t("Match"),
+        Column::Git => t("Git"),
     }
 }
 
@@ -82,7 +85,7 @@ fn sort_key(c: Column) -> Option<SortKey> {
         Column::Type => Some(SortKey::Type),
         Column::Size => Some(SortKey::Size),
         Column::Created => Some(SortKey::Created),
-        Column::Attributes | Column::Status | Column::Folder | Column::Match => None,
+        Column::Attributes | Column::Status | Column::Folder | Column::Match | Column::Git => None,
     }
 }
 
@@ -207,7 +210,11 @@ fn sort_arrow(painter: &egui::Painter, center: egui::Pos2, descending: bool, p: 
 fn column_menu(ui: &mut Ui, env: &mut Env) {
     for c in Column::ALL {
         let mut on = env.settings.columns.contains(&c);
-        let text = if c == Column::Status { t("Status (cloud folders)") } else { label(c) };
+        let text = match c {
+            Column::Status => t("Status (cloud folders)"),
+            Column::Git => t("Git (repositories)"),
+            _ => label(c),
+        };
         if ui.add_enabled(c != Column::Name, Checkbox::new(&mut on, text)).changed() {
             if on {
                 env.settings.columns.push(c);

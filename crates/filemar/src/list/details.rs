@@ -14,6 +14,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
     let cols = std::mem::take(&mut list.header.cols);
     let cloud = list.is_cloud();
     let mut tooltip = None;
+    let mut git_tip = None;
     for row in frame.layout.visible(frame.viewport, list.view.len()) {
         let item = list.view[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
@@ -46,6 +47,15 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
                     }
                     cell_painter.galley(pos, galley, p.text);
                 }
+                Column::Git => {
+                    if let Some(state) = list.git_state(item) {
+                        let color = super::git::color(state, p, ui.visuals().error_fg_color);
+                        cell_painter.text(cell.center(), Align2::CENTER_CENTER, state.letter(), font.clone(), color);
+                        if st.hovered && ui.rect_contains_pointer(cell) {
+                            git_tip = Some((cell, state));
+                        }
+                    }
+                }
                 Column::Status => {
                     if cloud {
                         paint::cloud_status(&cell_painter, cell.center(), &it, p, &font);
@@ -68,6 +78,10 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
         }
     }
     list.header.cols = cols;
+    if let Some((rect, state)) = git_tip {
+        let tip = filemar_core::i18n::t(state.label());
+        ui.interact(rect, ui.scope_id().with("git_tip"), Sense::hover()).on_hover_text(tip);
+    }
     if let Some((rect, item)) = tooltip {
         let name = list.listing.name(item as usize).to_owned();
         ui.interact(rect, ui.scope_id().with("name_tip"), Sense::hover()).on_hover_text(name);
@@ -108,7 +122,7 @@ fn cell_text(list: &mut FileList, env: &mut Env, c: Column, item: u32, it: &file
             text.push_str(list.result_match(item as usize));
             list.buf = text;
         }
-        Column::Name | Column::Status => buf.clear(),
+        Column::Name | Column::Status | Column::Git => buf.clear(),
     }
     false
 }

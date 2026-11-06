@@ -75,6 +75,7 @@ impl FileList {
         self.scroll_reset = Some(Vec2::ZERO);
         self.start_loading(false);
         self.fetch_disk_space();
+        self.fetch_git();
     }
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).
@@ -114,6 +115,7 @@ impl FileList {
             self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
         self.reselect = Some(names);
+        self.fetch_git();
     }
 
     /// The watcher saw changes in the folder: the changed entries are read on a worker and merged in
