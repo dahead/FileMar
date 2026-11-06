@@ -14,12 +14,15 @@ enum Entry {
     Command(&'static Command),
     Tab { index: usize, title: String, path: String },
     Folder { path: String, kind: &'static str },
+    File { path: String },
 }
 
 pub enum PaletteAction {
     Run(Cmd),
     Tab(usize),
     Folder(PathBuf),
+    /// Open a recent file.
+    File(PathBuf),
 }
 
 /// What quick jump offers besides the commands.
@@ -29,6 +32,8 @@ pub struct JumpSources {
     pub tabs: Vec<(usize, String, String)>,
     /// (path, "Favorite" / "Pinned" / "Recent")
     pub folders: Vec<(String, &'static str)>,
+    /// Recently opened files, newest first.
+    pub files: Vec<String>,
 }
 
 #[derive(Default)]
@@ -41,6 +46,8 @@ pub struct CommandPalette {
     matches: Vec<usize>,
     just_opened: bool,
     commands_only: bool,
+    /// Recent files only (Go → Recent files).
+    files_only: bool,
 }
 
 impl CommandPalette {
@@ -51,13 +58,28 @@ impl CommandPalette {
 
     /// Ctrl+P: tabs, folders and commands.
     pub fn toggle_jump(&mut self, sources: JumpSources) {
+        self.files_only = false;
         self.open_with(sources, false);
+    }
+
+    /// Go → Recent files: the recently opened files only.
+    pub fn toggle_files(&mut self, files: Vec<String>) {
+        if self.open && self.files_only {
+            self.open = false;
+            return;
+        }
+        self.open = false;
+        self.files_only = true;
+        self.open_with(JumpSources { files, ..Default::default() }, false);
     }
 
     fn open_with(&mut self, sources: JumpSources, commands_only: bool) {
         if self.open && self.commands_only == commands_only {
             self.open = false;
             return;
+        }
+        if commands_only {
+            self.files_only = false;
         }
         self.open = true;
         self.commands_only = commands_only;
@@ -73,7 +95,12 @@ impl CommandPalette {
             let text = format!("{} {} {path}", kind, filemar_core::i18n::t(kind)).to_lowercase();
             self.haystack.push((text, Entry::Folder { path, kind }));
         }
-        for c in COMMANDS.iter().filter(|c| c.shown()) {
+        let kind = filemar_core::i18n::t("Recent file");
+        for path in sources.files {
+            let text = format!("recent file {kind} {path}").to_lowercase();
+            self.haystack.push((text, Entry::File { path }));
+        }
+        for c in COMMANDS.iter().filter(|c| c.shown() && !self.files_only) {
             let text = format!(
                 "{} {} {} {} {}",
                 c.menu.label(),
@@ -166,6 +193,8 @@ impl CommandPalette {
     fn contents(&mut self, ui: &mut Ui, run: &mut Option<PaletteAction>) {
         let hint = if self.commands_only {
             filemar_core::i18n::t("Type a command, e.g. theme dark")
+        } else if self.files_only {
+            filemar_core::i18n::t("Recently opened files – type to filter")
         } else {
             filemar_core::i18n::t("Go to a tab, folder or command – or type a path")
         };
@@ -216,6 +245,13 @@ impl CommandPalette {
                     (format!("{} › ", filemar_core::i18n::t("Tab")), title.clone(), Some(path.clone()))
                 }
                 Entry::Folder { path, kind } => (format!("{} › ", filemar_core::i18n::t(kind)), path.clone(), None),
+                Entry::File { path } => {
+                    let (folder, name) = match path.rfind(['/', '\\']) {
+                        Some(i) => (&path[..i], &path[i + 1..]),
+                        None => ("", path.as_str()),
+                    };
+                    (format!("{} › ", filemar_core::i18n::t("Recent file")), name.to_owned(), Some(folder.to_owned()))
+                }
             };
             let prefix_rect = painter.text(left, Align2::LEFT_CENTER, prefix, font.clone(), weak);
             painter.text(prefix_rect.right_center(), Align2::LEFT_CENTER, label, font.clone(), text_color);
@@ -234,5 +270,6 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::Command(c) => PaletteAction::Run(c.id),
         Entry::Tab { index, .. } => PaletteAction::Tab(*index),
         Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
+        Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
     }
 }

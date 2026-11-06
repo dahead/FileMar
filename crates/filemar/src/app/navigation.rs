@@ -134,6 +134,16 @@ impl App {
         }
     }
 
+    /// Opens a file from the recent files (it moves to the top). Errors (a file that is gone) show in the list's
+    /// status bar.
+    pub(super) fn open_recent_file(&mut self, path: PathBuf, shared: &mut Shared) {
+        shared.session.recent_files.visit(&path.to_string_lossy(), shared.platform.path_case());
+        shared.session_dirty = true;
+        if let Some(list) = self.list_mut() {
+            list.open_files(vec![path]);
+        }
+    }
+
     /// Bookkeeping after the frame: history, requests of the lists and the tab bar, watcher, window title.
     pub(super) fn after_frame(&mut self, ctx: &egui::Context, shared: &mut Shared) {
         let case = shared.platform.path_case();
@@ -157,6 +167,12 @@ impl App {
                 match request {
                     crate::list::ListRequest::OpenInNewTab(path) => new_tabs.push(path),
                     crate::list::ListRequest::Undo(entry) => undo.push(entry),
+                    crate::list::ListRequest::Opened(files) => {
+                        for file in files {
+                            shared.session.recent_files.visit(&file.to_string_lossy(), case);
+                        }
+                        shared.session_dirty = true;
+                    }
                 }
             }
         }

@@ -119,6 +119,7 @@ impl App {
                 self.nav.begin_edit(&path);
             }
             Cmd::RecentFolders => self.nav.open_recent(),
+            Cmd::RecentFiles => self.palette.toggle_files(shared.session.recent_files.0.clone()),
             Cmd::ListAllTabs => self.tabs.bar.open_list(),
             Cmd::TabSessions => self.dialog = Some(crate::dialogs::Dialog::TabSessions(Default::default())),
             Cmd::Undo => self.undo(ctx, shared),
@@ -173,6 +174,7 @@ impl App {
         sources
             .folders
             .extend(shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), "Recent")));
+        sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
         sources
     }
 

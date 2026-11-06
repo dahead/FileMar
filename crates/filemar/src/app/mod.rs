@@ -235,6 +235,7 @@ impl App {
                 self.second_focused = false;
                 self.go(path, shared);
             }
+            Some(palette::PaletteAction::File(path)) => self.open_recent_file(path, shared),
             None => {}
         }
         self.resize_edges(&ctx);
