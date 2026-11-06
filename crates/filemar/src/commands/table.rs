@@ -157,6 +157,9 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::RestartShell, Shell, 3, "Restart shell", None, true),
     c(Cmd::ClearScrollback, Shell, 3, "Clear scrollback", None, true),
     c(Cmd::MoveShellToTab, Shell, 3, "Move shell to new tab", None, true),
+    c(Cmd::MoveShellToFolderTab, Shell, 3, "Move shell to folder tab", None, true),
+    c(Cmd::ShellAsOtherUser, Shell, 4, "Open shell as other user …", None, true),
+    c(Cmd::RestartAsAdmin, Shell, 4, "Restart filemar as administrator", None, true),
     c(Cmd::CloseShell, Shell, 3, "Close shell", None, true),
     // ---- Favorites, Tools, Help
     c(Cmd::ToggleFavorite, Favorites, 0, "Favorite", ctrl(Key::D), true),

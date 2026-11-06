@@ -17,9 +17,19 @@ fn hwnd(parent: ParentWindow) -> HWND {
 }
 
 fn execute(path: &Path, verb: Option<&str>, parent: ParentWindow) -> windows::core::Result<()> {
+    execute_with(path, verb, None, parent)
+}
+
+fn execute_with(
+    path: &Path,
+    verb: Option<&str>,
+    args: Option<&str>,
+    parent: ParentWindow,
+) -> windows::core::Result<()> {
     ensure_com();
     let file = wide_path(path);
     let verb = verb.map(wide);
+    let params = args.map(wide);
     let dir = path.parent().map(wide_path);
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
@@ -27,6 +37,7 @@ fn execute(path: &Path, verb: Option<&str>, parent: ParentWindow) -> windows::co
         hwnd: hwnd(parent),
         lpVerb: verb.as_ref().map_or(PCWSTR::null(), |v| PCWSTR(v.as_ptr())),
         lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: params.as_ref().map_or(PCWSTR::null(), |p| PCWSTR(p.as_ptr())),
         lpDirectory: dir.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
@@ -51,6 +62,49 @@ pub fn run_as_admin(path: &Path, parent: ParentWindow) -> io::Result<()> {
     match execute(path, Some("runas"), parent) {
         Err(e) if !cancelled(&e) => Err(e.into()),
         _ => Ok(()), // started, or the UAC prompt was declined
+    }
+}
+
+/// Starts `exe` elevated (UAC prompt); `Ok(false)` when the prompt was declined.
+pub fn run_elevated(exe: &Path, args: &str) -> io::Result<bool> {
+    match execute_with(exe, Some("runas"), Some(args), ParentWindow(0)) {
+        Ok(()) => Ok(true),
+        Err(e) if cancelled(&e) => Ok(false),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Starts `exe` as another user (the system's credential prompt).
+pub fn run_as_user(exe: &Path) -> io::Result<()> {
+    match execute(exe, Some("runasuser"), ParentWindow(0)) {
+        Err(e) if !cancelled(&e) => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
+/// Whether the process token is elevated.
+pub fn is_elevated() -> bool {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let mut token = HANDLE::default();
+    // SAFETY: plain calls with valid out parameters; the token handle is closed again.
+    unsafe {
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+        let mut elevation = TOKEN_ELEVATION::default();
+        let mut len = 0u32;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            Some((&mut elevation as *mut TOKEN_ELEVATION).cast()),
+            size_of::<TOKEN_ELEVATION>() as u32,
+            &mut len,
+        )
+        .is_ok();
+        let _ = CloseHandle(token);
+        ok && elevation.TokenIsElevated != 0
     }
 }
 

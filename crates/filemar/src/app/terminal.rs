@@ -236,6 +236,7 @@ impl App {
             Cmd::RestartShell => self.area_action(ctx, AreaAction::Restart(index), shared),
             Cmd::CloseShell => self.area_action(ctx, AreaAction::Close(index), shared),
             Cmd::MoveShellToTab => self.area_action(ctx, AreaAction::ToTab(index), shared),
+            Cmd::MoveShellToFolderTab => self.area_action(ctx, AreaAction::ToFolderTab(index), shared),
             Cmd::ClearScrollback => self.area_action(ctx, AreaAction::ClearHistory(index), shared),
             _ => {}
         }
@@ -247,6 +248,7 @@ impl App {
         Some(match cmd {
             Cmd::RestartShell | Cmd::CloseShell | Cmd::ClearScrollback => has,
             Cmd::MoveShellToTab => has && (!terms.shell_tab || terms.sessions.len() > 1),
+            Cmd::MoveShellToFolderTab => has && terms.shell_tab,
             Cmd::ShellsBelow => !terms.shell_tab,
             _ => return None,
         })
@@ -301,6 +303,17 @@ impl App {
                 ctx.memory_mut(|m| m.request_focus(id));
                 self.close_empty_shell_tabs();
             }
+            AreaAction::ToFolderTab(i) => {
+                let Some(session) = terms.remove(i) else { return };
+                let target = self.folder_tab_for(&session.folder(), shared);
+                let id = session.widget_id();
+                let terms = &mut self.tabs.tabs[target].terms;
+                terms.add(session);
+                terms.hidden = false;
+                self.tabs.activate(target);
+                ctx.memory_mut(|m| m.request_focus(id));
+                self.close_empty_shell_tabs();
+            }
             AreaAction::Hide => {
                 terms.hidden = true;
                 if let Some(s) = terms.active_session() {
@@ -323,6 +336,36 @@ impl App {
             }
         }
         self.tabs.changed = true;
+    }
+
+    /// The default shell as another user (Windows asks for the account; it opens in a console of its own).
+    pub(super) fn shell_as_other_user(&mut self, shared: &Shared) {
+        let Some(shells) = shared.shells.get() else { return };
+        let Some(shell) = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell) else { return };
+        let (platform, exe) = (shared.platform, shell.program.clone());
+        let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
+            if let Err(e) = platform.run_as_user(&exe) {
+                eprintln!("cannot start {} as another user: {e}", exe.display());
+            }
+        });
+    }
+
+    /// The folder tab a shell from a shell tab moves to: the one showing `folder`, else the nearest folder tab to the
+    /// left (then right) of the active tab, else a new folder tab for `folder` next to it.
+    fn folder_tab_for(&mut self, folder: &std::path::Path, shared: &Shared) -> usize {
+        let case = shared.platform.path_case();
+        let key = case.path_key(folder);
+        let tabs = &self.tabs.tabs;
+        let is_folder_tab = |i: usize| !tabs[i].terms.shell_tab;
+        if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && case.path_key(&tabs[i].path) == key) {
+            return i;
+        }
+        let active = self.tabs.active;
+        let left = (0..active).rev().find(|&i| is_folder_tab(i));
+        if let Some(i) = left.or_else(|| (active + 1..tabs.len()).find(|&i| is_folder_tab(i))) {
+            return i;
+        }
+        self.tabs.open(folder.to_path_buf(), Some(active + 1), None, false)
     }
 
     /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).

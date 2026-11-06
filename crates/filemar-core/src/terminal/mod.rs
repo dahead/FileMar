@@ -8,6 +8,7 @@ mod csi;
 mod grid;
 pub mod input;
 mod perform;
+mod reflow;
 pub mod shell;
 
 pub use grid::{Cell, Color, Row, attrs};
@@ -289,8 +290,14 @@ impl Term {
         if cols == self.cols() && lines == self.lines() {
             return;
         }
+        let cursor = (self.cursor.row, self.cursor.col);
         for alt in [false, true] {
             let grid = if alt { &mut self.alt } else { &mut self.primary };
+            if !alt && !self.modes.alt_screen {
+                // The shell's screen: wrapped lines follow the new width.
+                (self.cursor.row, self.cursor.col) = reflow::reflow(grid, cols, lines, cursor);
+                continue;
+            }
             grid.set_cols(cols);
             let shift = grid.set_lines(lines, self.cursor.row, !alt);
             if alt == self.modes.alt_screen {

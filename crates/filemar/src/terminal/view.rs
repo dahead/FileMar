@@ -31,7 +31,8 @@ struct RowCache {
     stamp: u64,
     /// Background runs that differ from the default background: first column, end column, color.
     bgs: Vec<(usize, usize, Color32)>,
-    texts: Vec<(usize, Arc<Galley>)>,
+    /// Text runs: first column, laid out text, bold (drawn a second time one pixel to the right).
+    texts: Vec<(usize, Arc<Galley>, bool)>,
 }
 
 #[derive(Default)]
@@ -127,8 +128,13 @@ pub fn paint(painter: &Painter, rect: Rect, s: &mut TermSession, colors: &Colors
                 painter.rect_filled(band(c0, c1), 0.0, colors.selection);
             }
         }
-        for (col, galley) in &cache.texts {
-            painter.galley(pos2(x_of(*col), y), galley.clone(), colors.fg);
+        for (col, galley, bold) in &cache.texts {
+            let at = pos2(x_of(*col), y);
+            painter.galley(at, galley.clone(), colors.fg);
+            if *bold {
+                // The monospace font has no bold face: the run is drawn again one physical pixel to the right.
+                painter.galley(at + vec2(1.0 / ppp, 0.0), galley.clone(), colors.fg);
+            }
         }
     }
     if view.scroll == 0 && t.modes().cursor_visible {
@@ -166,6 +172,7 @@ fn grid_safe(c: char) -> bool {
 #[derive(Clone, Copy, PartialEq)]
 struct Style {
     fg: Color32,
+    bold: bool,
     underline: bool,
     strike: bool,
     italic: bool,
@@ -194,6 +201,7 @@ fn build_row(painter: &Painter, row: &Row, colors: &Colors, font: &FontId, cache
         }
         let style = Style {
             fg,
+            bold: cell.attrs & attrs::BOLD != 0,
             underline: cell.attrs & attrs::UNDERLINE != 0,
             strike: cell.attrs & attrs::STRIKE != 0,
             italic: cell.attrs & attrs::ITALIC != 0,
@@ -234,6 +242,6 @@ fn flush(painter: &Painter, font: &FontId, run: &mut String, col: usize, style: 
         ..Default::default()
     };
     let job = LayoutJob::single_section(text.to_owned(), format);
-    cache.texts.push((col, painter.layout_job(job)));
+    cache.texts.push((col, painter.layout_job(job), style.bold));
     run.clear();
 }

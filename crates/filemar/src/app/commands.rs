@@ -11,12 +11,14 @@ use filemar_core::history::FolderList;
 impl App {
     /// Runs `cmd` if it is ready and enabled.
     pub(super) fn run_command(&mut self, ctx: &egui::Context, cmd: Cmd, shared: &mut Shared) {
-        if !Command::get(cmd).ready || !self.command_enabled(cmd, shared) || self.modal_open() {
+        if !Command::get(cmd).shown() || !self.command_enabled(cmd, shared) || self.modal_open() {
             return;
         }
         match cmd {
             Cmd::CloseWindow => ctx.send_viewport_cmd(ViewportCommand::Close),
             Cmd::Exit => shared.requests.push(Request::Exit),
+            Cmd::RestartAsAdmin => shared.requests.push(Request::RestartElevated),
+            Cmd::ShellAsOtherUser => self.shell_as_other_user(shared),
             Cmd::NewWindow => {
                 let path = self.tabs.active_tab().path.clone();
                 shared.requests.push(Request::NewWindow(super::navigation::single_tab(path)));
@@ -76,6 +78,7 @@ impl App {
             | Cmd::RestartShell
             | Cmd::CloseShell
             | Cmd::MoveShellToTab
+            | Cmd::MoveShellToFolderTab
             | Cmd::ClearScrollback => self.run_shell_command(ctx, cmd, shared),
             Cmd::SecondList => self.toggle_second_list(ctx, shared),
             Cmd::CopyToSecondList => self.transfer_to_other(filemar_core::file_ops::OpKind::Copy, shared),

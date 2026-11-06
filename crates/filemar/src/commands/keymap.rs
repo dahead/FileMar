@@ -39,7 +39,7 @@ pub fn shortcut(cmd: Cmd) -> Option<KeyboardShortcut> {
 
 /// The ready command using `shortcut`, if any.
 pub fn command_for(shortcut: KeyboardShortcut) -> Option<&'static Command> {
-    COMMANDS.iter().filter(|c| c.ready).find(|c| self::shortcut(c.id) == Some(shortcut))
+    COMMANDS.iter().filter(|c| c.shown()).find(|c| self::shortcut(c.id) == Some(shortcut))
 }
 
 /// Shortcut text for the settings file: "Ctrl+Alt+Shift+Key" with egui's key names.

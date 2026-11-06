@@ -83,7 +83,8 @@ impl Row {
     }
 }
 
-/// One screen: `rows` visible rows of `cols` cells and (primary screen only) the lines scrolled off the top.
+/// One screen: `rows` visible rows of `cols` cells and (primary screen only) the lines scrolled off the top. History
+/// rows may be shorter than `cols` (the missing cells are blank).
 pub struct Grid {
     pub rows: Vec<Row>,
     pub history: VecDeque<Row>,
@@ -269,6 +270,8 @@ impl Grid {
             let mut add = lines - old;
             while add > 0 && history {
                 let Some(mut row) = self.history.pop_back() else { break };
+                // History rows may be shorter than the screen (reflow keeps them as they are).
+                row.cells.resize(self.cols, Cell::BLANK);
                 row.dirty = true;
                 self.rows.insert(0, row);
                 shift += 1;

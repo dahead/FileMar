@@ -14,4 +14,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("No shell found.", "Keine Shell gefunden."),
     ("Could not start {}: {}", "{} konnte nicht gestartet werden: {}"),
     ("Could not read the shell's output.", "Die Ausgabe der Shell konnte nicht gelesen werden."),
+    ("Move shell to folder tab", "Shell in Ordner-Tab verschieben"),
+    ("Open shell as other user …", "Shell als anderer Benutzer öffnen …"),
+    ("Restart filemar as administrator", "filemar als Administrator neu starten"),
 ];

@@ -63,6 +63,13 @@ pub trait Platform: Send + Sync {
     fn open_with(&self, path: &Path, app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()>;
     /// Starts `path` with administrator rights ([`Capabilities::run_as_admin`]).
     fn run_as_admin(&self, path: &Path, parent: ParentWindow) -> io::Result<()>;
+    /// Starts program `exe` with `args` and administrator rights; `Ok(false)` when the user declined
+    /// ([`Capabilities::run_as_admin`]).
+    fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool>;
+    /// Starts program `exe` as another user – the system asks for the account ([`Capabilities::run_as_admin`]).
+    fn run_as_user(&self, exe: &Path) -> io::Result<()>;
+    /// The process runs with administrator rights.
+    fn is_elevated(&self) -> bool;
 
     // ---- Clipboard ------------------------------------------------------------------------------------------
     /// Puts a file list on the clipboard; `cut` marks it for moving (paste then moves the files).
@@ -128,6 +135,10 @@ pub trait Platform: Send + Sync {
 
 /// Command line switch added to the autostart entry, so the app knows it was started at login.
 pub const AUTOSTART_SWITCH: &str = "--autostart";
+
+/// Command line switch of a restart (e.g. with administrator rights): wait for the running instance to quit and take
+/// its place instead of handing the arguments to it.
+pub const RESTART_SWITCH: &str = "--wait-instance";
 
 /// Window attributes with the platform's additions for filemar's undecorated windows (Windows: keep the DWM
 /// shadow and the frame styles that snapping needs).

@@ -48,7 +48,13 @@ fn main() {
     let settings = Settings::load(&config_dir, platform.path_case());
     let args: Vec<String> = std::env::args_os().skip(1).map(|a| resolve_arg(Path::new(&a))).collect();
     let instance = if settings.single_instance {
-        match instance::acquire(filemar_core::APP_NAME, &args) {
+        let restart = args.iter().any(|a| a == filemar_platform::RESTART_SWITCH);
+        let role = if restart {
+            instance::acquire_after_exit(filemar_core::APP_NAME, std::time::Duration::from_secs(15))
+        } else {
+            instance::acquire(filemar_core::APP_NAME, &args)
+        };
+        match role {
             Ok(Role::Secondary) => return,
             Ok(Role::Primary(primary)) => Some(primary),
             Err(e) => {

@@ -21,6 +21,8 @@ pub enum AreaAction {
     Restart(usize),
     /// Move session `index` into a tab of its own.
     ToTab(usize),
+    /// Move session `index` of a shell tab back below the list of a folder tab.
+    ToFolderTab(usize),
     Hide,
     ToggleBelow,
     Copy(String),
@@ -139,6 +141,9 @@ fn session_menu(ui: &mut Ui, index: usize, shell_tab: bool, actions: &mut Vec<Ar
     }
     if !shell_tab && ui.button(t("Move shell to new tab")).clicked() {
         actions.push(AreaAction::ToTab(index));
+    }
+    if shell_tab && ui.button(t("Move shell to folder tab")).clicked() {
+        actions.push(AreaAction::ToFolderTab(index));
     }
     if ui.button(t("Close shell")).clicked() {
         actions.push(AreaAction::Close(index));
