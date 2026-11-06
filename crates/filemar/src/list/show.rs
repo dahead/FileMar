@@ -147,8 +147,9 @@ impl FileList {
             text.push_str(" free");
         }
         ui.label(egui::RichText::new(text).font(font.clone()).color(palette.text_secondary));
-        if let Some(message) = &self.message {
-            ui.label(egui::RichText::new(message).font(font).color(ui.visuals().error_fg_color));
+        if let Some((message, error)) = &self.message {
+            let color = if *error { ui.visuals().error_fg_color } else { palette.text_secondary };
+            ui.label(egui::RichText::new(message).font(font).color(color));
         }
     }
 }

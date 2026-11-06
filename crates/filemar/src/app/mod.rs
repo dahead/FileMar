@@ -3,6 +3,7 @@
 //! State shared by all windows (settings, session, locations) is in [`Shared`].
 
 mod commands;
+mod file_ops;
 mod keyboard;
 mod menu_bar;
 mod navigation;
@@ -55,6 +56,8 @@ pub struct App {
     bar_actions: Vec<BarAction>,
     /// Title of the OS window (taskbar), set when the folder changes.
     title: String,
+    /// File operations panel, delete confirmation and the undo stack of this window.
+    ops: file_ops::FileOpsState,
 }
 
 impl App {
@@ -81,6 +84,7 @@ impl App {
             icons_owner: (0, 0),
             bar_actions: Vec::new(),
             title: String::new(),
+            ops: Default::default(),
         }
     }
 
@@ -143,7 +147,10 @@ impl App {
         if let Some(icons) = &mut self.icons {
             icons.begin_frame();
         }
-        self.handle_keyboard(&ctx, shared);
+        self.file_ops_begin(&ctx, shared);
+        if !self.modal_open() {
+            self.handle_keyboard(&ctx, shared);
+        }
         if let Some(cmd) = self.palette.show(&ctx) {
             self.run_command(&ctx, cmd, shared);
         }
@@ -196,6 +203,7 @@ impl App {
                 shared.save_settings();
             }
         });
+        self.file_ops_show(&ctx, shared);
         self.after_frame(&ctx, shared);
     }
 
@@ -210,7 +218,7 @@ impl App {
         }
     }
 
-    fn status_bar(&self, ui: &mut egui::Ui, shared: &Shared) {
+    fn status_bar(&mut self, ui: &mut egui::Ui, shared: &Shared) {
         let palette = theme::palette(shared.settings.theme, ui);
         ui.horizontal_centered(|ui| {
             let font = egui::TextStyle::Small.resolve(ui.style());
@@ -221,6 +229,8 @@ impl App {
                 if let Some(info) = &self.renderer {
                     ui.label(egui::RichText::new(&info.name).font(font).weak());
                 }
+                ui.add_space(12.0);
+                self.ops_status(ui, shared);
             });
         });
     }

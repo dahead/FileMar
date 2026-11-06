@@ -26,6 +26,7 @@ use filemar_core::listing::Listing;
 use filemar_core::listing::changes::{Change, NameIndex};
 use filemar_core::listing::sort::{self, SortOrder};
 use filemar_core::settings::{Settings, ViewMode};
+use filemar_core::undo::UndoEntry;
 use filemar_platform::{DiskSpace, Location, LocationGroup, Platform};
 use layout::Layout;
 use loader::{Loader, Msg};
@@ -52,12 +53,19 @@ pub struct Env<'a> {
 /// What the list asks of its tab or window.
 pub enum ListRequest {
     OpenInNewTab(PathBuf),
+    /// Something the user can undo happened (rename, new folder).
+    Undo(UndoEntry),
 }
 
 /// Results of background work started by the list (opening files, renaming, disk space).
 enum Async {
     Error(String),
-    Renamed(String),
+    Renamed {
+        old: String,
+        new: String,
+    },
+    /// A new folder or file was created (it is selected and renamed next).
+    Created(String),
     Disk(PathBuf, Option<DiskSpace>),
     /// Watcher changes of the folder, with the entries' metadata read on a worker.
     Changes(PathBuf, Vec<Change>),
@@ -82,10 +90,12 @@ pub struct FileList {
     /// The folder changed while this tab was in the background: reload when it is shown.
     stale: bool,
     error: Option<String>,
-    /// Message for the status bar (e.g. a file that could not be opened).
-    message: Option<String>,
+    /// Message for the status bar (e.g. a file that could not be opened) and whether it is an error.
+    message: Option<(String, bool)>,
     /// After a reload: select these names again (refresh keeps the selection, rename selects the new name).
     reselect: Option<Vec<String>>,
+    /// Start renaming the reselected item (a new folder or file).
+    rename_after_reselect: bool,
     colors: FolderColorMap,
     locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
@@ -157,6 +167,7 @@ impl FileList {
             error: None,
             message: None,
             reselect: None,
+            rename_after_reselect: false,
             colors: FolderColorMap::default(),
             locations,
             cloud: None,
@@ -225,10 +236,19 @@ impl FileList {
     fn receive(&mut self, settings: &Settings) {
         while let Ok(msg) = self.async_rx.try_recv() {
             match msg {
-                Async::Error(e) => self.message = Some(e),
-                Async::Renamed(name) => {
+                Async::Error(e) => self.message = Some((e, true)),
+                Async::Renamed { old, new } => {
                     self.refresh();
+                    self.reselect = Some(vec![new.clone()]);
+                    let entry = UndoEntry::Rename { folder: self.folder.clone(), pairs: vec![(old, new)] };
+                    self.requests.push(ListRequest::Undo(entry));
+                }
+                Async::Created(name) => {
+                    self.refresh();
+                    let path = self.folder.join(&name);
                     self.reselect = Some(vec![name]);
+                    self.rename_after_reselect = true;
+                    self.requests.push(ListRequest::Undo(UndoEntry::Created { paths: vec![path] }));
                 }
                 Async::Disk(folder, space) if folder == self.folder => self.disk = space,
                 Async::Disk(..) => {}
@@ -310,9 +330,11 @@ impl FileList {
 
     fn apply_reselect(&mut self) {
         let Some(names) = self.reselect.take() else { return };
+        let rename = std::mem::take(&mut self.rename_after_reselect);
         if names.is_empty() {
             return;
         }
+        self.sel.clear();
         let by_name: HashMap<&str, u32> = self.view.iter().map(|&i| (self.listing.name(i as usize), i)).collect();
         let mut first = None;
         for name in &names {
@@ -324,6 +346,9 @@ impl FileList {
         self.sel.cursor = first;
         self.sel.anchor = first;
         self.scroll_to = first;
+        if rename && first.is_some() {
+            self.begin_rename();
+        }
     }
 
     fn update_colors(&mut self, settings: &Settings) {

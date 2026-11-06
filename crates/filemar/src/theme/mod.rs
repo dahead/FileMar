@@ -32,6 +32,11 @@ pub fn palette(theme: Theme, ui: &egui::Ui) -> &'static Palette {
     palettes::of(theme).unwrap_or(if ui.visuals().dark_mode { &palettes::DARK } else { &palettes::LIGHT })
 }
 
+/// [`palette`] without a `Ui` (floating windows drawn on the context).
+pub fn palette_ctx(theme: Theme, ctx: &egui::Context) -> &'static Palette {
+    palettes::of(theme).unwrap_or(if ctx.global_style().visuals.dark_mode { &palettes::DARK } else { &palettes::LIGHT })
+}
+
 /// Linear mix of two colors (`t` = 0 → `a`, 1 → `b`), opaque.
 pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;

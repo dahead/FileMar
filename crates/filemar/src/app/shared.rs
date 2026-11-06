@@ -52,6 +52,8 @@ pub struct Shared {
     pub requests: Vec<Request>,
     /// A tray icon exists (minimize to tray, keep running in the tray).
     pub tray: bool,
+    /// File operations of all windows.
+    pub ops: crate::ops::Operations,
 }
 
 impl Shared {
@@ -72,6 +74,7 @@ impl Shared {
             locations,
             requests: Vec::new(),
             tray: false,
+            ops: crate::ops::Operations::new(platform),
         }
     }
 

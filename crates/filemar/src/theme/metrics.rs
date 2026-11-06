@@ -114,3 +114,17 @@ pub const SIDEBAR_WIDTH: f32 = 220.0;
 pub const SIDEBAR_MIN_WIDTH: f32 = 140.0;
 pub const SIDEBAR_ROW_HEIGHT: f32 = 28.0;
 pub const SIDEBAR_INDENT: f32 = 16.0;
+
+// ---- File operations (phase 7)
+/// Default size of the "File operations" panel.
+pub const OPS_PANEL_WIDTH: f32 = 520.0;
+pub const OPS_PANEL_HEIGHT: f32 = 440.0;
+pub const OPS_PANEL_MIN_WIDTH: f32 = 380.0;
+/// The expanded error list of one operation scrolls beyond this height.
+pub const OPS_ERRORS_HEIGHT: f32 = 160.0;
+/// Progress bar of the file operations in the status bar.
+pub const OPS_STATUS_BAR_WIDTH: f32 = 90.0;
+/// The summary text of the file operations in the status bar is cut off beyond this width.
+pub const OPS_STATUS_MAX_WIDTH: f32 = 360.0;
+/// Confirmation dialogs.
+pub const DIALOG_WIDTH: f32 = 400.0;

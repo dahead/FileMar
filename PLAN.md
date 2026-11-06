@@ -15,8 +15,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 4 – UI foundation | **done** (2026-11-06), visual check by the user pending |
 | 5 – File list | **done** (2026-11-06), check on Windows pending |
 | 6 – Tabs, navigation, windows | **done** (2026-11-06), checked on Linux/Hyprland except mouse interaction; Windows pending |
-| 7 – File operations UI | **next** |
-| 8–13 | open |
+| 7 – File operations UI | **done** (2026-11-06), copy/move are started from phase 8 on (clipboard, drag & drop) |
+| 8 – Clipboard, drag & drop, context menu | **next** |
+| 9–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -428,6 +429,33 @@ Result (2026-11-06):
 Background operations with the operations window, per-operation progress, pause/resume, cancel, copyable errors;
 conflict dialog designed fresh (FileMan open items 16–19): stays in front, source and target side by side,
 "identical size" hint, checksum compare button, Replace/Skip/Keep both/for all. Undo (Ctrl+Z).
+
+Result (2026-11-06):
+- `crates/filemar/src/ops/`: `Operations` (in `app::Shared`, one for all windows) starts engine operations
+  (`file_ops::Operation`, one thread each) with a channel conflict handler and polls them while something runs
+  (every 200 ms, no repaint when idle): progress snapshot, transfer rate (smoothed), conflicts, outcome. Finished
+  operations hand their undo entry to the window that started them; folder colors follow moved folders.
+- "File operations" panel (`ops/panel.rs`, `ops/card.rs`): a floating window inside the app window instead of a
+  separate OS window – it can never fall behind the file list. Header with the overall summary and progress, pause /
+  resume all, cancel all, copy all errors, remove finished; one card per operation (newest first) with title,
+  source/target, progress bar (glides, indeterminate while counting, static with reduced motion), sizes, items,
+  rate and time left, current item, pause/resume, cancel, remove. Opens by itself after 1.5 s in the window that
+  started the operation, at once for a conflict (taskbar attention if the window is not focused), from the status
+  bar entry (summary + small progress bar, warning color while a decision waits, error color for finished errors)
+  and Edit → Show file operations.
+- Conflicts inline in the card: "“name” already exists in “folder”", new (source) and existing (target) side by
+  side with folder, size (exact bytes on hover), date and "larger"/"newer" marks; same size (and date) is stated
+  with "Compare contents" – a byte-by-byte comparison on a worker (stops at the first difference, cancelled when
+  the conflict is decided) instead of SHA-256; Replace (accent), Skip, Keep both, "Apply to all remaining conflicts".
+- Errors per operation: "Show n errors" expands a selectable list ("path: message"), Copy button.
+- Commands now ready: Delete (Del, to the trash/Recycle Bin – no question, it can be undone), Delete permanently
+  (Shift+Del, confirmation dialog; Enter deletes, Esc cancels, keys do not reach the list meanwhile), Undo (Ctrl+Z,
+  per window, at most 50 steps: rename, move, copy, new folder/file, move to trash; runs on a worker, result in the
+  status bar, folder colors go back), New folder (Ctrl+Shift+N) and New text document (created with the first free
+  name, then selected and renamed), Show file operations. Renaming a colored folder keeps its color.
+- Platform: `Capabilities::trash_name` ("Recycle Bin" / "Trash") for the texts.
+- Open: copy and move have no trigger yet (paste and drag & drop in phase 8); exiting while operations run does not
+  ask yet (the operation threads end with the process).
 
 ### Phase 8 – Clipboard, drag & drop, context menu
 Copy/cut/paste (interoperable with Explorer and Nautilus/Dolphin), drag & drop in/out and inside the app,

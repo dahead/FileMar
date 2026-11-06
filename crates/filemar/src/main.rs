@@ -16,6 +16,7 @@ mod commands;
 mod icons;
 mod list;
 mod nav;
+mod ops;
 mod render;
 mod runner;
 mod sidebar;

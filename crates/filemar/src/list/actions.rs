@@ -2,8 +2,10 @@
 
 use super::{Async, FileList};
 use filemar_core::folder_colors::Rgb;
+use filemar_core::naming::unique_name;
 use filemar_core::settings::{Settings, ViewMode};
 use filemar_platform::ParentWindow;
+use std::path::PathBuf;
 
 /// Opening more files at once than this needs a confirmation (phase 8 context menu); until then they are skipped.
 const MAX_OPEN_AT_ONCE: usize = 16;
@@ -48,6 +50,35 @@ impl FileList {
                     ctx.request_repaint();
                 }
             }
+        });
+    }
+
+    /// Full paths of the selected items, in view order.
+    pub fn selected_paths(&self) -> Vec<PathBuf> {
+        self.sel.in_order(&self.view).map(|i| self.listing.path(&self.folder, i as usize)).collect()
+    }
+
+    /// Shows a message in the status bar (`error`: in the error color).
+    pub fn show_message(&mut self, text: String, error: bool) {
+        self.message = Some((text, error));
+    }
+
+    /// Creates "New folder" (or "New text document.txt" with `folder = false`) with the first free name on a
+    /// worker; the new item is then selected and renamed.
+    pub fn create_new(&mut self, folder: bool) {
+        let dir = self.folder.clone();
+        let tx = self.async_tx.clone();
+        let ctx = self.ctx.clone();
+        let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
+            let name = if folder { "New folder" } else { "New text document.txt" };
+            let path = unique_name(&dir, name, folder, "");
+            let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
+            let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let _ = tx.send(match result {
+                Ok(()) => Async::Created(created),
+                Err(e) => Async::Error(format!("Cannot create “{created}”: {e}")),
+            });
+            ctx.request_repaint();
         });
     }
 

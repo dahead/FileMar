@@ -33,6 +33,8 @@ pub struct Capabilities {
     pub run_as_admin: bool,
     /// The system has its own "Open with" dialog (Windows); otherwise the app lists [`AppInfo`]s.
     pub open_with_dialog: bool,
+    /// What the user knows the trash as: "Recycle Bin" (Windows), "Trash" (Linux desktops).
+    pub trash_name: &'static str,
 }
 
 /// An application that can open a file (Linux desktop entry).

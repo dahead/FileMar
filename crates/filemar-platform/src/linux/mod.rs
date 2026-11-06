@@ -37,7 +37,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities { run_as_admin: false, open_with_dialog: false }
+        Capabilities { run_as_admin: false, open_with_dialog: false, trash_name: "Trash" }
     }
 
     fn path_case(&self) -> PathCase {
