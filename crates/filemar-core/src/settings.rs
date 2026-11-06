@@ -200,14 +200,30 @@ impl Default for Settings {
 impl Settings {
     /// Loads `settings.toml` from `dir` (defaults if missing or broken).
     pub fn load(dir: &Path, case: PathCase) -> Settings {
-        let mut s: Settings = crate::store::load(&dir.join(crate::store::SETTINGS_FILE));
-        s.folder_colors.set_case(case);
-        s.large_icon_size = s.large_icon_size.clamp(32, 256);
-        s.columns.dedup();
-        if !s.columns.contains(&Column::Name) {
-            s.columns.insert(0, Column::Name);
+        let s: Settings = crate::store::load(&dir.join(crate::store::SETTINGS_FILE));
+        s.normalized(case)
+    }
+
+    /// Settings exported with [`Settings::export`]; unlike [`Settings::load`] a broken file is an error.
+    pub fn import(path: &Path, case: PathCase) -> Result<Settings, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let s: Settings = toml::from_str(&text).map_err(|e| e.to_string())?;
+        Ok(s.normalized(case))
+    }
+
+    /// Writes the settings to `path` (a backup the user keeps).
+    pub fn export(&self, path: &Path) -> std::io::Result<()> {
+        crate::store::save(path, self)
+    }
+
+    fn normalized(mut self, case: PathCase) -> Settings {
+        self.folder_colors.set_case(case);
+        self.large_icon_size = self.large_icon_size.clamp(32, 256);
+        self.columns.dedup();
+        if !self.columns.contains(&Column::Name) {
+            self.columns.insert(0, Column::Name);
         }
-        s
+        self
     }
 
     pub fn save(&self, dir: &Path) -> std::io::Result<()> {
@@ -240,6 +256,23 @@ mod tests {
         s.column_widths.insert("name".into(), 320.0);
         s.save(dir.path()).unwrap();
         assert_eq!(Settings::load(dir.path(), PathCase::Sensitive), s);
+    }
+
+    #[test]
+    fn export_then_import_gives_the_same_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("backup.toml");
+        let s = Settings { theme: Theme::Sage, language: "de".into(), ..Default::default() };
+        s.export(&file).unwrap();
+        assert_eq!(Settings::import(&file, PathCase::Sensitive).unwrap(), s);
+    }
+
+    #[test]
+    fn import_of_a_broken_file_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("broken.toml");
+        std::fs::write(&file, "theme = [").unwrap();
+        assert!(Settings::import(&file, PathCase::Sensitive).is_err());
     }
 
     #[test]
