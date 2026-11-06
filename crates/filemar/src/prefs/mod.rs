@@ -4,6 +4,8 @@
 
 mod about;
 mod autostart;
+mod backup;
+mod groups;
 mod pages;
 mod rows;
 mod shortcuts;
@@ -22,12 +24,27 @@ pub enum Page {
     Shell,
     Windows,
     Shortcuts,
+    Groups,
     About,
 }
 
+/// The parts of the window the settings work on directly (the tab groups page).
+pub struct WindowParts<'a> {
+    pub tabs: &'a mut crate::tabs::Tabs,
+    pub out: &'a mut Vec<crate::tabs::bar::BarAction>,
+}
+
 impl Page {
-    const ALL: [Page; 7] =
-        [Page::General, Page::Appearance, Page::Files, Page::Shell, Page::Windows, Page::Shortcuts, Page::About];
+    const ALL: [Page; 8] = [
+        Page::General,
+        Page::Appearance,
+        Page::Files,
+        Page::Groups,
+        Page::Shell,
+        Page::Windows,
+        Page::Shortcuts,
+        Page::About,
+    ];
 
     fn title(self) -> &'static str {
         t(match self {
@@ -36,6 +53,7 @@ impl Page {
             Page::Files => "Files and folders",
             Page::Shell => "Shell",
             Page::Windows => "Windows and tray",
+            Page::Groups => "Tab groups",
             Page::Shortcuts => "Keyboard shortcuts",
             Page::About => "About filemar",
         })
@@ -47,6 +65,8 @@ pub struct SettingsDialog {
     search: String,
     focus_search: bool,
     shortcuts: shortcuts::Editor,
+    groups: groups::GroupsPage,
+    backup: backup::Backup,
     autostart: autostart::Autostart,
     /// Name of the window's renderer (about page).
     renderer: String,
@@ -61,6 +81,8 @@ impl SettingsDialog {
             search: String::new(),
             focus_search: page != Page::Shortcuts,
             shortcuts: Default::default(),
+            groups: Default::default(),
+            backup: Default::default(),
             autostart: autostart::Autostart::start(ctx, shared.platform),
             renderer,
             hold_esc: false,
@@ -79,7 +101,8 @@ impl SettingsDialog {
     }
 
     /// Draws the window; returns true when it should close.
-    pub fn ui(&mut self, ui: &mut Ui, shared: &mut Shared, p: &'static Palette) -> bool {
+    pub fn ui(&mut self, ui: &mut Ui, shared: &mut Shared, win: WindowParts, p: &'static Palette) -> bool {
+        let mut win = win;
         self.autostart.poll();
         let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
         self.hold_esc = esc && (self.shortcuts.recording() || !self.search.is_empty());
@@ -96,7 +119,7 @@ impl SettingsDialog {
         ui.scope_builder(UiBuilder::new().max_rect(content), |ui| {
             egui::ScrollArea::vertical().id_salt(("settings_page", self.page as u8)).auto_shrink(false).show(ui, |ui| {
                 ui.set_width(ui.available_width() - 12.0);
-                self.pages_ui(ui, shared, p);
+                self.pages_ui(ui, shared, &mut win, p);
             })
         });
         let footer_rect = Rect::from_min_max(rect.left_bottom() - vec2(-divider_x + rect.left(), footer), rect.max);
@@ -156,12 +179,12 @@ impl SettingsDialog {
         }
     }
 
-    fn pages_ui(&mut self, ui: &mut Ui, shared: &mut Shared, p: &'static Palette) {
+    fn pages_ui(&mut self, ui: &mut Ui, shared: &mut Shared, win: &mut WindowParts, p: &'static Palette) {
         let filter = self.search.trim().to_lowercase();
         let mut rows = Rows::new(&filter, p);
         if rows.searching() {
             for page in Page::ALL {
-                self.page_ui(page, &mut rows, ui, shared);
+                self.page_ui(page, &mut rows, ui, shared, win);
             }
             if rows.shown == 0 {
                 ui.add_space(24.0);
@@ -169,11 +192,11 @@ impl SettingsDialog {
                 ui.label(RichText::new(text).color(p.text_secondary));
             }
         } else {
-            self.page_ui(self.page, &mut rows, ui, shared);
+            self.page_ui(self.page, &mut rows, ui, shared, win);
         }
     }
 
-    fn page_ui(&mut self, page: Page, r: &mut Rows, ui: &mut Ui, shared: &mut Shared) {
+    fn page_ui(&mut self, page: Page, r: &mut Rows, ui: &mut Ui, shared: &mut Shared, win: &mut WindowParts) {
         r.page(ui, page.title());
         let changed = match page {
             Page::General => pages::general(r, ui, shared, &mut self.autostart),
@@ -182,7 +205,11 @@ impl SettingsDialog {
             Page::Shell => pages::shell(r, ui, shared),
             Page::Windows => pages::windows(r, ui, shared),
             Page::Shortcuts => self.shortcuts.ui(r, ui, shared),
-            Page::About => about::ui(r, ui, shared, &self.renderer),
+            Page::Groups => {
+                self.groups.ui(r, ui, win.tabs, win.out);
+                false
+            }
+            Page::About => about::ui(r, ui, shared, &self.renderer) | self.backup.ui(r, ui, shared),
         };
         if changed {
             shared.save_settings();

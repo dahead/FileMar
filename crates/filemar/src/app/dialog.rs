@@ -85,7 +85,10 @@ impl App {
                 None => {}
             },
             Dialog::Properties(props) => close = props.ui(ui, p),
-            Dialog::Settings(settings) => close = settings.ui(ui, shared, p),
+            Dialog::Settings(settings) => {
+                let win = crate::prefs::WindowParts { tabs: &mut self.tabs, out: &mut self.bar_actions };
+                close = settings.ui(ui, shared, win, p);
+            }
             Dialog::ConfirmExit(count) => {
                 if let Some(answer) = confirm_exit_ui(ui, *count) {
                     shared.requests.extend(answer);

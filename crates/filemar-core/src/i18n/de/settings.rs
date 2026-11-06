@@ -158,4 +158,27 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Keep filemar open", "filemar offen lassen"),
     ("Cancel and quit", "Abbrechen und beenden"),
     ("Quit when finished", "Beenden, wenn fertig"),
+    // Tab groups page
+    ("Tab groups", "Tab-Gruppen"),
+    ("Groups of this window", "Gruppen dieses Fensters"),
+    ("No tab groups in this window.", "In diesem Fenster gibt es keine Tab-Gruppen."),
+    ("Group", "Gruppe"),
+    ("1 tab", "1 Tab"),
+    ("{} tabs", "{} Tabs"),
+    ("Move up", "Nach oben"),
+    ("Move down", "Nach unten"),
+    ("Closes its tabs as well", "Schließt auch ihre Tabs"),
+    ("New group", "Neue Gruppe"),
+    ("A new tab of the current folder in a new group", "Ein neuer Tab des aktuellen Ordners in einer neuen Gruppe"),
+    // Back up settings
+    ("Back up settings", "Einstellungen sichern"),
+    (
+        "Exports theme, shortcuts, favorites and all other settings to a file, or replaces them with one.",
+        "Exportiert Design, Tastenkombinationen, Favoriten und alle anderen Einstellungen in eine Datei oder ersetzt sie durch eine.",
+    ),
+    ("Export", "Exportieren"),
+    ("Import", "Importieren"),
+    ("Saved to {}", "Gespeichert unter {}"),
+    ("Settings from {} are in use now.", "Die Einstellungen aus {} gelten jetzt."),
+    ("That did not work: {}", "Das hat nicht geklappt: {}"),
 ];

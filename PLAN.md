@@ -614,7 +614,10 @@ Result (2026-11-06; builds and clippy clean for Linux and Windows, start-up smok
   `i18n/de/*.rs` (~500 entries, keyed by the English wording, fallback English), switchable live; "" follows the OS
   (`Platform::ui_language`: Windows display language, Linux `LC_ALL`/`LC_MESSAGES`/`LANGUAGE`/`LANG`). Numbers use
   German separators in German. Fixed at creation (not switched live): tray menu, titles of running operations.
-- Not done: tab groups / custom commands pages (FileMan), settings export/import, updates page (phase 12).
+- Done later (open-items pass): "Tab groups" page (the window's groups in bar order: name and color live, order,
+  ungroup, close, new group with a tab of the current folder) and "Back up settings" on the about page (export to a
+  file, import from one – `Settings::export` / `Settings::import`, tested). Custom commands come with phase 13,
+  the updates page with phase 12.
 
 ### Phase 12 – Updates and packaging
 - Windows: ZIP with `filemar.exe` + SHA-256 manifest, self-update from a share or https (`self_replace`).
