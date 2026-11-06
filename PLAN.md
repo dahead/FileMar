@@ -10,8 +10,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 |---|---|
 | 0 – Spike | **done** (2026-11-06), results in `docs/spike.md` |
 | 1 – Project setup | **done** (2026-11-06) |
-| 2 – Core logic | **next** |
-| 3–13 | open |
+| 2 – Core logic | **done** (2026-11-06) |
+| 3 – Platform layer | **next** |
+| 4–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -264,6 +265,24 @@ Settings and session model, `FileItem`, natural sort, filter (`*`/`?`), quick fi
 (regex `$1`, `{name}`, `{n}`, `{date}`, `{today}`, case, duplicates, invalid names, swapped names), ZIP browsing/extracting
 (zip-slip guard, no overwrite)/compressing, full-text search (parallel, skip binary / > 50 MB / cloud-only), folder sizes,
 file operation engine (copy/move/delete/trash, scan, progress, pause, cancel, conflicts), undo stack.
+
+Result (2026-11-06), behavior checked against FileMan 0.19.2:
+- `listing` (arena + interned extensions + 16-byte natural sort key per item, 72 bytes/item), `listing::sort`,
+  `listing::filter` (text filter + quick filters + top extensions). 100k items on the VM: sort by name 5.9 ms,
+  type 4.7 ms, date/size 2.5 ms, filter 0.6–1.4 ms, incremental insert position 0.2 µs.
+- `settings` (`settings.toml`), `session` (`session.json`: windows, closed windows, tab sessions, recent folders),
+  `history`, `folder_colors`, `store` (atomic writes, `FILEMAR_CONFIG_DIR` override), `ids`.
+- `rename` (preview with problems, execution with swaps and case-only changes), `zip_archive` (browse, extract
+  with zip-slip guard and no overwrite, compress), `search` (name and full-text), `folder_sizes`, `file_ops`
+  (engine with conflicts through a channel), `undo`.
+- Platform hooks the platform layer must provide in phase 3: `dir_reader::DirReader` (fast enumeration with
+  Windows attributes, `enter_link` for cloud roots), `file_ops::Trash` (trash + restore), `paths::PathCase`
+  and `naming::NameRules` per platform.
+- Not done here: limiting folder-size computations to 2 at a time and joining duplicate requests (scheduling
+  belongs to the UI worker pool, phase 5); SHA-256 for properties (phase 9).
+- Benchmarks: `crates/filemar-core/benches/listing.rs`, `scripts/bench.ps1` / `bench.sh` with a baseline per
+  machine in `benchmarks/`. The development VM is noisy (other apps use the CPU): suspected regressions are
+  measured again, the fastest run counts.
 
 ### Phase 3 – Platform layer
 Trait `Platform` with Windows and Linux implementations: icons, thumbnails, trash, open/open with/run as admin,

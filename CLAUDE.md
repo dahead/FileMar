@@ -34,8 +34,11 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
   $env:FILEMAR_RENDERER="gpu"; cargo run --release # renderer: cpu (default) or gpu
   .\scripts\build.ps1 [-Patch|-NoBump]             # tests, minor version bump, release build into publish\
+  .\scripts\bench.ps1 [-SaveBaseline]              # criterion benchmarks vs benchmarks\baseline-<host>.json
   ```
-  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`. Version lives in `[workspace.package]`.
+  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline]`.
+  Version lives in `[workspace.package]`. The dev VM is noisy (other apps load the CPU); the bench script re-measures
+  suspected regressions and counts the fastest run.
 - Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
 - `spike/` is its own standalone workspace – run cargo inside `spike/` (commands in `docs/spike.md` §6).
   The spike uses `FILEMAR_RENDERER=soft|wgpu`, the product `cpu|gpu`.
@@ -44,6 +47,12 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
 
 - `crates/filemar-core`: pure logic, no UI, no platform code. `tests/loc_limit.rs` is registered as an integration
   test of this crate (`[[test]]` in its `Cargo.toml`) because a virtual workspace root cannot own tests.
+- Core conventions: no `#[cfg(target_os)]` – platform differences come in as values/traits: `paths::PathCase`
+  (case-insensitive paths on Windows), `naming::NameRules`, `dir_reader::DirReader` (fast native enumeration),
+  `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints). The file list works on
+  `listing::Listing` (string arenas, no per-item allocation) and sorts/filters index vectors (`listing::sort`,
+  `listing::filter`); `FileItem::name_key` is a precomputed natural-sort prefix key that must agree with
+  `natural_cmp` (test `natural_key_agrees_with_natural_cmp`).
 - `crates/filemar-platform`: `Platform` trait; `src/windows/` and `src/linux/` are the only places for OS-specific code.
 - `crates/filemar`: the binary. No eframe – `runner.rs` is an own winit event loop (egui-winit input, repaint via an
   `EventLoopProxy` user event, drops all window state in `exiting` to avoid the Linux exit crash). `render/` holds the

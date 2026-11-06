@@ -1,0 +1,191 @@
+use super::*;
+use std::fs;
+use std::sync::Mutex;
+
+fn ctx(resolution: Resolution) -> OpContext {
+    OpContext { case: PathCase::Sensitive, trash: Arc::new(NoTrash), conflicts: Arc::new(FixedDecision(resolution)) }
+}
+
+fn run_op(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, ctx: &OpContext) -> OpOutcome {
+    let request = OpRequest { kind, sources: sources.to_vec(), target: target.map(Path::to_path_buf) };
+    let progress = Progress::default();
+    let outcome = run(&request, ctx, &Control::new(), &progress);
+    assert_eq!(progress.phase(), Phase::Done);
+    outcome
+}
+
+fn read(p: &Path) -> String {
+    fs::read_to_string(p).unwrap()
+}
+
+/// src/{a.txt, dir/{b.txt, sub/c.txt}}, dst/
+fn setup() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let (src, dst) = (dir.path().join("src"), dir.path().join("dst"));
+    fs::create_dir_all(src.join("dir/sub")).unwrap();
+    fs::create_dir_all(&dst).unwrap();
+    fs::write(src.join("a.txt"), "A").unwrap();
+    fs::write(src.join("dir/b.txt"), "B").unwrap();
+    fs::write(src.join("dir/sub/c.txt"), "C").unwrap();
+    (dir, src, dst)
+}
+
+#[test]
+fn copy_files_and_folders() {
+    let (_d, src, dst) = setup();
+    let old = filetime::FileTime::from_unix_time(1_600_000_000, 0);
+    filetime::set_file_mtime(src.join("a.txt"), old).unwrap();
+    let request =
+        OpRequest { kind: OpKind::Copy, sources: vec![src.join("a.txt"), src.join("dir")], target: Some(dst.clone()) };
+    let op = Operation::start(request, ctx(Resolution::Skip));
+    let progress = op.progress.clone();
+    let out = op.wait();
+    assert!(out.errors.is_empty(), "{}", out.errors_text());
+    assert_eq!(out.created, [dst.join("a.txt"), dst.join("dir")]);
+    assert_eq!(read(&dst.join("dir/sub/c.txt")), "C");
+    assert_eq!(filetime::FileTime::from_last_modification_time(&fs::metadata(dst.join("a.txt")).unwrap()), old);
+    let snap = progress.snapshot();
+    assert_eq!((snap.done_bytes, snap.total_bytes), (3, 3));
+    assert_eq!(snap.fraction(), 1.0);
+    assert!(src.join("a.txt").exists(), "copy keeps the source");
+}
+
+#[test]
+fn copy_into_same_folder_and_into_itself() {
+    let (_d, src, _dst) = setup();
+    let c = ctx(Resolution::Skip);
+    let out = run_op(OpKind::Copy, &[src.join("a.txt"), src.join("a.txt")], Some(&src), &c);
+    assert_eq!(out.created, [src.join("a - Copy.txt"), src.join("a - Copy (2).txt")]);
+    let out = run_op(OpKind::Copy, &[src.join("dir")], Some(&src.join("dir/sub")), &c);
+    assert_eq!(out.errors.len(), 1);
+    assert!(out.created.is_empty());
+    let out = run_op(OpKind::Copy, &[src.join("missing")], Some(&src), &c);
+    assert_eq!(out.errors[0].message, "Not found");
+}
+
+#[test]
+fn move_renames_and_merges() {
+    let (_d, src, dst) = setup();
+    fs::create_dir_all(dst.join("dir")).unwrap();
+    fs::write(dst.join("dir/existing.txt"), "E").unwrap();
+    let out = run_op(OpKind::Move, &[src.join("a.txt"), src.join("dir")], Some(&dst), &ctx(Resolution::Skip));
+    assert!(out.errors.is_empty(), "{}", out.errors_text());
+    assert!(!src.join("a.txt").exists() && !src.join("dir").exists(), "merged source folder is removed");
+    assert_eq!(read(&dst.join("dir/existing.txt")), "E");
+    assert_eq!(read(&dst.join("dir/sub/c.txt")), "C");
+    assert!(out.moved.contains(&(src.join("a.txt"), dst.join("a.txt"))));
+    assert!(out.moved.contains(&(src.join("dir/sub"), dst.join("dir/sub"))), "merge records the moved children");
+    let out = run_op(OpKind::Move, &[dst.join("a.txt")], Some(&dst), &ctx(Resolution::Skip));
+    assert!(out.moved.is_empty() && out.errors.is_empty(), "moving into the same folder does nothing");
+}
+
+#[test]
+fn conflicts() {
+    let (_d, src, dst) = setup();
+    fs::write(dst.join("a.txt"), "old").unwrap();
+    let out = run_op(OpKind::Copy, &[src.join("a.txt")], Some(&dst), &ctx(Resolution::Skip));
+    assert_eq!(read(&dst.join("a.txt")), "old");
+    assert!(out.created.is_empty());
+    run_op(OpKind::Copy, &[src.join("a.txt")], Some(&dst), &ctx(Resolution::KeepBoth));
+    assert_eq!(read(&dst.join("a (2).txt")), "A");
+    let mut perms = fs::metadata(dst.join("a.txt")).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(dst.join("a.txt"), perms).unwrap();
+    let out = run_op(OpKind::Move, &[src.join("a.txt")], Some(&dst), &ctx(Resolution::Replace));
+    assert!(out.errors.is_empty(), "{}", out.errors_text());
+    assert_eq!(read(&dst.join("a.txt")), "A", "replaces read-only targets");
+    fs::write(dst.join("dir"), "a file named like the folder").unwrap();
+    let out = run_op(OpKind::Copy, &[src.join("dir")], Some(&dst), &ctx(Resolution::Replace));
+    assert_eq!(out.errors[0].message, "A file and a folder have the same name");
+}
+
+#[test]
+fn conflict_dialog_through_a_channel() {
+    let (_d, src, dst) = setup();
+    fs::write(dst.join("a.txt"), "old").unwrap();
+    fs::write(src.join("z.txt"), "Z").unwrap();
+    fs::write(dst.join("z.txt"), "old").unwrap();
+    let (handler, requests) = channel_handler();
+    let ctx = OpContext { case: PathCase::Sensitive, trash: Arc::new(NoTrash), conflicts: handler };
+    let request = OpRequest {
+        kind: OpKind::Copy,
+        sources: vec![src.join("a.txt"), src.join("z.txt")],
+        target: Some(dst.clone()),
+    };
+    let op = Operation::start(request, ctx);
+    let first = requests.recv().unwrap();
+    assert!(!first.conflict.same_size());
+    assert_eq!(op.progress.phase(), Phase::Conflict);
+    first.reply.send(Decision { resolution: Resolution::Replace, for_all: true }).unwrap();
+    let out = op.wait();
+    assert!(requests.try_recv().is_err(), "for_all answers the second conflict");
+    assert_eq!(read(&dst.join("z.txt")), "Z");
+    assert!(!out.cancelled);
+
+    // Closing the dialog (dropping the reply) cancels.
+    let (handler, requests) = channel_handler();
+    let ctx = OpContext { case: PathCase::Sensitive, trash: Arc::new(NoTrash), conflicts: handler };
+    let request =
+        OpRequest { kind: OpKind::Copy, sources: vec![src.join("dir/b.txt")], target: Some(src.join("dir/sub")) };
+    fs::write(src.join("dir/sub/b.txt"), "x").unwrap();
+    let op = Operation::start(request, ctx);
+    drop(requests.recv().unwrap());
+    assert!(op.wait().cancelled);
+}
+
+#[test]
+fn delete_and_trash() {
+    let (_d, src, _dst) = setup();
+    let mut perms = fs::metadata(src.join("dir/b.txt")).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(src.join("dir/b.txt"), perms).unwrap();
+    let out = run_op(OpKind::Delete, &[src.join("dir")], None, &ctx(Resolution::Skip));
+    assert!(out.errors.is_empty(), "{}", out.errors_text());
+    assert_eq!(out.deleted, [src.join("dir")]);
+    assert!(!src.join("dir").exists());
+
+    struct FakeTrash(Mutex<Vec<PathBuf>>);
+    impl Trash for FakeTrash {
+        fn trash(&self, paths: &[PathBuf]) -> Vec<(PathBuf, String)> {
+            for p in paths {
+                fs::remove_file(p).unwrap();
+                self.0.lock().unwrap().push(p.clone());
+            }
+            Vec::new()
+        }
+        fn restore(&self, _original: &Path) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let trash = Arc::new(FakeTrash(Mutex::new(Vec::new())));
+    let c = OpContext { trash: trash.clone(), ..ctx(Resolution::Skip) };
+    let out = run_op(OpKind::Trash, &[src.join("a.txt")], None, &c);
+    assert_eq!(out.trashed, [src.join("a.txt")]);
+    assert_eq!(trash.0.lock().unwrap().len(), 1);
+    let out = run_op(OpKind::Trash, &[src.join("nothing")], None, &ctx(Resolution::Skip));
+    assert_eq!(out.errors[0].message, "No trash available");
+}
+
+#[cfg(unix)]
+#[test]
+fn links_are_not_followed() {
+    let (_d, src, dst) = setup();
+    std::os::unix::fs::symlink(src.join("dir"), src.join("link")).unwrap();
+    let out = run_op(OpKind::Copy, &[src.join("link")], Some(&dst), &ctx(Resolution::Skip));
+    assert_eq!(out.errors[0].message, "Linked folder (junction/symlink) – skipped");
+    let out = run_op(OpKind::Delete, &[src.join("link")], None, &ctx(Resolution::Skip));
+    assert!(out.errors.is_empty());
+    assert!(!src.join("link").exists());
+    assert!(src.join("dir/sub/c.txt").exists(), "the link target is untouched");
+}
+
+#[test]
+fn content_comparison() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b, c) = (dir.path().join("a"), dir.path().join("b"), dir.path().join("c"));
+    fs::write(&a, "same").unwrap();
+    fs::write(&b, "same").unwrap();
+    fs::write(&c, "diff").unwrap();
+    assert!(same_content(&a, &b, &Control::new()).unwrap());
+    assert!(!same_content(&a, &c, &Control::new()).unwrap());
+}

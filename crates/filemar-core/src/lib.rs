@@ -1,6 +1,24 @@
 //! filemar core logic: settings, session, listing model, sorting, filtering, file operation engine.
 //! No UI and no platform-specific code; everything here is unit-tested.
 
+pub mod control;
+pub mod dir_reader;
+pub mod file_ops;
+pub mod folder_colors;
+pub mod folder_sizes;
+pub mod history;
+pub mod ids;
+pub mod listing;
+pub mod naming;
+pub mod paths;
+pub mod rename;
+pub mod search;
+pub mod session;
+pub mod settings;
+pub mod store;
+pub mod undo;
+pub mod zip_archive;
+
 /// Application name, used for the window title, config folder and binary.
 pub const APP_NAME: &str = "filemar";
 

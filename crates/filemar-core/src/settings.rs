@@ -1,0 +1,178 @@
+//! User settings (`settings.toml`). Changing state that is not a preference (open tabs, window positions,
+//! recent folders) lives in the session instead, see [`crate::session`].
+
+use crate::folder_colors::FolderColors;
+use crate::listing::sort::SortOrder;
+use crate::paths::PathCase;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ViewMode {
+    #[default]
+    Details,
+    List,
+    Tiles,
+    MediumIcons,
+    LargeIcons,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+    Graphite,
+    Midnight,
+    Slate,
+    Sand,
+    Sage,
+    Cyberpunk,
+    Neon,
+    Miami,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RendererChoice {
+    /// CPU first, switch to the GPU if a real one is found.
+    #[default]
+    Automatic,
+    Cpu,
+    Gpu,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    // Appearance
+    pub theme: Theme,
+    /// "" = follow the operating system.
+    pub language: String,
+    pub renderer: RendererChoice,
+    pub show_hidden: bool,
+    pub show_thumbnails: bool,
+    pub large_icon_size: u32,
+    pub always_show_menu: bool,
+    pub fullscreen_show_tabs: bool,
+
+    // File list
+    pub default_view: ViewMode,
+    pub sort: SortOrder,
+    pub column_widths: BTreeMap<String, f32>,
+    /// Last view chosen per folder (path key -> view).
+    pub folder_views: BTreeMap<String, ViewMode>,
+    pub folder_colors: FolderColors,
+    pub search_recursive: bool,
+
+    // Sidebar
+    pub favorites: Vec<String>,
+    pub pinned_folders: Vec<String>,
+
+    // Startup and windows
+    pub restore_tabs: bool,
+    pub single_instance: bool,
+    pub show_tray_icon: bool,
+    pub minimize_to_tray: bool,
+    pub start_minimized: bool,
+    pub keep_running_in_tray: bool,
+
+    // Terminal
+    /// Shell id as detected by the platform layer ("" = platform default).
+    pub default_shell: String,
+    pub terminal_below: bool,
+    pub terminal_follows_folder: bool,
+
+    // Updates
+    pub check_for_updates: bool,
+    pub update_url: String,
+    pub skipped_update: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: Theme::System,
+            language: String::new(),
+            renderer: RendererChoice::Automatic,
+            show_hidden: false,
+            show_thumbnails: false,
+            large_icon_size: 96,
+            always_show_menu: false,
+            fullscreen_show_tabs: true,
+            default_view: ViewMode::Details,
+            sort: SortOrder::default(),
+            column_widths: BTreeMap::new(),
+            folder_views: BTreeMap::new(),
+            folder_colors: FolderColors::default(),
+            search_recursive: false,
+            favorites: Vec::new(),
+            pinned_folders: Vec::new(),
+            restore_tabs: true,
+            single_instance: true,
+            show_tray_icon: false,
+            minimize_to_tray: false,
+            start_minimized: false,
+            keep_running_in_tray: false,
+            default_shell: String::new(),
+            terminal_below: true,
+            terminal_follows_folder: false,
+            check_for_updates: true,
+            update_url: String::new(),
+            skipped_update: String::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Loads `settings.toml` from `dir` (defaults if missing or broken).
+    pub fn load(dir: &Path, case: PathCase) -> Settings {
+        let mut s: Settings = crate::store::load(&dir.join(crate::store::SETTINGS_FILE));
+        s.folder_colors.set_case(case);
+        s.large_icon_size = s.large_icon_size.clamp(32, 256);
+        s
+    }
+
+    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
+        crate::store::save(&dir.join(crate::store::SETTINGS_FILE), self)
+    }
+
+    /// The view for `folder`: the one last chosen there, else `tab_view`, else the default view.
+    pub fn view_for(&self, folder: &Path, case: PathCase, tab_view: Option<ViewMode>) -> ViewMode {
+        self.folder_views.get(&case.path_key(folder)).copied().or(tab_view).unwrap_or(self.default_view)
+    }
+
+    pub fn set_folder_view(&mut self, folder: &Path, case: PathCase, view: ViewMode) {
+        self.folder_views.insert(case.path_key(folder), view);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::folder_colors::Rgb;
+    use crate::listing::sort::SortKey;
+
+    #[test]
+    fn round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = Settings { theme: Theme::Midnight, show_hidden: true, ..Default::default() };
+        s.sort = SortOrder { key: SortKey::Size, descending: true };
+        s.folder_colors.set(Path::new("/data"), Some(Rgb(1, 2, 3)));
+        s.favorites.push("/home/me".into());
+        s.column_widths.insert("name".into(), 320.0);
+        s.save(dir.path()).unwrap();
+        assert_eq!(Settings::load(dir.path(), PathCase::Sensitive), s);
+    }
+
+    #[test]
+    fn folder_views() {
+        let mut s = Settings::default();
+        let case = PathCase::Insensitive;
+        assert_eq!(s.view_for(Path::new("/x"), case, None), ViewMode::Details);
+        assert_eq!(s.view_for(Path::new("/x"), case, Some(ViewMode::List)), ViewMode::List);
+        s.set_folder_view(Path::new("/X/"), case, ViewMode::Tiles);
+        assert_eq!(s.view_for(Path::new("/x"), case, Some(ViewMode::List)), ViewMode::Tiles);
+    }
+}

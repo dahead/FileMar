@@ -1,0 +1,146 @@
+//! File name rules: splitting into stem and extension, unique names ("name (2).ext", "name - Copy.ext")
+//! and validity checks. The platform layer chooses the [`NameRules`].
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+/// Splits a file name into stem and extension (with the dot). Folders and names whose only dot is the
+/// first character (".bashrc") have no extension.
+pub fn split_name(name: &str, is_dir: bool) -> (&str, &str) {
+    if is_dir {
+        return (name, "");
+    }
+    match name.rfind('.') {
+        Some(p) if p > 0 => name.split_at(p),
+        _ => (name, ""),
+    }
+}
+
+/// First free name in `dir` for `name`: the name itself, else `stem{suffix}ext`, then `stem{suffix} (2)ext`, ...
+/// With `suffix = ""` this gives "name (2).ext"; with " - Copy" it gives "name - Copy.ext", "name - Copy (2).ext".
+pub fn unique_name(dir: &Path, name: &str, is_dir: bool, suffix: &str) -> PathBuf {
+    let candidate = dir.join(name);
+    if suffix.is_empty() && !exists(&candidate) {
+        return candidate;
+    }
+    let (stem, ext) = split_name(name, is_dir);
+    let first = dir.join(format!("{stem}{suffix}{ext}"));
+    if !suffix.is_empty() && !exists(&first) {
+        return first;
+    }
+    (2u32..)
+        .map(|n| dir.join(format!("{stem}{suffix} ({n}){ext}")))
+        .find(|p| !exists(p))
+        .expect("an unused name exists")
+}
+
+/// Like [`unique_name`] but for an OS name that may not be valid Unicode (kept lossy only then).
+pub fn unique_os_name(dir: &Path, name: &OsString, is_dir: bool, suffix: &str) -> PathBuf {
+    match name.to_str() {
+        Some(s) => unique_name(dir, s, is_dir, suffix),
+        None => unique_name(dir, &name.to_string_lossy(), is_dir, suffix),
+    }
+}
+
+fn exists(path: &Path) -> bool {
+    path.symlink_metadata().is_ok()
+}
+
+/// Which names a file system accepts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NameRules {
+    pub invalid_chars: &'static [char],
+    /// Windows: control characters, reserved device names (CON, NUL, COM1, ...) and trailing dots/spaces.
+    pub windows_rules: bool,
+}
+
+const WINDOWS_INVALID: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+const WINDOWS_RESERVED: &[&str] = &[
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2",
+    "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
+
+impl NameRules {
+    pub const WINDOWS: NameRules = NameRules { invalid_chars: WINDOWS_INVALID, windows_rules: true };
+    pub const POSIX: NameRules = NameRules { invalid_chars: &['/'], windows_rules: false };
+
+    /// Why `name` cannot be used, or `None` if it is valid.
+    pub fn problem(&self, name: &str) -> Option<NameProblem> {
+        if name.is_empty() || name == "." || name == ".." {
+            return Some(NameProblem::Empty);
+        }
+        if name.contains('\0') || name.contains(self.invalid_chars) {
+            return Some(NameProblem::InvalidCharacters);
+        }
+        if self.windows_rules {
+            if name.chars().any(|c| (c as u32) < 32) {
+                return Some(NameProblem::InvalidCharacters);
+            }
+            let stem = name.split('.').next().unwrap_or("").trim_end().to_ascii_lowercase();
+            if WINDOWS_RESERVED.contains(&stem.as_str()) {
+                return Some(NameProblem::Reserved);
+            }
+        }
+        None
+    }
+
+    /// Cleans a typed name like FileMan does: trims spaces and (on Windows) trailing dots.
+    pub fn clean<'a>(&self, name: &'a str) -> &'a str {
+        let trimmed = name.trim();
+        if self.windows_rules { trimmed.trim_end_matches(['.', ' ']) } else { trimmed }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NameProblem {
+    Empty,
+    InvalidCharacters,
+    Reserved,
+}
+
+impl NameProblem {
+    pub fn message(self) -> &'static str {
+        match self {
+            NameProblem::Empty => "Empty name",
+            NameProblem::InvalidCharacters => "Invalid characters",
+            NameProblem::Reserved => "Reserved name",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split() {
+        assert_eq!(split_name("a.tar.gz", false), ("a.tar", ".gz"));
+        assert_eq!(split_name(".bashrc", false), (".bashrc", ""));
+        assert_eq!(split_name("my.dir", true), ("my.dir", ""));
+        assert_eq!(split_name("noext", false), ("noext", ""));
+    }
+
+    #[test]
+    fn unique_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        assert_eq!(unique_name(d, "a.txt", false, ""), d.join("a.txt"));
+        std::fs::write(d.join("a.txt"), "").unwrap();
+        assert_eq!(unique_name(d, "a.txt", false, ""), d.join("a (2).txt"));
+        assert_eq!(unique_name(d, "a.txt", false, " - Copy"), d.join("a - Copy.txt"));
+        std::fs::write(d.join("a - Copy.txt"), "").unwrap();
+        assert_eq!(unique_name(d, "a.txt", false, " - Copy"), d.join("a - Copy (2).txt"));
+    }
+
+    #[test]
+    fn rules() {
+        let w = NameRules::WINDOWS;
+        assert_eq!(w.problem("a?b"), Some(NameProblem::InvalidCharacters));
+        assert_eq!(w.problem("CON.txt"), Some(NameProblem::Reserved));
+        assert_eq!(w.problem(""), Some(NameProblem::Empty));
+        assert_eq!(w.problem("ok.txt"), None);
+        assert_eq!(NameRules::POSIX.problem("a?b"), None);
+        assert_eq!(NameRules::POSIX.problem("a/b"), Some(NameProblem::InvalidCharacters));
+        assert_eq!(w.clean("  name.. "), "name");
+    }
+}
