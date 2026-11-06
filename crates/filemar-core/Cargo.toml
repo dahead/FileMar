@@ -1,0 +1,14 @@
+[package]
+name = "filemar-core"
+description = "filemar core logic: no UI, no platform code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+# Repository-wide checks live in the top-level tests/ folder; they run with this crate
+# because it builds fastest (no UI or platform dependencies).
+[[test]]
+name = "loc_limit"
+path = "../../tests/loc_limit.rs"

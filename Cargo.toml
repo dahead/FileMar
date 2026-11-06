@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+repository = "https://codeberg.org/dahead/FileMar"
+
+[workspace.dependencies]
+filemar-core = { path = "crates/filemar-core" }
+filemar-platform = { path = "crates/filemar-platform" }
+egui = { version = "0.37", features = ["default_fonts"] }
+egui-winit = "0.37"
+egui-wgpu = "0.37"
+winit = "0.30"
+softbuffer = "0.4"
+# egui_software_backend, egui 0.37 port (imported as `egui_software_backend`)
+hdrshot-egui-backend = "0.2"
+pollster = "1"
+mimalloc = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false

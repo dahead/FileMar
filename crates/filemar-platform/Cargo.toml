@@ -1,0 +1,8 @@
+[package]
+name = "filemar-platform"
+description = "filemar platform layer: the Platform trait with Windows and Linux implementations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
