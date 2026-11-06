@@ -78,6 +78,16 @@ impl FileList {
             self.confirm_open = Some(files.len());
             return;
         }
+        if !self.is_read_only() {
+            // Files inside a ZIP file have no lasting path: they are not remembered.
+            self.requests.push(super::ListRequest::Opened(files.clone()));
+        }
+        self.open_files(files);
+    }
+
+    /// Opens `files` with their default applications on a worker (items of a ZIP file are extracted first);
+    /// errors show in the status bar.
+    pub fn open_files(&self, files: Vec<std::path::PathBuf>) {
         let platform = self.platform;
         let tx = self.async_tx.clone();
         let ctx = self.ctx.clone();

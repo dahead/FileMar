@@ -19,6 +19,8 @@ pub struct Session {
     pub closed_windows: Vec<WindowSession>,
     pub tab_sessions: Vec<SavedTabSession>,
     pub recent_folders: RecentFolders,
+    /// Files opened from filemar, newest first.
+    pub recent_files: RecentFolders,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

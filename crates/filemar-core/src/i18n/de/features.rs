@@ -33,4 +33,8 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "Schließt die Tabs dieses Fensters; sie lassen sich wieder öffnen",
     ),
     ("Add to window", "Zum Fenster hinzufügen"),
+    // ---- Recent files
+    ("Recent files …", "Zuletzt geöffnete Dateien …"),
+    ("Recent file", "Zuletzt geöffnet"),
+    ("Recently opened files – type to filter", "Zuletzt geöffnete Dateien – zum Filtern tippen"),
 ];

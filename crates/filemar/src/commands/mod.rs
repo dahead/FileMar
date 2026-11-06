@@ -79,6 +79,8 @@ pub enum Cmd {
     ParentFolder,
     EnterAddress,
     RecentFolders,
+    /// Recently opened files (a filtered quick jump).
+    RecentFiles,
     QuickJump,
     CommandPalette,
     Filter,

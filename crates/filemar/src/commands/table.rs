@@ -128,6 +128,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::ParentFolder, Go, 0, "Parent folder", alt(Key::ArrowUp), true),
     c(Cmd::EnterAddress, Go, 1, "Enter address", ctrl(Key::L), true),
     c(Cmd::RecentFolders, Go, 1, "Recent folders", alt(Key::ArrowDown), true),
+    c(Cmd::RecentFiles, Go, 1, "Recent files …", ctrl_shift(Key::O), true),
     c(Cmd::QuickJump, Go, 1, "Quick jump …", ctrl(Key::P), true),
     c(Cmd::CommandPalette, Go, 1, "Commands …", ctrl_shift(Key::P), true),
     c(Cmd::Filter, Go, 2, "Filter", ctrl(Key::F), true),

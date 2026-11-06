@@ -67,6 +67,8 @@ pub struct Env<'a> {
 /// What the list asks of its tab or window.
 pub enum ListRequest {
     OpenInNewTab(PathBuf),
+    /// These files were opened (recent files).
+    Opened(Vec<PathBuf>),
     /// Something the user can undo happened (rename, new folder).
     Undo(UndoEntry),
 }
