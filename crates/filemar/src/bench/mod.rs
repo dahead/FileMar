@@ -1,10 +1,13 @@
 //! Self-test and benchmark mode: `FILEMAR_BENCH=<log file>` measures the start, a folder with 100,000 files (new
 //! tab, from the tab's folder cache), sorting, filtering, frame times and memory in the first window, appends the
 //! results to the log and quits without saving settings or session. The folder is `FILEMAR_BENCH_DIR` or
-//! `<temp>/filemar-bench-100k` (created once, not timed). FileMan has the same mode (`FILEMAN_BENCH`); see
-//! `docs/bench-mode.md` for the comparison.
+//! `<temp>/filemar-bench-100k` (created once, not timed). `FILEMAR_BENCH_ONLY=sort,zoom,…` runs only those groups
+//! ([`scenarios::NAMES`]). FileMan has the same mode (`FILEMAN_BENCH`); see `docs/bench-mode.md`.
 
 mod folder;
+mod scenarios;
+
+use scenarios::{Action, Group, SCENARIOS};
 
 use crate::app::{App, Shared};
 use crate::commands::Cmd;
@@ -56,6 +59,16 @@ enum Step {
     Frames {
         left: usize,
     },
+    /// Action `action` of scenario `index`; `issued` as for sorting.
+    Scenario {
+        index: usize,
+        action: usize,
+        issued: bool,
+    },
+    /// Search the subfolders of the 100k folder; `t0` once started.
+    Search {
+        t0: Option<Instant>,
+    },
     Done,
 }
 
@@ -68,6 +81,7 @@ pub struct Bench {
     samples: Vec<f64>,
     first_rows: Vec<f64>,
     complete: Vec<f64>,
+    groups: Vec<Group>,
 }
 
 const SORTS: [SortKey; 4] = [SortKey::Size, SortKey::Modified, SortKey::Type, SortKey::Name];
@@ -79,6 +93,11 @@ impl Bench {
         let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
         let exe = std::env::current_exe().unwrap_or_default();
         let _ = writeln!(out, "=== filemar {} {now} ({})", filemar_core::VERSION, exe.display());
+        let (groups, unknown) = scenarios::selected();
+        if !unknown.is_empty() {
+            let names: Vec<&str> = scenarios::NAMES.iter().map(|(n, _)| *n).collect();
+            let _ = writeln!(out, "FILEMAR_BENCH_ONLY: unknown {:?}, known: {}", unknown, names.join(", "));
+        }
         Self {
             log,
             launched,
@@ -88,6 +107,25 @@ impl Bench {
             samples: Vec::new(),
             first_rows: Vec::new(),
             complete: Vec::new(),
+            groups,
+        }
+    }
+
+    /// The first selected group after `after` (in the fixed order), or the end of the test.
+    fn next_group(&mut self, after: Option<Group>, shared: &Shared) -> Step {
+        let order = |g: &Group| scenarios::NAMES.iter().position(|(_, n)| n == g);
+        let from = after.as_ref().and_then(order);
+        match self.groups.iter().copied().find(|g| order(g) > from) {
+            Some(Group::Load) => Step::NewTab { round: 1 },
+            Some(Group::Sort) => Step::Sort { index: 0, issued: false },
+            Some(Group::Filter) => Step::Filter { index: 0, issued: false },
+            Some(Group::Render) => Step::Frames { left: FRAMES },
+            Some(Group::Scenario(index)) => Step::Scenario { index, action: 0, issued: false },
+            Some(Group::Search) => Step::Search { t0: None },
+            None => {
+                self.memory(shared, "Memory at the end");
+                self.finish()
+            }
         }
     }
 
@@ -141,7 +179,7 @@ impl Bench {
                     if loading || shown == 0 {
                         Step::Loading { round, t0, first, cached }
                     } else {
-                        self.loaded(first.unwrap_or_default(), ms_since(t0), shown, cached, round)
+                        self.loaded(first.unwrap_or_default(), ms_since(t0), shown, cached, round, shared)
                     }
                 }
                 None => Step::Loading { round, t0, first, cached },
@@ -168,7 +206,7 @@ impl Bench {
                     Step::Sort { index: index + 1, issued: false }
                 } else {
                     self.line("Sort 100k (size, date, type, name)");
-                    Step::Filter { index: 0, issued: false }
+                    self.next_group(Some(Group::Sort), shared)
                 }
             }
             Step::Filter { index, issued: false } => {
@@ -181,7 +219,7 @@ impl Bench {
                     Step::Filter { index: index + 1, issued: false }
                 } else {
                     self.line("Filter 100k as you type (4, 42, 4242, clear)");
-                    Step::Frames { left: FRAMES }
+                    self.next_group(Some(Group::Filter), shared)
                 }
             }
             Step::Frames { left } => {
@@ -192,8 +230,42 @@ impl Bench {
                     Step::Frames { left: left - 1 }
                 } else {
                     self.line("Frame, details view of 100k");
-                    self.memory(shared, "Memory at the end");
-                    self.finish()
+                    self.next_group(Some(Group::Render), shared)
+                }
+            }
+            Step::Scenario { index, action, issued: false } => {
+                match SCENARIOS[index].actions[action] {
+                    Action::Run(cmd) => app.bench_run(ctx, cmd, shared),
+                    Action::CloseDialog => app.bench_close_dialog(),
+                }
+                Step::Scenario { index, action, issued: true }
+            }
+            Step::Scenario { index, action, issued: true } => {
+                self.samples.push(frame_ms);
+                if action + 1 < SCENARIOS[index].actions.len() {
+                    Step::Scenario { index, action: action + 1, issued: false }
+                } else {
+                    self.line(SCENARIOS[index].label);
+                    self.next_group(Some(Group::Scenario(index)), shared)
+                }
+            }
+            Step::Search { t0: None } => {
+                app.bench_search("4242", shared);
+                Step::Search { t0: Some(Instant::now()) }
+            }
+            Step::Search { t0: Some(t0) } => {
+                if app.bench_search_running() {
+                    Step::Search { t0: Some(t0) }
+                } else {
+                    let (shown, _) = app.bench_list_state().unwrap_or_default();
+                    let ms = ms_since(t0);
+                    let _ = writeln!(
+                        self.out,
+                        "{:<44} {ms:7.1} ms  ({shown} results)",
+                        "Search subfolders of 100k (\"4242\")"
+                    );
+                    app.bench_filter("", ctx.input(|i| i.time), shared);
+                    self.next_group(Some(Group::Search), shared)
                 }
             }
             Step::Done => Step::Done,
@@ -201,13 +273,16 @@ impl Bench {
         true
     }
 
-    fn loaded(&mut self, first: f64, total: f64, shown: usize, cached: bool, round: usize) -> Step {
+    fn loaded(&mut self, first: f64, total: f64, shown: usize, cached: bool, round: usize, shared: &Shared) -> Step {
         let label = if cached { "back to it, tab cache" } else { "new tab" };
         if round == 0 && !cached {
             let _ = writeln!(
                 self.out,
                 "100k folder, first ever load: first rows {first:7.1} ms, complete {total:7.1} ms ({shown} items)"
             );
+            if !self.groups.contains(&Group::Load) {
+                return self.next_group(Some(Group::Load), shared);
+            }
         } else {
             self.first_rows.push(first);
             self.complete.push(total);
@@ -222,7 +297,7 @@ impl Bench {
             (true, _) if next < ROUNDS => Step::Away { round: next },
             (true, _) => {
                 self.flush_loads(label);
-                Step::Sort { index: 0, issued: false }
+                self.next_group(Some(Group::Load), shared)
             }
         }
     }

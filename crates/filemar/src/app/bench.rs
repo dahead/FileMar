@@ -30,4 +30,22 @@ impl App {
             list.set_find_text(text, now, &shared.settings);
         }
     }
+
+    /// Closes the open dialog (settings window).
+    pub fn bench_close_dialog(&mut self) {
+        self.dialog = None;
+    }
+
+    /// Searches the subfolders of the active list's folder for `text`, at once.
+    pub fn bench_search(&mut self, text: &str, shared: &Shared) {
+        if let Some(list) = self.tabs.active_list_mut() {
+            list.focus_find(crate::list::Scope::Subfolders, &shared.settings);
+            list.set_find_text(text, 0.0, &shared.settings);
+            list.submit_find(&shared.settings);
+        }
+    }
+
+    pub fn bench_search_running(&self) -> bool {
+        self.tabs.active_list().is_some_and(|l| l.is_search_running())
+    }
 }

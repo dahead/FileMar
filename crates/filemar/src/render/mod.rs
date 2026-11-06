@@ -36,6 +36,16 @@ pub trait Renderer {
         textures_delta: egui::TexturesDelta,
         pixels_per_point: f32,
     );
+
+    /// Keep a copy of the next painted frame (theme screenshots); false where the renderer cannot.
+    fn capture_next_frame(&mut self) -> bool {
+        false
+    }
+
+    /// The captured frame: width, height and RGBA pixels.
+    fn take_capture(&mut self) -> Option<(u32, u32, Vec<u8>)> {
+        None
+    }
 }
 
 /// Parses `FILEMAR_RENDERER` (`cpu`, `gpu`, `auto`), which overrides the setting.

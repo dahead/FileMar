@@ -84,6 +84,22 @@ pub enum Theme {
     Miami,
 }
 
+impl Theme {
+    pub const ALL: [Theme; 11] = [
+        Theme::System,
+        Theme::Light,
+        Theme::Dark,
+        Theme::Graphite,
+        Theme::Midnight,
+        Theme::Slate,
+        Theme::Sand,
+        Theme::Sage,
+        Theme::Cyberpunk,
+        Theme::Neon,
+        Theme::Miami,
+    ];
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RendererChoice {
     /// CPU first, switch to the GPU if a real one is found.

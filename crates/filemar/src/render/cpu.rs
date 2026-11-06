@@ -17,6 +17,9 @@ pub struct CpuRenderer {
     /// Texture changes not yet handed to the rasterizer: it applies them only while rendering a frame,
     /// so deltas of skipped frames (minimized, buffer error) are collected here.
     pending_textures: egui::TexturesDelta,
+    /// Copy the next frame (theme screenshots), and the copy.
+    capture: bool,
+    captured: Option<(u32, u32, Vec<u8>)>,
 }
 
 impl Drop for CpuRenderer {
@@ -37,6 +40,8 @@ impl CpuRenderer {
             width: 0,
             height: 0,
             pending_textures: egui::TexturesDelta::default(),
+            capture: false,
+            captured: None,
         };
         renderer.resize(size.width, size.height);
         Ok(renderer)
@@ -87,8 +92,22 @@ impl Renderer for CpuRenderer {
         let mut target = BufferMutRef::new(pixels, self.width as usize, self.height as usize);
         self.rasterizer.render(&mut target, primitives, &self.pending_textures, pixels_per_point);
         self.pending_textures.clear(); // applied by the rasterizer
+        if std::mem::take(&mut self.capture) {
+            // Memory order is B, G, R, X (see `new`).
+            let rgba = pixels.iter().flat_map(|&[b, g, r, _]| [r, g, b, 255]).collect();
+            self.captured = Some((self.width, self.height, rgba));
+        }
         if let Err(e) = buffer.present() {
             eprintln!("softbuffer present: {e}");
         }
+    }
+
+    fn capture_next_frame(&mut self) -> bool {
+        self.capture = true;
+        true
+    }
+
+    fn take_capture(&mut self) -> Option<(u32, u32, Vec<u8>)> {
+        self.captured.take()
     }
 }
