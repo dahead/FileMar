@@ -11,7 +11,7 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 0 – Spike | **done** (2026-11-06), results in `docs/spike.md` |
 | 1 – Project setup | **done** (2026-11-06) |
 | 2 – Core logic | **done** (2026-11-06) |
-| 3 – Platform layer | **done** (2026-11-06), Linux run still to verify |
+| 3 – Platform layer | **done** (2026-11-06), Linux verified except clipboard with GNOME/KDE and tray |
 | 4 – UI foundation | **next** |
 | 5–13 | open |
 
@@ -260,7 +260,9 @@ Result (2026-11-06): workspace with `filemar-core`, `filemar-platform` and `file
 `CpuRenderer` and `GpuRenderer` behind `render::Renderer`, CPU is the default until phase 4. Both renderers verified on
 the Windows VM (GPU = WARP there). `tests/loc_limit.rs` runs as an integration test of `filemar-core`. Build scripts
 `scripts/build.ps1` / `build.sh` (minor bump by default). `deploy.ps1` follows with packaging in phase 12.
-Still to verify on Linux (X11 + Wayland): window with both renderers and clean exit.
+Linux (2026-11-06, Arch + Hyprland, Wayland and XWayland): window with both renderers and clean exit verified, after
+fixing a debug-build panic (texture deltas were dropped unapplied; renderers now take ownership of the deltas and the
+CPU renderer keeps deltas of skipped frames).
 
 ### Phase 2 – Core logic (filemar-core) with tests
 Settings and session model, `FileItem`, natural sort, filter (`*`/`?`), quick filters, folder colors, batch rename engine
@@ -294,8 +296,8 @@ single instance, autostart, tray. Each implementation with its own tests where p
 
 Result (2026-11-06): `filemar_platform::current()` returns the `Platform` of the build target; the app needs no
 `#[cfg]`. Windows verified by tests on the VM; Linux is cross-checked from Windows (`cargo clippy --lib
---target x86_64-unknown-linux-gnu -p filemar-platform`, all Linux dependencies are pure Rust) and must still be
-run on the Linux machine (`cargo test -p filemar-platform`, clipboard with GNOME/KDE, tray).
+--target x86_64-unknown-linux-gnu -p filemar-platform`, all Linux dependencies are pure Rust) ; `cargo test`
+passes on the Linux machine (2026-11-06). Still to check by hand: clipboard with GNOME/KDE, tray.
 - Core hooks: `dir_reader()` (Windows `GetFileInformationByHandleEx(FileFullDirectoryInfo)`, no allocation per
   valid UTF-16 name, `enter_link` only for cloud reparse tags; Linux `getdents64` + parallel `statx` in chunks,
   first chunk 1,024 entries), `trash()` (`trash` crate incl. restore; matches the canonical path because the

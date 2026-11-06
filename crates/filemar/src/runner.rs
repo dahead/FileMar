@@ -71,7 +71,7 @@ impl Runner {
         let output = self.ctx.run_ui(raw_input, |ui| app.ui(ui));
         state.input.handle_platform_output(&state.window, output.platform_output);
         let primitives = self.ctx.tessellate(output.shapes, output.pixels_per_point);
-        state.renderer.paint(&primitives, &output.textures_delta, output.pixels_per_point);
+        state.renderer.paint(&primitives, output.textures_delta, output.pixels_per_point);
 
         let Some(viewport) = output.viewport_output.get(&egui::ViewportId::ROOT) else { return };
         if viewport.commands.iter().any(|c| matches!(c, egui::ViewportCommand::Close)) {
