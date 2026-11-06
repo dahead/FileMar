@@ -12,8 +12,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 1 – Project setup | **done** (2026-11-06) |
 | 2 – Core logic | **done** (2026-11-06) |
 | 3 – Platform layer | **done** (2026-11-06), Linux verified except clipboard with GNOME/KDE and tray |
-| 4 – UI foundation | **next** |
-| 5–13 | open |
+| 4 – UI foundation | **done** (2026-11-06), visual check by the user pending |
+| 5 – File list | **next** |
+| 6–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -331,6 +332,22 @@ passes on the Linux machine (2026-11-06). Still to check by hand: clipboard with
 Own runner with **automatic renderer selection** (CPU first, background wgpu probe, switch to GPU only for a real
 GPU, cached decision, setting + env override; verify: no flicker, no lost input, textures re-uploaded), theme system (System/Light/Dark + Graphite, Midnight, Slate, Cyberpunk, Neon, Miami, Sand, Sage),
 own title bar, menu bar with all commands, command registry, keyboard handling, reduced-motion mode for software rendering.
+
+Result (2026-11-06):
+- Automatic renderer selection (`runner/renderer_switch.rs`): CPU first, wgpu device created on a background thread,
+  switch only for a discrete/integrated GPU (Linux RTX 4080: after ~220–300 ms), textures re-uploaded from a
+  `TextureMirror` that exists only until the decision. Result cached in `machine.toml` (core `machine`): no-GPU
+  machines skip the probe. `FILEMAR_RENDERER=auto|cpu|gpu` overrides the setting.
+- Themes (`theme/`): Windows 11 light/dark + FileMan's eight schemes as egui light/dark styles, System follows the OS;
+  all sizes/radii/durations in `theme/metrics.rs`. UI font from `Platform::ui_font` (Linux: Iosevka via `fc-match`,
+  else the desktop's sans-serif; Windows: Segoe UI Variable), memory-mapped, cached in `machine.toml`.
+- Command registry (`commands/`) with every command of FileMan's menu bar; commands of later phases are registered
+  with `ready: false` and hidden until implemented. Shortcuts dispatched most-specific first; Alt/F10 toggles the menu
+  bar (hidden by default, "Always show menu bar"); command palette Ctrl+Shift+P.
+- Own title bar on an undecorated window: drag, double-click maximize, caption buttons, resize at the edges.
+- Reduced motion: setting `reduce_motion` (Automatic = CPU renderer without a real GPU); sets egui's animation time.
+- Open: on Windows the undecorated window has no DWM shadow/snap layouts yet (needs `WM_NCCALCSIZE`/`WM_NCHITTEST`
+  in the platform layer); accent color from the OS; settings UI for renderer/motion (phase 11).
 
 ### Phase 5 – File list
 Details view (sortable/reorderable/resizable columns, show/hide), List, Tiles, medium/large icons with thumbnails,
