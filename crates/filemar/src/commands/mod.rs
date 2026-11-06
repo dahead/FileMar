@@ -128,7 +128,7 @@ pub fn set_platform(platform: &dyn filemar_platform::Platform) {
     let caps = platform.capabilities();
     let mut unavailable = Vec::new();
     if !caps.run_as_admin {
-        unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser]);
+        unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
     } else if platform.is_elevated() {
         unavailable.push(Cmd::RestartAsAdmin);
     }

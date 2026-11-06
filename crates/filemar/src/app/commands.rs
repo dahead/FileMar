@@ -67,6 +67,7 @@ impl App {
                 }
             }
             Cmd::Properties => self.open_properties(ctx, shared),
+            Cmd::OpenWith | Cmd::RunAsAdmin | Cmd::OpenInSystemFileManager => self.open_externally(ctx, cmd, shared),
             Cmd::Settings => self.open_settings(ctx, crate::prefs::Page::General, shared),
             Cmd::KeyboardShortcuts => self.open_settings(ctx, crate::prefs::Page::Shortcuts, shared),
             Cmd::About => self.open_settings(ctx, crate::prefs::Page::About, shared),
@@ -205,6 +206,7 @@ impl App {
             Cmd::NewFolder => list.create_new(true),
             Cmd::NewTextDocument => list.create_new(false),
             Cmd::CopyPath => ctx.copy_text(list.selected_paths_text()),
+            Cmd::CalculateFolderSizes => list.calculate_folder_sizes(),
             Cmd::View(mode) => {
                 list.set_mode(mode, settings);
                 shared.save_settings();
@@ -257,6 +259,10 @@ impl App {
                         false
                     }
                     Cmd::ExtractHere | Cmd::ExtractTo => list.selected_zips() > 0,
+                    Cmd::OpenWith | Cmd::RunAsAdmin => {
+                        list.selected_count() == 1 && list.selected_folders() == 0 && !list.is_read_only()
+                    }
+                    Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes => !list.is_read_only(),
                     Cmd::CompressToZip => list.has_selection() && !list.is_read_only(),
                     Cmd::Open => list.has_selection(),
                     Cmd::Copy => list.has_selection(),
