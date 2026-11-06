@@ -23,6 +23,7 @@ pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
     let mut by_archive: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
     let mut out = Vec::with_capacity(paths.len());
     for path in paths {
+        let path = &resolve_nested(path)?;
         match split_zip_path(path) {
             Some((archive, inner)) if !inner.is_empty() => by_archive.entry(archive).or_default().push(inner),
             _ => out.push(path.clone()),
@@ -41,4 +42,43 @@ pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
         out.extend(result.created);
     }
     Ok(out)
+}
+
+/// A path through nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost extracted to a
+/// cache folder, so that only one archive level is left (`<cache>/inner.zip/docs`). Other paths are returned as
+/// they are. Blocking (extracts on first use); call it from a worker.
+pub fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
+    let mut current = path.to_path_buf();
+    // Each round removes one archive level; the bound only guards against surprises.
+    for _ in 0..32 {
+        let Some((archive, inner)) = split_zip_path(&current) else { return Ok(current) };
+        let parts: Vec<&str> = inner.split('/').filter(|p| !p.is_empty()).collect();
+        let Some(k) = parts.iter().position(|p| is_zip_name(p)) else { return Ok(current) };
+        let cache = nested_cache(&archive, &parts[..=k].join("/"));
+        let file = cache.join(parts[k]);
+        if !file.is_file() {
+            let control = Control::new();
+            let result = zip_archive::extract(&archive, &[parts[..=k].join("/")], &cache, true, &control)?;
+            if let Some((name, e)) = result.errors.first() {
+                return Err(io::Error::other(format!("{name}: {e}")));
+            }
+        }
+        current = file;
+        current.extend(&parts[k + 1..]);
+    }
+    Err(io::Error::other("archives nested too deeply"))
+}
+
+/// Cache folder of an archive inside `archive`: keyed by the outer archive's path, size and time, so a changed
+/// archive gets a fresh copy.
+fn nested_cache(archive: &Path, inner: &str) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    archive.hash(&mut h);
+    inner.hash(&mut h);
+    if let Ok(meta) = std::fs::metadata(archive) {
+        meta.len().hash(&mut h);
+        meta.modified().ok().hash(&mut h);
+    }
+    std::env::temp_dir().join("filemar-nested").join(format!("{:016x}", h.finish()))
 }

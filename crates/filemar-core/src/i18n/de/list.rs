@@ -26,10 +26,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "Umbenennen nicht möglich: „{}“ ist in diesem Ordner bereits vorhanden.",
     ),
     ("Cannot rename “{}”: {}", "„{}“ kann nicht umbenannt werden: {}"),
-    (
-        "Items in a ZIP file: copy them (Ctrl+C) or use Extract.",
-        "Elemente in einer ZIP-Datei: kopieren (Strg+C) oder „Extrahieren“ verwenden.",
-    ),
     ("Cannot start reading the folder: {}", "Das Lesen des Ordners kann nicht gestartet werden: {}"),
     ("Reading the folder stopped unexpectedly", "Das Lesen des Ordners wurde unerwartet abgebrochen"),
     ("The ZIP file cannot be read: {}", "Die ZIP-Datei kann nicht gelesen werden: {}"),

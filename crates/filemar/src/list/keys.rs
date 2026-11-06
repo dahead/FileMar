@@ -28,7 +28,7 @@ enum Input {
 }
 
 pub(super) fn handle(list: &mut FileList, ui: &Ui, env: &mut Env) {
-    if ui.ctx().egui_wants_keyboard_input() {
+    if ui.ctx().text_edit_focused() {
         return;
     }
     let inputs: Vec<Input> = ui.input(|i| {

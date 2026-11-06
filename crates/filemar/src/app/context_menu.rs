@@ -20,7 +20,7 @@ impl App {
         }
         // Menu key or Shift+F10: the menu opens at the cursor item (Explorer).
         let by_key = !self.modal_open()
-            && !ctx.egui_wants_keyboard_input()
+            && !ctx.text_edit_focused()
             && ctx.input_mut(|i| {
                 i.consume_key(egui::Modifiers::NONE, egui::Key::Menu)
                     || i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10)

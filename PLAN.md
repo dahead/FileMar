@@ -548,8 +548,15 @@ Result (2026-11-06, builds and clippy clean for Linux and Windows; only a start-
 - Second list (Ctrl+Shift+D, `app/second.rs`): right of the tab's list with its own navigation bar, history and
   context menu; the list clicked last has the focus (accent line) and gets the commands and keys; F5/F6 copy/move
   the selection to the other list's folder (while it is shown F5 is not Refresh); saved per window in the session.
-- Open: Windows preview handlers; nested ZIPs; dragging out of a ZIP (copy works); search results ignore the
-  watcher and cut marks; renaming in search results runs the search again; Tab/F6 focus cycle between the lists.
+- Done later (open-items pass): nested ZIPs (`archive::resolve_nested`: outer archives extracted to a cache, only
+  the innermost stays virtual); dragging ZIP items (extracted on a worker when the drag starts; dropped inside
+  filemar or dragged out as copies, waiting for the extraction if needed); search results follow filemar's own
+  changes (a rename changes the hit in place, finished operations recheck the hits and remove gone ones, cut hits
+  are faded); Tab / Shift+Tab switch between the two lists (taken out of egui's input by the runner, accent line on
+  the focused list). Fixed then: any widget with egui focus (e.g. a button reached with Tab) counted as typing and
+  disabled Del, F2, Enter, the arrow keys and Ctrl+C/X/V – now only text fields (and shells for the clipboard)
+  count. Still open: Windows preview handlers (optional, needs testing on Windows); external changes in searched
+  subfolders (only filemar's own operations are followed).
 
 ### Phase 10 – Embedded terminals
 `egui_term`: shell as tab or split beside/below (resizable), multiple per tab, restart, restored with the session,

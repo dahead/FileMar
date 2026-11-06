@@ -25,7 +25,7 @@ pub struct CutMark {
 pub(super) struct CutItems {
     /// (cut version, load generation, item count) the set was built for.
     key: (u64, u64, usize),
-    items: HashSet<u32>,
+    pub(super) items: HashSet<u32>,
 }
 
 /// Distance from the list edge (points) in which a drag scrolls the list.
@@ -43,7 +43,14 @@ impl FileList {
         self.cut.items.clear();
         let Some(cut) = cut else { return };
         let case = self.platform.path_case();
-        if cut.names.is_empty() || case.path_key(&cut.folder) != case.path_key(&self.folder) {
+        if cut.names.is_empty() {
+            return;
+        }
+        if self.search.is_some() {
+            self.cut_in_results(cut);
+            return;
+        }
+        if case.path_key(&cut.folder) != case.path_key(&self.folder) {
             return;
         }
         for i in 0..self.listing.len() {
@@ -63,18 +70,26 @@ impl FileList {
     }
 
     /// The selection becomes a file drag (the pointer moved far enough after pressing on a selected item).
+    /// Items inside a ZIP file are extracted on a worker right away, so they are ready (usually long before) the
+    /// drop or the drag leaves the window.
     pub(super) fn start_drag(&mut self, ctx: &egui::Context) {
-        if self.is_read_only() {
-            self.show_message(
-                filemar_core::i18n::t("Items in a ZIP file: copy them (Ctrl+C) or use Extract.").into(),
-                false,
-            );
+        let paths = self.selected_paths();
+        if paths.is_empty() {
             return;
         }
-        let paths = self.selected_paths();
-        if !paths.is_empty() {
-            egui::DragAndDrop::set_payload(ctx, FileDrag { paths: paths.into() });
-        }
+        let prepared = self.is_read_only().then(|| {
+            let prepared: crate::drop::Prepared = Default::default();
+            let (cell, ctx, items) = (prepared.clone(), ctx.clone(), paths.clone());
+            let spawned = std::thread::Builder::new().name("zip-drag".into()).spawn(move || {
+                let _ = cell.set(crate::archive::materialize(&items).map_err(|e| e.to_string()));
+                ctx.request_repaint();
+            });
+            if let Err(e) = spawned {
+                let _ = prepared.set(Err(e.to_string()));
+            }
+            prepared
+        });
+        egui::DragAndDrop::set_payload(ctx, FileDrag { paths: paths.into(), prepared });
     }
 }
 

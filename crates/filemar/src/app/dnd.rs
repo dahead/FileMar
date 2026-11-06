@@ -25,6 +25,9 @@ struct PendingDrop {
     effect: Option<DropEffect>,
 }
 
+/// Extracted ZIP items (or the error) and the folder they were dropped on.
+type LateDrop = (Result<Vec<PathBuf>, String>, PathBuf);
+
 #[derive(Default)]
 pub(super) struct DndState {
     /// The platform's drag & drop connection of this window.
@@ -38,6 +41,8 @@ pub(super) struct DndState {
     dragging_out: bool,
     /// The system refused to take the current drag over (it stays inside the window).
     out_refused: bool,
+    /// ZIP items dropped before their extraction finished: (extracted files or error, target folder).
+    late_drops: Arc<std::sync::Mutex<Vec<LateDrop>>>,
 }
 
 impl App {
@@ -98,7 +103,10 @@ impl App {
             Some(Drag::new(d.paths.clone(), d.pos, own_keys, false, volumes, case))
         } else if let Some(payload) = self.internal_payload(ctx) {
             let pos = ctx.pointer_latest_pos().unwrap_or(Pos2::new(-1.0, -1.0));
-            Some(Drag::new(payload.paths.clone(), pos, own_keys, true, volumes, case))
+            Some(
+                Drag::new(payload.paths.clone(), pos, own_keys, true, volumes, case)
+                    .with_prepared(payload.prepared.clone()),
+            )
         } else {
             self.dnd.external.as_ref().map(|e| {
                 let keys = e.keys.unwrap_or_default();
@@ -118,6 +126,7 @@ impl App {
 
     /// End of the frame: carries out a drop, answers the platform, drags out of the window, draws the badge.
     pub(super) fn dnd_end(&mut self, ctx: &Context, shared: &mut Shared) {
+        self.finish_late_drops(shared);
         let Some(drag) = drop::current(ctx) else {
             self.answer(DropEffect::None);
             return;
@@ -143,7 +152,7 @@ impl App {
             if released {
                 egui::DragAndDrop::clear_payload(ctx);
                 if let Some(t) = target {
-                    self.drop_files(drag.paths.to_vec(), t.folder, effect, shared);
+                    self.drop_internal(ctx, &drag, t.folder, effect, shared);
                 }
                 return;
             }
@@ -174,7 +183,20 @@ impl App {
             return false;
         }
         let Some(window) = &self.dnd.window else { return false };
-        match window.start_drag(&drag.paths, DropEffects::COPY_MOVE) {
+        // ZIP items leave as their extracted copies, once these are ready (copy only).
+        let (paths, allowed) = match drag.prepared.as_ref().map(|p| p.get()) {
+            None => (drag.paths.to_vec(), DropEffects::COPY_MOVE),
+            Some(Some(Ok(paths))) => (paths.clone(), DropEffects { copy: true, move_: false, link: false }),
+            Some(Some(Err(_))) => {
+                self.dnd.out_refused = true;
+                return false;
+            }
+            Some(None) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                return false;
+            }
+        };
+        match window.start_drag(&paths, allowed) {
             Ok(()) => {
                 self.dnd.dragging_out = true;
                 egui::DragAndDrop::clear_payload(ctx);
@@ -189,6 +211,48 @@ impl App {
                 // Do not try again with every pointer move.
                 self.dnd.out_refused = true;
                 false
+            }
+        }
+    }
+
+    /// A drop of a drag started in this window; ZIP items are copied from their extracted files (waiting for them
+    /// in the background if the extraction is still running).
+    fn drop_internal(&mut self, ctx: &Context, drag: &Drag, folder: PathBuf, effect: DropEffect, shared: &mut Shared) {
+        let Some(prepared) = &drag.prepared else {
+            self.drop_files(drag.paths.to_vec(), folder, effect, shared);
+            return;
+        };
+        if effect == DropEffect::None {
+            return;
+        }
+        match prepared.get() {
+            Some(result) => {
+                let result = result.clone();
+                self.dnd.late_drops.lock().unwrap_or_else(|e| e.into_inner()).push((result, folder));
+                self.finish_late_drops(shared);
+            }
+            None => {
+                let (cell, done, ctx) = (prepared.clone(), self.dnd.late_drops.clone(), ctx.clone());
+                let _ = std::thread::Builder::new().name("zip-drop".into()).spawn(move || {
+                    let result = cell.wait().clone();
+                    done.lock().unwrap_or_else(|e| e.into_inner()).push((result, folder));
+                    ctx.request_repaint();
+                });
+            }
+        }
+    }
+
+    /// Copies ZIP items whose extraction finished after their drop.
+    fn finish_late_drops(&mut self, shared: &mut Shared) {
+        let ready = std::mem::take(&mut *self.dnd.late_drops.lock().unwrap_or_else(|e| e.into_inner()));
+        for (result, folder) in ready {
+            match result {
+                Ok(paths) => self.drop_files(paths, folder, DropEffect::Copy, shared),
+                Err(e) => {
+                    if let Some(list) = self.list_mut() {
+                        list.show_message(filemar_core::tf!("Cannot extract from the ZIP file: {}", e), true);
+                    }
+                }
             }
         }
     }
