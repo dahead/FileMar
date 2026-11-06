@@ -13,7 +13,7 @@
 #   scripts/headless.sh kill            stop filemar
 #   scripts/headless.sh stop            stop filemar and the compositor
 #
-# Needs sway, grim, wtype; the pointer is tools/vpointer (built on first use). State lives in $FILEMAR_HEADLESS_DIR (default /tmp/filemar-headless).
+# FILEMAR_HEADLESS_BIN overrides the binary (e.g. target/release/filemar). Needs sway, grim, wtype; the pointer is tools/vpointer (built on first use). State lives in $FILEMAR_HEADLESS_DIR (default /tmp/filemar-headless).
 set -euo pipefail
 
 STATE="${FILEMAR_HEADLESS_DIR:-/tmp/filemar-headless}"
@@ -70,7 +70,7 @@ run)
         echo 'single_instance = false' >> "$config/settings.toml"
     fi
     WAYLAND_DISPLAY="$(socket)" DISPLAY= FILEMAR_CONFIG_DIR="$config" \
-        setsid "$ROOT/target/debug/filemar" "$@" > "$STATE/filemar.log" 2>&1 &
+        setsid "${FILEMAR_HEADLESS_BIN:-$ROOT/target/debug/filemar}" "$@" > "$STATE/filemar.log" 2>&1 &
     echo $! > "$STATE/filemar.pid"
     echo "filemar started (log: $STATE/filemar.log, config: $config)"
     ;;

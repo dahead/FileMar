@@ -49,4 +49,4 @@ Results so far (filemar only; the FileMan comparison has to be measured on Windo
 | 100k folder, new tab: first rows / complete | 9.8 ms / 47 ms (median) | not measured yet |
 | 100k folder from the tab cache: first rows | 2.9 ms | not measured yet |
 | Sort 100k / filter 100k (frame) | 3.4 ms / 3.6 ms | not measured yet |
-| Memory after start / with 7 tabs of 100k | 219 MB / 566 MB | not measured yet |
+| Memory after start / with 7 tabs of 100k | 219 MB / 566 MB (phase 13: 213–219 MB / 560–594 MB; most of the start is the GPU driver, see `PLAN.md` phase 13) | not measured yet |

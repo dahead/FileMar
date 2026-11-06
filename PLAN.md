@@ -21,7 +21,7 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 10 – Embedded terminals | **done** (2026-11-06), Linux checked by screenshot (shell starts, both layouts); Windows (ConPTY) builds, not run |
 | 11 – Settings, help, language | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
 | 12 – Updates and packaging | **done** (2026-11-06), update flow checked end to end on Linux (share source, headless); Windows (WinHTTP, ZIP), AppImage, .deb and Codeberg upload not run yet |
-| 13 – Further features | **next** |
+| 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -650,6 +650,44 @@ Result (2026-11-06; Linux: update flow and self-test run headless, Windows code 
 ### Phase 13 – Further features
 Copy path variants, network comfort, compare folders, disk usage treemap, saved tab sessions, Git status, permissions
 view, file version/signature (Windows), custom commands, more preview formats, recent files, tab preview, pinned tabs.
+
+Result (2026-11-06; Linux checked in the headless sway, Windows code clippy clean only):
+- Copy path as (Edit menu, context menu): name, folder path, quoted (`"…"` on Windows, POSIX quoting on Linux),
+  file URI, forward slashes (Windows); core `copy_path`. Copy SHA-256 of the selected files (one: the hash; several:
+  `sha256sum` lines).
+- Pinned tabs: icon-only, always left, no close button, never in a group, kept by "Close other tabs" / "to the
+  right"; tab context menu and Tabs → Pin tab; saved in the session. Tab preview: a hover card with name, path,
+  group, and – once read – the item count and the first items.
+- Tab sessions (Tabs → Tab sessions …): save the window's tabs under a name; open in a new window, add to the
+  window, or replace its tabs (they can be reopened); update, rename, delete with undo.
+- Recent files: files opened from filemar are remembered (session), Go → Recent files … (Ctrl+Shift+O) and quick jump.
+- Custom commands (Settings → Custom commands, Tools menu, context menu, command palette): core `custom_commands`
+  with placeholders filled per argument (`{paths}` alone = one argument per item, no quoting needed), `%VAR%` /
+  `$VAR` / `~`, file types, files/folders, once per item, run as administrator (Windows); `Platform::launch`
+  (Windows: ShellExecute with PATH/PATHEXT lookup; Linux: spawn, documents/URLs via xdg-open).
+- Properties: owner and group; Unix permissions as check boxes (changed on a worker); Windows: access list, version
+  resource (file/product version, description, company, copyright) and the Authenticode signature checked offline
+  (`Platform::file_details`).
+- Git status: `git status --porcelain -z` on a worker after every load, refresh and watcher change (core `git`
+  parses it); Git column (M, A, U, D, R, C, !) shown only in repositories, folders show the strongest state below
+  them; branch and ahead/behind in the status bar. `Platform::run_capture` runs tools without a console window.
+- Compare the two lists (View menu): bars for only here / newer / older / different, same items faded, totals in
+  the status bar, Edit → Select differences (then F5 copies them across); recomputed when either list changes.
+- Disk usage (Tools): scan on a worker (core `disk_usage`: folders plus the 24 largest files per folder, the rest
+  summed), squarified treemap three levels deep, click to zoom, path to go back up, "Show in list".
+- Preview: folder contents, ZIP contents, CSV/TSV as aligned tables, hex dump for other binary files, light syntax
+  highlighting for source code (comments, strings, numbers, keywords).
+- Network comfort: a monitor re-reads the network drives / mounts at start, every 90 s and after changes, checks all
+  in parallel with a 2.5 s limit (a hung server never blocks), reconnects remembered drives whose server answers;
+  the sidebar grays out unreachable ones with a red mark, opening one shows a message instead of hanging; sidebar
+  Reconnect / Disconnect; Windows: Tools → Map / Disconnect network drive (system dialogs).
+- Memory (open point of phase 12), measured headless on Linux with the release build: the ~215 MB after start are
+  mostly the GPU driver libraries loaded by the GPU probe (Vulkan ICDs incl. Mesa's LLVM, ~260 MB RSS file-backed)
+  – unavoidable while the GPU renderer is used; a CPU-only start is ~105 MB RSS. mimalloc holds ~63 MB there with
+  only ~17 MB live: purging freed memory at once (`purge_delay = 0`) cuts the end of the self-test from ~560 MB to
+  ~465 MB but makes sort/filter frames 25–40 % slower, so it was not taken (performance first). Still open: drop
+  the GPU device when no window can present with it.
+- `scripts/headless.sh`: `FILEMAR_HEADLESS_BIN` runs another binary (e.g. the release build).
 
 ---
 

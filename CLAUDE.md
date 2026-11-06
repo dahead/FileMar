@@ -49,7 +49,7 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
 - **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
   representative. Benchmarks and performance numbers come from the user's real Windows and Linux hardware.
 - Checking the app on Linux without touching the desktop: `scripts/headless.sh` runs filemar in a headless sway
-  (own Wayland socket, copied config, single instance off): `start`, `run`, `shot`, `key` (wtype), `click`/`move`/
+  (own Wayland socket, copied config, single instance off; `FILEMAR_HEADLESS_BIN` picks another binary): `start`, `run`, `shot`, `key` (wtype), `click`/`move`/
   `pointer` (`tools/vpointer`, a standalone virtual-pointer helper), `stop`. Never launch it on the user's desktop.
 - Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
 - `spike/` is its own standalone workspace – run cargo inside `spike/` (commands in `docs/spike.md` §6).
@@ -83,7 +83,7 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   what all windows share (settings, session, sidebar locations) and the `Request`s a window makes to the runner.
   `app/` is the UI of one window (title bar, menu bar, palette, keyboard, navigation glue), `tabs/` the tabs and
   groups with the animated tab bar and drag & drop, `nav/` the navigation bar (breadcrumbs, subfolder picker),
-  `sidebar.rs` the navigation pane, `watch.rs` the folder watcher, `drop.rs` the file drag of a frame and its drop
+  `sidebar.rs` the navigation pane, `network.rs` the network monitor (reachability with a time limit, reconnect), `watch.rs` the folder watcher, `drop.rs` the file drag of a frame and its drop
   targets (`app/dnd.rs` connects it to the platform's native drag & drop, `Platform::attach_dnd`), `list/` the file
   list of one tab (loader, `nav.rs` navigation and the per-tab folder cache, selection, `layout.rs` geometry of all
   views, details/grid painting, pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache with its worker threads, `find/` the search box and quick filter chips,
