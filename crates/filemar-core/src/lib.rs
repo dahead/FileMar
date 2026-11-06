@@ -6,6 +6,7 @@ pub mod control;
 pub mod copy_path;
 pub mod custom_commands;
 pub mod dir_reader;
+pub mod disk_usage;
 pub mod file_ops;
 pub mod folder_colors;
 pub mod folder_sizes;

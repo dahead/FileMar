@@ -122,4 +122,11 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("{} different", "{} verschieden"),
     ("Compare: same contents", "Vergleich: gleicher Inhalt"),
     ("Compare: {}", "Vergleich: {}"),
+    // ---- Disk usage
+    ("Disk usage …", "Speicherbelegung …"),
+    ("Disk usage", "Speicherbelegung"),
+    ("Show in list", "In der Liste zeigen"),
+    ("Scanning … {} in {} files", "Wird gelesen … {} in {} Dateien"),
+    ("{} in {} files", "{} in {} Dateien"),
+    ("{} smaller files", "{} kleinere Dateien"),
 ];

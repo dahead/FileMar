@@ -176,6 +176,7 @@ pub static COMMANDS: &[Command] = &[
     // ---- Favorites, Tools, Help
     c(Cmd::ToggleFavorite, Favorites, 0, "Favorite", ctrl(Key::D), true),
     c(Cmd::Settings, Tools, 0, "Settings …", ctrl(Key::Comma), true),
+    c(Cmd::DiskUsage, Tools, 0, "Disk usage …", None, true),
     c(Cmd::EditCustomCommands, Tools, 1, "Custom commands …", None, true),
     c(Cmd::KeyboardShortcuts, Help, 0, "Keyboard shortcuts", key(Key::F1), true),
     c(Cmd::CheckForUpdates, Help, 0, "Check for updates", None, true),
