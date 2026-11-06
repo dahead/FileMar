@@ -1,0 +1,145 @@
+//! Minimal registry access (current user): read string values, list subkeys and value names, set/delete values.
+
+use super::util::{from_wide_string, wide};
+use std::io;
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW, RegEnumKeyExW,
+    RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
+};
+use windows::core::{PCWSTR, PWSTR};
+
+fn check(err: WIN32_ERROR) -> io::Result<()> {
+    if err == ERROR_SUCCESS { Ok(()) } else { Err(io::Error::from_raw_os_error(err.0 as i32)) }
+}
+
+/// An open key below `HKEY_CURRENT_USER`, closed on drop.
+pub struct Key(HKEY);
+
+impl Key {
+    pub fn open_user(path: &str) -> io::Result<Key> {
+        let path = wide(path);
+        let mut key = HKEY::default();
+        check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
+        Ok(Key(key))
+    }
+
+    pub fn open_sub(&self, name: &str) -> io::Result<Key> {
+        let name = wide(name);
+        let mut key = HKEY::default();
+        check(unsafe { RegOpenKeyExW(self.0, PCWSTR(name.as_ptr()), None, KEY_READ, &mut key) })?;
+        Ok(Key(key))
+    }
+
+    /// A `REG_SZ` value (also `REG_EXPAND_SZ`, unexpanded).
+    pub fn string(&self, value: &str) -> Option<String> {
+        get_string(self.0, value)
+    }
+
+    pub fn subkeys(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        let mut buf = [0u16; 256];
+        for index in 0.. {
+            let mut len = buf.len() as u32;
+            let err = unsafe {
+                RegEnumKeyExW(self.0, index, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None)
+            };
+            if err != ERROR_SUCCESS {
+                break;
+            }
+            names.push(from_wide_string(&buf[..len as usize]));
+        }
+        names
+    }
+
+    pub fn value_names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        let mut buf = vec![0u16; 32_768];
+        for index in 0.. {
+            let mut len = buf.len() as u32;
+            let err = unsafe {
+                RegEnumValueW(self.0, index, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None)
+            };
+            if err != ERROR_SUCCESS {
+                break;
+            }
+            names.push(from_wide_string(&buf[..len as usize]));
+        }
+        names
+    }
+}
+
+impl Drop for Key {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = RegCloseKey(self.0);
+        }
+    }
+}
+
+fn get_string(key: HKEY, value: &str) -> Option<String> {
+    let value = wide(value);
+    let mut bytes = 0u32;
+    let flags = RRF_RT_REG_SZ;
+    let name = PCWSTR(value.as_ptr());
+    check(unsafe { RegGetValueW(key, PCWSTR::null(), name, flags, None, None, Some(&mut bytes)) }).ok()?;
+    let mut buf = vec![0u16; bytes as usize / 2 + 1];
+    let ptr = buf.as_mut_ptr().cast();
+    check(unsafe { RegGetValueW(key, PCWSTR::null(), name, flags, None, Some(ptr), Some(&mut bytes)) }).ok()?;
+    Some(from_wide_string(&buf))
+}
+
+pub fn user_string(path: &str, value: &str) -> Option<String> {
+    Key::open_user(path).ok()?.string(value)
+}
+
+/// Sets a `REG_SZ` value below `HKEY_CURRENT_USER` (the key is created if needed).
+pub fn set_user_string(path: &str, value: &str, data: &str) -> io::Result<()> {
+    let (path, value, data) = (wide(path), wide(value), wide(data));
+    let bytes = (data.len() * 2) as u32;
+    check(unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            PCWSTR(path.as_ptr()),
+            PCWSTR(value.as_ptr()),
+            REG_SZ.0,
+            Some(data.as_ptr().cast()),
+            bytes,
+        )
+    })
+}
+
+/// Deletes a value below `HKEY_CURRENT_USER`; a missing value is not an error.
+pub fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
+    let (path, value) = (wide(path), wide(value));
+    match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), PCWSTR(value.as_ptr())) } {
+        ERROR_FILE_NOT_FOUND => Ok(()),
+        err => check(err),
+    }
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use super::*;
+
+    const TEST_KEY: &str = r"Software\filemar-test-registry";
+
+    #[test]
+    fn set_read_delete() {
+        let name = format!("value-{}", std::process::id());
+        set_user_string(TEST_KEY, &name, "Ärger \"C:\\x\"").unwrap();
+        assert_eq!(user_string(TEST_KEY, &name).as_deref(), Some("Ärger \"C:\\x\""));
+        assert!(Key::open_user(TEST_KEY).unwrap().value_names().contains(&name));
+        delete_user_value(TEST_KEY, &name).unwrap();
+        delete_user_value(TEST_KEY, &name).unwrap();
+        assert_eq!(user_string(TEST_KEY, &name), None);
+        assert!(!Key::open_user("Software").unwrap().subkeys().is_empty());
+        remove_test_key(TEST_KEY);
+    }
+
+    /// Removes a key created by a test (`HKCU\<path>`).
+    pub fn remove_test_key(path: &str) {
+        let key = format!(r"HKCU\{path}");
+        let _ = std::process::Command::new("reg").args(["delete", &key, "/f"]).output();
+    }
+}

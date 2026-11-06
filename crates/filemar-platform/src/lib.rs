@@ -1,16 +1,90 @@
 //! Platform layer. All operating-system-specific code lives in `windows/` and `linux/` behind the
 //! [`Platform`] trait; the rest of the code base has no `#[cfg(target_os)]`.
+//!
+//! Everything that may block (icons, thumbnails, locations, clipboard, disk space) is meant to run on worker
+//! threads, never on the UI thread.
+
+pub mod image_util;
+pub mod instance;
+pub mod thumbnail;
+pub mod trash;
+mod types;
 
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
 mod windows;
 
-/// Operating-system services used by the app. Grows with phase 3 (icons, trash, clipboard, ...).
+pub use types::*;
+
+use filemar_core::dir_reader::DirReader;
+use filemar_core::file_ops::Trash;
+use filemar_core::naming::NameRules;
+use filemar_core::paths::PathCase;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// Operating-system services used by the app.
 pub trait Platform: Send + Sync {
     /// Short name of the platform, e.g. for logs and the about dialog.
     fn name(&self) -> &'static str;
+    /// Which optional functions this platform offers (the UI hides the others).
+    fn capabilities(&self) -> Capabilities;
+    fn path_case(&self) -> PathCase;
+    fn name_rules(&self) -> NameRules;
+    /// Fast native folder enumeration with full attributes.
+    fn dir_reader(&self) -> Arc<dyn DirReader>;
+    fn trash(&self) -> Arc<dyn Trash>;
+
+    // ---- Icons and thumbnails (worker threads) --------------------------------------------------------------
+    /// Icon of a file type (`ext` lowercase without dot, "" for none) or of a folder, about `size` px square.
+    fn type_icon(&self, ext: &str, is_dir: bool, size: u32) -> Option<Image>;
+    /// True if items of this type have their own icon (executables, shortcuts, folders with a custom icon).
+    fn needs_item_icon(&self, ext: &str, attrs: u32) -> bool;
+    /// Icon of one specific item, for types where [`Platform::needs_item_icon`] is true.
+    fn item_icon(&self, path: &Path, size: u32) -> Option<Image>;
+    /// Display name of a file type, e.g. "Text Document".
+    fn type_name(&self, ext: &str, is_dir: bool) -> Option<String>;
+    /// Thumbnail at most `size` px on the longer side; `None` if the file has no preview image.
+    fn thumbnail(&self, path: &Path, size: u32) -> Option<Image>;
+
+    // ---- Shell ----------------------------------------------------------------------------------------------
+    /// Opens a file with its default application (or a folder in the system file manager).
+    fn open(&self, path: &Path, parent: ParentWindow) -> io::Result<()>;
+    /// Applications that can open `path`. Empty where the system offers its own chooser
+    /// ([`Capabilities::open_with_dialog`]).
+    fn apps_for(&self, path: &Path) -> Vec<AppInfo>;
+    /// Opens `path` with `app`, or shows the system's "Open with" dialog when `app` is `None`.
+    fn open_with(&self, path: &Path, app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()>;
+    /// Starts `path` with administrator rights ([`Capabilities::run_as_admin`]).
+    fn run_as_admin(&self, path: &Path, parent: ParentWindow) -> io::Result<()>;
+
+    // ---- Clipboard ------------------------------------------------------------------------------------------
+    /// Puts a file list on the clipboard; `cut` marks it for moving (paste then moves the files).
+    fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()>;
+    /// The file list on the clipboard, if there is one.
+    fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>>;
+
+    // ---- Locations ------------------------------------------------------------------------------------------
+    /// Sidebar locations: user folders, cloud folders, bookmarks, drives/mounts, network. Fast: never waits for
+    /// a network server (reachability is checked separately).
+    fn locations(&self) -> Vec<Location>;
+    /// Size and free space of the volume holding `path`. May block on network paths.
+    fn disk_space(&self, path: &Path) -> Option<DiskSpace>;
+
+    // ---- Autostart and tray ---------------------------------------------------------------------------------
+    /// Is filemar started at login?
+    fn autostart_enabled(&self) -> bool;
+    /// Starts `exe` (with [`AUTOSTART_SWITCH`]) at login, or removes the entry when `exe` is `None`.
+    fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()>;
+    /// Shows a tray icon. `on_event` is called on a background thread. The icon disappears when the returned
+    /// handle is dropped.
+    fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>>;
 }
+
+/// Command line switch added to the autostart entry, so the app knows it was started at login.
+pub const AUTOSTART_SWITCH: &str = "--autostart";
 
 /// The implementation for the platform filemar was built for.
 pub fn current() -> &'static dyn Platform {

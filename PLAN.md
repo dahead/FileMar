@@ -11,8 +11,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 0 – Spike | **done** (2026-11-06), results in `docs/spike.md` |
 | 1 – Project setup | **done** (2026-11-06) |
 | 2 – Core logic | **done** (2026-11-06) |
-| 3 – Platform layer | **next** |
-| 4–13 | open |
+| 3 – Platform layer | **done** (2026-11-06), Linux run still to verify |
+| 4 – UI foundation | **next** |
+| 5–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -86,7 +87,7 @@ Setting "Rendering: Automatic / GPU / CPU" to override. `FILEMAR_RENDERER=cpu|gp
 | Windows preview handlers (Office, PDF, mail) | Windows only, later and optional; own previews (text, image, Markdown, JSON) on both platforms |
 | OneDrive/SharePoint sidebar, Explorer integration, network share list, run as admin | Windows only (behind the platform trait); Linux: XDG user dirs, GTK bookmarks, mounts |
 | Single instance via mutex + named pipe | `interprocess` local socket (named pipe / Unix socket) |
-| Tray icon | `tray-icon` (Linux: AppIndicator, optional) |
+| Tray icon | Windows: own `Shell_NotifyIconW` on a tray thread; Linux: StatusNotifierItem via `ksni` (GNOME needs the AppIndicator extension) |
 | DWM caption colors | own drawn title bar on both platforms |
 
 ### 1.3 Crates
@@ -100,13 +101,14 @@ Setting "Rendering: Automatic / GPU / CPU" to override. `FILEMAR_RENDERER=cpu|gp
 | `serde`, `toml`, `serde_json` | settings (`settings.toml`), session (`session.json`) |
 | `directories` | config/cache paths (`%APPDATA%\filemar`, `~/.config/filemar`) |
 | `notify` | folder watching |
-| `trash`, `open`, `filetime` | recycle bin, open with default app, timestamps |
+| `trash`, `filetime` | recycle bin / trash incl. restore, timestamps |
 | `zip`, `regex`, `sha2`, `rayon`, `memchr`, `image` | ZIP, rename/filter, hashes, parallel search, thumbnails |
 | `interprocess` | single instance |
-| `tray-icon`, `drag` | tray icon, dragging files out of the app |
+| `ksni` (Linux only), `drag` | tray icon, dragging files out of the app |
 | `ureq` (rustls) | update check over https |
 | `windows` (Windows only) | shell icons, context menu, clipboard file lists, known folders, OneDrive |
-| `freedesktop-icons`, `xdg` (Linux only) | icon theme, user dirs |
+| `freedesktop-icons`, `resvg`, `md-5`, `rustix` (Linux only) | icon theme (PNG/SVG), thumbnail cache names, `getdents64`/`statx` |
+| `wl-clipboard-rs`, `x11rb` (Linux only) | clipboard file lists (Wayland data-control, X11/XWayland) |
 
 ---
 
@@ -289,6 +291,39 @@ Trait `Platform` with Windows and Linux implementations: icons, thumbnails, tras
 clipboard file lists (Windows `CF_HDROP` + drop effect; Linux `text/uri-list` + `x-special/gnome-copied-files`),
 sidebar locations (Windows: known folders, OneDrive, SharePoint, drives, network; Linux: XDG dirs, bookmarks, mounts),
 single instance, autostart, tray. Each implementation with its own tests where possible.
+
+Result (2026-11-06): `filemar_platform::current()` returns the `Platform` of the build target; the app needs no
+`#[cfg]`. Windows verified by tests on the VM; Linux is cross-checked from Windows (`cargo clippy --lib
+--target x86_64-unknown-linux-gnu -p filemar-platform`, all Linux dependencies are pure Rust) and must still be
+run on the Linux machine (`cargo test -p filemar-platform`, clipboard with GNOME/KDE, tray).
+- Core hooks: `dir_reader()` (Windows `GetFileInformationByHandleEx(FileFullDirectoryInfo)`, no allocation per
+  valid UTF-16 name, `enter_link` only for cloud reparse tags; Linux `getdents64` + parallel `statx` in chunks,
+  first chunk 1,024 entries), `trash()` (`trash` crate incl. restore; matches the canonical path because the
+  recycle bin stores long names, not `SCHULT~1`), `path_case()`, `name_rules()`.
+- Icons/type names: Windows `SHGetFileInfo` (16/32 px) and system image lists (48/256 px, jumbo only if the type
+  has a real large icon); the shell's icon cache is initialized once before parallel workers use it (concurrent
+  first calls return no icon). Linux: shared-mime-info (`globs2`, `subclasses`, icons, localized comments) and
+  the icon theme (PNG via `image`, SVG via `resvg`). Per-item icons: `.exe`/`.lnk`/... and folders with
+  `desktop.ini` (Windows), `.desktop` files (Linux).
+- Thumbnails: Windows `IShellItemImageFactory` (thumbnail only), Linux freedesktop thumbnail cache; both fall back to
+  the own decoder (`thumbnail::image_thumbnail`, PNG/JPEG/GIF/BMP/WebP/ICO/TIFF, ≤ 64 MB, ≤ 80 MP).
+- Open: Windows `ShellExecuteEx` (no association → "Open with" dialog), `runas`, `SHOpenWithDialog`. Linux
+  `xdg-open` (fallback `gio open`); "Open with" lists desktop entries (`mimeapps.list`, `mimeinfo.cache`, parent
+  types) and expands `Exec` field codes; run as admin is not offered (`Capabilities`).
+- Clipboard file lists: Windows `CF_HDROP` + "Preferred DropEffect" (Explorer compatible); Linux
+  `x-special/gnome-copied-files`, `text/uri-list`, `application/x-kde-cutselection`, text – Wayland data-control
+  first, X11 (also via XWayland, e.g. GNOME) otherwise; INCR transfers are not supported (not needed for lists).
+- Locations: Windows known folders (localized names), OneDrive/SharePoint/Teams from the OneDrive registry (grouped
+  by organization like FileMan), drives with label, mapped network drives incl. remembered but disconnected ones
+  (no server contact); Linux home + XDG user dirs, GTK bookmarks, `/proc/self/mountinfo` (root, /media, /run/media,
+  /mnt, network file systems) and GVFS shares. `disk_space()` for both.
+- `instance`: single instance over `interprocess` (named pipe / abstract socket, name per user); later instances
+  hand over their arguments and get an acknowledgment. Autostart: `HKCU\...\Run` / `~/.config/autostart`.
+- Benchmark `crates/filemar-platform/benches/enumerate.rs` (100k folder under `target/bench-data`, created once);
+  `scripts/bench.*` run both crates, `--add-new` / `-AddNew` adds new benchmarks without touching the baseline.
+  Benchmarks run only on the user's real Windows and Linux hardware, never on the development VM (too noisy).
+- Moved on: network reachability checks with time limit and drive state changes (with the sidebar, phase 6),
+  native context menu and drag-out (phase 8), properties dialog (phase 9).
 
 ### Phase 4 – UI foundation
 Own runner with **automatic renderer selection** (CPU first, background wgpu probe, switch to GPU only for a real

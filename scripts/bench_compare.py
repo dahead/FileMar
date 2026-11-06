@@ -5,7 +5,9 @@ Exit code 1 if any benchmark is more than 10 % slower than its baseline. Benchma
 measured again (up to RETRIES times, the fastest run counts): noise only ever makes runs slower, so a real
 regression stays while a noisy run (common on VMs) does not fail the check.
 
-Usage: python scripts/bench_compare.py [--save]
+Usage: python scripts/bench_compare.py [--save | --add-new]
+  --save     store all results as the new baseline
+  --add-new  compare as usual, then add benchmarks missing from the baseline (existing values stay)
 """
 
 import json
@@ -20,7 +22,7 @@ CRITERION = ROOT / "target" / "criterion"
 BASELINES = ROOT / "benchmarks"
 MAX_REGRESSION = 0.10
 RETRIES = 2
-BENCH_COMMAND = ["cargo", "bench", "-p", "filemar-core", "--bench", "listing", "--"]
+BENCH_COMMAND = ["cargo", "bench", "-p", "filemar-core", "-p", "filemar-platform", "--benches", "--"]
 
 
 def latest_results() -> dict[str, float]:
