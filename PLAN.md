@@ -208,7 +208,7 @@ Throw-away prototype, at most a few days, checks:
 - Startup time and binary size; wgpu vs. glow backend per platform.
 
 Result: CPU rendering with an own runner chosen; Windows enumeration via `GetFileInformationByHandleEx`;
-targets confirmed. Still open from this list (moved to later phases, see `docs/spike.md` §5): Linux measurements,
+targets confirmed on Windows and Linux. Still open from this list (moved to later phases, see `docs/spike.md` §5):
 terminal, drag-out, native context menu, title bar, multiple windows.
 
 Original exit criterion: written result in `docs/spike.md` with measured numbers; renderer backend chosen; performance targets in §1.4
