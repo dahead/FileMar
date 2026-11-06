@@ -7,8 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **egui** (fixed decision, no other
 toolkit). See `PLAN.md` for scope and phases.
 FileMan (`..\fileman`, C#/WPF) is a functional reference only – no compatibility with it is required.
-FileMan is still being developed: before implementing a feature, check its **current** state (`git -C ../fileman log`,
-its README and source) instead of relying on the feature lists in `PLAN.md`, which reflect FileMan 0.17.
+**filemar implements every feature in `docs/fileman-features.md`** (FileMan's FEATURES.md, copied into this repo), on
+Windows and Linux; the name is always filemar. FileMan is still being developed: when its FEATURES.md changes, copy it
+over again (instructions in the file header). Before implementing a feature, check FileMan's **current** source
+(`git -C ../fileman log`) instead of relying on the older feature lists in `PLAN.md`.
 
 ## Git
 
