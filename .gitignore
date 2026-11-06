@@ -2,3 +2,10 @@ target/
 *.pdb
 /dist/
 /publish/
+
+# editor and OS files
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store

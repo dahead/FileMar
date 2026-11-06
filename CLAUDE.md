@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # filemar – project rules
 
 filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **egui** (fixed decision, no other
@@ -21,6 +25,33 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   renderer (wgpu falls back to WARP with ~3.5 fps). Renderers: CPU + GPU with automatic selection, see
   `PLAN.md` §1.1 and `docs/spike.md`. Test UI performance on the VM and on the Linux machine (RTX 4080).
 - `spike/` is the phase 0 prototype – reference code to port from, not part of the product.
+- Commands (repository root, PowerShell on Windows):
+  ```powershell
+  cargo build                                      # debug build (console window kept for eprintln! output)
+  cargo test                                       # all tests incl. the 600-line limit
+  cargo test -p filemar <test_name>                # single test in one crate
+  cargo test -p filemar-core --test loc_limit      # line limit only
+  cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
+  $env:FILEMAR_RENDERER="gpu"; cargo run --release # renderer: cpu (default) or gpu
+  .\scripts\build.ps1 [-Patch|-NoBump]             # tests, minor version bump, release build into publish\
+  ```
+  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`. Version lives in `[workspace.package]`.
+- Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
+- `spike/` is its own standalone workspace – run cargo inside `spike/` (commands in `docs/spike.md` §6).
+  The spike uses `FILEMAR_RENDERER=soft|wgpu`, the product `cpu|gpu`.
+
+## Architecture
+
+- `crates/filemar-core`: pure logic, no UI, no platform code. `tests/loc_limit.rs` is registered as an integration
+  test of this crate (`[[test]]` in its `Cargo.toml`) because a virtual workspace root cannot own tests.
+- `crates/filemar-platform`: `Platform` trait; `src/windows/` and `src/linux/` are the only places for OS-specific code.
+- `crates/filemar`: the binary. No eframe – `runner.rs` is an own winit event loop (egui-winit input, repaint via an
+  `EventLoopProxy` user event, drops all window state in `exiting` to avoid the Linux exit crash). `render/` holds the
+  `Renderer` trait with `cpu.rs` (egui_software_backend + softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through
+  the `egui_wgpu::wgpu` re-export so versions cannot diverge). `app.rs` is the UI.
+- egui needs the `default_fonts` feature explicitly (eframe used to enable it) – without it all text renders as boxes.
+- Windows resources (icon, PerMonitorV2/long-path manifest) are embedded by `crates/filemar/build.rs` via `winresource`
+  from `assets/windows/`; Linux `.desktop` file and icon are in `assets/linux/`.
 
 ## Where we are
 

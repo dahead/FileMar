@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=filemar
+GenericName=File Manager
+Comment=Fast file manager
+Exec=filemar %U
+Icon=filemar
+Terminal=false
+Categories=System;FileTools;FileManager;Utility;
+MimeType=inode/directory;
+StartupNotify=true
+StartupWMClass=filemar
+Keywords=files;folders;explorer;browser;

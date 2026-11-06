@@ -9,8 +9,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | Phase | State |
 |---|---|
 | 0 – Spike | **done** (2026-11-06), results in `docs/spike.md` |
-| 1 – Project setup | **next** – to be started in a fresh session |
-| 2–13 | open |
+| 1 – Project setup | **done** (2026-11-06) |
+| 2 – Core logic | **next** |
+| 3–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -251,6 +252,12 @@ Renderer skeleton: `Renderer` trait (`paint(primitives, textures_delta, pixels_p
 `FILEMAR_RENDERER=cpu|gpu` selects one; automatic switching comes in phase 4.
 Exit: `filemar` opens an empty window on Windows and Linux with both renderers, `cargo test` (incl. the line limit)
 passes, the spike benchmarks still run.
+
+Result (2026-11-06): workspace with `filemar-core`, `filemar-platform` and `filemar`; own runner (`runner.rs`) with
+`CpuRenderer` and `GpuRenderer` behind `render::Renderer`, CPU is the default until phase 4. Both renderers verified on
+the Windows VM (GPU = WARP there). `tests/loc_limit.rs` runs as an integration test of `filemar-core`. Build scripts
+`scripts/build.ps1` / `build.sh` (minor bump by default). `deploy.ps1` follows with packaging in phase 12.
+Still to verify on Linux (X11 + Wayland): window with both renderers and clean exit.
 
 ### Phase 2 – Core logic (filemar-core) with tests
 Settings and session model, `FileItem`, natural sort, filter (`*`/`?`), quick filters, folder colors, batch rename engine
