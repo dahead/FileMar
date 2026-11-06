@@ -46,11 +46,13 @@ struct Transfer<'a> {
 
 impl Transfer<'_> {
     fn top_level(&mut self, src: &Path, target: &Path, size: Totals) {
-        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, "Not found") };
-        let Some(name) = src.file_name() else { return self.outcome.error(src, "Cannot copy or move a root folder") };
+        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, crate::i18n::t("Not found")) };
+        let Some(name) = src.file_name() else {
+            return self.outcome.error(src, crate::i18n::t("Cannot copy or move a root folder"));
+        };
         let case = self.ctx.case;
         if meta.is_dir() && case.is_under(target, src) {
-            return self.outcome.error(src, "Cannot copy or move a folder into itself");
+            return self.outcome.error(src, crate::i18n::t("Cannot copy or move a folder into itself"));
         }
         let same_folder = src.parent().is_some_and(|p| case.path_key(p) == case.path_key(target));
         if same_folder {
@@ -214,7 +216,7 @@ impl Transfer<'_> {
         self.progress.set_current(src);
         if is_link(meta) && src.metadata().is_ok_and(|m| m.is_dir()) {
             self.progress.add_items(1);
-            self.outcome.error(src, "Linked folder (junction/symlink) – skipped");
+            self.outcome.error(src, crate::i18n::t("Linked folder (junction/symlink) – skipped"));
             return false;
         }
         if !meta.is_dir() {
@@ -261,7 +263,7 @@ impl Transfer<'_> {
         let mut errors = OpOutcome::default();
         if !remove_tree(src, self.control, None, &mut errors) {
             let detail = errors.errors.first().map_or_else(String::new, |e| e.message.clone());
-            self.outcome.error(src, format!("Copied, but source not deleted: {detail}"));
+            self.outcome.error(src, crate::tf!("Copied, but source not deleted: {}", detail));
         }
     }
 }

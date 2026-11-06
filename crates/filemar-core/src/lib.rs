@@ -8,6 +8,7 @@ pub mod folder_colors;
 pub mod folder_sizes;
 pub mod hash;
 pub mod history;
+pub mod i18n;
 pub mod ids;
 pub mod listing;
 pub mod machine;

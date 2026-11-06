@@ -139,6 +139,7 @@ impl Runner {
         // Another window follows a changed setting (theme, hidden items) in its next frame.
         if self.shared.settings_version != settings_version {
             self.redraw_all();
+            self.sync_tray();
         }
         self.handle_requests(event_loop, id);
         if close {

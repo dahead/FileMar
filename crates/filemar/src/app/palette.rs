@@ -70,11 +70,19 @@ impl CommandPalette {
             self.haystack.push((text, Entry::Tab { index, title, path }));
         }
         for (path, kind) in sources.folders {
-            let text = format!("{} {path}", kind.to_lowercase()).to_lowercase();
+            let text = format!("{} {} {path}", kind, filemar_core::i18n::t(kind)).to_lowercase();
             self.haystack.push((text, Entry::Folder { path, kind }));
         }
         for c in COMMANDS.iter().filter(|c| c.ready) {
-            let text = format!("{} {} {}", c.menu.label(), c.submenu.unwrap_or(""), c.label).to_lowercase();
+            let text = format!(
+                "{} {} {} {} {}",
+                c.menu.label(),
+                c.submenu_text().unwrap_or(""),
+                c.text(),
+                c.submenu.unwrap_or(""),
+                c.label
+            )
+            .to_lowercase();
             self.haystack.push((text, Entry::Command(c)));
         }
         self.refilter();
@@ -157,9 +165,9 @@ impl CommandPalette {
 
     fn contents(&mut self, ui: &mut Ui, run: &mut Option<PaletteAction>) {
         let hint = if self.commands_only {
-            "Type a command, e.g. theme dark"
+            filemar_core::i18n::t("Type a command, e.g. theme dark")
         } else {
-            "Go to a tab, folder or command – or type a path"
+            filemar_core::i18n::t("Go to a tab, folder or command – or type a path")
         };
         let edit = egui::TextEdit::singleline(&mut self.query)
             .hint_text(hint)
@@ -176,12 +184,11 @@ impl CommandPalette {
         ui.add_space(4.0);
         if self.matches.is_empty() {
             match self.typed_path() {
-                Some(path) => ui.weak(format!("Enter opens {}", path.display())),
-                None => ui.weak("Nothing found"),
+                Some(path) => ui.weak(filemar_core::tf!("Enter opens {}", path.display())),
+                None => ui.weak(filemar_core::i18n::t("Nothing found")),
             };
             return;
         }
-        let ctx = ui.ctx().clone();
         let first = self.selected.saturating_sub(MAX_ROWS - 1);
         for (row, &index) in self.matches.iter().enumerate().skip(first).take(MAX_ROWS) {
             let selected = row == self.selected;
@@ -200,13 +207,15 @@ impl CommandPalette {
             let (prefix, label, right) = match entry {
                 Entry::Command(cmd) => {
                     let path = match cmd.submenu {
-                        Some(sub) => format!("{} › {} › ", cmd.menu.label(), sub),
+                        Some(_) => format!("{} › {} › ", cmd.menu.label(), cmd.submenu_text().unwrap_or("")),
                         None => format!("{} › ", cmd.menu.label()),
                     };
-                    (path, cmd.label.to_owned(), cmd.shortcut.map(|s| ctx.format_shortcut(&s)))
+                    (path, cmd.text().to_owned(), cmd.shortcut_label())
                 }
-                Entry::Tab { title, path, .. } => ("Tab › ".to_owned(), title.clone(), Some(path.clone())),
-                Entry::Folder { path, kind } => (format!("{kind} › "), path.clone(), None),
+                Entry::Tab { title, path, .. } => {
+                    (format!("{} › ", filemar_core::i18n::t("Tab")), title.clone(), Some(path.clone()))
+                }
+                Entry::Folder { path, kind } => (format!("{} › ", filemar_core::i18n::t(kind)), path.clone(), None),
             };
             let prefix_rect = painter.text(left, Align2::LEFT_CENTER, prefix, font.clone(), weak);
             painter.text(prefix_rect.right_center(), Align2::LEFT_CENTER, label, font.clone(), text_color);

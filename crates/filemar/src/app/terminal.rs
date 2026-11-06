@@ -70,12 +70,21 @@ fn divider(ui: &egui::Ui, full: Rect, terms: &mut TabTerminals, tab_id: u64, p: 
 
 /// Ctrl+` / Ctrl+Shift+` by key position (left of 1), so they work on layouts where that key is not a backtick.
 pub(super) fn take_backtick(i: &mut egui::InputState) -> Option<Cmd> {
-    let pos = i.events.iter().position(|e| {
-        matches!(e, egui::Event::Key { physical_key: Some(Key::Backtick), pressed: true, modifiers, .. }
-            if modifiers.ctrl && !modifiers.alt)
+    let (pos, shift) = i.events.iter().enumerate().find_map(|(n, e)| match e {
+        egui::Event::Key { physical_key: Some(Key::Backtick), pressed: true, modifiers, .. }
+            if modifiers.ctrl && !modifiers.alt =>
+        {
+            Some((n, modifiers.shift))
+        }
+        _ => None,
     })?;
-    let egui::Event::Key { modifiers, .. } = i.events.remove(pos) else { return None };
-    Some(if modifiers.shift { Cmd::NewShellTab } else { Cmd::ToggleShell })
+    let cmd = if shift { Cmd::NewShellTab } else { Cmd::ToggleShell };
+    // Only while the command keeps its default shortcut: a changed one is matched like any other.
+    if crate::commands::keymap::shortcut(cmd) != crate::commands::Command::get(cmd).default_shortcut {
+        return None;
+    }
+    i.events.remove(pos);
+    Some(cmd)
 }
 
 impl App {
@@ -116,9 +125,9 @@ impl App {
     ) -> (Option<egui::Response>, bool) {
         let mut actions = Vec::new();
         let mut list = (None, false);
-        let hide_tip = format!(
+        let hide_tip = filemar_core::tf!(
             "Hide shells  {}",
-            ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::Backtick,))
+            crate::commands::keymap::label(egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::Backtick))
         );
         let env = AreaEnv {
             platform: shared.platform,

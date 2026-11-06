@@ -11,3 +11,13 @@ pub fn ui_font() -> Option<FontFace> {
         .find(|path| path.is_file())
         .map(|path| FontFace { path: path.to_string_lossy().into_owned(), index: 0 })
 }
+
+/// The Windows display language, e.g. "de-DE".
+pub fn ui_language() -> String {
+    use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
+    let mut name = [0u16; 85];
+    // SAFETY: plain calls; the buffer outlives the call and its length is passed along.
+    let len = unsafe { LCIDToLocaleName(u32::from(GetUserDefaultUILanguage()), Some(&mut name), 0) };
+    let len = usize::try_from(len).unwrap_or(0).saturating_sub(1).min(name.len());
+    String::from_utf16_lossy(&name[..len])
+}

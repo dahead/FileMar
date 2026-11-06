@@ -93,7 +93,10 @@ impl App {
         }
         if list.is_read_only() {
             if let Some(list) = self.list_mut() {
-                list.show_message("Items in a ZIP file: copy them (Ctrl+C) or use Extract.".into(), false);
+                list.show_message(
+                    filemar_core::i18n::t("Items in a ZIP file: copy them (Ctrl+C) or use Extract.").into(),
+                    false,
+                );
             }
             return;
         }

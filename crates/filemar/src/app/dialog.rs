@@ -3,9 +3,21 @@
 use super::{App, Shared};
 use crate::dialogs::{BatchRename, Dialog, Properties, RenameOutcome};
 use crate::theme::Palette;
+use filemar_core::i18n::t;
+use filemar_core::tf;
 use filemar_core::undo::UndoEntry;
 
 impl App {
+    /// Opens the settings window on `page` (or switches the open one to it).
+    pub(super) fn open_settings(&mut self, ctx: &egui::Context, page: crate::prefs::Page, shared: &Shared) {
+        if let Some(Dialog::Settings(settings)) = self.dialog.as_mut() {
+            settings.show_page(page);
+            return;
+        }
+        let renderer = self.renderer.as_ref().map(|r| r.name.clone()).unwrap_or_default();
+        self.dialog = Some(Dialog::Settings(Box::new(crate::prefs::SettingsDialog::open(page, ctx, shared, renderer))));
+    }
+
     /// Properties of the selected items (or of the shown folder when nothing is selected).
     pub(super) fn open_properties(&mut self, ctx: &egui::Context, shared: &Shared) {
         let Some(list) = self.list() else { return };
@@ -36,7 +48,7 @@ impl App {
             return;
         }
         let Some((folder, sources, existing)) = list.rename_sources() else {
-            list.show_message("Items from several folders cannot be renamed together.".into(), true);
+            list.show_message(t("Items from several folders cannot be renamed together.").into(), true);
             return;
         };
         let options = self.rename_options.clone();
@@ -58,6 +70,7 @@ impl App {
                 None => {}
             },
             Dialog::Properties(props) => close = props.ui(ui, p),
+            Dialog::Settings(settings) => close = settings.ui(ui, shared, p),
             Dialog::Rename(rename) => match rename.ui(ui, p) {
                 RenameOutcome::Open => {}
                 RenameOutcome::Cancelled => close = true,
@@ -69,7 +82,12 @@ impl App {
             },
         });
         // Properties close on Esc or a click outside; batch rename only through its buttons (no lost input).
-        if modal.should_close() && matches!(self.dialog, Some(Dialog::Properties(_))) {
+        let closes_outside = match &self.dialog {
+            Some(Dialog::Properties(_)) => true,
+            Some(Dialog::Settings(s)) => !s.captures_keys(),
+            _ => false,
+        };
+        if modal.should_close() && closes_outside {
             close = true;
         }
         if close {
@@ -87,8 +105,8 @@ impl App {
             if let Some(list) = self.list_mut() {
                 list.refresh();
                 match errors.first() {
-                    Some((name, e)) => list.show_message(format!("{} not renamed – “{name}”: {e}", errors.len()), true),
-                    None => list.show_message(format!("{done} items renamed"), false),
+                    Some((name, e)) => list.show_message(tf!("{} not renamed – “{}”: {}", errors.len(), name, e), true),
+                    None => list.show_message(tf!("{} items renamed", done), false),
                 }
             }
         }

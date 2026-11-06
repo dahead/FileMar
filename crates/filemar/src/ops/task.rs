@@ -6,6 +6,8 @@ use filemar_core::file_ops::{
     Conflict, ConflictRequest, Decision, OpKind, OpOutcome, Operation, Phase, Progress, ProgressSnapshot, Resolution,
     same_content,
 };
+use filemar_core::i18n::t;
+use filemar_core::tf;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -71,7 +73,7 @@ impl Task {
         origin: String,
         op: Operation,
         conflicts: Receiver<ConflictRequest>,
-        trash: &str,
+        trash: &'static str,
     ) -> Self {
         let (title_running, title_done) =
             titles(op.request.kind, &op.request.sources, op.request.target.as_deref(), trash);
@@ -225,7 +227,7 @@ impl PendingConflict {
         if let Compare::Running(_, rx) = &self.compare {
             match rx.try_recv() {
                 Ok(result) => self.compare = Compare::Done(result),
-                Err(TryRecvError::Disconnected) => self.compare = Compare::Done(Err("Comparison failed".into())),
+                Err(TryRecvError::Disconnected) => self.compare = Compare::Done(Err(t("Comparison failed").into())),
                 Err(TryRecvError::Empty) => {}
             }
         }
@@ -246,18 +248,18 @@ fn file_name(path: &Path) -> String {
 fn what(sources: &[PathBuf]) -> String {
     match sources {
         [one] => format!("“{}”", file_name(one)),
-        _ => format!("{} items", sources.len()),
+        _ => tf!("{} items", sources.len()),
     }
 }
 
-fn titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, trash: &str) -> (String, String) {
+fn titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, trash: &'static str) -> (String, String) {
     let what = what(sources);
     let to = target.map(file_name).unwrap_or_default();
     match kind {
-        OpKind::Copy => (format!("Copying {what} to “{to}”"), format!("Copied {what} to “{to}”")),
-        OpKind::Move => (format!("Moving {what} to “{to}”"), format!("Moved {what} to “{to}”")),
-        OpKind::Trash => (format!("Moving {what} to the {trash}"), format!("Moved {what} to the {trash}")),
-        OpKind::Delete => (format!("Deleting {what}"), format!("Deleted {what}")),
+        OpKind::Copy => (tf!("Copying {} to “{}”", what, to), tf!("Copied {} to “{}”", what, to)),
+        OpKind::Move => (tf!("Moving {} to “{}”", what, to), tf!("Moved {} to “{}”", what, to)),
+        OpKind::Trash => (tf!("Moving {} to the {}", what, t(trash)), tf!("Moved {} to the {}", what, t(trash))),
+        OpKind::Delete => (tf!("Deleting {}", what), tf!("Deleted {}", what)),
     }
 }
 
@@ -265,7 +267,7 @@ fn titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, trash: &str)
 fn detail(sources: &[PathBuf], target: Option<&Path>) -> String {
     let from = sources.first().and_then(|s| s.parent()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     match target {
-        Some(t) => format!("From {from} to {}", t.display()),
-        None => format!("In {from}"),
+        Some(target) => tf!("From {} to {}", from, target.display()),
+        None => tf!("In {}", from),
     }
 }

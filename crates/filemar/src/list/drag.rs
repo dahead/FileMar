@@ -65,7 +65,10 @@ impl FileList {
     /// The selection becomes a file drag (the pointer moved far enough after pressing on a selected item).
     pub(super) fn start_drag(&mut self, ctx: &egui::Context) {
         if self.is_read_only() {
-            self.show_message("Items in a ZIP file: copy them (Ctrl+C) or use Extract.".into(), false);
+            self.show_message(
+                filemar_core::i18n::t("Items in a ZIP file: copy them (Ctrl+C) or use Extract.").into(),
+                false,
+            );
             return;
         }
         let paths = self.selected_paths();

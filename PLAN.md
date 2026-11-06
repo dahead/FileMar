@@ -19,8 +19,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 8 – Clipboard, drag & drop, context menu | **done** (2026-11-06), manual tests on Windows and Hyprland pending |
 | 9 – Feature tier | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
 | 10 – Embedded terminals | **done** (2026-11-06), Linux checked by screenshot (shell starts, both layouts); Windows (ConPTY) builds, not run |
-| 11 – Settings, help, language | **next** |
-| 12–13 | open |
+| 11 – Settings, help, language | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
+| 12 – Updates and packaging | **next** |
+| 13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -566,6 +567,27 @@ own implementation – smaller, and drawn with the same row cache rules as the r
 
 ### Phase 11 – Settings, help, language
 Settings window (categories + search across pages), editable keyboard shortcuts, autostart with the OS, German translation.
+
+Result (2026-11-06; builds and clippy clean for Linux and Windows, start-up smoke test only):
+- Settings window (`prefs/`, Tools → Settings, Ctrl+,): modal with a page list (General, Appearance, Files and
+  folders, Shell, Windows and tray, Keyboard shortcuts, About filemar) and a search box across all pages – while
+  searching, page titles and section headings appear only above matching rows (`prefs/rows.rs`). Changes apply at
+  once (no OK/Cancel), every window follows. Themes as preview cards (System half light, half dark); labels of
+  choices that are also commands (themes, views, sort keys) come from the registry. Renderer and single instance
+  say "after restart"; the tray icon is created / removed live (`runner::sync_tray`).
+- Keyboard shortcuts page (also F1): every ready command by menu; click a key cap and press the new keys (Esc
+  cancels), conflicts name the other command and can take its shortcut over, letters/digits need Ctrl or Alt;
+  reset per command or all; fixed keys (Alt/F10, type-ahead, F5/F6, middle click) listed below. Overrides are stored
+  as `settings.shortcuts` (command id = `Debug` of `Cmd`, e.g. `View(Details)` → "Ctrl+Shift+6");
+  `commands::keymap` holds the shortcuts in effect for the process, menus/tooltips/palette read it, and shortcut
+  texts are localized ("Strg+Umschalt+T"). Help → About opens the About page (version, platform, renderer,
+  settings folder).
+- Autostart: "Start filemar when you sign in" reads and sets the OS entry on a worker (`prefs/autostart.rs`).
+- Language: core `i18n` – `t("English text")` / `tf!("{} of {} items", a, b)`, German tables by area in
+  `i18n/de/*.rs` (~500 entries, keyed by the English wording, fallback English), switchable live; "" follows the OS
+  (`Platform::ui_language`: Windows display language, Linux `LC_ALL`/`LC_MESSAGES`/`LANGUAGE`/`LANG`). Numbers use
+  German separators in German. Fixed at creation (not switched live): tray menu, titles of running operations.
+- Not done: tab groups / custom commands pages (FileMan), settings export/import, updates page (phase 12).
 
 ### Phase 12 – Updates and packaging
 - Windows: ZIP with `filemar.exe` + SHA-256 manifest, self-update from a share or https (`self_replace`).

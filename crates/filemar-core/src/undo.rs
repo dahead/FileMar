@@ -46,10 +46,10 @@ impl UndoEntry {
     /// Short description for the Edit menu ("Undo rename", ...).
     pub fn label(&self) -> &'static str {
         match self {
-            UndoEntry::Rename { .. } => "Undo rename",
-            UndoEntry::Move { .. } => "Undo move",
-            UndoEntry::Created { .. } => "Undo copy",
-            UndoEntry::Trashed { .. } => "Undo delete",
+            UndoEntry::Rename { .. } => crate::i18n::t("Undo rename"),
+            UndoEntry::Move { .. } => crate::i18n::t("Undo move"),
+            UndoEntry::Created { .. } => crate::i18n::t("Undo copy"),
+            UndoEntry::Trashed { .. } => crate::i18n::t("Undo delete"),
         }
     }
 }
@@ -127,7 +127,7 @@ pub fn undo(
         UndoEntry::Trashed { paths } => {
             for path in paths {
                 if path.symlink_metadata().is_ok() {
-                    errors.push((path.clone(), "Already exists".into()));
+                    errors.push((path.clone(), crate::i18n::t("Already exists").into()));
                 } else if let Err(e) = trash.restore(path) {
                     errors.push((path.clone(), e.to_string()));
                 }
@@ -140,10 +140,10 @@ pub fn undo(
 /// Moves `current` back to `original` (rename, or copy + delete across volumes). Never overwrites.
 fn move_back(current: &Path, original: &Path, case: PathCase, trash: &Arc<dyn Trash>) -> io::Result<()> {
     if original.symlink_metadata().is_ok() {
-        return Err(io::Error::new(io::ErrorKind::AlreadyExists, "The original name is taken"));
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::i18n::t("The original name is taken")));
     }
     if current.symlink_metadata().is_err() {
-        return Err(io::Error::new(io::ErrorKind::NotFound, "Not found"));
+        return Err(io::Error::new(io::ErrorKind::NotFound, crate::i18n::t("Not found")));
     }
     let parent = original.parent().ok_or_else(|| io::Error::other("no parent folder"))?;
     std::fs::create_dir_all(parent)?;

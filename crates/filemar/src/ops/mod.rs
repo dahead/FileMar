@@ -12,7 +12,9 @@ pub use panel::show_panel;
 pub use task::Task;
 
 use filemar_core::file_ops::{self, OpContext, OpKind, OpRequest, Operation};
+use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
+use filemar_core::tf;
 use filemar_core::undo::UndoEntry;
 use filemar_platform::Platform;
 use std::path::PathBuf;
@@ -160,20 +162,20 @@ impl Operations {
         let active = self.active_count();
         let percent = (self.fraction() * 100.0).floor() as u32;
         if self.any_conflict() {
-            return "File operations: waiting for a decision".to_owned();
+            return t("File operations: waiting for a decision").to_owned();
         }
         match active {
             0 => match self.error_count() {
-                0 if self.tasks.is_empty() => "No file operations".to_owned(),
-                0 => "All file operations are done".to_owned(),
-                1 => "File operations finished with 1 error".to_owned(),
-                n => format!("File operations finished with {n} errors"),
+                0 if self.tasks.is_empty() => t("No file operations").to_owned(),
+                0 => t("All file operations are done").to_owned(),
+                1 => t("File operations finished with 1 error").to_owned(),
+                n => tf!("File operations finished with {} errors", n),
             },
             1 => {
                 let task = self.active().next().map_or("", Task::title);
                 format!("{task} – {percent} %")
             }
-            n => format!("{n} file operations – {percent} %"),
+            n => tf!("{} file operations – {} %", n, percent),
         }
     }
 

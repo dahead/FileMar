@@ -59,7 +59,7 @@ impl App {
             if let Some(submenu) = item.submenu {
                 let end = i + items[i..].iter().take_while(|c| c.submenu == Some(submenu)).count();
                 let entries = &items[i..end];
-                ui.menu_button(submenu, |ui| {
+                ui.menu_button(filemar_core::i18n::t(submenu), |ui| {
                     ui.set_min_width(m::MENU_MIN_WIDTH);
                     for entry in entries {
                         self.menu_item(ui, ctx, shared, entry, true, clicked);
@@ -85,9 +85,9 @@ impl App {
         let checked = self.command_checked(ctx, item.id, shared) == Some(true);
         let mut button = if check_column {
             let mark = if checked { "✓" } else { "" };
-            Button::new((mark.atom_size(vec2(16.0, 16.0)), item.label))
+            Button::new((mark.atom_size(vec2(16.0, 16.0)), item.text()))
         } else {
-            Button::new(item.label)
+            Button::new(item.text())
         };
         if let Some(text) = Self::shortcut_text(ctx, item.id) {
             button = button.shortcut_text(text);
@@ -111,7 +111,10 @@ fn shell_menus(ui: &mut Ui, shared: &Shared, pick: &mut Option<ShellPick>) {
     let default = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell).map(|s| s.id.as_str());
     ui.separator();
     type Make = fn(String) -> ShellPick;
-    let lists: [(&str, Make); 2] = [("Open shell", ShellPick::Open), ("Open shell as tab", ShellPick::OpenTab)];
+    let lists: [(&str, Make); 2] = [
+        (filemar_core::i18n::t("Open shell"), ShellPick::Open),
+        (filemar_core::i18n::t("Open shell as tab"), ShellPick::OpenTab),
+    ];
     for (label, make) in lists {
         ui.menu_button(label, |ui| {
             ui.set_min_width(m::MENU_MIN_WIDTH);
@@ -122,7 +125,7 @@ fn shell_menus(ui: &mut Ui, shared: &Shared, pick: &mut Option<ShellPick>) {
             }
         });
     }
-    ui.menu_button("Default shell", |ui| {
+    ui.menu_button(filemar_core::i18n::t("Default shell"), |ui| {
         ui.set_min_width(m::MENU_MIN_WIDTH);
         for shell in shells {
             let mark = if default == Some(shell.id.as_str()) { "✓" } else { "" };

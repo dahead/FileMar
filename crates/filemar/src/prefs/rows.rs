@@ -1,0 +1,159 @@
+//! Building blocks of the settings pages: section headings and setting rows that know whether they match the
+//! search. While searching, every page is drawn through the same [`Rows`]; page titles and section headings
+//! appear only above rows that match, so the result reads like the pages themselves, just shorter.
+
+use crate::theme::{Palette, metrics as m};
+use egui::{RichText, Ui};
+
+pub struct Rows<'a> {
+    /// Lowercase search text ("" = not searching).
+    filter: &'a str,
+    pub palette: &'static Palette,
+    /// Rows shown so far (searching: matches).
+    pub shown: usize,
+    pending_page: Option<&'static str>,
+    pending_section: Option<&'static str>,
+    /// The current section's heading matches the search: all its rows are shown.
+    section_matches: bool,
+    first_section: bool,
+}
+
+impl<'a> Rows<'a> {
+    pub fn new(filter: &'a str, palette: &'static Palette) -> Self {
+        Self {
+            filter,
+            palette,
+            shown: 0,
+            pending_page: None,
+            pending_section: None,
+            section_matches: false,
+            first_section: true,
+        }
+    }
+
+    pub fn searching(&self) -> bool {
+        !self.filter.is_empty()
+    }
+
+    fn matches(&self, text: &str) -> bool {
+        text.to_lowercase().contains(self.filter)
+    }
+
+    /// Starts a page; while searching its title is shown above its first match.
+    pub fn page(&mut self, ui: &mut Ui, title: &'static str) {
+        self.pending_section = None;
+        self.section_matches = false;
+        if self.searching() {
+            self.pending_page = Some(title);
+        } else {
+            ui.label(RichText::new(title).size(m::FONT_HEADING).strong());
+            ui.add_space(m::SETTINGS_SECTION_GAP / 2.0);
+        }
+    }
+
+    /// Starts a section with a heading.
+    pub fn section(&mut self, ui: &mut Ui, title: &'static str) {
+        if self.searching() {
+            self.pending_section = Some(title);
+            self.section_matches = self.matches(title);
+        } else {
+            self.heading(ui, title);
+        }
+    }
+
+    fn heading(&mut self, ui: &mut Ui, title: &str) {
+        if !self.first_section {
+            ui.add_space(m::SETTINGS_SECTION_GAP);
+        }
+        self.first_section = false;
+        ui.label(RichText::new(title).strong());
+        ui.add_space(2.0);
+    }
+
+    /// Whether a row described by `texts` is shown; draws pending headings above the first one shown.
+    pub fn visible(&mut self, ui: &mut Ui, texts: &[&str]) -> bool {
+        if self.searching() && !self.section_matches && !texts.iter().any(|t| self.matches(t)) {
+            return false;
+        }
+        if let Some(page) = self.pending_page.take() {
+            if self.shown > 0 {
+                ui.add_space(m::SETTINGS_SECTION_GAP);
+            }
+            ui.label(RichText::new(page).size(m::FONT_HEADING - 4.0).strong());
+            self.first_section = true;
+        }
+        if let Some(section) = self.pending_section.take() {
+            self.heading(ui, section);
+        }
+        self.shown += 1;
+        true
+    }
+
+    /// Secondary text below a setting.
+    pub fn help(&self, ui: &mut Ui, text: &str) {
+        if !text.is_empty() {
+            ui.add_space(-2.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(m::SETTINGS_HELP_INDENT);
+                ui.label(RichText::new(text).small().color(self.palette.text_secondary));
+            });
+        }
+    }
+
+    /// A check box; returns true when it changed.
+    pub fn toggle(&mut self, ui: &mut Ui, label: &str, help: &str, value: &mut bool) -> bool {
+        self.toggle_enabled(ui, label, help, value, true)
+    }
+
+    pub fn toggle_enabled(&mut self, ui: &mut Ui, label: &str, help: &str, value: &mut bool, enabled: bool) -> bool {
+        if !self.visible(ui, &[label, help]) {
+            return false;
+        }
+        let changed = ui.add_enabled(enabled, egui::Checkbox::new(value, label)).changed();
+        self.help(ui, help);
+        changed
+    }
+
+    /// A drop-down with `options`; returns true when the choice changed.
+    pub fn choice<T: PartialEq + Copy>(
+        &mut self,
+        ui: &mut Ui,
+        label: &str,
+        help: &str,
+        value: &mut T,
+        options: &[(T, &str)],
+    ) -> bool {
+        let current = options.iter().find(|(v, _)| v == value).map_or("", |(_, l)| *l);
+        let mut texts: Vec<&str> = vec![label, help];
+        texts.extend(options.iter().map(|(_, l)| *l));
+        if !self.visible(ui, &texts) {
+            return false;
+        }
+        let mut changed = false;
+        ui.horizontal(|ui| {
+            label_column(ui, label, m::SETTINGS_LABEL_WIDTH, m::CONTROL_HEIGHT);
+            egui::ComboBox::from_id_salt(label).width(m::SETTINGS_CHOICE_WIDTH).selected_text(current).show_ui(
+                ui,
+                |ui| {
+                    for (v, l) in options {
+                        if ui.selectable_label(v == value, *l).clicked() && v != value {
+                            *value = *v;
+                            changed = true;
+                        }
+                    }
+                },
+            );
+        });
+        self.help(ui, help);
+        changed
+    }
+}
+
+/// A left-aligned label in a column of fixed width (truncated with a tooltip when too long).
+pub fn label_column(ui: &mut Ui, text: &str, width: f32, height: f32) {
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(egui::vec2(width, height), layout, |ui| {
+        ui.set_min_size(egui::vec2(width, height));
+        ui.add(egui::Label::new(text).truncate());
+    });
+}

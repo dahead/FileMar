@@ -6,6 +6,7 @@ use crate::theme::{Palette, metrics as m};
 use egui::{RichText, Ui};
 use filemar_core::control::Control;
 use filemar_core::folder_sizes::{self, FolderSize};
+use filemar_core::i18n::t;
 use filemar_core::listing::{ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use filemar_platform::Platform;
 use std::ffi::OsString;
@@ -135,7 +136,7 @@ impl Properties {
                 if e.kind() == std::io::ErrorKind::Interrupted {
                     String::new()
                 } else {
-                    format!("Cannot read the file: {e}")
+                    filemar_core::tf!("Cannot read the file: {}", e)
                 }
             });
             let _ = tx.send(Msg::Hash(result));
@@ -149,7 +150,7 @@ impl Properties {
         ui.set_width(m::PROPERTIES_WIDTH);
         let title = match &self.paths[..] {
             [one] => one.file_name().map_or_else(|| one.to_string_lossy(), |n| n.to_string_lossy()).into_owned(),
-            many => format!("{} items", many.len()),
+            many => filemar_core::tf!("{} items", many.len()),
         };
         ui.add(egui::Label::new(RichText::new(title).size(m::FONT_HEADING).strong()).truncate());
         ui.add_space(10.0);
@@ -161,14 +162,14 @@ impl Properties {
                 ui.end_row();
             };
             if let [_] = &self.paths[..]
-                && let Some(t) = self.type_names.first()
+                && let Some(name) = self.type_names.first()
             {
-                row(ui, "Type", t);
+                row(ui, t("Type"), name);
             }
             let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-            row(ui, "Location", &location);
+            row(ui, t("Location"), &location);
             let Some(metas) = &self.metas else {
-                row(ui, "Size", "…");
+                row(ui, t("Size"), "…");
                 return;
             };
             let files: u64 = metas
@@ -196,36 +197,36 @@ impl Properties {
             }
             size_text(bytes, &mut buf);
             if computing {
-                buf.push_str("  (counting …)");
+                buf.push_str(t("  (counting …)"));
             }
-            row(ui, "Size", &buf);
+            row(ui, t("Size"), &buf);
             if nfolders > 0 || self.paths.len() > 1 {
                 let mut contains = String::new();
                 format::thousands(nfiles, &mut contains);
-                contains.push_str(if nfiles == 1 { " file, " } else { " files, " });
+                contains.push_str(if nfiles == 1 { t(" file, ") } else { t(" files, ") });
                 format::thousands(nfolders, &mut contains);
-                contains.push_str(if nfolders == 1 { " folder" } else { " folders" });
-                row(ui, "Contains", &contains);
+                contains.push_str(if nfolders == 1 { t(" folder") } else { t(" folders") });
+                row(ui, t("Contains"), &contains);
             }
             if let [Some(meta)] = &metas[..] {
                 format::date(meta.created, &mut buf);
                 if !buf.is_empty() {
-                    row(ui, "Created", &buf);
+                    row(ui, t("Created"), &buf);
                 }
                 format::date(meta.modified, &mut buf);
-                row(ui, "Modified", &buf);
+                row(ui, t("Modified"), &buf);
                 let mut attrs = Vec::new();
                 if meta.attrs & ATTR_READONLY != 0 {
-                    attrs.push("Read-only");
+                    attrs.push(t("Read-only"));
                 }
                 if meta.attrs & ATTR_HIDDEN != 0 {
-                    attrs.push("Hidden");
+                    attrs.push(t("Hidden"));
                 }
                 if meta.attrs & ATTR_REPARSE != 0 {
-                    attrs.push("Link");
+                    attrs.push(t("Link"));
                 }
                 if !attrs.is_empty() {
-                    row(ui, "Attributes", &attrs.join(", "));
+                    row(ui, t("Attributes"), &attrs.join(", "));
                 }
             }
         });
@@ -233,7 +234,7 @@ impl Properties {
         ui.add_space(14.0);
         let mut close = false;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            close = ui.button("   Close   ").clicked();
+            close = ui.button(t("   Close   ")).clicked();
         });
         close
     }
@@ -251,7 +252,7 @@ impl Properties {
         let ctx = ui.ctx().clone();
         match &self.hash {
             Hash::Idle => {
-                if ui.button("Calculate SHA-256").clicked() {
+                if ui.button(t("Calculate SHA-256")).clicked() {
                     self.start_hash(&ctx);
                 }
             }
@@ -260,7 +261,7 @@ impl Properties {
                 let fraction = if size > 0 { done as f32 / size as f32 } else { 0.0 };
                 ui.horizontal(|ui| {
                     ui.add(egui::ProgressBar::new(fraction).desired_width(m::PROPERTIES_WIDTH - 90.0));
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(t("Cancel")).clicked() {
                         control.cancel();
                     }
                 });
@@ -273,21 +274,21 @@ impl Properties {
                 let hex = hex.clone();
                 ui.horizontal(|ui| {
                     ui.add(egui::Label::new(RichText::new(&hex).monospace()).selectable(true).wrap());
-                    if ui.button("Copy").on_hover_text("Copy the hash").clicked() {
+                    if ui.button(t("Copy")).on_hover_text(t("Copy the hash")).clicked() {
                         ui.ctx().copy_text(hex.clone());
                     }
                 });
                 ui.add_space(4.0);
                 let field = egui::TextEdit::singleline(&mut self.compare)
-                    .hint_text("Paste a hash to compare")
+                    .hint_text(t("Paste a hash to compare"))
                     .desired_width(f32::INFINITY);
                 ui.add(field);
                 let wanted = self.compare.trim();
                 if !wanted.is_empty() {
                     let (text, color) = if wanted.eq_ignore_ascii_case(&hex) {
-                        ("✔ The hashes match.", egui::Color32::from_rgb(0x3C, 0xA0, 0x5A))
+                        (t("✔ The hashes match."), egui::Color32::from_rgb(0x3C, 0xA0, 0x5A))
                     } else {
-                        ("✖ The hashes differ.", ui.visuals().error_fg_color)
+                        (t("✖ The hashes differ."), ui.visuals().error_fg_color)
                     };
                     ui.colored_label(color, text);
                 }
@@ -308,5 +309,5 @@ fn size_text(bytes: u64, out: &mut String) {
     format::thousands(bytes, &mut exact);
     out.push_str(" (");
     out.push_str(&exact);
-    out.push_str(" bytes)");
+    out.push_str(t(" bytes)"));
 }

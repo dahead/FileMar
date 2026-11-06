@@ -253,7 +253,11 @@ fn chip(tabs: &mut Tabs, ui: &mut Ui, rect: Rect, g: usize, dragging: bool, cmds
     resp.context_menu(|ui| menu::group_menu(ui, tabs, &gid, cmds));
     if !dragging {
         let name = menu::group_label(&tabs.groups[g].name);
-        let tip = if count == 1 { format!("{name} – 1 tab") } else { format!("{name} – {count} tabs") };
+        let tip = if count == 1 {
+            filemar_core::tf!("{} – 1 tab", name)
+        } else {
+            filemar_core::tf!("{} – {} tabs", name, count)
+        };
         resp.on_hover_text(tip);
     }
 }
@@ -452,8 +456,10 @@ fn rename_popup(tabs: &mut Tabs, ui: &Ui, cmds: &mut Vec<TabCmd>) {
         ui.ctx(),
         |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.label("Group name");
-                let edit = egui::TextEdit::singleline(&mut renaming.text).hint_text("e.g. Work").desired_width(200.0);
+                ui.label(filemar_core::i18n::t("Group name"));
+                let edit = egui::TextEdit::singleline(&mut renaming.text)
+                    .hint_text(filemar_core::i18n::t("e.g. Work"))
+                    .desired_width(200.0);
                 let resp = ui.add(edit);
                 if !renaming.focused {
                     resp.request_focus();

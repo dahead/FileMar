@@ -5,6 +5,7 @@
 use crate::icons::Icons;
 use crate::theme::{self, Palette, metrics as m};
 use egui::{Align2, Color32, Rect, Sense, TextStyle, Ui, pos2, vec2};
+use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 use filemar_platform::dnd::DropEffect;
 use filemar_platform::{Location, LocationGroup, LocationKind};
@@ -38,13 +39,13 @@ enum Section {
 impl Section {
     fn title(self) -> &'static str {
         match self {
-            Section::Pinned => "Pinned",
-            Section::Favorites => "Favorites",
-            Section::Group(LocationGroup::User) => "Folders",
-            Section::Group(LocationGroup::Cloud) => "Cloud",
-            Section::Group(LocationGroup::Bookmarks) => "Bookmarks",
-            Section::Group(LocationGroup::Drives) => "Drives",
-            Section::Group(LocationGroup::Network) => "Network",
+            Section::Pinned => t("Pinned"),
+            Section::Favorites => t("Favorites"),
+            Section::Group(LocationGroup::User) => t("Folders"),
+            Section::Group(LocationGroup::Cloud) => t("Cloud"),
+            Section::Group(LocationGroup::Bookmarks) => t("Bookmarks"),
+            Section::Group(LocationGroup::Drives) => t("Drives"),
+            Section::Group(LocationGroup::Network) => t("Network"),
         }
     }
 }
@@ -193,14 +194,14 @@ fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option
                 ui.close();
             }
         };
-        item(ui, "Open", SideAction::Go(path.clone()));
-        item(ui, "Open in new tab", SideAction::GoNewTab(path.clone()));
-        item(ui, "Open in new window", SideAction::NewWindow(path.clone()));
+        item(ui, t("Open"), SideAction::Go(path.clone()));
+        item(ui, t("Open in new tab"), SideAction::GoNewTab(path.clone()));
+        item(ui, t("Open in new window"), SideAction::NewWindow(path.clone()));
         ui.separator();
         match section {
-            Section::Favorites => item(ui, "Remove from favorites", SideAction::RemoveFavorite(path.clone())),
-            _ if pinned => item(ui, "Unpin from navigation pane", SideAction::Unpin(path.clone())),
-            _ => item(ui, "Pin to navigation pane", SideAction::Pin(path.clone())),
+            Section::Favorites => item(ui, t("Remove from favorites"), SideAction::RemoveFavorite(path.clone())),
+            _ if pinned => item(ui, t("Unpin from navigation pane"), SideAction::Unpin(path.clone())),
+            _ => item(ui, t("Pin to navigation pane"), SideAction::Pin(path.clone())),
         }
     });
     resp.on_hover_text(row.path.to_string_lossy());

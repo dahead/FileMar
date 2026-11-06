@@ -93,7 +93,7 @@ impl ZipIndex {
     pub fn children(&self, folder: &str) -> io::Result<Vec<&ZipEntry>> {
         let folder = normalize(folder).to_lowercase();
         if !folder.is_empty() && !self.entries.iter().any(|e| e.is_dir && e.path.to_lowercase() == folder) {
-            return Err(io::Error::new(io::ErrorKind::NotFound, format!("{folder} not found in the archive")));
+            return Err(io::Error::new(io::ErrorKind::NotFound, crate::tf!("{} not found in the archive", folder)));
         }
         Ok(self
             .entries

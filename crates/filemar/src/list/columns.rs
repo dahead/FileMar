@@ -5,6 +5,7 @@ use super::show::Frame;
 use super::{Env, FileList, Scope};
 use crate::theme::{metrics as m, mix};
 use egui::{Align2, Checkbox, CursorIcon, Rect, Sense, Stroke, Ui, pos2, vec2};
+use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Column, Settings};
 
@@ -62,15 +63,15 @@ fn default_width(c: Column) -> f32 {
 
 pub(super) fn label(c: Column) -> &'static str {
     match c {
-        Column::Name => "Name",
-        Column::Modified => "Date modified",
-        Column::Type => "Type",
-        Column::Size => "Size",
-        Column::Created => "Date created",
-        Column::Attributes => "Attributes",
-        Column::Status => "Status",
-        Column::Folder => "Folder",
-        Column::Match => "Match",
+        Column::Name => t("Name"),
+        Column::Modified => t("Date modified"),
+        Column::Type => t("Type"),
+        Column::Size => t("Size"),
+        Column::Created => t("Date created"),
+        Column::Attributes => t("Attributes"),
+        Column::Status => t("Status"),
+        Column::Folder => t("Folder"),
+        Column::Match => t("Match"),
     }
 }
 
@@ -206,7 +207,7 @@ fn sort_arrow(painter: &egui::Painter, center: egui::Pos2, descending: bool, p: 
 fn column_menu(ui: &mut Ui, env: &mut Env) {
     for c in Column::ALL {
         let mut on = env.settings.columns.contains(&c);
-        let text = if c == Column::Status { "Status (cloud folders)" } else { label(c) };
+        let text = if c == Column::Status { t("Status (cloud folders)") } else { label(c) };
         if ui.add_enabled(c != Column::Name, Checkbox::new(&mut on, text)).changed() {
             if on {
                 env.settings.columns.push(c);

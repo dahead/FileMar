@@ -4,8 +4,10 @@
 
 use super::Tabs;
 use super::bar::BarAction;
+use crate::commands::{Cmd, Command};
 use egui::Ui;
 use filemar_core::folder_colors::{PALETTE, Rgb};
+use filemar_core::i18n::t;
 
 pub enum TabCmd {
     Activate(usize),
@@ -106,9 +108,9 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
     }
 }
 
-fn item(ui: &mut Ui, cmds: &mut Vec<TabCmd>, label: &str, shortcut: Option<&str>, enabled: bool, cmd: TabCmd) {
-    let mut button = egui::Button::new(label);
-    if let Some(s) = shortcut {
+fn item(ui: &mut Ui, cmds: &mut Vec<TabCmd>, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd) {
+    let mut button = egui::Button::new(t(label));
+    if let Some(s) = shortcut.and_then(|c| Command::get(c).shortcut_label()) {
         button = button.shortcut_text(s);
     }
     if ui.add_enabled(enabled, button).clicked() {
@@ -120,9 +122,9 @@ fn item(ui: &mut Ui, cmds: &mut Vec<TabCmd>, label: &str, shortcut: Option<&str>
 /// Context menu of tab `i`.
 pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, cmds: &mut Vec<TabCmd>) {
     let n = tabs.tabs.len();
-    item(ui, cmds, "New tab", Some("Ctrl+T"), true, TabCmd::NewTab);
+    item(ui, cmds, "New tab", Some(Cmd::NewTab), true, TabCmd::NewTab);
     item(ui, cmds, "Duplicate tab", None, true, TabCmd::Duplicate(i));
-    item(ui, cmds, "Refresh", Some("F5"), true, TabCmd::Refresh(i));
+    item(ui, cmds, "Refresh", Some(Cmd::Refresh), true, TabCmd::Refresh(i));
     ui.separator();
     item(ui, cmds, "Add tab to new group", None, true, TabCmd::AddToNewGroup(i));
     let own = tabs.tabs[i].group.clone();
@@ -133,7 +135,7 @@ pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, cmds: &mut Vec<TabCmd>) {
         .map(|g| (g.id.clone(), group_label(&g.name), g.color))
         .collect();
     if !others.is_empty() {
-        ui.menu_button("Add tab to group", |ui| {
+        ui.menu_button(t("Add tab to group"), |ui| {
             for (id, label, color) in others {
                 if ui.button(egui::RichText::new(format!("●  {label}")).color(rgb(color))).clicked() {
                     cmds.push(TabCmd::AddToGroup(i, id));
@@ -148,10 +150,10 @@ pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, cmds: &mut Vec<TabCmd>) {
     ui.separator();
     item(ui, cmds, "Move tab to new window", None, n > 1, TabCmd::MoveToNewWindow(i));
     ui.separator();
-    item(ui, cmds, "Close tab", Some("Ctrl+W"), true, TabCmd::Close(i));
+    item(ui, cmds, "Close tab", Some(Cmd::CloseTab), true, TabCmd::Close(i));
     item(ui, cmds, "Close other tabs", None, n > 1, TabCmd::CloseOthers(i));
     item(ui, cmds, "Close tabs to the right", None, i + 1 < n, TabCmd::CloseRight(i));
-    item(ui, cmds, "Reopen closed tab", Some("Ctrl+Shift+T"), tabs.can_reopen(), TabCmd::ReopenClosed);
+    item(ui, cmds, "Reopen closed tab", Some(Cmd::ReopenClosedTab), tabs.can_reopen(), TabCmd::ReopenClosed);
 }
 
 /// Context menu of the chip of group `id`.
@@ -160,10 +162,10 @@ pub fn group_menu(ui: &mut Ui, tabs: &Tabs, id: &str, cmds: &mut Vec<TabCmd>) {
     let members = tabs.group_span(id).len();
     let gid = || id.to_owned();
     item(ui, cmds, "Rename group …", None, true, TabCmd::StartRename(gid()));
-    ui.menu_button("Color", |ui| {
+    ui.menu_button(t("Color"), |ui| {
         for (name, color) in PALETTE {
             let mark = if group.color == color { "✓ " } else { "   " };
-            if ui.button(egui::RichText::new(format!("{mark}●  {name}")).color(rgb(color))).clicked() {
+            if ui.button(egui::RichText::new(format!("{mark}●  {}", t(name))).color(rgb(color))).clicked() {
                 cmds.push(TabCmd::Recolor(gid(), color));
                 ui.close();
             }
@@ -182,7 +184,7 @@ pub fn group_menu(ui: &mut Ui, tabs: &Tabs, id: &str, cmds: &mut Vec<TabCmd>) {
 
 /// "Work", or "Unnamed group" for a group without a name.
 pub fn group_label(name: &str) -> String {
-    if name.is_empty() { "Unnamed group".to_owned() } else { name.to_owned() }
+    if name.is_empty() { t("Unnamed group").to_owned() } else { name.to_owned() }
 }
 
 pub fn rgb(c: Rgb) -> egui::Color32 {

@@ -34,9 +34,9 @@ pub enum Scope {
 impl Scope {
     pub fn label(self) -> &'static str {
         match self {
-            Scope::Folder => "This folder",
-            Scope::Subfolders => "Subfolders",
-            Scope::Contents => "File contents",
+            Scope::Folder => filemar_core::i18n::t("This folder"),
+            Scope::Subfolders => filemar_core::i18n::t("Subfolders"),
+            Scope::Contents => filemar_core::i18n::t("File contents"),
         }
     }
 }

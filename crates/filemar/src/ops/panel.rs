@@ -5,6 +5,7 @@
 use super::{Operations, card};
 use crate::theme::{Palette, metrics as m};
 use egui::{Align2, Frame, Margin, RichText, vec2};
+use filemar_core::i18n::t;
 
 /// What a card asks for (applied after drawing, when the task list is no longer borrowed).
 pub enum PanelAction {
@@ -22,7 +23,7 @@ pub fn show_panel(ctx: &egui::Context, open: &mut bool, ops: &mut Operations, pa
         .inner_margin(Margin::same(0));
     let mut actions = Vec::new();
     let mut still_open = true;
-    egui::Window::new("File operations")
+    egui::Window::new(t("File operations"))
         .id(egui::Id::unique("file_operations"))
         .open(&mut still_open)
         .collapsible(false)
@@ -39,7 +40,7 @@ pub fn show_panel(ctx: &egui::Context, open: &mut bool, ops: &mut Operations, pa
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 Frame::NONE.inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| {
                     if ops.tasks.is_empty() {
-                        ui.label(RichText::new("No file operations").color(palette.text_secondary));
+                        ui.label(RichText::new(t("No file operations")).color(palette.text_secondary));
                     }
                     // Newest first: what the user just started is at the top.
                     for task in ops.tasks.iter_mut().rev() {
@@ -61,11 +62,11 @@ fn header(ui: &mut egui::Ui, ops: &mut Operations, palette: &Palette, reduced_mo
         let active = ops.active_count();
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if active > 0 {
-                if ui.button("Cancel all").clicked() {
+                if ui.button(t("Cancel all")).clicked() {
                     ops.cancel_all();
                 }
                 let all_paused = ops.active().all(|t| t.is_paused() || t.conflict.is_some());
-                if ui.button(if all_paused { "Resume all" } else { "Pause all" }).clicked() {
+                if ui.button(if all_paused { t("Resume all") } else { t("Pause all") }).clicked() {
                     ops.pause_or_resume_all();
                 }
             }
@@ -92,10 +93,12 @@ fn header(ui: &mut egui::Ui, ops: &mut Operations, palette: &Palette, reduced_mo
         if errors || finished {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if errors && ui.button("Copy all errors").on_hover_text("Copy every error to the clipboard").clicked() {
+                if errors
+                    && ui.button(t("Copy all errors")).on_hover_text(t("Copy every error to the clipboard")).clicked()
+                {
                     ui.ctx().copy_text(ops.all_errors_text());
                 }
-                if finished && ui.button("Remove finished").clicked() {
+                if finished && ui.button(t("Remove finished")).clicked() {
                     ops.remove_finished();
                 }
             });

@@ -6,6 +6,8 @@ use crate::ops::{self, POLL_INTERVAL};
 use crate::theme::{self, metrics as m};
 use egui::{Key, RichText, Sense};
 use filemar_core::file_ops::OpKind;
+use filemar_core::i18n::t;
+use filemar_core::tf;
 use filemar_core::undo::{self, UndoEntry, UndoStack};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -112,23 +114,23 @@ impl App {
         let question = match &paths[..] {
             [one] => {
                 let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                format!("Permanently delete “{name}”?")
+                tf!("Permanently delete “{}”?", name)
             }
-            _ => format!("Permanently delete {} items?", paths.len()),
+            _ => tf!("Permanently delete {} items?", paths.len()),
         };
         let mut answer = None;
         let modal = egui::Modal::new(egui::Id::unique("confirm_delete")).show(ctx, |ui| {
             ui.set_width(m::DIALOG_WIDTH);
-            ui.label(RichText::new("Delete permanently").size(m::FONT_HEADING).strong());
+            ui.label(RichText::new(t("Delete permanently")).size(m::FONT_HEADING).strong());
             ui.add_space(8.0);
             ui.label(&question);
-            ui.label(RichText::new("This cannot be undone.").weak());
+            ui.label(RichText::new(t("This cannot be undone.")).weak());
             ui.add_space(16.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Cancel").clicked() {
+                if ui.button(t("Cancel")).clicked() {
                     answer = Some(false);
                 }
-                let delete = ui.add(egui::Button::new(RichText::new("Delete").strong()));
+                let delete = ui.add(egui::Button::new(RichText::new(t("Delete")).strong()));
                 if delete.clicked() {
                     answer = Some(true);
                 }
@@ -208,11 +210,16 @@ impl App {
         if colors_moved {
             shared.save_settings();
         }
-        let what = entry.label().trim_start_matches("Undo ");
+        let what = match entry {
+            UndoEntry::Rename { .. } => t("rename"),
+            UndoEntry::Move { .. } => t("move"),
+            UndoEntry::Created { .. } => t("copy"),
+            UndoEntry::Trashed { .. } => t("delete"),
+        };
         let message = match &errors[..] {
-            [] => (format!("Undone: {what}"), false),
-            [(path, e)] => (format!("Could not undo {what} for “{}”: {e}", path.display()), true),
-            [(_, e), ..] => (format!("Could not undo {what} for {} items: {e}", errors.len()), true),
+            [] => (tf!("Undone: {}", what), false),
+            [(path, e)] => (tf!("Could not undo {} for “{}”: {}", what, path.display(), e), true),
+            [(_, e), ..] => (tf!("Could not undo {} for {} items: {}", what, errors.len(), e), true),
         };
         if let Some(list) = self.list_mut() {
             list.show_message(message.0, message.1);
@@ -250,7 +257,7 @@ impl App {
                 ops::progress_bar(ui, id, ops.fraction(), indeterminate, 4.0, palette, self.reduced_motion);
             });
         }
-        let resp = inner.inner.on_hover_text("Show file operations");
+        let resp = inner.inner.on_hover_text(t("Show file operations"));
         if resp.clicked() {
             self.ops.panel_open = true;
         }

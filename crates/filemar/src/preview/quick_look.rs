@@ -4,6 +4,7 @@
 use super::Preview;
 use crate::theme::{self, metrics as m};
 use egui::{Align2, Color32, Key, Rect, Sense, vec2};
+use filemar_core::i18n::t;
 use filemar_platform::Platform;
 use std::path::PathBuf;
 
@@ -79,7 +80,7 @@ impl QuickLook {
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body));
                 child.set_clip_rect(body);
                 child.set_opacity(t);
-                self.preview.body(&mut child, p, "Nothing selected");
+                self.preview.body(&mut child, p, filemar_core::i18n::t("Nothing selected"));
             });
         action
     }
@@ -104,15 +105,15 @@ impl QuickLook {
             ui.painter().rect_filled(close, m::RADIUS_CONTROL, theme::mix(p.popup, p.text, 0.08));
         }
         crate::find::cross(ui, close.center(), p.text);
-        if resp.on_hover_text("Close  Space").clicked() {
+        if resp.on_hover_text(format!("{}  Space", t("Close"))).clicked() {
             action = Some(QuickLookAction::Close);
         }
         let open = Rect::from_center_size(close.left_center() - vec2(44.0, 0.0), vec2(72.0, 28.0));
         let resp = ui.interact(open, ui.scope_id().with("ql_open"), Sense::click());
         let fill = if resp.hovered() { theme::mix(p.popup, p.text, 0.12) } else { theme::mix(p.popup, p.text, 0.06) };
         ui.painter().rect_filled(open, m::RADIUS_CONTROL, fill);
-        ui.painter().text(open.center(), Align2::CENTER_CENTER, "Open", font, p.text);
-        if resp.on_hover_text("Open  Enter").clicked() {
+        ui.painter().text(open.center(), Align2::CENTER_CENTER, t("Open"), font, p.text);
+        if resp.on_hover_text(format!("{}  Enter", t("Open"))).clicked() {
             action = Some(QuickLookAction::Open);
         }
         ui.painter().hline(header.x_range(), header.bottom() - 0.5, egui::Stroke::new(1.0, p.divider));

@@ -99,6 +99,8 @@ pub trait Platform: Send + Sync {
     /// The UI font: Iosevka (falling back to the desktop's sans-serif font) on Linux, Segoe UI Variable on
     /// Windows. May take ~10 ms (font lookup): cache the result.
     fn ui_font(&self) -> Option<FontFace>;
+    /// The user's UI language as a locale name ("de-DE", "en_US.UTF-8"; "" if unknown). Cheap.
+    fn ui_language(&self) -> String;
 
     // ---- Embedded shells ------------------------------------------------------------------------------------
     /// Installed shells, the default one first. Looks at the disk: call it from a worker.

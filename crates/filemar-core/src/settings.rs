@@ -146,6 +146,10 @@ pub struct Settings {
     pub terminal_below: bool,
     pub terminal_follows_folder: bool,
 
+    // Keyboard
+    /// Changed shortcuts: command id -> shortcut ("Ctrl+Shift+T"; "" = none). Others keep their default.
+    pub shortcuts: BTreeMap<String, String>,
+
     // Updates
     pub check_for_updates: bool,
     pub update_url: String,
@@ -185,6 +189,7 @@ impl Default for Settings {
             default_shell: String::new(),
             terminal_below: true,
             terminal_follows_folder: false,
+            shortcuts: BTreeMap::new(),
             check_for_updates: true,
             update_url: String::new(),
             skipped_update: String::new(),

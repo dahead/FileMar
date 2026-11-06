@@ -59,7 +59,7 @@ fn spawn(folder: PathBuf, hidden: bool, platform: &'static dyn Platform, ctx: eg
                 dirs.sort_by(|&a, &b| natural_cmp(listing.lower(a), listing.lower(b)));
                 Subfolders::Ready(dirs.into_iter().map(|i| listing.name(i).to_owned()).collect())
             }
-            Err(e) => Subfolders::Failed(format!("Cannot read this folder: {e}")),
+            Err(e) => Subfolders::Failed(filemar_core::tf!("Cannot read this folder: {}", e)),
         };
         if tx.send(result).is_ok() {
             ctx.request_repaint();

@@ -49,9 +49,9 @@ pub(super) fn button(ui: &mut Ui, rect: Rect, tabs: &mut Tabs, p: &Palette, cmds
             }
         });
     });
-    let tip = match crate::commands::Command::get(crate::commands::Cmd::ListAllTabs).shortcut {
-        Some(s) => format!("List all tabs  {}", ui.ctx().format_shortcut(&s)),
-        None => "List all tabs".to_owned(),
+    let tip = match crate::commands::Command::get(crate::commands::Cmd::ListAllTabs).shortcut_label() {
+        Some(s) => format!("{}  {s}", filemar_core::i18n::t("List all tabs")),
+        None => filemar_core::i18n::t("List all tabs").to_owned(),
     };
     resp.on_hover_text(tip);
 }
