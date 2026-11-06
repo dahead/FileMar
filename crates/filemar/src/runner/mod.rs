@@ -5,6 +5,7 @@
 mod outside;
 mod renderer_switch;
 mod tab_drag;
+mod theme_shots;
 mod windows;
 
 pub use renderer_switch::RendererInfo;
@@ -81,6 +82,8 @@ struct Runner {
     exit_when_done: bool,
     /// Self-test, measured in the first window.
     bench: Option<(crate::bench::Bench, Option<WindowId>)>,
+    /// Theme screenshots (`FILEMAR_THEME_SHOTS`), taken of the first window.
+    shots: Option<(theme_shots::ThemeShots, Option<WindowId>)>,
 }
 
 pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
@@ -102,6 +105,7 @@ pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
         tab_hover: None,
         exit_when_done: false,
         bench: startup.bench.map(|b| (b, None)),
+        shots: theme_shots::folder().map(|dir| (theme_shots::ThemeShots::new(dir), None)),
     };
     event_loop.run_app(&mut runner).map_err(|e| format!("event loop: {e}"))?;
     runner.error.map_or(Ok(()), Err)
@@ -137,6 +141,15 @@ impl Runner {
         let primitives = state.ctx.tessellate(output.shapes, output.pixels_per_point);
         let textures = state.selection.frame_textures(output.textures_delta);
         state.renderer.paint(&primitives, textures, output.pixels_per_point);
+        crate::trace::first_frame();
+        if let Some((shots, window)) = &mut self.shots
+            && *window.get_or_insert(id) == id
+        {
+            match shots.after_frame(state.renderer.as_mut(), &mut self.shared) {
+                theme_shots::Step::Continue => state.window.request_redraw(),
+                theme_shots::Step::Done => event_loop.exit(),
+            }
+        }
         if let Some((bench, window)) = &mut self.bench
             && *window.get_or_insert(id) == id
         {
@@ -307,11 +320,21 @@ impl ApplicationHandler<UserEvent> for Runner {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        let watch = crate::trace::ExitWatch::start();
+        // The windows disappear at once; saving and cleaning up happen behind them.
+        for state in self.windows.values() {
+            state.window.set_visible(false);
+        }
+        watch.step("windows hidden");
         self.collect_session();
         self.shared.finish();
+        watch.step("session and settings saved");
         self.tray = None;
+        // Dropping the windows ends their shells (each session's I/O thread kills its process).
         self.windows.clear();
+        watch.step("windows closed");
         self.renderers.release();
+        watch.step("renderers released");
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {

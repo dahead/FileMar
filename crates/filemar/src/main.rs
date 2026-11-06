@@ -34,6 +34,7 @@ mod tabs;
 mod terminal;
 mod theme;
 mod toolbar;
+mod trace;
 mod update;
 mod watch;
 
@@ -49,6 +50,7 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
     let launched = std::time::Instant::now();
+    trace::init(launched);
     let bench = bench::log_path();
     let platform = filemar_platform::current();
     let config_dir = filemar_core::store::config_dir();
@@ -56,7 +58,8 @@ fn main() {
     let settings = Settings::load(&config_dir, platform.path_case());
     let args: Vec<String> = std::env::args_os().skip(1).map(|a| resolve_arg(Path::new(&a))).collect();
     // The self-test runs on its own, next to a running filemar.
-    let instance = if settings.single_instance && bench.is_none() {
+    let shots = std::env::var_os("FILEMAR_THEME_SHOTS").is_some_and(|d| !d.is_empty());
+    let instance = if settings.single_instance && bench.is_none() && !shots {
         let role = if args.iter().any(|a| a == filemar_platform::RESTART_SWITCH) {
             instance::acquire_after_exit(filemar_core::APP_NAME, std::time::Duration::from_secs(15))
         } else {
@@ -73,9 +76,11 @@ fn main() {
     } else {
         None
     };
+    trace::mark("settings loaded");
     let session = Session::load(&config_dir);
     let mut machine = MachineCache::load(&config_dir);
     let fonts = ui_fonts(&mut machine, &config_dir);
+    trace::mark("session and fonts loaded");
 
     let renderer = match std::env::var("FILEMAR_RENDERER") {
         Ok(value) => render::parse_choice(&value).unwrap_or_else(|| {
@@ -84,6 +89,8 @@ fn main() {
         }),
         Err(_) => settings.renderer,
     };
+    // Theme screenshots copy the CPU renderer's frames.
+    let renderer = if shots { filemar_core::settings::RendererChoice::Cpu } else { renderer };
     let autostart = args.iter().any(|a| a == filemar_platform::AUTOSTART_SWITCH);
     let visible = !(autostart && settings.start_minimized && settings.show_tray_icon);
     let folder = args.iter().find(|a| !a.starts_with("--")).map(PathBuf::from);
@@ -91,7 +98,7 @@ fn main() {
     let restart = args.iter().any(|a| a == filemar_platform::RESTART_SWITCH);
     let windows = start_windows(&settings, &session, folder, restart).into_iter().map(|w| (w, visible)).collect();
     let mut shared = app::Shared::new(platform, settings, session, config_dir.clone());
-    if bench.is_some() {
+    if bench.is_some() || shots {
         shared.read_only();
     }
     let bench = bench.map(|log| bench::Bench::new(log, launched));

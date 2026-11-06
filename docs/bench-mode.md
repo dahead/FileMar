@@ -7,6 +7,7 @@ update checks are off in this mode.
 | Variable | Meaning |
 |---|---|
 | `FILEMAR_BENCH=<log>` | run the self-test, append the results to `<log>` (also printed to stderr) |
+| `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `search`; start and the first load always run |
 | `FILEMAR_BENCH_DIR=<folder>` | folder with 100,000 files; created when missing (not timed), default `<temp>/filemar-bench-100k` |
 | `FILEMAR_RENDERER=cpu\|gpu` | renderer to measure (default: the setting) |
 | `FILEMAR_CONFIG_DIR=<folder>` | measure with another configuration |
@@ -18,6 +19,17 @@ What is measured (code: `crates/filemar/src/bench/`):
   (first rows from the tab's folder cache, complete including the refresh in the background).
 - Sorting by size, date, type and name (frame that applies it), filtering as you type, frame time of the details
   view, memory at the end (working set / RSS, and the peak).
+- Command scenarios on the 100k folder (`bench/scenarios.rs`), each action measured by the frame showing it:
+  zoom through the views, toggling panes and view options, duplicating / switching / closing tabs, the command
+  palette and quick jump, the settings window; and a subfolder search for "4242" until it is done.
+
+## Other diagnostics
+
+| Variable / file | Meaning |
+|---|---|
+| `FILEMAR_TRACE=<log>` | time stamps (ms since the process started) of start (settings, session, first frame) and exit steps |
+| `FILEMAR_THEME_SHOTS=<folder>` | paints the first window in every theme, saves `<folder>/<theme>.png` and quits (CPU renderer, nothing saved) |
+| `exit.log` | in `%LOCALAPPDATA%\filemar` / `~/.local/share/filemar`: exits slower than 1 s with their steps; after 4 s a watchdog ends the process and logs it |
 
 Times are wall clock between issuing an action and the end of the frame showing the result, so they include the
 wait for the next frame; median and maximum are logged. Run release builds only, on real hardware – not on the

@@ -35,6 +35,13 @@ pub fn decode(bytes: &[u8], max: u32) -> Option<Image> {
     image::load_from_memory(bytes).ok().map(|img| from_dynamic(img, max))
 }
 
+/// Writes RGBA pixels as a PNG file (theme screenshots).
+pub fn save_png(path: &std::path::Path, width: u32, height: u32, rgba: Vec<u8>) -> std::io::Result<()> {
+    let image = image::RgbaImage::from_raw(width, height, rgba)
+        .ok_or_else(|| std::io::Error::other("pixel buffer does not match the size"))?;
+    image.save_with_format(path, image::ImageFormat::Png).map_err(std::io::Error::other)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
