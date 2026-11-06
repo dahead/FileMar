@@ -8,6 +8,7 @@
 pub mod bar;
 mod drag;
 pub mod groups;
+mod list_menu;
 pub mod menu;
 mod paint;
 pub mod session;

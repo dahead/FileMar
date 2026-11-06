@@ -23,6 +23,7 @@ use crate::theme::Palette;
 use egui::Vec2;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::Listing;
+use filemar_core::listing::changes::{Change, NameIndex};
 use filemar_core::listing::sort::{self, SortOrder};
 use filemar_core::settings::{Settings, ViewMode};
 use filemar_platform::{DiskSpace, Location, LocationGroup, Platform};
@@ -58,6 +59,8 @@ enum Async {
     Error(String),
     Renamed(String),
     Disk(PathBuf, Option<DiskSpace>),
+    /// Watcher changes of the folder, with the entries' metadata read on a worker.
+    Changes(PathBuf, Vec<Change>),
 }
 
 pub struct FileList {
@@ -87,6 +90,10 @@ pub struct FileList {
     locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
     disk: Option<DiskSpace>,
+    /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
+    names: NameIndex,
+    /// Items deleted since the listing was read (they stay in the arena until the next full read).
+    removed: usize,
     /// Recently shown folders of this tab, newest last (back/forward and up show them at once).
     cache: VecDeque<Snapshot>,
     /// The folder left by the last navigation, until the tab records it in its history.
@@ -154,6 +161,8 @@ impl FileList {
             locations,
             cloud: None,
             disk: None,
+            names: NameIndex::default(),
+            removed: 0,
             cache: VecDeque::new(),
             navigated_from: None,
             requests: Vec::new(),
@@ -206,6 +215,13 @@ impl FileList {
     }
 
     /// Takes streamed batches and results of background work.
+    /// Takes finished background work of a tab that is not shown (its spinner stops, no work piles up).
+    pub fn receive_in_background(&mut self, settings: &Settings) {
+        if self.loader.is_some() {
+            self.receive(settings);
+        }
+    }
+
     fn receive(&mut self, settings: &Settings) {
         while let Ok(msg) = self.async_rx.try_recv() {
             match msg {
@@ -216,6 +232,8 @@ impl FileList {
                 }
                 Async::Disk(folder, space) if folder == self.folder => self.disk = space,
                 Async::Disk(..) => {}
+                Async::Changes(folder, changes) if folder == self.folder => self.apply_changes(&changes, settings),
+                Async::Changes(..) => {}
             }
         }
         let mut changed = false;
@@ -225,12 +243,14 @@ impl FileList {
                 Msg::Batch(batch) => {
                     let start = self.listing.len() as u32;
                     self.listing.append(batch);
+                    self.reset_names();
                     self.order.extend(start..self.listing.len() as u32);
                     self.sel.resize(self.listing.len());
                     changed = true;
                 }
                 Msg::Complete { listing, order, sort } => {
                     self.listing = listing;
+                    self.reset_names();
                     self.order = order;
                     self.sel.reset(self.listing.len());
                     if sort != self.sort {

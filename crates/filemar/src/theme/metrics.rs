@@ -88,7 +88,7 @@ pub const HIDDEN_OPACITY: f32 = 0.6;
 pub const TAB_TOP_GAP: f32 = 6.0;
 pub const TAB_MAX_WIDTH: f32 = 240.0;
 /// Narrowest tab: icon (and the close button of the active tab).
-pub const TAB_MIN_WIDTH: f32 = 40.0;
+pub const TAB_MIN_WIDTH: f32 = 100.0;
 /// Below this width only the active tab shows its close button.
 pub const TAB_CLOSE_MIN_WIDTH: f32 = 96.0;
 pub const TAB_RADIUS: u8 = 8;

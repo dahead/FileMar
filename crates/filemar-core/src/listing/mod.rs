@@ -1,6 +1,7 @@
 //! Compact folder listing: all names live in two string arenas (original and lowercase), items are small
 //! fixed-size structs and extensions are interned. No heap allocation per item.
 
+pub mod changes;
 mod extensions;
 pub mod filter;
 pub mod sort;
@@ -23,6 +24,9 @@ pub const ATTR_PINNED: u32 = 0x8_0000;
 pub const ATTR_RECALL_ON_OPEN: u32 = 0x4_0000;
 /// Cloud placeholder whose content is not on the disk (OneDrive "online only").
 pub const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
+/// filemar's own flag (unused by Windows): the item was deleted after the listing was read (watcher). Removed items
+/// stay in the arena but leave every index vector.
+pub const ATTR_REMOVED: u32 = 0x8000_0000;
 
 /// One item of a folder. Names are offsets into the arenas of the owning [`Listing`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -48,6 +52,10 @@ pub struct FileItem {
 impl FileItem {
     pub fn is_dir(&self) -> bool {
         self.attrs & ATTR_DIRECTORY != 0
+    }
+
+    pub fn is_removed(&self) -> bool {
+        self.attrs & ATTR_REMOVED != 0
     }
 
     pub fn is_hidden(&self) -> bool {
@@ -195,7 +203,7 @@ impl Listing {
             lower_len,
             ext_start,
             ext_id,
-            attrs: meta.attrs,
+            attrs: meta.attrs & !ATTR_REMOVED,
             size: meta.size,
             modified: meta.modified,
             created: meta.created,
@@ -220,10 +228,15 @@ impl Listing {
         self.raw_names.extend(other.raw_names.into_iter().map(|(i, n)| (i + index_base, n)));
     }
 
+    /// Marks item `i` as deleted (see [`ATTR_REMOVED`]).
+    pub fn mark_removed(&mut self, i: usize) {
+        self.items[i].attrs |= ATTR_REMOVED;
+    }
+
     /// Updates the metadata of item `i` in place (watcher change, statx results arriving later).
     pub fn set_meta(&mut self, i: usize, meta: ItemMeta) {
         let item = &mut self.items[i];
-        item.attrs = meta.attrs;
+        item.attrs = meta.attrs & !ATTR_REMOVED;
         item.size = meta.size;
         item.modified = meta.modified;
         item.created = meta.created;

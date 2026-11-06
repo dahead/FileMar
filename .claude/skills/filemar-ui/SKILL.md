@@ -68,7 +68,10 @@ Humans are lazy, impatient and creatures of habit. Design for that.
 - **Drag & drop:** free drop space left and right of the tabs; while dragging, other tabs slide aside smoothly and an
   insertion marker shows the target; drops onto a group, out of a group, into another window and out into a new window
   are all supported with a clear preview of the result. On release the tab glides into its slot.
-- Middle click closes a tab; double click on free space opens a new tab; the tab context menu holds all tab commands.
+- Middle click closes a tab; double click on free space of the title bar maximizes / restores the window (like
+  Explorer and FileMan); the tab context menu holds all tab commands.
+- Too many tabs: the bar scrolls (mouse wheel, follows the active tab) and a "List all tabs" button at its right end
+  (Ctrl+Shift+A) lists every tab as a menu item, like Firefox/Chrome.
 
 ## 4. Animation (functional only)
 

@@ -142,7 +142,7 @@ impl App {
         if std::mem::take(&mut self.tabs.changed) {
             shared.session_dirty = true;
         }
-        self.watch_folders(ctx);
+        self.watch_folders(ctx, &shared.settings);
         let title = format!("{} – {}", self.tabs.active_tab().title(), filemar_core::APP_NAME);
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
@@ -170,20 +170,36 @@ impl App {
     }
 
     /// Watches the folders of the tabs that have a list; reloads the ones that changed.
-    fn watch_folders(&mut self, ctx: &egui::Context) {
+    fn watch_folders(&mut self, ctx: &egui::Context, settings: &filemar_core::settings::Settings) {
         let Some(watch) = &mut self.watch else { return };
         let folders = self.tabs.tabs.iter().filter_map(|t| t.list.as_ref().map(|l| l.folder()));
         watch.sync(folders);
         let mut changed = Vec::new();
         watch.changed(ctx, &mut changed);
-        for folder in changed {
+        let active = self.tabs.active;
+        for (i, tab) in self.tabs.tabs.iter_mut().enumerate() {
+            if i != active
+                && let Some(list) = &mut tab.list
+            {
+                list.receive_in_background(settings);
+            }
+        }
+        for (folder, what) in changed {
             let active = self.tabs.active;
-            for (i, tab) in self.tabs.tabs.iter_mut().enumerate() {
-                if let Some(list) = &mut tab.list
-                    && list.folder() == folder
-                {
-                    list.folder_changed(i == active);
-                }
+            let mut what = Some(what);
+            // Several tabs may show the folder: the visible one merges the entries, the others reload when shown.
+            let tabs = self
+                .tabs
+                .tabs
+                .iter_mut()
+                .enumerate()
+                .filter(|(_, t)| t.list.as_ref().is_some_and(|l| l.folder() == folder));
+            let mut order: Vec<_> = tabs.collect();
+            order.sort_by_key(|(i, _)| *i != active);
+            for (i, tab) in order {
+                let Some(list) = &mut tab.list else { continue };
+                let change = what.take().unwrap_or(crate::watch::Changed::All);
+                list.folder_changed(change, i == active);
             }
         }
     }

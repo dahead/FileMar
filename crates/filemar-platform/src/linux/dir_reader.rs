@@ -6,7 +6,7 @@ use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REP
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx};
-use std::ffi::{CStr, OsStr};
+use std::ffi::{CStr, OsStr, OsString};
 use std::io;
 use std::mem::MaybeUninit;
 use std::os::unix::ffi::OsStrExt;
@@ -67,6 +67,30 @@ impl DirReader for LinuxDirReader {
         deliver(&fd, &mut chunk, visit);
         Ok(())
     }
+
+    fn stat_names(&self, dir: &Path, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
+        let Ok(fd) = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty()) else {
+            for name in names {
+                out(name, None);
+            }
+            return;
+        };
+        let mut c_name = Vec::with_capacity(256);
+        for name in names {
+            c_name.clear();
+            c_name.extend_from_slice(name.as_bytes());
+            c_name.push(0);
+            let Ok(c) = CStr::from_bytes_with_nul(&c_name) else {
+                out(name, None);
+                continue;
+            };
+            let mut meta = ItemMeta::default();
+            if name.as_bytes().first() == Some(&b'.') {
+                meta.attrs |= ATTR_HIDDEN;
+            }
+            out(name, stat_into(&fd, c, &mut meta).then_some(meta));
+        }
+    }
 }
 
 fn deliver(dir: &OwnedFd, chunk: &mut Chunk, visit: &mut dyn FnMut(&OsStr, ItemMeta)) {
@@ -84,10 +108,11 @@ fn deliver(dir: &OwnedFd, chunk: &mut Chunk, visit: &mut dyn FnMut(&OsStr, ItemM
     names.clear();
 }
 
-fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) {
+/// Fills `meta` from `statx`; false if the entry does not exist (any more).
+fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
     let mask = StatxFlags::TYPE | StatxFlags::MODE | StatxFlags::SIZE | StatxFlags::MTIME | StatxFlags::BTIME;
     let flags = AtFlags::SYMLINK_NOFOLLOW | AtFlags::STATX_DONT_SYNC;
-    let Ok(st) = statx(dir.as_fd(), name, flags, mask) else { return };
+    let Ok(st) = statx(dir.as_fd(), name, flags, mask) else { return false };
     let file_type = FileType::from_raw_mode(st.stx_mode as _);
     if file_type == FileType::Directory {
         meta.attrs |= ATTR_DIRECTORY;
@@ -108,6 +133,7 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) {
     if StatxFlags::from_bits_retain(st.stx_mask).contains(StatxFlags::BTIME) {
         meta.created = st.stx_btime.tv_sec;
     }
+    true
 }
 
 #[cfg(test)]

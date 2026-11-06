@@ -5,6 +5,7 @@
 
 use super::Tabs;
 use super::drag::{self, Drag, Unit};
+use super::list_menu;
 use super::menu::{self, TabCmd};
 use super::paint::{self, CloseLook, TabLook};
 use crate::anim::Anim;
@@ -83,6 +84,19 @@ pub struct BarState {
     initialized: bool,
     frame: u64,
     tab_width: f32,
+    /// Tabs that do not fit are scrolled by this much (points).
+    pub(super) scroll: f32,
+    /// The tab the bar last scrolled into view (it follows the active tab only when that changes).
+    scrolled_to: Option<u64>,
+    /// Open the "List all tabs" menu in the next frame (command).
+    pub(super) open_list: bool,
+}
+
+impl BarState {
+    /// Opens the "List all tabs" menu.
+    pub fn open_list(&mut self) {
+        self.open_list = true;
+    }
 }
 
 impl BarState {
@@ -103,10 +117,24 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
     let ctx = ui.ctx().clone();
     let now = ctx.input(|i| i.time);
     let dur = if env.reduced_motion { 0.0 } else { m::MOTION_MOVE };
+    let mut cmds: Vec<TabCmd> = Vec::new();
+    // "List all tabs" at the right end; the tabs and "+" use the rest.
+    let list = Rect::from_min_max(pos2(strip.right() - m::NEW_TAB_BUTTON, strip.top()), strip.max);
+    list_menu::button(ui, list, tabs, env.palette, &mut cmds);
+    let strip = Rect::from_min_max(strip.min, pos2(list.left() - 4.0, strip.bottom()));
+    let hovered = ctx.pointer_hover_pos().is_some_and(|p| strip.contains(p));
+    if hovered && tabs.bar.drag.is_none() {
+        // The wheel scrolls tabs that do not fit.
+        let delta = ctx.input(|i| i.smooth_scroll_delta);
+        tabs.bar.scroll -= delta.x + delta.y;
+    }
     drag::update(tabs, &ctx, strip, out);
     layout(tabs, ui, strip, now, dur);
+    let clip = Rect::from_min_max(strip.min, pos2(strip.right() - m::NEW_TAB_BUTTON - 4.0, strip.bottom()));
+    let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(strip));
+    sui.set_clip_rect(clip.intersect(ui.clip_rect()));
+    let sui = &mut sui;
 
-    let mut cmds: Vec<TabCmd> = Vec::new();
     let items = std::mem::take(&mut tabs.bar.items);
     let pressed = ctx.input(|i| i.pointer.primary_pressed());
     let dragging = tabs.bar.drag.is_some();
@@ -117,16 +145,16 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
         }
         let rect = Rect::from_min_max(pos2(item.x, tab_top), pos2(item.x + item.w, strip.bottom()));
         match item.kind {
-            Kind::Chip(g) => chip(tabs, ui, rect, g, dragging, &mut cmds),
+            Kind::Chip(g) => chip(tabs, sui, rect, g, dragging, &mut cmds),
             Kind::Tab(i) => {
-                let id = ui.scope_id().with(("tab", tabs.tabs[i].id));
-                let resp = ui.interact(rect, id, Sense::click_and_drag());
+                let id = sui.scope_id().with(("tab", tabs.tabs[i].id));
+                let resp = sui.interact(rect, id, Sense::click_and_drag());
                 let active = i == tabs.active;
                 let hovered = resp.hovered() && !dragging;
                 let show_close = !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
                 let close = show_close.then(|| {
                     let r = paint::close_rect(rect);
-                    let c = ui.interact(r, id.with("close"), Sense::click());
+                    let c = sui.interact(r, id.with("close"), Sense::click());
                     (r, c)
                 });
                 let next_plain = items.get(n + 1).is_some_and(|x| matches!(x.kind, Kind::Tab(j) if j != tabs.active));
@@ -142,7 +170,7 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
                     separator: !active && !hovered && next_plain,
                     opacity: 1.0,
                 };
-                paint::tab(ui, rect, &tabs.tabs[i], &look, env.icons, env.palette, env.settings);
+                paint::tab(sui, rect, &tabs.tabs[i], &look, env.icons, env.palette, env.settings);
                 let close_hovered = close.as_ref().is_some_and(|(_, c)| c.hovered());
                 if close.as_ref().is_some_and(|(_, c)| c.clicked()) || resp.clicked_by(PointerButton::Middle) {
                     tabs.bar.frozen_width = Some(tabs.bar.tab_width);
@@ -170,7 +198,7 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
             }
         }
     }
-    group_lines(tabs, ui, &items, strip);
+    group_lines(tabs, sui, &items, strip);
     paint_ghost(tabs, ui, strip, env);
     let end = items.iter().map(|i| i.x + i.w).fold(strip.left(), f32::max);
     let x = (end + 4.0).min(strip.right() - m::NEW_TAB_BUTTON);
@@ -280,6 +308,9 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
         x += w;
         rest += 1;
     }
+    let active = tabs.tabs[tabs.active].id;
+    let view = ScrollView { scroll: &mut tabs.bar.scroll, scrolled_to: &mut tabs.bar.scrolled_to, active };
+    scroll_into_view(view, &mut items, &mut units, strip);
     // The gap for dragged tabs.
     if let Some(d) = drag.filter(|d| !d.detached) {
         let k = drag::insertion(&units, d.ghost_x(strip) + d.width / 2.0);
@@ -310,6 +341,38 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
     tabs.bar.items = items;
     tabs.bar.units = units;
     tabs.bar.chip_widths = chip_widths;
+}
+
+/// Scrolls tabs that do not fit, so that a newly activated tab is visible; shifts items and units by the scroll.
+struct ScrollView<'a> {
+    scroll: &'a mut f32,
+    scrolled_to: &'a mut Option<u64>,
+    active: u64,
+}
+
+fn scroll_into_view(view: ScrollView, items: &mut [Item], units: &mut [Unit], strip: Rect) {
+    let right = strip.right() - m::NEW_TAB_BUTTON - 8.0;
+    let end = items.iter().map(|i| i.x + i.w).fold(strip.left(), f32::max);
+    let mut scroll = view.scroll.clamp(0.0, (end - right).max(0.0));
+    let active = view.active;
+    if *view.scrolled_to != Some(active) {
+        *view.scrolled_to = Some(active);
+        if let Some(a) = items.iter().find(|i| i.key == active) {
+            if a.x - scroll < strip.left() {
+                scroll = a.x - strip.left();
+            } else if a.x + a.w - scroll > right {
+                scroll = (a.x + a.w - right).max(0.0);
+            }
+        }
+    }
+    *view.scroll = scroll;
+    for item in items {
+        item.x -= scroll;
+    }
+    for unit in units {
+        unit.x0 -= scroll;
+        unit.x1 -= scroll;
+    }
 }
 
 /// The colored line under each group's chip and members.

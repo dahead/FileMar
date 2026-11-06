@@ -213,6 +213,28 @@ pub fn insert_position(l: &Listing, idx: &[u32], order: SortOrder, item: u32) ->
     idx.partition_point(|&probe| cmp.cmp(probe, item) == Ordering::Less)
 }
 
+/// Merges the sorted items `add` into the sorted `idx` (watcher inserts: O(n + k) instead of a full sort).
+pub fn merge_sorted(l: &Listing, idx: &mut Vec<u32>, add: &[u32], order: SortOrder) {
+    if add.is_empty() {
+        return;
+    }
+    let cmp = Comparer::new(l, order);
+    let old = std::mem::take(idx);
+    idx.reserve(old.len() + add.len());
+    let (mut a, mut b) = (0, 0);
+    while a < old.len() && b < add.len() {
+        if cmp.cmp(add[b], old[a]) == Ordering::Less {
+            idx.push(add[b]);
+            b += 1;
+        } else {
+            idx.push(old[a]);
+            a += 1;
+        }
+    }
+    idx.extend_from_slice(&old[a..]);
+    idx.extend_from_slice(&add[b..]);
+}
+
 /// Comparison of two items with the same rules as [`sort_indices`] (for single lookups).
 struct Comparer<'a> {
     listing: &'a Listing,

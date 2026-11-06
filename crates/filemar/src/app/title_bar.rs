@@ -1,10 +1,9 @@
-//! Own title bar (undecorated window) with the tabs: free space moves the window, a double click on it opens a new
-//! tab (`filemar-ui` §3); caption buttons on the right (Windows 11 layout on every platform); resize at the
+//! Own title bar (undecorated window) with the tabs: free space moves the window, a double click on it maximizes;
+//! caption buttons on the right (Windows 11 layout on every platform); resize at the
 //! window edges.
 
 use super::{App, Request, Shared};
 use crate::tabs::bar::{self, BarEnv};
-use crate::tabs::menu::{self, TabCmd};
 use crate::theme::{self, Palette, metrics as m};
 use egui::{Color32, CursorIcon, Pos2, Rect, ResizeDirection, Sense, Stroke, Ui, ViewportCommand, vec2};
 
@@ -26,7 +25,7 @@ impl App {
         // Background first, so the tabs and buttons added afterwards get the pointer.
         let drag = ui.interact(rect, ui.scope_id().with("title_drag"), Sense::click_and_drag());
         if drag.double_clicked() {
-            menu::apply(&mut self.tabs, TabCmd::NewTab, &mut self.bar_actions);
+            ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
         } else if drag.drag_started() {
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
         }

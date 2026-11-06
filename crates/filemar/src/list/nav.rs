@@ -5,8 +5,10 @@
 use super::loader::Loader;
 use super::selection::Selection;
 use super::{Async, FileList, FolderColorMap};
+use crate::watch::Changed;
 use egui::Vec2;
 use filemar_core::listing::Listing;
+use filemar_core::listing::changes::{self, Change, NameIndex};
 use filemar_core::listing::sort::SortOrder;
 use filemar_core::settings::Settings;
 use filemar_platform::DiskSpace;
@@ -48,6 +50,7 @@ impl FileList {
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
             self.folder = snapshot.folder;
             self.listing = snapshot.listing;
+            self.reset_names();
             self.order = snapshot.order;
             self.sel = snapshot.sel;
             self.disk = snapshot.disk;
@@ -87,6 +90,12 @@ impl FileList {
             disk: self.disk,
         });
         self.view.clear();
+        self.reset_names();
+    }
+
+    pub(super) fn reset_names(&mut self) {
+        self.names = NameIndex::default();
+        self.removed = 0;
     }
 
     /// Reads the folder again, keeping the items on screen, the selection and the scroll position.
@@ -97,11 +106,55 @@ impl FileList {
         self.reselect = Some(names);
     }
 
-    /// The watcher saw a change in the folder. A background tab reloads when it is shown again.
-    pub fn folder_changed(&mut self, visible: bool) {
-        if !visible {
+    /// The watcher saw changes in the folder: the changed entries are read on a worker and merged in
+    /// ([`Self::apply_changes`]). A background tab, a folder still loading, or a whole-folder change reloads instead.
+    pub fn folder_changed(&mut self, changed: Changed, visible: bool) {
+        let names = match changed {
+            Changed::Entries(names) if visible && self.loader.is_none() && self.error.is_none() => names,
+            _ => {
+                self.stale = true;
+                if visible {
+                    self.reload_if_stale();
+                }
+                return;
+            }
+        };
+        let (reader, folder, tx, ctx) =
+            (self.platform.dir_reader(), self.folder.clone(), self.async_tx.clone(), self.ctx.clone());
+        let _ = std::thread::Builder::new().name("watch-stat".into()).spawn(move || {
+            let mut changes = Vec::with_capacity(names.len());
+            reader.stat_names(&folder, &names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
+            if tx.send(Async::Changes(folder, changes)).is_ok() {
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    /// Merges watcher changes into the shown items: no re-read, no full sort; selection and scroll stay.
+    pub(super) fn apply_changes(&mut self, changes: &[Change], settings: &Settings) {
+        if self.loader.is_some() {
+            // A read in progress may or may not contain the changes: read once more afterwards.
             self.stale = true;
-        } else if self.rename.is_none() {
+            return;
+        }
+        let applied = changes::apply(&mut self.listing, &mut self.order, self.sort, &mut self.names, changes);
+        self.sel.resize(self.listing.len());
+        for &i in &applied.removed {
+            self.sel.set(i, false);
+            if self.sel.cursor == Some(i) {
+                self.sel.cursor = None;
+            }
+            if self.sel.anchor == Some(i) {
+                self.sel.anchor = None;
+            }
+        }
+        self.removed += applied.removed.len();
+        self.rebuild_view();
+        if !applied.added.is_empty() && !settings.folder_colors.is_empty() {
+            self.update_colors(settings);
+        }
+        // Many deleted items waste memory in the arena: compact with a full read.
+        if self.removed > 1024 && self.removed > self.listing.len() / 2 {
             self.refresh();
         }
     }
@@ -121,6 +174,7 @@ impl FileList {
         }
         if !keep {
             self.listing = Listing::default();
+            self.reset_names();
             self.order.clear();
             self.view.clear();
             self.sel.reset(0);

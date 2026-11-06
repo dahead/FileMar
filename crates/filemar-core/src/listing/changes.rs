@@ -1,0 +1,135 @@
+//! Applying watcher changes to a shown listing without reading the folder again: changed entries are updated in
+//! place, new ones appended to the arena, deleted ones marked removed; the sorted order is fixed with one pass
+//! (remove) and one merge (insert) – O(n + k log k) for k changes in a folder of n items, no full re-sort.
+
+use super::sort::{self, SortOrder};
+use super::{ItemMeta, Listing};
+use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// One changed entry: its metadata now, or `None` if it no longer exists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pub name: OsString,
+    pub meta: Option<ItemMeta>,
+}
+
+/// What [`apply`] did, in item indices.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Applied {
+    pub added: Vec<u32>,
+    pub removed: Vec<u32>,
+    pub updated: Vec<u32>,
+}
+
+/// Name → item index of a listing, built on the first change and kept up to date by [`apply`].
+#[derive(Default)]
+pub struct NameIndex {
+    /// Keys are already hashes ([`name_hash`]); a collision falls back to a linear search.
+    map: HashMap<u64, u32, BuildHasherDefault<PassThrough>>,
+    built_for: usize,
+}
+
+impl NameIndex {
+    fn build(&mut self, l: &Listing) {
+        self.map.clear();
+        self.map.reserve(l.len());
+        for i in 0..l.len() {
+            if !l.item(i).is_removed() {
+                self.map.entry(name_hash(l.os_name(i))).or_insert(i as u32);
+            }
+        }
+        self.built_for = l.len();
+    }
+
+    fn find(&self, l: &Listing, name: &OsStr) -> Option<usize> {
+        let hit = self.map.get(&name_hash(name)).map(|&i| i as usize);
+        match hit {
+            Some(i) if l.os_name(i) == name && !l.item(i).is_removed() => Some(i),
+            // Hash collision (or a stale entry): look it up the slow way.
+            Some(_) => (0..l.len()).find(|&i| l.os_name(i) == name && !l.item(i).is_removed()),
+            None => None,
+        }
+    }
+}
+
+/// Applies `changes` to `l` and its sorted index vector `order` (sorted by `sort`). `index` must belong to `l`:
+/// reset it (`NameIndex::default()`) whenever the listing is replaced.
+pub fn apply(
+    l: &mut Listing,
+    order: &mut Vec<u32>,
+    sort: SortOrder,
+    index: &mut NameIndex,
+    changes: &[Change],
+) -> Applied {
+    if index.built_for == 0 || index.built_for > l.len() {
+        index.build(l);
+    }
+    let mut applied = Applied::default();
+    for change in changes {
+        match (index.find(l, &change.name), change.meta) {
+            (Some(i), Some(meta)) => {
+                l.set_meta(i, meta);
+                applied.updated.push(i as u32);
+            }
+            (Some(i), None) => {
+                l.mark_removed(i);
+                index.map.remove(&name_hash(&change.name));
+                applied.removed.push(i as u32);
+            }
+            (None, Some(meta)) => {
+                l.push_os(&change.name, meta);
+                let i = l.len() - 1;
+                index.map.insert(name_hash(&change.name), i as u32);
+                applied.added.push(i as u32);
+            }
+            (None, None) => {}
+        }
+    }
+    index.built_for = l.len();
+    // Updated items may move (size, date, folder ↔ file): take them out and merge them back in.
+    let mut out: Vec<u32> = applied.removed.iter().chain(&applied.updated).copied().collect();
+    if !out.is_empty() {
+        out.sort_unstable();
+        order.retain(|i| out.binary_search(i).is_err());
+    }
+    let mut add: Vec<u32> = applied.added.iter().chain(&applied.updated).copied().collect();
+    sort::sort_indices(l, &mut add, sort);
+    sort::merge_sorted(l, order, &add, sort);
+    applied
+}
+
+/// FxHash-style hash of a file name: fast, and good enough with the collision fallback.
+fn name_hash(name: &OsStr) -> u64 {
+    let mut h: u64 = 0;
+    let bytes = name.as_encoded_bytes();
+    let (chunks, rest) = bytes.as_chunks::<8>();
+    for c in chunks {
+        h = (h.rotate_left(5) ^ u64::from_le_bytes(*c)).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+    for &b in rest {
+        h = (h.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+    h ^ bytes.len() as u64
+}
+
+/// Hasher for keys that already are hashes.
+#[derive(Default)]
+struct PassThrough(u64);
+
+impl Hasher for PassThrough {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0 << 8) | u64::from(b);
+        }
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        self.0 = n;
+    }
+}
