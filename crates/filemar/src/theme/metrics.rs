@@ -45,3 +45,40 @@ pub const MOTION_FAST: f32 = 0.083;
 pub const MOTION_MOVE: f32 = 0.15;
 /// Collapse/expand (tab groups).
 pub const MOTION_COLLAPSE: f32 = 0.2;
+
+// ---- File list (phase 5)
+/// Row of the details view (Windows 11 Explorer: 28–32).
+pub const LIST_ROW_HEIGHT: f32 = 28.0;
+pub const LIST_HEADER_HEIGHT: f32 = 30.0;
+/// Small icons (details, list).
+pub const ICON_SMALL: f32 = 16.0;
+/// Horizontal padding inside a cell.
+pub const CELL_PAD: f32 = 8.0;
+/// Space between icon and name.
+pub const ICON_GAP: f32 = 8.0;
+/// Narrowest a details column can get by resizing.
+pub const COLUMN_MIN_WIDTH: f32 = 40.0;
+/// Pointer distance from a column border that grabs it for resizing.
+pub const COLUMN_GRIP: f32 = 4.0;
+/// Column width and row height of the list view.
+pub const LIST_COLUMN_WIDTH: f32 = 260.0;
+pub const LIST_ITEM_HEIGHT: f32 = 26.0;
+/// Tiles: cell size and icon.
+pub const TILE_WIDTH: f32 = 280.0;
+pub const TILE_HEIGHT: f32 = 68.0;
+pub const TILE_ICON: f32 = 48.0;
+/// Medium icons.
+pub const MEDIUM_ICON: f32 = 48.0;
+/// Icon views: cell = icon + this much width, icon + text lines below.
+pub const ICON_CELL_EXTRA_WIDTH: f32 = 44.0;
+pub const ICON_CELL_TEXT_HEIGHT: f32 = 42.0;
+/// Gap between cells of the grid views.
+pub const GRID_GAP: f32 = 4.0;
+/// Inner margin around the items of every view.
+pub const LIST_MARGIN: f32 = 4.0;
+/// Rubber band near the list edge: scroll speed in points per second at the edge.
+pub const AUTOSCROLL_SPEED: f32 = 900.0;
+/// Type-ahead: typing after this pause (seconds) starts a new search.
+pub const TYPE_AHEAD_RESET: f64 = 1.0;
+/// Hidden items are drawn with this opacity.
+pub const HIDDEN_OPACITY: f32 = 0.6;

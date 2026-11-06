@@ -9,7 +9,46 @@ use std::sync::OnceLock;
 
 fn theme() -> &'static str {
     static THEME: OnceLock<String> = OnceLock::new();
-    THEME.get_or_init(|| freedesktop_icons::default_theme_gtk().unwrap_or_else(|| "Adwaita".into()))
+    THEME.get_or_init(|| {
+        let configured = freedesktop_icons::default_theme_gtk();
+        configured
+            .as_deref()
+            .and_then(theme_dir_name)
+            .or_else(|| theme_dir_name("Adwaita"))
+            .unwrap_or_else(|| "hicolor".into())
+    })
+}
+
+/// Folders holding icon themes, most specific first.
+fn icon_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(home) = std::env::home_dir() {
+        dirs.push(home.join(".local/share/icons"));
+        dirs.push(home.join(".icons"));
+    }
+    let data = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+    dirs.extend(data.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join("icons")));
+    dirs
+}
+
+/// The folder name of an icon theme. GTK may report the display name ("Breeze Dark") instead of the folder
+/// name ("breeze-dark") that the lookup needs; the display name is matched against `Name=` in `index.theme`.
+fn theme_dir_name(name: &str) -> Option<String> {
+    let dirs = icon_dirs();
+    if dirs.iter().any(|d| d.join(name).join("index.theme").is_file()) {
+        return Some(name.to_owned());
+    }
+    for dir in &dirs {
+        let Ok(entries) = std::fs::read_dir(dir) else { continue };
+        for entry in entries.flatten() {
+            let Ok(index) = std::fs::read_to_string(entry.path().join("index.theme")) else { continue };
+            let display = index.lines().find_map(|l| l.strip_prefix("Name=")).map(str::trim);
+            if display.is_some_and(|d| d.eq_ignore_ascii_case(name)) {
+                return entry.file_name().into_string().ok();
+            }
+        }
+    }
+    None
 }
 
 /// Finds an icon file by name in the user's theme, then in the hicolor fallback theme.

@@ -17,6 +17,10 @@ pub const ATTR_DIRECTORY: u32 = 0x10;
 pub const ATTR_ARCHIVE: u32 = 0x20;
 pub const ATTR_REPARSE: u32 = 0x400;
 pub const ATTR_OFFLINE: u32 = 0x1000;
+/// Cloud file kept on this device ("Always keep on this device").
+pub const ATTR_PINNED: u32 = 0x8_0000;
+/// Cloud placeholder that is downloaded when opened.
+pub const ATTR_RECALL_ON_OPEN: u32 = 0x4_0000;
 /// Cloud placeholder whose content is not on the disk (OneDrive "online only").
 pub const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
 
@@ -52,7 +56,7 @@ impl FileItem {
 
     /// Cloud file whose content must be downloaded before it can be read.
     pub fn is_cloud_only(&self) -> bool {
-        self.attrs & (ATTR_RECALL_ON_DATA_ACCESS | ATTR_OFFLINE) != 0
+        self.attrs & (ATTR_RECALL_ON_DATA_ACCESS | ATTR_RECALL_ON_OPEN | ATTR_OFFLINE) != 0
     }
 }
 

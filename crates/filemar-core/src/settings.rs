@@ -18,6 +18,45 @@ pub enum ViewMode {
     LargeIcons,
 }
 
+/// A column of the details view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Column {
+    Name,
+    Modified,
+    Type,
+    Size,
+    Created,
+    Attributes,
+    /// Cloud sync state (OneDrive); shown only in cloud folders.
+    Status,
+}
+
+impl Column {
+    pub const ALL: [Column; 7] = [
+        Column::Name,
+        Column::Modified,
+        Column::Type,
+        Column::Size,
+        Column::Created,
+        Column::Attributes,
+        Column::Status,
+    ];
+    pub const DEFAULT: [Column; 5] = [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
+
+    /// Key in [`Settings::column_widths`].
+    pub fn id(self) -> &'static str {
+        match self {
+            Column::Name => "name",
+            Column::Modified => "modified",
+            Column::Type => "type",
+            Column::Size => "size",
+            Column::Created => "created",
+            Column::Attributes => "attributes",
+            Column::Status => "status",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Theme {
     #[default]
@@ -72,6 +111,8 @@ pub struct Settings {
     pub default_view: ViewMode,
     pub sort: SortOrder,
     pub column_widths: BTreeMap<String, f32>,
+    /// Visible columns of the details view, in display order (Name is always among them).
+    pub columns: Vec<Column>,
     /// Last view chosen per folder (path key -> view).
     pub folder_views: BTreeMap<String, ViewMode>,
     pub folder_colors: FolderColors,
@@ -116,6 +157,7 @@ impl Default for Settings {
             default_view: ViewMode::Details,
             sort: SortOrder::default(),
             column_widths: BTreeMap::new(),
+            columns: Column::DEFAULT.to_vec(),
             folder_views: BTreeMap::new(),
             folder_colors: FolderColors::default(),
             search_recursive: false,
@@ -143,6 +185,10 @@ impl Settings {
         let mut s: Settings = crate::store::load(&dir.join(crate::store::SETTINGS_FILE));
         s.folder_colors.set_case(case);
         s.large_icon_size = s.large_icon_size.clamp(32, 256);
+        s.columns.dedup();
+        if !s.columns.contains(&Column::Name) {
+            s.columns.insert(0, Column::Name);
+        }
         s
     }
 

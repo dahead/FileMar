@@ -13,8 +13,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 2 – Core logic | **done** (2026-11-06) |
 | 3 – Platform layer | **done** (2026-11-06), Linux verified except clipboard with GNOME/KDE and tray |
 | 4 – UI foundation | **done** (2026-11-06), visual check by the user pending |
-| 5 – File list | **next** |
-| 6–13 | open |
+| 5 – File list | **done** (2026-11-06), check on Windows pending |
+| 6 – Tabs, navigation, windows | **next** |
+| 7–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -353,6 +354,33 @@ Result (2026-11-06):
 Details view (sortable/reorderable/resizable columns, show/hide), List, Tiles, medium/large icons with thumbnails,
 all virtualized; selection (click, Ctrl, Shift, rubber band), keyboard navigation, type-ahead in every view,
 inline rename (F2), folder colors, cloud status column (Windows).
+
+Result (2026-11-06, checked on Linux/Hyprland):
+- `crates/filemar/src/list/`: `FileList` streams the folder from a worker (`loader.rs`: first batch 512 items, then
+  16k), sorts/hides on index vectors (re-sort per batch up to 4,096 items, else once at the end), refresh keeps the old
+  items on screen until the new listing is complete and restores the selection. Selection by item index
+  (`selection.rs`), so it survives sorting.
+- Views share one geometry module (`layout.rs`: details rows, column-major list, row-major grid for tiles and icons);
+  only visible rows are drawn, everything is computed from the row number. Own painting instead of `TableBuilder`:
+  sticky header, Explorer-like hover/selected/pressed states, focus ring only after keyboard use.
+- Details: sort by click (new `SortKey::Created`), resize at the borders, reorder by dragging (insertion marker +
+  ghost), show/hide via right-click; columns Name, Date modified, Type, Size, Date created, Attributes, Status
+  (cloud folders only, from the platform's cloud locations). Settings: `columns`, `column_widths`.
+- Mouse: selection on press, Ctrl/Shift, click on a selected item reduces the selection on release (room for
+  drag & drop in phase 8), rubber band from empty space (Ctrl toggles) with auto-scroll, double-click opens.
+  Keyboard: arrows per layout, Page/Home/End, Shift/Ctrl, Ctrl+Space, Backspace = parent folder, type-ahead
+  (repeating a letter cycles). Inline rename (F2) with stem selected, live name check, rename on a worker.
+- `crates/filemar/src/icons/`: icon/thumbnail/type-name cache with 3 workers (newest request first), 64-bit hash
+  keys (no allocation per lookup), per-folder entries dropped on navigation, at most 400 thumbnail textures.
+  Folder colors: recolored folder icon (shading kept), inherited from colored ancestors; command
+  Edit → Folder color.
+- Commands now ready: Open, Rename, Select all, Invert selection, Copy path, the five views (remembered per folder),
+  Hidden items, Show thumbnails (new), Refresh, Parent folder, Folder color (new). Title bar shows the folder path
+  until tabs and the address bar arrive (phase 6). Start folder: first command line argument, else home.
+- Fixed on the way (phase 3 bug): Linux icon theme lookup used GTK's display name ("Breeze Dark"); it is now
+  resolved to the theme folder (`breeze-dark`) through `index.theme`.
+- Open: Ctrl+wheel zoom between views (FileMan), folder watcher (`notify`, with the per-tab cache in phase 6),
+  context menu (phase 8), back/forward (phase 6), opening many files at once (more than 16 are skipped for now).
 
 ### Phase 6 – Tabs, navigation, windows
 Tabs in the title bar (Ctrl+T/W, Ctrl+Tab, Ctrl+1…9, middle click), tab colors and groups, tab drag between windows,
