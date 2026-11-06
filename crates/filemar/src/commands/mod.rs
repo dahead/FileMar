@@ -131,6 +131,8 @@ pub enum Cmd {
     Settings,
     /// Settings → Custom commands.
     EditCustomCommands,
+    /// Treemap of the folder's disk usage.
+    DiskUsage,
     KeyboardShortcuts,
     CheckForUpdates,
     About,

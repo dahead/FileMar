@@ -87,6 +87,12 @@ impl App {
             Cmd::Properties => self.open_properties(ctx, shared),
             Cmd::OpenWith | Cmd::RunAsAdmin | Cmd::OpenInSystemFileManager => self.open_externally(ctx, cmd, shared),
             Cmd::Settings => self.open_settings(ctx, crate::prefs::Page::General, shared),
+            Cmd::DiskUsage => {
+                let Some(list) = self.list() else { return };
+                let folder = self.selected_single_folder().unwrap_or_else(|| list.folder().to_path_buf());
+                let dialog = crate::dialogs::disk_usage::DiskUsage::open(shared.platform, folder, ctx);
+                self.dialog = Some(crate::dialogs::Dialog::DiskUsage(Box::new(dialog)));
+            }
             Cmd::EditCustomCommands => self.open_settings(ctx, crate::prefs::Page::Commands, shared),
             Cmd::KeyboardShortcuts => self.open_settings(ctx, crate::prefs::Page::Shortcuts, shared),
             Cmd::About => self.open_settings(ctx, crate::prefs::Page::About, shared),
@@ -294,7 +300,7 @@ impl App {
                     Cmd::OpenWith | Cmd::RunAsAdmin => {
                         list.selected_count() == 1 && list.selected_folders() == 0 && !list.is_read_only()
                     }
-                    Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes => !list.is_read_only(),
+                    Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage => !list.is_read_only(),
                     Cmd::CompressToZip => list.has_selection() && !list.is_read_only(),
                     Cmd::Open => list.has_selection(),
                     Cmd::SelectDifferences => list.is_comparing(),

@@ -105,6 +105,7 @@ impl App {
         let mut extract = None;
         let mut open_confirmed = false;
         let mut session_action = None;
+        let mut go_to = None;
         let modal = egui::Modal::new(egui::Id::unique("app_dialog")).show(ctx, |ui| match dialog {
             Dialog::ExtractTo(d) => match super::archive::extract_to_ui(ui, d) {
                 Some(super::archive::ExtractToAnswer::Cancel) => close = true,
@@ -120,6 +121,14 @@ impl App {
                 close = settings.ui(ui, shared, win, p);
             }
             Dialog::OpenWith(open_with) => close = open_with.ui(ui, p),
+            Dialog::DiskUsage(d) => match d.ui(ui, p) {
+                Some(crate::dialogs::disk_usage::UsageAction::Close) => close = true,
+                Some(crate::dialogs::disk_usage::UsageAction::Go(path)) => {
+                    go_to = Some(path);
+                    close = true;
+                }
+                None => {}
+            },
             Dialog::TabSessions(d) => {
                 session_action = d.ui(ui, &shared.session.tab_sessions, self.tabs.tabs.len(), p);
                 if let Some(crate::dialogs::tab_sessions::SessionAction::Delete(i)) = &session_action {
@@ -157,13 +166,17 @@ impl App {
                 | Dialog::ConfirmOpen(_)
                 | Dialog::ConfirmExit(_)
                 | Dialog::OpenWith(_)
-                | Dialog::TabSessions(_),
+                | Dialog::TabSessions(_)
+                | Dialog::DiskUsage(_),
             ) => true,
             Some(Dialog::Settings(s)) => !s.captures_keys(),
             _ => false,
         };
         if modal.should_close() && closes_outside {
             close = true;
+        }
+        if let Some(path) = go_to {
+            self.go(path, shared);
         }
         if let Some(action) = session_action {
             close |= self.tab_session_action(action, shared);
