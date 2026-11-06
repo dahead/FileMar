@@ -8,6 +8,7 @@
 pub mod bar;
 mod drag;
 pub mod groups;
+mod hover;
 mod list_menu;
 pub mod menu;
 mod paint;
@@ -39,6 +40,8 @@ pub struct Tab {
     pub path: PathBuf,
     pub history: History,
     pub group: Option<String>,
+    /// Pinned: first in the bar, icon only, never in a group.
+    pub pinned: bool,
     /// View from the restored session, used when the list is created.
     pub view: Option<ViewMode>,
     pub list: Option<FileList>,
@@ -49,7 +52,8 @@ pub struct Tab {
 impl Tab {
     pub fn new(path: PathBuf) -> Self {
         let terms = TabTerminals::default();
-        Self { id: new_tab_id(), path, history: History::default(), group: None, view: None, list: None, terms }
+        let history = History::default();
+        Self { id: new_tab_id(), path, history, group: None, pinned: false, view: None, list: None, terms }
     }
 
     /// A tab with only a shell in `path`.
@@ -259,6 +263,10 @@ impl Tabs {
         }
         let to = to.min(self.tabs.len());
         self.tabs.splice(to..to, moved);
+        // Pinned tabs always stand first.
+        if self.tabs.iter().skip_while(|t| t.pinned).any(|t| t.pinned) {
+            self.tabs.sort_by_key(|t| !t.pinned);
+        }
         self.active = self.position_of(active_id).unwrap_or(0);
         self.changed = true;
     }
@@ -281,9 +289,44 @@ impl Tabs {
         taken
     }
 
-    /// Keeps group members together (members are moved behind the first member) and drops empty groups.
+    /// Pins or unpins tab `index` (a pinned tab leaves its group and moves to the pinned tabs at the left).
+    pub fn set_pinned(&mut self, index: usize, pinned: bool) {
+        let Some(tab) = self.tabs.get_mut(index) else { return };
+        if tab.pinned == pinned {
+            return;
+        }
+        tab.pinned = pinned;
+        if pinned {
+            tab.group = None;
+        }
+        let active_id = self.tabs[self.active].id;
+        // Pinning puts the tab at the end of the pinned tabs, unpinning right behind them.
+        let tab = self.tabs.remove(index);
+        let at = self.tabs.iter().take_while(|t| t.pinned).count();
+        self.tabs.insert(at, tab);
+        self.active = self.position_of(active_id).unwrap_or(0);
+        self.normalize();
+        self.changed = true;
+    }
+
+    /// Number of pinned tabs (they stand first).
+    pub fn pinned_count(&self) -> usize {
+        self.tabs.iter().take_while(|t| t.pinned).count()
+    }
+
+    /// Keeps pinned tabs first and group members together (members are moved behind the first member) and drops
+    /// empty groups.
     pub fn normalize(&mut self) {
         let active_id = self.tabs.get(self.active).map(|t| t.id);
+        for tab in &mut self.tabs {
+            if tab.pinned {
+                tab.group = None;
+            }
+        }
+        // Stable: pinned tabs keep their order, so do the others.
+        if self.tabs.iter().skip_while(|t| t.pinned).any(|t| t.pinned) {
+            self.tabs.sort_by_key(|t| !t.pinned);
+        }
         let mut i = 0;
         while i < self.tabs.len() {
             let Some(gid) = self.tabs[i].group.clone() else {

@@ -28,6 +28,7 @@ impl Tabs {
         let id = filemar_core::ids::new_id();
         self.groups.push(Group { id: id.clone(), name: String::new(), color, collapsed: false });
         self.remove_from_group(index);
+        self.tabs[index].pinned = false;
         self.tabs[index].group = Some(id.clone());
         self.normalize();
         self.changed = true;
@@ -41,6 +42,7 @@ impl Tabs {
         }
         let tab_id = self.tabs[index].id;
         self.tabs[index].group = None;
+        self.tabs[index].pinned = false;
         let span = self.group_span(id);
         self.move_tabs(&[tab_id], if span.end > index { span.end - 1 } else { span.end });
         if let Some(i) = self.position_of(tab_id) {

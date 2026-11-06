@@ -15,6 +15,8 @@ pub enum TabCmd {
     CloseOthers(usize),
     CloseRight(usize),
     Duplicate(usize),
+    /// Pin (`true`) or unpin tab `usize`.
+    Pin(usize, bool),
     Refresh(usize),
     /// New tab at the end, showing the active tab's folder; the address bar gets the focus.
     NewTab,
@@ -44,11 +46,13 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::CloseOthers(i) => {
             let keep = tabs.tabs.get(i).map(|t| t.id);
-            let ids: Vec<u64> = tabs.tabs.iter().map(|t| t.id).filter(|id| Some(*id) != keep).collect();
+            // Like the browsers: pinned tabs stay.
+            let ids: Vec<u64> =
+                tabs.tabs.iter().filter(|t| !t.pinned).map(|t| t.id).filter(|id| Some(*id) != keep).collect();
             tabs.close_many(&ids);
         }
         TabCmd::CloseRight(i) => {
-            let ids: Vec<u64> = tabs.tabs.iter().skip(i + 1).map(|t| t.id).collect();
+            let ids: Vec<u64> = tabs.tabs.iter().skip(i + 1).filter(|t| !t.pinned).map(|t| t.id).collect();
             tabs.close_many(&ids);
         }
         TabCmd::Duplicate(i) => {
@@ -57,6 +61,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             let at = tabs.open(path, Some(i + 1), group, true);
             tabs.tabs[at].history = history;
         }
+        TabCmd::Pin(i, pinned) => tabs.set_pinned(i, pinned),
         TabCmd::Refresh(i) => {
             if let Some(list) = tabs.tabs.get_mut(i).and_then(|t| t.list.as_mut()) {
                 list.refresh();
@@ -125,6 +130,9 @@ pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, cmds: &mut Vec<TabCmd>) {
     item(ui, cmds, "New tab", Some(Cmd::NewTab), true, TabCmd::NewTab);
     item(ui, cmds, "Duplicate tab", None, true, TabCmd::Duplicate(i));
     item(ui, cmds, "Refresh", Some(Cmd::Refresh), true, TabCmd::Refresh(i));
+    let pinned = tabs.tabs[i].pinned;
+    let label = if pinned { "Unpin tab" } else { "Pin tab" };
+    item(ui, cmds, label, Some(Cmd::PinTab), true, TabCmd::Pin(i, !pinned));
     ui.separator();
     item(ui, cmds, "Add tab to new group", None, true, TabCmd::AddToNewGroup(i));
     let own = tabs.tabs[i].group.clone();

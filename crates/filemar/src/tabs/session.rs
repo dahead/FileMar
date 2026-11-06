@@ -11,6 +11,7 @@ pub fn tab_state(tab: &Tab) -> TabState {
     let mut state = TabState {
         path: tab.path.to_string_lossy().into_owned(),
         group_id: tab.group.clone(),
+        pinned: tab.pinned,
         view: tab.list.as_ref().map(|l| l.mode()).or(tab.view),
         history: tab.history.clone(),
         ..Default::default()
@@ -35,6 +36,7 @@ pub fn tab_from_state(state: TabState) -> Tab {
         path: PathBuf::from(state.path),
         history: state.history,
         group: state.group_id,
+        pinned: state.pinned,
         view: state.view,
         list: None,
     }

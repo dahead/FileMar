@@ -120,6 +120,7 @@ impl App {
             }
             Cmd::RecentFolders => self.nav.open_recent(),
             Cmd::ListAllTabs => self.tabs.bar.open_list(),
+            Cmd::TabSessions => self.dialog = Some(crate::dialogs::Dialog::TabSessions(Default::default())),
             Cmd::Undo => self.undo(ctx, shared),
             Cmd::Delete => self.delete_selected(false, shared),
             Cmd::DeletePermanently => self.delete_selected(true, shared),
@@ -184,6 +185,7 @@ impl App {
             Cmd::CloseTab => TabCmd::Close(active),
             Cmd::ReopenClosedTab => TabCmd::ReopenClosed,
             Cmd::DuplicateTab => TabCmd::Duplicate(active),
+            Cmd::PinTab => TabCmd::Pin(active, !self.tabs.active_tab().pinned),
             Cmd::NextTab => TabCmd::Activate((active + 1) % n),
             Cmd::PreviousTab => TabCmd::Activate((active + n - 1) % n),
             Cmd::SwitchTab(9) => TabCmd::Activate(n - 1),
@@ -298,6 +300,7 @@ impl App {
             Cmd::Sidebar => Some(s.show_sidebar),
             Cmd::PreviewPane => Some(s.show_preview),
             Cmd::SecondList => Some(self.second.is_some()),
+            Cmd::PinTab => Some(self.tabs.active_tab().pinned),
             Cmd::QuickLook => Some(self.quick_look.as_ref().is_some_and(|q| q.open)),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy();

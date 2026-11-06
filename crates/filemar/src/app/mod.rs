@@ -18,6 +18,7 @@ mod persist;
 mod second;
 mod shared;
 mod tab_drag;
+mod tab_sessions;
 mod terminal;
 mod title_bar;
 mod update_status;
