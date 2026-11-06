@@ -9,6 +9,7 @@ mod groups;
 mod pages;
 mod rows;
 mod shortcuts;
+mod updates;
 
 use crate::app::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -25,6 +26,7 @@ pub enum Page {
     Windows,
     Shortcuts,
     Groups,
+    Updates,
     About,
 }
 
@@ -35,7 +37,7 @@ pub struct WindowParts<'a> {
 }
 
 impl Page {
-    const ALL: [Page; 8] = [
+    const ALL: [Page; 9] = [
         Page::General,
         Page::Appearance,
         Page::Files,
@@ -43,6 +45,7 @@ impl Page {
         Page::Shell,
         Page::Windows,
         Page::Shortcuts,
+        Page::Updates,
         Page::About,
     ];
 
@@ -55,6 +58,7 @@ impl Page {
             Page::Windows => "Windows and tray",
             Page::Groups => "Tab groups",
             Page::Shortcuts => "Keyboard shortcuts",
+            Page::Updates => "Updates",
             Page::About => "About filemar",
         })
     }
@@ -205,6 +209,7 @@ impl SettingsDialog {
             Page::Shell => pages::shell(r, ui, shared),
             Page::Windows => pages::windows(r, ui, shared),
             Page::Shortcuts => self.shortcuts.ui(r, ui, shared),
+            Page::Updates => updates::ui(r, ui, shared),
             Page::Groups => {
                 self.groups.ui(r, ui, win.tabs, win.out);
                 false

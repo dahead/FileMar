@@ -165,6 +165,6 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::ToggleFavorite, Favorites, 0, "Favorite", ctrl(Key::D), true),
     c(Cmd::Settings, Tools, 0, "Settings …", ctrl(Key::Comma), true),
     c(Cmd::KeyboardShortcuts, Help, 0, "Keyboard shortcuts", key(Key::F1), true),
-    c(Cmd::CheckForUpdates, Help, 0, "Check for updates", None, false),
+    c(Cmd::CheckForUpdates, Help, 0, "Check for updates", None, true),
     c(Cmd::About, Help, 0, "About filemar", None, true),
 ];

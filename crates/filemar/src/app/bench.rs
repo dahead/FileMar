@@ -1,0 +1,33 @@
+//! What the self-test ([`crate::bench`]) does with a window: open folders in tabs, run commands, look at the active
+//! list's state.
+
+use super::{App, Shared};
+use crate::commands::Cmd;
+use std::path::PathBuf;
+
+impl App {
+    /// Opens `folder` in a new tab at the end and activates it.
+    pub fn bench_open_tab(&mut self, folder: PathBuf) {
+        self.open_folder_tab(folder);
+    }
+
+    pub fn bench_run(&mut self, ctx: &egui::Context, cmd: Cmd, shared: &mut Shared) {
+        self.run_command(ctx, cmd, shared);
+    }
+
+    pub fn bench_renderer(&self) -> String {
+        self.renderer.as_ref().map(|r| r.name.clone()).unwrap_or_default()
+    }
+
+    /// Shown items of the active list and whether it is still loading (`None`: no list yet).
+    pub fn bench_list_state(&self) -> Option<(usize, bool)> {
+        self.tabs.active_list().map(|l| (l.shown_count(), l.is_loading()))
+    }
+
+    /// Types `text` into the active list's filter ("This folder").
+    pub fn bench_filter(&mut self, text: &str, now: f64, shared: &Shared) {
+        if let Some(list) = self.tabs.active_list_mut() {
+            list.set_find_text(text, now, &shared.settings);
+        }
+    }
+}

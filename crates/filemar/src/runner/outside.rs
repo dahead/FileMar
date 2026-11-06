@@ -23,6 +23,13 @@ impl Runner {
         if self.shared.settings.show_tray_icon {
             self.create_tray();
         }
+        let proxy = self.proxy.clone();
+        if self.bench.is_some() {
+            return;
+        }
+        self.shared.update.start(Box::new(move || {
+            let _ = proxy.send_event(UserEvent::RepaintAll);
+        }));
         // Windows started hidden (minimized to the tray) must not stay invisible without a tray icon.
         if self.tray.is_none() {
             let hidden: Vec<_> = self.windows.iter().filter(|(_, s)| !s.visible).map(|(id, _)| *id).collect();
@@ -62,6 +69,29 @@ impl Runner {
             Ok(true) => event_loop.exit(),
             Ok(false) => {} // the user declined
             Err(e) => eprintln!("cannot restart with administrator rights: {e}"),
+        }
+    }
+
+    /// Puts the downloaded update in place of the program, starts it (it waits for this process to quit, then
+    /// restores the saved windows and tabs) and quits. On failure the old program stays and the update page says why.
+    pub(super) fn install_update(&mut self, event_loop: &ActiveEventLoop) {
+        use filemar_core::update;
+        let Some((exe, new_exe)) = self.shared.update.ready() else { return };
+        self.collect_session();
+        if let Err(e) = self.shared.session.save(&self.shared.config_dir) {
+            self.shared.update.install_failed(filemar_core::tf!("Cannot save the open tabs: {}", e));
+            return;
+        }
+        if let Err(e) = update::swap(&exe, &new_exe) {
+            self.shared.update.install_failed(filemar_core::tf!("Cannot replace the program: {}", e));
+            return;
+        }
+        match std::process::Command::new(&exe).arg(filemar_platform::RESTART_SWITCH).spawn() {
+            Ok(_) => event_loop.exit(),
+            Err(e) => {
+                let _ = update::rollback(&exe, &new_exe);
+                self.shared.update.install_failed(filemar_core::tf!("Cannot start the new version: {}", e));
+            }
         }
     }
 

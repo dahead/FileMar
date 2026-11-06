@@ -28,3 +28,18 @@ serde_json = "1.0.154"
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
+
+# .deb package (scripts/deploy.sh --deb, needs `cargo install cargo-deb`). Installed under /usr: the package
+# manager updates it, filemar's own updater stays off.
+[package.metadata.deb]
+maintainer = "dahead <dahead@mailbox.org>"
+copyright = "dahead"
+section = "utils"
+priority = "optional"
+extended-description = "filemar is a fast, lightweight file manager with tabs, tab groups, dual pane, embedded terminals and a command palette."
+assets = [
+    ["target/release/filemar", "usr/bin/", "755"],
+    ["../../assets/linux/filemar.desktop", "usr/share/applications/", "644"],
+    ["../../assets/linux/filemar.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
+    ["../../README.md", "usr/share/doc/filemar/", "644"],
+]

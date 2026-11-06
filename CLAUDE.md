@@ -35,8 +35,12 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   $env:FILEMAR_RENDERER="gpu"; cargo run --release # renderer: cpu (default) or gpu
   .\scripts\build.ps1 [-Patch|-NoBump]             # tests, minor version bump, release build into publish\
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
+  .\scripts\deploy.ps1 [-Build] -Notes "..."         # dist\: ZIP + update manifest; then python scripts\publish.py
+  $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
-  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline|--add-new]`.
+  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline|--add-new]`,
+  `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`. Releases and the update manifest: `docs/releases.md`;
+  Claude may run `publish.py --dry-run` but never publishes (same rule as pushing).
   Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
 - Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs` and
@@ -84,6 +88,8 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   list of one tab (loader, `nav.rs` navigation and the per-tab folder cache, selection, `layout.rs` geometry of all
   views, details/grid painting, pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache with its worker threads, `find/` the search box and quick filter chips,
   `preview/` preview pane and quick look, `dialogs/` properties and batch rename, `archive.rs` ZIP folders,
+  `update/` the self-update (checking thread, download worker; core `update` holds manifest, unpacking and the
+  program swap, `Platform::download` the HTTP part), `bench/` the self-test mode (`FILEMAR_BENCH`),
   `terminal/` embedded shells (session + I/O threads, view with row cache, input, the tab's terminal area; the
   emulator itself is core `terminal`, PTY/ConPTY is `Platform::spawn_shell`), `commands/` the
   command registry (`Cmd` + table; what a command does is in `app/commands.rs`; `keymap.rs` = shortcuts in effect,

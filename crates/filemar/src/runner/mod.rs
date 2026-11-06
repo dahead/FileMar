@@ -39,6 +39,8 @@ pub struct Startup {
     pub windows: Vec<(WindowSession, bool)>,
     /// This process is the single instance: later instances hand their command line to it.
     pub instance: Option<Primary>,
+    /// Self-test mode (`FILEMAR_BENCH`).
+    pub bench: Option<crate::bench::Bench>,
 }
 
 /// Everything that belongs to one open window. Dropped while the display connection still exists (dropping it
@@ -77,6 +79,8 @@ struct Runner {
     tab_hover: Option<WindowId>,
     /// Quit once no file operation runs (the user chose "Exit when finished").
     exit_when_done: bool,
+    /// Self-test, measured in the first window.
+    bench: Option<(crate::bench::Bench, Option<WindowId>)>,
 }
 
 pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
@@ -97,6 +101,7 @@ pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
         started: Instant::now(),
         tab_hover: None,
         exit_when_done: false,
+        bench: startup.bench.map(|b| (b, None)),
     };
     event_loop.run_app(&mut runner).map_err(|e| format!("event loop: {e}"))?;
     runner.error.map_or(Ok(()), Err)
@@ -104,6 +109,7 @@ pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
 
 impl Runner {
     fn paint(&mut self, event_loop: &ActiveEventLoop, id: WindowId) {
+        let frame_start = Instant::now();
         let Some(state) = self.windows.get_mut(&id) else { return };
         egui_winit::update_viewport_info(&mut state.info, &state.ctx, &state.window, false);
         let mut raw_input = state.input.take_egui_input(&state.window);
@@ -131,6 +137,14 @@ impl Runner {
         let primitives = state.ctx.tessellate(output.shapes, output.pixels_per_point);
         let textures = state.selection.frame_textures(output.textures_delta);
         state.renderer.paint(&primitives, textures, output.pixels_per_point);
+        if let Some((bench, window)) = &mut self.bench
+            && *window.get_or_insert(id) == id
+        {
+            let frame_ms = frame_start.elapsed().as_secs_f64() * 1000.0;
+            if bench.after_frame(&state.ctx, &mut state.app, &mut self.shared, frame_ms) {
+                state.window.request_redraw();
+            }
+        }
 
         let mut close = false;
         if let Some(viewport) = output.viewport_output.remove(&egui::ViewportId::ROOT) {
@@ -230,6 +244,7 @@ impl ApplicationHandler<UserEvent> for Runner {
                     state.window.request_redraw();
                 }
             }
+            UserEvent::RepaintAll => self.redraw_all(),
             UserEvent::GpuProbed(result) => self.on_gpu_probed(result),
             UserEvent::Args(args) => self.on_args(event_loop, args),
             UserEvent::Tray(event) => self.on_tray(event_loop, event),

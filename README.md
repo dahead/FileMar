@@ -30,6 +30,22 @@ Release builds with a version bump into `publish/`:
 ./scripts/build.sh             # Linux; --patch, --no-bump
 ```
 
+## Packaging and releases
+
+```powershell
+.\scripts\deploy.ps1 -Build -Notes "What is new"   # Windows: dist\filemar-<v>-windows-x86_64.zip + update manifest
+```
+
+```sh
+./scripts/deploy.sh --build --notes "What is new"   # Linux: tarball, AppImage (with appimagetool), --deb
+python3 scripts/publish.py --codeberg               # release v<version> on Codeberg (CODEBERG_TOKEN)
+python3 scripts/publish.py --share /srv/filemar     # or a folder used as update source
+```
+
+The Windows ZIP, the Linux tarball and the AppImage update themselves from Codeberg releases (and from extra
+sources set in Settings → Updates); a `.deb` is updated by the package manager. Details, the manifest format and
+the full workflow: [`docs/releases.md`](docs/releases.md).
+
 ## Renderers
 
 filemar draws its UI either on the CPU (works everywhere, including VMs and RDP sessions without a GPU) or on

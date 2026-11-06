@@ -3,6 +3,7 @@
 //! State shared by all windows (settings, session, locations) is in [`Shared`].
 
 mod archive;
+mod bench;
 mod clipboard;
 mod commands;
 mod context_menu;
@@ -19,6 +20,7 @@ mod shared;
 mod tab_drag;
 mod terminal;
 mod title_bar;
+mod update_status;
 
 pub use archive::ExtractTo;
 pub use shared::{Request, Shared, TabBundle};
@@ -91,6 +93,8 @@ pub struct App {
     dual_pane: filemar_core::session::DualPane,
     /// Batch rename options of the last use (the next dialog starts with them).
     rename_options: filemar_core::rename::RenameOptions,
+    /// The update entry of the status bar was clicked: open the updates page.
+    show_update: bool,
 }
 
 impl App {
@@ -134,6 +138,7 @@ impl App {
             second_focused: false,
             dual_pane: session.dual_pane.clone(),
             rename_options: Default::default(),
+            show_update: false,
         }
     }
 
@@ -255,6 +260,9 @@ impl App {
             .exact_size(m::STATUS_BAR_HEIGHT)
             .frame(Frame::NONE.fill(palette.layer).inner_margin(Margin::symmetric(12, 0)))
             .show(ui, |ui| self.status_bar(ui, shared));
+        if std::mem::take(&mut self.show_update) {
+            self.open_settings(&ctx, crate::prefs::Page::Updates, shared);
+        }
         if shared.settings.show_sidebar {
             let panel = egui::Panel::left("sidebar")
                 .resizable(true)
@@ -404,6 +412,7 @@ impl App {
                     ui.label(egui::RichText::new(&info.name).font(font).weak());
                 }
                 ui.add_space(12.0);
+                self.show_update |= self.update_status(ui, shared);
                 self.ops_status(ui, shared);
             });
         });
