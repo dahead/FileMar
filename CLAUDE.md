@@ -64,11 +64,16 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   COM is initialized single-threaded per thread (`util::ensure_com`, same model as the `trash` crate). All Linux
   dependencies are pure Rust, so Linux code can be checked on Windows:
   `cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform` (`--tests` would also build the
-  dev-dependency `criterion`, which needs a Linux C compiler).
-- `crates/filemar`: the binary. No eframe – `runner.rs` is an own winit event loop (egui-winit input, repaint via an
-  `EventLoopProxy` user event, drops all window state in `exiting` to avoid the Linux exit crash). `render/` holds the
-  `Renderer` trait with `cpu.rs` (egui_software_backend + softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through
-  the `egui_wgpu::wgpu` re-export so versions cannot diverge). `app.rs` is the UI.
+  dev-dependency `criterion`, which needs a Linux C compiler). The other way round, Windows code is checked on Linux
+  with `cargo clippy --target x86_64-pc-windows-msvc -p filemar --no-default-features` (no mimalloc: needs a C compiler).
+- `crates/filemar`: the binary. No eframe – `runner/` is an own winit event loop (egui-winit input, repaint via an
+  `EventLoopProxy` user event, drops all window state in `exiting` to avoid the Linux exit crash) with the automatic
+  renderer switch (`renderer_switch.rs`). `render/` holds the `Renderer` trait with `cpu.rs` (egui_software_backend +
+  softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through the `egui_wgpu::wgpu` re-export so versions cannot
+  diverge); renderers take ownership of each `TexturesDelta` (egui debug-asserts that none is dropped unapplied).
+  `app/` is the UI (title bar, menu bar, palette, keyboard), `commands/` the command registry (`Cmd` + table; what a
+  command does is in `app/commands.rs`), `theme/` palettes, metrics (all sizes/durations) and the UI font.
+  `machine.toml` (core `machine`) caches the GPU probe and the UI font; no migration code for any file format.
 - egui needs the `default_fonts` feature explicitly (eframe used to enable it) – without it all text renders as boxes.
 - Windows resources (icon, PerMonitorV2/long-path manifest) are embedded by `crates/filemar/build.rs` via `winresource`
   from `assets/windows/`; Linux `.desktop` file and icon are in `assets/linux/`.
