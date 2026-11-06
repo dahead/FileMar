@@ -57,13 +57,16 @@ impl Renderer for CpuRenderer {
         primitives: &[egui::ClippedPrimitive],
         textures_delta: &egui::TexturesDelta,
         pixels_per_point: f32,
-    ) {
+    ) -> bool {
         if self.width == 0 || self.height == 0 {
-            return; // minimized
+            return false; // minimized
         }
         let mut buffer = match self.surface.buffer_mut() {
             Ok(buffer) => buffer,
-            Err(e) => return eprintln!("softbuffer buffer: {e}"),
+            Err(e) => {
+                eprintln!("softbuffer buffer: {e}");
+                return false;
+            }
         };
         buffer.fill(0);
         // SAFETY: u32 and [u8; 4] have the same size; the alignment of [u8; 4] (1) divides that of u32 (4).
@@ -74,5 +77,6 @@ impl Renderer for CpuRenderer {
         if let Err(e) = buffer.present() {
             eprintln!("softbuffer present: {e}");
         }
+        true
     }
 }

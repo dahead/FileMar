@@ -103,7 +103,7 @@ impl super::Renderer for GpuRenderer {
         primitives: &[egui::ClippedPrimitive],
         textures_delta: &egui::TexturesDelta,
         pixels_per_point: f32,
-    ) {
+    ) -> bool {
         // Textures are updated even when no frame can be acquired, so no texture delta is lost.
         for (id, deltas) in &textures_delta.set {
             for delta in deltas {
@@ -120,5 +120,6 @@ impl super::Renderer for GpuRenderer {
         for id in &textures_delta.free {
             self.renderer.free_texture(id);
         }
+        true
     }
 }
