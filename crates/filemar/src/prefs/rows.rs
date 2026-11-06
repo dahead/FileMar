@@ -62,9 +62,7 @@ impl<'a> Rows<'a> {
     }
 
     fn heading(&mut self, ui: &mut Ui, title: &str) {
-        if !self.first_section {
-            ui.add_space(m::SETTINGS_SECTION_GAP);
-        }
+        ui.add_space(if self.first_section { 6.0 } else { m::SETTINGS_SECTION_GAP });
         self.first_section = false;
         ui.label(RichText::new(title).strong());
         ui.add_space(2.0);
@@ -149,11 +147,19 @@ impl<'a> Rows<'a> {
     }
 }
 
-/// A left-aligned label in a column of fixed width (truncated with a tooltip when too long).
+/// A left-aligned label in a column of fixed width; a label that does not fit ends in "…" and shows itself in full
+/// as a tooltip.
 pub fn label_column(ui: &mut Ui, text: &str, width: f32, height: f32) {
-    let layout = egui::Layout::left_to_right(egui::Align::Center);
-    ui.allocate_ui_with_layout(egui::vec2(width, height), layout, |ui| {
-        ui.set_min_size(egui::vec2(width, height));
-        ui.add(egui::Label::new(text).truncate());
-    });
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+    let color = ui.visuals().text_color();
+    let mut job =
+        egui::text::LayoutJob::simple_singleline(text.to_owned(), egui::TextStyle::Body.resolve(ui.style()), color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width - 8.0);
+    let galley = ui.painter().layout_job(job);
+    let elided = galley.elided;
+    let pos = egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(pos, galley, color);
+    if elided {
+        resp.on_hover_text(text);
+    }
 }

@@ -114,3 +114,52 @@ macro_rules! tf {
         $crate::i18n::fill($crate::i18n::t($template), &[$(&$arg as &dyn ::std::fmt::Display),*])
     };
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fill_puts_args_in_order() {
+        assert_eq!(fill("{} of {} items", &[&3, &"10"]), "3 of 10 items");
+    }
+
+    #[test]
+    fn fill_keeps_escaped_braces() {
+        assert_eq!(fill("{{x}} {}", &[&1]), "{x} 1");
+    }
+
+    #[test]
+    fn fill_leaves_missing_args_empty() {
+        assert_eq!(fill("{} {}", &[&1]), "1 ");
+    }
+
+    #[test]
+    fn language_from_os_locales() {
+        assert_eq!(Language::from_code("de_AT.UTF-8"), Language::German);
+        assert_eq!(Language::from_code("de-DE"), Language::German);
+        assert_eq!(Language::from_code("en_US"), Language::English);
+        assert_eq!(Language::from_code(""), Language::English);
+    }
+
+    #[test]
+    fn setting_wins_over_system_language() {
+        assert_eq!(Language::resolve("", "de"), Language::German);
+        assert_eq!(Language::resolve("en", "de"), Language::English);
+    }
+
+    #[test]
+    fn german_tables_are_consistent() {
+        let mut seen: HashMap<&str, &str> = HashMap::new();
+        for table in de::TABLES {
+            for &(en, de) in table.iter() {
+                assert!(!en.is_empty() && !de.is_empty(), "empty entry {en:?} -> {de:?}");
+                let placeholders = |s: &str| s.matches("{}").count();
+                assert_eq!(placeholders(en), placeholders(de), "placeholders differ: {en:?} -> {de:?}");
+                if let Some(other) = seen.insert(en, de) {
+                    assert_eq!(other, de, "{en:?} has two different translations");
+                }
+            }
+        }
+    }
+}

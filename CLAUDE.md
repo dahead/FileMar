@@ -44,6 +44,9 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   `scripts/bench_compare.py` compares results against the baseline.
 - **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
   representative. Benchmarks and performance numbers come from the user's real Windows and Linux hardware.
+- Checking the app on Linux without touching the desktop: `scripts/headless.sh` runs filemar in a headless sway
+  (own Wayland socket, copied config, single instance off): `start`, `run`, `shot`, `key` (wtype), `click`/`move`/
+  `pointer` (`tools/vpointer`, a standalone virtual-pointer helper), `stop`. Never launch it on the user's desktop.
 - Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
 - `spike/` is its own standalone workspace – run cargo inside `spike/` (commands in `docs/spike.md` §6).
   The spike uses `FILEMAR_RENDERER=soft|wgpu`, the product `cpu|gpu`.

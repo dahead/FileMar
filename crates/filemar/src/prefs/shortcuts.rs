@@ -37,13 +37,14 @@ impl Editor {
                 Command::get(Cmd::CommandPalette).shortcut_label().unwrap_or_default()
             );
             ui.label(RichText::new(intro).color(r.palette.text_secondary));
-            if !shared.settings.shortcuts.is_empty() {
-                ui.add_space(4.0);
-                if ui.button(t("Reset all shortcuts")).clicked() {
-                    shared.settings.shortcuts.clear();
-                    self.conflict = None;
-                    changed = true;
-                }
+            // Always there (disabled without changes), so the rows below never move when it becomes useful.
+            ui.add_space(4.0);
+            let any = !shared.settings.shortcuts.is_empty();
+            if ui.add_enabled(any, egui::Button::new(t("Reset all shortcuts"))).clicked() {
+                shared.settings.shortcuts.clear();
+                keymap::apply(&shared.settings.shortcuts);
+                self.conflict = None;
+                changed = true;
             }
         }
         for menu in Menu::ALL {
