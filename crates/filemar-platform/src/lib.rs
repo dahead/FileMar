@@ -66,6 +66,9 @@ pub trait Platform: Send + Sync {
     /// Starts program `exe` with `args` and administrator rights; `Ok(false)` when the user declined
     /// ([`Capabilities::run_as_admin`]).
     fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool>;
+    /// Runs a command-line tool in `dir` without a window and returns its standard output (blocking: workers only).
+    /// Fails when the program cannot start or exits with an error.
+    fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>>;
     /// Owner, permissions, version resource and signature of `path` (blocking: call from a worker).
     fn file_details(&self, path: &Path) -> FileDetails;
     /// Sets the Unix permission bits of `path` (where [`FileDetails::mode`] is known).
@@ -170,4 +173,16 @@ pub fn current() -> &'static dyn Platform {
     return &windows::WindowsPlatform;
     #[cfg(target_os = "linux")]
     return &linux::LinuxPlatform;
+}
+
+/// Runs `command` with `args` in `dir` and returns its standard output (shared by the platforms' `run_capture`).
+fn capture(mut command: std::process::Command, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
+    use std::process::Stdio;
+    let output = command.args(args).current_dir(dir).stdin(Stdio::null()).stderr(Stdio::piped()).output()?;
+    if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        let message = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        Err(io::Error::other(if message.is_empty() { output.status.to_string() } else { message }))
+    }
 }

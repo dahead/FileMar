@@ -102,4 +102,15 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("SHA-256 of {} files copied", "SHA-256 von {} Dateien kopiert"),
     // ---- Copy hash (errors)
     ("Cannot read “{}”: {}", "„{}“ kann nicht gelesen werden: {}"),
+    // ---- Git status
+    ("Git: {}", "Git: {}"),
+    ("Git (repositories)", "Git (Repositorys)"),
+    ("Shown only in Git repositories (needs git).", "Nur in Git-Repositorys angezeigt (benötigt git)."),
+    ("Ignored", "Ignoriert"),
+    ("Untracked", "Nicht versioniert"),
+    ("Deleted", "Gelöscht"),
+    ("Renamed", "Umbenannt"),
+    ("Added", "Hinzugefügt"),
+    ("Conflict", "Konflikt"),
+    ("Git", "Git"),
 ];

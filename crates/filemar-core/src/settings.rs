@@ -33,10 +33,12 @@ pub enum Column {
     Folder,
     /// First matching line of a full-text search result; shown only for those results.
     Match,
+    /// Git state of the item; shown only in Git repositories.
+    Git,
 }
 
 impl Column {
-    pub const ALL: [Column; 7] = [
+    pub const ALL: [Column; 8] = [
         Column::Name,
         Column::Modified,
         Column::Type,
@@ -44,8 +46,10 @@ impl Column {
         Column::Created,
         Column::Attributes,
         Column::Status,
+        Column::Git,
     ];
-    pub const DEFAULT: [Column; 5] = [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
+    pub const DEFAULT: [Column; 6] =
+        [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status, Column::Git];
 
     /// Key in [`Settings::column_widths`].
     pub fn id(self) -> &'static str {
@@ -59,6 +63,7 @@ impl Column {
             Column::Status => "status",
             Column::Folder => "folder",
             Column::Match => "match",
+            Column::Git => "git",
         }
     }
 }

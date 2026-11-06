@@ -106,6 +106,11 @@ impl Platform for LinuxPlatform {
         Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
     }
 
+    fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
+        let command = std::process::Command::new(program);
+        crate::capture(command, args, dir)
+    }
+
     fn file_details(&self, path: &Path) -> crate::FileDetails {
         details::file_details(path)
     }

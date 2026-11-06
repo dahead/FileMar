@@ -11,6 +11,7 @@ mod drag;
 mod filtering;
 mod folder_sizes;
 pub mod format;
+mod git;
 mod grid;
 mod keys;
 mod layout;
@@ -93,6 +94,8 @@ enum Async {
     ResultsGone(u64, Vec<u32>),
     /// Total size of folder item (load generation, item, bytes).
     FolderSize(u64, u32, u64),
+    /// Git status of a folder (None: not in a repository).
+    Git(PathBuf, Option<filemar_core::git::FolderStatus>),
 }
 
 pub struct FileList {
@@ -127,6 +130,7 @@ pub struct FileList {
     colors: FolderColorMap,
     locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
+    git: git::GitView,
     disk: Option<DiskSpace>,
     /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
     names: NameIndex,
@@ -210,6 +214,7 @@ impl FileList {
             colors: FolderColorMap::default(),
             locations,
             cloud: None,
+            git: Default::default(),
             disk: None,
             names: NameIndex::default(),
             removed: 0,
@@ -302,7 +307,11 @@ impl FileList {
                 }
                 Async::Disk(folder, space) if folder == self.folder => self.disk = space,
                 Async::Disk(..) => {}
-                Async::Changes(folder, changes) if folder == self.folder => self.apply_changes(&changes, settings),
+                Async::Changes(folder, changes) if folder == self.folder => {
+                    self.apply_changes(&changes, settings);
+                    self.fetch_git();
+                }
+                Async::Git(folder, status) => self.receive_git(folder, status),
                 Async::Changes(..) => {}
                 Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
                 Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),

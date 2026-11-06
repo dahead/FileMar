@@ -105,6 +105,14 @@ impl Platform for WindowsPlatform {
         shell::run_elevated(exe, args)
     }
 
+    fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: a console tool started from the GUI must not flash a console window.
+        let mut command = std::process::Command::new(program);
+        command.creation_flags(0x0800_0000);
+        crate::capture(command, args, dir)
+    }
+
     fn file_details(&self, path: &Path) -> crate::FileDetails {
         details::file_details(path)
     }
