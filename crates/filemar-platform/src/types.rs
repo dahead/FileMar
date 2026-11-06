@@ -40,6 +40,8 @@ pub struct Capabilities {
     pub native_menu: bool,
     /// The system has "Map network drive" / "Disconnect network drive" dialogs (Windows).
     pub network_dialogs: bool,
+    /// "Create shortcut" writes shell links (`.lnk`, Windows); otherwise symbolic links.
+    pub shell_links: bool,
 }
 
 /// An application that can open a file (Linux desktop entry).

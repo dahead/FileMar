@@ -13,6 +13,7 @@ mod locations;
 mod mime;
 mod pty;
 mod shell;
+mod terminal;
 mod thumbnails;
 mod tray;
 mod update;
@@ -49,6 +50,7 @@ impl Platform for LinuxPlatform {
             trash_name: "Trash",
             native_menu: false,
             network_dialogs: false,
+            shell_links: false,
         }
     }
 
@@ -147,6 +149,14 @@ impl Platform for LinuxPlatform {
             return Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"));
         }
         shell::launch(program, args, dir)
+    }
+
+    fn open_terminal(&self, dir: &Path) -> io::Result<()> {
+        terminal::open(dir)
+    }
+
+    fn create_link(&self, target: &Path, link: &Path) -> io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
     }
 
     fn run_as_user(&self, _exe: &Path) -> io::Result<()> {

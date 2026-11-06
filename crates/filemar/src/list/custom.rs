@@ -26,14 +26,14 @@ impl FileList {
         command.applies_to(&items, PathStyle::native())
     }
 
-    /// Number of selected files (not folders) – the ones "Copy SHA-256" hashes.
+    /// Number of selected files (not folders) – the ones "Copy hash" hashes.
     pub fn selected_files(&self) -> usize {
         self.sel.in_order(&self.view).filter(|&i| !self.listing.item(i as usize).is_dir()).count()
     }
 
-    /// Computes the SHA-256 of the selected files on a worker and copies them (one file: the hash alone; several:
+    /// Computes the hashes of the selected files on a worker and copies them (one file: the hash alone; several:
     /// `hash  name` lines like `sha256sum`).
-    pub fn copy_hashes(&mut self) {
+    pub fn copy_hashes(&mut self, algorithm: filemar_core::hash::HashAlgorithm) {
         let files: Vec<std::path::PathBuf> = self
             .sel
             .in_order(&self.view)
@@ -43,14 +43,14 @@ impl FileList {
         if files.is_empty() || self.is_read_only() {
             return;
         }
-        self.message = Some((filemar_core::i18n::t("Calculating SHA-256 …").to_owned(), false));
+        self.message = Some((filemar_core::tf!("Calculating {} …", algorithm.name()), false));
         let (tx, ctx) = (self.async_tx.clone(), self.ctx.clone());
         let _ = std::thread::Builder::new().name("copy-hash".into()).spawn(move || {
             let control = filemar_core::control::Control::new();
             let mut text = String::new();
             for path in &files {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                match filemar_core::hash::sha256_file(path, &control, &mut |_| {}) {
+                match filemar_core::hash::file_hash(path, algorithm, &control, &mut |_| {}) {
                     Ok(hex) if files.len() == 1 => text = hex,
                     Ok(hex) => text.push_str(&format!("{hex}  {name}\n")),
                     Err(e) => {
@@ -61,9 +61,9 @@ impl FileList {
                 }
             }
             let message = if files.len() == 1 {
-                filemar_core::i18n::t("SHA-256 copied").to_owned()
+                filemar_core::tf!("{} copied", algorithm.name())
             } else {
-                filemar_core::tf!("SHA-256 of {} files copied", files.len())
+                filemar_core::tf!("{} of {} files copied", algorithm.name(), files.len())
             };
             let _ = tx.send(Async::Copy(text, message));
             ctx.request_repaint();

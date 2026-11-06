@@ -17,4 +17,12 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Next pane", "Nächster Bereich"),
     ("Previous pane", "Vorheriger Bereich"),
     ("Full screen with the current tab only", "Vollbild nur mit dem aktuellen Tab"),
+    // ---- Open and run
+    ("Create shortcut", "Verknüpfung erstellen"),
+    ("Open file location", "Dateipfad öffnen"),
+    ("Open in terminal", "Im Terminal öffnen"),
+    ("{} - Shortcut.lnk", "{} - Verknüpfung.lnk"),
+    ("Link to {}", "Verknüpfung mit {}"),
+    ("Cannot create a shortcut to “{}”: {}", "Verknüpfung mit „{}“ kann nicht erstellt werden: {}"),
+    ("Cannot open a terminal: {}", "Terminal kann nicht geöffnet werden: {}"),
 ];

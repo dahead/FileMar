@@ -96,10 +96,12 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Read and execute", "Lesen und Ausführen"),
     ("Special", "Speziell"),
     // ---- Copy hash
-    ("Copy SHA-256", "SHA-256 kopieren"),
-    ("Calculating SHA-256 …", "SHA-256 wird berechnet …"),
-    ("SHA-256 copied", "SHA-256 kopiert"),
-    ("SHA-256 of {} files copied", "SHA-256 von {} Dateien kopiert"),
+    ("Copy hash", "Hash kopieren"),
+    ("Calculating {} …", "{} wird berechnet …"),
+    ("{} copied", "{} kopiert"),
+    ("{} of {} files copied", "{} von {} Dateien kopiert"),
+    ("Hash algorithm", "Hash-Algorithmus"),
+    ("Used by Copy hash and in Properties.", "Für „Hash kopieren“ und in den Eigenschaften."),
     // ---- Copy hash (errors)
     ("Cannot read “{}”: {}", "„{}“ kann nicht gelesen werden: {}"),
     // ---- Git status

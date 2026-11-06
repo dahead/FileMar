@@ -42,6 +42,7 @@ impl App {
                 shared.requests.push(Request::NewWindow(super::navigation::single_tab(path)));
             }
             Cmd::ReopenClosedWindow => shared.requests.push(Request::ReopenClosedWindow),
+            Cmd::OpenInNewWindow => self.open_in_new_windows(shared),
             Cmd::FullScreen => self.toggle_full_screen(ctx),
             Cmd::FullScreenCycle => self.cycle_full_screen(ctx),
             Cmd::FocusNextPane => self.cycle_focus(ctx, true, shared),
@@ -236,6 +237,9 @@ impl App {
         match cmd {
             Cmd::Open => list.open_selected(settings),
             Cmd::OpenInNewTab => list.open_selected_in_new_tabs(),
+            Cmd::OpenFileLocation => list.open_file_location(settings),
+            Cmd::OpenInTerminal => list.open_terminal(),
+            Cmd::CreateShortcut => list.create_shortcuts(),
             Cmd::Refresh => list.refresh(),
             Cmd::SelectAll => list.select_all(),
             Cmd::InvertSelection => list.invert_selection(),
@@ -245,7 +249,7 @@ impl App {
             Cmd::NewTextDocument => list.create_new(false),
             Cmd::CopyPath => ctx.copy_text(list.selected_paths_as(PathFormat::Full)),
             Cmd::CopyPathAs(format) => ctx.copy_text(list.selected_paths_as(format)),
-            Cmd::CopyHash => list.copy_hashes(),
+            Cmd::CopyHash => list.copy_hashes(shared.settings.hash_algorithm),
             Cmd::CalculateFolderSizes => list.calculate_folder_sizes(),
             Cmd::View(mode) => {
                 list.set_mode(mode, settings);
@@ -312,6 +316,9 @@ impl App {
                     Cmd::MoveToSecondList => self.second.is_some() && list.has_selection() && !list.is_read_only(),
                     Cmd::PasteIntoFolder => self.selected_single_folder().is_some(),
                     Cmd::OpenInNewTab => list.selected_folders() > 0,
+                    Cmd::OpenFileLocation => list.can_open_location(),
+                    Cmd::CreateShortcut => list.has_selection() && !list.is_read_only(),
+                    Cmd::OpenInTerminal => !list.is_read_only(),
                     Cmd::FolderColor(_) => list.selected_folders() > 0,
                     _ => true,
                 }

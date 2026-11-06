@@ -22,6 +22,14 @@ pub enum Cmd {
     NewTextDocument,
     Open,
     OpenInNewTab,
+    /// The selected folders (or the shown one) in new windows.
+    OpenInNewWindow,
+    /// A search result's folder with the item selected.
+    OpenFileLocation,
+    /// The system's terminal in the selected folder or the shown one.
+    OpenInTerminal,
+    /// Shortcuts (Windows `.lnk`) or symbolic links to the selected items, in the shown folder.
+    CreateShortcut,
     OpenWith,
     RunAsAdmin,
     QuickLook,
@@ -55,7 +63,7 @@ pub enum Cmd {
     CopyPath,
     /// Copy path variants (Edit → Copy path as).
     CopyPathAs(filemar_core::copy_path::PathFormat),
-    /// SHA-256 of the selected files to the clipboard.
+    /// Hash of the selected files to the clipboard (algorithm from the settings).
     CopyHash,
     /// Color of the selected folders: index into `folder_colors::PALETTE`, [`NO_FOLDER_COLOR`] removes it.
     FolderColor(u8),

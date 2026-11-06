@@ -180,6 +180,14 @@ pub fn files(r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
         t("Pictures and videos show a preview instead of their icon."),
         &mut s.show_thumbnails,
     );
+    let algorithms = filemar_core::hash::HashAlgorithm::ALL.map(|a| (a, a.name()));
+    changed |= r.choice(
+        ui,
+        t("Hash algorithm"),
+        t("Used by Copy hash and in Properties."),
+        &mut s.hash_algorithm,
+        &algorithms,
+    );
 
     r.section(ui, t("View"));
     let views = [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons, ViewMode::LargeIcons]

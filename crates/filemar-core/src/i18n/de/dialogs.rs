@@ -62,7 +62,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Link", "Verknüpfung"),
     ("Attributes", "Attribute"),
     ("   Close   ", "   Schließen   "),
-    ("Calculate SHA-256", "SHA-256 berechnen"),
+    ("Calculate {}", "{} berechnen"),
     ("Copy the hash", "Den Hashwert kopieren"),
     ("Paste a hash to compare", "Hashwert zum Vergleichen einfügen"),
     ("✔ The hashes match.", "✔ Die Hashwerte stimmen überein."),

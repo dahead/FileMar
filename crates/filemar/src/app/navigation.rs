@@ -304,6 +304,20 @@ pub(super) fn take(tabs: &mut crate::tabs::Tabs, ids: &[u64], keep_group: bool) 
     bundle
 }
 
+impl App {
+    /// The selected folders (or the shown folder) each in a new window.
+    pub(super) fn open_in_new_windows(&mut self, shared: &mut Shared) {
+        let Some(list) = self.list() else { return };
+        let mut folders = list.selected_folder_paths();
+        if folders.is_empty() {
+            folders.push(list.folder().to_path_buf());
+        }
+        for folder in folders {
+            shared.requests.push(Request::NewWindow(single_tab(folder)));
+        }
+    }
+}
+
 pub(super) fn single_tab(path: PathBuf) -> TabBundle {
     let tab = TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
     TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0 }
