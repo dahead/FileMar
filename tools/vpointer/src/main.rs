@@ -69,7 +69,9 @@ fn main() {
             }
             "wheel" => {
                 let n: f64 = args[i + 1].parse().unwrap();
-                p.axis(now(), wl_pointer::Axis::VerticalScroll, n * 15.0);
+                // A mouse wheel: source and notches, so clients see line steps (not touchpad pixels).
+                p.axis_source(wl_pointer::AxisSource::Wheel);
+                p.axis_discrete(now(), wl_pointer::Axis::VerticalScroll, n * 15.0, n as i32);
                 p.frame();
                 i += 2;
             }

@@ -206,6 +206,15 @@ impl App {
                 list.set_mode(mode, settings);
                 shared.save_settings();
             }
+            Cmd::Zoom(larger) => {
+                if let Some((mode, size)) = filemar_core::zoom::step(list.mode(), settings.large_icon_size, larger) {
+                    settings.large_icon_size = size;
+                    if mode != list.mode() {
+                        list.set_mode(mode, settings);
+                    }
+                    shared.save_settings();
+                }
+            }
             Cmd::FolderColor(index) => {
                 let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
                 list.set_folder_color(color, settings);

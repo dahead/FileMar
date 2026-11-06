@@ -154,4 +154,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Page Down", "Bild ab"),
     ("Home", "Pos1"),
     ("End", "Ende"),
+    ("Zoom in", "Vergrößern"),
+    ("Zoom out", "Verkleinern"),
 ];

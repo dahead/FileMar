@@ -9,7 +9,7 @@ use filemar_platform::ParentWindow;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-/// Opening more files at once than this needs a confirmation (phase 8 context menu); until then they are skipped.
+/// Opening more files at once than this asks first.
 const MAX_OPEN_AT_ONCE: usize = 16;
 
 impl FileList {
@@ -43,6 +43,20 @@ impl FileList {
 
     /// Enter / double-click: a single folder is opened in the list, files with their default application.
     pub fn open_selected(&mut self, settings: &Settings) {
+        self.open_items(settings, false);
+    }
+
+    /// Opens the selection after the user confirmed opening many files.
+    pub fn open_selected_confirmed(&mut self, settings: &Settings) {
+        self.open_items(settings, true);
+    }
+
+    /// The number of files waiting for confirmation, once (the window shows the question).
+    pub fn take_open_confirmation(&mut self) -> Option<usize> {
+        self.confirm_open.take()
+    }
+
+    fn open_items(&mut self, settings: &Settings, confirmed: bool) {
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
         if let [item] = items[..]
             && (self.listing.item(item as usize).is_dir()
@@ -55,10 +69,13 @@ impl FileList {
         let files: Vec<_> = items
             .iter()
             .filter(|&&i| !self.listing.item(i as usize).is_dir())
-            .take(MAX_OPEN_AT_ONCE)
             .map(|&i| self.item_path(i as usize))
             .collect();
         if files.is_empty() {
+            return;
+        }
+        if files.len() > MAX_OPEN_AT_ONCE && !confirmed {
+            self.confirm_open = Some(files.len());
             return;
         }
         let platform = self.platform;

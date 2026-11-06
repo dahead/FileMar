@@ -105,6 +105,8 @@ pub struct FileList {
     error: Option<String>,
     /// Message for the status bar (e.g. a file that could not be opened) and whether it is an error.
     message: Option<(String, bool)>,
+    /// Opening this many files waits for the user's confirmation (the window asks).
+    confirm_open: Option<usize>,
     /// After a reload: select these names again (refresh keeps the selection, rename selects the new name).
     reselect: Option<Vec<String>>,
     /// Start renaming the reselected item (a new folder or file).
@@ -186,6 +188,7 @@ impl FileList {
             stale: false,
             error: None,
             message: None,
+            confirm_open: None,
             reselect: None,
             rename_after_reselect: false,
             colors: FolderColorMap::default(),

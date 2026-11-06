@@ -87,6 +87,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::View(ViewMode::Tiles), View, 0, "Tiles", None, true),
     c(Cmd::View(ViewMode::MediumIcons), View, 0, "Medium icons", None, true),
     c(Cmd::View(ViewMode::LargeIcons), View, 0, "Large icons", None, true),
+    c(Cmd::Zoom(true), View, 0, "Zoom in", ctrl(Key::Plus), true),
+    c(Cmd::Zoom(false), View, 0, "Zoom out", ctrl(Key::Minus), true),
     c(Cmd::HiddenItems, View, 1, "Hidden items", ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, "Show thumbnails", None, true),
     c(Cmd::Sidebar, View, 2, "Navigation pane", None, true),

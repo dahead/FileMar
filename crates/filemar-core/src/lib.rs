@@ -22,6 +22,7 @@ pub mod store;
 pub mod terminal;
 pub mod undo;
 pub mod zip_archive;
+pub mod zoom;
 
 /// Application name, used for the window title, config folder and binary.
 pub const APP_NAME: &str = "filemar";

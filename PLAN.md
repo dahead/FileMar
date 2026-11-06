@@ -389,8 +389,10 @@ Result (2026-11-06, checked on Linux/Hyprland):
   until tabs and the address bar arrive (phase 6). Start folder: first command line argument, else home.
 - Fixed on the way (phase 3 bug): Linux icon theme lookup used GTK's display name ("Breeze Dark"); it is now
   resolved to the theme folder (`breeze-dark`) through `index.theme`.
-- Open: Ctrl+wheel zoom between views (FileMan), folder watcher (`notify`, with the per-tab cache in phase 6),
-  context menu (phase 8), back/forward (phase 6), opening many files at once (more than 16 are skipped for now).
+- Done later (open-items pass): zoom like FileMan (`Cmd::Zoom`, Ctrl+wheel over the list, Ctrl+Plus/Minus and
+  Ctrl+=; core `zoom::step`: List → Details → Tiles → Medium → Large icons, then 64…256 px; egui's own keyboard
+  zoom is off); opening more than 16 files asks first ("Open 42 files?"). Watcher, context menu and back/forward
+  came in phases 6 and 8.
 
 ### Phase 6 – Tabs, navigation, windows
 Tabs in the title bar (Ctrl+T/W, Ctrl+Tab, Ctrl+1…9, middle click), tab colors and groups, tab drag between windows,

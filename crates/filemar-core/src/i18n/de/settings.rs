@@ -146,4 +146,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ),
     ("{} not renamed – “{}”: {}", "{} nicht umbenannt – „{}“: {}"),
     ("{} items renamed", "{} Elemente umbenannt"),
+    ("Open {} files?", "{} Dateien öffnen?"),
+    ("Open {} files", "{} Dateien öffnen"),
+    ("Each file opens in its default application.", "Jede Datei wird mit ihrer Standard-App geöffnet."),
 ];
