@@ -16,7 +16,7 @@ pub const PERFORMED: PCWSTR = w!("Performed DropEffect");
 /// "Logical Performed DropEffect": the effect as the user sees it, `MOVE` also for an optimized move.
 pub const LOGICAL_PERFORMED: PCWSTR = w!("Logical Performed DropEffect");
 
-fn hglobal_format(format: u16) -> FORMATETC {
+pub(super) fn hglobal_format(format: u16) -> FORMATETC {
     FORMATETC {
         cfFormat: format,
         ptd: std::ptr::null_mut(),
@@ -26,14 +26,14 @@ fn hglobal_format(format: u16) -> FORMATETC {
     }
 }
 
-fn registered(name: PCWSTR) -> Option<u16> {
+pub(super) fn registered(name: PCWSTR) -> Option<u16> {
     // SAFETY: `name` is a static NUL-terminated string.
     let id = unsafe { RegisterClipboardFormatW(name) };
     u16::try_from(id).ok().filter(|&id| id != 0)
 }
 
 /// Calls `read` with the global memory block of `format`, if the data object has it as `TYMED_HGLOBAL`.
-fn with_hglobal<R>(data: &IDataObject, format: u16, read: impl FnOnce(HGLOBAL) -> R) -> Option<R> {
+pub(super) fn with_hglobal<R>(data: &IDataObject, format: u16, read: impl FnOnce(HGLOBAL) -> R) -> Option<R> {
     // SAFETY: the FORMATETC is fully initialized; on success we own the medium and release it below.
     let mut medium = unsafe { data.GetData(&hglobal_format(format)) }.ok()?;
     let result = (medium.tymed == TYMED_HGLOBAL.0 as u32)

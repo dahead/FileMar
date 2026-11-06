@@ -6,6 +6,7 @@
 mod data;
 mod source;
 mod target;
+pub(super) mod virtual_files;
 
 use crate::dnd::{DndCallback, DndWindow, DropEffect, DropEffects, NativeWindow};
 use raw_window_handle::RawWindowHandle;

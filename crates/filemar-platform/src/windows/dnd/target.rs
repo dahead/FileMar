@@ -3,7 +3,7 @@
 //!
 //! Also forwards to the shell's `IDropTargetHelper`, which draws Explorer's drag image over the window.
 
-use super::{choose, data, from_dropeffect};
+use super::{choose, data, from_dropeffect, virtual_files};
 use crate::dnd::{DndCallback, DndEvent, DragKeys, DropPos};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -13,7 +13,7 @@ use windows::Win32::Foundation::{E_INVALIDARG, HWND, POINT, POINTL};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IDataObject};
 use windows::Win32::System::Ole::{
-    DROPEFFECT, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, MK_ALT,
+    DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, MK_ALT,
 };
 use windows::Win32::System::SystemServices::{MK_CONTROL, MK_SHIFT, MODIFIERKEYS_FLAGS};
 use windows::Win32::UI::Shell::{CLSID_DragDropHelper, IDropTargetHelper};
@@ -22,6 +22,8 @@ use windows::core::{Ref, Result, implement};
 /// The external drag currently over the window (only drags that carry files).
 struct Drag {
     paths: Arc<[PathBuf]>,
+    /// Virtual files (Outlook attachments …): written to this temporary folder on the drop; always copied.
+    virtual_dir: Option<PathBuf>,
     pos: POINT,
     keys: DragKeys,
 }
@@ -59,10 +61,19 @@ impl DropTarget {
 
     /// The answer for the source, limited to what it allows; none while no file drag is over the window.
     fn effect(&self, allowed: DROPEFFECT) -> DROPEFFECT {
-        if self.drag.borrow().is_none() {
-            return DROPEFFECT_NONE;
+        let virtual_files = match self.drag.borrow().as_ref() {
+            None => return DROPEFFECT_NONE,
+            Some(drag) => drag.virtual_dir.is_some(),
+        };
+        let effect = choose(self.answer.load(Ordering::Relaxed), allowed);
+        // Virtual files only exist in the source: they can be copied, never moved.
+        if virtual_files && effect != DROPEFFECT_NONE && allowed.0 & DROPEFFECT_COPY.0 != 0 {
+            DROPEFFECT_COPY
+        } else if virtual_files {
+            DROPEFFECT_NONE
+        } else {
+            effect
         }
-        choose(self.answer.load(Ordering::Relaxed), allowed)
     }
 }
 
@@ -99,10 +110,14 @@ impl IDropTarget_Impl for DropTarget_Impl {
     ) -> Result<()> {
         let allowed = allowed(effect_out)?;
         let screen = point(pt);
-        let paths = data.as_ref().and_then(data::paths);
+        let found = data.as_ref().and_then(|d| match data::paths(d) {
+            Some(paths) => Some((paths, None)),
+            None => virtual_files::describe(d).map(|v| (v.paths, Some(v.dir))),
+        });
         // A new drag: the app's answer for the previous one does not apply.
         self.answer.store(DROPEFFECT_NONE.0, Ordering::Relaxed);
-        let drag = paths.map(|paths| Drag { paths: paths.into(), pos: screen, keys: keys(state) });
+        let drag =
+            found.map(|(paths, virtual_dir)| Drag { paths: paths.into(), virtual_dir, pos: screen, keys: keys(state) });
         if let Some(drag) = &drag {
             self.over(drag);
         }
@@ -168,6 +183,14 @@ impl IDropTarget_Impl for DropTarget_Impl {
             return Ok(());
         };
         if effect == DROPEFFECT_NONE {
+            (self.events)(DndEvent::Leave);
+            answer(effect_out, DROPEFFECT_NONE);
+            return Ok(());
+        }
+        if let (Some(dir), Some(data)) = (&drag.virtual_dir, data.as_ref())
+            && let Err(e) = virtual_files::write(data, dir)
+        {
+            eprintln!("cannot write the dropped virtual files: {e}");
             (self.events)(DndEvent::Leave);
             answer(effect_out, DROPEFFECT_NONE);
             return Ok(());

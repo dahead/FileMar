@@ -126,6 +126,8 @@ pub struct FileList {
     requests: Vec<ListRequest>,
     /// Geometry of the last frame, for keyboard navigation.
     layout: Layout,
+    /// Screen position of the content origin in the last frame (anchors the keyboard-opened context menu).
+    origin: egui::Pos2,
     viewport: Vec2,
     scroll_offset: Vec2,
     /// Set the scroll position in the next frame (new folder: top; cached folder: where it was).
@@ -201,6 +203,7 @@ impl FileList {
             navigated_from: None,
             requests: Vec::new(),
             layout: Layout::details(0.0),
+            origin: egui::Pos2::ZERO,
             viewport: Vec2::ZERO,
             scroll_offset: Vec2::ZERO,
             scroll_reset: None,

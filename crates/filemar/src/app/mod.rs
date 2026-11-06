@@ -51,6 +51,8 @@ pub struct App {
     /// Menu bar shown with Alt/F10 while `always_show_menu` is off.
     menu_bar_open: bool,
     alt: keyboard::AltTracker,
+    /// Where the list's context menu opened with the keyboard (Menu key, Shift+F10) is shown.
+    key_menu_at: Option<egui::Pos2>,
     /// A tab drag outside the window is reported to the runner (see [`Request::HoverTabs`]).
     hovering_tabs: bool,
     /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
@@ -104,6 +106,7 @@ impl App {
             alt: Default::default(),
             zoom_rest: 0.0,
             hovering_tabs: false,
+            key_menu_at: None,
             palette: Default::default(),
             tabs: Tabs::from_bundle(bundle),
             nav: NavBar::default(),

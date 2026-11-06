@@ -504,9 +504,12 @@ Result (2026-11-06, builds and clippy clean for Linux and Windows; nothing teste
   `text/uri-list` as soon as the drag enters; drag out offers `text/uri-list` + `x-special/gnome-copied-files`.
   X11: drops come through winit (`DroppedFile`, no hover feedback); dragging out is not possible (winit's
   connection holds the pointer grab).
-- Open: keyboard opening of the context menu (Menu key / Shift+F10); selecting pasted/dropped items; virtual files
-  (Outlook attachments, RDP); X11 drag out; Windows tests (drag-out thread, optimized move, context menu thread
-  lifetime) and Hyprland tests (Nautilus/Dolphin both ways, between filemar windows, exit during a drag).
+- Done later (open-items pass): the Menu key / Shift+F10 open the context menu at the cursor item; what a paste or
+  drop copied or moved is selected in the lists showing the target folder; Windows virtual files (Outlook
+  attachments and mails, RDP; `windows/dnd/virtual_files.rs`): `FileGroupDescriptorW` + `FileContents` as memory
+  block, stream or storage (.msg) are written to `%TEMP%\filemar-virtual\…` on drop or paste and copied from there
+  (builds and passes clippy, not run). Still open: X11 drag out (needs winit, see `linux/dnd/mod.rs`), the manual
+  Windows tests and Nautilus/Dolphin on Hyprland; between filemar windows was checked headless.
 
 ### Phase 9 – Feature tier
 Dual pane, preview pane (text, image, Markdown, JSON; Windows preview handlers optional), quick look, filter (Ctrl+F),

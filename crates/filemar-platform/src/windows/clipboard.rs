@@ -136,12 +136,28 @@ pub fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
 
 pub fn files() -> io::Result<Option<ClipboardFiles>> {
     if unsafe { IsClipboardFormatAvailable(CF_HDROP.0 as u32) }.is_err() {
-        return Ok(None);
+        return virtual_files();
     }
     let _open = OpenClipboardGuard::open(None)?;
     let Ok(handle) = (unsafe { GetClipboardData(CF_HDROP.0 as u32) }) else { return Ok(None) };
     let paths = paths_from_hdrop(HDROP(handle.0));
     Ok(Some(ClipboardFiles { paths, cut: read_drop_effect().is_some_and(|e| e & DROPEFFECT_MOVE != 0) }))
+}
+
+/// Virtual files on the clipboard (an Outlook attachment copied with Ctrl+C): written to a temporary folder and
+/// pasted from there (always a copy). Runs on the paste worker, which needs OLE for the clipboard's data object.
+fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
+    use super::dnd::virtual_files;
+    let format = unsafe { RegisterClipboardFormatW(windows::core::w!("FileGroupDescriptorW")) };
+    if format == 0 || unsafe { IsClipboardFormatAvailable(format) }.is_err() {
+        return Ok(None);
+    }
+    let _ole = super::util::Ole::init()?;
+    // SAFETY: OLE is initialized on this thread for the lifetime of `_ole`.
+    let data = unsafe { windows::Win32::System::Ole::OleGetClipboard() }.map_err(io::Error::other)?;
+    let Some(found) = virtual_files::describe(&data) else { return Ok(None) };
+    virtual_files::write(&data, &found.dir)?;
+    Ok(Some(ClipboardFiles { paths: found.paths, cut: false }))
 }
 
 /// The file list of a `CF_HDROP` block (clipboard or drag & drop data object).
