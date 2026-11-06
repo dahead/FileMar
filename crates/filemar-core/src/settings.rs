@@ -29,6 +29,10 @@ pub enum Column {
     Attributes,
     /// Cloud sync state (OneDrive); shown only in cloud folders.
     Status,
+    /// Folder of a search result (relative to the searched folder); shown only for search results.
+    Folder,
+    /// First matching line of a full-text search result; shown only for those results.
+    Match,
 }
 
 impl Column {
@@ -53,6 +57,8 @@ impl Column {
             Column::Created => "created",
             Column::Attributes => "attributes",
             Column::Status => "status",
+            Column::Folder => "folder",
+            Column::Match => "match",
         }
     }
 }
@@ -117,6 +123,9 @@ pub struct Settings {
     pub folder_views: BTreeMap<String, ViewMode>,
     pub folder_colors: FolderColors,
     pub search_recursive: bool,
+    /// Preview pane right of the list, and its width (0 = default).
+    pub show_preview: bool,
+    pub preview_width: f32,
 
     // Sidebar
     pub show_sidebar: bool,
@@ -162,6 +171,8 @@ impl Default for Settings {
             folder_views: BTreeMap::new(),
             folder_colors: FolderColors::default(),
             search_recursive: false,
+            show_preview: false,
+            preview_width: 0.0,
             show_sidebar: true,
             favorites: Vec::new(),
             pinned_folders: Vec::new(),

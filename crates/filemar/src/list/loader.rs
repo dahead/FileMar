@@ -38,6 +38,13 @@ impl Loader {
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
         let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
+            if crate::archive::in_zip(&folder)
+                && let Some((archive, inner)) = filemar_core::zip_archive::split_zip_path(&folder)
+            {
+                read_zip(&archive, &inner, sorted, &tx);
+                ctx.request_repaint();
+                return;
+            }
             let streamed = sorted.is_none();
             let mut batch = Listing::with_capacity(FIRST_BATCH);
             let mut limit = FIRST_BATCH;
@@ -92,6 +99,30 @@ impl Loader {
 impl Drop for Loader {
     fn drop(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Lists a folder inside a ZIP archive (the table of contents is small; no streaming).
+fn read_zip(archive: &std::path::Path, inner: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+    let result = filemar_core::zip_archive::ZipIndex::open(archive).and_then(|index| index.listing(inner));
+    match result {
+        Ok(listing) => {
+            match sorted {
+                Some(order_by) => {
+                    let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+                    sort::sort_indices(&listing, &mut order, order_by);
+                    let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+                }
+                None if !listing.is_empty() => {
+                    let _ = tx.send(Msg::Batch(listing));
+                }
+                None => {}
+            }
+            let _ = tx.send(Msg::Done(Ok(())));
+        }
+        Err(e) => {
+            let _ = tx.send(Msg::Done(Err(format!("The ZIP file cannot be read: {e}"))));
+        }
     }
 }
 

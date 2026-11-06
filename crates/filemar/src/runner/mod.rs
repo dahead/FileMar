@@ -15,7 +15,7 @@ use filemar_core::session::WindowSession;
 use filemar_core::settings::RendererChoice;
 use filemar_platform::TrayHandle;
 use filemar_platform::instance::Primary;
-use renderer_switch::{Selection, UserEvent};
+use renderer_switch::{Renderers, Selection, UserEvent};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -61,9 +61,7 @@ struct Runner {
     /// Window ids, most recently focused last.
     order: Vec<WindowId>,
     proxy: EventLoopProxy<UserEvent>,
-    choice: RendererChoice,
-    machine: MachineCache,
-    config_dir: PathBuf,
+    renderers: Renderers,
     fonts: Option<egui::FontDefinitions>,
     /// Windows to open once the event loop runs.
     pending: Vec<(WindowSession, bool)>,
@@ -82,9 +80,7 @@ pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
         windows: HashMap::new(),
         order: Vec::new(),
         proxy,
-        choice: startup.renderer,
-        machine: startup.machine,
-        config_dir: startup.config_dir,
+        renderers: Renderers::new(startup.renderer, startup.machine, startup.config_dir),
         fonts: startup.fonts,
         pending: startup.windows,
         instance: startup.instance,
@@ -147,17 +143,18 @@ impl Runner {
         }
     }
 
-    fn on_gpu_probed(&mut self, id: WindowId, result: renderer_switch::ProbeResult) {
-        let Some(state) = self.windows.get_mut(&id) else { return };
-        if let Some(gpu) = state.selection.on_probe(result, &state.window) {
-            // The new renderer is complete before the old one is dropped: no frame without a renderer.
-            state.renderer = gpu;
-            state.window.request_redraw();
-            eprintln!("switched to {} after {} ms", state.renderer.name(), self.started.elapsed().as_millis());
+    fn on_gpu_probed(&mut self, result: renderer_switch::ProbeResult) {
+        let device = self.renderers.on_probe(result);
+        for state in self.windows.values_mut() {
+            if let Some(gpu) = state.selection.switch(device.as_ref(), &state.window) {
+                // The new renderer is complete before the old one is dropped: no frame without a renderer.
+                state.renderer = gpu;
+                state.window.request_redraw();
+                eprintln!("switched to {} after {} ms", state.renderer.name(), self.started.elapsed().as_millis());
+            }
+            let info = self.renderers.info(state.renderer.as_ref());
+            state.app.set_renderer(&state.ctx, info, &self.shared);
         }
-        self.machine = state.selection.machine().clone();
-        let info = state.selection.info(state.renderer.as_ref());
-        state.app.set_renderer(&state.ctx, info, &self.shared);
     }
 
     /// Writes the session when it changed, at most every [`SESSION_SAVE_INTERVAL`]; returns when to check again.
@@ -198,7 +195,7 @@ impl ApplicationHandler<UserEvent> for Runner {
                     state.window.request_redraw();
                 }
             }
-            UserEvent::GpuProbed(id, result) => self.on_gpu_probed(id, result),
+            UserEvent::GpuProbed(result) => self.on_gpu_probed(result),
             UserEvent::Args(args) => self.on_args(event_loop, args),
             UserEvent::Tray(event) => self.on_tray(event_loop, event),
             UserEvent::Dnd(id, event) => {
@@ -249,6 +246,7 @@ impl ApplicationHandler<UserEvent> for Runner {
         self.shared.finish();
         self.tray = None;
         self.windows.clear();
+        self.renderers.release();
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {

@@ -58,11 +58,16 @@ pub(super) fn icon(list: &FileList, icons: &mut Icons, ui: &Ui, rect: Rect, item
     let name = list.listing.os_name(i);
     let ext = list.listing.ext(i);
     let mut icon = None;
+    // Search results lie in subfolders (a path per visible item, only while results are shown).
+    let folder = match list.search {
+        Some(_) => std::borrow::Cow::Owned(list.item_folder(i)),
+        None => std::borrow::Cow::Borrowed(list.folder.as_path()),
+    };
     if thumbnails && !it.is_dir() && !it.is_cloud_only() {
-        icon = icons.thumbnail(&list.folder, name, px);
+        icon = icons.thumbnail(&folder, name, px);
     }
     if icon.is_none() && list.platform.needs_item_icon(ext, it.attrs) {
-        icon = icons.item_icon(&list.folder, name, px);
+        icon = icons.item_icon(&folder, name, px);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
     if icon.is_none()

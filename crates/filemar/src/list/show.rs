@@ -35,13 +35,16 @@ impl FileList {
     pub fn show(&mut self, ui: &mut Ui, env: &mut Env) -> egui::Response {
         self.reload_if_stale();
         self.receive(env.settings);
+        self.receive_search();
+        self.poll_find(ui.input(|i| i.time), env.settings);
         self.sync_settings(env.settings);
         self.sync_cut(env.cut);
         let available = ui.available_size();
         let cloud = self.is_cloud();
         let layout = match self.mode {
             ViewMode::Details => {
-                columns::arrange(&mut self.header, env.settings, cloud);
+                let search = self.search_scope();
+                columns::arrange(&mut self.header, env.settings, cloud, search);
                 Layout::details(self.header.total_width())
             }
             ViewMode::List => Layout::list(available),
@@ -51,7 +54,7 @@ impl FileList {
         };
         self.layout = layout;
         self.viewport = available;
-        if self.rename.is_none() {
+        if self.rename.is_none() && env.keyboard {
             keys::handle(self, ui, env);
         }
 
@@ -106,6 +109,9 @@ impl FileList {
         }
         let text = match &self.error {
             Some(e) => e.as_str(),
+            None if self.is_search_running() => "Searching …",
+            None if self.search.is_some() => "No results. Try a shorter text or another scope.",
+            None if self.is_filtered() => "No items match the filter.",
             None => "This folder is empty.",
         };
         let color = if self.error.is_some() { ui.visuals().error_fg_color } else { env.palette.text_tertiary };

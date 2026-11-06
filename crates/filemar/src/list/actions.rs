@@ -3,8 +3,10 @@
 use super::{Async, FileList};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::naming::unique_name;
+use filemar_core::rename::RenameSource;
 use filemar_core::settings::{Settings, ViewMode};
 use filemar_platform::ParentWindow;
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 /// Opening more files at once than this needs a confirmation (phase 8 context menu); until then they are skipped.
@@ -13,6 +15,25 @@ const MAX_OPEN_AT_ONCE: usize = 16;
 impl FileList {
     pub fn has_selection(&self) -> bool {
         self.sel.count() > 0
+    }
+
+    pub fn selected_count(&self) -> usize {
+        self.sel.count()
+    }
+
+    /// Number of selected ZIP files (Extract).
+    pub fn selected_zips(&self) -> usize {
+        self.sel
+            .in_order(&self.view)
+            .filter(|&i| {
+                !self.listing.item(i as usize).is_dir() && crate::archive::is_zip_name(self.listing.name(i as usize))
+            })
+            .count()
+    }
+
+    /// Items inside a ZIP file cannot be changed.
+    pub fn is_read_only(&self) -> bool {
+        crate::archive::in_zip(&self.folder)
     }
 
     /// Number of selected folders (folder colors apply to folders only).
@@ -24,9 +45,10 @@ impl FileList {
     pub fn open_selected(&mut self, settings: &Settings) {
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
         if let [item] = items[..]
-            && self.listing.item(item as usize).is_dir()
+            && (self.listing.item(item as usize).is_dir()
+                || crate::archive::is_zip_name(self.listing.name(item as usize)))
         {
-            let path = self.listing.path(&self.folder, item as usize);
+            let path = self.item_path(item as usize);
             self.navigate(path, settings);
             return;
         }
@@ -34,7 +56,7 @@ impl FileList {
             .iter()
             .filter(|&&i| !self.listing.item(i as usize).is_dir())
             .take(MAX_OPEN_AT_ONCE)
-            .map(|&i| self.listing.path(&self.folder, i as usize))
+            .map(|&i| self.item_path(i as usize))
             .collect();
         if files.is_empty() {
             return;
@@ -43,6 +65,15 @@ impl FileList {
         let tx = self.async_tx.clone();
         let ctx = self.ctx.clone();
         let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
+            // Items inside a ZIP file are extracted to a temporary folder first.
+            let files = match crate::archive::materialize(&files) {
+                Ok(files) => files,
+                Err(e) => {
+                    let _ = tx.send(Async::Error(format!("Cannot extract from the ZIP file: {e}")));
+                    ctx.request_repaint();
+                    return;
+                }
+            };
             for path in files {
                 if let Err(e) = platform.open(&path, ParentWindow::default()) {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -53,9 +84,43 @@ impl FileList {
         });
     }
 
+    /// The focused item for previews: the cursor if it is selected, else the first selected item.
+    pub fn current_item(&self) -> Option<(PathBuf, bool)> {
+        let item =
+            self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next())?;
+        Some((self.item_path(item as usize), self.listing.item(item as usize).is_dir()))
+    }
+
+    /// What batch rename needs: the folder, the selected items in view order and the name keys of the folder's
+    /// items. `None` when the selection spans several folders (search results).
+    pub fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<String>)> {
+        let items: Vec<u32> = self.sel.in_order(&self.view).collect();
+        let folder = self.item_folder(*items.first()? as usize);
+        if self.search.is_some() && items.iter().any(|&i| self.item_folder(i as usize) != folder) {
+            return None;
+        }
+        let sources = items
+            .iter()
+            .map(|&i| {
+                let it = self.listing.item(i as usize);
+                RenameSource {
+                    name: self.listing.name(i as usize).to_owned(),
+                    is_dir: it.is_dir(),
+                    modified: it.modified,
+                }
+            })
+            .collect();
+        let case = self.platform.path_case();
+        let existing = (0..self.listing.len())
+            .filter(|&i| !self.listing.item(i).is_removed() && (self.search.is_none() || self.item_folder(i) == folder))
+            .map(|i| case.key(self.listing.name(i)).into_owned())
+            .collect();
+        Some((folder, sources, existing))
+    }
+
     /// Full paths of the selected items, in view order.
     pub fn selected_paths(&self) -> Vec<PathBuf> {
-        self.sel.in_order(&self.view).map(|i| self.listing.path(&self.folder, i as usize)).collect()
+        self.sel.in_order(&self.view).map(|i| self.item_path(i as usize)).collect()
     }
 
     /// Shows a message in the status bar (`error`: in the error color).
@@ -88,7 +153,7 @@ impl FileList {
             .sel
             .in_order(&self.view)
             .filter(|&i| self.listing.item(i as usize).is_dir())
-            .map(|i| self.listing.path(&self.folder, i as usize))
+            .map(|i| self.item_path(i as usize))
             .collect();
         self.requests.extend(folders.into_iter().map(super::ListRequest::OpenInNewTab));
     }
@@ -111,11 +176,8 @@ impl FileList {
 
     /// Full paths of the selected items (or the folder itself if nothing is selected), one per line.
     pub fn selected_paths_text(&self) -> String {
-        let mut paths: Vec<String> = self
-            .sel
-            .in_order(&self.view)
-            .map(|i| self.listing.path(&self.folder, i as usize).to_string_lossy().into_owned())
-            .collect();
+        let mut paths: Vec<String> =
+            self.sel.in_order(&self.view).map(|i| self.item_path(i as usize).to_string_lossy().into_owned()).collect();
         if paths.is_empty() {
             paths.push(self.folder.to_string_lossy().into_owned());
         }
@@ -136,7 +198,7 @@ impl FileList {
         let folders: Vec<u32> =
             self.sel.in_order(&self.view).filter(|&i| self.listing.item(i as usize).is_dir()).collect();
         for item in folders {
-            let path = self.listing.path(&self.folder, item as usize);
+            let path = self.item_path(item as usize);
             settings.folder_colors.set(&path, color);
         }
         self.update_colors(settings);

@@ -1,0 +1,13 @@
+//! Modal dialogs of a window: properties and batch rename.
+
+pub mod batch_rename;
+pub mod properties;
+
+pub use batch_rename::{BatchRename, RenameOutcome};
+pub use properties::Properties;
+
+pub enum Dialog {
+    Properties(Properties),
+    Rename(BatchRename),
+    ExtractTo(crate::app::ExtractTo),
+}

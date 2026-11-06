@@ -16,6 +16,7 @@ const MAX_DELAY: Duration = Duration::from_millis(500);
 /// More changed entries than this in one batch: reading the folder again is cheaper.
 const MAX_ENTRIES: usize = 20_000;
 
+#[derive(Clone)]
 pub enum Changed {
     /// These entries of the folder changed, appeared or disappeared.
     Entries(Vec<OsString>),

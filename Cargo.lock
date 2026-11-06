@@ -1189,6 +1189,7 @@ dependencies = [
  "mimalloc",
  "notify",
  "pollster",
+ "serde_json",
  "softbuffer",
  "winit",
  "winresource",

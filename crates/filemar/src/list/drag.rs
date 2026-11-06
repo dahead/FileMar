@@ -64,6 +64,10 @@ impl FileList {
 
     /// The selection becomes a file drag (the pointer moved far enough after pressing on a selected item).
     pub(super) fn start_drag(&mut self, ctx: &egui::Context) {
+        if self.is_read_only() {
+            self.show_message("Items in a ZIP file: copy them (Ctrl+C) or use Extract.".into(), false);
+            return;
+        }
         let paths = self.selected_paths();
         if !paths.is_empty() {
             egui::DragAndDrop::set_payload(ctx, FileDrag { paths: paths.into() });
@@ -77,6 +81,12 @@ pub(super) fn drop_target(list: &mut FileList, ui: &Ui, frame: &Frame) {
     list.drop_row = None;
     let ctx = ui.ctx();
     let Some(drag) = drop::current(ctx) else { return };
+    if list.is_read_only() {
+        if frame.clip.contains(drag.pos) {
+            drop::refuse(ctx);
+        }
+        return;
+    }
     if !frame.clip.contains(drag.pos) {
         return;
     }
@@ -85,7 +95,7 @@ pub(super) fn drop_target(list: &mut FileList, ui: &Ui, frame: &Frame) {
     if let Some(row) = frame.layout.hit(content, list.view.len()) {
         let item = list.view[row] as usize;
         if list.listing.item(item).is_dir() {
-            let path = list.listing.path(&list.folder, item);
+            let path = list.item_path(item);
             if drag.paths.contains(&path) {
                 drop::refuse(ctx);
                 return;

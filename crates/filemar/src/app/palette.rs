@@ -1,59 +1,111 @@
-//! Command palette (Ctrl+Shift+P): every ready command, searchable by name and menu, with its shortcut.
-//! Arrow keys move, Enter runs, Esc or a click outside closes.
+//! Quick jump (Ctrl+P): open tabs, favorite, pinned and recent folders and every command in one searchable list.
+//! Commands only (Ctrl+Shift+P): the ready commands with their menu path and shortcut. Arrow keys move, Enter runs,
+//! Esc or a click outside closes. A typed path that exists as text ("~/x", "C:\x") can be opened directly.
 
 use crate::commands::{COMMANDS, Cmd, Command};
 use crate::theme::metrics as m;
 use egui::{Align2, Key, Sense, Ui, vec2};
+use std::path::PathBuf;
 
-const WIDTH: f32 = 560.0;
+const WIDTH: f32 = 600.0;
 const MAX_ROWS: usize = 12;
+
+enum Entry {
+    Command(&'static Command),
+    Tab { index: usize, title: String, path: String },
+    Folder { path: String, kind: &'static str },
+}
+
+pub enum PaletteAction {
+    Run(Cmd),
+    Tab(usize),
+    Folder(PathBuf),
+}
+
+/// What quick jump offers besides the commands.
+#[derive(Default)]
+pub struct JumpSources {
+    /// (tab index, title, path)
+    pub tabs: Vec<(usize, String, String)>,
+    /// (path, "Favorite" / "Pinned" / "Recent")
+    pub folders: Vec<(String, &'static str)>,
+}
 
 #[derive(Default)]
 pub struct CommandPalette {
     open: bool,
     query: String,
     selected: usize,
-    /// Lowercase "menu submenu label" per ready command, built when the palette opens.
-    haystack: Vec<(String, &'static Command)>,
-    matches: Vec<&'static Command>,
+    /// Lowercase search text per entry, built when the palette opens.
+    haystack: Vec<(String, Entry)>,
+    matches: Vec<usize>,
     just_opened: bool,
+    commands_only: bool,
 }
 
 impl CommandPalette {
+    /// Ctrl+Shift+P: commands only.
     pub fn toggle(&mut self) {
-        if self.open {
+        self.open_with(JumpSources::default(), true);
+    }
+
+    /// Ctrl+P: tabs, folders and commands.
+    pub fn toggle_jump(&mut self, sources: JumpSources) {
+        self.open_with(sources, false);
+    }
+
+    fn open_with(&mut self, sources: JumpSources, commands_only: bool) {
+        if self.open && self.commands_only == commands_only {
             self.open = false;
             return;
         }
         self.open = true;
+        self.commands_only = commands_only;
         self.just_opened = true;
         self.query.clear();
         self.selected = 0;
-        self.haystack = COMMANDS
-            .iter()
-            .filter(|c| c.ready)
-            .map(|c| {
-                let text = format!("{} {} {}", c.menu.label(), c.submenu.unwrap_or(""), c.label).to_lowercase();
-                (text, c)
-            })
-            .collect();
+        self.haystack.clear();
+        for (index, title, path) in sources.tabs {
+            let text = format!("tab {title} {path}").to_lowercase();
+            self.haystack.push((text, Entry::Tab { index, title, path }));
+        }
+        for (path, kind) in sources.folders {
+            let text = format!("{} {path}", kind.to_lowercase()).to_lowercase();
+            self.haystack.push((text, Entry::Folder { path, kind }));
+        }
+        for c in COMMANDS.iter().filter(|c| c.ready) {
+            let text = format!("{} {} {}", c.menu.label(), c.submenu.unwrap_or(""), c.label).to_lowercase();
+            self.haystack.push((text, Entry::Command(c)));
+        }
         self.refilter();
     }
 
     fn refilter(&mut self) {
         let query = self.query.to_lowercase();
         self.matches.clear();
+        let words: Vec<&str> = query.split_whitespace().collect();
         self.matches.extend(
             self.haystack
                 .iter()
-                .filter(|(text, _)| query.split_whitespace().all(|w| text.contains(w)))
-                .map(|(_, c)| *c),
+                .enumerate()
+                .filter(|(_, (text, _))| words.iter().all(|w| text.contains(w)))
+                .map(|(i, _)| i),
         );
         self.selected = self.selected.min(self.matches.len().saturating_sub(1));
     }
 
-    /// Shows the palette if open; returns the command to run.
-    pub fn show(&mut self, ctx: &egui::Context) -> Option<Cmd> {
+    /// A typed absolute path or `~/…` (opened as a folder with Enter when nothing else matches).
+    fn typed_path(&self) -> Option<PathBuf> {
+        let q = self.query.trim();
+        let path = match q.strip_prefix('~') {
+            Some(rest) => std::env::home_dir()?.join(rest.trim_start_matches(['/', '\\'])),
+            None => PathBuf::from(q),
+        };
+        (!self.commands_only && path.is_absolute()).then_some(path)
+    }
+
+    /// Shows the palette if open; returns what to do.
+    pub fn show(&mut self, ctx: &egui::Context) -> Option<PaletteAction> {
         if !self.open {
             return None;
         }
@@ -77,7 +129,10 @@ impl CommandPalette {
             self.selected = self.selected.saturating_sub(1);
         }
         if enter {
-            run = self.matches.get(self.selected).map(|c| c.id);
+            run = match self.matches.get(self.selected) {
+                Some(&i) => Some(action(&self.haystack[i].1)),
+                None => self.typed_path().map(PaletteAction::Folder),
+            };
         }
 
         let area = egui::Area::new(egui::Id::unique("command_palette"))
@@ -100,9 +155,14 @@ impl CommandPalette {
         run
     }
 
-    fn contents(&mut self, ui: &mut Ui, run: &mut Option<Cmd>) {
+    fn contents(&mut self, ui: &mut Ui, run: &mut Option<PaletteAction>) {
+        let hint = if self.commands_only {
+            "Type a command, e.g. theme dark"
+        } else {
+            "Go to a tab, folder or command – or type a path"
+        };
         let edit = egui::TextEdit::singleline(&mut self.query)
-            .hint_text("Type a command, e.g. theme dark")
+            .hint_text(hint)
             .desired_width(f32::INFINITY)
             .margin(vec2(8.0, 7.0));
         let response = ui.add(edit);
@@ -115,12 +175,15 @@ impl CommandPalette {
         }
         ui.add_space(4.0);
         if self.matches.is_empty() {
-            ui.weak("No matching command");
+            match self.typed_path() {
+                Some(path) => ui.weak(format!("Enter opens {}", path.display())),
+                None => ui.weak("Nothing found"),
+            };
             return;
         }
         let ctx = ui.ctx().clone();
         let first = self.selected.saturating_sub(MAX_ROWS - 1);
-        for (row, cmd) in self.matches.iter().enumerate().skip(first).take(MAX_ROWS) {
+        for (row, &index) in self.matches.iter().enumerate().skip(first).take(MAX_ROWS) {
             let selected = row == self.selected;
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), m::MENU_ITEM_HEIGHT), Sense::click());
             let visuals = ui.visuals();
@@ -132,19 +195,35 @@ impl CommandPalette {
             let weak = visuals.weak_text_color();
             let font = egui::TextStyle::Body.resolve(ui.style());
             let left = rect.left_center() + vec2(8.0, 0.0);
-            let path = match cmd.submenu {
-                Some(sub) => format!("{} › {} › ", cmd.menu.label(), sub),
-                None => format!("{} › ", cmd.menu.label()),
+            let painter = ui.painter().with_clip_rect(rect.shrink2(vec2(4.0, 0.0)));
+            let entry = &self.haystack[index].1;
+            let (prefix, label, right) = match entry {
+                Entry::Command(cmd) => {
+                    let path = match cmd.submenu {
+                        Some(sub) => format!("{} › {} › ", cmd.menu.label(), sub),
+                        None => format!("{} › ", cmd.menu.label()),
+                    };
+                    (path, cmd.label.to_owned(), cmd.shortcut.map(|s| ctx.format_shortcut(&s)))
+                }
+                Entry::Tab { title, path, .. } => ("Tab › ".to_owned(), title.clone(), Some(path.clone())),
+                Entry::Folder { path, kind } => (format!("{kind} › "), path.clone(), None),
             };
-            let path_rect = ui.painter().text(left, Align2::LEFT_CENTER, path, font.clone(), weak);
-            ui.painter().text(path_rect.right_center(), Align2::LEFT_CENTER, cmd.label, font.clone(), text_color);
-            if let Some(shortcut) = cmd.shortcut {
-                let text = ctx.format_shortcut(&shortcut);
-                ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, text, font, weak);
+            let prefix_rect = painter.text(left, Align2::LEFT_CENTER, prefix, font.clone(), weak);
+            painter.text(prefix_rect.right_center(), Align2::LEFT_CENTER, label, font.clone(), text_color);
+            if let Some(right) = right {
+                painter.text(rect.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, right, font, weak);
             }
             if resp.clicked() {
-                *run = Some(cmd.id);
+                *run = Some(action(entry));
             }
         }
+    }
+}
+
+fn action(entry: &Entry) -> PaletteAction {
+    match entry {
+        Entry::Command(c) => PaletteAction::Run(c.id),
+        Entry::Tab { index, .. } => PaletteAction::Tab(*index),
+        Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
     }
 }

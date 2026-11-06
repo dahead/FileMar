@@ -82,7 +82,7 @@ pub(super) fn handle(list: &mut FileList, ui: &Ui, response: &Response, frame: &
     if middle && let Some(row) = list.pointer.hovered {
         let item = list.view[row] as usize;
         if list.listing.item(item).is_dir() {
-            let path = list.listing.path(&list.folder, item);
+            let path = list.item_path(item);
             list.requests.push(super::ListRequest::OpenInNewTab(path));
         }
     }

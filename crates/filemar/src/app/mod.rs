@@ -2,9 +2,11 @@
 //! list and the status bar. Commands come from the registry (`crate::commands`); what they do is in [`commands`].
 //! State shared by all windows (settings, session, locations) is in [`Shared`].
 
+mod archive;
 mod clipboard;
 mod commands;
 mod context_menu;
+mod dialog;
 mod dnd;
 mod file_ops;
 mod keyboard;
@@ -12,9 +14,11 @@ mod menu_bar;
 mod navigation;
 mod palette;
 mod persist;
+mod second;
 mod shared;
 mod title_bar;
 
+pub use archive::ExtractTo;
 pub use shared::{Request, Shared, TabBundle};
 
 use crate::icons::Icons;
@@ -63,6 +67,18 @@ pub struct App {
     ops: file_ops::FileOpsState,
     clip: clipboard::ClipState,
     dnd: dnd::DndState,
+    find: crate::find::FindUi,
+    /// Preview pane and quick look (created in [`App::setup`], they need the platform).
+    preview: Option<crate::preview::Preview>,
+    quick_look: Option<crate::preview::QuickLook>,
+    dialog: Option<crate::dialogs::Dialog>,
+    archive: archive::ArchiveState,
+    /// Second list (dual pane) and whether it has the focus; its saved state.
+    second: Option<second::SecondPane>,
+    second_focused: bool,
+    dual_pane: filemar_core::session::DualPane,
+    /// Batch rename options of the last use (the next dialog starts with them).
+    rename_options: filemar_core::rename::RenameOptions,
 }
 
 impl App {
@@ -92,6 +108,15 @@ impl App {
             ops: Default::default(),
             clip: Default::default(),
             dnd: Default::default(),
+            find: Default::default(),
+            preview: None,
+            quick_look: None,
+            dialog: None,
+            archive: Default::default(),
+            second: None,
+            second_focused: false,
+            dual_pane: session.dual_pane.clone(),
+            rename_options: Default::default(),
         }
     }
 
@@ -104,6 +129,11 @@ impl App {
         self.settings_version = shared.settings_version;
         self.icons = Some(Icons::new(ctx.clone(), shared.platform));
         self.watch = Some(FolderWatch::new(ctx.clone()));
+        self.preview = Some(crate::preview::Preview::new(shared.platform));
+        self.quick_look = Some(crate::preview::QuickLook::new(shared.platform));
+        if self.dual_pane.visible && !self.dual_pane.path.is_empty() {
+            self.open_second(ctx, PathBuf::from(&self.dual_pane.path), shared);
+        }
     }
 
     /// Called by the runner when the window gets its first renderer and whenever the renderer changes.
@@ -128,6 +158,7 @@ impl App {
             active_tab: bundle.active,
             geometry: self.geometry,
             sidebar_width: self.sidebar_width,
+            dual_pane: self.dual_pane_session(),
             ..Default::default()
         }
     }
@@ -156,12 +187,25 @@ impl App {
         }
         self.file_ops_begin(&ctx, shared);
         self.clipboard_poll(&ctx, shared);
+        self.archive_poll(shared);
         self.dnd_begin(&ctx, shared);
         if !self.modal_open() {
             self.handle_keyboard(&ctx, shared);
         }
-        if let Some(cmd) = self.palette.show(&ctx) {
-            self.run_command(&ctx, cmd, shared);
+        match self.palette.show(&ctx) {
+            Some(palette::PaletteAction::Run(cmd)) => self.run_command(&ctx, cmd, shared),
+            Some(palette::PaletteAction::Tab(index)) => {
+                crate::tabs::menu::apply(
+                    &mut self.tabs,
+                    crate::tabs::menu::TabCmd::Activate(index),
+                    &mut self.bar_actions,
+                );
+            }
+            Some(palette::PaletteAction::Folder(path)) => {
+                self.second_focused = false;
+                self.go(path, shared);
+            }
+            None => {}
         }
         self.resize_edges(&ctx);
         let palette = theme::palette(shared.settings.theme, ui);
@@ -181,6 +225,7 @@ impl App {
             .exact_size(m::NAV_BAR_HEIGHT)
             .frame(Frame::NONE.fill(palette.layer))
             .show(ui, |ui| self.nav_bar(ui, shared));
+        self.chips_panel(ui, &ctx, shared, palette);
         egui::Panel::bottom("status_bar")
             .exact_size(m::STATUS_BAR_HEIGHT)
             .frame(Frame::NONE.fill(palette.layer).inner_margin(Margin::symmetric(12, 0)))
@@ -198,6 +243,14 @@ impl App {
                 shared.session_dirty = true;
             }
         }
+        if shared.settings.show_preview {
+            self.preview_panel(ui, &ctx, shared, palette);
+        }
+        if self.second.is_some() {
+            self.second_panel(ui, shared, palette);
+        }
+        let keyboard = !self.modal_open() && !self.second_focused;
+        let mut focus_main = false;
         let central = egui::CentralPanel::default().frame(Frame::NONE.fill(palette.content)).show(ui, |ui| {
             let tab = &mut self.tabs.tabs[self.tabs.active];
             let (Some(list), Some(icons)) = (tab.list.as_mut(), self.icons.as_mut()) else { return None };
@@ -207,16 +260,23 @@ impl App {
                 icons.new_folder();
             }
             let cut = shared.cut.as_ref();
-            let mut env = Env { settings: &mut shared.settings, icons, palette, cut, settings_changed: false };
+            let settings = &mut shared.settings;
+            let mut env = Env { settings, icons, palette, cut, keyboard, settings_changed: false };
             let response = ui.push_id(tab.id, |ui| list.show(ui, &mut env)).inner;
+            focus_main = ui.rect_contains_pointer(ui.max_rect()) && ui.input(|i| i.pointer.any_pressed());
             if env.settings_changed {
                 shared.save_settings();
             }
             Some(response)
         });
+        if focus_main {
+            self.second_focused = false;
+        }
         if let Some(response) = central.inner {
             self.list_context_menu(&ctx, &response, shared);
         }
+        self.quick_look_ui(&ctx, shared, palette);
+        self.dialog_ui(&ctx, shared, palette);
         self.file_ops_show(&ctx, shared);
         self.dnd_end(&ctx, shared);
         self.after_frame(&ctx, shared);
@@ -231,6 +291,58 @@ impl App {
                 FileList::new(shared.platform, ctx.clone(), tab.path.clone(), &shared.settings, locations, tab.view);
             tab.list = Some(list);
         }
+    }
+
+    /// The preview pane right of the list (resizable, width saved in the settings).
+    fn preview_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, shared: &mut Shared, p: &theme::Palette) {
+        let target = self.list().and_then(|l| l.current_item());
+        let Some(preview) = self.preview.as_mut() else { return };
+        preview.set_target(ctx, target);
+        let width = if shared.settings.preview_width > 0.0 { shared.settings.preview_width } else { m::PREVIEW_WIDTH };
+        let panel = egui::Panel::right("preview")
+            .resizable(true)
+            .default_size(width)
+            .size_range(m::PREVIEW_MIN_WIDTH..=900.0)
+            .frame(Frame::NONE.fill(p.content))
+            .show(ui, |ui| preview.pane(ui, p));
+        let width = panel.response.rect.width();
+        if (width - shared.settings.preview_width).abs() > 0.5 && !ui.input(|i| i.pointer.any_down()) {
+            shared.settings.preview_width = width;
+            shared.save_settings();
+        }
+    }
+
+    fn quick_look_ui(&mut self, ctx: &egui::Context, shared: &mut Shared, p: &'static theme::Palette) {
+        let target = self.list().and_then(|l| l.current_item());
+        let Some(q) = self.quick_look.as_mut() else { return };
+        match q.show(ctx, target, p, self.reduced_motion) {
+            Some(crate::preview::quick_look::QuickLookAction::Close) => q.open = false,
+            Some(crate::preview::quick_look::QuickLookAction::Open) => {
+                q.open = false;
+                self.run_command(ctx, crate::commands::Cmd::Open, shared);
+            }
+            None => {}
+        }
+    }
+
+    /// The quick filter chips below the navigation bar, sliding in while the search box or a filter is used.
+    fn chips_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, shared: &mut Shared, p: &theme::Palette) {
+        let wanted = self.tabs.active_list().is_some_and(|l| self.find.wants_bar(ctx, l));
+        let time = if self.reduced_motion { 0.0 } else { m::MOTION_MOVE };
+        let t = ctx.animate_bool_with_time(egui::Id::unique("chips_bar"), wanted, time);
+        self.find.bar_was_shown = t > 0.0;
+        if t <= 0.0 {
+            self.find.bar_hovered = false;
+            return;
+        }
+        egui::Panel::top("chips_bar")
+            .exact_size(m::CHIPS_BAR_HEIGHT * t)
+            .frame(Frame::NONE.fill(p.layer))
+            .show_separator_line(false)
+            .show(ui, |ui| {
+                let Some(list) = self.tabs.active_list_mut() else { return };
+                crate::find::chips_bar(ui, list, &mut self.find, &shared.settings);
+            });
     }
 
     fn status_bar(&mut self, ui: &mut egui::Ui, shared: &Shared) {

@@ -97,13 +97,24 @@ fn cell_text(list: &mut FileList, env: &mut Env, c: Column, item: u32, it: &file
             }
         }
         Column::Attributes => format::attributes(it, buf),
+        Column::Folder => {
+            let mut text = std::mem::take(&mut list.buf);
+            list.result_folder(item as usize, &mut text);
+            list.buf = text;
+        }
+        Column::Match => {
+            let mut text = std::mem::take(&mut list.buf);
+            text.clear();
+            text.push_str(list.result_match(item as usize));
+            list.buf = text;
+        }
         Column::Name | Column::Status => buf.clear(),
     }
     false
 }
 
 /// Type text until (or if) the system names it: "Folder", "TXT File", "File".
-pub(super) fn type_fallback(ext: &str, dir: bool, out: &mut String) {
+pub fn type_fallback(ext: &str, dir: bool, out: &mut String) {
     if dir {
         out.push_str("Folder");
     } else if ext.is_empty() {
