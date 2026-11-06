@@ -93,6 +93,16 @@ pub enum Cmd {
     CloseTabsToRight,
     AddTabToNewGroup,
     RemoveTabFromGroup,
+    // Shell
+    ToggleShell,
+    NewShell,
+    NewShellTab,
+    ShellsBelow,
+    ShellFollowsFolder,
+    RestartShell,
+    CloseShell,
+    MoveShellToTab,
+    ClearScrollback,
     // Favorites, Tools, Help
     ToggleFavorite,
     Settings,
@@ -112,14 +122,24 @@ pub enum Menu {
     View,
     Go,
     Tabs,
+    Shell,
     Favorites,
     Tools,
     Help,
 }
 
 impl Menu {
-    pub const ALL: [Menu; 8] =
-        [Menu::File, Menu::Edit, Menu::View, Menu::Go, Menu::Tabs, Menu::Favorites, Menu::Tools, Menu::Help];
+    pub const ALL: [Menu; 9] = [
+        Menu::File,
+        Menu::Edit,
+        Menu::View,
+        Menu::Go,
+        Menu::Tabs,
+        Menu::Shell,
+        Menu::Favorites,
+        Menu::Tools,
+        Menu::Help,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -128,6 +148,7 @@ impl Menu {
             Menu::View => "View",
             Menu::Go => "Go",
             Menu::Tabs => "Tabs",
+            Menu::Shell => "Shell",
             Menu::Favorites => "Favorites",
             Menu::Tools => "Tools",
             Menu::Help => "Help",

@@ -18,8 +18,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 7 – File operations UI | **done** (2026-11-06), copy/move are started from phase 8 on (clipboard, drag & drop) |
 | 8 – Clipboard, drag & drop, context menu | **done** (2026-11-06), manual tests on Windows and Hyprland pending |
 | 9 – Feature tier | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
-| 10 – Embedded terminals | **next** |
-| 11–13 | open |
+| 10 – Embedded terminals | **done** (2026-11-06), Linux checked by screenshot (shell starts, both layouts); Windows (ConPTY) builds, not run |
+| 11 – Settings, help, language | **next** |
+| 12–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -538,6 +539,30 @@ Result (2026-11-06, builds and clippy clean for Linux and Windows; only a start-
 ### Phase 10 – Embedded terminals
 `egui_term`: shell as tab or split beside/below (resizable), multiple per tab, restart, restored with the session,
 default shell toggle (Ctrl+\`); available shells detected per platform.
+
+Result (2026-11-06; `egui_term`/`alacritty_terminal` could not be downloaded (no network), so the terminal is an
+own implementation – smaller, and drawn with the same row cache rules as the rest of the UI):
+- Emulator in core (`terminal/`): `vtparse` splits the byte stream; grid with scrollback (10,000 lines, ring reuse
+  without allocation once full), alternate screen, scroll regions, wide characters, DEC line drawing, SGR with 16/256/
+  true colors, cursor shapes, bracketed paste, mouse reporting (1000/1002/1003, SGR 1006), DSR/DA replies, OSC 0/2
+  title and OSC 7 working folder. Key, mouse and paste encoding (xterm) in `terminal/input.rs`. No reflow on resize.
+- Platform: `Platform::shells()` (Linux: `$SHELL` + `/etc/shells`; Windows: PowerShell 7, Windows PowerShell,
+  Command Prompt, Git Bash, WSL) and `spawn_shell()` – Linux PTY via rustix (`setsid` + controlling terminal, hang-up
+  of the process group on close), Windows ConPTY (waiter thread closes the console when the shell exits).
+- UI (`terminal/`, `app/terminal.rs`): per tab any number of shells below or beside the list (own divider, ratio
+  saved), or a shell tab; strip with one pill per shell (title from the shell, close, middle click), "+" (right
+  click: choose shell), arrangement and hide buttons. Shells start when first shown, restart in their folder, are
+  restored with the session and keep running when their tab moves to another window (parked between windows).
+  Keyboard goes to the focused shell except Ctrl+Shift combinations, Ctrl+Tab, Ctrl+` and Alt+F4; Ctrl+C copies a
+  selection, else interrupts; Ctrl+V / Ctrl+Shift+V paste; Shift+PageUp/Down and the wheel scroll the history
+  (arrow keys in full-screen programs). Selection by drag, double click (word), triple click (line).
+- Shell menu: Show shell (Ctrl+`, also by key position on layouts without a backtick key), New shell, New shell tab
+  (Ctrl+Shift+`), Open shell / Open shell as tab / Default shell per detected shell, Shells below the list, Shell
+  follows folder (`cd` on navigation, not while a full-screen program runs), Restart, Clear scrollback, Move shell to
+  new tab, Close shell. Navigating in a shell tab changes the shell's folder.
+- Runner: AltGr text on Windows (reported as Ctrl+Alt, dropped by egui-winit) now reaches text fields and shells;
+  `ViewportCommand::RequestPaste` is served (clipboard text as a paste event).
+- Open: elevated / other-user shells (Windows), merging a shell tab back into a folder tab, reflow, bold font.
 
 ### Phase 11 – Settings, help, language
 Settings window (categories + search across pages), editable keyboard shortcuts, autostart with the OS, German translation.

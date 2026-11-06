@@ -5,6 +5,7 @@ use super::persist::{self, Saver};
 use egui::Pos2;
 use filemar_core::session::{Session, TabGroup, TabState};
 use filemar_core::settings::Settings;
+use filemar_core::terminal::shell::ShellInfo;
 use filemar_platform::{Location, Platform};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -51,6 +52,8 @@ pub struct Shared {
     pub session_dirty: bool,
     /// Sidebar locations (user folders, cloud, drives), read once in the background.
     pub locations: Arc<OnceLock<Vec<Location>>>,
+    /// Installed shells (default first), detected once in the background.
+    pub shells: Arc<OnceLock<Vec<ShellInfo>>>,
     pub requests: Vec<Request>,
     /// A tray icon exists (minimize to tray, keep running in the tray).
     pub tray: bool,
@@ -67,6 +70,11 @@ impl Shared {
         let _ = std::thread::Builder::new().name("locations".into()).spawn(move || {
             let _ = cell.set(platform.locations());
         });
+        let shells = Arc::new(OnceLock::new());
+        let cell = shells.clone();
+        let _ = std::thread::Builder::new().name("shells".into()).spawn(move || {
+            let _ = cell.set(platform.shells());
+        });
         Self {
             platform,
             settings,
@@ -76,6 +84,7 @@ impl Shared {
             session_saver: persist::session_saver(config_dir.clone()),
             session_dirty: false,
             locations,
+            shells,
             requests: Vec::new(),
             tray: false,
             ops: crate::ops::Operations::new(platform),

@@ -147,3 +147,17 @@ pub const QUICK_LOOK_SHARE: f32 = 0.8;
 /// Batch rename and properties dialogs.
 pub const RENAME_DIALOG_WIDTH: f32 = 720.0;
 pub const PROPERTIES_WIDTH: f32 = 440.0;
+
+// ---- Embedded shells (phase 10)
+/// Font size of the terminal text.
+pub const TERMINAL_FONT: f32 = 13.0;
+/// Space between the terminal's edge and its text.
+pub const TERMINAL_PAD: f32 = 6.0;
+/// Strip above a tab's shells (one pill per shell).
+pub const TERMINAL_STRIP_HEIGHT: f32 = 32.0;
+/// Titles in the strip are cut off beyond this width.
+pub const TERMINAL_PILL_MAX_TEXT: f32 = 180.0;
+/// Thickness of the draggable divider between the file list and the terminals.
+pub const SPLITTER_GRIP: f32 = 6.0;
+/// Smallest width/height the terminals or the list next to them can be resized to.
+pub const TERMINAL_MIN_SIZE: f32 = 120.0;

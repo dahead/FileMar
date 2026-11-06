@@ -14,6 +14,8 @@ mod paint;
 pub mod session;
 
 use crate::list::FileList;
+use crate::terminal::TermSession;
+use crate::terminal::tab::TabTerminals;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::history::History;
 use filemar_core::session::{TabGroup, TabState};
@@ -40,16 +42,30 @@ pub struct Tab {
     /// View from the restored session, used when the list is created.
     pub view: Option<ViewMode>,
     pub list: Option<FileList>,
+    /// Embedded shells of the tab.
+    pub terms: TabTerminals,
 }
 
 impl Tab {
     pub fn new(path: PathBuf) -> Self {
-        Self { id: new_tab_id(), path, history: History::default(), group: None, view: None, list: None }
+        let terms = TabTerminals::default();
+        Self { id: new_tab_id(), path, history: History::default(), group: None, view: None, list: None, terms }
     }
 
-    /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`).
+    /// A tab with only a shell in `path`.
+    pub fn shell(path: PathBuf, session: TermSession) -> Self {
+        let mut tab = Tab::new(path);
+        tab.terms.shell_tab = true;
+        tab.terms.add(session);
+        tab
+    }
+
+    /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`); a shell tab shows its shell.
     pub fn title(&self) -> Cow<'_, str> {
-        folder_title(&self.path)
+        match self.terms.active_session() {
+            Some(session) if self.terms.shell_tab => Cow::Owned(session.title()),
+            _ => folder_title(&self.path),
+        }
     }
 
     pub fn is_loading(&self) -> bool {

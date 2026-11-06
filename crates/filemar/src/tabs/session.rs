@@ -2,23 +2,35 @@
 
 use super::{Group, Tab, Tabs, new_tab_id};
 use crate::app::TabBundle;
+use crate::terminal::tab::TabTerminals;
 use filemar_core::session::{TabGroup, TabState};
 use std::path::PathBuf;
 
 /// The saved state of a tab.
 pub fn tab_state(tab: &Tab) -> TabState {
-    TabState {
+    let mut state = TabState {
         path: tab.path.to_string_lossy().into_owned(),
         group_id: tab.group.clone(),
         view: tab.list.as_ref().map(|l| l.mode()).or(tab.view),
         history: tab.history.clone(),
         ..Default::default()
-    }
+    };
+    tab.terms.save(&mut state);
+    state
+}
+
+/// The state of a tab leaving the window: its running shells are parked for the window that receives it.
+fn moving_state(tab: &mut Tab) -> TabState {
+    let mut state = tab_state(tab);
+    tab.terms.park(&mut state);
+    state
 }
 
 /// A tab from its saved state; its folder is read when the tab is first shown.
 pub fn tab_from_state(state: TabState) -> Tab {
+    let terms = TabTerminals::restore(&state);
     Tab {
+        terms,
         id: new_tab_id(),
         path: PathBuf::from(state.path),
         history: state.history,
@@ -33,6 +45,15 @@ impl Tabs {
     pub fn from_bundle(bundle: TabBundle) -> Tabs {
         let tabs = bundle.tabs.into_iter().filter(|t| !t.path.trim().is_empty()).map(tab_from_state).collect();
         Tabs::new(tabs, bundle.groups.into_iter().map(Group::from).collect(), bundle.active)
+    }
+
+    /// All tabs as a bundle moving to another window: running shells are parked for it.
+    pub fn take_all(&mut self) -> TabBundle {
+        TabBundle {
+            tabs: self.tabs.iter_mut().map(moving_state).collect(),
+            groups: self.groups.iter().map(TabGroup::from).collect(),
+            active: self.active,
+        }
     }
 
     /// All tabs as a bundle (session saving).
@@ -56,8 +77,8 @@ impl Tabs {
                 groups.push(group.into());
             }
         }
-        let taken = self.take_tabs(ids);
-        TabBundle { tabs: taken.iter().map(tab_state).collect(), groups, active: 0 }
+        let mut taken = self.take_tabs(ids);
+        TabBundle { tabs: taken.iter_mut().map(moving_state).collect(), groups, active: 0 }
     }
 
     /// Inserts the tabs of `bundle` at `at` and shows the first one. Groups keep their id when this window has no

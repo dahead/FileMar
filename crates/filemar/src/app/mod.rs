@@ -16,6 +16,7 @@ mod palette;
 mod persist;
 mod second;
 mod shared;
+mod terminal;
 mod title_bar;
 
 pub use archive::ExtractTo;
@@ -190,6 +191,7 @@ impl App {
         self.archive_poll(shared);
         self.dnd_begin(&ctx, shared);
         if !self.modal_open() {
+            self.terminal_keys(&ctx);
             self.handle_keyboard(&ctx, shared);
         }
         match self.palette.show(&ctx) {
@@ -249,30 +251,15 @@ impl App {
         if self.second.is_some() {
             self.second_panel(ui, shared, palette);
         }
-        let keyboard = !self.modal_open() && !self.second_focused;
-        let mut focus_main = false;
-        let central = egui::CentralPanel::default().frame(Frame::NONE.fill(palette.content)).show(ui, |ui| {
-            let tab = &mut self.tabs.tabs[self.tabs.active];
-            let (Some(list), Some(icons)) = (tab.list.as_mut(), self.icons.as_mut()) else { return None };
-            let owner = (tab.id, list.load_generation());
-            if owner != self.icons_owner {
-                self.icons_owner = owner;
-                icons.new_folder();
-            }
-            let cut = shared.cut.as_ref();
-            let settings = &mut shared.settings;
-            let mut env = Env { settings, icons, palette, cut, keyboard, settings_changed: false };
-            let response = ui.push_id(tab.id, |ui| list.show(ui, &mut env)).inner;
-            focus_main = ui.rect_contains_pointer(ui.max_rect()) && ui.input(|i| i.pointer.any_pressed());
-            if env.settings_changed {
-                shared.save_settings();
-            }
-            Some(response)
-        });
+        let keyboard = !self.modal_open() && !self.second_focused && !self.terminal_has_focus(&ctx);
+        let central = egui::CentralPanel::default()
+            .frame(Frame::NONE.fill(palette.content))
+            .show(ui, |ui| self.tab_area(ui, shared, palette, keyboard));
+        let (response, focus_main) = central.inner;
         if focus_main {
             self.second_focused = false;
         }
-        if let Some(response) = central.inner {
+        if let Some(response) = response {
             self.list_context_menu(&ctx, &response, shared);
         }
         self.quick_look_ui(&ctx, shared, palette);
@@ -282,10 +269,37 @@ impl App {
         self.after_frame(&ctx, shared);
     }
 
+    /// The active tab's file list; returns its response and whether it was clicked.
+    fn list_area(
+        &mut self,
+        ui: &mut egui::Ui,
+        shared: &mut Shared,
+        palette: &'static theme::Palette,
+        keyboard: bool,
+    ) -> (Option<egui::Response>, bool) {
+        let tab = &mut self.tabs.tabs[self.tabs.active];
+        let (Some(list), Some(icons)) = (tab.list.as_mut(), self.icons.as_mut()) else { return (None, false) };
+        let owner = (tab.id, list.load_generation());
+        if owner != self.icons_owner {
+            self.icons_owner = owner;
+            icons.new_folder();
+        }
+        let cut = shared.cut.as_ref();
+        let settings = &mut shared.settings;
+        let mut env = Env { settings, icons, palette, cut, keyboard, settings_changed: false };
+        let response = ui.push_id(tab.id, |ui| list.show(ui, &mut env)).inner;
+        let clicked = ui.rect_contains_pointer(ui.max_rect()) && ui.input(|i| i.pointer.any_pressed());
+        if env.settings_changed {
+            shared.save_settings();
+        }
+        (Some(response), clicked)
+    }
+
     /// Creates the file list of the active tab when it is shown for the first time (restored tabs load lazily).
+    /// Shell tabs have none.
     fn ensure_list(&mut self, ctx: &egui::Context, shared: &Shared) {
         let tab = self.tabs.active_tab_mut();
-        if tab.list.is_none() {
+        if tab.list.is_none() && !tab.terms.shell_tab {
             let locations = shared.locations.clone();
             let list =
                 FileList::new(shared.platform, ctx.clone(), tab.path.clone(), &shared.settings, locations, tab.view);
