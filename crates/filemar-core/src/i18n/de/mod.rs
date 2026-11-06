@@ -7,6 +7,15 @@ mod list;
 mod list2;
 mod settings;
 mod shell;
+mod update;
 
-pub(super) static TABLES: &[&[(&str, &str)]] =
-    &[commands::TEXTS, settings::TEXTS, list::TEXTS, list2::TEXTS, dialogs::TEXTS, dialogs2::TEXTS, shell::TEXTS];
+pub(super) static TABLES: &[&[(&str, &str)]] = &[
+    commands::TEXTS,
+    settings::TEXTS,
+    list::TEXTS,
+    list2::TEXTS,
+    dialogs::TEXTS,
+    dialogs2::TEXTS,
+    shell::TEXTS,
+    update::TEXTS,
+];

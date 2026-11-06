@@ -18,6 +18,8 @@ pub enum UserEvent {
     Repaint(WindowId),
     /// The background GPU probe finished.
     GpuProbed(ProbeResult),
+    /// Background work shown in every window changed (update state).
+    RepaintAll,
     /// Command line of a later instance (single instance).
     Args(Vec<String>),
     Tray(filemar_platform::TrayEvent),

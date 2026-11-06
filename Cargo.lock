@@ -1203,6 +1203,7 @@ dependencies = [
  "criterion",
  "dirs 7.0.0",
  "filetime",
+ "flate2",
  "memchr",
  "rayon",
  "regex",

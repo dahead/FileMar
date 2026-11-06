@@ -20,8 +20,8 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 9 – Feature tier | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
 | 10 – Embedded terminals | **done** (2026-11-06), Linux checked by screenshot (shell starts, both layouts); Windows (ConPTY) builds, not run |
 | 11 – Settings, help, language | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
-| 12 – Updates and packaging | **next** |
-| 13 | open |
+| 12 – Updates and packaging | **done** (2026-11-06), update flow checked end to end on Linux (share source, headless); Windows (WinHTTP, ZIP), AppImage, .deb and Codeberg upload not run yet |
+| 13 – Further features | **next** |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -113,7 +113,7 @@ Setting "Rendering: Automatic / GPU / CPU" to override. `FILEMAR_RENDERER=cpu|gp
 | `zip`, `regex`, `sha2`, `rayon`, `memchr`, `image` | ZIP, rename/filter, hashes, parallel search, thumbnails |
 | `interprocess` | single instance |
 | `ksni` (Linux only), `drag` | tray icon, dragging files out of the app |
-| `ureq` (rustls) | update check over https |
+| `flate2` | `.tar.gz` update packages (downloads go through the OS: WinHTTP on Windows, `curl`/`wget` on Linux – no TLS stack with C code, see phase 12) |
 | `windows` (Windows only) | shell icons, context menu, clipboard file lists, known folders, OneDrive |
 | `freedesktop-icons`, `resvg`, `md-5`, `rustix` (Linux only) | icon theme (PNG/SVG), thumbnail cache names, `getdents64`/`statx` |
 | `wl-clipboard-rs`, `x11rb` (Linux only) | clipboard file lists (Wayland data-control, X11/XWayland) |
@@ -627,6 +627,25 @@ Result (2026-11-06; builds and clippy clean for Linux and Windows, start-up smok
 - Releases published on Codeberg (`codeberg.org/dahead/FileMar/releases`) as the update source.
 - Linux: tarball and AppImage (`.deb` optional via `cargo-deb`); self-update for AppImage/tarball, none for packages.
 - Benchmarks/self-tests (`FILEMAR_BENCH`), comparison with FileMan 0.17 (startup, 100k folder, memory).
+
+Result (2026-11-06; Linux: update flow and self-test run headless, Windows code clippy clean only):
+- Core `update`: versions, one manifest per target (`filemar-update-<os>-<arch>.json`, packages `zip` / `tarball` /
+  `appimage` with size and SHA-256 of package and program), sources (Codeberg's latest release via the Forgejo API
+  plus the user's shares / web folders, the newest wins), unpacking (ZIP, own minimal tar reader + `flate2`), swap
+  with `<program>.old` and rollback, cleanup at the next start. Tested.
+- Platform: `installation()` (Windows: the exe; Linux: `$APPIMAGE`, a tarball folder, or `None` under `/usr`,
+  `/nix`, … = package manager), `download()` (WinHTTP with automatic proxy / curl or wget – `ureq` + rustls was
+  dropped because `ring` needs a C compiler and would break the cross-target clippy checks), `memory_usage()`.
+- App: checking thread (20 s after the start, every 4 h, Help → Check for updates), Settings → Updates (state,
+  notes, Update now with progress and cancel, skip version, restart, extra sources), status bar entry in every
+  window, Request::InstallUpdate (swap, start with `--wait-instance`, quit); a restart always restores the tabs.
+- Packaging (`docs/releases.md`): `scripts/deploy.sh` (tarball, AppImage with appimagetool, `.deb` with cargo-deb),
+  `scripts/deploy.ps1` (ZIP), `scripts/publish.py` (Codeberg release via API with `CODEBERG_TOKEN`, or a share;
+  packages first, manifest last).
+- Self-test `FILEMAR_BENCH=<log>` (`docs/bench-mode.md`): start, 100k folder (new tab, tab cache), sort, filter,
+  frames, memory; quits without saving. First Linux numbers: first frame 27 ms, 100k first rows 9.8 ms (cache
+  2.9 ms), sort/filter frame ~3.5 ms. Memory is high (219 MB after start, 566 MB with seven 100k tabs) – worth a
+  look in phase 13. The comparison with FileMan 0.17 needs a Windows run (procedure in the doc).
 
 ### Phase 13 – Further features
 Copy path variants, network comfort, compare folders, disk usage treemap, saved tab sessions, Git status, permissions

@@ -44,6 +44,8 @@ pub enum Request {
     Exit,
     /// Start filemar again with administrator rights and quit (Windows; the session is kept).
     RestartElevated,
+    /// Put the downloaded update in place and restart with the session.
+    InstallUpdate,
     /// Quit now; running file operations are cancelled.
     ExitNow,
     /// Quit as soon as no file operation runs any more.
@@ -76,6 +78,8 @@ pub struct Shared {
     pub system_language: String,
     /// Folder of the settings and session files.
     pub config_dir: PathBuf,
+    /// Update checks and downloads (all windows show their state).
+    pub update: crate::update::Updater,
 }
 
 impl Shared {
@@ -93,6 +97,7 @@ impl Shared {
         crate::commands::set_platform(platform);
         let system_language = platform.ui_language();
         apply_global(&settings, &system_language);
+        let update = crate::update::Updater::new(platform, &settings);
         Self {
             platform,
             settings,
@@ -109,14 +114,22 @@ impl Shared {
             cut: None,
             system_language,
             config_dir,
+            update,
         }
     }
 
     /// Saves the settings in the background and lets every window follow the change.
     pub fn save_settings(&mut self) {
         apply_global(&self.settings, &self.system_language);
+        self.update.configure(&self.settings);
         self.settings_saver.send(self.settings.clone());
         self.settings_version += 1;
+    }
+
+    /// Self-test: settings and session are never written.
+    pub fn read_only(&mut self) {
+        self.settings_saver.disable();
+        self.session_saver.disable();
     }
 
     /// Writes `session` in the background.

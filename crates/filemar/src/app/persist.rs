@@ -38,6 +38,11 @@ impl<T: Send + 'static> Saver<T> {
         }
     }
 
+    /// Writes nothing any more (self-test: the user's files stay as they are).
+    pub fn disable(&mut self) {
+        self.tx = None;
+    }
+
     /// Writes what is still waiting and stops the thread (at exit).
     pub fn finish(&mut self) {
         self.tx = None;

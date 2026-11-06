@@ -6,6 +6,8 @@
 //! Environment:
 //!   FILEMAR_RENDERER=auto|cpu|gpu   overrides the renderer setting (default: automatic)
 //!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
+//!   FILEMAR_BENCH=<log file>        self-test: measure, append the results to the log and quit (`bench`)
+//!   FILEMAR_BENCH_DIR=<folder>      folder with 100,000 files for the self-test (created when missing)
 
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -13,6 +15,7 @@
 mod anim;
 mod app;
 mod archive;
+mod bench;
 mod commands;
 mod dialogs;
 mod drop;
@@ -29,6 +32,7 @@ mod sidebar;
 mod tabs;
 mod terminal;
 mod theme;
+mod update;
 mod watch;
 
 use filemar_core::machine::MachineCache;
@@ -42,14 +46,16 @@ use std::path::{Path, PathBuf};
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
+    let launched = std::time::Instant::now();
+    let bench = bench::log_path();
     let platform = filemar_platform::current();
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let settings = Settings::load(&config_dir, platform.path_case());
     let args: Vec<String> = std::env::args_os().skip(1).map(|a| resolve_arg(Path::new(&a))).collect();
-    let instance = if settings.single_instance {
-        let restart = args.iter().any(|a| a == filemar_platform::RESTART_SWITCH);
-        let role = if restart {
+    // The self-test runs on its own, next to a running filemar.
+    let instance = if settings.single_instance && bench.is_none() {
+        let role = if args.iter().any(|a| a == filemar_platform::RESTART_SWITCH) {
             instance::acquire_after_exit(filemar_core::APP_NAME, std::time::Duration::from_secs(15))
         } else {
             instance::acquire(filemar_core::APP_NAME, &args)
@@ -79,9 +85,15 @@ fn main() {
     let autostart = args.iter().any(|a| a == filemar_platform::AUTOSTART_SWITCH);
     let visible = !(autostart && settings.start_minimized && settings.show_tray_icon);
     let folder = args.iter().find(|a| !a.starts_with("--")).map(PathBuf::from);
-    let windows = start_windows(&settings, &session, folder).into_iter().map(|w| (w, visible)).collect();
-    let shared = app::Shared::new(platform, settings, session, config_dir.clone());
-    let startup = runner::Startup { renderer, machine, config_dir, fonts, windows, instance };
+    // A restart (update, administrator rights) brings back the tabs even when they are not restored otherwise.
+    let restart = args.iter().any(|a| a == filemar_platform::RESTART_SWITCH);
+    let windows = start_windows(&settings, &session, folder, restart).into_iter().map(|w| (w, visible)).collect();
+    let mut shared = app::Shared::new(platform, settings, session, config_dir.clone());
+    if bench.is_some() {
+        shared.read_only();
+    }
+    let bench = bench.map(|log| bench::Bench::new(log, launched));
+    let startup = runner::Startup { renderer, machine, config_dir, fonts, windows, instance, bench };
     if let Err(e) = runner::run(shared, startup) {
         eprintln!("filemar: {e}");
         std::process::exit(1);
@@ -99,9 +111,9 @@ fn resolve_arg(arg: &Path) -> String {
 }
 
 /// The windows to open: the saved ones (with `folder` as a new tab in the most recent one), or one window.
-fn start_windows(settings: &Settings, session: &Session, folder: Option<PathBuf>) -> Vec<WindowSession> {
+fn start_windows(settings: &Settings, session: &Session, folder: Option<PathBuf>, restart: bool) -> Vec<WindowSession> {
     let tab = |path: PathBuf| TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
-    let mut windows = if settings.restore_tabs { session.windows.clone() } else { Vec::new() };
+    let mut windows = if settings.restore_tabs || restart { session.windows.clone() } else { Vec::new() };
     windows.retain(|w| !w.tabs.is_empty());
     match (windows.last_mut(), folder) {
         (Some(last), Some(folder)) => {

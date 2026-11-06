@@ -121,6 +121,14 @@ pub trait Platform: Send + Sync {
     /// The user's accent color, if the system has one. May block (D-Bus on Linux): call it from a worker.
     fn accent_colors(&self) -> Option<AccentColors>;
 
+    // ---- Updates and diagnostics ----------------------------------------------------------------------------
+    /// How filemar is installed; `None` when a package manager owns the program (it updates it, not filemar).
+    fn installation(&self) -> Option<Installation>;
+    /// Downloads `url` (https or http) into `out`, checking `control` between chunks. Blocks: call it from a worker.
+    fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_core::control::Control) -> io::Result<()>;
+    /// Memory use of this process in bytes: current and peak (working set / resident set).
+    fn memory_usage(&self) -> Option<(u64, u64)>;
+
     // ---- Embedded shells ------------------------------------------------------------------------------------
     /// Installed shells, the default one first. Looks at the disk: call it from a worker.
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo>;

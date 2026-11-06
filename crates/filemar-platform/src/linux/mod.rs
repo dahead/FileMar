@@ -14,6 +14,7 @@ mod pty;
 mod shell;
 mod thumbnails;
 mod tray;
+mod update;
 mod xdg;
 
 use crate::dnd::{DndCallback, DndWindow, NativeWindow};
@@ -149,6 +150,18 @@ impl Platform for LinuxPlatform {
 
     fn ui_font(&self) -> Option<FontFace> {
         fonts::ui_font()
+    }
+
+    fn installation(&self) -> Option<crate::Installation> {
+        update::installation()
+    }
+
+    fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_core::control::Control) -> io::Result<()> {
+        update::download(url, out, control)
+    }
+
+    fn memory_usage(&self) -> Option<(u64, u64)> {
+        update::memory_usage()
     }
 
     fn ui_language(&self) -> String {

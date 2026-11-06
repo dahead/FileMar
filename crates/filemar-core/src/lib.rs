@@ -21,6 +21,7 @@ pub mod settings;
 pub mod store;
 pub mod terminal;
 pub mod undo;
+pub mod update;
 pub mod zip_archive;
 pub mod zoom;
 

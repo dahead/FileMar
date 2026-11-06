@@ -1,0 +1,275 @@
+//! Self-test and benchmark mode: `FILEMAR_BENCH=<log file>` measures the start, a folder with 100,000 files (new
+//! tab, from the tab's folder cache), sorting, filtering, frame times and memory in the first window, appends the
+//! results to the log and quits without saving settings or session. The folder is `FILEMAR_BENCH_DIR` or
+//! `<temp>/filemar-bench-100k` (created once, not timed). FileMan has the same mode (`FILEMAN_BENCH`); see
+//! `docs/bench-mode.md` for the comparison.
+
+mod folder;
+
+use crate::app::{App, Shared};
+use crate::commands::Cmd;
+use filemar_core::listing::sort::SortKey;
+use std::fmt::Write as _;
+use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
+use std::time::Instant;
+
+/// Rounds of each measurement (the median and maximum are logged).
+const ROUNDS: usize = 5;
+/// Frames drawn for the frame time.
+const FRAMES: usize = 30;
+
+pub fn log_path() -> Option<PathBuf> {
+    std::env::var_os("FILEMAR_BENCH").filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+enum Step {
+    FirstFrame,
+    StartLoaded,
+    Preparing(Receiver<Result<PathBuf, String>>),
+    /// Open the folder in a new tab (`round`), then wait for its first rows and the end of loading.
+    NewTab {
+        round: usize,
+    },
+    Loading {
+        round: usize,
+        t0: Instant,
+        first: Option<f64>,
+        cached: bool,
+    },
+    /// Away to the parent folder and back: the tab's folder cache.
+    Away {
+        round: usize,
+    },
+    Back {
+        round: usize,
+    },
+    /// `issued`: the command ran after the previous frame; this frame shows the result.
+    Sort {
+        index: usize,
+        issued: bool,
+    },
+    Filter {
+        index: usize,
+        issued: bool,
+    },
+    Frames {
+        left: usize,
+    },
+    Done,
+}
+
+pub struct Bench {
+    log: PathBuf,
+    launched: Instant,
+    step: Step,
+    folder: PathBuf,
+    out: String,
+    samples: Vec<f64>,
+    first_rows: Vec<f64>,
+    complete: Vec<f64>,
+}
+
+const SORTS: [SortKey; 4] = [SortKey::Size, SortKey::Modified, SortKey::Type, SortKey::Name];
+const FILTERS: [&str; 4] = ["4", "42", "4242", ""];
+
+impl Bench {
+    pub fn new(log: PathBuf, launched: Instant) -> Self {
+        let mut out = String::new();
+        let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
+        let exe = std::env::current_exe().unwrap_or_default();
+        let _ = writeln!(out, "=== filemar {} {now} ({})", filemar_core::VERSION, exe.display());
+        Self {
+            log,
+            launched,
+            step: Step::FirstFrame,
+            folder: PathBuf::new(),
+            out,
+            samples: Vec::new(),
+            first_rows: Vec::new(),
+            complete: Vec::new(),
+        }
+    }
+
+    /// Called after every frame of the measured window with the time the frame took; returns true when the
+    /// window must draw again, and quits the process when everything is measured.
+    pub fn after_frame(&mut self, ctx: &egui::Context, app: &mut App, shared: &mut Shared, frame_ms: f64) -> bool {
+        let step = std::mem::replace(&mut self.step, Step::Done);
+        self.step = match step {
+            Step::FirstFrame => {
+                let ms = ms_since(self.launched);
+                let _ = writeln!(
+                    self.out,
+                    "{:<44} {ms:7.1} ms  (renderer: {})",
+                    "Start until first frame",
+                    app.bench_renderer()
+                );
+                Step::StartLoaded
+            }
+            Step::StartLoaded => match app.bench_list_state() {
+                Some((_, true)) => Step::StartLoaded,
+                _ => {
+                    let ms = ms_since(self.launched);
+                    let _ = writeln!(self.out, "{:<44} {ms:7.1} ms", "Start until active tab loaded");
+                    self.memory(shared, "Memory after start");
+                    Step::Preparing(folder::prepare())
+                }
+            },
+            Step::Preparing(rx) => match rx.try_recv() {
+                Ok(Ok(folder)) => {
+                    self.folder = folder;
+                    Step::NewTab { round: 0 }
+                }
+                Ok(Err(e)) => {
+                    let _ = writeln!(self.out, "ERROR: cannot create the test folder: {e}");
+                    self.finish()
+                }
+                Err(_) => {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    Step::Preparing(rx)
+                }
+            },
+            Step::NewTab { round } => {
+                app.bench_open_tab(self.folder.clone());
+                Step::Loading { round, t0: Instant::now(), first: None, cached: false }
+            }
+            Step::Loading { round, t0, mut first, cached } => match app.bench_list_state() {
+                Some((shown, loading)) => {
+                    if first.is_none() && shown > 0 {
+                        first = Some(ms_since(t0));
+                    }
+                    if loading || shown == 0 {
+                        Step::Loading { round, t0, first, cached }
+                    } else {
+                        self.loaded(first.unwrap_or_default(), ms_since(t0), shown, cached, round)
+                    }
+                }
+                None => Step::Loading { round, t0, first, cached },
+            },
+            Step::Away { round } => {
+                app.bench_run(ctx, Cmd::ParentFolder, shared);
+                Step::Back { round }
+            }
+            Step::Back { round } => match app.bench_list_state() {
+                Some((_, true)) => Step::Back { round },
+                _ => {
+                    app.bench_run(ctx, Cmd::Back, shared);
+                    Step::Loading { round, t0: Instant::now(), first: None, cached: true }
+                }
+            },
+            Step::Sort { index, issued: false } => {
+                app.bench_run(ctx, Cmd::SortBy(SORTS[index % SORTS.len()]), shared);
+                Step::Sort { index, issued: true }
+            }
+            // Sorting and filtering happen within the next frame: its time is the cost.
+            Step::Sort { index, issued: true } => {
+                self.samples.push(frame_ms);
+                if index + 1 < SORTS.len() * 2 {
+                    Step::Sort { index: index + 1, issued: false }
+                } else {
+                    self.line("Sort 100k (size, date, type, name)");
+                    Step::Filter { index: 0, issued: false }
+                }
+            }
+            Step::Filter { index, issued: false } => {
+                app.bench_filter(FILTERS[index % FILTERS.len()], ctx.input(|i| i.time), shared);
+                Step::Filter { index, issued: true }
+            }
+            Step::Filter { index, issued: true } => {
+                self.samples.push(frame_ms);
+                if index + 1 < FILTERS.len() * 2 {
+                    Step::Filter { index: index + 1, issued: false }
+                } else {
+                    self.line("Filter 100k as you type (4, 42, 4242, clear)");
+                    Step::Frames { left: FRAMES }
+                }
+            }
+            Step::Frames { left } => {
+                if left < FRAMES {
+                    self.samples.push(frame_ms);
+                }
+                if left > 0 {
+                    Step::Frames { left: left - 1 }
+                } else {
+                    self.line("Frame, details view of 100k");
+                    self.memory(shared, "Memory at the end");
+                    self.finish()
+                }
+            }
+            Step::Done => Step::Done,
+        };
+        true
+    }
+
+    fn loaded(&mut self, first: f64, total: f64, shown: usize, cached: bool, round: usize) -> Step {
+        let label = if cached { "back to it, tab cache" } else { "new tab" };
+        if round == 0 && !cached {
+            let _ = writeln!(
+                self.out,
+                "100k folder, first ever load: first rows {first:7.1} ms, complete {total:7.1} ms ({shown} items)"
+            );
+        } else {
+            self.first_rows.push(first);
+            self.complete.push(total);
+        }
+        let next = round + 1;
+        match (cached, next < ROUNDS + 1) {
+            (false, true) => Step::NewTab { round: next },
+            (false, false) => {
+                self.flush_loads(label);
+                Step::Away { round: 0 }
+            }
+            (true, _) if next < ROUNDS => Step::Away { round: next },
+            (true, _) => {
+                self.flush_loads(label);
+                Step::Sort { index: 0, issued: false }
+            }
+        }
+    }
+
+    fn flush_loads(&mut self, label: &str) {
+        self.samples = std::mem::take(&mut self.first_rows);
+        self.line(&format!("100k folder ({label}): first rows"));
+        self.samples = std::mem::take(&mut self.complete);
+        self.line(&format!("100k folder ({label}): complete"));
+    }
+
+    /// Logs median and maximum of the collected samples and clears them.
+    fn line(&mut self, what: &str) {
+        let mut v = std::mem::take(&mut self.samples);
+        if v.is_empty() {
+            return;
+        }
+        v.sort_by(f64::total_cmp);
+        let n = v.len();
+        let median = if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 };
+        let _ = writeln!(self.out, "{what:<44} Median {median:7.1} ms   Max {:7.1} ms   (n={n})", v[n - 1]);
+    }
+
+    fn memory(&mut self, shared: &Shared, what: &str) {
+        if let Some((now, peak)) = shared.platform.memory_usage() {
+            let mb = |b: u64| b as f64 / (1024.0 * 1024.0);
+            let _ = writeln!(self.out, "{what:<44} {:7.1} MB   (peak {:.1} MB)", mb(now), mb(peak));
+        }
+    }
+
+    fn finish(&mut self) -> ! {
+        use std::io::Write;
+        self.out.push('\n');
+        let written = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.log)
+            .and_then(|mut f| f.write_all(self.out.as_bytes()));
+        if let Err(e) = written {
+            eprintln!("cannot write {}: {e}", self.log.display());
+        }
+        eprint!("{}", self.out);
+        // Without the usual exit: nothing of the test is saved.
+        std::process::exit(0);
+    }
+}
+
+fn ms_since(t0: Instant) -> f64 {
+    t0.elapsed().as_secs_f64() * 1000.0
+}

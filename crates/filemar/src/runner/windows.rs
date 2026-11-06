@@ -243,6 +243,7 @@ impl Runner {
                 }
                 Request::Exit => self.try_exit(event_loop, Some(source)),
                 Request::RestartElevated => self.restart_elevated(event_loop),
+                Request::InstallUpdate => self.install_update(event_loop),
                 Request::ExitNow => {
                     self.shared.ops.cancel_all();
                     event_loop.exit();

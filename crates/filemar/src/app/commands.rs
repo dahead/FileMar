@@ -71,6 +71,10 @@ impl App {
             Cmd::Settings => self.open_settings(ctx, crate::prefs::Page::General, shared),
             Cmd::KeyboardShortcuts => self.open_settings(ctx, crate::prefs::Page::Shortcuts, shared),
             Cmd::About => self.open_settings(ctx, crate::prefs::Page::About, shared),
+            Cmd::CheckForUpdates => {
+                shared.update.check_now();
+                self.open_settings(ctx, crate::prefs::Page::Updates, shared);
+            }
             Cmd::ToggleShell
             | Cmd::NewShell
             | Cmd::NewShellTab

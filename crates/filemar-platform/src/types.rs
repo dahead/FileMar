@@ -151,3 +151,10 @@ pub struct AccentColors {
     pub light: [u8; 3],
     pub dark: [u8; 3],
 }
+
+/// How this copy of filemar is installed: the program file an update replaces and the package that can do it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installation {
+    pub exe: std::path::PathBuf,
+    pub kind: filemar_core::update::PackageKind,
+}
