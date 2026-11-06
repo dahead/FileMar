@@ -11,6 +11,7 @@ impl App {
         let ctx = ui.ctx().clone();
         let mut clicked = None;
         let mut pick = None;
+        let mut custom = None;
         egui::MenuBar::new().ui(ui, |ui| {
             for menu in Menu::ALL {
                 if !COMMANDS.iter().any(|c| c.shown() && c.menu == menu) {
@@ -22,11 +23,18 @@ impl App {
                     if menu == Menu::Shell {
                         shell_menus(ui, shared, &mut pick);
                     }
+                    if menu == Menu::Tools {
+                        custom = self.custom_menu(ui, shared);
+                    }
                 });
             }
         });
         if let Some(cmd) = clicked {
             self.run_command(&ctx, cmd, shared);
+        }
+        if let Some(index) = custom {
+            self.run_custom_command(index, shared);
+            self.menu_bar_open = false;
         }
         let pick_made = pick.is_some();
         match pick {
@@ -95,6 +103,25 @@ impl App {
         if ui.add_enabled(self.command_enabled(item.id, shared), button).clicked() {
             *clicked = Some(item.id);
         }
+    }
+}
+
+impl App {
+    /// The custom commands at the end of the Tools menu (disabled where they do not apply to the selection).
+    fn custom_menu(&self, ui: &mut Ui, shared: &Shared) -> Option<usize> {
+        let commands = &shared.settings.custom_commands;
+        let mut picked = None;
+        if commands.iter().all(|c| c.program.trim().is_empty()) {
+            return None;
+        }
+        ui.separator();
+        for (i, command) in commands.iter().enumerate().filter(|(_, c)| !c.program.trim().is_empty()) {
+            let enabled = self.list().is_some_and(|l| l.custom_applies(command));
+            if ui.add_enabled(enabled, Button::new(&command.name)).clicked() {
+                picked = Some(i);
+            }
+        }
+        picked
     }
 }
 

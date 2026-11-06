@@ -66,6 +66,9 @@ pub trait Platform: Send + Sync {
     /// Starts program `exe` with `args` and administrator rights; `Ok(false)` when the user declined
     /// ([`Capabilities::run_as_admin`]).
     fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool>;
+    /// Starts `program` – a path, a program on the `PATH`, or a document / URL to open – with `args` in `dir`,
+    /// without waiting for it; `elevated` asks for administrator rights ([`Capabilities::run_as_admin`]).
+    fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()>;
     /// Starts program `exe` as another user – the system asks for the account ([`Capabilities::run_as_admin`]).
     fn run_as_user(&self, exe: &Path) -> io::Result<()>;
     /// The process runs with administrator rights.

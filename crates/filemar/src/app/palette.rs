@@ -15,6 +15,7 @@ enum Entry {
     Tab { index: usize, title: String, path: String },
     Folder { path: String, kind: &'static str },
     File { path: String },
+    Custom { index: usize, name: String },
 }
 
 pub enum PaletteAction {
@@ -23,6 +24,8 @@ pub enum PaletteAction {
     Folder(PathBuf),
     /// Open a recent file.
     File(PathBuf),
+    /// Run custom command `usize`.
+    Custom(usize),
 }
 
 /// What quick jump offers besides the commands.
@@ -34,6 +37,8 @@ pub struct JumpSources {
     pub folders: Vec<(String, &'static str)>,
     /// Recently opened files, newest first.
     pub files: Vec<String>,
+    /// Custom commands: (index, name).
+    pub custom: Vec<(usize, String)>,
 }
 
 #[derive(Default)]
@@ -52,8 +57,8 @@ pub struct CommandPalette {
 
 impl CommandPalette {
     /// Ctrl+Shift+P: commands only.
-    pub fn toggle(&mut self) {
-        self.open_with(JumpSources::default(), true);
+    pub fn toggle(&mut self, custom: Vec<(usize, String)>) {
+        self.open_with(JumpSources { custom, ..Default::default() }, true);
     }
 
     /// Ctrl+P: tabs, folders and commands.
@@ -99,6 +104,11 @@ impl CommandPalette {
         for path in sources.files {
             let text = format!("recent file {kind} {path}").to_lowercase();
             self.haystack.push((text, Entry::File { path }));
+        }
+        let kind = filemar_core::i18n::t("Custom command");
+        for (index, name) in sources.custom {
+            let text = format!("tools custom command {kind} {name}").to_lowercase();
+            self.haystack.push((text, Entry::Custom { index, name }));
         }
         for c in COMMANDS.iter().filter(|c| c.shown() && !self.files_only) {
             let text = format!(
@@ -245,6 +255,9 @@ impl CommandPalette {
                     (format!("{} › ", filemar_core::i18n::t("Tab")), title.clone(), Some(path.clone()))
                 }
                 Entry::Folder { path, kind } => (format!("{} › ", filemar_core::i18n::t(kind)), path.clone(), None),
+                Entry::Custom { name, .. } => {
+                    (format!("{} › ", filemar_core::i18n::t("Custom command")), name.clone(), None)
+                }
                 Entry::File { path } => {
                     let (folder, name) = match path.rfind(['/', '\\']) {
                         Some(i) => (&path[..i], &path[i + 1..]),
@@ -271,5 +284,6 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::Tab { index, .. } => PaletteAction::Tab(*index),
         Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
+        Entry::Custom { index, .. } => PaletteAction::Custom(*index),
     }
 }

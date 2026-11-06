@@ -32,28 +32,32 @@ impl App {
             open_by_key = Some(egui::SetOpenCommand::Bool(true));
         }
         let mut clicked = None;
-        let contents = |ui: &mut Ui, app: &App, clicked: &mut Option<Cmd>| {
+        let mut custom = None;
+        let contents = |ui: &mut Ui, app: &App, clicked: &mut Option<Cmd>, custom: &mut Option<usize>| {
             ui.set_min_width(m::MENU_MIN_WIDTH);
-            let mut menu = MenuBuilder { app, ctx, shared, clicked, last_group: None };
+            let mut menu = MenuBuilder { app, ctx, shared, clicked, custom, last_group: None };
             if has_selection {
                 menu.item_menu(ui);
             } else {
                 menu.background_menu(ui);
             }
         };
-        response.context_menu(|ui| contents(ui, self, &mut clicked));
+        response.context_menu(|ui| contents(ui, self, &mut clicked, &mut custom));
         if let Some(at) = self.key_menu_at {
             let shown = egui::Popup::menu(response)
                 .id(egui::Id::unique("list_key_menu"))
                 .at_position(at)
                 .open_memory(open_by_key)
-                .show(|ui| contents(ui, self, &mut clicked));
+                .show(|ui| contents(ui, self, &mut clicked, &mut custom));
             if shown.is_none() {
                 self.key_menu_at = None;
             }
         }
         if let Some(cmd) = clicked {
             self.run_command(ctx, cmd, shared);
+        }
+        if let Some(index) = custom {
+            self.run_custom_command(index, shared);
         }
     }
 
@@ -82,6 +86,8 @@ struct MenuBuilder<'a> {
     ctx: &'a Context,
     shared: &'a Shared,
     clicked: &'a mut Option<Cmd>,
+    /// A custom command was chosen (index).
+    custom: &'a mut Option<usize>,
     /// Group of the last entry: a new group starts with a separator.
     last_group: Option<u8>,
 }
@@ -117,10 +123,25 @@ impl MenuBuilder<'_> {
         if folders > 0 && list.is_some_and(|l| l.selected_folders() == l.selected_paths().len()) {
             self.submenu(ui, 3, "Folder color");
         }
+        self.custom_entries(ui, 4);
         if self.shared.platform.capabilities().native_menu {
-            self.entry(ui, 4, Cmd::ShowMoreOptions, false);
+            self.entry(ui, 5, Cmd::ShowMoreOptions, false);
         }
-        self.entry(ui, 4, Cmd::Properties, false);
+        self.entry(ui, 5, Cmd::Properties, false);
+    }
+
+    /// The custom commands meant for the context menu that apply to the selection (or the folder).
+    fn custom_entries(&mut self, ui: &mut Ui, group: u8) {
+        let Some(list) = self.app.list() else { return };
+        for (i, command) in self.shared.settings.custom_commands.iter().enumerate() {
+            if command.in_context_menu && list.custom_applies(command) {
+                self.separator_for(ui, group);
+                if ui.button(&command.name).clicked() {
+                    *self.custom = Some(i);
+                    ui.close();
+                }
+            }
+        }
     }
 
     fn background_menu(&mut self, ui: &mut Ui) {
@@ -133,7 +154,8 @@ impl MenuBuilder<'_> {
         self.submenu(ui, 1, "Copy path as");
         self.entry(ui, 2, Cmd::ToggleFavorite, false);
         self.entry(ui, 2, Cmd::OpenInSystemFileManager, false);
-        self.entry(ui, 3, Cmd::Properties, false);
+        self.custom_entries(ui, 3);
+        self.entry(ui, 4, Cmd::Properties, false);
     }
 
     fn separator_for(&mut self, ui: &mut Ui, group: u8) {

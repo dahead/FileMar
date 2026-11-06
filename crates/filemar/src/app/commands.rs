@@ -9,7 +9,24 @@ use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
 use filemar_core::history::FolderList;
 
+/// The custom commands for the palette: (index, name).
+fn custom_names(shared: &Shared) -> Vec<(usize, String)> {
+    let commands = shared.settings.custom_commands.iter().enumerate();
+    commands.filter(|(_, c)| !c.program.trim().is_empty()).map(|(i, c)| (i, c.name.clone())).collect()
+}
+
 impl App {
+    /// Runs custom command `index` on the focused list's selection.
+    pub(super) fn run_custom_command(&mut self, index: usize, shared: &Shared) {
+        let Some(command) = shared.settings.custom_commands.get(index) else { return };
+        let Some(list) = self.list_mut() else { return };
+        if list.custom_applies(command) {
+            list.run_custom(command);
+        } else {
+            list.show_message(filemar_core::tf!("“{}” does not apply to the selection.", command.name), true);
+        }
+    }
+
     /// Runs `cmd` if it is ready and enabled.
     pub(super) fn run_command(&mut self, ctx: &egui::Context, cmd: Cmd, shared: &mut Shared) {
         if !Command::get(cmd).shown() || !self.command_enabled(cmd, shared) || self.modal_open() {
@@ -38,7 +55,7 @@ impl App {
                 shared.settings.theme = theme;
                 shared.save_settings();
             }
-            Cmd::CommandPalette => self.palette.toggle(),
+            Cmd::CommandPalette => self.palette.toggle(custom_names(shared)),
             Cmd::QuickJump => {
                 let sources = self.jump_sources(shared);
                 self.palette.toggle_jump(sources);
@@ -70,6 +87,7 @@ impl App {
             Cmd::Properties => self.open_properties(ctx, shared),
             Cmd::OpenWith | Cmd::RunAsAdmin | Cmd::OpenInSystemFileManager => self.open_externally(ctx, cmd, shared),
             Cmd::Settings => self.open_settings(ctx, crate::prefs::Page::General, shared),
+            Cmd::EditCustomCommands => self.open_settings(ctx, crate::prefs::Page::Commands, shared),
             Cmd::KeyboardShortcuts => self.open_settings(ctx, crate::prefs::Page::Shortcuts, shared),
             Cmd::About => self.open_settings(ctx, crate::prefs::Page::About, shared),
             Cmd::CheckForUpdates => {
@@ -175,6 +193,7 @@ impl App {
             .folders
             .extend(shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), "Recent")));
         sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
+        sources.custom = custom_names(shared);
         sources
     }
 

@@ -29,6 +29,17 @@ pub fn open(path: &Path) -> io::Result<()> {
     })
 }
 
+/// Starts `program` with `args` in `dir`; a program that cannot be started without arguments (a document, a URL)
+/// is opened with its default application instead.
+pub fn launch(program: &str, args: &[String], dir: &Path) -> io::Result<()> {
+    match spawn_detached(program, args, Some(dir)) {
+        Err(e) if args.is_empty() && matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied) => {
+            spawn_detached("xdg-open", &[program.to_owned()], Some(dir))
+        }
+        result => result,
+    }
+}
+
 pub fn open_with(path: &Path, app: &AppInfo) -> io::Result<()> {
     let args = command_line(app, path);
     let (program, rest) = args.split_first().ok_or_else(|| io::Error::other("empty Exec line"))?;
