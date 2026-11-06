@@ -10,6 +10,10 @@ use egui::{Color32, FontFamily, FontId, Rect, ScrollArea, Ui, vec2};
 pub struct TextView {
     pub job: LayoutJob,
     pub truncated: bool,
+    /// Shown under the name.
+    pub caption: Option<String>,
+    /// Long lines wrap (not for tables and hex dumps, whose columns must stay aligned).
+    pub wrap: bool,
     /// Laid out text for one wrap width (re-laid out only when the width changes).
     galley: Option<(f32, std::sync::Arc<egui::Galley>)>,
 }
@@ -19,8 +23,13 @@ pub fn text_view(text: &str, syntax: Syntax, p: &Palette) -> TextView {
         Syntax::Plain => plain(text, p),
         Syntax::Json => json(text, p),
         Syntax::Markdown => markdown(text, p),
+        Syntax::Code(style) => super::highlight::code(text, style, p),
+        Syntax::Listing => listing(text, p),
+        Syntax::Table => table(text, p),
+        Syntax::Hex => hex(text, p),
     };
-    TextView { job, truncated: false, galley: None }
+    let wrap = !matches!(syntax, Syntax::Table | Syntax::Hex);
+    TextView { job, truncated: false, caption: None, wrap, galley: None }
 }
 
 fn mono() -> FontId {
@@ -33,6 +42,48 @@ fn fmt(font: FontId, color: Color32) -> TextFormat {
 
 fn plain(text: &str, p: &Palette) -> LayoutJob {
     let mut job = LayoutJob::single_section(text.to_owned(), fmt(mono(), p.text));
+    job.wrap.max_width = f32::INFINITY;
+    job
+}
+
+/// Folder and archive contents: folders (ending in a separator) in the text color, files dimmer, sizes dimmest.
+fn listing(text: &str, p: &Palette) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    for line in text.split_inclusive('\n') {
+        match line.split_once("  ·  ") {
+            Some((name, size)) => {
+                job.append(name, 0.0, fmt(mono(), p.text_secondary));
+                job.append("  ", 0.0, fmt(mono(), p.text_tertiary));
+                job.append(size, 0.0, fmt(mono(), p.text_tertiary));
+            }
+            None => job.append(line, 0.0, fmt(mono(), p.text)),
+        }
+    }
+    job.wrap.max_width = f32::INFINITY;
+    job
+}
+
+/// A table: the header line in the accent color.
+fn table(text: &str, p: &Palette) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    let (head, body) = text.split_once('\n').unwrap_or((text, ""));
+    job.append(head, 0.0, fmt(mono(), p.accent));
+    job.append("\n", 0.0, fmt(mono(), p.text));
+    job.append(body, 0.0, fmt(mono(), p.text));
+    job.wrap.max_width = f32::INFINITY;
+    job
+}
+
+/// A hex dump: offsets and characters dimmer than the bytes.
+fn hex(text: &str, p: &Palette) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    for line in text.split_inclusive('\n') {
+        let (offset, rest) = line.split_at(line.len().min(10));
+        let split = rest.len().min(50);
+        job.append(offset, 0.0, fmt(mono(), p.text_tertiary));
+        job.append(&rest[..split], 0.0, fmt(mono(), p.text));
+        job.append(&rest[split..], 0.0, fmt(mono(), p.text_secondary));
+    }
     job.wrap.max_width = f32::INFINITY;
     job
 }

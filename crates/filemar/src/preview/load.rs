@@ -16,6 +16,13 @@ pub enum Syntax {
     Plain,
     Json,
     Markdown,
+    /// Source code with this comment style.
+    Code(super::highlight::CommentStyle),
+    /// Folder or archive contents (folders highlighted).
+    Listing,
+    /// An aligned table (the first line is the header).
+    Table,
+    Hex,
 }
 
 pub enum Loaded {
@@ -23,6 +30,8 @@ pub enum Loaded {
         text: String,
         syntax: Syntax,
         truncated: bool,
+        /// Shown under the name (e.g. "3 folders, 12 files").
+        caption: Option<String>,
     },
     Image {
         image: Image,
@@ -95,16 +104,19 @@ fn syntax_of(ext: &str) -> Syntax {
     match ext {
         "json" | "jsonc" => Syntax::Json,
         "md" | "markdown" => Syntax::Markdown,
-        _ => Syntax::Plain,
+        _ => super::highlight::style_of(ext).map_or(Syntax::Plain, Syntax::Code),
     }
 }
 
 /// Loads the preview of `path` (blocking).
 pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool) -> Loaded {
     if is_dir {
-        return Loaded::Message(filemar_core::i18n::t("Folder").into());
+        return super::formats::folder(platform, path);
     }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if ext == "zip" {
+        return super::formats::zip(path);
+    }
     if filemar_platform::thumbnail::is_image_ext(&ext) {
         let original = image_dimensions(path);
         if let Some(image) = filemar_platform::thumbnail::image_thumbnail(path, IMAGE_MAX) {
@@ -113,16 +125,19 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool) -> Loaded {
     }
     let known_text = TEXT_EXTENSIONS.contains(&ext.as_str()) || ext.is_empty();
     match read_text(path, m::PREVIEW_MAX_TEXT) {
+        Ok(Some((text, truncated))) if matches!(ext.as_str(), "csv" | "tsv") => {
+            super::formats::table(&text, if ext == "tsv" { '\t' } else { ',' }, truncated)
+        }
         Ok(Some((text, truncated))) if known_text || !text.is_empty() => {
             let syntax = syntax_of(&ext);
             let text = if syntax == Syntax::Json && !truncated { pretty_json(&text).unwrap_or(text) } else { text };
             let (text, cut) = limit_lines(text);
-            Loaded::Text { text, syntax, truncated: truncated || cut }
+            Loaded::Text { text, syntax, truncated: truncated || cut, caption: None }
         }
         Ok(_) => match platform.thumbnail(path, 512) {
             // Documents with a system thumbnail (PDF, Office, video).
             Some(image) => Loaded::Image { image, original: None },
-            None => Loaded::Message(filemar_core::i18n::t("No preview for this file type").into()),
+            None => super::formats::hex(path),
         },
         Err(e) => Loaded::Message(filemar_core::tf!("Cannot read the file: {}", e)),
     }

@@ -2,6 +2,8 @@
 //! images, text, JSON and Markdown (documents with a system thumbnail show that). Files are read by one worker per
 //! preview that always takes the newest request, so moving quickly through a list never queues up reads.
 
+mod formats;
+mod highlight;
 mod load;
 pub mod quick_look;
 mod render;
@@ -100,9 +102,10 @@ impl Preview {
                 continue;
             }
             self.content = match loaded {
-                Loaded::Text { text, syntax, truncated } => {
+                Loaded::Text { text, syntax, truncated, caption } => {
                     let mut view = render::text_view(&text, syntax, p);
                     view.truncated = truncated;
+                    view.caption = caption;
                     Content::Text(view)
                 }
                 Loaded::Image { image, original } => {
@@ -126,6 +129,7 @@ impl Preview {
                 let [w, h] = texture.size();
                 Some(filemar_core::tf!("{} × {} pixels", w, h))
             }
+            Content::Text(view) => view.caption.clone(),
             _ => None,
         }
     }
@@ -142,7 +146,7 @@ impl Preview {
             }
             Content::Message(text) => render::show_message(ui, rect, text, p),
             Content::Image { texture, .. } => render::show_image(ui, rect.shrink(8.0), texture),
-            Content::Text(view) => render::show_text(ui, view, true, p),
+            Content::Text(view) => render::show_text(ui, view, view.wrap, p),
         }
     }
 
