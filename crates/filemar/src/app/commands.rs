@@ -93,6 +93,8 @@ impl App {
                 let dialog = crate::dialogs::disk_usage::DiskUsage::open(shared.platform, folder, ctx);
                 self.dialog = Some(crate::dialogs::Dialog::DiskUsage(Box::new(dialog)));
             }
+            Cmd::MapNetworkDrive => shared.network.dialog(shared.platform, true),
+            Cmd::DisconnectNetworkDrive => shared.network.dialog(shared.platform, false),
             Cmd::EditCustomCommands => self.open_settings(ctx, crate::prefs::Page::Commands, shared),
             Cmd::KeyboardShortcuts => self.open_settings(ctx, crate::prefs::Page::Shortcuts, shared),
             Cmd::About => self.open_settings(ctx, crate::prefs::Page::About, shared),

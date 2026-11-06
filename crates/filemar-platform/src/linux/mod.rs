@@ -43,7 +43,13 @@ impl Platform for LinuxPlatform {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities { run_as_admin: false, open_with_dialog: false, trash_name: "Trash", native_menu: false }
+        Capabilities {
+            run_as_admin: false,
+            open_with_dialog: false,
+            trash_name: "Trash",
+            native_menu: false,
+            network_dialogs: false,
+        }
     }
 
     fn path_case(&self) -> PathCase {
@@ -104,6 +110,23 @@ impl Platform for LinuxPlatform {
 
     fn run_elevated(&self, _exe: &Path, _args: &str) -> io::Result<bool> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
+    }
+
+    fn network_dialog(&self, _map: bool) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "no network drive dialogs on Linux"))
+    }
+
+    fn reconnect_network(&self, _path: &Path, _remote: &str, _interactive: bool) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "network mounts are reconnected by the system on Linux"))
+    }
+
+    fn disconnect_network(&self, path: &Path) -> io::Result<()> {
+        // GVFS mounts (and most user mounts) unmount with gio; system mounts need umount (and rights).
+        let dir = Path::new("/");
+        let arg = path.to_string_lossy();
+        self.run_capture("gio", &["mount", "-u", &arg], dir)
+            .or_else(|_| self.run_capture("umount", &[&arg], dir))
+            .map(drop)
     }
 
     fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {

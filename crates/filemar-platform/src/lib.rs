@@ -66,6 +66,13 @@ pub trait Platform: Send + Sync {
     /// Starts program `exe` with `args` and administrator rights; `Ok(false)` when the user declined
     /// ([`Capabilities::run_as_admin`]).
     fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool>;
+    /// The system dialog to map (`true`) or disconnect (`false`) a network drive ([`Capabilities::network_dialogs`]);
+    /// blocks until it closes (call from a worker).
+    fn network_dialog(&self, map: bool) -> io::Result<()>;
+    /// Connects a remembered network drive again (`interactive`: the system may ask for credentials).
+    fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()>;
+    /// Disconnects a network drive or unmounts a network mount (blocking: workers only).
+    fn disconnect_network(&self, path: &Path) -> io::Result<()>;
     /// Runs a command-line tool in `dir` without a window and returns its standard output (blocking: workers only).
     /// Fails when the program cannot start or exits with an error.
     fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>>;

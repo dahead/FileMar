@@ -80,6 +80,8 @@ pub struct Shared {
     pub config_dir: PathBuf,
     /// Update checks and downloads (all windows show their state).
     pub update: crate::update::Updater,
+    /// Network drives and mounts: reachability, reconnecting.
+    pub network: crate::network::NetworkMonitor,
 }
 
 impl Shared {
@@ -115,6 +117,7 @@ impl Shared {
             system_language,
             config_dir,
             update,
+            network: crate::network::NetworkMonitor::start(platform),
         }
     }
 

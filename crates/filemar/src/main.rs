@@ -23,6 +23,7 @@ mod find;
 mod icons;
 mod list;
 mod nav;
+mod network;
 mod ops;
 mod prefs;
 mod preview;
