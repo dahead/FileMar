@@ -14,11 +14,11 @@ const fn c(
     shortcut: Option<KeyboardShortcut>,
     ready: bool,
 ) -> Command {
-    Command { id, label, shortcut, menu, group, submenu: None, ready }
+    Command { id, label, default_shortcut: shortcut, menu, group, submenu: None, ready }
 }
 
 const fn sub(id: Cmd, menu: Menu, group: u8, submenu: &'static str, label: &'static str, ready: bool) -> Command {
-    Command { id, label, shortcut: None, menu, group, submenu: Some(submenu), ready }
+    Command { id, label, default_shortcut: None, menu, group, submenu: Some(submenu), ready }
 }
 
 const fn sub_key(
@@ -29,7 +29,7 @@ const fn sub_key(
     label: &'static str,
     shortcut: Option<KeyboardShortcut>,
 ) -> Command {
-    Command { id, label, shortcut, menu, group, submenu: Some(submenu), ready: true }
+    Command { id, label, default_shortcut: shortcut, menu, group, submenu: Some(submenu), ready: true }
 }
 
 use Menu::*;
@@ -158,8 +158,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::CloseShell, Shell, 3, "Close shell", None, true),
     // ---- Favorites, Tools, Help
     c(Cmd::ToggleFavorite, Favorites, 0, "Favorite", ctrl(Key::D), true),
-    c(Cmd::Settings, Tools, 0, "Settings …", None, false),
-    c(Cmd::KeyboardShortcuts, Help, 0, "Keyboard shortcuts", key(Key::F1), false),
+    c(Cmd::Settings, Tools, 0, "Settings …", ctrl(Key::Comma), true),
+    c(Cmd::KeyboardShortcuts, Help, 0, "Keyboard shortcuts", key(Key::F1), true),
     c(Cmd::CheckForUpdates, Help, 0, "Check for updates", None, false),
-    c(Cmd::About, Help, 0, "About filemar", None, false),
+    c(Cmd::About, Help, 0, "About filemar", None, true),
 ];

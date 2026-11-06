@@ -69,7 +69,7 @@ impl FileList {
             let files = match crate::archive::materialize(&files) {
                 Ok(files) => files,
                 Err(e) => {
-                    let _ = tx.send(Async::Error(format!("Cannot extract from the ZIP file: {e}")));
+                    let _ = tx.send(Async::Error(filemar_core::tf!("Cannot extract from the ZIP file: {}", e)));
                     ctx.request_repaint();
                     return;
                 }
@@ -77,7 +77,7 @@ impl FileList {
             for path in files {
                 if let Err(e) = platform.open(&path, ParentWindow::default()) {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    let _ = tx.send(Async::Error(format!("Cannot open “{name}”: {e}")));
+                    let _ = tx.send(Async::Error(filemar_core::tf!("Cannot open “{}”: {}", name, e)));
                     ctx.request_repaint();
                 }
             }
@@ -135,13 +135,13 @@ impl FileList {
         let tx = self.async_tx.clone();
         let ctx = self.ctx.clone();
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
-            let name = if folder { "New folder" } else { "New text document.txt" };
+            let name = filemar_core::i18n::t(if folder { "New folder" } else { "New text document.txt" });
             let path = unique_name(&dir, name, folder, "");
             let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
             let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let _ = tx.send(match result {
                 Ok(()) => Async::Created(created),
-                Err(e) => Async::Error(format!("Cannot create “{created}”: {e}")),
+                Err(e) => Async::Error(filemar_core::tf!("Cannot create “{}”: {}", created, e)),
             });
             ctx.request_repaint();
         });

@@ -65,6 +65,9 @@ impl App {
                 }
             }
             Cmd::Properties => self.open_properties(ctx, shared),
+            Cmd::Settings => self.open_settings(ctx, crate::prefs::Page::General, shared),
+            Cmd::KeyboardShortcuts => self.open_settings(ctx, crate::prefs::Page::Shortcuts, shared),
+            Cmd::About => self.open_settings(ctx, crate::prefs::Page::About, shared),
             Cmd::ToggleShell
             | Cmd::NewShell
             | Cmd::NewShellTab
@@ -290,7 +293,7 @@ impl App {
     }
 
     /// "Ctrl+Shift+P" style text for the command's shortcut.
-    pub(super) fn shortcut_text(ctx: &egui::Context, cmd: Cmd) -> Option<String> {
-        Command::get(cmd).shortcut.map(|s| ctx.format_shortcut(&s))
+    pub(super) fn shortcut_text(_ctx: &egui::Context, cmd: Cmd) -> Option<String> {
+        Command::get(cmd).shortcut_label()
     }
 }

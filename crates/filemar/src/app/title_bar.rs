@@ -132,10 +132,10 @@ fn caption_button(ui: &mut Ui, rect: Rect, caption: Caption, maximized: bool, p:
         }
     }
     let tip = match caption {
-        Caption::Minimize => "Minimize",
-        Caption::Maximize if maximized => "Restore down",
-        Caption::Maximize => "Maximize",
-        Caption::Close => "Close  Alt+F4",
+        Caption::Minimize => filemar_core::i18n::t("Minimize"),
+        Caption::Maximize if maximized => filemar_core::i18n::t("Restore down"),
+        Caption::Maximize => filemar_core::i18n::t("Maximize"),
+        Caption::Close => filemar_core::i18n::t("Close  Alt+F4"),
     };
     response.on_hover_text(tip).clicked()
 }

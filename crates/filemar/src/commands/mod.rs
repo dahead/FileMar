@@ -3,6 +3,7 @@
 //!
 //! What a command *does* lives in the app (`app::commands`); this module only describes it.
 
+pub mod keymap;
 mod table;
 
 pub use table::COMMANDS;
@@ -141,8 +142,9 @@ impl Menu {
         Menu::Help,
     ];
 
+    /// The menu's name in the UI language.
     pub fn label(self) -> &'static str {
-        match self {
+        filemar_core::i18n::t(match self {
             Menu::File => "File",
             Menu::Edit => "Edit",
             Menu::View => "View",
@@ -152,14 +154,16 @@ impl Menu {
             Menu::Favorites => "Favorites",
             Menu::Tools => "Tools",
             Menu::Help => "Help",
-        }
+        })
     }
 }
 
 pub struct Command {
     pub id: Cmd,
+    /// US English label (the translation key, see [`Command::text`]).
     pub label: &'static str,
-    pub shortcut: Option<KeyboardShortcut>,
+    /// Shortcut unless the user changed it ([`keymap`]).
+    pub default_shortcut: Option<KeyboardShortcut>,
     pub menu: Menu,
     /// Commands of one group stand together; a separator divides groups.
     pub group: u8,
@@ -174,12 +178,28 @@ impl Command {
     pub fn get(id: Cmd) -> &'static Command {
         COMMANDS.iter().find(|c| c.id == id).expect("every Cmd is in the table")
     }
+
+    /// The label in the UI language.
+    pub fn text(&self) -> &'static str {
+        filemar_core::i18n::t(self.label)
+    }
+
+    /// The submenu's name in the UI language.
+    pub fn submenu_text(&self) -> Option<&'static str> {
+        self.submenu.map(filemar_core::i18n::t)
+    }
+
+    /// The shortcut in effect, as the user reads it.
+    pub fn shortcut_label(&self) -> Option<String> {
+        keymap::shortcut(self.id).map(keymap::label)
+    }
 }
 
-/// Shortcuts of the ready commands, most specific first (`Ctrl+Shift+T` before `Ctrl+T`: egui matches extra
-/// Shift/Alt logically).
+/// Shortcuts in effect of the ready commands, most specific first (`Ctrl+Shift+T` before `Ctrl+T`: egui matches
+/// extra Shift/Alt logically).
 pub fn shortcuts_by_specificity() -> Vec<(KeyboardShortcut, Cmd)> {
-    let mut list: Vec<_> = COMMANDS.iter().filter(|c| c.ready).filter_map(|c| c.shortcut.map(|s| (s, c.id))).collect();
+    let mut list: Vec<_> =
+        COMMANDS.iter().filter(|c| c.ready).filter_map(|c| keymap::shortcut(c.id).map(|s| (s, c.id))).collect();
     let weight = |m: Modifiers| m.alt as u8 + m.shift as u8 + m.command as u8 + m.ctrl as u8;
     list.sort_by_key(|(s, _)| std::cmp::Reverse(weight(s.modifiers)));
     list

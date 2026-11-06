@@ -116,11 +116,11 @@ fn cell_text(list: &mut FileList, env: &mut Env, c: Column, item: u32, it: &file
 /// Type text until (or if) the system names it: "Folder", "TXT File", "File".
 pub fn type_fallback(ext: &str, dir: bool, out: &mut String) {
     if dir {
-        out.push_str("Folder");
+        out.push_str(filemar_core::i18n::t("Folder"));
     } else if ext.is_empty() {
-        out.push_str("File");
+        out.push_str(filemar_core::i18n::t("File"));
     } else {
         out.extend(ext.chars().flat_map(char::to_uppercase));
-        out.push_str(" File");
+        out.push_str(filemar_core::i18n::t(" File"));
     }
 }

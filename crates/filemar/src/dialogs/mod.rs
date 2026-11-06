@@ -10,4 +10,5 @@ pub enum Dialog {
     Properties(Properties),
     Rename(BatchRename),
     ExtractTo(crate::app::ExtractTo),
+    Settings(Box<crate::prefs::SettingsDialog>),
 }

@@ -83,9 +83,13 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   `preview/` preview pane and quick look, `dialogs/` properties and batch rename, `archive.rs` ZIP folders,
   `terminal/` embedded shells (session + I/O threads, view with row cache, input, the tab's terminal area; the
   emulator itself is core `terminal`, PTY/ConPTY is `Platform::spawn_shell`), `commands/` the
-  command registry (`Cmd` + table; what a command does is in `app/commands.rs`), `theme/` palettes, metrics (all
+  command registry (`Cmd` + table; what a command does is in `app/commands.rs`; `keymap.rs` = shortcuts in effect,
+  user overrides from the settings – read shortcuts through it, never `Command::default_shortcut`), `prefs/` the
+  settings window (pages, search, shortcut editor, about), `theme/` palettes, metrics (all
   sizes/durations) and the UI font.
   `machine.toml` (core `machine`) caches the GPU probe and the UI font; no migration code for any file format.
+- UI texts go through core `i18n`: `t("US English text")` or `filemar_core::tf!("{} items", n)`; the English text is
+  the key, German lives in `crates/filemar-core/src/i18n/de/*.rs`. Every new visible text needs a German entry.
 - egui needs the `default_fonts` feature explicitly (eframe used to enable it) – without it all text renders as boxes.
 - Windows resources (icon, PerMonitorV2/long-path manifest) are embedded by `crates/filemar/build.rs` via `winresource`
   from `assets/windows/`; Linux `.desktop` file and icon are in `assets/linux/`.

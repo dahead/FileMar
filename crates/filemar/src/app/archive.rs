@@ -4,6 +4,8 @@
 use super::{App, Shared};
 use crate::dialogs::Dialog;
 use filemar_core::control::Control;
+use filemar_core::i18n::t;
+use filemar_core::tf;
 use filemar_core::undo::UndoEntry;
 use filemar_core::zip_archive;
 use std::path::PathBuf;
@@ -53,7 +55,7 @@ impl App {
 
     pub(super) fn extract_here(&mut self, ctx: &egui::Context) {
         let archives = self.selected_zip_paths();
-        self.message("Extracting …", false);
+        self.message(t("Extracting …"), false);
         self.spawn_archive_job(ctx, move || {
             let control = Control::new();
             let mut done = ArchiveDone { created: Vec::new(), message: String::new(), error: false };
@@ -62,21 +64,19 @@ impl App {
                     Ok((_, result)) => {
                         done.created.extend(result.created);
                         if let Some((name, e)) = result.errors.first() {
-                            done.message = format!("Some items were not extracted – “{name}”: {e}");
+                            done.message = tf!("Some items were not extracted – “{}”: {}", name, e);
                             done.error = true;
                         }
                     }
                     Err(e) => {
-                        done.message = format!("Cannot extract “{}”: {e}", name_of(archive));
+                        done.message = tf!("Cannot extract “{}”: {}", name_of(archive), e);
                         done.error = true;
                     }
                 }
             }
             if !done.error {
-                done.message = format!(
-                    "Extracted into {}",
-                    done.created.iter().map(|p| name_of(p)).collect::<Vec<_>>().join(", ")
-                );
+                done.message =
+                    tf!("Extracted into {}", done.created.iter().map(|p| name_of(p)).collect::<Vec<_>>().join(", "));
             }
             done
         });
@@ -91,7 +91,7 @@ impl App {
     }
 
     pub(super) fn extract_to(&mut self, ctx: &egui::Context, archives: Vec<PathBuf>, target: PathBuf) {
-        self.message("Extracting …", false);
+        self.message(t("Extracting …"), false);
         self.spawn_archive_job(ctx, move || {
             let control = Control::new();
             let mut done = ArchiveDone { created: Vec::new(), message: String::new(), error: false };
@@ -100,18 +100,17 @@ impl App {
                     Ok(result) => {
                         done.created.extend(result.created);
                         if !result.skipped.is_empty() {
-                            done.message =
-                                format!("{} existing items were kept (not overwritten)", result.skipped.len());
+                            done.message = tf!("{} existing items were kept (not overwritten)", result.skipped.len());
                         }
                     }
                     Err(e) => {
-                        done.message = format!("Cannot extract “{}”: {e}", name_of(archive));
+                        done.message = tf!("Cannot extract “{}”: {}", name_of(archive), e);
                         done.error = true;
                     }
                 }
             }
             if done.message.is_empty() {
-                done.message = format!("Extracted to {}", target.display());
+                done.message = tf!("Extracted to {}", target.display());
             }
             done
         });
@@ -124,20 +123,18 @@ impl App {
         if sources.is_empty() {
             return;
         }
-        self.message("Compressing …", false);
+        self.message(t("Compressing …"), false);
         self.spawn_archive_job(ctx, move || {
             let target = zip_archive::archive_name(&dir, &sources);
             match zip_archive::compress(&sources, &target, &Control::new()) {
-                Ok(()) => ArchiveDone {
-                    message: format!("Created “{}”", name_of(&target)),
-                    created: vec![target],
-                    error: false,
-                },
-                Err(e) => ArchiveDone {
-                    created: Vec::new(),
-                    message: format!("Cannot create the ZIP file: {e}"),
-                    error: true,
-                },
+                Ok(()) => {
+                    ArchiveDone {
+                        message: tf!("Created “{}”", name_of(&target)), created: vec![target], error: false
+                    }
+                }
+                Err(e) => {
+                    ArchiveDone { created: Vec::new(), message: tf!("Cannot create the ZIP file: {}", e), error: true }
+                }
             }
         });
     }
@@ -174,9 +171,9 @@ pub(super) enum ExtractToAnswer {
 pub(super) fn extract_to_ui(ui: &mut egui::Ui, dialog: &mut ExtractTo) -> Option<ExtractToAnswer> {
     use crate::theme::metrics as m;
     ui.set_width(m::DIALOG_WIDTH + 120.0);
-    ui.label(egui::RichText::new("Extract to").size(m::FONT_HEADING).strong());
+    ui.label(egui::RichText::new(t("Extract to")).size(m::FONT_HEADING).strong());
     ui.add_space(8.0);
-    ui.label("Target folder (created if needed; existing files are kept):");
+    ui.label(t("Target folder (created if needed; existing files are kept):"));
     let field = ui.add(egui::TextEdit::singleline(&mut dialog.target).desired_width(f32::INFINITY));
     if !dialog.focused {
         dialog.focused = true;
@@ -186,11 +183,11 @@ pub(super) fn extract_to_ui(ui: &mut egui::Ui, dialog: &mut ExtractTo) -> Option
     let (enter, escape) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
     let mut answer = escape.then_some(ExtractToAnswer::Cancel);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.button("Cancel").clicked() {
+        if ui.button(t("Cancel")).clicked() {
             answer = Some(ExtractToAnswer::Cancel);
         }
         let valid = !dialog.target.trim().is_empty();
-        let extract = ui.add_enabled(valid, egui::Button::new(egui::RichText::new("Extract").strong()));
+        let extract = ui.add_enabled(valid, egui::Button::new(egui::RichText::new(t("Extract")).strong()));
         if valid && (extract.clicked() || enter) {
             answer = Some(ExtractToAnswer::Extract(dialog.archives.clone(), PathBuf::from(dialog.target.trim())));
         }

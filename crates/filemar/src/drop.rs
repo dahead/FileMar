@@ -157,11 +157,10 @@ pub fn take_target(ctx: &Context) -> Option<Target> {
 
 /// Text for the drag badge: "Move to Documents" / "Copy to Documents".
 pub fn effect_label(effect: DropEffect, folder: &Path) -> Option<String> {
-    let verb = match effect {
-        DropEffect::Copy => "Copy to",
-        DropEffect::Move => "Move to",
-        DropEffect::None | DropEffect::Link => return None,
-    };
     let name = folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy());
-    Some(format!("{verb} {name}"))
+    match effect {
+        DropEffect::Copy => Some(filemar_core::tf!("Copy to {}", name)),
+        DropEffect::Move => Some(filemar_core::tf!("Move to {}", name)),
+        DropEffect::None | DropEffect::Link => None,
+    }
 }

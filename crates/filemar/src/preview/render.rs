@@ -178,7 +178,11 @@ pub fn show_text(ui: &mut Ui, view: &mut TextView, wrap: bool, p: &Palette) {
         ui.label(galley);
         if view.truncated {
             ui.add_space(8.0);
-            ui.label(egui::RichText::new("Only the beginning of the file is shown.").color(p.text_tertiary).small());
+            ui.label(
+                egui::RichText::new(filemar_core::i18n::t("Only the beginning of the file is shown."))
+                    .color(p.text_tertiary)
+                    .small(),
+            );
         }
     });
 }

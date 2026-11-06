@@ -55,9 +55,9 @@ impl FileList {
         let ctx = self.ctx.clone();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
             let result = if !case_only && to.symlink_metadata().is_ok() {
-                Err(format!("Cannot rename: “{new}” already exists in this folder."))
+                Err(filemar_core::tf!("Cannot rename: “{}” already exists in this folder.", new))
             } else {
-                std::fs::rename(&from, &to).map_err(|e| format!("Cannot rename “{}”: {e}", r.original))
+                std::fs::rename(&from, &to).map_err(|e| filemar_core::tf!("Cannot rename “{}”: {}", r.original, e))
             };
             let _ = tx.send(match result {
                 Ok(()) => Async::Renamed { folder, old: r.original, new },

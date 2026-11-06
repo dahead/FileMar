@@ -161,3 +161,20 @@ pub const TERMINAL_PILL_MAX_TEXT: f32 = 180.0;
 pub const SPLITTER_GRIP: f32 = 6.0;
 /// Smallest width/height the terminals or the list next to them can be resized to.
 pub const TERMINAL_MIN_SIZE: f32 = 120.0;
+
+// ---- Settings window (phase 11)
+pub const SETTINGS_WIDTH: f32 = 940.0;
+pub const SETTINGS_HEIGHT: f32 = 660.0;
+/// Page list on the left.
+pub const SETTINGS_NAV_WIDTH: f32 = 210.0;
+pub const SETTINGS_SECTION_GAP: f32 = 22.0;
+/// Help text below a check box starts under its label.
+pub const SETTINGS_HELP_INDENT: f32 = 26.0;
+/// Label column left of drop-downs and shortcut buttons.
+pub const SETTINGS_LABEL_WIDTH: f32 = 240.0;
+pub const SETTINGS_CHOICE_WIDTH: f32 = 260.0;
+/// Theme preview cards.
+pub const THEME_CARD_WIDTH: f32 = 128.0;
+pub const THEME_CARD_HEIGHT: f32 = 80.0;
+/// Shortcut button (key cap) in the shortcut list.
+pub const KEYCAP_WIDTH: f32 = 170.0;

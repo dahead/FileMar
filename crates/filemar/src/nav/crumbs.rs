@@ -143,7 +143,7 @@ fn picker_rows(ui: &mut Ui, folder: &Path, next: Option<&str>, env: &NavEnv, pic
         Subfolders::Loading => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Reading subfolders …");
+                ui.label(filemar_core::i18n::t("Reading subfolders …"));
             });
             None
         }
@@ -152,7 +152,7 @@ fn picker_rows(ui: &mut Ui, folder: &Path, next: Option<&str>, env: &NavEnv, pic
             None
         }
         Subfolders::Ready(names) if names.is_empty() => {
-            ui.label(egui::RichText::new("No subfolders").weak());
+            ui.label(egui::RichText::new(filemar_core::i18n::t("No subfolders")).weak());
             None
         }
         Subfolders::Ready(names) => {

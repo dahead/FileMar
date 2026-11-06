@@ -138,6 +138,10 @@ impl Platform for LinuxPlatform {
         fonts::ui_font()
     }
 
+    fn ui_language(&self) -> String {
+        fonts::ui_language()
+    }
+
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {
         pty::shells()
     }

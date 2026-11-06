@@ -61,6 +61,10 @@ pub struct Shared {
     pub ops: crate::ops::Operations,
     /// Items cut to the clipboard (shown faded in every window).
     pub cut: Option<crate::list::CutMark>,
+    /// The OS UI language ("de-DE"), used while the language setting follows the system.
+    pub system_language: String,
+    /// Folder of the settings and session files.
+    pub config_dir: PathBuf,
 }
 
 impl Shared {
@@ -75,6 +79,8 @@ impl Shared {
         let _ = std::thread::Builder::new().name("shells".into()).spawn(move || {
             let _ = cell.set(platform.shells());
         });
+        let system_language = platform.ui_language();
+        apply_global(&settings, &system_language);
         Self {
             platform,
             settings,
@@ -89,11 +95,14 @@ impl Shared {
             tray: false,
             ops: crate::ops::Operations::new(platform),
             cut: None,
+            system_language,
+            config_dir,
         }
     }
 
     /// Saves the settings in the background and lets every window follow the change.
     pub fn save_settings(&mut self) {
+        apply_global(&self.settings, &self.system_language);
         self.settings_saver.send(self.settings.clone());
         self.settings_version += 1;
     }
@@ -116,4 +125,11 @@ impl Shared {
         let case = self.platform.path_case();
         self.session.recent_folders.visit(&folder.to_string_lossy(), case);
     }
+}
+
+/// Settings that live in process-wide state: the UI language and the keymap.
+fn apply_global(settings: &Settings, system_language: &str) {
+    use filemar_core::i18n::{self, Language};
+    i18n::set_language(Language::resolve(&settings.language, system_language));
+    crate::commands::keymap::apply(&settings.shortcuts);
 }

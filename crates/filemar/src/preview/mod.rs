@@ -10,6 +10,7 @@ pub use quick_look::QuickLook;
 
 use crate::theme::{Palette, metrics as m};
 use egui::{Rect, Ui};
+use filemar_core::i18n::t;
 use filemar_platform::Platform;
 use load::Loaded;
 use render::TextView;
@@ -120,10 +121,10 @@ impl Preview {
     /// Caption under the name: image dimensions.
     pub fn caption(&self) -> Option<String> {
         match &self.content {
-            Content::Image { original: Some((w, h)), .. } => Some(format!("{w} × {h} pixels")),
+            Content::Image { original: Some((w, h)), .. } => Some(filemar_core::tf!("{} × {} pixels", w, h)),
             Content::Image { texture, .. } => {
                 let [w, h] = texture.size();
-                Some(format!("{w} × {h} pixels"))
+                Some(filemar_core::tf!("{} × {} pixels", w, h))
             }
             _ => None,
         }
@@ -156,7 +157,7 @@ impl Preview {
                 }
                 ui.add_space(6.0);
             }
-            self.body(ui, p, "Select a file to preview it.");
+            self.body(ui, p, t("Select a file to preview it."));
         });
     }
 }

@@ -5,6 +5,7 @@ use super::layout::Layout;
 use super::{Env, FileList, columns, details, drag, grid, keys, pointer, rename};
 use crate::theme::metrics as m;
 use egui::{Align2, Rect, ScrollArea, Sense, Ui, Vec2, scroll_area::ScrollSource, vec2};
+use filemar_core::i18n::t;
 use filemar_core::settings::ViewMode;
 
 /// Where the content of the scroll area is on screen in this frame.
@@ -109,10 +110,10 @@ impl FileList {
         }
         let text = match &self.error {
             Some(e) => e.as_str(),
-            None if self.is_search_running() => "Searching …",
-            None if self.search.is_some() => "No results. Try a shorter text or another scope.",
-            None if self.is_filtered() => "No items match the filter.",
-            None => "This folder is empty.",
+            None if self.is_search_running() => t("Searching …"),
+            None if self.search.is_some() => t("No results. Try a shorter text or another scope."),
+            None if self.is_filtered() => t("No items match the filter."),
+            None => t("This folder is empty."),
         };
         let color = if self.error.is_some() { ui.visuals().error_fg_color } else { env.palette.text_tertiary };
         let pos = frame.clip.center_top() + vec2(0.0, 48.0);
@@ -125,15 +126,15 @@ impl FileList {
         let font = egui::TextStyle::Small.resolve(ui.style());
         let mut text = String::new();
         super::format::thousands(self.view.len() as u64, &mut text);
-        text.push_str(if self.view.len() == 1 { " item" } else { " items" });
+        text.push_str(t(if self.view.len() == 1 { " item" } else { " items" }));
         if self.is_loading() {
-            text.push_str("  ·  loading …");
+            text.push_str(t("  ·  loading …"));
         }
         let count = self.sel.count();
         if count > 0 {
             text.push_str("  ·  ");
             super::format::thousands(count as u64, &mut text);
-            text.push_str(" selected");
+            text.push_str(t(" selected"));
             let mut bytes = 0u64;
             let mut files = 0usize;
             for item in self.sel.in_order(&self.view) {
@@ -155,7 +156,7 @@ impl FileList {
             super::format::size_human(disk.free, &mut free);
             text.push_str("  ·  ");
             text.push_str(&free);
-            text.push_str(" free");
+            text.push_str(t(" free"));
         }
         ui.label(egui::RichText::new(text).font(font.clone()).color(palette.text_secondary));
         if let Some((message, error)) = &self.message {

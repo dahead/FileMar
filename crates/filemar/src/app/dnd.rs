@@ -201,7 +201,7 @@ impl App {
 fn paint_badge(ctx: &Context, drag: &Drag, effect: DropEffect, folder: &std::path::Path, shared: &Shared) {
     let Some(label) = drop::effect_label(effect, folder) else { return };
     let n = drag.paths.len();
-    let text = if n == 1 { label } else { format!("{label}  ·  {n} items") };
+    let text = if n == 1 { label } else { filemar_core::tf!("{}  ·  {} items", label, n) };
     let palette = theme::palette_ctx(shared.settings.theme, ctx);
     let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("drag_badge")));
     let font = egui::TextStyle::Small.resolve(&ctx.global_style());

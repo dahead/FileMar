@@ -48,7 +48,7 @@ impl App {
         if let Err(e) = shared.platform.show_native_menu(&paths, ParentWindow::default(), at)
             && let Some(list) = self.list_mut()
         {
-            list.show_message(format!("Cannot show the system menu: {e}"), true);
+            list.show_message(filemar_core::tf!("Cannot show the system menu: {}", e), true);
         }
     }
 }
@@ -129,7 +129,7 @@ impl MenuBuilder<'_> {
 
     fn button(&mut self, ui: &mut Ui, command: &Command, default: bool) {
         let checked = self.app.command_checked(self.ctx, command.id, self.shared) == Some(true);
-        let label = if checked { format!("✓  {}", command.label) } else { command.label.to_owned() };
+        let label = if checked { format!("✓  {}", command.text()) } else { command.text().to_owned() };
         let text = if default { RichText::new(label).strong() } else { RichText::new(label) };
         let mut button = egui::Button::new(text);
         if let Some(shortcut) = App::shortcut_text(self.ctx, command.id) {
@@ -146,9 +146,9 @@ impl MenuBuilder<'_> {
         self.submenu_of(ui, group, name, |c| c.submenu == Some(name));
     }
 
-    fn submenu_of(&mut self, ui: &mut Ui, group: u8, label: &str, filter: impl Fn(&Command) -> bool) {
+    fn submenu_of(&mut self, ui: &mut Ui, group: u8, label: &'static str, filter: impl Fn(&Command) -> bool) {
         self.separator_for(ui, group);
-        ui.menu_button(label, |ui| {
+        ui.menu_button(filemar_core::i18n::t(label), |ui| {
             ui.set_min_width(m::MENU_MIN_WIDTH);
             for command in COMMANDS.iter().filter(|c| c.ready && filter(c)) {
                 self.button(ui, command, false);

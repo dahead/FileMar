@@ -172,7 +172,7 @@ pub(super) fn new_tab_button(ui: &mut Ui, rect: Rect, p: &Palette) -> bool {
     let stroke = Stroke::new(1.2, p.text_secondary);
     ui.painter().line_segment([c + vec2(-6.0, 0.0), c + vec2(6.0, 0.0)], stroke);
     ui.painter().line_segment([c + vec2(0.0, -6.0), c + vec2(0.0, 6.0)], stroke);
-    resp.on_hover_text("New tab  Ctrl+T").clicked()
+    resp.on_hover_text(format!("{}  Ctrl+T", filemar_core::i18n::t("New tab"))).clicked()
 }
 
 /// Icon of a shell tab: a prompt (`>_`) in a rounded frame.

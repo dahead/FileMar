@@ -6,6 +6,8 @@
 use super::{App, Shared};
 use crate::list::CutMark;
 use filemar_core::file_ops::OpKind;
+use filemar_core::i18n::t;
+use filemar_core::tf;
 use filemar_platform::ClipboardFiles;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -54,21 +56,22 @@ impl App {
         let cut = cut && !list.is_read_only();
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
         shared.set_cut(cut.then(|| (list.folder().to_path_buf(), names)));
-        let what = if count == 1 { "1 item".to_owned() } else { format!("{count} items") };
-        let verb = if cut { "Cut" } else { "Copied" };
-        list.show_message(format!("{verb} {what} – paste with Ctrl+V"), false);
+        let what = if count == 1 { t("1 item").to_owned() } else { tf!("{} items", count) };
+        let message =
+            if cut { tf!("Cut {} – paste with Ctrl+V", what) } else { tf!("Copied {} – paste with Ctrl+V", what) };
+        list.show_message(message, false);
         let (platform, tx, ctx) = (shared.platform, self.clip.tx.clone(), ctx.clone());
         let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
             let paths = match crate::archive::materialize(&paths) {
                 Ok(paths) => paths,
                 Err(e) => {
-                    let _ = tx.send(ClipMsg::Error(format!("Cannot extract from the ZIP file: {e}")));
+                    let _ = tx.send(ClipMsg::Error(tf!("Cannot extract from the ZIP file: {}", e)));
                     ctx.request_repaint();
                     return;
                 }
             };
             if let Err(e) = platform.set_clipboard_files(&paths, cut) {
-                let _ = tx.send(ClipMsg::Error(format!("Could not use the clipboard: {e}")));
+                let _ = tx.send(ClipMsg::Error(tf!("Could not use the clipboard: {}", e)));
                 ctx.request_repaint();
             }
         });
@@ -113,8 +116,8 @@ impl App {
                             self.paste_files(ctx, files, target, shared);
                             None
                         }
-                        Ok(_) => Some("There are no files on the clipboard".to_owned()),
-                        Err(e) => Some(format!("Could not read the clipboard: {e}")),
+                        Ok(_) => Some(t("There are no files on the clipboard").to_owned()),
+                        Err(e) => Some(tf!("Could not read the clipboard: {}", e)),
                     }
                 }
             };

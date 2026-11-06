@@ -32,6 +32,22 @@ impl Runner {
         }
     }
 
+    /// Shows or removes the tray icon after the setting changed. Windows hidden in the tray come back first.
+    pub(super) fn sync_tray(&mut self) {
+        match (self.shared.settings.show_tray_icon, self.tray.is_some()) {
+            (true, false) => self.create_tray(),
+            (false, true) => {
+                let hidden: Vec<_> = self.windows.iter().filter(|(_, s)| !s.visible).map(|(id, _)| *id).collect();
+                for id in hidden {
+                    self.show_window(id);
+                }
+                self.tray = None;
+                self.shared.tray = false;
+            }
+            _ => {}
+        }
+    }
+
     fn create_tray(&mut self) {
         let Some(icon) =
             filemar_platform::image_util::decode(include_bytes!("../../../../assets/linux/filemar.png"), 64)
@@ -41,7 +57,11 @@ impl Runner {
         let spec = TraySpec {
             tooltip: filemar_core::APP_NAME.to_owned(),
             icon,
-            menu: vec![(TRAY_NEW_WINDOW, "New window".into()), (0, String::new()), (TRAY_EXIT, "Exit".into())],
+            menu: vec![
+                (TRAY_NEW_WINDOW, filemar_core::i18n::t("New window").into()),
+                (0, String::new()),
+                (TRAY_EXIT, filemar_core::i18n::t("Exit").into()),
+            ],
         };
         let proxy = self.proxy.clone();
         let on_event = Arc::new(move |event| {

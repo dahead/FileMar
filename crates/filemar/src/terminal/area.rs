@@ -6,6 +6,7 @@ use super::tab::TabTerminals;
 use super::{input, view};
 use crate::theme::{self, Palette, metrics as m};
 use egui::{Color32, EventFilter, Id, Pos2, Rect, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
+use filemar_core::i18n::t;
 use filemar_core::terminal::MouseMode;
 use filemar_core::terminal::shell::ShellInfo;
 use filemar_platform::Platform;
@@ -84,15 +85,28 @@ pub fn show(ui: &mut Ui, terms: &mut TabTerminals, env: &AreaEnv, actions: &mut 
     });
     response.context_menu(|ui| {
         ui.set_min_width(m::MENU_MIN_WIDTH);
-        if ui.add_enabled(copy_text.is_some(), egui::Button::new("Copy").shortcut_text("Ctrl+Shift+C")).clicked() {
+        if ui
+            .add_enabled(
+                copy_text.is_some(),
+                egui::Button::new(t("Copy")).shortcut_text(crate::commands::keymap::label(
+                    egui::KeyboardShortcut::new(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::C),
+                )),
+            )
+            .clicked()
+        {
             actions.extend(copy_text.clone().map(AreaAction::Copy));
         }
-        if ui.add(egui::Button::new("Paste").shortcut_text("Ctrl+V")).clicked() {
+        if ui
+            .add(egui::Button::new(t("Paste")).shortcut_text(crate::commands::keymap::label(
+                egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::V),
+            )))
+            .clicked()
+        {
             actions.push(AreaAction::RequestPaste);
         }
         ui.separator();
         session_menu(ui, index, shell_tab, actions);
-        if ui.button("Clear scrollback").clicked() {
+        if ui.button(t("Clear scrollback")).clicked() {
             actions.push(AreaAction::ClearHistory(index));
         }
     });
@@ -120,13 +134,13 @@ fn focus(ui: &Ui, response: &egui::Response, id: Id, area: Rect) {
 }
 
 fn session_menu(ui: &mut Ui, index: usize, shell_tab: bool, actions: &mut Vec<AreaAction>) {
-    if ui.button("Restart shell").clicked() {
+    if ui.button(t("Restart shell")).clicked() {
         actions.push(AreaAction::Restart(index));
     }
-    if !shell_tab && ui.button("Move shell to new tab").clicked() {
+    if !shell_tab && ui.button(t("Move shell to new tab")).clicked() {
         actions.push(AreaAction::ToTab(index));
     }
-    if ui.button("Close shell").clicked() {
+    if ui.button(t("Close shell")).clicked() {
         actions.push(AreaAction::Close(index));
     }
 }
@@ -155,9 +169,9 @@ fn strip_bar(ui: &mut Ui, terms: &TabTerminals, env: &AreaEnv, focused: bool, ac
             actions.push(AreaAction::Hide);
         }
         let (g, tip) = if terms.below {
-            (Glyph::Beside, "Show shells beside the list")
+            (Glyph::Beside, t("Show shells beside the list"))
         } else {
-            (Glyph::Below, "Show shells below the list")
+            (Glyph::Below, t("Show shells below the list"))
         };
         if button(ui, g, tip).clicked() {
             actions.push(AreaAction::ToggleBelow);
@@ -187,7 +201,7 @@ fn strip_bar(ui: &mut Ui, terms: &TabTerminals, env: &AreaEnv, focused: bool, ac
         ui.painter().with_clip_rect(text_rect).galley(text_rect.min, galley, p.text);
         let close = Rect::from_center_size(pos2(pill.right() - 4.0 - h * 0.4, cy), vec2(h * 0.8, h * 0.8));
         let close_resp = if active || resp.hovered() || ui.rect_contains_pointer(close) {
-            Some(icon_button(ui, close, Glyph::Close, "Close shell", p))
+            Some(icon_button(ui, close, Glyph::Close, t("Close shell"), p))
         } else {
             None
         };
@@ -204,7 +218,7 @@ fn strip_bar(ui: &mut Ui, terms: &TabTerminals, env: &AreaEnv, focused: bool, ac
         x += w + 4.0;
     }
     let plus = Rect::from_center_size(pos2(x + h / 2.0, cy), vec2(h, h));
-    let resp = icon_button(ui, plus, Glyph::Plus, "New shell (right-click: choose)", p);
+    let resp = icon_button(ui, plus, Glyph::Plus, t("New shell (right-click: choose)"), p);
     if resp.clicked() {
         actions.push(AreaAction::New(None));
     }

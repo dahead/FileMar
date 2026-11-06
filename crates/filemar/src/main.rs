@@ -21,6 +21,7 @@ mod icons;
 mod list;
 mod nav;
 mod ops;
+mod prefs;
 mod preview;
 mod render;
 mod runner;

@@ -102,7 +102,7 @@ fn syntax_of(ext: &str) -> Syntax {
 /// Loads the preview of `path` (blocking).
 pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool) -> Loaded {
     if is_dir {
-        return Loaded::Message("Folder".into());
+        return Loaded::Message(filemar_core::i18n::t("Folder").into());
     }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if filemar_platform::thumbnail::is_image_ext(&ext) {
@@ -122,9 +122,9 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool) -> Loaded {
         Ok(_) => match platform.thumbnail(path, 512) {
             // Documents with a system thumbnail (PDF, Office, video).
             Some(image) => Loaded::Image { image, original: None },
-            None => Loaded::Message("No preview for this file type".into()),
+            None => Loaded::Message(filemar_core::i18n::t("No preview for this file type").into()),
         },
-        Err(e) => Loaded::Message(format!("Cannot read the file: {e}")),
+        Err(e) => Loaded::Message(filemar_core::tf!("Cannot read the file: {}", e)),
     }
 }
 

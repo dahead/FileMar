@@ -9,6 +9,7 @@ use crate::commands::{Cmd, Command};
 use crate::theme::{self, Palette, metrics as m};
 use egui::text::{CCursor, CCursorRange};
 use egui::{Color32, Key, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
+use filemar_core::i18n::t;
 use filemar_platform::Platform;
 use std::path::{Path, PathBuf};
 
@@ -79,7 +80,7 @@ impl NavBar {
         ];
         for (glyph, enabled, cmd, tip, on_click) in buttons {
             let r = Rect::from_center_size(pos2(x + m::NAV_BUTTON / 2.0, cy), vec2(m::NAV_BUTTON, m::NAV_BUTTON));
-            if icon_button(ui, r, glyph, enabled, &tooltip(ui, tip, cmd), p) {
+            if icon_button(ui, r, glyph, enabled, &tooltip(ui, t(tip), cmd), p) {
                 action = Some(on_click);
             }
             x += m::NAV_BUTTON + 2.0;
@@ -88,7 +89,7 @@ impl NavBar {
             pos2(rect.right() - 8.0 - m::NAV_BUTTON / 2.0, cy),
             vec2(m::NAV_BUTTON, m::NAV_BUTTON),
         );
-        if icon_button(ui, refresh, Glyph::Refresh, true, &tooltip(ui, "Refresh", Cmd::Refresh), p) {
+        if icon_button(ui, refresh, Glyph::Refresh, true, &tooltip(ui, t("Refresh"), Cmd::Refresh), p) {
             action = Some(NavAction::Refresh);
         }
         let address = Rect::from_min_max(
@@ -130,7 +131,7 @@ impl NavBar {
             .id(id)
             .frame(egui::Frame::NONE)
             .desired_width(inner.width())
-            .hint_text("Type a path, e.g. ~/Documents");
+            .hint_text(t("Type a path, e.g. ~/Documents"));
         let mut output = field.show(&mut child);
         if !edit.focused {
             edit.focused = true;
@@ -163,9 +164,9 @@ impl NavBar {
         }
         let mut action = None;
         egui::Popup::menu(&resp).width(320.0).show(|ui| {
-            ui.label(egui::RichText::new("Recent folders").small().weak());
+            ui.label(egui::RichText::new(t("Recent folders")).small().weak());
             if env.recent.is_empty() {
-                ui.label(egui::RichText::new("No other folders visited yet").weak());
+                ui.label(egui::RichText::new(t("No other folders visited yet")).weak());
             }
             for path in &env.recent {
                 let r = ui.button(*path);
@@ -178,15 +179,16 @@ impl NavBar {
                 }
             }
         });
-        resp.on_hover_text(tooltip(ui, "Recent folders", Cmd::RecentFolders));
+        resp.on_hover_text(tooltip(ui, t("Recent folders"), Cmd::RecentFolders));
         action
     }
 }
 
 /// "Back  Alt+Left" from the command registry.
 fn tooltip(ui: &Ui, label: &str, cmd: Cmd) -> String {
-    match Command::get(cmd).shortcut {
-        Some(s) => format!("{label}  {}", ui.ctx().format_shortcut(&s)),
+    let _ = ui;
+    match Command::get(cmd).shortcut_label() {
+        Some(s) => format!("{label}  {s}"),
         None => label.to_owned(),
     }
 }

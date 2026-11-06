@@ -10,6 +10,7 @@ use crate::commands::{Cmd, Command};
 use crate::list::{FileList, Scope};
 use crate::theme::{self, Palette, metrics as m};
 use egui::{Color32, Key, Rect, Sense, Stroke, Ui, pos2, vec2};
+use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 
 /// Window-level state of the search UI.
@@ -41,9 +42,9 @@ pub fn box_width(width: f32) -> f32 {
 
 fn placeholder(scope: Scope) -> &'static str {
     match scope {
-        Scope::Folder => "Filter, e.g. *.jpg",
-        Scope::Subfolders => "Search subfolders",
-        Scope::Contents => "Search file contents",
+        Scope::Folder => t("Filter, e.g. *.jpg"),
+        Scope::Subfolders => t("Search subfolders"),
+        Scope::Contents => t("Search file contents"),
     }
 }
 
@@ -73,9 +74,9 @@ pub fn search_box(ui: &mut Ui, rect: Rect, list: &mut FileList, state: &mut Find
     let scope = list.find().scope;
     let mut new_scope = None;
     egui::Popup::menu(&scope_resp).width(240.0).show(|ui| {
-        ui.label(egui::RichText::new("Search in").small().weak());
+        ui.label(egui::RichText::new(t("Search in")).small().weak());
         for s in [Scope::Folder, Scope::Subfolders, Scope::Contents] {
-            let shortcut = Command::get(scope_command(s)).shortcut.map(|k| ui.ctx().format_shortcut(&k));
+            let shortcut = Command::get(scope_command(s)).shortcut_label();
             let button = egui::Button::selectable(s == scope, s.label()).shortcut_text(shortcut.unwrap_or_default());
             if ui.add(button).clicked() {
                 new_scope = Some(s);
@@ -83,7 +84,7 @@ pub fn search_box(ui: &mut Ui, rect: Rect, list: &mut FileList, state: &mut Find
             }
         }
     });
-    scope_resp.on_hover_text(format!("Search in: {}", scope.label()));
+    scope_resp.on_hover_text(filemar_core::tf!("Search in: {}", scope.label()));
     if let Some(s) = new_scope {
         list.set_find_scope(s, settings);
         list.focus_find(s, settings);
@@ -97,7 +98,7 @@ pub fn search_box(ui: &mut Ui, rect: Rect, list: &mut FileList, state: &mut Find
         let resp = ui.interact(clear, id.with("clear"), Sense::click());
         hover_fill(ui, clear, &resp, p);
         cross(ui, clear.center(), if resp.hovered() { p.text } else { p.text_secondary });
-        if resp.on_hover_text("Clear  Esc").clicked() {
+        if resp.on_hover_text(format!("{}  Esc", t("Clear"))).clicked() {
             list.clear_find(settings);
         }
         right = clear.left();
@@ -179,26 +180,32 @@ pub(crate) fn cross(ui: &Ui, c: egui::Pos2, color: Color32) {
 /// "Searching subfolders … 120 found", "120 found in 0.8 s", "12 of 340 items": the summary at the right end
 /// of the chips bar.
 fn summary(list: &FileList, out: &mut String) {
-    use crate::list::format::thousands;
+    use crate::list::format::{decimal, thousands};
     out.clear();
     let shown = list.shown_count();
     match list.search_scope() {
         Some(scope) => {
             let running = list.is_search_running();
             if running {
-                out.push_str(if scope == Scope::Contents { "Searching file contents … " } else { "Searching … " });
+                out.push_str(t(if scope == Scope::Contents {
+                    "Searching file contents … "
+                } else {
+                    "Searching … "
+                }));
             }
             thousands(shown as u64, out);
-            out.push_str(if shown == 1 { " result" } else { " results" });
+            out.push_str(t(if shown == 1 { " result" } else { " results" }));
             if let Some(elapsed) = list.search_elapsed() {
-                out.push_str(&format!(" in {:.1} s", elapsed.as_secs_f32()));
+                let mut secs = String::new();
+                decimal(elapsed.as_secs_f64(), 1, &mut secs);
+                out.push_str(&filemar_core::tf!(" in {} s", secs));
             }
         }
         None if list.find().is_active() => {
-            thousands(shown as u64, out);
-            out.push_str(" of ");
-            thousands(list.unfiltered_count() as u64, out);
-            out.push_str(" items");
+            let (mut shown_text, mut total) = (String::new(), String::new());
+            thousands(shown as u64, &mut shown_text);
+            thousands(list.unfiltered_count() as u64, &mut total);
+            out.push_str(&filemar_core::tf!("{} of {} items", shown_text, total));
         }
         None => {}
     }

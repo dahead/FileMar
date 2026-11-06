@@ -181,6 +181,10 @@ impl App {
         if self.settings_version != shared.settings_version {
             self.settings_version = shared.settings_version;
             theme::apply(&ctx, shared.settings.theme);
+            self.shortcuts = crate::commands::shortcuts_by_specificity();
+            if let Some(info) = self.renderer.clone() {
+                self.set_renderer(&ctx, info, shared);
+            }
         }
         self.ensure_list(&ctx, shared);
         if let Some(icons) = &mut self.icons {

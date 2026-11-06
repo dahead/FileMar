@@ -6,6 +6,7 @@ use super::{FindUi, chevron, cross, hover_fill, summary};
 use crate::list::FileList;
 use crate::theme::{self, Palette, metrics as m};
 use egui::{Align2, Rect, Sense, Stroke, Ui, pos2, vec2};
+use filemar_core::i18n::t;
 use filemar_core::listing::filter::{Age, Kind, MinSize};
 use filemar_core::settings::Settings;
 
@@ -25,7 +26,28 @@ const AGES: [(Age, &str); 5] = [
 ];
 
 fn label_of<T: PartialEq + Copy>(table: &[(T, &'static str)], value: T) -> &'static str {
-    table.iter().find(|(v, _)| *v == value).map_or("", |(_, l)| l)
+    table.iter().find(|(v, _)| *v == value).map_or("", |&(_, l)| t(l))
+}
+
+/// Text of the active date chip.
+fn age_chip(age: Age) -> &'static str {
+    match age {
+        Age::Any => "",
+        Age::Today => t("Modified: today"),
+        Age::ThisWeek => t("Modified: this week"),
+        Age::ThisMonth => t("Modified: this month"),
+        Age::ThisYear => t("Modified: this year"),
+    }
+}
+
+/// Tooltip of the remove button of the chip `name`.
+fn remove_tip(name: &str) -> &'static str {
+    match name {
+        "Kind" => t("Remove the kind filter"),
+        "Size" => t("Remove the size filter"),
+        "Date modified" => t("Remove the date modified filter"),
+        _ => t("Remove the type filter"),
+    }
 }
 
 /// What a chip asks for.
@@ -43,11 +65,11 @@ pub fn chips_bar(ui: &mut Ui, list: &mut FileList, state: &mut FindUi, settings:
     let mut x = rect.left() + 12.0;
     let cy = rect.center().y;
 
-    let kind_label = format!("Kind: {}", label_of(&KINDS, quick.kind));
+    let kind_label = filemar_core::tf!("Kind: {}", label_of(&KINDS, quick.kind));
     let kind = chip(ui, &mut x, cy, "Kind", &kind_label, quick.kind != Kind::Any, p);
     menu(&kind, |ui| {
         for (value, label) in KINDS {
-            if ui.add(egui::Button::selectable(quick.kind == value, label)).clicked() {
+            if ui.add(egui::Button::selectable(quick.kind == value, t(label))).clicked() {
                 quick.kind = value;
                 ui.close();
             }
@@ -57,11 +79,11 @@ pub fn chips_bar(ui: &mut Ui, list: &mut FileList, state: &mut FindUi, settings:
         quick.kind = Kind::Any;
     }
 
-    let size_label = label_of(&SIZES, quick.min_size).replace("At least", "≥");
+    let size_label = label_of(&SIZES, quick.min_size).replace(t("At least"), "≥");
     let size = chip(ui, &mut x, cy, "Size", &size_label, quick.min_size != MinSize::Any, p);
     menu(&size, |ui| {
         for (value, label) in SIZES {
-            if ui.add(egui::Button::selectable(quick.min_size == value, label)).clicked() {
+            if ui.add(egui::Button::selectable(quick.min_size == value, t(label))).clicked() {
                 quick.min_size = value;
                 ui.close();
             }
@@ -71,11 +93,11 @@ pub fn chips_bar(ui: &mut Ui, list: &mut FileList, state: &mut FindUi, settings:
         quick.min_size = MinSize::Any;
     }
 
-    let age_label = format!("Modified: {}", label_of(&AGES, quick.age).to_lowercase());
-    let age = chip(ui, &mut x, cy, "Date modified", &age_label, quick.age != Age::Any, p);
+    let age_label = age_chip(quick.age);
+    let age = chip(ui, &mut x, cy, "Date modified", age_label, quick.age != Age::Any, p);
     menu(&age, |ui| {
         for (value, label) in AGES {
-            if ui.add(egui::Button::selectable(quick.age == value, label)).clicked() {
+            if ui.add(egui::Button::selectable(quick.age == value, t(label))).clicked() {
                 quick.age = value;
                 ui.close();
             }
@@ -85,17 +107,17 @@ pub fn chips_bar(ui: &mut Ui, list: &mut FileList, state: &mut FindUi, settings:
         quick.age = Age::Any;
     }
 
-    let type_label = quick.extension.as_ref().map(|e| format!("Type: .{e}")).unwrap_or_default();
+    let type_label = quick.extension.as_ref().map(|e| filemar_core::tf!("Type: .{}", e)).unwrap_or_default();
     let ext = chip(ui, &mut x, cy, "Type", &type_label, quick.extension.is_some(), p);
     if egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&ext.0)) || ext.0.clicked() {
         let top = list.top_extensions();
         menu(&ext, |ui| {
-            if ui.add(egui::Button::selectable(quick.extension.is_none(), "Any type")).clicked() {
+            if ui.add(egui::Button::selectable(quick.extension.is_none(), t("Any type"))).clicked() {
                 quick.extension = None;
                 ui.close();
             }
             if top.is_empty() {
-                ui.label(egui::RichText::new("No files here").weak());
+                ui.label(egui::RichText::new(t("No files here")).weak());
             }
             for (e, count) in &top {
                 let selected = quick.extension.as_deref() == Some(e.as_str());
@@ -119,8 +141,8 @@ pub fn chips_bar(ui: &mut Ui, list: &mut FileList, state: &mut FindUi, settings:
         let resp = ui.interact(stop, ui.scope_id().with("stop_search"), Sense::click());
         frame(ui, stop, &resp, false, p);
         let font = egui::TextStyle::Body.resolve(ui.style());
-        ui.painter().text(stop.center(), Align2::CENTER_CENTER, "Stop", font, p.text);
-        if resp.on_hover_text("Stop searching (the results found so far stay)").clicked() {
+        ui.painter().text(stop.center(), Align2::CENTER_CENTER, t("Stop"), font, p.text);
+        if resp.on_hover_text(t("Stop searching (the results found so far stay)")).clicked() {
             list.stop_search();
         }
         right = stop.left() - 10.0;
@@ -140,13 +162,13 @@ fn chip(
     ui: &mut Ui,
     x: &mut f32,
     cy: f32,
-    name: &str,
+    name: &'static str,
     value: &str,
     active: bool,
     p: &Palette,
 ) -> (egui::Response, Option<ChipAction>) {
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let text = if active { value } else { name };
+    let text = if active { value } else { t(name) };
     let galley = ui.painter().layout_no_wrap(text.to_owned(), font, if active { p.accent } else { p.text });
     let tail = 22.0;
     let width = galley.size().x + 12.0 + tail;
@@ -161,7 +183,7 @@ fn chip(
         let remove = ui.interact(tail_rect.shrink(2.0), ui.scope_id().with(("chip_x", name)), Sense::click());
         hover_fill(ui, tail_rect.shrink(3.0), &remove, p);
         cross(ui, tail_rect.center(), if remove.hovered() { p.text } else { p.accent });
-        if remove.on_hover_text(format!("Remove the {} filter", name.to_lowercase())).clicked() {
+        if remove.on_hover_text(remove_tip(name)).clicked() {
             action = Some(ChipAction::Remove);
         }
     } else {

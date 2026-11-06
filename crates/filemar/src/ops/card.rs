@@ -7,7 +7,9 @@ use crate::list::format;
 use crate::theme::{self, Palette, metrics as m};
 use egui::{Button, Color32, Frame, Margin, RichText, Sense, TextEdit, Ui, vec2};
 use filemar_core::file_ops::{Phase, Resolution};
+use filemar_core::i18n::t;
 use filemar_core::listing::ItemMeta;
+use filemar_core::tf;
 use std::fmt::Write;
 use std::path::Path;
 
@@ -54,16 +56,16 @@ pub fn show(ui: &mut Ui, task: &mut Task, palette: &Palette, reduced_motion: boo
 
 fn buttons(ui: &mut Ui, task: &mut Task, actions: &mut Vec<PanelAction>) {
     if task.is_finished() {
-        if ui.button("Remove").on_hover_text("Remove from the list").clicked() {
+        if ui.button(t("Remove")).on_hover_text(t("Remove from the list")).clicked() {
             actions.push(PanelAction::Remove(task.id));
         }
         return;
     }
-    if ui.button("Cancel").on_hover_text("Stop this operation; what is done stays done").clicked() {
+    if ui.button(t("Cancel")).on_hover_text(t("Stop this operation; what is done stays done")).clicked() {
         task.cancel();
     }
     let paused = task.is_paused();
-    let pause = ui.add_enabled(task.conflict.is_none(), Button::new(if paused { "Resume" } else { "Pause" }));
+    let pause = ui.add_enabled(task.conflict.is_none(), Button::new(if paused { t("Resume") } else { t("Pause") }));
     if pause.clicked() {
         task.toggle_pause();
     }
@@ -74,16 +76,16 @@ fn state_line(ui: &mut Ui, task: &Task, palette: &Palette) {
     let s = &task.snapshot;
     let (state, color) = if let Some(outcome) = &task.outcome {
         match (outcome.cancelled, outcome.errors.len()) {
-            (true, _) => ("Cancelled", palette.text_secondary),
-            (false, 0) => ("Done", success(palette)),
-            (false, _) => ("Done with errors", ui.visuals().error_fg_color),
+            (true, _) => (t("Cancelled"), palette.text_secondary),
+            (false, 0) => (t("Done"), success(palette)),
+            (false, _) => (t("Done with errors"), ui.visuals().error_fg_color),
         }
     } else if task.conflict.is_some() {
-        ("Waiting for your decision", ui.visuals().warn_fg_color)
+        (t("Waiting for your decision"), ui.visuals().warn_fg_color)
     } else if task.is_paused() {
-        ("Paused", ui.visuals().warn_fg_color)
+        (t("Paused"), ui.visuals().warn_fg_color)
     } else if s.phase == Phase::Scanning {
-        ("Counting items …", palette.text_secondary)
+        (t("Counting items …"), palette.text_secondary)
     } else {
         ("", palette.text)
     };
@@ -91,7 +93,8 @@ fn state_line(ui: &mut Ui, task: &Task, palette: &Palette) {
     let mut a = String::new();
     if s.total_bytes > 0 {
         format::size_human(s.done_bytes.min(s.total_bytes), &mut a);
-        let _ = write!(text, "{a} of ");
+        text.push_str(&a);
+        text.push_str(t(" of "));
         format::size_human(s.total_bytes, &mut a);
         text.push_str(&a);
     }
@@ -99,17 +102,17 @@ fn state_line(ui: &mut Ui, task: &Task, palette: &Palette) {
         if !text.is_empty() {
             text.push_str("  ·  ");
         }
-        format::thousands(s.done_items.min(s.total_items), &mut text);
-        text.push_str(" of ");
-        format::thousands(s.total_items, &mut text);
-        text.push_str(if s.total_items == 1 { " item" } else { " items" });
+        let (mut done, mut total) = (String::new(), String::new());
+        format::thousands(s.done_items.min(s.total_items), &mut done);
+        format::thousands(s.total_items, &mut total);
+        text.push_str(&filemar_core::tf!("{} of {} items", done, total));
     }
     if let Some(rate) = task.rate() {
         format::size_human(rate as u64, &mut a);
         let _ = write!(text, "  ·  {a}/s");
         let left = s.total_bytes.saturating_sub(s.done_bytes) as f64 / rate;
         if left >= 1.0 {
-            let _ = write!(text, "  ·  {} left", duration(left));
+            text.push_str(&tf!("  ·  {} left", duration(left)));
         }
     }
     ui.horizontal(|ui| {
@@ -150,41 +153,41 @@ fn conflict(ui: &mut Ui, task: &mut Task, palette: &Palette) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let title = match &folder {
-                Some(f) => format!("“{name}” already exists in “{f}”"),
-                None => format!("“{name}” already exists"),
+                Some(f) => tf!("“{}” already exists in “{}”", name, f),
+                None => tf!("“{}” already exists", name),
             };
             ui.add(egui::Label::new(RichText::new(title).strong()).wrap());
             ui.add_space(6.0);
             let (src, dst) = (c.source_meta, c.target_meta);
             ui.columns(2, |cols| {
-                side(&mut cols[0], "New (source)", &c.source, src, dst, palette);
-                side(&mut cols[1], "Existing (target)", &c.target, dst, src, palette);
+                side(&mut cols[0], t("New (source)"), &c.source, src, dst, palette);
+                side(&mut cols[1], t("Existing (target)"), &c.target, dst, src, palette);
             });
             if c.same_size() {
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
-                    let same = if src.modified == dst.modified { "Same size and date" } else { "Same size" };
+                    let same = if src.modified == dst.modified { t("Same size and date") } else { t("Same size") };
                     ui.label(RichText::new(same).strong());
                     match &pending.compare {
                         Compare::None => {
-                            let hint = "Compare both files byte by byte";
-                            if ui.button("Compare contents").on_hover_text(hint).clicked() {
+                            let hint = t("Compare both files byte by byte");
+                            if ui.button(t("Compare contents")).on_hover_text(hint).clicked() {
                                 pending.start_compare(ui.ctx());
                             }
                         }
                         Compare::Running(..) => {
                             ui.spinner();
-                            ui.label(RichText::new("Comparing …").color(palette.text_secondary));
+                            ui.label(RichText::new(t("Comparing …")).color(palette.text_secondary));
                         }
                         Compare::Done(Ok(true)) => {
-                            ui.label(RichText::new("Identical content").strong().color(success(palette)));
+                            ui.label(RichText::new(t("Identical content")).strong().color(success(palette)));
                         }
                         Compare::Done(Ok(false)) => {
                             let red = ui.visuals().error_fg_color;
-                            ui.label(RichText::new("Different content").strong().color(red));
+                            ui.label(RichText::new(t("Different content")).strong().color(red));
                         }
                         Compare::Done(Err(e)) => {
-                            ui.label(RichText::new(format!("Cannot compare: {e}")).color(palette.text_secondary));
+                            ui.label(RichText::new(tf!("Cannot compare: {}", e)).color(palette.text_secondary));
                         }
                     }
                 });
@@ -192,19 +195,19 @@ fn conflict(ui: &mut Ui, task: &mut Task, palette: &Palette) {
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 let on_accent = if palette.dark { Color32::BLACK } else { Color32::WHITE };
-                let replace = Button::new(RichText::new("Replace").color(on_accent)).fill(palette.accent);
-                if ui.add(replace).on_hover_text("Overwrite the existing file").clicked() {
+                let replace = Button::new(RichText::new(t("Replace")).color(on_accent)).fill(palette.accent);
+                if ui.add(replace).on_hover_text(t("Overwrite the existing file")).clicked() {
                     decision = Some(Resolution::Replace);
                 }
-                if ui.button("Skip").on_hover_text("Keep the existing file, do not copy this one").clicked() {
+                if ui.button(t("Skip")).on_hover_text(t("Keep the existing file, do not copy this one")).clicked() {
                     decision = Some(Resolution::Skip);
                 }
-                let both = "Keep the existing file and save the new one with a number added, like “name (2).ext”";
-                if ui.button("Keep both").on_hover_text(both).clicked() {
+                let both = t("Keep the existing file and save the new one with a number added, like “name (2).ext”");
+                if ui.button(t("Keep both")).on_hover_text(both).clicked() {
                     decision = Some(Resolution::KeepBoth);
                 }
                 ui.add_space(8.0);
-                ui.checkbox(&mut pending.for_all, "Apply to all remaining conflicts");
+                ui.checkbox(&mut pending.for_all, t("Apply to all remaining conflicts"));
             });
         });
     if let Some(resolution) = decision {
@@ -223,16 +226,16 @@ fn side(ui: &mut Ui, label: &str, path: &Path, meta: ItemMeta, other: ItemMeta, 
     let mut bytes = String::new();
     format::thousands(meta.size, &mut bytes);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(&text).color(palette.text_secondary)).on_hover_text(format!("{bytes} bytes"));
+        ui.label(RichText::new(&text).color(palette.text_secondary)).on_hover_text(tf!("{} bytes", bytes));
         if meta.size > other.size {
-            ui.label(RichText::new("larger").strong().color(palette.accent));
+            ui.label(RichText::new(t("larger")).strong().color(palette.accent));
         }
     });
     format::date(meta.modified, &mut text);
     ui.horizontal(|ui| {
         ui.label(RichText::new(&text).color(palette.text_secondary));
         if meta.modified > other.modified {
-            ui.label(RichText::new("newer").strong().color(palette.accent));
+            ui.label(RichText::new(t("newer")).strong().color(palette.accent));
         }
     });
 }
@@ -241,15 +244,15 @@ fn errors(ui: &mut Ui, task: &mut Task, palette: &Palette) {
     let n = task.error_count();
     ui.horizontal(|ui| {
         let label = match (task.errors_open, n) {
-            (true, _) => "Hide errors".to_owned(),
-            (false, 1) => "Show 1 error".to_owned(),
-            (false, n) => format!("Show {n} errors"),
+            (true, _) => t("Hide errors").to_owned(),
+            (false, 1) => t("Show 1 error").to_owned(),
+            (false, n) => tf!("Show {} errors", n),
         };
         let red = ui.visuals().error_fg_color;
         if ui.add(Button::new(RichText::new(label).color(red)).frame(false)).clicked() {
             task.errors_open = !task.errors_open;
         }
-        if ui.button("Copy").on_hover_text("Copy the errors to the clipboard").clicked() {
+        if ui.button(t("Copy")).on_hover_text(t("Copy the errors to the clipboard")).clicked() {
             ui.ctx().copy_text(format!("{}\n{}", task.title(), task.errors_text));
         }
     });

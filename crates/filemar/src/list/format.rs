@@ -2,8 +2,26 @@
 //! writes into a caller-provided buffer, so formatting the visible rows does not allocate per frame.
 
 use chrono::{Local, TimeZone};
+use filemar_core::i18n::{Language, language, t};
 use filemar_core::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, FileItem};
 use std::fmt::Write;
+
+/// Thousands separator and decimal mark of the UI language ("1,234.5" / "1.234,5").
+fn separators() -> (char, char) {
+    if language() == Language::German { ('.', ',') } else { (',', '.') }
+}
+
+/// `{v:.decimals$}` with the decimal mark of the UI language ("0.8" / "0,8").
+pub fn decimal(v: f64, decimals: usize, out: &mut String) {
+    let start = out.len();
+    let _ = write!(out, "{v:.decimals$}");
+    let mark = separators().1;
+    if mark != '.'
+        && let Some(i) = out[start..].find('.')
+    {
+        out.replace_range(start + i..start + i + 1, ",");
+    }
+}
 
 /// Explorer's size column: kilobytes rounded up, with thousands separators ("1,234 KB").
 pub fn size_kb(bytes: u64, out: &mut String) {
@@ -18,7 +36,7 @@ pub fn size_human(bytes: u64, out: &mut String) {
     out.clear();
     const UNITS: [&str; 6] = ["bytes", "KB", "MB", "GB", "TB", "PB"];
     if bytes < 1024 {
-        let _ = write!(out, "{bytes} bytes");
+        let _ = write!(out, "{bytes} {}", t("bytes"));
         return;
     }
     let mut v = bytes as f64;
@@ -34,10 +52,11 @@ pub fn size_human(bytes: u64, out: &mut String) {
     } else {
         0
     };
-    let _ = write!(out, "{v:.decimals$}");
+    decimal(v, decimals, out);
     if decimals > 0 {
         // "1.50" -> "1.5", "2.00" -> "2"
-        let trimmed = out.trim_end_matches('0').trim_end_matches('.').len();
+        let mark = separators().1;
+        let trimmed = out.trim_end_matches('0').trim_end_matches(mark).len();
         out.truncate(trimmed);
     }
     out.push(' ');
@@ -67,8 +86,9 @@ pub fn attributes(item: &FileItem, out: &mut String) {
     }
 }
 
-/// "1,234,567"
+/// "1,234,567" ("1.234.567" in German)
 pub fn thousands(n: u64, out: &mut String) {
+    let sep = separators().0;
     let mut digits = [0u8; 20];
     let mut len = 0;
     let mut v = n;
@@ -83,7 +103,7 @@ pub fn thousands(n: u64, out: &mut String) {
     for i in (0..len).rev() {
         out.push(digits[i] as char);
         if i > 0 && i % 3 == 0 {
-            out.push(',');
+            out.push(sep);
         }
     }
 }
