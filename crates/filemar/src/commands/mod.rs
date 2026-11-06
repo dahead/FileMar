@@ -1,0 +1,155 @@
+//! Central command registry (`PLAN.md` §2.1). Every function of the app is a [`Command`]; the menu bar, the command
+//! palette, shortcuts, tooltips and (later) context menus and the shortcut settings all read this table.
+//!
+//! What a command *does* lives in the app (`app::commands`); this module only describes it.
+
+mod table;
+
+pub use table::COMMANDS;
+
+use egui::{Key, KeyboardShortcut, Modifiers};
+use filemar_core::settings::{Theme, ViewMode};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cmd {
+    // File
+    NewWindow,
+    NewTab,
+    ReopenClosedWindow,
+    NewFolder,
+    NewTextDocument,
+    Open,
+    OpenInNewTab,
+    OpenWith,
+    RunAsAdmin,
+    QuickLook,
+    ExtractHere,
+    ExtractTo,
+    CompressToZip,
+    OpenInSystemFileManager,
+    Properties,
+    CloseWindow,
+    Exit,
+    // Edit
+    Undo,
+    Cut,
+    Copy,
+    Paste,
+    CopyToSecondList,
+    MoveToSecondList,
+    Rename,
+    RenameMultiple,
+    Delete,
+    DeletePermanently,
+    ShowFileOperations,
+    SelectAll,
+    InvertSelection,
+    CopyPath,
+    // View
+    View(ViewMode),
+    HiddenItems,
+    SecondList,
+    AlwaysShowMenuBar,
+    Theme(Theme),
+    FullScreen,
+    CalculateFolderSizes,
+    Refresh,
+    // Go
+    Back,
+    Forward,
+    ParentFolder,
+    EnterAddress,
+    QuickJump,
+    CommandPalette,
+    Filter,
+    SearchSubfolders,
+    SearchContents,
+    // Tabs
+    CloseTab,
+    ReopenClosedTab,
+    DuplicateTab,
+    NextTab,
+    PreviousTab,
+    // Favorites, Tools, Help
+    ToggleFavorite,
+    Settings,
+    KeyboardShortcuts,
+    CheckForUpdates,
+    About,
+}
+
+/// Top-level menus of the menu bar, in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Menu {
+    File,
+    Edit,
+    View,
+    Go,
+    Tabs,
+    Favorites,
+    Tools,
+    Help,
+}
+
+impl Menu {
+    pub const ALL: [Menu; 8] =
+        [Menu::File, Menu::Edit, Menu::View, Menu::Go, Menu::Tabs, Menu::Favorites, Menu::Tools, Menu::Help];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Menu::File => "File",
+            Menu::Edit => "Edit",
+            Menu::View => "View",
+            Menu::Go => "Go",
+            Menu::Tabs => "Tabs",
+            Menu::Favorites => "Favorites",
+            Menu::Tools => "Tools",
+            Menu::Help => "Help",
+        }
+    }
+}
+
+pub struct Command {
+    pub id: Cmd,
+    pub label: &'static str,
+    pub shortcut: Option<KeyboardShortcut>,
+    pub menu: Menu,
+    /// Commands of one group stand together; a separator divides groups.
+    pub group: u8,
+    /// Shown in this submenu of [`Self::menu`] instead of directly in it.
+    pub submenu: Option<&'static str>,
+    /// Implemented. Commands of later phases are registered (ids, shortcuts reserved) but hidden until then.
+    pub ready: bool,
+}
+
+impl Command {
+    /// The command for `id` (the table is small; a linear scan beats any index here).
+    pub fn get(id: Cmd) -> &'static Command {
+        COMMANDS.iter().find(|c| c.id == id).expect("every Cmd is in the table")
+    }
+}
+
+/// Shortcuts of the ready commands, most specific first (`Ctrl+Shift+T` before `Ctrl+T`: egui matches extra
+/// Shift/Alt logically).
+pub fn shortcuts_by_specificity() -> Vec<(KeyboardShortcut, Cmd)> {
+    let mut list: Vec<_> = COMMANDS.iter().filter(|c| c.ready).filter_map(|c| c.shortcut.map(|s| (s, c.id))).collect();
+    let weight = |m: Modifiers| m.alt as u8 + m.shift as u8 + m.command as u8 + m.ctrl as u8;
+    list.sort_by_key(|(s, _)| std::cmp::Reverse(weight(s.modifiers)));
+    list
+}
+
+pub(crate) const fn key(k: Key) -> Option<KeyboardShortcut> {
+    Some(KeyboardShortcut::new(Modifiers::NONE, k))
+}
+pub(crate) const fn ctrl(k: Key) -> Option<KeyboardShortcut> {
+    Some(KeyboardShortcut::new(Modifiers::COMMAND, k))
+}
+pub(crate) const fn ctrl_shift(k: Key) -> Option<KeyboardShortcut> {
+    Some(KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), k))
+}
+pub(crate) const fn alt(k: Key) -> Option<KeyboardShortcut> {
+    Some(KeyboardShortcut::new(Modifiers::ALT, k))
+}
+pub(crate) const fn shift(k: Key) -> Option<KeyboardShortcut> {
+    Some(KeyboardShortcut::new(Modifiers::SHIFT, k))
+}

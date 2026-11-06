@@ -20,6 +20,7 @@ winit.workspace = true
 softbuffer.workspace = true
 hdrshot-egui-backend.workspace = true
 pollster.workspace = true
+memmap2 = "0.9.12"
 mimalloc = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.build-dependencies]

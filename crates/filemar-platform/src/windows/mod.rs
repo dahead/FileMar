@@ -4,6 +4,7 @@ mod autostart;
 mod clipboard;
 mod dir_reader;
 mod drives;
+mod fonts;
 mod gdi;
 mod icons;
 mod locations;
@@ -19,6 +20,7 @@ use crate::{
 };
 use filemar_core::dir_reader::DirReader;
 use filemar_core::file_ops::Trash;
+use filemar_core::machine::FontFace;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
 use std::io;
@@ -116,6 +118,10 @@ impl Platform for WindowsPlatform {
 
     fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()> {
         autostart::set(exe)
+    }
+
+    fn ui_font(&self) -> Option<FontFace> {
+        fonts::ui_font()
     }
 
     fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {

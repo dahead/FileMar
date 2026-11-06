@@ -74,10 +74,14 @@ impl Runner {
         let Some(startup) = self.startup.take() else { return Ok(()) };
         let attrs = Window::default_attributes()
             .with_title(filemar_core::APP_NAME)
-            .with_inner_size(LogicalSize::new(1200.0, 800.0));
+            .with_inner_size(LogicalSize::new(1200.0, 800.0))
+            .with_min_inner_size(LogicalSize::new(480.0, 320.0))
+            // Own title bar (app::title_bar), so the tabs can live in it.
+            .with_decorations(false);
         let window = Arc::new(event_loop.create_window(attrs).map_err(|e| format!("window: {e}"))?);
         let mut selection = Selection::new(startup.renderer, startup.machine, startup.config_dir);
         let renderer = selection.create(&window, &self.proxy)?;
+        self.app.setup(&self.ctx);
         self.app.set_renderer(&self.ctx, selection.info(renderer.as_ref()));
         let input = egui_winit::State::new(
             self.ctx.clone(),

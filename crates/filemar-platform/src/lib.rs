@@ -19,6 +19,7 @@ pub use types::*;
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::file_ops::Trash;
+use filemar_core::machine::FontFace;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
 use std::io;
@@ -81,6 +82,11 @@ pub trait Platform: Send + Sync {
     /// Shows a tray icon. `on_event` is called on a background thread. The icon disappears when the returned
     /// handle is dropped.
     fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>>;
+
+    // ---- Appearance -----------------------------------------------------------------------------------------
+    /// The UI font: Iosevka (falling back to the desktop's sans-serif font) on Linux, Segoe UI Variable on
+    /// Windows. May take ~10 ms (font lookup): cache the result.
+    fn ui_font(&self) -> Option<FontFace>;
 }
 
 /// Command line switch added to the autostart entry, so the app knows it was started at login.

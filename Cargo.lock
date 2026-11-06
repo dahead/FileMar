@@ -1184,6 +1184,7 @@ dependencies = [
  "filemar-core",
  "filemar-platform",
  "hdrshot-egui-backend",
+ "memmap2",
  "mimalloc",
  "pollster",
  "softbuffer",
