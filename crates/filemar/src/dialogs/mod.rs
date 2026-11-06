@@ -1,8 +1,9 @@
-//! Modal dialogs of a window: properties and batch rename.
+//! Modal dialogs of a window: properties, batch rename, open with, tab sessions and questions.
 
 pub mod batch_rename;
 pub mod open_with;
 pub mod properties;
+pub mod tab_sessions;
 
 pub use batch_rename::{BatchRename, RenameOutcome};
 pub use properties::Properties;
@@ -13,6 +14,7 @@ pub enum Dialog {
     ExtractTo(crate::app::ExtractTo),
     Settings(Box<crate::prefs::SettingsDialog>),
     OpenWith(open_with::OpenWith),
+    TabSessions(tab_sessions::TabSessions),
     /// Opening this many files at once (more than a few) waits for this question.
     ConfirmOpen(usize),
     /// Quitting while this many file operations run.

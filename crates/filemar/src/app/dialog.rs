@@ -104,6 +104,7 @@ impl App {
         let mut renamed = None;
         let mut extract = None;
         let mut open_confirmed = false;
+        let mut session_action = None;
         let modal = egui::Modal::new(egui::Id::unique("app_dialog")).show(ctx, |ui| match dialog {
             Dialog::ExtractTo(d) => match super::archive::extract_to_ui(ui, d) {
                 Some(super::archive::ExtractToAnswer::Cancel) => close = true,
@@ -119,6 +120,12 @@ impl App {
                 close = settings.ui(ui, shared, win, p);
             }
             Dialog::OpenWith(open_with) => close = open_with.ui(ui, p),
+            Dialog::TabSessions(d) => {
+                session_action = d.ui(ui, &shared.session.tab_sessions, self.tabs.tabs.len(), p);
+                if let Some(crate::dialogs::tab_sessions::SessionAction::Delete(i)) = &session_action {
+                    d.deleted = shared.session.tab_sessions.get(*i).cloned();
+                }
+            }
             Dialog::ConfirmExit(count) => {
                 if let Some(answer) = confirm_exit_ui(ui, *count) {
                     shared.requests.extend(answer);
@@ -145,12 +152,21 @@ impl App {
         });
         // Properties close on Esc or a click outside; batch rename only through its buttons (no lost input).
         let closes_outside = match &self.dialog {
-            Some(Dialog::Properties(_) | Dialog::ConfirmOpen(_) | Dialog::ConfirmExit(_) | Dialog::OpenWith(_)) => true,
+            Some(
+                Dialog::Properties(_)
+                | Dialog::ConfirmOpen(_)
+                | Dialog::ConfirmExit(_)
+                | Dialog::OpenWith(_)
+                | Dialog::TabSessions(_),
+            ) => true,
             Some(Dialog::Settings(s)) => !s.captures_keys(),
             _ => false,
         };
         if modal.should_close() && closes_outside {
             close = true;
+        }
+        if let Some(action) = session_action {
+            close |= self.tab_session_action(action, shared);
         }
         if close {
             self.dialog = None;

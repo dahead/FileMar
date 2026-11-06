@@ -88,11 +88,15 @@ pub enum Cmd {
     CloseTab,
     ReopenClosedTab,
     DuplicateTab,
+    /// Pin or unpin the active tab.
+    PinTab,
     NextTab,
     PreviousTab,
     /// Ctrl+1 … Ctrl+8 show that tab, Ctrl+9 the last one.
     SwitchTab(u8),
     ListAllTabs,
+    /// Save and open tab sessions.
+    TabSessions,
     MoveTabToNewWindow,
     CloseOtherTabs,
     CloseTabsToRight,

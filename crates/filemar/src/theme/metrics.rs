@@ -93,6 +93,8 @@ pub const TAB_MIN_WIDTH: f32 = 100.0;
 pub const TAB_CLOSE_MIN_WIDTH: f32 = 96.0;
 pub const TAB_RADIUS: u8 = 8;
 pub const TAB_PAD: f32 = 10.0;
+/// Width of a pinned tab (icon only).
+pub const TAB_PINNED_WIDTH: f32 = 2.0 * TAB_PAD + ICON_SMALL;
 pub const TAB_CLOSE_SIZE: f32 = 20.0;
 pub const NEW_TAB_BUTTON: f32 = 28.0;
 pub const GROUP_CHIP_HEIGHT: f32 = 22.0;

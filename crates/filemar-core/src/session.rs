@@ -65,6 +65,8 @@ pub struct DualPane {
 pub struct TabState {
     pub path: String,
     pub group_id: Option<String>,
+    /// Pinned tabs stand first, show only their icon and are never in a group.
+    pub pinned: bool,
     /// `None` = use the default view / sort order.
     pub view: Option<ViewMode>,
     pub sort: Option<SortOrder>,
@@ -86,6 +88,7 @@ impl Default for TabState {
         Self {
             path: String::new(),
             group_id: None,
+            pinned: false,
             view: None,
             sort: None,
             recursive: false,

@@ -161,7 +161,9 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
                 let active = i == tabs.active;
                 let file_drop = drag::file_drop_on_tab(tabs, &ctx, rect, i, &mut cmds);
                 let hovered = (resp.hovered() && !dragging) || file_drop;
-                let show_close = !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
+                let pinned = tabs.tabs[i].pinned;
+                let show_close =
+                    !pinned && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
                 let close = show_close.then(|| {
                     let r = paint::close_rect(rect);
                     let c = sui.interact(r, id.with("close"), Sense::click());
@@ -190,7 +192,7 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
                 }
                 if resp.drag_started_by(PointerButton::Primary) {
                     let origin = ctx.input(|inp| inp.pointer.press_origin()).unwrap_or(rect.min);
-                    let width = tabs.bar.tab_width;
+                    let width = if pinned { m::TAB_PINNED_WIDTH } else { tabs.bar.tab_width };
                     let ids = vec![tabs.tabs[i].id];
                     tabs.bar.drag = Some(Drag {
                         ids,
@@ -205,7 +207,7 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
                 }
                 resp.context_menu(|ui| menu::tab_menu(ui, tabs, i, &mut cmds));
                 if !dragging {
-                    resp.on_hover_text(tabs.tabs[i].path.to_string_lossy());
+                    super::hover::card(resp, &tabs.tabs[i], tabs, env.palette);
                 }
             }
         }
@@ -286,9 +288,10 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
         chip_widths.push(paint::chip_width(ui, group, tabs.group_span(&group.id).len()));
     }
     let collapsed = |i: usize| tabs.tabs[i].group.as_deref().and_then(|g| tabs.group(g)).is_some_and(|g| g.collapsed);
-    let visible = (0..tabs.tabs.len()).filter(|&i| !collapsed(i)).count().max(1);
+    let pinned = tabs.pinned_count();
+    let visible = (pinned..tabs.tabs.len()).filter(|&i| !collapsed(i)).count().max(1);
     let chips: f32 = chip_widths.iter().sum();
-    let avail = strip.width() - chips - m::NEW_TAB_BUTTON - 8.0;
+    let avail = strip.width() - chips - m::NEW_TAB_BUTTON - 8.0 - pinned as f32 * m::TAB_PINNED_WIDTH;
     let natural = (avail / visible as f32).clamp(m::TAB_MIN_WIDTH, m::TAB_MAX_WIDTH);
     let tab_w = tabs.bar.frozen_width.filter(|f| f * visible as f32 <= avail).unwrap_or(natural);
     tabs.bar.tab_width = tab_w;
@@ -313,7 +316,13 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
             items.push(Item { kind: Kind::Chip(g), key: chip_key(&tabs.groups[g].id), unit: units.len() - 1, x, w });
             x += w;
         }
-        let w = if is_collapsed { 0.0 } else { tab_w };
+        let w = if is_collapsed {
+            0.0
+        } else if tab.pinned {
+            m::TAB_PINNED_WIDTH
+        } else {
+            tab_w
+        };
         let joins_chip_unit = gi.is_some() && (is_collapsed || group_drag);
         if joins_chip_unit {
             if let Some(u) = units.last_mut() {
@@ -451,6 +460,7 @@ fn paint_ghost(tabs: &mut Tabs, ui: &Ui, strip: Rect, env: &mut BarEnv) {
     }
     for id in drag.ids.clone() {
         let Some(i) = tabs.position_of(id) else { continue };
+        let tab_w = if tabs.tabs[i].pinned { m::TAB_PINNED_WIDTH } else { tab_w };
         let rect = Rect::from_min_size(pos2(x, y), vec2(tab_w, height));
         let look =
             TabLook { active: i == tabs.active, hovered: false, close: None, group: None, separator: false, opacity };

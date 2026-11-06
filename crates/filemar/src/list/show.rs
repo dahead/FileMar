@@ -166,3 +166,12 @@ impl FileList {
         }
     }
 }
+
+impl FileList {
+    /// Number of shown items and the first `n` of them (name, is folder) in display order, for the tab preview.
+    pub fn preview_items(&self, n: usize) -> (usize, impl Iterator<Item = (&str, bool)>) {
+        let items =
+            self.view.iter().take(n).map(|&i| (self.listing.name(i as usize), self.listing.item(i as usize).is_dir()));
+        (self.view.len(), items)
+    }
+}
