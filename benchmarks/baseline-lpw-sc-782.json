@@ -1,0 +1,14 @@
+{
+  "build listing 100k": 13310512.5,
+  "filter 100k/*.pdf": 1330529.4288150044,
+  "filter 100k/no-such-name": 621595.7185734464,
+  "filter 100k/r": 624465.290775401,
+  "filter 100k/rep*_3?_*.txt": 1097281.4719101123,
+  "filter 100k/report_12": 655547.9558270676,
+  "insert position 100k": 206.45664166615012,
+  "rename preview 1k": 1041396.4646464647,
+  "sort 100k/Modified": 2492030.0,
+  "sort 100k/Name": 5776038.888888889,
+  "sort 100k/Size": 2419766.666666667,
+  "sort 100k/Type": 4603504.545454545
+}

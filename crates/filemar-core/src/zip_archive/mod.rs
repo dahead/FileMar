@@ -1,0 +1,171 @@
+//! ZIP archives as read-only folders, extracting and compressing.
+//!
+//! A path inside an archive looks like `C:\x\a.zip\sub\dir`: the first component ending in `.zip` that is
+//! an existing file is the archive, the rest is the folder inside it.
+
+mod compress;
+mod extract;
+
+pub use compress::{archive_name, compress};
+pub use extract::{ExtractResult, extract, extract_here};
+
+use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{self, BufReader};
+use std::path::{Path, PathBuf};
+
+/// Splits a virtual path into the archive file and the folder inside it (`/`-separated, no leading or
+/// trailing `/`). `None` if the path does not lead into an archive.
+pub fn split_zip_path(path: &Path) -> Option<(PathBuf, String)> {
+    let mut archive = PathBuf::new();
+    let mut components = path.components();
+    for c in components.by_ref() {
+        archive.push(c);
+        let is_zip =
+            c.as_os_str().to_str().is_some_and(|s| s.len() > 4 && s[s.len() - 4..].eq_ignore_ascii_case(".zip"));
+        if is_zip && archive.is_file() {
+            let inner: Vec<String> = components.map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+            return Some((archive, inner.join("/")));
+        }
+    }
+    None
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ZipEntry {
+    /// Full path inside the archive, `/`-separated, without trailing `/`.
+    pub path: String,
+    pub is_dir: bool,
+    pub size: u64,
+    /// Unix seconds (ZIP stores local time).
+    pub modified: i64,
+    /// Index in the archive; `None` for folders that only exist implicitly through their contents.
+    pub index: Option<usize>,
+}
+
+/// The table of contents of an archive, read once.
+pub struct ZipIndex {
+    pub entries: Vec<ZipEntry>,
+}
+
+impl ZipIndex {
+    pub fn open(archive: &Path) -> io::Result<ZipIndex> {
+        let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(io::Error::other)?;
+        let mut entries: Vec<ZipEntry> = Vec::with_capacity(zip.len());
+        let mut known: HashMap<String, usize> = HashMap::new();
+        for i in 0..zip.len() {
+            let file = zip.by_index_raw(i).map_err(io::Error::other)?;
+            let path = normalize(&file.name().map_err(io::Error::other)?);
+            // Unsafe names (`../x`, absolute paths) are neither shown nor extracted (zip slip).
+            if path.is_empty() || file.enclosed_name().is_none() {
+                continue;
+            }
+            let modified = file.last_modified().map_or(0, |t| dos_to_unix(&t));
+            let entry = ZipEntry { path, is_dir: file.is_dir(), size: file.size(), modified, index: Some(i) };
+            known.insert(entry.path.to_lowercase(), entries.len());
+            entries.push(entry);
+        }
+        // Add folders that only exist as prefixes of other entries, dated from their first entry.
+        let mut implicit = Vec::new();
+        for e in &entries {
+            let mut parent = e.path.as_str();
+            while let Some(slash) = parent.rfind('/') {
+                parent = &parent[..slash];
+                if known.contains_key(&parent.to_lowercase()) {
+                    break;
+                }
+                known.insert(parent.to_lowercase(), usize::MAX);
+                implicit.push(ZipEntry {
+                    path: parent.to_owned(),
+                    is_dir: true,
+                    size: 0,
+                    modified: e.modified,
+                    index: None,
+                });
+            }
+        }
+        entries.extend(implicit);
+        Ok(ZipIndex { entries })
+    }
+
+    /// Entries directly inside `folder` ("" = archive root). Matching is case-insensitive.
+    pub fn children(&self, folder: &str) -> io::Result<Vec<&ZipEntry>> {
+        let folder = normalize(folder).to_lowercase();
+        if !folder.is_empty() && !self.entries.iter().any(|e| e.is_dir && e.path.to_lowercase() == folder) {
+            return Err(io::Error::new(io::ErrorKind::NotFound, format!("{folder} not found in the archive")));
+        }
+        Ok(self
+            .entries
+            .iter()
+            .filter(|e| {
+                let lower = e.path.to_lowercase();
+                let rest =
+                    if folder.is_empty() { Some(lower.as_str()) } else { lower.strip_prefix(&format!("{folder}/")) };
+                rest.is_some_and(|r| !r.is_empty() && !r.contains('/'))
+            })
+            .collect())
+    }
+
+    /// `folder` as a listing for the file list.
+    pub fn listing(&self, folder: &str) -> io::Result<Listing> {
+        let children = self.children(folder)?;
+        let mut l = Listing::with_capacity(children.len());
+        for e in children {
+            let name = e.path.rsplit('/').next().unwrap_or(&e.path);
+            let attrs = if e.is_dir { ATTR_DIRECTORY } else { 0 };
+            l.push_str(name, ItemMeta { attrs, size: e.size, modified: e.modified, created: 0 });
+        }
+        Ok(l)
+    }
+
+    /// The entry at `path` and, for folders, every entry below it.
+    pub fn subtree(&self, path: &str) -> Vec<&ZipEntry> {
+        let path = normalize(path).to_lowercase();
+        let prefix = format!("{path}/");
+        self.entries
+            .iter()
+            .filter(|e| {
+                let lower = e.path.to_lowercase();
+                lower == path || lower.starts_with(&prefix)
+            })
+            .collect()
+    }
+}
+
+/// `\` -> `/`, no leading `./` or `/`, no trailing `/`.
+fn normalize(name: &str) -> String {
+    let name = name.replace('\\', "/");
+    name.trim_start_matches("./").trim_matches('/').to_owned()
+}
+
+fn dos_to_unix(t: &zip::DateTime) -> i64 {
+    use chrono::{Local, NaiveDate, TimeZone};
+    NaiveDate::from_ymd_opt(t.year().into(), t.month().into(), t.day().into())
+        .and_then(|d| d.and_hms_opt(t.hour().into(), t.minute().into(), t.second().into()))
+        .and_then(|dt| Local.from_local_datetime(&dt).earliest())
+        .map_or(0, |dt| dt.timestamp())
+}
+
+fn unix_to_dos(secs: i64) -> zip::DateTime {
+    use chrono::{Datelike, Local, TimeZone, Timelike};
+    Local
+        .timestamp_opt(secs, 0)
+        .single()
+        .and_then(|t| {
+            zip::DateTime::from_date_and_time(
+                t.year().clamp(1980, 2107) as u16,
+                t.month() as u8,
+                t.day() as u8,
+                t.hour() as u8,
+                t.minute() as u8,
+                t.second() as u8,
+            )
+            .ok()
+        })
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;
