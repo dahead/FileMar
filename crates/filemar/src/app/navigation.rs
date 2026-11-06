@@ -118,6 +118,7 @@ impl App {
     pub(super) fn after_frame(&mut self, ctx: &egui::Context, shared: &mut Shared) {
         let case = shared.platform.path_case();
         let mut new_tabs = Vec::new();
+        let mut undo = Vec::new();
         for tab in &mut self.tabs.tabs {
             let Some(list) = &mut tab.list else { continue };
             if let Some(from) = list.take_navigation() {
@@ -130,8 +131,12 @@ impl App {
             for request in list.take_requests() {
                 match request {
                     crate::list::ListRequest::OpenInNewTab(path) => new_tabs.push(path),
+                    crate::list::ListRequest::Undo(entry) => undo.push(entry),
                 }
             }
+        }
+        for entry in undo {
+            self.record_undo(entry, shared);
         }
         for path in new_tabs {
             self.open_in_new_tab(path);

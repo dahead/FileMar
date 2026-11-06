@@ -37,7 +37,7 @@ impl Platform for WindowsPlatform {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities { run_as_admin: true, open_with_dialog: true }
+        Capabilities { run_as_admin: true, open_with_dialog: true, trash_name: "Recycle Bin" }
     }
 
     fn path_case(&self) -> PathCase {

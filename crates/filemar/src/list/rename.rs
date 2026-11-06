@@ -56,7 +56,7 @@ impl FileList {
                 std::fs::rename(&from, &to).map_err(|e| format!("Cannot rename “{}”: {e}", r.original))
             };
             let _ = tx.send(match result {
-                Ok(()) => Async::Renamed(new),
+                Ok(()) => Async::Renamed { old: r.original, new },
                 Err(e) => Async::Error(e),
             });
             ctx.request_repaint();

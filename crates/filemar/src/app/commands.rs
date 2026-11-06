@@ -10,7 +10,7 @@ use filemar_core::history::FolderList;
 impl App {
     /// Runs `cmd` if it is ready and enabled.
     pub(super) fn run_command(&mut self, ctx: &egui::Context, cmd: Cmd, shared: &mut Shared) {
-        if !Command::get(cmd).ready || !self.command_enabled(cmd, shared) {
+        if !Command::get(cmd).ready || !self.command_enabled(cmd, shared) || self.modal_open() {
             return;
         }
         match cmd {
@@ -64,6 +64,10 @@ impl App {
             }
             Cmd::RecentFolders => self.nav.open_recent(),
             Cmd::ListAllTabs => self.tabs.bar.open_list(),
+            Cmd::Undo => self.undo(ctx, shared),
+            Cmd::Delete => self.delete_selected(false, shared),
+            Cmd::DeletePermanently => self.delete_selected(true, shared),
+            Cmd::ShowFileOperations => self.ops.panel_open = true,
             _ => {
                 if let Some(tab_cmd) = self.tab_command(cmd) {
                     menu::apply(&mut self.tabs, tab_cmd, &mut self.bar_actions);
@@ -111,6 +115,8 @@ impl App {
             Cmd::SelectAll => list.select_all(),
             Cmd::InvertSelection => list.invert_selection(),
             Cmd::Rename => list.begin_rename(),
+            Cmd::NewFolder => list.create_new(true),
+            Cmd::NewTextDocument => list.create_new(false),
             Cmd::CopyPath => ctx.copy_text(list.selected_paths_text()),
             Cmd::View(mode) => {
                 list.set_mode(mode, settings);
@@ -140,10 +146,11 @@ impl App {
             Cmd::RemoveTabFromGroup => tab.group.is_some(),
             Cmd::NextTab | Cmd::PreviousTab => n > 1,
             Cmd::SwitchTab(k) => k == 9 || (k as usize) <= n,
+            Cmd::Undo => self.can_undo(),
             _ => {
                 let Some(list) = self.tabs.active_list() else { return true };
                 match cmd {
-                    Cmd::Open | Cmd::Rename => list.has_selection(),
+                    Cmd::Open | Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently => list.has_selection(),
                     Cmd::OpenInNewTab => list.selected_folders() > 0,
                     Cmd::FolderColor(_) => list.selected_folders() > 0,
                     _ => true,
