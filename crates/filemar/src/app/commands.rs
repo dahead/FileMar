@@ -105,6 +105,7 @@ impl App {
             | Cmd::MoveShellToFolderTab
             | Cmd::ClearScrollback => self.run_shell_command(ctx, cmd, shared),
             Cmd::SecondList => self.toggle_second_list(ctx, shared),
+            Cmd::CompareLists => self.toggle_compare(ctx, shared),
             Cmd::CopyToSecondList => self.transfer_to_other(filemar_core::file_ops::OpKind::Copy, shared),
             Cmd::MoveToSecondList => self.transfer_to_other(filemar_core::file_ops::OpKind::Move, shared),
             Cmd::ExtractHere => self.extract_here(ctx),
@@ -230,6 +231,7 @@ impl App {
             Cmd::Refresh => list.refresh(),
             Cmd::SelectAll => list.select_all(),
             Cmd::InvertSelection => list.invert_selection(),
+            Cmd::SelectDifferences => list.select_differences(),
             Cmd::Rename => list.begin_rename(),
             Cmd::NewFolder => list.create_new(true),
             Cmd::NewTextDocument => list.create_new(false),
@@ -295,6 +297,7 @@ impl App {
                     Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes => !list.is_read_only(),
                     Cmd::CompressToZip => list.has_selection() && !list.is_read_only(),
                     Cmd::Open => list.has_selection(),
+                    Cmd::SelectDifferences => list.is_comparing(),
                     Cmd::CopyHash => list.selected_files() > 0 && !list.is_read_only(),
                     Cmd::Copy => list.has_selection(),
                     Cmd::CopyToSecondList => self.second.is_some() && list.has_selection(),
@@ -323,6 +326,7 @@ impl App {
             Cmd::Sidebar => Some(s.show_sidebar),
             Cmd::PreviewPane => Some(s.show_preview),
             Cmd::SecondList => Some(self.second.is_some()),
+            Cmd::CompareLists => Some(self.compare.on && self.second.is_some()),
             Cmd::PinTab => Some(self.tabs.active_tab().pinned),
             Cmd::QuickLook => Some(self.quick_look.as_ref().is_some_and(|q| q.open)),
             Cmd::ToggleFavorite => {

@@ -6,6 +6,7 @@ mod archive;
 mod bench;
 mod clipboard;
 mod commands;
+mod compare;
 mod context_menu;
 mod dialog;
 mod dnd;
@@ -96,6 +97,7 @@ pub struct App {
     rename_options: filemar_core::rename::RenameOptions,
     /// The update entry of the status bar was clicked: open the updates page.
     show_update: bool,
+    compare: compare::CompareState,
 }
 
 impl App {
@@ -140,6 +142,7 @@ impl App {
             dual_pane: session.dual_pane.clone(),
             rename_options: Default::default(),
             show_update: false,
+            compare: Default::default(),
         }
     }
 

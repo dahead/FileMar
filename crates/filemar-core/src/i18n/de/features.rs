@@ -113,4 +113,13 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Added", "Hinzugefügt"),
     ("Conflict", "Konflikt"),
     ("Git", "Git"),
+    // ---- Compare folders
+    ("Compare the two lists", "Die beiden Listen vergleichen"),
+    ("Select differences", "Unterschiede auswählen"),
+    ("{} only here", "{} nur hier"),
+    ("{} newer", "{} neuer"),
+    ("{} older", "{} älter"),
+    ("{} different", "{} verschieden"),
+    ("Compare: same contents", "Vergleich: gleicher Inhalt"),
+    ("Compare: {}", "Vergleich: {}"),
 ];
