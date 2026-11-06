@@ -32,13 +32,9 @@ pub(super) fn icon_cell(icon: f32) -> Vec2 {
 
 impl FileList {
     pub fn show(&mut self, ui: &mut Ui, env: &mut Env) {
+        self.reload_if_stale();
         self.receive(env.settings);
         self.sync_settings(env.settings);
-        if self.icons_generation != self.load_generation {
-            self.icons_generation = self.load_generation;
-            env.icons.new_folder();
-        }
-        env.icons.begin_frame();
         let available = ui.available_size();
         let cloud = self.is_cloud();
         let layout = match self.mode {
@@ -61,10 +57,10 @@ impl FileList {
             .id_salt("file_list")
             .auto_shrink(false)
             .scroll_source(ScrollSource::SCROLL_BAR | ScrollSource::MOUSE_WHEEL);
-        if std::mem::take(&mut self.reset_scroll) {
-            area = area.scroll_offset(Vec2::ZERO);
+        if let Some(offset) = self.scroll_reset.take() {
+            area = area.scroll_offset(offset);
         }
-        area.show_viewport(ui, |ui, viewport| {
+        let output = area.show_viewport(ui, |ui, viewport| {
             let n = self.view.len();
             let size = layout.content_size(n, available);
             let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
@@ -96,6 +92,7 @@ impl FileList {
             }
             self.empty_message(ui, &frame, env);
         });
+        self.scroll_offset = output.state.clamped_offset();
     }
 
     fn empty_message(&self, ui: &Ui, frame: &Frame, env: &Env) {
@@ -141,6 +138,13 @@ impl FileList {
                 text.push_str("  ·  ");
                 text.push_str(&size);
             }
+        }
+        if let Some(disk) = self.disk {
+            let mut free = String::new();
+            super::format::size_human(disk.free, &mut free);
+            text.push_str("  ·  ");
+            text.push_str(&free);
+            text.push_str(" free");
         }
         ui.label(egui::RichText::new(text).font(font.clone()).color(palette.text_secondary));
         if let Some(message) = &self.message {

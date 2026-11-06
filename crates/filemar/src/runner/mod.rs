@@ -1,67 +1,95 @@
-//! Own event loop runner (no eframe): winit window + egui-winit input + a [`Renderer`].
+//! Own event loop runner (no eframe): any number of winit windows, each with its own egui context, egui-winit
+//! input, [`Renderer`] and [`App`]; the state shared by all windows is [`Shared`]. Window management (open, close,
+//! moving tabs between windows, the session) is in [`windows`], the tray icon and other instances in [`outside`].
 
+mod outside;
 mod renderer_switch;
+mod windows;
 
 pub use renderer_switch::RendererInfo;
 
-use crate::app::App;
+use crate::app::{App, Shared};
 use crate::render::Renderer;
 use filemar_core::machine::MachineCache;
+use filemar_core::session::WindowSession;
 use filemar_core::settings::RendererChoice;
+use filemar_platform::TrayHandle;
+use filemar_platform::instance::Primary;
 use renderer_switch::{Selection, UserEvent};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
-/// What the runner needs besides the app.
+/// The session is written at most this often while it keeps changing (window dragged, many navigations).
+const SESSION_SAVE_INTERVAL: Duration = Duration::from_millis(1000);
+
+/// What the runner needs besides the shared state.
 pub struct Startup {
     pub renderer: RendererChoice,
     pub machine: MachineCache,
     pub config_dir: PathBuf,
+    pub fonts: Option<egui::FontDefinitions>,
+    /// Windows to open at start, and whether they are visible (start minimized to the tray).
+    pub windows: Vec<(WindowSession, bool)>,
+    /// This process is the single instance: later instances hand their command line to it.
+    pub instance: Option<Primary>,
 }
 
-/// Everything that belongs to the open window. Dropped in `exiting`, while the display connection
-/// still exists (dropping it after `run_app` returned crashed on Linux).
+/// Everything that belongs to one open window. Dropped while the display connection still exists (dropping it
+/// after `run_app` returned crashed on Linux).
 struct WindowState {
     // Field order matters: the renderer holds a surface of the window and must be dropped first.
     renderer: Box<dyn Renderer>,
     selection: Selection,
     input: egui_winit::State,
     info: egui::ViewportInfo,
+    ctx: egui::Context,
+    app: App,
+    repaint_at: Option<Instant>,
+    visible: bool,
     window: Arc<Window>,
 }
 
 struct Runner {
-    app: App,
-    ctx: egui::Context,
+    shared: Shared,
+    windows: HashMap<WindowId, WindowState>,
+    /// Window ids, most recently focused last.
+    order: Vec<WindowId>,
     proxy: EventLoopProxy<UserEvent>,
-    startup: Option<Startup>,
-    window: Option<WindowState>,
-    repaint_at: Option<Instant>,
+    choice: RendererChoice,
+    machine: MachineCache,
+    config_dir: PathBuf,
+    fonts: Option<egui::FontDefinitions>,
+    /// Windows to open once the event loop runs.
+    pending: Vec<(WindowSession, bool)>,
+    instance: Option<Primary>,
+    tray: Option<Box<dyn TrayHandle>>,
+    last_session_save: Instant,
     error: Option<String>,
     started: Instant,
 }
 
-pub fn run(app: App, startup: Startup) -> Result<(), String> {
+pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
     let event_loop = EventLoop::<UserEvent>::with_user_event().build().map_err(|e| format!("event loop: {e}"))?;
-    let ctx = egui::Context::default();
     let proxy = event_loop.create_proxy();
-    let repaint_proxy = proxy.clone();
-    ctx.set_request_repaint_callback(move |_| {
-        let _ = repaint_proxy.send_event(UserEvent::Repaint);
-    });
     let mut runner = Runner {
-        app,
-        ctx,
+        shared,
+        windows: HashMap::new(),
+        order: Vec::new(),
         proxy,
-        startup: Some(startup),
-        window: None,
-        repaint_at: None,
+        choice: startup.renderer,
+        machine: startup.machine,
+        config_dir: startup.config_dir,
+        fonts: startup.fonts,
+        pending: startup.windows,
+        instance: startup.instance,
+        tray: None,
+        last_session_save: Instant::now(),
         error: None,
         started: Instant::now(),
     };
@@ -70,111 +98,130 @@ pub fn run(app: App, startup: Startup) -> Result<(), String> {
 }
 
 impl Runner {
-    fn open_window(&mut self, event_loop: &ActiveEventLoop) -> Result<(), String> {
-        let Some(startup) = self.startup.take() else { return Ok(()) };
-        let attrs = Window::default_attributes()
-            .with_title(filemar_core::APP_NAME)
-            .with_inner_size(LogicalSize::new(1200.0, 800.0))
-            .with_min_inner_size(LogicalSize::new(480.0, 320.0))
-            // Own title bar (app::title_bar), so the tabs can live in it.
-            .with_decorations(false);
-        let window = Arc::new(event_loop.create_window(attrs).map_err(|e| format!("window: {e}"))?);
-        let mut selection = Selection::new(startup.renderer, startup.machine, startup.config_dir);
-        let renderer = selection.create(&window, &self.proxy)?;
-        self.app.setup(&self.ctx);
-        self.app.set_renderer(&self.ctx, selection.info(renderer.as_ref()));
-        let input = egui_winit::State::new(
-            self.ctx.clone(),
-            egui::ViewportId::ROOT,
-            &window,
-            Some(window.scale_factor() as f32),
-            None,
-            None,
-        );
-        let mut info = egui::ViewportInfo::default();
-        egui_winit::update_viewport_info(&mut info, &self.ctx, &window, true);
-        window.request_redraw();
-        self.window = Some(WindowState { renderer, selection, input, info, window });
-        Ok(())
-    }
-
-    fn paint(&mut self, event_loop: &ActiveEventLoop) {
-        let Some(state) = &mut self.window else { return };
-        egui_winit::update_viewport_info(&mut state.info, &self.ctx, &state.window, false);
+    fn paint(&mut self, event_loop: &ActiveEventLoop, id: WindowId) {
+        let Some(state) = self.windows.get_mut(&id) else { return };
+        egui_winit::update_viewport_info(&mut state.info, &state.ctx, &state.window, false);
         let mut raw_input = state.input.take_egui_input(&state.window);
         raw_input.viewports.insert(egui::ViewportId::ROOT, state.info.clone());
         state.info.events.clear();
 
-        let app = &mut self.app;
-        let mut output = self.ctx.run_ui(raw_input, |ui| app.ui(ui));
+        let settings_version = self.shared.settings_version;
+        let (app, shared) = (&mut state.app, &mut self.shared);
+        let mut output = state.ctx.run_ui(raw_input, |ui| app.ui(ui, shared));
         state.input.handle_platform_output(&state.window, output.platform_output);
-        let primitives = self.ctx.tessellate(output.shapes, output.pixels_per_point);
+        let primitives = state.ctx.tessellate(output.shapes, output.pixels_per_point);
         let textures = state.selection.frame_textures(output.textures_delta);
         state.renderer.paint(&primitives, textures, output.pixels_per_point);
 
-        let Some(viewport) = output.viewport_output.remove(&egui::ViewportId::ROOT) else { return };
-        if viewport.commands.iter().any(|c| matches!(c, egui::ViewportCommand::Close)) {
-            event_loop.exit();
-            return;
+        let mut close = false;
+        if let Some(viewport) = output.viewport_output.remove(&egui::ViewportId::ROOT) {
+            close = viewport.commands.iter().any(|c| matches!(c, egui::ViewportCommand::Close));
+            // Window commands from the UI: drag, resize, minimize, maximize, full screen, title, cursor.
+            let mut actions = Vec::new();
+            egui_winit::process_viewport_commands(
+                &state.ctx,
+                &mut state.info,
+                viewport.commands,
+                &state.window,
+                &mut actions,
+            );
+            if viewport.repaint_delay.is_zero() {
+                state.window.request_redraw();
+            } else if viewport.repaint_delay < Duration::from_secs(3600) {
+                state.repaint_at = Some(Instant::now() + viewport.repaint_delay);
+            }
         }
-        // Window commands from the UI: drag, resize, minimize, maximize, full screen, title, cursor.
-        let mut actions = Vec::new();
-        egui_winit::process_viewport_commands(
-            &self.ctx,
-            &mut state.info,
-            viewport.commands,
-            &state.window,
-            &mut actions,
-        );
-        if viewport.repaint_delay.is_zero() {
-            state.window.request_redraw();
-        } else if viewport.repaint_delay < Duration::from_secs(3600) {
-            self.repaint_at = Some(Instant::now() + viewport.repaint_delay);
+        // Another window follows a changed setting (theme, hidden items) in its next frame.
+        if self.shared.settings_version != settings_version {
+            self.redraw_all();
+        }
+        self.handle_requests(event_loop, id);
+        if close {
+            self.close_window(event_loop, id);
         }
     }
 
-    fn on_gpu_probed(&mut self, result: renderer_switch::ProbeResult) {
-        let Some(state) = &mut self.window else { return };
+    fn redraw_all(&self) {
+        for state in self.windows.values() {
+            state.window.request_redraw();
+        }
+    }
+
+    fn on_gpu_probed(&mut self, id: WindowId, result: renderer_switch::ProbeResult) {
+        let Some(state) = self.windows.get_mut(&id) else { return };
         if let Some(gpu) = state.selection.on_probe(result, &state.window) {
             // The new renderer is complete before the old one is dropped: no frame without a renderer.
             state.renderer = gpu;
             state.window.request_redraw();
             eprintln!("switched to {} after {} ms", state.renderer.name(), self.started.elapsed().as_millis());
         }
-        self.app.set_renderer(&self.ctx, state.selection.info(state.renderer.as_ref()));
+        self.machine = state.selection.machine().clone();
+        let info = state.selection.info(state.renderer.as_ref());
+        state.app.set_renderer(&state.ctx, info, &self.shared);
+    }
+
+    /// Writes the session when it changed, at most every [`SESSION_SAVE_INTERVAL`]; returns when to check again.
+    fn save_session_if_due(&mut self) -> Option<Instant> {
+        if !self.shared.session_dirty {
+            return None;
+        }
+        let due = self.last_session_save + SESSION_SAVE_INTERVAL;
+        if Instant::now() < due {
+            return Some(due);
+        }
+        self.collect_session();
+        self.shared.save_session();
+        self.last_session_save = Instant::now();
+        None
     }
 }
 
 impl ApplicationHandler<UserEvent> for Runner {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_none()
-            && let Err(e) = self.open_window(event_loop)
-        {
-            self.error = Some(e);
-            event_loop.exit();
+        if !self.windows.is_empty() || self.pending.is_empty() {
+            return;
         }
+        for (session, visible) in std::mem::take(&mut self.pending) {
+            if let Err(e) = self.open_window(event_loop, session, visible) {
+                self.error = Some(e);
+                event_loop.exit();
+                return;
+            }
+        }
+        self.start_outside_connections();
     }
 
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
         match event {
-            UserEvent::Repaint => {
-                if let Some(state) = &self.window {
+            UserEvent::Repaint(id) => {
+                if let Some(state) = self.windows.get(&id) {
                     state.window.request_redraw();
                 }
             }
-            UserEvent::GpuProbed(result) => self.on_gpu_probed(result),
+            UserEvent::GpuProbed(id, result) => self.on_gpu_probed(id, result),
+            UserEvent::Args(args) => self.on_args(event_loop, args),
+            UserEvent::Tray(event) => self.on_tray(event_loop, event),
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
-        let Some(state) = &mut self.window else { return };
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let Some(state) = self.windows.get_mut(&id) else { return };
         let response = state.input.on_window_event(&state.window, &event);
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::RedrawRequested => self.paint(event_loop),
+            WindowEvent::CloseRequested => self.close_window(event_loop, id),
+            WindowEvent::RedrawRequested => self.paint(event_loop, id),
             WindowEvent::Resized(size) => {
                 state.renderer.resize(size.width, size.height);
                 state.window.request_redraw();
+                self.track_geometry(id);
+            }
+            WindowEvent::Moved(_) => self.track_geometry(id),
+            WindowEvent::Focused(true) => {
+                self.order.retain(|w| *w != id);
+                self.order.push(id);
+                if response.repaint {
+                    state.window.request_redraw();
+                }
             }
             _ if response.repaint => state.window.request_redraw(),
             _ => {}
@@ -182,20 +229,25 @@ impl ApplicationHandler<UserEvent> for Runner {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-        self.window = None;
+        self.collect_session();
+        self.shared.finish();
+        self.tray = None;
+        self.windows.clear();
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        match self.repaint_at {
-            Some(at) if Instant::now() >= at => {
-                self.repaint_at = None;
-                if let Some(state) = &self.window {
+        let now = Instant::now();
+        let mut next = self.save_session_if_due();
+        for state in self.windows.values_mut() {
+            match state.repaint_at {
+                Some(at) if now >= at => {
+                    state.repaint_at = None;
                     state.window.request_redraw();
                 }
-                event_loop.set_control_flow(ControlFlow::Wait);
+                Some(at) => next = Some(next.map_or(at, |n: Instant| n.min(at))),
+                None => {}
             }
-            Some(at) => event_loop.set_control_flow(ControlFlow::WaitUntil(at)),
-            None => event_loop.set_control_flow(ControlFlow::Wait),
         }
+        event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 }

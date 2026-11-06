@@ -82,3 +82,35 @@ pub const AUTOSCROLL_SPEED: f32 = 900.0;
 pub const TYPE_AHEAD_RESET: f64 = 1.0;
 /// Hidden items are drawn with this opacity.
 pub const HIDDEN_OPACITY: f32 = 0.6;
+
+// ---- Tabs, navigation, sidebar (phase 6)
+/// Distance from the top of the title bar to the top of a tab.
+pub const TAB_TOP_GAP: f32 = 6.0;
+pub const TAB_MAX_WIDTH: f32 = 240.0;
+/// Narrowest tab: icon (and the close button of the active tab).
+pub const TAB_MIN_WIDTH: f32 = 40.0;
+/// Below this width only the active tab shows its close button.
+pub const TAB_CLOSE_MIN_WIDTH: f32 = 96.0;
+pub const TAB_RADIUS: u8 = 8;
+pub const TAB_PAD: f32 = 10.0;
+pub const TAB_CLOSE_SIZE: f32 = 20.0;
+pub const NEW_TAB_BUTTON: f32 = 28.0;
+pub const GROUP_CHIP_HEIGHT: f32 = 22.0;
+pub const GROUP_CHIP_PAD: f32 = 9.0;
+/// Chip of an unnamed group (a colored dot).
+pub const GROUP_CHIP_DOT: f32 = 22.0;
+pub const GROUP_LINE: f32 = 2.0;
+/// Space between a group chip and its neighbors.
+pub const GROUP_CHIP_MARGIN: f32 = 4.0;
+/// Dragging a tab this far above or below the tab bar detaches it (new window or another window).
+pub const TAB_DETACH_DISTANCE: f32 = 40.0;
+/// Navigation bar below the title bar (back, forward, up, address).
+pub const NAV_BAR_HEIGHT: f32 = 44.0;
+pub const NAV_BUTTON: f32 = 32.0;
+/// Breadcrumb chevron button (opens the subfolder picker).
+pub const CRUMB_CHEVRON: f32 = 20.0;
+pub const PICKER_MAX_HEIGHT: f32 = 420.0;
+pub const SIDEBAR_WIDTH: f32 = 220.0;
+pub const SIDEBAR_MIN_WIDTH: f32 = 140.0;
+pub const SIDEBAR_ROW_HEIGHT: f32 = 28.0;
+pub const SIDEBAR_INDENT: f32 = 16.0;

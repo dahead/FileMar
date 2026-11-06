@@ -1,5 +1,8 @@
 //! filemar – a fast file manager for Windows and Linux.
 //!
+//! Command line: `filemar [folder]` – with single instance (default) the folder opens as a tab in the running
+//! instance's most recently used window.
+//!
 //! Environment:
 //!   FILEMAR_RENDERER=auto|cpu|gpu   overrides the renderer setting (default: automatic)
 //!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
@@ -7,16 +10,24 @@
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod anim;
 mod app;
 mod commands;
 mod icons;
 mod list;
+mod nav;
 mod render;
 mod runner;
+mod sidebar;
+mod tabs;
 mod theme;
+mod watch;
 
 use filemar_core::machine::MachineCache;
+use filemar_core::session::{Session, TabState, WindowSession};
 use filemar_core::settings::Settings;
+use filemar_platform::instance::{self, Role};
+use std::path::{Path, PathBuf};
 
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
@@ -27,6 +38,20 @@ fn main() {
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let settings = Settings::load(&config_dir, platform.path_case());
+    let args: Vec<String> = std::env::args_os().skip(1).map(|a| resolve_arg(Path::new(&a))).collect();
+    let instance = if settings.single_instance {
+        match instance::acquire(filemar_core::APP_NAME, &args) {
+            Ok(Role::Secondary) => return,
+            Ok(Role::Primary(primary)) => Some(primary),
+            Err(e) => {
+                eprintln!("single instance unavailable ({e}), running on its own");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let session = Session::load(&config_dir);
     let mut machine = MachineCache::load(&config_dir);
     let fonts = ui_fonts(&mut machine, &config_dir);
 
@@ -37,19 +62,45 @@ fn main() {
         }),
         Err(_) => settings.renderer,
     };
-    let app = app::App::new(settings, config_dir.clone(), fonts, start_folder());
-    let startup = runner::Startup { renderer, machine, config_dir };
-    if let Err(e) = runner::run(app, startup) {
+    let autostart = args.iter().any(|a| a == filemar_platform::AUTOSTART_SWITCH);
+    let visible = !(autostart && settings.start_minimized && settings.show_tray_icon);
+    let folder = args.iter().find(|a| !a.starts_with("--")).map(PathBuf::from);
+    let windows = start_windows(&settings, &session, folder).into_iter().map(|w| (w, visible)).collect();
+    let shared = app::Shared::new(platform, settings, session, config_dir.clone());
+    let startup = runner::Startup { renderer, machine, config_dir, fonts, windows, instance };
+    if let Err(e) = runner::run(shared, startup) {
         eprintln!("filemar: {e}");
         std::process::exit(1);
     }
 }
 
-/// The folder given on the command line, else the home folder.
-fn start_folder() -> std::path::PathBuf {
-    let arg = std::env::args_os().nth(1).map(std::path::PathBuf::from).filter(|p| p.is_dir());
-    let folder = arg.or_else(std::env::home_dir).unwrap_or_else(|| std::path::PathBuf::from("/"));
-    std::path::absolute(&folder).unwrap_or(folder)
+/// An argument as another process can use it: absolute, and a file stands for its folder. Switches stay.
+fn resolve_arg(arg: &Path) -> String {
+    if arg.to_string_lossy().starts_with("--") {
+        return arg.to_string_lossy().into_owned();
+    }
+    let path = std::path::absolute(arg).unwrap_or_else(|_| arg.to_path_buf());
+    let folder = if path.is_file() { path.parent().map(Path::to_path_buf).unwrap_or(path) } else { path };
+    folder.to_string_lossy().into_owned()
+}
+
+/// The windows to open: the saved ones (with `folder` as a new tab in the most recent one), or one window.
+fn start_windows(settings: &Settings, session: &Session, folder: Option<PathBuf>) -> Vec<WindowSession> {
+    let tab = |path: PathBuf| TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
+    let mut windows = if settings.restore_tabs { session.windows.clone() } else { Vec::new() };
+    windows.retain(|w| !w.tabs.is_empty());
+    match (windows.last_mut(), folder) {
+        (Some(last), Some(folder)) => {
+            last.tabs.push(tab(folder));
+            last.active_tab = last.tabs.len() - 1;
+        }
+        (Some(_), None) => {}
+        (None, folder) => {
+            let path = folder.or_else(std::env::home_dir).unwrap_or_else(|| PathBuf::from("/"));
+            windows.push(WindowSession { tabs: vec![tab(path)], ..Default::default() });
+        }
+    }
+    windows
 }
 
 /// The UI font from the machine cache, or looked up (~10 ms, first start only) and cached.

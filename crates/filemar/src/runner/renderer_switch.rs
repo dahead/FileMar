@@ -8,14 +8,17 @@ use filemar_core::settings::RendererChoice;
 use std::path::PathBuf;
 use std::sync::Arc;
 use winit::event_loop::EventLoopProxy;
-use winit::window::Window;
+use winit::window::{Window, WindowId};
 
 /// Events sent to the event loop from other threads.
 pub enum UserEvent {
-    /// `ctx.request_repaint()` was called.
-    Repaint,
-    /// The background GPU probe finished.
-    GpuProbed(ProbeResult),
+    /// `ctx.request_repaint()` was called for the window.
+    Repaint(WindowId),
+    /// The background GPU probe of the window finished.
+    GpuProbed(WindowId, ProbeResult),
+    /// Command line of a later instance (single instance).
+    Args(Vec<String>),
+    Tray(filemar_platform::TrayEvent),
 }
 
 pub enum ProbeResult {
@@ -67,6 +70,11 @@ impl Selection {
                 Ok(renderer)
             }
         }
+    }
+
+    /// The machine cache with the probe result, for windows opened later.
+    pub fn machine(&self) -> &MachineCache {
+        &self.machine
     }
 
     pub fn info(&self, renderer: &dyn Renderer) -> RendererInfo {
@@ -133,6 +141,7 @@ impl Drop for Selection {
 }
 
 fn spawn_probe(window: Arc<Window>, proxy: EventLoopProxy<UserEvent>) {
+    let id = window.id();
     let spawned = std::thread::Builder::new().name("gpu-probe".into()).spawn(move || {
         let result = match GpuDevice::create(window) {
             Ok(device) if device.is_real => ProbeResult::Real(device),
@@ -140,7 +149,7 @@ fn spawn_probe(window: Arc<Window>, proxy: EventLoopProxy<UserEvent>) {
             Err(e) => ProbeResult::Failed(e),
         };
         // Fails only if the event loop is gone; the device is then dropped here.
-        let _ = proxy.send_event(UserEvent::GpuProbed(result));
+        let _ = proxy.send_event(UserEvent::GpuProbed(id, result));
     });
     if let Err(e) = spawned {
         eprintln!("cannot start the GPU probe: {e}");

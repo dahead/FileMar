@@ -1,0 +1,205 @@
+//! The navigation pane on the left: pinned folders, favorites and the platform's locations (user folders, cloud
+//! folders, bookmarks, drives, network), grouped under headers that collapse with a click. The shown folder is
+//! highlighted; click opens, middle click opens in a new tab, the context menu has the rest.
+
+use crate::icons::Icons;
+use crate::theme::{self, Palette, metrics as m};
+use egui::{Align2, Color32, Rect, Sense, TextStyle, Ui, pos2, vec2};
+use filemar_core::settings::Settings;
+use filemar_platform::{Location, LocationGroup, LocationKind};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+pub enum SideAction {
+    Go(PathBuf),
+    GoNewTab(PathBuf),
+    NewWindow(PathBuf),
+    Pin(PathBuf),
+    Unpin(PathBuf),
+    RemoveFavorite(PathBuf),
+}
+
+pub struct SideEnv<'a> {
+    pub settings: &'a Settings,
+    pub locations: Option<&'a [Location]>,
+    pub folder: &'a Path,
+    pub palette: &'static Palette,
+    pub icons: &'a mut Icons,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Section {
+    Pinned,
+    Favorites,
+    Group(LocationGroup),
+}
+
+impl Section {
+    fn title(self) -> &'static str {
+        match self {
+            Section::Pinned => "Pinned",
+            Section::Favorites => "Favorites",
+            Section::Group(LocationGroup::User) => "Folders",
+            Section::Group(LocationGroup::Cloud) => "Cloud",
+            Section::Group(LocationGroup::Bookmarks) => "Bookmarks",
+            Section::Group(LocationGroup::Drives) => "Drives",
+            Section::Group(LocationGroup::Network) => "Network",
+        }
+    }
+}
+
+struct Row<'a> {
+    name: std::borrow::Cow<'a, str>,
+    path: &'a Path,
+    indent: u8,
+    /// Grayed out (disconnected network drive).
+    dim: bool,
+}
+
+#[derive(Default)]
+pub struct Sidebar {
+    collapsed: HashSet<Section>,
+}
+
+impl Sidebar {
+    pub fn show(&mut self, ui: &mut Ui, env: &mut SideEnv) -> Option<SideAction> {
+        let mut action = None;
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            ui.add_space(6.0);
+            let s = env.settings;
+            let pinned = s.pinned_folders.iter().map(|p| row_for(Path::new(p)));
+            self.section(ui, env, Section::Pinned, pinned.collect(), &mut action);
+            let favorites = s.favorites.iter().map(|p| row_for(Path::new(p)));
+            self.section(ui, env, Section::Favorites, favorites.collect(), &mut action);
+            let Some(locations) = env.locations else {
+                ui.horizontal(|ui| {
+                    ui.add_space(12.0);
+                    ui.spinner();
+                });
+                return;
+            };
+            for group in [
+                LocationGroup::User,
+                LocationGroup::Cloud,
+                LocationGroup::Bookmarks,
+                LocationGroup::Drives,
+                LocationGroup::Network,
+            ] {
+                let rows: Vec<Row> = locations
+                    .iter()
+                    .filter(|l| l.group == group)
+                    .map(|l| Row {
+                        name: l.name.as_str().into(),
+                        path: &l.path,
+                        indent: l.indent,
+                        dim: l.kind == LocationKind::NetworkDrive { connected: false },
+                    })
+                    .collect();
+                self.section(ui, env, Section::Group(group), rows, &mut action);
+            }
+        });
+        action
+    }
+
+    fn section(
+        &mut self,
+        ui: &mut Ui,
+        env: &mut SideEnv,
+        section: Section,
+        rows: Vec<Row>,
+        action: &mut Option<SideAction>,
+    ) {
+        if rows.is_empty() {
+            return;
+        }
+        let p = env.palette;
+        let collapsed = self.collapsed.contains(&section);
+        let width = ui.available_width();
+        let (rect, resp) = ui.allocate_exact_size(vec2(width, m::SIDEBAR_ROW_HEIGHT - 4.0), Sense::click());
+        let small = TextStyle::Small.resolve(ui.style());
+        let color = if resp.hovered() { p.text } else { p.text_secondary };
+        let arrow = if collapsed { "›" } else { "⌄" };
+        ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, arrow, small.clone(), color);
+        ui.painter().text(rect.left_center() + vec2(26.0, 0.0), Align2::LEFT_CENTER, section.title(), small, color);
+        if resp.clicked() {
+            if collapsed {
+                self.collapsed.remove(&section);
+            } else {
+                self.collapsed.insert(section);
+            }
+        }
+        if !collapsed {
+            for row in &rows {
+                if let Some(a) = row_ui(ui, env, section, row) {
+                    *action = Some(a);
+                }
+            }
+        }
+        ui.add_space(6.0);
+    }
+}
+
+fn row_for(path: &Path) -> Row<'_> {
+    Row { name: crate::tabs::folder_title(path), path, indent: 0, dim: false }
+}
+
+fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option<SideAction> {
+    let p = env.palette;
+    let width = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, m::SIDEBAR_ROW_HEIGHT), Sense::click());
+    let case = env.settings.folder_colors.case();
+    let current = case.eq(&row.path.to_string_lossy(), &env.folder.to_string_lossy());
+    let fill = match (current, resp.is_pointer_button_down_on(), resp.hovered()) {
+        (true, _, _) => theme::mix(p.content, p.accent, 0.18),
+        (false, true, _) => theme::mix(p.content, p.text, 0.05),
+        (false, false, true) => theme::mix(p.content, p.text, 0.08),
+        _ => Color32::TRANSPARENT,
+    };
+    let inner = rect.shrink2(vec2(4.0, 1.0));
+    ui.painter().rect_filled(inner, m::RADIUS_CONTROL, fill);
+    let x = inner.left() + 12.0 + row.indent as f32 * m::SIDEBAR_INDENT;
+    let px = (m::ICON_SMALL * ui.ctx().pixels_per_point()).round() as u32;
+    let icon = match env.settings.folder_colors.get(row.path) {
+        Some(color) => env.icons.folder_icon(color, px),
+        None => env.icons.type_icon("", true, px),
+    };
+    let icon_rect = Rect::from_center_size(pos2(x + 8.0, inner.center().y), vec2(16.0, 16.0));
+    if let Some(icon) = icon {
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        let tint = if row.dim { Color32::from_white_alpha(110) } else { Color32::WHITE };
+        ui.painter().image(icon.id, icon_rect, uv, tint);
+    }
+    let text_x = x + 16.0 + m::ICON_GAP;
+    let color = if row.dim { p.text_tertiary } else { p.text };
+    let font = TextStyle::Body.resolve(ui.style());
+    let painter = ui.painter().with_clip_rect(inner.shrink2(vec2(2.0, 0.0)));
+    painter.text(pos2(text_x, inner.center().y), Align2::LEFT_CENTER, &row.name, font, color);
+
+    let path = row.path.to_path_buf();
+    let mut action = None;
+    if resp.clicked() && !current {
+        action = Some(SideAction::Go(path.clone()));
+    } else if resp.middle_clicked() {
+        action = Some(SideAction::GoNewTab(path.clone()));
+    }
+    let pinned = env.settings.pinned_folders.iter().any(|x| case.eq(x, &path.to_string_lossy()));
+    resp.context_menu(|ui| {
+        let mut item = |ui: &mut Ui, label: &str, a: SideAction| {
+            if ui.button(label).clicked() {
+                action = Some(a);
+                ui.close();
+            }
+        };
+        item(ui, "Open", SideAction::Go(path.clone()));
+        item(ui, "Open in new tab", SideAction::GoNewTab(path.clone()));
+        item(ui, "Open in new window", SideAction::NewWindow(path.clone()));
+        ui.separator();
+        match section {
+            Section::Favorites => item(ui, "Remove from favorites", SideAction::RemoveFavorite(path.clone())),
+            _ if pinned => item(ui, "Unpin from navigation pane", SideAction::Unpin(path.clone())),
+            _ => item(ui, "Pin to navigation pane", SideAction::Pin(path.clone())),
+        }
+    });
+    resp.on_hover_text(row.path.to_string_lossy());
+    action
+}

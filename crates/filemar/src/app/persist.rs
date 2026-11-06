@@ -1,33 +1,56 @@
-//! Saves the settings on a background thread (never on the UI thread). Several quick changes in a row (e.g.
-//! clicking through themes) are written once: the thread only writes the newest state it has received.
+//! Saves settings and the session on background threads (never on the UI thread). Several quick changes in a row
+//! (clicking through themes, dragging a window) are written once: the thread only writes the newest state it has
+//! received.
 
+use filemar_core::session::Session;
 use filemar_core::settings::Settings;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 
-pub struct SettingsSaver {
-    tx: Option<Sender<Settings>>,
+pub struct Saver<T> {
+    tx: Option<Sender<T>>,
+    thread: Option<std::thread::JoinHandle<()>>,
 }
 
-impl SettingsSaver {
-    pub fn new(config_dir: PathBuf) -> Self {
-        let (tx, rx) = channel::<Settings>();
-        let spawned = std::thread::Builder::new().name("save-settings".into()).spawn(move || {
-            while let Ok(mut settings) = rx.recv() {
+impl<T: Send + 'static> Saver<T> {
+    fn new(name: &str, dir: PathBuf, save: fn(&T, &Path) -> std::io::Result<()>) -> Self {
+        let (tx, rx) = channel::<T>();
+        let what = name.to_owned();
+        let spawned = std::thread::Builder::new().name(format!("save-{name}")).spawn(move || {
+            while let Ok(mut value) = rx.recv() {
                 while let Ok(newer) = rx.try_recv() {
-                    settings = newer;
+                    value = newer;
                 }
-                if let Err(e) = settings.save(&config_dir) {
-                    eprintln!("cannot save the settings: {e}");
+                if let Err(e) = save(&value, &dir) {
+                    eprintln!("cannot save the {what}: {e}");
                 }
             }
         });
-        Self { tx: spawned.is_ok().then_some(tx) }
-    }
-
-    pub fn save(&self, settings: &Settings) {
-        if let Some(tx) = &self.tx {
-            let _ = tx.send(settings.clone());
+        match spawned {
+            Ok(thread) => Self { tx: Some(tx), thread: Some(thread) },
+            Err(_) => Self { tx: None, thread: None },
         }
     }
+
+    pub fn send(&self, value: T) {
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(value);
+        }
+    }
+
+    /// Writes what is still waiting and stops the thread (at exit).
+    pub fn finish(&mut self) {
+        self.tx = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+pub fn settings_saver(dir: PathBuf) -> Saver<Settings> {
+    Saver::new("settings", dir, Settings::save)
+}
+
+pub fn session_saver(dir: PathBuf) -> Saver<Session> {
+    Saver::new("session", dir, Session::save)
 }

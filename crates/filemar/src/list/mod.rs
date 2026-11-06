@@ -1,6 +1,7 @@
-//! The file list of one folder: loading (streamed from a worker), sorting and hiding on index vectors, selection,
+//! The file list of one tab: loading (streamed from a worker), sorting and hiding on index vectors, selection,
 //! and the five views (details, list, tiles, medium and large icons), all virtualized – only visible rows are
-//! drawn. What the commands do with it is in [`actions`].
+//! drawn. Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with
+//! the list is in [`actions`].
 
 mod actions;
 mod columns;
@@ -10,6 +11,7 @@ mod grid;
 mod keys;
 mod layout;
 mod loader;
+mod nav;
 mod paint;
 mod pointer;
 mod rename;
@@ -23,11 +25,12 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::Listing;
 use filemar_core::listing::sort::{self, SortOrder};
 use filemar_core::settings::{Settings, ViewMode};
-use filemar_platform::{LocationGroup, Platform};
+use filemar_platform::{DiskSpace, Location, LocationGroup, Platform};
 use layout::Layout;
 use loader::{Loader, Msg};
+use nav::Snapshot;
 use selection::Selection;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, OnceLock};
@@ -45,10 +48,16 @@ pub struct Env<'a> {
     pub settings_changed: bool,
 }
 
-/// Results of background work started by the list (opening files, renaming).
+/// What the list asks of its tab or window.
+pub enum ListRequest {
+    OpenInNewTab(PathBuf),
+}
+
+/// Results of background work started by the list (opening files, renaming, disk space).
 enum Async {
     Error(String),
     Renamed(String),
+    Disk(PathBuf, Option<DiskSpace>),
 }
 
 pub struct FileList {
@@ -65,22 +74,32 @@ pub struct FileList {
     sort: SortOrder,
     show_hidden: bool,
     loader: Option<Loader>,
-    /// Refresh: the new listing is collected here and replaces the shown one when complete (no flicker).
-    incoming: Option<Listing>,
+    /// The running load replaces the shown items only when complete (refresh, cached folder): no flicker.
+    reloading: bool,
+    /// The folder changed while this tab was in the background: reload when it is shown.
+    stale: bool,
     error: Option<String>,
     /// Message for the status bar (e.g. a file that could not be opened).
     message: Option<String>,
     /// After a reload: select these names again (refresh keeps the selection, rename selects the new name).
     reselect: Option<Vec<String>>,
     colors: FolderColorMap,
-    cloud_roots: Arc<OnceLock<Vec<PathBuf>>>,
+    locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
+    disk: Option<DiskSpace>,
+    /// Recently shown folders of this tab, newest last (back/forward and up show them at once).
+    cache: VecDeque<Snapshot>,
+    /// The folder left by the last navigation, until the tab records it in its history.
+    navigated_from: Option<PathBuf>,
+    requests: Vec<ListRequest>,
     /// Geometry of the last frame, for keyboard navigation.
     layout: Layout,
     viewport: Vec2,
+    scroll_offset: Vec2,
+    /// Set the scroll position in the next frame (new folder: top; cached folder: where it was).
+    scroll_reset: Option<Vec2>,
     /// Scroll the row of this item into view in the next frame.
     scroll_to: Option<u32>,
-    reset_scroll: bool,
     /// The keyboard was used last: show the focus ring on the cursor item.
     keyboard_focus: bool,
     pointer: pointer::PointerState,
@@ -89,9 +108,9 @@ pub struct FileList {
     rename: Option<rename::Rename>,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
-    /// Bumped on every (re)load; the icon cache drops the item icons of the old folder when it changes.
+    /// Bumped whenever other items are shown (navigation, reload); the window drops the item icons of the old
+    /// folder when it changes.
     load_generation: u64,
-    icons_generation: u64,
     /// Scratch buffer for formatting cells.
     buf: String,
 }
@@ -104,17 +123,16 @@ struct FolderColorMap {
 }
 
 impl FileList {
-    pub fn new(platform: &'static dyn Platform, ctx: egui::Context, folder: PathBuf, settings: &Settings) -> Self {
+    /// A list showing `folder`; `tab_view` is the view the tab had (restored session), if any.
+    pub fn new(
+        platform: &'static dyn Platform,
+        ctx: egui::Context,
+        folder: PathBuf,
+        settings: &Settings,
+        locations: Arc<OnceLock<Vec<Location>>>,
+        tab_view: Option<ViewMode>,
+    ) -> Self {
         let (async_tx, async_rx) = channel();
-        let cloud_roots = Arc::new(OnceLock::new());
-        let roots = cloud_roots.clone();
-        let repaint = ctx.clone();
-        // Sidebar locations can take a moment (registry, mounts): read once in the background.
-        let _ = std::thread::Builder::new().name("cloud-roots".into()).spawn(move || {
-            let list = platform.locations();
-            let _ = roots.set(list.into_iter().filter(|l| l.group == LocationGroup::Cloud).map(|l| l.path).collect());
-            repaint.request_repaint();
-        });
         let mut list = Self {
             platform,
             ctx,
@@ -127,17 +145,23 @@ impl FileList {
             sort: settings.sort,
             show_hidden: settings.show_hidden,
             loader: None,
-            incoming: None,
+            reloading: false,
+            stale: false,
             error: None,
             message: None,
             reselect: None,
             colors: FolderColorMap::default(),
-            cloud_roots,
+            locations,
             cloud: None,
+            disk: None,
+            cache: VecDeque::new(),
+            navigated_from: None,
+            requests: Vec::new(),
             layout: Layout::details(0.0),
             viewport: Vec2::ZERO,
+            scroll_offset: Vec2::ZERO,
+            scroll_reset: None,
             scroll_to: None,
-            reset_scroll: false,
             keyboard_focus: false,
             pointer: Default::default(),
             header: Default::default(),
@@ -146,10 +170,13 @@ impl FileList {
             async_tx,
             async_rx,
             load_generation: 0,
-            icons_generation: 0,
             buf: String::new(),
         };
         list.navigate(folder, settings);
+        list.navigated_from = None;
+        if let Some(view) = tab_view {
+            list.mode = settings.view_for(&list.folder, platform.path_case(), Some(view));
+        }
         list
     }
 
@@ -161,47 +188,21 @@ impl FileList {
         self.mode
     }
 
-    /// Shows `folder` (reads it in the background).
-    pub fn navigate(&mut self, folder: PathBuf, settings: &Settings) {
-        self.mode = settings.view_for(&folder, self.platform.path_case(), None);
-        self.folder = folder;
-        self.reselect = None;
-        self.cloud = None;
-        self.reset_scroll = true;
-        self.start_loading(false);
-    }
-
-    /// Reads the folder again, keeping the selection and scroll position.
-    pub fn refresh(&mut self) {
-        let names: Vec<String> =
-            self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
-        self.start_loading(true);
-        self.reselect = Some(names);
-    }
-
-    /// Starts reading the folder; `keep` leaves the current items on screen until the new listing is complete.
-    fn start_loading(&mut self, keep: bool) {
-        if keep {
-            self.incoming = Some(Listing::default());
-        } else {
-            self.incoming = None;
-            self.listing = Listing::default();
-            self.order.clear();
-            self.view.clear();
-            self.sel.reset(0);
-        }
-        self.error = None;
-        self.message = None;
-        self.rename = None;
-        self.pointer = Default::default();
-        self.colors = FolderColorMap::default();
-        self.load_generation += 1;
-        let reader = self.platform.dir_reader();
-        self.loader = Some(Loader::start(self.folder.clone(), reader, self.ctx.clone()));
-    }
-
     pub fn is_loading(&self) -> bool {
         self.loader.is_some()
+    }
+
+    pub fn load_generation(&self) -> u64 {
+        self.load_generation
+    }
+
+    /// The folder left by the last navigation (for the tab's history), once.
+    pub fn take_navigation(&mut self) -> Option<PathBuf> {
+        self.navigated_from.take()
+    }
+
+    pub fn take_requests(&mut self) -> std::vec::Drain<'_, ListRequest> {
+        self.requests.drain(..)
     }
 
     /// Takes streamed batches and results of background work.
@@ -213,6 +214,8 @@ impl FileList {
                     self.refresh();
                     self.reselect = Some(vec![name]);
                 }
+                Async::Disk(folder, space) if folder == self.folder => self.disk = space,
+                Async::Disk(..) => {}
             }
         }
         let mut changed = false;
@@ -220,15 +223,20 @@ impl FileList {
         while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
             match msg {
                 Msg::Batch(batch) => {
-                    if let Some(incoming) = &mut self.incoming {
-                        incoming.append(batch);
-                        continue;
-                    }
                     let start = self.listing.len() as u32;
                     self.listing.append(batch);
                     self.order.extend(start..self.listing.len() as u32);
                     self.sel.resize(self.listing.len());
                     changed = true;
+                }
+                Msg::Complete { listing, order, sort } => {
+                    self.listing = listing;
+                    self.order = order;
+                    self.sel.reset(self.listing.len());
+                    if sort != self.sort {
+                        sort::sort_indices(&self.listing, &mut self.order, self.sort);
+                    }
+                    self.rebuild_view();
                 }
                 Msg::Done(result) => {
                     done = Some(result);
@@ -238,14 +246,10 @@ impl FileList {
         }
         if let Some(result) = done {
             self.loader = None;
-            if let Some(incoming) = self.incoming.take() {
-                self.listing = incoming;
-                self.order.clear();
-                self.order.extend(0..self.listing.len() as u32);
-                self.sel.reset(self.listing.len());
-            }
             self.error = result.err();
-            self.resort();
+            if !std::mem::take(&mut self.reloading) || self.error.is_some() {
+                self.resort();
+            }
             self.update_colors(settings);
             self.apply_reselect();
         } else if changed {
@@ -257,7 +261,7 @@ impl FileList {
         }
     }
 
-    /// Follows settings changed elsewhere (menu, other code): sort order, hidden items.
+    /// Follows settings changed elsewhere (menu, other windows): sort order, hidden items.
     fn sync_settings(&mut self, settings: &Settings) {
         if self.show_hidden != settings.show_hidden {
             self.show_hidden = settings.show_hidden;
@@ -334,9 +338,9 @@ impl FileList {
         if let Some(cloud) = self.cloud {
             return cloud;
         }
-        let Some(roots) = self.cloud_roots.get() else { return false };
+        let Some(locations) = self.locations.get() else { return false };
         let case = self.platform.path_case();
-        let cloud = roots.iter().any(|root| case.is_under(&self.folder, root));
+        let cloud = locations.iter().any(|l| l.group == LocationGroup::Cloud && case.is_under(&self.folder, &l.path));
         self.cloud = Some(cloud);
         cloud
     }

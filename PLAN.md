@@ -14,8 +14,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 3 – Platform layer | **done** (2026-11-06), Linux verified except clipboard with GNOME/KDE and tray |
 | 4 – UI foundation | **done** (2026-11-06), visual check by the user pending |
 | 5 – File list | **done** (2026-11-06), check on Windows pending |
-| 6 – Tabs, navigation, windows | **next** |
-| 7–13 | open |
+| 6 – Tabs, navigation, windows | **done** (2026-11-06), checked on Linux/Hyprland except mouse interaction; Windows pending |
+| 7 – File operations UI | **next** |
+| 8–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -386,6 +387,38 @@ Result (2026-11-06, checked on Linux/Hyprland):
 Tabs in the title bar (Ctrl+T/W, Ctrl+Tab, Ctrl+1…9, middle click), tab colors and groups, tab drag between windows,
 breadcrumb address bar with subfolder picker, back/forward/up, sidebar, status bar, per-tab list cache, lazy loading of
 restored tabs, multiple windows with session restore, reopen closed window, single instance, tray.
+
+Result (2026-11-06):
+- Several windows in one process (`runner/`): one egui context, renderer, icon cache and folder watcher per window;
+  settings, session, sidebar locations and requests to the runner in `app::Shared`. Settings changes (theme) reach
+  every window. Each window probes the GPU on its own (one wgpu device per window).
+- Tabs (`tabs/`): one `FileList` per tab, created when the tab is first shown (restored tabs load lazily), so
+  switching tabs touches no disk. Tab bar in the title bar: positions and widths animated per tab id (`anim.rs`,
+  time-based, interruptible, off with reduced motion), tabs keep their width after closing while the pointer is over
+  the bar, close button, middle click, double click on free space = new tab, context menus. Groups: chip (dot for
+  unnamed groups, name and count when collapsed), continuous group line, tinted members, click collapses (members
+  shrink into the chip), rename, color, new tab in group, ungroup, close, move to new window. Drag & drop: other tabs
+  slide aside, the tab joins or leaves groups by where it lands, a group is dragged by its chip; dragged more than
+  40 px above or below the bar it detaches – to the window under the pointer or into a new window. Commands: Ctrl+T,
+  Ctrl+W, Ctrl+Shift+T, Ctrl+Tab, Ctrl+1…9, duplicate, close others / to the right, move to new window.
+- Navigation: per-tab history (Alt+Left/Right, Backspace/Alt+Up = parent), navigation bar with breadcrumbs, a
+  subfolder picker behind every chevron (read on a worker, virtualized), "…" menu for crumbs that do not fit, edit
+  mode (Ctrl+L, click on free space; `~` and relative paths), recent folders (Alt+Down), refresh button.
+- Per-tab cache (`list/nav.rs`): the last 8 folders of a tab keep their items, selection and scroll position; back,
+  forward and up show them at once and re-read in the background. Reloads (refresh, cache, watcher) collect and sort
+  on the worker; the UI thread only swaps the result in.
+- Folder watcher (`watch.rs`, `notify`, non-recursive): every folder shown by a tab; changes are debounced (30 ms,
+  at most 500 ms), access events ignored; background tabs reload when shown.
+- Navigation pane (`sidebar.rs`): pinned folders, favorites (Ctrl+D), locations by group, collapsible sections,
+  highlight of the current folder, pin/unpin, open in new tab/window; width saved per window. Status bar: free space.
+- Session: windows with tabs, groups, history, view, geometry and pane width are saved (at most once per second, and
+  at exit) and restored; closed windows are kept (File → Reopen closed window). Single instance: later starts hand
+  their folder to the running instance (tab in the most recently used window; none = new window). Tray icon with
+  minimize to tray, keep running in tray, start minimized (`--autostart`).
+- Open: cross-window tab drops need window positions, which Wayland does not provide – there a detached tab always
+  opens a new window and dragging every tab out does nothing; no live preview in the target window while dragging;
+  tabs overflowing the bar are clipped (no scrolling); double click on the title bar opens a tab instead of
+  maximizing (`filemar-ui` §3); incremental watcher merge (reload of the whole folder for now).
 
 ### Phase 7 – File operations UI
 Background operations with the operations window, per-operation progress, pause/resume, cancel, copyable errors;

@@ -78,6 +78,14 @@ pub(super) fn handle(list: &mut FileList, ui: &Ui, response: &Response, frame: &
             None => {}
         }
     }
+    let middle = ui.input(|i| i.pointer.button_pressed(egui::PointerButton::Middle));
+    if middle && let Some(row) = list.pointer.hovered {
+        let item = list.view[row] as usize;
+        if list.listing.item(item).is_dir() {
+            let path = list.listing.path(&list.folder, item);
+            list.requests.push(super::ListRequest::OpenInNewTab(path));
+        }
+    }
     if response.double_clicked()
         && !mods.any()
         && let Some(row) = list.pointer.hovered

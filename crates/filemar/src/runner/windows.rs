@@ -1,0 +1,254 @@
+//! Window management: opening windows (restored or new), closing them (the last one exits, or hides into the tray),
+//! requests from the windows (new window, reopen closed window, tabs dropped outside their window) and the session
+//! with every window's tabs and geometry.
+
+use super::{Runner, WindowState};
+use crate::app::{App, Request, TabBundle};
+use egui::Pos2;
+use filemar_core::session::{MAX_CLOSED_WINDOWS, WindowGeometry, WindowSession};
+use renderer_switch::Selection;
+use std::sync::Arc;
+use winit::dpi::{LogicalSize, PhysicalPosition};
+use winit::event_loop::ActiveEventLoop;
+use winit::window::{Window, WindowId};
+
+use super::renderer_switch;
+
+/// New windows opened from a window are placed this far (physical pixels) below and right of it.
+const CASCADE: i32 = 32;
+
+impl Runner {
+    pub(super) fn open_window(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        session: WindowSession,
+        visible: bool,
+    ) -> Result<WindowId, String> {
+        let g = session.geometry;
+        let mut attrs = Window::default_attributes()
+            .with_title(filemar_core::APP_NAME)
+            .with_inner_size(LogicalSize::new(g.width.max(480) as f64, g.height.max(320) as f64))
+            .with_min_inner_size(LogicalSize::new(480.0, 320.0))
+            // Own title bar (app::title_bar), so the tabs can live in it.
+            .with_decorations(false)
+            .with_visible(visible)
+            .with_maximized(g.maximized);
+        if let (Some(x), Some(y)) = (g.x, g.y) {
+            attrs = attrs.with_position(PhysicalPosition::new(x, y));
+        }
+        let window = Arc::new(event_loop.create_window(attrs).map_err(|e| format!("window: {e}"))?);
+        let id = window.id();
+        let ctx = egui::Context::default();
+        let proxy = self.proxy.clone();
+        ctx.set_request_repaint_callback(move |_| {
+            let _ = proxy.send_event(super::UserEvent::Repaint(id));
+        });
+        let mut selection = Selection::new(self.choice, self.machine.clone(), self.config_dir.clone());
+        let renderer = selection.create(&window, &self.proxy)?;
+        let mut app = App::new(session, self.fonts.clone());
+        app.setup(&ctx, &self.shared);
+        app.set_renderer(&ctx, selection.info(renderer.as_ref()), &self.shared);
+        let input = egui_winit::State::new(
+            ctx.clone(),
+            egui::ViewportId::ROOT,
+            &window,
+            Some(window.scale_factor() as f32),
+            None,
+            None,
+        );
+        let mut info = egui::ViewportInfo::default();
+        egui_winit::update_viewport_info(&mut info, &ctx, &window, true);
+        window.request_redraw();
+        let state = WindowState { renderer, selection, input, info, ctx, app, repaint_at: None, visible, window };
+        self.windows.insert(id, state);
+        self.order.push(id);
+        self.shared.session_dirty = true;
+        Ok(id)
+    }
+
+    /// Opens a window with `bundle`'s tabs, placed near `near` (a window) or at `at` (screen position).
+    pub(super) fn open_tabs_window(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        bundle: TabBundle,
+        near: Option<WindowId>,
+        at: Option<PhysicalPosition<i32>>,
+    ) {
+        let mut geometry = WindowGeometry::default();
+        if let Some(state) = near.and_then(|id| self.windows.get(&id)) {
+            let size = state.window.inner_size().to_logical::<f64>(state.window.scale_factor());
+            geometry.width = size.width as u32;
+            geometry.height = size.height as u32;
+            if let Ok(pos) = state.window.outer_position() {
+                geometry.x = Some(pos.x + CASCADE);
+                geometry.y = Some(pos.y + CASCADE);
+            }
+        }
+        if let Some(at) = at {
+            geometry.x = Some(at.x);
+            geometry.y = Some(at.y);
+        }
+        let session = WindowSession {
+            tabs: bundle.tabs,
+            groups: bundle.groups,
+            active_tab: bundle.active,
+            geometry,
+            ..Default::default()
+        };
+        if let Err(e) = self.open_window(event_loop, session, true) {
+            eprintln!("cannot open a window: {e}");
+        }
+    }
+
+    /// Closes window `id`. The last window exits the app – or hides in the tray when it keeps running there.
+    pub(super) fn close_window(&mut self, event_loop: &ActiveEventLoop, id: WindowId) {
+        if self.windows.len() <= 1 {
+            let settings = &self.shared.settings;
+            if self.tray.is_some() && settings.keep_running_in_tray {
+                self.hide_window(id);
+            } else {
+                event_loop.exit();
+            }
+            return;
+        }
+        let Some(state) = self.windows.remove(&id) else { return };
+        self.order.retain(|w| *w != id);
+        let mut closed = state.app.window_session();
+        closed.closed_at = Some(chrono::Utc::now().timestamp());
+        let list = &mut self.shared.session.closed_windows;
+        list.push(closed);
+        let excess = list.len().saturating_sub(MAX_CLOSED_WINDOWS);
+        list.drain(..excess);
+        self.shared.session_dirty = true;
+        drop(state);
+    }
+
+    pub(super) fn hide_window(&mut self, id: WindowId) {
+        if let Some(state) = self.windows.get_mut(&id) {
+            state.window.set_visible(false);
+            state.visible = false;
+        }
+    }
+
+    /// Shows a hidden window again and brings it to the front.
+    pub(super) fn show_window(&mut self, id: WindowId) {
+        if let Some(state) = self.windows.get_mut(&id) {
+            if !state.visible {
+                state.window.set_visible(true);
+                state.visible = true;
+            }
+            state.window.set_minimized(false);
+            state.window.focus_window();
+            state.window.request_redraw();
+        }
+    }
+
+    /// Remembers position and size of a window that is neither maximized nor minimized.
+    pub(super) fn track_geometry(&mut self, id: WindowId) {
+        let Some(state) = self.windows.get_mut(&id) else { return };
+        let w = &state.window;
+        if w.is_maximized() || w.is_minimized() == Some(true) {
+            return;
+        }
+        let size = w.inner_size();
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+        let logical = size.to_logical::<f64>(w.scale_factor());
+        let g = &mut state.app.geometry;
+        g.width = logical.width.round() as u32;
+        g.height = logical.height.round() as u32;
+        if let Ok(pos) = w.outer_position() {
+            g.x = Some(pos.x);
+            g.y = Some(pos.y);
+        }
+        self.shared.session_dirty = true;
+    }
+
+    /// Puts every window's state into the session (in focus order, most recent last).
+    pub(super) fn collect_session(&mut self) {
+        let mut windows = Vec::with_capacity(self.windows.len());
+        for id in &self.order {
+            if let Some(state) = self.windows.get_mut(id) {
+                state.app.geometry.maximized = state.window.is_maximized();
+                windows.push(state.app.window_session());
+            }
+        }
+        self.shared.session.windows = windows;
+    }
+
+    /// Requests the window `source` made during its frame.
+    pub(super) fn handle_requests(&mut self, event_loop: &ActiveEventLoop, source: WindowId) {
+        for request in std::mem::take(&mut self.shared.requests) {
+            match request {
+                Request::NewWindow(bundle) => self.open_tabs_window(event_loop, bundle, Some(source), None),
+                Request::ReopenClosedWindow => {
+                    if let Some(mut session) = self.shared.session.closed_windows.pop() {
+                        session.closed_at = None;
+                        if let Err(e) = self.open_window(event_loop, session, true) {
+                            eprintln!("cannot reopen the window: {e}");
+                        }
+                    }
+                }
+                Request::DropTabs { bundle, pointer } => {
+                    let screen = self.to_screen(source, pointer);
+                    match screen.and_then(|p| self.window_at(p, source)) {
+                        Some((target, x)) => self.give_tabs(target, bundle, x),
+                        None => {
+                            let at = screen.map(|p| PhysicalPosition::new(p.x as i32 - 80, p.y as i32 - 16));
+                            self.open_tabs_window(event_loop, bundle, Some(source), at);
+                        }
+                    }
+                }
+                Request::MergeWindow(pointer) => {
+                    let target = self.to_screen(source, pointer).and_then(|p| self.window_at(p, source));
+                    if let Some((target, x)) = target
+                        && let Some(state) = self.windows.remove(&source)
+                    {
+                        self.order.retain(|w| *w != source);
+                        self.give_tabs(target, state.app.take_all_tabs(), x);
+                        self.shared.session_dirty = true;
+                    }
+                }
+                Request::Hide => self.hide_window(source),
+                Request::Exit => event_loop.exit(),
+            }
+        }
+    }
+
+    fn give_tabs(&mut self, target: WindowId, bundle: TabBundle, x: f32) {
+        if let Some(state) = self.windows.get_mut(&target) {
+            state.app.receive_tabs(bundle, Some(x));
+        }
+        self.show_window(target);
+        self.shared.session_dirty = true;
+    }
+
+    /// Screen position (physical pixels) of a point in window `id` (points). `None` where the window system does
+    /// not tell window positions (Wayland).
+    fn to_screen(&self, id: WindowId, p: Pos2) -> Option<Pos2> {
+        let state = self.windows.get(&id)?;
+        let origin = state.window.inner_position().ok()?;
+        let scale = state.window.scale_factor() as f32;
+        Some(Pos2::new(origin.x as f32 + p.x * scale, origin.y as f32 + p.y * scale))
+    }
+
+    /// The visible window (other than `except`) under screen point `p`, with `p`'s x in its coordinates (points).
+    fn window_at(&self, p: Pos2, except: WindowId) -> Option<(WindowId, f32)> {
+        // Most recently focused first: it is most likely on top.
+        self.order.iter().rev().filter(|id| **id != except).find_map(|id| {
+            let state = self.windows.get(id)?;
+            if !state.visible {
+                return None;
+            }
+            let origin = state.window.inner_position().ok()?;
+            let size = state.window.inner_size();
+            let inside = p.x >= origin.x as f32
+                && p.y >= origin.y as f32
+                && p.x < (origin.x + size.width as i32) as f32
+                && p.y < (origin.y + size.height as i32) as f32;
+            let scale = state.window.scale_factor() as f32;
+            inside.then(|| (*id, (p.x - origin.x as f32) / scale))
+        })
+    }
+}

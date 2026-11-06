@@ -1,8 +1,11 @@
-//! Reads a folder on a worker thread and streams it to the UI in batches: a small first batch so the first rows
-//! appear within milliseconds, then large batches. Dropping the [`Loader`] cancels the read.
+//! Reads a folder on a worker thread. A first load streams the items in batches (a small first batch so the first
+//! rows appear within milliseconds, then large batches). A reload of a shown folder (refresh, watcher, cached
+//! folder) collects everything and sorts it on the worker, so the UI thread only swaps the result in.
+//! Dropping the [`Loader`] cancels the read.
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::Listing;
+use filemar_core::listing::sort::{self, SortOrder};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,6 +16,12 @@ const BATCH: usize = 16 * 1024;
 
 pub enum Msg {
     Batch(Listing),
+    /// A reload finished: the whole listing with its order (sorted by the given order).
+    Complete {
+        listing: Listing,
+        order: Vec<u32>,
+        sort: SortOrder,
+    },
     /// The read finished; `Err` holds a message for the user.
     Done(Result<(), String>),
 }
@@ -23,11 +32,13 @@ pub struct Loader {
 }
 
 impl Loader {
-    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, ctx: egui::Context) -> Loader {
+    /// Starts reading `folder`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
+    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, ctx: egui::Context, sorted: Option<SortOrder>) -> Loader {
         let (tx, rx) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
         let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
+            let streamed = sorted.is_none();
             let mut batch = Listing::with_capacity(FIRST_BATCH);
             let mut limit = FIRST_BATCH;
             let result = reader.read_dir(&folder, &mut |name, meta| {
@@ -35,7 +46,7 @@ impl Loader {
                     return;
                 }
                 batch.push_os(name, meta);
-                if batch.len() >= limit {
+                if streamed && batch.len() >= limit {
                     limit = BATCH;
                     let full = std::mem::replace(&mut batch, Listing::with_capacity(BATCH));
                     if tx.send(Msg::Batch(full)).is_ok() {
@@ -46,8 +57,16 @@ impl Loader {
             if stop.load(Ordering::Relaxed) {
                 return;
             }
-            if !batch.is_empty() {
-                let _ = tx.send(Msg::Batch(batch));
+            match sorted {
+                Some(order_by) if result.is_ok() => {
+                    let mut order: Vec<u32> = (0..batch.len() as u32).collect();
+                    sort::sort_indices(&batch, &mut order, order_by);
+                    let _ = tx.send(Msg::Complete { listing: batch, order, sort: order_by });
+                }
+                _ if !batch.is_empty() => {
+                    let _ = tx.send(Msg::Batch(batch));
+                }
+                _ => {}
             }
             let _ = tx.send(Msg::Done(result.map_err(|e| describe(&e))));
             ctx.request_repaint();

@@ -1,0 +1,102 @@
+//! State shared by all windows of the process: settings, the session (closed windows, recent folders), the sidebar
+//! locations, and requests from a window to the runner (open or close windows, move tabs between windows).
+
+use super::persist::{self, Saver};
+use egui::Pos2;
+use filemar_core::session::{Session, TabGroup, TabState};
+use filemar_core::settings::Settings;
+use filemar_platform::{Location, Platform};
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
+
+/// Tabs on their way to another window (or a new one), with their groups.
+#[derive(Clone, Debug, Default)]
+pub struct TabBundle {
+    pub tabs: Vec<TabState>,
+    pub groups: Vec<TabGroup>,
+    pub active: usize,
+}
+
+/// What a window asks the runner to do after its frame.
+pub enum Request {
+    /// A new window with these tabs (empty: one tab with the home folder).
+    NewWindow(TabBundle),
+    ReopenClosedWindow,
+    /// Tabs dragged out of the window and released at `pointer` (window coordinates, points): they move to the
+    /// window under the pointer, or to a new window there.
+    DropTabs {
+        bundle: TabBundle,
+        pointer: Pos2,
+    },
+    /// Every tab was dragged out and released at `pointer`: the tabs join the window under the pointer and this
+    /// window closes (nothing happens if there is no window there).
+    MergeWindow(Pos2),
+    /// Minimize to the tray: hide the window.
+    Hide,
+    Exit,
+}
+
+pub struct Shared {
+    pub platform: &'static dyn Platform,
+    pub settings: Settings,
+    settings_saver: Saver<Settings>,
+    /// Bumped with every settings change, so every window can follow it (theme) and repaints.
+    pub settings_version: u64,
+    /// Closed windows, recent folders and tab sessions; `windows` is filled when the session is saved.
+    pub session: Session,
+    session_saver: Saver<Session>,
+    /// The session changed (tabs, navigation, window geometry) and should be saved soon.
+    pub session_dirty: bool,
+    /// Sidebar locations (user folders, cloud, drives), read once in the background.
+    pub locations: Arc<OnceLock<Vec<Location>>>,
+    pub requests: Vec<Request>,
+    /// A tray icon exists (minimize to tray, keep running in the tray).
+    pub tray: bool,
+}
+
+impl Shared {
+    pub fn new(platform: &'static dyn Platform, settings: Settings, session: Session, config_dir: PathBuf) -> Self {
+        let locations = Arc::new(OnceLock::new());
+        let cell = locations.clone();
+        let _ = std::thread::Builder::new().name("locations".into()).spawn(move || {
+            let _ = cell.set(platform.locations());
+        });
+        Self {
+            platform,
+            settings,
+            settings_saver: persist::settings_saver(config_dir.clone()),
+            settings_version: 0,
+            session,
+            session_saver: persist::session_saver(config_dir.clone()),
+            session_dirty: false,
+            locations,
+            requests: Vec::new(),
+            tray: false,
+        }
+    }
+
+    /// Saves the settings in the background and lets every window follow the change.
+    pub fn save_settings(&mut self) {
+        self.settings_saver.send(self.settings.clone());
+        self.settings_version += 1;
+    }
+
+    /// Writes `session` in the background.
+    pub fn save_session(&mut self) {
+        self.session_dirty = false;
+        self.session_saver.send(self.session.clone());
+    }
+
+    /// Writes the pending settings and session and stops the saver threads (at exit).
+    pub fn finish(&mut self) {
+        self.session_saver.send(self.session.clone());
+        self.session_saver.finish();
+        self.settings_saver.finish();
+    }
+
+    /// Records a visited folder for the recent folders list.
+    pub fn visited(&mut self, folder: &std::path::Path) {
+        let case = self.platform.path_case();
+        self.session.recent_folders.visit(&folder.to_string_lossy(), case);
+    }
+}

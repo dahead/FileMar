@@ -20,18 +20,29 @@ const fn sub(id: Cmd, menu: Menu, group: u8, submenu: &'static str, label: &'sta
     Command { id, label, shortcut: None, menu, group, submenu: Some(submenu), ready }
 }
 
+const fn sub_key(
+    id: Cmd,
+    menu: Menu,
+    group: u8,
+    submenu: &'static str,
+    label: &'static str,
+    shortcut: Option<KeyboardShortcut>,
+) -> Command {
+    Command { id, label, shortcut, menu, group, submenu: Some(submenu), ready: true }
+}
+
 use Menu::*;
 
 #[rustfmt::skip]
 pub static COMMANDS: &[Command] = &[
     // ---- File
-    c(Cmd::NewWindow, File, 0, "New window", ctrl(Key::N), false),
-    c(Cmd::NewTab, File, 0, "New tab", ctrl(Key::T), false),
-    c(Cmd::ReopenClosedWindow, File, 0, "Reopen closed window", None, false),
+    c(Cmd::NewWindow, File, 0, "New window", ctrl(Key::N), true),
+    c(Cmd::NewTab, File, 0, "New tab", ctrl(Key::T), true),
+    c(Cmd::ReopenClosedWindow, File, 0, "Reopen closed window", None, true),
     c(Cmd::NewFolder, File, 0, "New folder", ctrl_shift(Key::N), false),
     c(Cmd::NewTextDocument, File, 0, "New text document", None, false),
     c(Cmd::Open, File, 1, "Open", key(Key::Enter), true),
-    c(Cmd::OpenInNewTab, File, 1, "Open in new tab", ctrl(Key::Enter), false),
+    c(Cmd::OpenInNewTab, File, 1, "Open in new tab", ctrl(Key::Enter), true),
     c(Cmd::OpenWith, File, 1, "Open with …", None, false),
     c(Cmd::RunAsAdmin, File, 1, "Run as administrator", None, false),
     c(Cmd::QuickLook, File, 1, "Quick look", key(Key::Space), false),
@@ -75,6 +86,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::View(ViewMode::LargeIcons), View, 0, "Large icons", None, true),
     c(Cmd::HiddenItems, View, 1, "Hidden items", ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, "Show thumbnails", None, true),
+    c(Cmd::Sidebar, View, 2, "Navigation pane", None, true),
     c(Cmd::SecondList, View, 2, "Second list", ctrl_shift(Key::D), false),
     c(Cmd::AlwaysShowMenuBar, View, 2, "Always show menu bar", None, true),
     sub(Cmd::Theme(Theme::System), View, 2, "Theme", "Use system setting", true),
@@ -92,23 +104,38 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::CalculateFolderSizes, View, 4, "Calculate folder sizes", None, false),
     c(Cmd::Refresh, View, 4, "Refresh", key(Key::F5), true),
     // ---- Go
-    c(Cmd::Back, Go, 0, "Back", alt(Key::ArrowLeft), false),
-    c(Cmd::Forward, Go, 0, "Forward", alt(Key::ArrowRight), false),
+    c(Cmd::Back, Go, 0, "Back", alt(Key::ArrowLeft), true),
+    c(Cmd::Forward, Go, 0, "Forward", alt(Key::ArrowRight), true),
     c(Cmd::ParentFolder, Go, 0, "Parent folder", alt(Key::ArrowUp), true),
-    c(Cmd::EnterAddress, Go, 1, "Enter address", ctrl(Key::L), false),
+    c(Cmd::EnterAddress, Go, 1, "Enter address", ctrl(Key::L), true),
+    c(Cmd::RecentFolders, Go, 1, "Recent folders", alt(Key::ArrowDown), true),
     c(Cmd::QuickJump, Go, 1, "Quick jump …", ctrl(Key::P), false),
     c(Cmd::CommandPalette, Go, 1, "Commands …", ctrl_shift(Key::P), true),
     c(Cmd::Filter, Go, 2, "Filter / search", ctrl(Key::F), false),
     c(Cmd::SearchSubfolders, Go, 2, "Search subfolders", ctrl_shift(Key::F), false),
     c(Cmd::SearchContents, Go, 2, "Search file contents", ctrl_shift(Key::I), false),
     // ---- Tabs
-    c(Cmd::CloseTab, Tabs, 0, "Close tab", ctrl(Key::W), false),
-    c(Cmd::ReopenClosedTab, Tabs, 0, "Reopen closed tab", ctrl_shift(Key::T), false),
-    c(Cmd::DuplicateTab, Tabs, 0, "Duplicate tab", None, false),
-    c(Cmd::NextTab, Tabs, 1, "Next tab", ctrl(Key::Tab), false),
-    c(Cmd::PreviousTab, Tabs, 1, "Previous tab", ctrl_shift(Key::Tab), false),
+    c(Cmd::CloseTab, Tabs, 0, "Close tab", ctrl(Key::W), true),
+    c(Cmd::ReopenClosedTab, Tabs, 0, "Reopen closed tab", ctrl_shift(Key::T), true),
+    c(Cmd::DuplicateTab, Tabs, 0, "Duplicate tab", None, true),
+    c(Cmd::MoveTabToNewWindow, Tabs, 0, "Move tab to new window", None, true),
+    c(Cmd::CloseOtherTabs, Tabs, 1, "Close other tabs", None, true),
+    c(Cmd::CloseTabsToRight, Tabs, 1, "Close tabs to the right", None, true),
+    c(Cmd::AddTabToNewGroup, Tabs, 2, "Add tab to new group", None, true),
+    c(Cmd::RemoveTabFromGroup, Tabs, 2, "Remove tab from group", None, true),
+    c(Cmd::NextTab, Tabs, 3, "Next tab", ctrl(Key::Tab), true),
+    c(Cmd::PreviousTab, Tabs, 3, "Previous tab", ctrl_shift(Key::Tab), true),
+    sub_key(Cmd::SwitchTab(1), Tabs, 3, "Go to tab", "Tab 1", ctrl(Key::Num1)),
+    sub_key(Cmd::SwitchTab(2), Tabs, 3, "Go to tab", "Tab 2", ctrl(Key::Num2)),
+    sub_key(Cmd::SwitchTab(3), Tabs, 3, "Go to tab", "Tab 3", ctrl(Key::Num3)),
+    sub_key(Cmd::SwitchTab(4), Tabs, 3, "Go to tab", "Tab 4", ctrl(Key::Num4)),
+    sub_key(Cmd::SwitchTab(5), Tabs, 3, "Go to tab", "Tab 5", ctrl(Key::Num5)),
+    sub_key(Cmd::SwitchTab(6), Tabs, 3, "Go to tab", "Tab 6", ctrl(Key::Num6)),
+    sub_key(Cmd::SwitchTab(7), Tabs, 3, "Go to tab", "Tab 7", ctrl(Key::Num7)),
+    sub_key(Cmd::SwitchTab(8), Tabs, 3, "Go to tab", "Tab 8", ctrl(Key::Num8)),
+    sub_key(Cmd::SwitchTab(9), Tabs, 3, "Go to tab", "Last tab", ctrl(Key::Num9)),
     // ---- Favorites, Tools, Help
-    c(Cmd::ToggleFavorite, Favorites, 0, "Add to favorites", ctrl(Key::D), false),
+    c(Cmd::ToggleFavorite, Favorites, 0, "Favorite", ctrl(Key::D), true),
     c(Cmd::Settings, Tools, 0, "Settings …", None, false),
     c(Cmd::KeyboardShortcuts, Help, 0, "Keyboard shortcuts", key(Key::F1), false),
     c(Cmd::CheckForUpdates, Help, 0, "Check for updates", None, false),
