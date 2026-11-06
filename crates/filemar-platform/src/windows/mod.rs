@@ -104,6 +104,10 @@ impl Platform for WindowsPlatform {
         shell::run_elevated(exe, args)
     }
 
+    fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
+        shell::launch(program, args, dir, elevated)
+    }
+
     fn run_as_user(&self, exe: &Path) -> io::Result<()> {
         shell::run_as_user(exe)
     }

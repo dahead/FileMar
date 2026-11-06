@@ -146,6 +146,9 @@ pub struct Settings {
     pub terminal_below: bool,
     pub terminal_follows_folder: bool,
 
+    /// The user's own commands (Tools → Custom commands).
+    pub custom_commands: Vec<crate::custom_commands::CustomCommand>,
+
     // Keyboard
     /// Changed shortcuts: command id -> shortcut ("Ctrl+Shift+T"; "" = none). Others keep their default.
     pub shortcuts: BTreeMap<String, String>,
@@ -189,6 +192,7 @@ impl Default for Settings {
             default_shell: String::new(),
             terminal_below: true,
             terminal_follows_folder: false,
+            custom_commands: Vec::new(),
             shortcuts: BTreeMap::new(),
             check_for_updates: true,
             update_url: String::new(),

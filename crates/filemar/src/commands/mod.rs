@@ -123,6 +123,8 @@ pub enum Cmd {
     // Favorites, Tools, Help
     ToggleFavorite,
     Settings,
+    /// Settings → Custom commands.
+    EditCustomCommands,
     KeyboardShortcuts,
     CheckForUpdates,
     About,

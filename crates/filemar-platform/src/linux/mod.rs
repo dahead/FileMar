@@ -105,6 +105,13 @@ impl Platform for LinuxPlatform {
         Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
     }
 
+    fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
+        if elevated {
+            return Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"));
+        }
+        shell::launch(program, args, dir)
+    }
+
     fn run_as_user(&self, _exe: &Path) -> io::Result<()> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
     }

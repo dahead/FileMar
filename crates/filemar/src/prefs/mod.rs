@@ -5,6 +5,7 @@
 mod about;
 mod autostart;
 mod backup;
+mod custom;
 mod groups;
 mod pages;
 mod rows;
@@ -26,6 +27,7 @@ pub enum Page {
     Windows,
     Shortcuts,
     Groups,
+    Commands,
     Updates,
     About,
 }
@@ -37,11 +39,12 @@ pub struct WindowParts<'a> {
 }
 
 impl Page {
-    const ALL: [Page; 9] = [
+    const ALL: [Page; 10] = [
         Page::General,
         Page::Appearance,
         Page::Files,
         Page::Groups,
+        Page::Commands,
         Page::Shell,
         Page::Windows,
         Page::Shortcuts,
@@ -57,6 +60,7 @@ impl Page {
             Page::Shell => "Shell",
             Page::Windows => "Windows and tray",
             Page::Groups => "Tab groups",
+            Page::Commands => "Custom commands",
             Page::Shortcuts => "Keyboard shortcuts",
             Page::Updates => "Updates",
             Page::About => "About filemar",
@@ -70,6 +74,7 @@ pub struct SettingsDialog {
     focus_search: bool,
     shortcuts: shortcuts::Editor,
     groups: groups::GroupsPage,
+    custom: custom::CustomPage,
     backup: backup::Backup,
     autostart: autostart::Autostart,
     /// Name of the window's renderer (about page).
@@ -86,6 +91,7 @@ impl SettingsDialog {
             focus_search: page != Page::Shortcuts,
             shortcuts: Default::default(),
             groups: Default::default(),
+            custom: Default::default(),
             backup: Default::default(),
             autostart: autostart::Autostart::start(ctx, shared.platform),
             renderer,
@@ -210,6 +216,7 @@ impl SettingsDialog {
             Page::Windows => pages::windows(r, ui, shared),
             Page::Shortcuts => self.shortcuts.ui(r, ui, shared),
             Page::Updates => updates::ui(r, ui, shared),
+            Page::Commands => self.custom.ui(r, ui, shared),
             Page::Groups => {
                 self.groups.ui(r, ui, win.tabs, win.out);
                 false

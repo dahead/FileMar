@@ -236,6 +236,7 @@ impl App {
                 self.go(path, shared);
             }
             Some(palette::PaletteAction::File(path)) => self.open_recent_file(path, shared),
+            Some(palette::PaletteAction::Custom(index)) => self.run_custom_command(index, shared),
             None => {}
         }
         self.resize_edges(&ctx);

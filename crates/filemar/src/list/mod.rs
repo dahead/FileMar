@@ -5,6 +5,7 @@
 
 mod actions;
 mod columns;
+mod custom;
 mod details;
 mod drag;
 mod filtering;
