@@ -26,6 +26,7 @@ mod render;
 mod runner;
 mod sidebar;
 mod tabs;
+mod terminal;
 mod theme;
 mod watch;
 

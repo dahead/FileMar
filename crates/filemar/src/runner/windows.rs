@@ -69,7 +69,9 @@ impl Runner {
         let mut info = egui::ViewportInfo::default();
         egui_winit::update_viewport_info(&mut info, &ctx, &window, true);
         window.request_redraw();
-        let state = WindowState { renderer, selection, input, info, ctx, app, repaint_at: None, visible, window };
+        let modifiers = Default::default();
+        let state =
+            WindowState { renderer, selection, input, info, ctx, app, repaint_at: None, visible, modifiers, window };
         self.windows.insert(id, state);
         self.order.push(id);
         self.shared.session_dirty = true;
@@ -213,7 +215,7 @@ impl Runner {
                 Request::MergeWindow(pointer) => {
                     let target = self.to_screen(source, pointer).and_then(|p| self.window_at(p, source));
                     if let Some((target, x)) = target
-                        && let Some(state) = self.windows.remove(&source)
+                        && let Some(mut state) = self.windows.remove(&source)
                     {
                         self.order.retain(|w| *w != source);
                         self.give_tabs(target, state.app.take_all_tabs(), x);

@@ -146,6 +146,16 @@ pub static COMMANDS: &[Command] = &[
     sub_key(Cmd::SwitchTab(7), Tabs, 3, "Go to tab", "Tab 7", ctrl(Key::Num7)),
     sub_key(Cmd::SwitchTab(8), Tabs, 3, "Go to tab", "Tab 8", ctrl(Key::Num8)),
     sub_key(Cmd::SwitchTab(9), Tabs, 3, "Go to tab", "Last tab", ctrl(Key::Num9)),
+    // ---- Shell (Ctrl+` also matches the key left of 1 on layouts without a backtick key, see `app::terminal`)
+    c(Cmd::ToggleShell, Shell, 0, "Show shell", ctrl(Key::Backtick), true),
+    c(Cmd::NewShell, Shell, 0, "New shell", None, true),
+    c(Cmd::NewShellTab, Shell, 0, "New shell tab", ctrl_shift(Key::Backtick), true),
+    c(Cmd::ShellsBelow, Shell, 2, "Shells below the list", None, true),
+    c(Cmd::ShellFollowsFolder, Shell, 2, "Shell follows folder", None, true),
+    c(Cmd::RestartShell, Shell, 3, "Restart shell", None, true),
+    c(Cmd::ClearScrollback, Shell, 3, "Clear scrollback", None, true),
+    c(Cmd::MoveShellToTab, Shell, 3, "Move shell to new tab", None, true),
+    c(Cmd::CloseShell, Shell, 3, "Close shell", None, true),
     // ---- Favorites, Tools, Help
     c(Cmd::ToggleFavorite, Favorites, 0, "Favorite", ctrl(Key::D), true),
     c(Cmd::Settings, Tools, 0, "Settings …", None, false),

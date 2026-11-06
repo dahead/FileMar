@@ -65,6 +65,15 @@ impl App {
                 }
             }
             Cmd::Properties => self.open_properties(ctx, shared),
+            Cmd::ToggleShell
+            | Cmd::NewShell
+            | Cmd::NewShellTab
+            | Cmd::ShellsBelow
+            | Cmd::ShellFollowsFolder
+            | Cmd::RestartShell
+            | Cmd::CloseShell
+            | Cmd::MoveShellToTab
+            | Cmd::ClearScrollback => self.run_shell_command(ctx, cmd, shared),
             Cmd::SecondList => self.toggle_second_list(ctx, shared),
             Cmd::CopyToSecondList => self.transfer_to_other(filemar_core::file_ops::OpKind::Copy, shared),
             Cmd::MoveToSecondList => self.transfer_to_other(filemar_core::file_ops::OpKind::Move, shared),
@@ -219,6 +228,7 @@ impl App {
             Cmd::NextTab | Cmd::PreviousTab => n > 1,
             Cmd::SwitchTab(k) => k == 9 || (k as usize) <= n,
             Cmd::Undo => self.can_undo(),
+            _ if self.shell_command_enabled(cmd).is_some() => self.shell_command_enabled(cmd).unwrap_or(true),
             _ => {
                 let Some(list) = self.list() else { return true };
                 match cmd {
@@ -248,6 +258,9 @@ impl App {
 
     /// `Some(state)` for toggles and choices, shown as a check mark.
     pub(super) fn command_checked(&self, ctx: &egui::Context, cmd: Cmd, shared: &Shared) -> Option<bool> {
+        if let Some(checked) = self.shell_command_checked(cmd, shared) {
+            return Some(checked);
+        }
         let s = &shared.settings;
         match cmd {
             Cmd::AlwaysShowMenuBar => Some(s.always_show_menu),

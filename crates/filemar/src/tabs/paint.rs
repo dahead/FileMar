@@ -62,6 +62,8 @@ pub(super) fn tab(ui: &Ui, rect: Rect, tab: &Tab, look: &TabLook, icons: &mut Ic
     let icon_rect = Rect::from_center_size(pos2(x + m::ICON_SMALL / 2.0, rect.center().y), vec2(16.0, 16.0));
     if tab.is_loading() {
         egui::Spinner::new().size(14.0).color(p.text_secondary).paint_at(ui, icon_rect);
+    } else if tab.terms.shell_tab {
+        prompt_icon(&painter, icon_rect, fade(p.text));
     } else {
         let px = (m::ICON_SMALL * ui.ctx().pixels_per_point()).round() as u32;
         let icon = match folder_color(tab, settings) {
@@ -171,4 +173,15 @@ pub(super) fn new_tab_button(ui: &mut Ui, rect: Rect, p: &Palette) -> bool {
     ui.painter().line_segment([c + vec2(-6.0, 0.0), c + vec2(6.0, 0.0)], stroke);
     ui.painter().line_segment([c + vec2(0.0, -6.0), c + vec2(0.0, 6.0)], stroke);
     resp.on_hover_text("New tab  Ctrl+T").clicked()
+}
+
+/// Icon of a shell tab: a prompt (`>_`) in a rounded frame.
+fn prompt_icon(painter: &egui::Painter, r: Rect, color: Color32) {
+    let stroke = Stroke::new(1.3, color);
+    let r = r.shrink(1.0);
+    painter.rect_stroke(r, 2.5, stroke, egui::StrokeKind::Inside);
+    let (x, y) = (r.left() + 4.0, r.center().y);
+    painter.line_segment([pos2(x, y - 3.0), pos2(x + 3.0, y)], stroke);
+    painter.line_segment([pos2(x + 3.0, y), pos2(x, y + 3.0)], stroke);
+    painter.line_segment([pos2(x + 5.0, y + 3.5), pos2(r.right() - 3.5, y + 3.5)], stroke);
 }

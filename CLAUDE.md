@@ -80,7 +80,9 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   targets (`app/dnd.rs` connects it to the platform's native drag & drop, `Platform::attach_dnd`), `list/` the file
   list of one tab (loader, `nav.rs` navigation and the per-tab folder cache, selection, `layout.rs` geometry of all
   views, details/grid painting, pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache with its worker threads, `find/` the search box and quick filter chips,
-  `preview/` preview pane and quick look, `dialogs/` properties and batch rename, `archive.rs` ZIP folders, `commands/` the
+  `preview/` preview pane and quick look, `dialogs/` properties and batch rename, `archive.rs` ZIP folders,
+  `terminal/` embedded shells (session + I/O threads, view with row cache, input, the tab's terminal area; the
+  emulator itself is core `terminal`, PTY/ConPTY is `Platform::spawn_shell`), `commands/` the
   command registry (`Cmd` + table; what a command does is in `app/commands.rs`), `theme/` palettes, metrics (all
   sizes/durations) and the UI font.
   `machine.toml` (core `machine`) caches the GPU probe and the UI font; no migration code for any file format.

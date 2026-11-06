@@ -52,6 +52,8 @@ struct WindowState {
     app: App,
     repaint_at: Option<Instant>,
     visible: bool,
+    /// Modifier keys held (for AltGr text, see [`altgr_text`]).
+    modifiers: winit::keyboard::ModifiersState,
     window: Arc<Window>,
 }
 
@@ -121,6 +123,13 @@ impl Runner {
                 &state.window,
                 &mut actions,
             );
+            // `RequestPaste` (paste from a menu, e.g. in a terminal): the clipboard text arrives as a paste event.
+            if actions.iter().any(|a| matches!(a, egui_winit::ActionRequested::Paste))
+                && let Some(text) = state.input.clipboard_text()
+            {
+                state.input.egui_input_mut().events.push(egui::Event::Paste(text.replace("\r\n", "\n")));
+                state.window.request_redraw();
+            }
             if viewport.repaint_delay.is_zero() {
                 state.window.request_redraw();
             } else if viewport.repaint_delay < Duration::from_secs(3600) {
@@ -220,6 +229,10 @@ impl ApplicationHandler<UserEvent> for Runner {
             state.input.set_clipboard_shortcuts(state.ctx.egui_wants_keyboard_input());
         }
         let response = state.input.on_window_event(&state.window, &event);
+        if let WindowEvent::ModifiersChanged(m) = &event {
+            state.modifiers = m.state();
+        }
+        altgr_text(&mut state.input, state.modifiers, &event);
         match event {
             WindowEvent::CloseRequested => self.close_window(event_loop, id),
             WindowEvent::RedrawRequested => self.paint(event_loop, id),
@@ -263,5 +276,17 @@ impl ApplicationHandler<UserEvent> for Runner {
             }
         }
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+    }
+}
+
+/// Windows reports AltGr as Ctrl+Alt, and egui-winit drops typed text while Ctrl is held, so characters like
+/// `@ \ { } [ ] | ~` of many keyboard layouts would never reach text fields or terminals. Text typed with Ctrl+Alt
+/// that is printable and not a letter or digit is such a character: pass it on as text.
+fn altgr_text(input: &mut egui_winit::State, m: winit::keyboard::ModifiersState, event: &WindowEvent) {
+    let WindowEvent::KeyboardInput { event: key, .. } = event else { return };
+    let Some(text) = key.text.as_deref() else { return };
+    let printable = !text.is_empty() && text.chars().all(|c| !c.is_control() && !c.is_ascii_alphanumeric());
+    if key.state.is_pressed() && m.control_key() && m.alt_key() && printable {
+        input.egui_input_mut().events.push(egui::Event::Text(text.to_owned()));
     }
 }

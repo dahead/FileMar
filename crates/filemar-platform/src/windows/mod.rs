@@ -11,6 +11,7 @@ mod gdi;
 mod icons;
 mod locations;
 mod pidl;
+mod pty;
 mod registry;
 mod shell;
 mod tray;
@@ -134,6 +135,19 @@ impl Platform for WindowsPlatform {
 
     fn ui_font(&self) -> Option<FontFace> {
         fonts::ui_font()
+    }
+
+    fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {
+        pty::shells()
+    }
+
+    fn spawn_shell(
+        &self,
+        shell: &filemar_core::terminal::shell::ShellInfo,
+        dir: &Path,
+        size: crate::pty::PtySize,
+    ) -> io::Result<crate::pty::SpawnedPty> {
+        pty::spawn(shell, dir, size)
     }
 
     fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {

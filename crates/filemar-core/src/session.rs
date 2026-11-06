@@ -70,11 +70,14 @@ pub struct TabState {
     pub sort: Option<SortOrder>,
     pub recursive: bool,
     pub history: History,
+    /// The tab shows shells only (no file list).
     pub shell_tab: bool,
     pub terminals: Vec<TerminalState>,
     pub active_terminal: usize,
-    pub split_vertical: bool,
-    pub split_ratio: f32,
+    /// Terminals below the list (else beside it).
+    pub terminals_below: bool,
+    /// Share of the tab's area the terminals take.
+    pub terminal_ratio: f32,
     pub terminals_hidden: bool,
 }
 
@@ -90,8 +93,8 @@ impl Default for TabState {
             shell_tab: false,
             terminals: Vec::new(),
             active_terminal: 0,
-            split_vertical: true,
-            split_ratio: 0.6,
+            terminals_below: true,
+            terminal_ratio: 0.4,
             terminals_hidden: false,
         }
     }
@@ -103,6 +106,9 @@ pub struct TerminalState {
     /// Shell id as detected by the platform layer.
     pub shell: String,
     pub directory: String,
+    /// A running shell parked while its tab moves to another window (0: none). Never saved.
+    #[serde(skip)]
+    pub live: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

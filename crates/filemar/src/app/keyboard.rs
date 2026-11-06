@@ -23,6 +23,9 @@ impl App {
             if i.events.is_empty() {
                 return;
             }
+            if let Some(cmd) = super::terminal::take_backtick(i) {
+                fired.push(cmd);
+            }
             if i.consume_key(egui::Modifiers::NONE, Key::F10) {
                 self.menu_bar_open = !self.menu_bar_open;
                 return;

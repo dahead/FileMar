@@ -10,6 +10,7 @@ impl App {
     pub(super) fn menu_bar(&mut self, ui: &mut Ui, shared: &mut Shared) {
         let ctx = ui.ctx().clone();
         let mut clicked = None;
+        let mut pick = None;
         egui::MenuBar::new().ui(ui, |ui| {
             for menu in Menu::ALL {
                 if !COMMANDS.iter().any(|c| c.ready && c.menu == menu) {
@@ -18,11 +19,27 @@ impl App {
                 ui.menu_button(menu.label(), |ui| {
                     ui.set_min_width(m::MENU_MIN_WIDTH);
                     self.menu_items(ui, &ctx, shared, menu, &mut clicked);
+                    if menu == Menu::Shell {
+                        shell_menus(ui, shared, &mut pick);
+                    }
                 });
             }
         });
         if let Some(cmd) = clicked {
             self.run_command(&ctx, cmd, shared);
+        }
+        let pick_made = pick.is_some();
+        match pick {
+            Some(ShellPick::Open(id)) => self.open_shell(&ctx, Some(&id), false, shared),
+            Some(ShellPick::OpenTab(id)) => self.open_shell(&ctx, Some(&id), true, shared),
+            Some(ShellPick::Default(id)) => {
+                shared.settings.default_shell = id;
+                shared.save_settings();
+            }
+            None => {}
+        }
+        if pick_made {
+            self.menu_bar_open = false;
         }
     }
 
@@ -79,4 +96,39 @@ impl App {
             *clicked = Some(item.id);
         }
     }
+}
+
+/// A shell chosen in the Shell menu's lists (detected at runtime, so not in the command table).
+enum ShellPick {
+    Open(String),
+    OpenTab(String),
+    Default(String),
+}
+
+/// "Open shell", "Open shell as tab" and "Default shell" with one entry per detected shell.
+fn shell_menus(ui: &mut Ui, shared: &Shared, pick: &mut Option<ShellPick>) {
+    let Some(shells) = shared.shells.get().filter(|s| !s.is_empty()) else { return };
+    let default = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell).map(|s| s.id.as_str());
+    ui.separator();
+    type Make = fn(String) -> ShellPick;
+    let lists: [(&str, Make); 2] = [("Open shell", ShellPick::Open), ("Open shell as tab", ShellPick::OpenTab)];
+    for (label, make) in lists {
+        ui.menu_button(label, |ui| {
+            ui.set_min_width(m::MENU_MIN_WIDTH);
+            for shell in shells {
+                if ui.button(&shell.name).clicked() {
+                    *pick = Some(make(shell.id.clone()));
+                }
+            }
+        });
+    }
+    ui.menu_button("Default shell", |ui| {
+        ui.set_min_width(m::MENU_MIN_WIDTH);
+        for shell in shells {
+            let mark = if default == Some(shell.id.as_str()) { "✓" } else { "" };
+            if ui.button((mark.atom_size(vec2(16.0, 16.0)), shell.name.as_str())).clicked() {
+                *pick = Some(ShellPick::Default(shell.id.clone()));
+            }
+        }
+    });
 }

@@ -13,6 +13,9 @@ use std::path::PathBuf;
 
 impl App {
     pub(super) fn go(&mut self, path: PathBuf, shared: &Shared) {
+        if self.shell_tab_go(path.clone()) {
+            return;
+        }
         if let Some(list) = self.tabs.active_list_mut() {
             list.navigate(path, &shared.settings);
         }
@@ -142,6 +145,11 @@ impl App {
                 let to = list.folder().to_path_buf();
                 tab.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
                 shared.visited(&to);
+                if shared.settings.terminal_follows_folder {
+                    for session in &mut tab.terms.sessions {
+                        session.follow(&to);
+                    }
+                }
                 tab.path = to;
                 self.tabs.changed = true;
             }
@@ -161,6 +169,7 @@ impl App {
         for action in std::mem::take(&mut self.bar_actions) {
             self.bar_action(ctx, action, shared);
         }
+        self.terminals_after_frame();
         if std::mem::take(&mut self.tabs.changed) {
             shared.session_dirty = true;
         }
@@ -239,8 +248,8 @@ impl App {
     }
 
     /// Removes all tabs of this window as a bundle (the window merges into another one).
-    pub fn take_all_tabs(&self) -> TabBundle {
-        self.tabs.bundle()
+    pub fn take_all_tabs(&mut self) -> TabBundle {
+        self.tabs.take_all()
     }
 }
 

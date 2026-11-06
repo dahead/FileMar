@@ -7,6 +7,7 @@
 pub mod dnd;
 pub mod image_util;
 pub mod instance;
+pub mod pty;
 pub mod thumbnail;
 pub mod trash;
 mod types;
@@ -98,6 +99,17 @@ pub trait Platform: Send + Sync {
     /// The UI font: Iosevka (falling back to the desktop's sans-serif font) on Linux, Segoe UI Variable on
     /// Windows. May take ~10 ms (font lookup): cache the result.
     fn ui_font(&self) -> Option<FontFace>;
+
+    // ---- Embedded shells ------------------------------------------------------------------------------------
+    /// Installed shells, the default one first. Looks at the disk: call it from a worker.
+    fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo>;
+    /// Starts `shell` in a pseudo terminal of `size` with the working folder `dir`. Call it from a worker.
+    fn spawn_shell(
+        &self,
+        shell: &filemar_core::terminal::shell::ShellInfo,
+        dir: &Path,
+        size: pty::PtySize,
+    ) -> io::Result<pty::SpawnedPty>;
 }
 
 /// Command line switch added to the autostart entry, so the app knows it was started at login.
