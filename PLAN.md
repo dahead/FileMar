@@ -4,6 +4,10 @@ filemar is a fast, lightweight file manager written in Rust for **Windows and Li
 FileMan 0.17 (`..\fileman`, C#/WPF, ~17,700 lines), used as a functional reference only: **no compatibility** with
 FileMan (settings, update channel, command line, names) is required or intended.
 
+**Scope: every feature in [`docs/fileman-features.md`](docs/fileman-features.md)** (FileMan's feature list, FileMan
+0.22, copied into this repo) is implemented in filemar, on Windows and Linux. The phases below assign them; features
+newer than this plan go into the phase whose area they belong to.
+
 ## Status
 
 | Phase | State |
