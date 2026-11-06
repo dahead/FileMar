@@ -9,6 +9,8 @@
 
 mod app;
 mod commands;
+mod icons;
+mod list;
 mod render;
 mod runner;
 mod theme;
@@ -35,12 +37,19 @@ fn main() {
         }),
         Err(_) => settings.renderer,
     };
-    let app = app::App::new(settings, config_dir.clone(), fonts);
+    let app = app::App::new(settings, config_dir.clone(), fonts, start_folder());
     let startup = runner::Startup { renderer, machine, config_dir };
     if let Err(e) = runner::run(app, startup) {
         eprintln!("filemar: {e}");
         std::process::exit(1);
     }
+}
+
+/// The folder given on the command line, else the home folder.
+fn start_folder() -> std::path::PathBuf {
+    let arg = std::env::args_os().nth(1).map(std::path::PathBuf::from).filter(|p| p.is_dir());
+    let folder = arg.or_else(std::env::home_dir).unwrap_or_else(|| std::path::PathBuf::from("/"));
+    std::path::absolute(&folder).unwrap_or(folder)
 }
 
 /// The UI font from the machine cache, or looked up (~10 ms, first start only) and cached.

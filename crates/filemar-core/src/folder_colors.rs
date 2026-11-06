@@ -88,6 +88,27 @@ impl FolderColors {
         path.ancestors().find_map(|p| self.get(p))
     }
 
+    /// Colors set directly on subfolders of `folder`, as (name key, color). Name keys follow the path case rule
+    /// ([`PathCase::key`] of the folder name).
+    pub fn children_of(&self, folder: &Path) -> Vec<(String, Rgb)> {
+        if self.colors.is_empty() {
+            return Vec::new();
+        }
+        let parent = self.case.path_key(folder);
+        self.colors
+            .iter()
+            .filter_map(|(key, color)| {
+                let path = Path::new(key.as_str());
+                let name = path.file_name()?.to_str()?;
+                (self.case.path_key(path.parent()?) == parent).then(|| (name.to_owned(), *color))
+            })
+            .collect()
+    }
+
+    pub fn case(&self) -> PathCase {
+        self.case
+    }
+
     /// Sets (`Some`) or removes (`None`) the color of a folder.
     pub fn set(&mut self, path: &Path, color: Option<Rgb>) {
         let key = self.case.path_key(path);

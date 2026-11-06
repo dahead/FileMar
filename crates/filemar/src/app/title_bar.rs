@@ -31,7 +31,10 @@ impl App {
 
         let title_pos = rect.left_center() + vec2(m::TITLE_BAR_LEFT_GAP + 8.0, 0.0);
         let font = egui::TextStyle::Body.resolve(ui.style());
-        ui.painter().text(title_pos, egui::Align2::LEFT_CENTER, filemar_core::APP_NAME, font, palette.text_secondary);
+        // Until the tabs and the address bar arrive (phase 6) the title shows the folder.
+        let title = self.list.as_ref().map(|l| l.folder().to_string_lossy());
+        let title = title.as_deref().unwrap_or(filemar_core::APP_NAME);
+        ui.painter().text(title_pos, egui::Align2::LEFT_CENTER, title, font, palette.text_secondary);
 
         if fullscreen {
             return;

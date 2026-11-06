@@ -21,6 +21,7 @@ softbuffer.workspace = true
 hdrshot-egui-backend.workspace = true
 pollster.workspace = true
 memmap2 = "0.9.12"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 mimalloc = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.build-dependencies]

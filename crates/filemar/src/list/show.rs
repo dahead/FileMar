@@ -1,0 +1,150 @@
+//! One frame of the file list: geometry for the current view, the scroll area with the visible rows, the column
+//! header (details), the rubber band, inline rename, and the status bar text.
+
+use super::layout::Layout;
+use super::{Env, FileList, columns, details, grid, keys, pointer, rename};
+use crate::theme::metrics as m;
+use egui::{Align2, Rect, ScrollArea, Sense, Ui, Vec2, scroll_area::ScrollSource, vec2};
+use filemar_core::settings::ViewMode;
+
+/// Where the content of the scroll area is on screen in this frame.
+#[derive(Clone, Copy)]
+pub(super) struct Frame {
+    pub layout: Layout,
+    /// Screen position of the content origin.
+    pub origin: egui::Pos2,
+    /// Visible part of the content, in content coordinates.
+    pub viewport: Rect,
+    /// Visible part on screen, without the sticky header.
+    pub clip: Rect,
+}
+
+impl Frame {
+    pub fn screen_rect(&self, r: Rect) -> Rect {
+        r.translate(self.origin.to_vec2())
+    }
+}
+
+/// Cell size of the icon views for an icon of `icon` points.
+pub(super) fn icon_cell(icon: f32) -> Vec2 {
+    vec2(icon + m::ICON_CELL_EXTRA_WIDTH, icon + m::ICON_CELL_TEXT_HEIGHT)
+}
+
+impl FileList {
+    pub fn show(&mut self, ui: &mut Ui, env: &mut Env) {
+        self.receive(env.settings);
+        self.sync_settings(env.settings);
+        if self.icons_generation != self.load_generation {
+            self.icons_generation = self.load_generation;
+            env.icons.new_folder();
+        }
+        env.icons.begin_frame();
+        let available = ui.available_size();
+        let cloud = self.is_cloud();
+        let layout = match self.mode {
+            ViewMode::Details => {
+                columns::arrange(&mut self.header, env.settings, cloud);
+                Layout::details(self.header.total_width())
+            }
+            ViewMode::List => Layout::list(available),
+            ViewMode::Tiles => Layout::grid(vec2(m::TILE_WIDTH, m::TILE_HEIGHT), available),
+            ViewMode::MediumIcons => Layout::grid(icon_cell(m::MEDIUM_ICON), available),
+            ViewMode::LargeIcons => Layout::grid(icon_cell(env.settings.large_icon_size as f32), available),
+        };
+        self.layout = layout;
+        self.viewport = available;
+        if self.rename.is_none() {
+            keys::handle(self, ui, env);
+        }
+
+        let mut area = ScrollArea::both()
+            .id_salt("file_list")
+            .auto_shrink(false)
+            .scroll_source(ScrollSource::SCROLL_BAR | ScrollSource::MOUSE_WHEEL);
+        if std::mem::take(&mut self.reset_scroll) {
+            area = area.scroll_offset(Vec2::ZERO);
+        }
+        area.show_viewport(ui, |ui, viewport| {
+            let n = self.view.len();
+            let size = layout.content_size(n, available);
+            let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
+            let mut clip = ui.clip_rect();
+            if self.mode == ViewMode::Details {
+                clip.min.y += m::LIST_HEADER_HEIGHT;
+            }
+            let frame = Frame { layout, origin: rect.min, viewport, clip };
+            pointer::handle(self, ui, &response, &frame, env);
+            if let Some(item) = self.scroll_to.take()
+                && let Some(row) = super::selection::row_of(&self.view, item)
+            {
+                let mut target = frame.screen_rect(layout.item_rect(row));
+                if self.mode == ViewMode::Details {
+                    target.min.y -= m::LIST_HEADER_HEIGHT;
+                }
+                ui.scroll_to_rect(target, None);
+            }
+            match self.mode {
+                ViewMode::Details => details::paint(self, ui, &frame, env),
+                _ => grid::paint(self, ui, &frame, env),
+            }
+            pointer::paint_band(self, ui, &frame, env.palette);
+            if self.mode == ViewMode::Details {
+                columns::header(self, ui, &frame, env);
+            }
+            if self.rename.is_some() {
+                rename::show(self, ui, &frame, env);
+            }
+            self.empty_message(ui, &frame, env);
+        });
+    }
+
+    fn empty_message(&self, ui: &Ui, frame: &Frame, env: &Env) {
+        if !self.view.is_empty() || self.is_loading() {
+            return;
+        }
+        let text = match &self.error {
+            Some(e) => e.as_str(),
+            None => "This folder is empty.",
+        };
+        let color = if self.error.is_some() { ui.visuals().error_fg_color } else { env.palette.text_tertiary };
+        let pos = frame.clip.center_top() + vec2(0.0, 48.0);
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        ui.painter().text(pos, Align2::CENTER_TOP, text, font, color);
+    }
+
+    /// Status bar text: item count, selection with total size, loading state, last message.
+    pub fn status_bar(&self, ui: &mut Ui, palette: &crate::theme::Palette) {
+        let font = egui::TextStyle::Small.resolve(ui.style());
+        let mut text = String::new();
+        super::format::thousands(self.view.len() as u64, &mut text);
+        text.push_str(if self.view.len() == 1 { " item" } else { " items" });
+        if self.is_loading() {
+            text.push_str("  ·  loading …");
+        }
+        let count = self.sel.count();
+        if count > 0 {
+            text.push_str("  ·  ");
+            super::format::thousands(count as u64, &mut text);
+            text.push_str(" selected");
+            let mut bytes = 0u64;
+            let mut files = 0usize;
+            for item in self.sel.in_order(&self.view) {
+                let it = self.listing.item(item as usize);
+                if !it.is_dir() {
+                    bytes += it.size;
+                    files += 1;
+                }
+            }
+            if files > 0 {
+                let mut size = String::new();
+                super::format::size_human(bytes, &mut size);
+                text.push_str("  ·  ");
+                text.push_str(&size);
+            }
+        }
+        ui.label(egui::RichText::new(text).font(font.clone()).color(palette.text_secondary));
+        if let Some(message) = &self.message {
+            ui.label(egui::RichText::new(message).font(font).color(ui.visuals().error_fg_color));
+        }
+    }
+}

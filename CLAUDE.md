@@ -71,7 +71,9 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   renderer switch (`renderer_switch.rs`). `render/` holds the `Renderer` trait with `cpu.rs` (egui_software_backend +
   softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through the `egui_wgpu::wgpu` re-export so versions cannot
   diverge); renderers take ownership of each `TexturesDelta` (egui debug-asserts that none is dropped unapplied).
-  `app/` is the UI (title bar, menu bar, palette, keyboard), `commands/` the command registry (`Cmd` + table; what a
+  `app/` is the UI (title bar, menu bar, palette, keyboard), `list/` the file list (loader, selection, `layout.rs`
+  geometry of all views, details/grid painting, pointer, keys, rename), `icons/` the icon/thumbnail/type-name cache
+  with its worker threads, `commands/` the command registry (`Cmd` + table; what a
   command does is in `app/commands.rs`), `theme/` palettes, metrics (all sizes/durations) and the UI font.
   `machine.toml` (core `machine`) caches the GPU probe and the UI font; no migration code for any file format.
 - egui needs the `default_fonts` feature explicitly (eframe used to enable it) – without it all text renders as boxes.

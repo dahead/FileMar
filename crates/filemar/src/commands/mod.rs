@@ -45,9 +45,12 @@ pub enum Cmd {
     SelectAll,
     InvertSelection,
     CopyPath,
+    /// Color of the selected folders: index into `folder_colors::PALETTE`, [`NO_FOLDER_COLOR`] removes it.
+    FolderColor(u8),
     // View
     View(ViewMode),
     HiddenItems,
+    ShowThumbnails,
     SecondList,
     AlwaysShowMenuBar,
     Theme(Theme),
@@ -77,6 +80,9 @@ pub enum Cmd {
     CheckForUpdates,
     About,
 }
+
+/// [`Cmd::FolderColor`] value that removes the color.
+pub const NO_FOLDER_COLOR: u8 = u8::MAX;
 
 /// Top-level menus of the menu bar, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
