@@ -1,7 +1,7 @@
 //! Keyboard handling: command shortcuts from the registry, and Alt / F10 to show the menu bar (Explorer behavior:
 //! pressing and releasing Alt alone toggles it; Alt used together with another key does not).
 
-use super::App;
+use super::{App, Shared};
 use egui::{Event, Key};
 
 #[derive(Default)]
@@ -12,7 +12,7 @@ pub(super) struct AltTracker {
 }
 
 impl App {
-    pub(super) fn handle_keyboard(&mut self, ctx: &egui::Context) {
+    pub(super) fn handle_keyboard(&mut self, ctx: &egui::Context, shared: &mut Shared) {
         if self.toggle_menu_bar_with_alt(ctx) {
             self.menu_bar_open = !self.menu_bar_open;
         }
@@ -43,7 +43,7 @@ impl App {
             }
         });
         if let Some(cmd) = fired {
-            self.run_command(ctx, cmd);
+            self.run_command(ctx, cmd, shared);
         }
     }
 

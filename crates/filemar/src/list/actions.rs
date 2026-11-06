@@ -18,10 +18,6 @@ impl FileList {
         self.sel.in_order(&self.view).filter(|&i| self.listing.item(i as usize).is_dir()).count()
     }
 
-    pub fn has_parent(&self) -> bool {
-        self.folder.parent().is_some()
-    }
-
     /// Enter / double-click: a single folder is opened in the list, files with their default application.
     pub fn open_selected(&mut self, settings: &Settings) {
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
@@ -53,6 +49,17 @@ impl FileList {
                 }
             }
         });
+    }
+
+    /// Ctrl+Enter: the selected folders open in new tabs.
+    pub fn open_selected_in_new_tabs(&mut self) {
+        let folders: Vec<_> = self
+            .sel
+            .in_order(&self.view)
+            .filter(|&i| self.listing.item(i as usize).is_dir())
+            .map(|i| self.listing.path(&self.folder, i as usize))
+            .collect();
+        self.requests.extend(folders.into_iter().map(super::ListRequest::OpenInNewTab));
     }
 
     /// Shows the parent folder with the folder we came from selected.

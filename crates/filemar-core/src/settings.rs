@@ -119,6 +119,7 @@ pub struct Settings {
     pub search_recursive: bool,
 
     // Sidebar
+    pub show_sidebar: bool,
     pub favorites: Vec<String>,
     pub pinned_folders: Vec<String>,
 
@@ -161,6 +162,7 @@ impl Default for Settings {
             folder_views: BTreeMap::new(),
             folder_colors: FolderColors::default(),
             search_recursive: false,
+            show_sidebar: true,
             favorites: Vec::new(),
             pinned_folders: Vec::new(),
             restore_tabs: true,

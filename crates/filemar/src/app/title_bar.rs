@@ -1,8 +1,10 @@
-//! Own title bar (undecorated window): free space moves the window and double-click maximizes; caption buttons
-//! on the right (Windows 11 layout on every platform); resize at the window edges. The tabs move in here in
-//! phase 6 – the free space left and right of them stays (`filemar-ui` §3).
+//! Own title bar (undecorated window) with the tabs: free space moves the window, a double click on it opens a new
+//! tab (`filemar-ui` §3); caption buttons on the right (Windows 11 layout on every platform); resize at the
+//! window edges.
 
-use super::App;
+use super::{App, Request, Shared};
+use crate::tabs::bar::{self, BarEnv};
+use crate::tabs::menu::{self, TabCmd};
 use crate::theme::{self, Palette, metrics as m};
 use egui::{Color32, CursorIcon, Pos2, Rect, ResizeDirection, Sense, Stroke, Ui, ViewportCommand, vec2};
 
@@ -14,27 +16,30 @@ enum Caption {
 }
 
 impl App {
-    pub(super) fn title_bar(&mut self, ui: &mut Ui) {
-        let palette = theme::palette(self.settings.theme, ui);
+    pub(super) fn title_bar(&mut self, ui: &mut Ui, shared: &mut Shared) {
+        let palette = theme::palette(shared.settings.theme, ui);
         let rect = ui.max_rect();
         let ctx = ui.ctx().clone();
         let (maximized, fullscreen) =
             ctx.input(|i| (i.viewport().maximized.unwrap_or(false), i.viewport().fullscreen.unwrap_or(false)));
 
-        // Background first, so the buttons added afterwards get the pointer.
+        // Background first, so the tabs and buttons added afterwards get the pointer.
         let drag = ui.interact(rect, ui.scope_id().with("title_drag"), Sense::click_and_drag());
         if drag.double_clicked() {
-            ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+            menu::apply(&mut self.tabs, TabCmd::NewTab, &mut self.bar_actions);
         } else if drag.drag_started() {
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
         }
 
-        let title_pos = rect.left_center() + vec2(m::TITLE_BAR_LEFT_GAP + 8.0, 0.0);
-        let font = egui::TextStyle::Body.resolve(ui.style());
-        // Until the tabs and the address bar arrive (phase 6) the title shows the folder.
-        let title = self.list.as_ref().map(|l| l.folder().to_string_lossy());
-        let title = title.as_deref().unwrap_or(filemar_core::APP_NAME);
-        ui.painter().text(title_pos, egui::Align2::LEFT_CENTER, title, font, palette.text_secondary);
+        let captions = if fullscreen { 0.0 } else { 3.0 * m::CAPTION_BUTTON_WIDTH };
+        let strip = Rect::from_min_max(
+            Pos2::new(rect.left() + m::TITLE_BAR_LEFT_GAP, rect.top()),
+            Pos2::new(rect.right() - captions - m::TITLE_BAR_RIGHT_GAP, rect.bottom()),
+        );
+        if let Some(icons) = self.icons.as_mut() {
+            let mut env = BarEnv { icons, palette, settings: &shared.settings, reduced_motion: self.reduced_motion };
+            bar::show(&mut self.tabs, ui, strip, &mut env, &mut self.bar_actions);
+        }
 
         if fullscreen {
             return;
@@ -45,11 +50,14 @@ impl App {
                 Rect::from_min_max(Pos2::new(x - m::CAPTION_BUTTON_WIDTH, rect.top()), Pos2::new(x, rect.bottom()));
             x -= m::CAPTION_BUTTON_WIDTH;
             if caption_button(ui, button, caption, maximized, palette) {
-                ctx.send_viewport_cmd(match caption {
-                    Caption::Minimize => ViewportCommand::Minimized(true),
-                    Caption::Maximize => ViewportCommand::Maximized(!maximized),
-                    Caption::Close => ViewportCommand::Close,
-                });
+                match caption {
+                    Caption::Minimize if shared.tray && shared.settings.minimize_to_tray => {
+                        shared.requests.push(Request::Hide);
+                    }
+                    Caption::Minimize => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+                    Caption::Maximize => ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized)),
+                    Caption::Close => ctx.send_viewport_cmd(ViewportCommand::Close),
+                }
             }
         }
     }

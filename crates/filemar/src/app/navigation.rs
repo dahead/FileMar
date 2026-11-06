@@ -1,0 +1,212 @@
+//! Navigation of the active tab (back, forward, up, go to a folder), the navigation bar and pane, and the work after
+//! each frame: recording navigations in the tab history, requests from the lists and the tab bar, the folder
+//! watcher and the window title.
+
+use super::{App, Request, Shared, TabBundle};
+use crate::nav::{NavAction, NavEnv};
+use crate::sidebar::{SideAction, SideEnv};
+use crate::tabs::bar::BarAction;
+use crate::theme;
+use filemar_core::history::FolderList;
+use filemar_core::session::TabState;
+use std::path::PathBuf;
+
+impl App {
+    pub(super) fn go(&mut self, path: PathBuf, shared: &Shared) {
+        if let Some(list) = self.tabs.active_list_mut() {
+            list.navigate(path, &shared.settings);
+        }
+    }
+
+    pub(super) fn go_back(&mut self, shared: &Shared) {
+        let tab = self.tabs.active_tab_mut();
+        let current = tab.path.to_string_lossy().into_owned();
+        if let Some(target) = tab.history.go_back(&current) {
+            tab.path = PathBuf::from(target);
+            if let Some(list) = &mut tab.list {
+                list.show_folder(tab.path.clone(), &shared.settings);
+            }
+            self.tabs.changed = true;
+        }
+    }
+
+    pub(super) fn go_forward(&mut self, shared: &Shared) {
+        let tab = self.tabs.active_tab_mut();
+        let current = tab.path.to_string_lossy().into_owned();
+        if let Some(target) = tab.history.go_forward(&current) {
+            tab.path = PathBuf::from(target);
+            if let Some(list) = &mut tab.list {
+                list.show_folder(tab.path.clone(), &shared.settings);
+            }
+            self.tabs.changed = true;
+        }
+    }
+
+    pub(super) fn go_up(&mut self, shared: &Shared) {
+        if let Some(list) = self.tabs.active_list_mut() {
+            list.go_up(&shared.settings);
+        }
+    }
+
+    /// Opens `path` in a new tab right of the active one (in its group), in the background.
+    pub(super) fn open_in_new_tab(&mut self, path: PathBuf) {
+        let group = self.tabs.active_tab().group.clone();
+        self.tabs.open(path, None, group, false);
+    }
+
+    pub(super) fn nav_bar(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        let tab = self.tabs.active_tab();
+        let case = shared.platform.path_case();
+        let current = tab.path.to_string_lossy();
+        let env = NavEnv {
+            platform: shared.platform,
+            palette: theme::palette(shared.settings.theme, ui),
+            folder: &tab.path,
+            can_back: !tab.history.back.is_empty(),
+            can_forward: !tab.history.forward.is_empty(),
+            can_up: tab.path.parent().is_some(),
+            show_hidden: shared.settings.show_hidden,
+            recent: shared.session.recent_folders.menu(&current, 15, case).collect(),
+        };
+        let Some(action) = self.nav.show(ui, &env) else { return };
+        match action {
+            NavAction::Back => self.go_back(shared),
+            NavAction::Forward => self.go_forward(shared),
+            NavAction::Up => self.go_up(shared),
+            NavAction::Refresh => {
+                if let Some(list) = self.tabs.active_list_mut() {
+                    list.refresh();
+                }
+            }
+            NavAction::Go(path) => self.go(path, shared),
+            NavAction::GoNewTab(path) => self.open_in_new_tab(path),
+        }
+    }
+
+    pub(super) fn sidebar_ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        let Some(icons) = self.icons.as_mut() else { return };
+        let tab = &self.tabs.tabs[self.tabs.active];
+        let mut env = SideEnv {
+            settings: &shared.settings,
+            locations: shared.locations.get().map(Vec::as_slice),
+            folder: &tab.path,
+            palette: theme::palette(shared.settings.theme, ui),
+            icons,
+        };
+        let Some(action) = self.sidebar.show(ui, &mut env) else { return };
+        let case = shared.platform.path_case();
+        match action {
+            SideAction::Go(path) => self.go(path, shared),
+            SideAction::GoNewTab(path) => self.open_in_new_tab(path),
+            SideAction::NewWindow(path) => shared.requests.push(Request::NewWindow(single_tab(path))),
+            SideAction::Pin(path) => {
+                shared.settings.pinned_folders.add_folder(&path.to_string_lossy(), case);
+                shared.save_settings();
+            }
+            SideAction::Unpin(path) => {
+                shared.settings.pinned_folders.remove_folder(&path.to_string_lossy(), case);
+                shared.save_settings();
+            }
+            SideAction::RemoveFavorite(path) => {
+                shared.settings.favorites.remove_folder(&path.to_string_lossy(), case);
+                shared.save_settings();
+            }
+        }
+    }
+
+    /// Bookkeeping after the frame: history, requests of the lists and the tab bar, watcher, window title.
+    pub(super) fn after_frame(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        let case = shared.platform.path_case();
+        let mut new_tabs = Vec::new();
+        for tab in &mut self.tabs.tabs {
+            let Some(list) = &mut tab.list else { continue };
+            if let Some(from) = list.take_navigation() {
+                let to = list.folder().to_path_buf();
+                tab.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
+                shared.visited(&to);
+                tab.path = to;
+                self.tabs.changed = true;
+            }
+            for request in list.take_requests() {
+                match request {
+                    crate::list::ListRequest::OpenInNewTab(path) => new_tabs.push(path),
+                }
+            }
+        }
+        for path in new_tabs {
+            self.open_in_new_tab(path);
+        }
+        for action in std::mem::take(&mut self.bar_actions) {
+            self.bar_action(ctx, action, shared);
+        }
+        if std::mem::take(&mut self.tabs.changed) {
+            shared.session_dirty = true;
+        }
+        self.watch_folders(ctx);
+        let title = format!("{} – {}", self.tabs.active_tab().title(), filemar_core::APP_NAME);
+        if title != self.title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.title = title;
+        }
+    }
+
+    pub(super) fn bar_action(&mut self, ctx: &egui::Context, action: BarAction, shared: &mut Shared) {
+        match action {
+            BarAction::CloseWindow => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            BarAction::FocusAddress => {
+                let path = self.tabs.active_tab().path.clone();
+                self.nav.begin_edit(&path);
+            }
+            BarAction::MoveToNewWindow { ids, keep_group } => {
+                let bundle = take(&mut self.tabs, &ids, keep_group);
+                shared.requests.push(Request::NewWindow(bundle));
+            }
+            BarAction::Detach { ids, keep_group, pointer } => {
+                let bundle = take(&mut self.tabs, &ids, keep_group);
+                shared.requests.push(Request::DropTabs { bundle, pointer });
+            }
+            BarAction::MergeWindow(pointer) => shared.requests.push(Request::MergeWindow(pointer)),
+        }
+    }
+
+    /// Watches the folders of the tabs that have a list; reloads the ones that changed.
+    fn watch_folders(&mut self, ctx: &egui::Context) {
+        let Some(watch) = &mut self.watch else { return };
+        let folders = self.tabs.tabs.iter().filter_map(|t| t.list.as_ref().map(|l| l.folder()));
+        watch.sync(folders);
+        let mut changed = Vec::new();
+        watch.changed(ctx, &mut changed);
+        for folder in changed {
+            let active = self.tabs.active;
+            for (i, tab) in self.tabs.tabs.iter_mut().enumerate() {
+                if let Some(list) = &mut tab.list
+                    && list.folder() == folder
+                {
+                    list.folder_changed(i == active);
+                }
+            }
+        }
+    }
+
+    /// Removes all tabs of this window as a bundle (the window merges into another one).
+    pub fn take_all_tabs(&self) -> TabBundle {
+        self.tabs.bundle()
+    }
+}
+
+/// Takes tabs out of `tabs`; a single tab dragged out of a group leaves the group.
+fn take(tabs: &mut crate::tabs::Tabs, ids: &[u64], keep_group: bool) -> TabBundle {
+    let mut bundle = tabs.take_bundle(ids);
+    if !keep_group {
+        bundle.groups.clear();
+        for tab in &mut bundle.tabs {
+            tab.group_id = None;
+        }
+    }
+    bundle
+}
+
+pub(super) fn single_tab(path: PathBuf) -> TabBundle {
+    let tab = TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
+    TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0 }
+}

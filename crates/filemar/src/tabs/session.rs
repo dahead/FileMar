@@ -1,0 +1,81 @@
+//! Conversion between live tabs and the session (`TabState`, `TabGroup`, the [`TabBundle`] moved between windows).
+
+use super::{Group, Tab, Tabs, new_tab_id};
+use crate::app::TabBundle;
+use filemar_core::session::{TabGroup, TabState};
+use std::path::PathBuf;
+
+/// The saved state of a tab.
+pub fn tab_state(tab: &Tab) -> TabState {
+    TabState {
+        path: tab.path.to_string_lossy().into_owned(),
+        group_id: tab.group.clone(),
+        view: tab.list.as_ref().map(|l| l.mode()).or(tab.view),
+        history: tab.history.clone(),
+        ..Default::default()
+    }
+}
+
+/// A tab from its saved state; its folder is read when the tab is first shown.
+pub fn tab_from_state(state: TabState) -> Tab {
+    Tab {
+        id: new_tab_id(),
+        path: PathBuf::from(state.path),
+        history: state.history,
+        group: state.group_id,
+        view: state.view,
+        list: None,
+    }
+}
+
+impl Tabs {
+    /// Tabs from a saved window or a bundle moved from another window.
+    pub fn from_bundle(bundle: TabBundle) -> Tabs {
+        let tabs = bundle.tabs.into_iter().filter(|t| !t.path.trim().is_empty()).map(tab_from_state).collect();
+        Tabs::new(tabs, bundle.groups.into_iter().map(Group::from).collect(), bundle.active)
+    }
+
+    /// All tabs as a bundle (session saving).
+    pub fn bundle(&self) -> TabBundle {
+        TabBundle {
+            tabs: self.tabs.iter().map(tab_state).collect(),
+            groups: self.groups.iter().map(TabGroup::from).collect(),
+            active: self.active,
+        }
+    }
+
+    /// Removes the tabs `ids` and returns them as a bundle with their groups (moving them to another window).
+    pub fn take_bundle(&mut self, ids: &[u64]) -> TabBundle {
+        let mut groups: Vec<TabGroup> = Vec::new();
+        for &id in ids {
+            if let Some(i) = self.position_of(id)
+                && let Some(gid) = &self.tabs[i].group
+                && !groups.iter().any(|g| &g.id == gid)
+                && let Some(group) = self.group(gid)
+            {
+                groups.push(group.into());
+            }
+        }
+        let taken = self.take_tabs(ids);
+        TabBundle { tabs: taken.iter().map(tab_state).collect(), groups, active: 0 }
+    }
+
+    /// Inserts the tabs of `bundle` at `at` and shows the first one. Groups keep their id when this window has no
+    /// group with that id, else the tabs join the existing group.
+    pub fn insert_bundle(&mut self, bundle: TabBundle, at: usize) {
+        for group in bundle.groups {
+            if self.group(&group.id).is_none() {
+                self.groups.push(group.into());
+            }
+        }
+        let at = at.min(self.tabs.len());
+        let tabs: Vec<Tab> = bundle.tabs.into_iter().map(tab_from_state).collect();
+        let first = tabs.first().map(|t| t.id);
+        self.tabs.splice(at..at, tabs);
+        self.normalize();
+        if let Some(i) = first.and_then(|id| self.position_of(id)) {
+            self.activate(i);
+        }
+        self.changed = true;
+    }
+}

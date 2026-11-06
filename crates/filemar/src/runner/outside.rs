@@ -1,0 +1,103 @@
+//! Connections to the outside: command lines of later instances (single instance) and the tray icon.
+//! A folder from another instance opens as a tab in the most recently used window; no folder opens a new window.
+
+use super::{Runner, UserEvent};
+use crate::app::TabBundle;
+use filemar_core::session::TabState;
+use filemar_platform::{TrayEvent, TraySpec};
+use std::path::PathBuf;
+use std::sync::Arc;
+use winit::event_loop::ActiveEventLoop;
+
+const TRAY_NEW_WINDOW: u32 = 1;
+const TRAY_EXIT: u32 = 2;
+
+impl Runner {
+    pub(super) fn start_outside_connections(&mut self) {
+        if let Some(primary) = self.instance.take() {
+            let proxy = self.proxy.clone();
+            primary.serve(move |args| {
+                let _ = proxy.send_event(UserEvent::Args(args));
+            });
+        }
+        if self.shared.settings.show_tray_icon {
+            self.create_tray();
+        }
+        // Windows started hidden (minimized to the tray) must not stay invisible without a tray icon.
+        if self.tray.is_none() {
+            let hidden: Vec<_> = self.windows.iter().filter(|(_, s)| !s.visible).map(|(id, _)| *id).collect();
+            for id in hidden {
+                self.show_window(id);
+            }
+        }
+    }
+
+    fn create_tray(&mut self) {
+        let Some(icon) =
+            filemar_platform::image_util::decode(include_bytes!("../../../../assets/linux/filemar.png"), 64)
+        else {
+            return;
+        };
+        let spec = TraySpec {
+            tooltip: filemar_core::APP_NAME.to_owned(),
+            icon,
+            menu: vec![(TRAY_NEW_WINDOW, "New window".into()), (0, String::new()), (TRAY_EXIT, "Exit".into())],
+        };
+        let proxy = self.proxy.clone();
+        let on_event = Arc::new(move |event| {
+            let _ = proxy.send_event(UserEvent::Tray(event));
+        });
+        match self.shared.platform.create_tray(spec, on_event) {
+            Ok(tray) => {
+                self.tray = Some(tray);
+                self.shared.tray = true;
+            }
+            Err(e) => eprintln!("no tray icon: {e}"),
+        }
+    }
+
+    pub(super) fn on_tray(&mut self, event_loop: &ActiveEventLoop, event: TrayEvent) {
+        match event {
+            TrayEvent::Activate => {
+                let hidden: Vec<_> = self.windows.iter().filter(|(_, s)| !s.visible).map(|(id, _)| *id).collect();
+                for id in hidden {
+                    self.show_window(id);
+                }
+                if let Some(&last) = self.order.last() {
+                    self.show_window(last);
+                }
+            }
+            TrayEvent::Menu(TRAY_NEW_WINDOW) => self.open_tabs_window(event_loop, home_bundle(), None, None),
+            TrayEvent::Menu(TRAY_EXIT) => event_loop.exit(),
+            TrayEvent::Menu(_) => {}
+        }
+    }
+
+    /// Command line of a later instance: its folder opens as a tab in the most recently used window.
+    pub(super) fn on_args(&mut self, event_loop: &ActiveEventLoop, args: Vec<String>) {
+        // The sending instance already made the path absolute and turned a file into its folder.
+        let folder = args.iter().find(|a| !a.starts_with("--")).map(PathBuf::from);
+        let Some(folder) = folder else {
+            self.open_tabs_window(event_loop, home_bundle(), None, None);
+            return;
+        };
+        let target = self.order.last().copied();
+        match target.and_then(|id| self.windows.get_mut(&id).map(|s| (id, s))) {
+            Some((id, state)) => {
+                state.app.open_folder_tab(folder);
+                self.show_window(id);
+            }
+            None => {
+                let tab = TabState { path: folder.to_string_lossy().into_owned(), ..Default::default() };
+                let bundle = TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0 };
+                self.open_tabs_window(event_loop, bundle, None, None);
+            }
+        }
+    }
+}
+
+fn home_bundle() -> TabBundle {
+    let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let tab = TabState { path: home.to_string_lossy().into_owned(), ..Default::default() };
+    TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0 }
+}
