@@ -36,22 +36,31 @@ impl App {
             self.run_custom_command(index, shared);
             self.menu_bar_open = false;
         }
-        let pick_made = pick.is_some();
-        match pick {
-            Some(ShellPick::Open(id)) => self.open_shell(&ctx, Some(&id), false, shared),
-            Some(ShellPick::OpenTab(id)) => self.open_shell(&ctx, Some(&id), true, shared),
-            Some(ShellPick::Default(id)) => {
-                shared.settings.default_shell = id;
-                shared.save_settings();
-            }
-            None => {}
-        }
-        if pick_made {
+        if let Some(pick) = pick {
+            self.apply_shell_pick(&ctx, pick, shared);
             self.menu_bar_open = false;
         }
     }
 
-    fn menu_items(&self, ui: &mut Ui, ctx: &egui::Context, shared: &Shared, menu: Menu, clicked: &mut Option<Cmd>) {
+    pub(super) fn apply_shell_pick(&mut self, ctx: &egui::Context, pick: ShellPick, shared: &mut Shared) {
+        match pick {
+            ShellPick::Open(id) => self.open_shell(ctx, Some(&id), false, shared),
+            ShellPick::OpenTab(id) => self.open_shell(ctx, Some(&id), true, shared),
+            ShellPick::Default(id) => {
+                shared.settings.default_shell = id;
+                shared.save_settings();
+            }
+        }
+    }
+
+    pub(super) fn menu_items(
+        &self,
+        ui: &mut Ui,
+        ctx: &egui::Context,
+        shared: &Shared,
+        menu: Menu,
+        clicked: &mut Option<Cmd>,
+    ) {
         let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu).collect();
         // Reserve the check mark column only in menus that have toggles, so labels line up.
         let check_column =
@@ -81,7 +90,7 @@ impl App {
         }
     }
 
-    fn menu_item(
+    pub(super) fn menu_item(
         &self,
         ui: &mut Ui,
         ctx: &egui::Context,
@@ -126,14 +135,14 @@ impl App {
 }
 
 /// A shell chosen in the Shell menu's lists (detected at runtime, so not in the command table).
-enum ShellPick {
+pub(super) enum ShellPick {
     Open(String),
     OpenTab(String),
     Default(String),
 }
 
 /// "Open shell", "Open shell as tab" and "Default shell" with one entry per detected shell.
-fn shell_menus(ui: &mut Ui, shared: &Shared, pick: &mut Option<ShellPick>) {
+pub(super) fn shell_menus(ui: &mut Ui, shared: &Shared, pick: &mut Option<ShellPick>) {
     let Some(shells) = shared.shells.get().filter(|s| !s.is_empty()) else { return };
     let default = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell).map(|s| s.id.as_str());
     ui.separator();

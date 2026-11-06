@@ -62,6 +62,16 @@ impl NavBar {
         self.edit = Some(Edit { text: folder.to_string_lossy().into_owned(), focused: false });
     }
 
+    /// The address is being typed.
+    pub fn editing(&self) -> bool {
+        self.edit.is_some()
+    }
+
+    /// Back to the breadcrumbs without going anywhere.
+    pub fn end_edit(&mut self) {
+        self.edit = None;
+    }
+
     /// Opens the recent folders drop-down (Alt+Down).
     pub fn open_recent(&mut self) {
         self.open_recent = true;

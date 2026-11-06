@@ -8,6 +8,7 @@ mod list;
 mod list2;
 mod settings;
 mod shell;
+mod toolbar;
 mod update;
 
 pub(super) static TABLES: &[&[(&str, &str)]] = &[
@@ -19,5 +20,6 @@ pub(super) static TABLES: &[&[(&str, &str)]] = &[
     dialogs2::TEXTS,
     features::TEXTS,
     shell::TEXTS,
+    toolbar::TEXTS,
     update::TEXTS,
 ];

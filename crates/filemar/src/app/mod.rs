@@ -11,6 +11,7 @@ mod context_menu;
 mod dialog;
 mod dnd;
 mod file_ops;
+mod focus;
 mod keyboard;
 mod menu_bar;
 mod navigation;
@@ -22,6 +23,7 @@ mod tab_drag;
 mod tab_sessions;
 mod terminal;
 mod title_bar;
+mod toolbar;
 mod update_status;
 
 pub use archive::ExtractTo;
@@ -98,6 +100,8 @@ pub struct App {
     /// The update entry of the status bar was clicked: open the updates page.
     show_update: bool,
     compare: compare::CompareState,
+    /// Full screen with the current tab only (Shift+F11): no title, menu, navigation, command or status bar.
+    tab_only: bool,
 }
 
 impl App {
@@ -143,6 +147,7 @@ impl App {
             rename_options: Default::default(),
             show_update: false,
             compare: Default::default(),
+            tab_only: false,
         }
     }
 
@@ -222,7 +227,9 @@ impl App {
         self.clipboard_poll(&ctx, shared);
         self.archive_poll(shared);
         self.dnd_begin(&ctx, shared);
+        self.sync_full_screen(&ctx);
         if !self.modal_open() {
+            self.sidebar.take_keys(&ctx);
             self.terminal_keys(&ctx);
             self.handle_keyboard(&ctx, shared);
         }
@@ -246,50 +253,11 @@ impl App {
         self.resize_edges(&ctx);
         let palette = theme::palette(shared.settings.theme, ui);
 
-        egui::Panel::top("title_bar")
-            .exact_size(m::TITLE_BAR_HEIGHT)
-            .frame(Frame::NONE.fill(palette.window))
-            .show_separator_line(false)
-            .show(ui, |ui| self.title_bar(ui, shared));
-        self.report_tab_hover(shared);
-        if shared.settings.always_show_menu || self.menu_bar_open {
-            egui::Panel::top("menu_bar")
-                .exact_size(m::MENU_BAR_HEIGHT)
-                .frame(Frame::NONE.fill(palette.layer).inner_margin(Margin::symmetric(4, 0)))
-                .show(ui, |ui| self.menu_bar(ui, shared));
+        if !self.tab_only {
+            self.window_chrome(ui, &ctx, shared, palette);
         }
-        egui::Panel::top("nav_bar")
-            .exact_size(m::NAV_BAR_HEIGHT)
-            .frame(Frame::NONE.fill(palette.layer))
-            .show(ui, |ui| self.nav_bar(ui, shared));
-        self.chips_panel(ui, &ctx, shared, palette);
-        egui::Panel::bottom("status_bar")
-            .exact_size(m::STATUS_BAR_HEIGHT)
-            .frame(Frame::NONE.fill(palette.layer).inner_margin(Margin::symmetric(12, 0)))
-            .show(ui, |ui| self.status_bar(ui, shared));
-        if std::mem::take(&mut self.show_update) {
-            self.open_settings(&ctx, crate::prefs::Page::Updates, shared);
-        }
-        if shared.settings.show_sidebar {
-            let panel = egui::Panel::left("sidebar")
-                .resizable(true)
-                .default_size(self.sidebar_width)
-                .size_range(m::SIDEBAR_MIN_WIDTH..=600.0)
-                .frame(Frame::NONE.fill(palette.content))
-                .show(ui, |ui| self.sidebar_ui(ui, shared));
-            let width = panel.response.rect.width();
-            if (width - self.sidebar_width).abs() > 0.5 {
-                self.sidebar_width = width;
-                shared.session_dirty = true;
-            }
-        }
-        if shared.settings.show_preview {
-            self.preview_panel(ui, &ctx, shared, palette);
-        }
-        if self.second.is_some() {
-            self.second_panel(ui, shared, palette);
-        }
-        let keyboard = !self.modal_open() && !self.second_focused && !self.terminal_has_focus(&ctx);
+        let keyboard =
+            !self.modal_open() && !self.second_focused && !self.sidebar.has_focus() && !self.terminal_has_focus(&ctx);
         let central = egui::CentralPanel::default()
             .frame(Frame::NONE.fill(palette.content))
             .show(ui, |ui| self.tab_area(ui, shared, palette, keyboard));
@@ -315,6 +283,72 @@ impl App {
         self.file_ops_show(&ctx, shared);
         self.dnd_end(&ctx, shared);
         self.after_frame(&ctx, shared);
+    }
+
+    /// Everything around the tab's content: title bar with the tabs, menu, navigation and command bars, quick filter
+    /// chips, status bar, navigation pane, preview pane and second list (hidden in "current tab only" full screen).
+    fn window_chrome(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        shared: &mut Shared,
+        palette: &'static theme::Palette,
+    ) {
+        egui::Panel::top("title_bar")
+            .exact_size(m::TITLE_BAR_HEIGHT)
+            .frame(Frame::NONE.fill(palette.window))
+            .show_separator_line(false)
+            .show(ui, |ui| self.title_bar(ui, shared));
+        self.report_tab_hover(shared);
+        if shared.settings.always_show_menu || self.menu_bar_open {
+            egui::Panel::top("menu_bar")
+                .exact_size(m::MENU_BAR_HEIGHT)
+                .frame(Frame::NONE.fill(palette.layer).inner_margin(Margin::symmetric(4, 0)))
+                .show(ui, |ui| self.menu_bar(ui, shared));
+        }
+        egui::Panel::top("nav_bar")
+            .exact_size(m::NAV_BAR_HEIGHT)
+            .frame(Frame::NONE.fill(palette.layer))
+            .show_separator_line(false)
+            .show(ui, |ui| self.nav_bar(ui, shared));
+        egui::Panel::top("command_bar")
+            .exact_size(m::COMMAND_BAR_HEIGHT)
+            .frame(Frame::NONE.fill(palette.layer))
+            .show(ui, |ui| self.command_bar(ui, shared));
+        self.chips_panel(ui, ctx, shared, palette);
+        egui::Panel::bottom("status_bar")
+            .exact_size(m::STATUS_BAR_HEIGHT)
+            .frame(Frame::NONE.fill(palette.layer).inner_margin(Margin::symmetric(12, 0)))
+            .show(ui, |ui| self.status_bar(ui, shared));
+        if std::mem::take(&mut self.show_update) {
+            self.open_settings(ctx, crate::prefs::Page::Updates, shared);
+        }
+        if shared.settings.show_sidebar {
+            let panel = egui::Panel::left("sidebar")
+                .resizable(true)
+                .default_size(self.sidebar_width)
+                .size_range(m::SIDEBAR_MIN_WIDTH..=600.0)
+                .frame(Frame::NONE.fill(palette.content))
+                .show(ui, |ui| self.sidebar_ui(ui, shared));
+            let width = panel.response.rect.width();
+            // A click anywhere else takes the keyboard from the navigation pane.
+            let outside = ctx.input(|i| {
+                i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !panel.response.rect.contains(p))
+            });
+            if outside {
+                self.sidebar.blur();
+            }
+            if (width - self.sidebar_width).abs() > 0.5 {
+                self.sidebar_width = width;
+                shared.session_dirty = true;
+            }
+        }
+        if shared.settings.show_preview {
+            self.preview_panel(ui, ctx, shared, palette);
+        }
+        if self.second.is_some() {
+            self.second_panel(ui, shared, palette);
+        }
     }
 
     /// The active tab's file list; returns its response and whether it was clicked.

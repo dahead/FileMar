@@ -6,7 +6,7 @@
 pub mod keymap;
 mod table;
 
-pub use table::COMMANDS;
+pub use table::{ALIASES, COMMANDS};
 
 use egui::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::listing::sort::SortKey;
@@ -73,6 +73,8 @@ pub enum Cmd {
     AlwaysShowMenuBar,
     Theme(Theme),
     FullScreen,
+    /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only.
+    FullScreenCycle,
     /// Sort the lists by this key.
     SortBy(SortKey),
     /// Sort direction: `true` = descending.
@@ -89,6 +91,9 @@ pub enum Cmd {
     RecentFiles,
     QuickJump,
     CommandPalette,
+    /// F6 / Shift+F6: the focus moves address bar → filter → navigation pane → file list → shell (and back).
+    FocusNextPane,
+    FocusPreviousPane,
     Filter,
     SearchSubfolders,
     SearchContents,
@@ -256,6 +261,13 @@ impl Command {
 pub fn shortcuts_by_specificity() -> Vec<(KeyboardShortcut, Cmd)> {
     let mut list: Vec<_> =
         COMMANDS.iter().filter(|c| c.shown()).filter_map(|c| keymap::shortcut(c.id).map(|s| (s, c.id))).collect();
+    // Second shortcuts work while the command keeps its default and no other command took the keys.
+    for &(cmd, alias) in ALIASES {
+        let kept = keymap::shortcut(cmd) == Command::get(cmd).default_shortcut;
+        if kept && Command::get(cmd).shown() && !list.iter().any(|(s, _)| *s == alias) {
+            list.push((alias, cmd));
+        }
+    }
     let weight = |m: Modifiers| m.alt as u8 + m.shift as u8 + m.command as u8 + m.ctrl as u8;
     list.sort_by_key(|(s, _)| std::cmp::Reverse(weight(s.modifiers)));
     list

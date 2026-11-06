@@ -71,11 +71,72 @@ struct Row<'a> {
 #[derive(Default)]
 pub struct Sidebar {
     collapsed: HashSet<Section>,
+    /// Keyboard focus (F6): index of the highlighted row among the visible rows.
+    focus: Option<usize>,
+    /// Rows counted while drawing (the next frame's limit for the keyboard).
+    counter: usize,
+    rows_shown: usize,
+    /// Enter was pressed on the highlighted row; the highlight moved (scroll it into view).
+    enter: bool,
+    moved: bool,
 }
 
 impl Sidebar {
+    pub fn has_focus(&self) -> bool {
+        self.focus.is_some()
+    }
+
+    /// Gives the keyboard to the pane, starting at its first row.
+    pub fn take_focus(&mut self) {
+        self.focus = Some(0);
+        self.moved = true;
+    }
+
+    pub fn blur(&mut self) {
+        self.focus = None;
+    }
+
+    /// Takes the pane's keys out of the input before the commands see them (Enter would open the list's item).
+    /// Esc gives the keyboard back to the list.
+    pub fn take_keys(&mut self, ctx: &egui::Context) {
+        let Some(focus) = self.focus else { return };
+        let last = self.rows_shown.saturating_sub(1);
+        let mut next = focus as isize;
+        ctx.input_mut(|i| {
+            let mut take = |k: egui::Key| i.consume_key(egui::Modifiers::NONE, k);
+            if take(egui::Key::ArrowDown) {
+                next += 1;
+            }
+            if take(egui::Key::ArrowUp) {
+                next -= 1;
+            }
+            if take(egui::Key::PageDown) {
+                next += 10;
+            }
+            if take(egui::Key::PageUp) {
+                next -= 10;
+            }
+            if take(egui::Key::Home) {
+                next = 0;
+            }
+            if take(egui::Key::End) {
+                next = last as isize;
+            }
+            self.enter |= take(egui::Key::Enter) || take(egui::Key::Space);
+            if take(egui::Key::Escape) {
+                self.focus = None;
+            }
+        });
+        if self.focus.is_some() {
+            let next = (next.max(0) as usize).min(last);
+            self.moved |= next != focus;
+            self.focus = Some(next);
+        }
+    }
+
     pub fn show(&mut self, ui: &mut Ui, env: &mut SideEnv) -> Option<SideAction> {
         let mut action = None;
+        self.counter = 0;
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.add_space(6.0);
             let s = env.settings;
@@ -121,6 +182,9 @@ impl Sidebar {
                 self.section(ui, env, Section::Group(group), rows, &mut action);
             }
         });
+        self.rows_shown = self.counter;
+        self.enter = false;
+        self.moved = false;
         action
     }
 
@@ -153,7 +217,18 @@ impl Sidebar {
         }
         if !collapsed {
             for row in &rows {
-                if let Some(a) = row_ui(ui, env, section, row) {
+                let focused = self.focus == Some(self.counter);
+                self.counter += 1;
+                let resp = row_ui(ui, env, section, row, focused);
+                if focused {
+                    if self.moved {
+                        ui.scroll_to_rect(resp.1, None);
+                    }
+                    if self.enter {
+                        *action = Some(SideAction::Go(row.path.to_path_buf()));
+                    }
+                }
+                if let Some(a) = resp.0 {
                     *action = Some(a);
                 }
             }
@@ -166,7 +241,8 @@ fn row_for(path: &Path) -> Row<'_> {
     Row { name: crate::tabs::folder_title(path), path, indent: 0, dim: false, unreachable: false, network: None }
 }
 
-fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option<SideAction> {
+/// One entry; returns its action and its rectangle.
+fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row, focused: bool) -> (Option<SideAction>, Rect) {
     let p = env.palette;
     let width = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(vec2(width, m::SIDEBAR_ROW_HEIGHT), Sense::click());
@@ -182,6 +258,9 @@ fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option
     };
     let inner = rect.shrink2(vec2(4.0, 1.0));
     ui.painter().rect_filled(inner, m::RADIUS_CONTROL, fill);
+    if focused {
+        ui.painter().rect_stroke(inner, m::RADIUS_CONTROL, egui::Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
+    }
     let x = inner.left() + 12.0 + row.indent as f32 * m::SIDEBAR_INDENT;
     let px = (m::ICON_SMALL * ui.ctx().pixels_per_point()).round() as u32;
     let icon = match env.settings.folder_colors.get(row.path) {
@@ -257,5 +336,5 @@ fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option
         tip.push_str(t("Disconnected"));
     }
     resp.on_hover_text(tip);
-    action
+    (action, rect)
 }

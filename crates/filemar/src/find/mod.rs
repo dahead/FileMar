@@ -22,12 +22,15 @@ pub struct FindUi {
     pub bar_hovered: bool,
     /// The bar was shown in the last frame (a chip's menu keeps it open).
     pub bar_was_shown: bool,
+    /// The quick filter button of the command bar keeps the chips bar open.
+    pub bar_pinned: bool,
 }
 
 impl FindUi {
     /// Whether the chips bar is shown for `list`.
     pub fn wants_bar(&self, ctx: &egui::Context, list: &FileList) -> bool {
         list.find().is_active()
+            || self.bar_pinned
             || list.search_scope().is_some()
             || self.box_focused
             || self.bar_hovered

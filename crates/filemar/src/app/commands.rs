@@ -42,10 +42,10 @@ impl App {
                 shared.requests.push(Request::NewWindow(super::navigation::single_tab(path)));
             }
             Cmd::ReopenClosedWindow => shared.requests.push(Request::ReopenClosedWindow),
-            Cmd::FullScreen => {
-                let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-                ctx.send_viewport_cmd(ViewportCommand::Fullscreen(!full));
-            }
+            Cmd::FullScreen => self.toggle_full_screen(ctx),
+            Cmd::FullScreenCycle => self.cycle_full_screen(ctx),
+            Cmd::FocusNextPane => self.cycle_focus(ctx, true, shared),
+            Cmd::FocusPreviousPane => self.cycle_focus(ctx, false, shared),
             Cmd::AlwaysShowMenuBar => {
                 shared.settings.always_show_menu = !shared.settings.always_show_menu;
                 self.menu_bar_open = false;
@@ -328,6 +328,7 @@ impl App {
         match cmd {
             Cmd::AlwaysShowMenuBar => Some(s.always_show_menu),
             Cmd::FullScreen => Some(ctx.input(|i| i.viewport().fullscreen.unwrap_or(false))),
+            Cmd::FullScreenCycle => Some(self.tab_only),
             Cmd::Theme(theme) => Some(s.theme == theme),
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),

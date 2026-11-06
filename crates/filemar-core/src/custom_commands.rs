@@ -31,6 +31,8 @@ pub struct CustomCommand {
     /// Only for these extensions (`.ps1; .psm1` or `jpg png`), empty = all. Folders are not affected.
     pub extensions: String,
     pub in_context_menu: bool,
+    /// Shown as a button in the command bar.
+    pub on_toolbar: bool,
     pub run_as_admin: bool,
     /// Start the program once per selected item instead of once for the whole selection.
     pub per_item: bool,
@@ -46,6 +48,7 @@ impl Default for CustomCommand {
             target: CommandTarget::FilesAndFolders,
             extensions: String::new(),
             in_context_menu: true,
+            on_toolbar: false,
             run_as_admin: false,
             per_item: false,
         }

@@ -109,6 +109,13 @@ pub const TAB_DETACH_DISTANCE: f32 = 40.0;
 /// Navigation bar below the title bar (back, forward, up, address).
 pub const NAV_BAR_HEIGHT: f32 = 44.0;
 pub const NAV_BUTTON: f32 = 32.0;
+/// Command bar below the address row (FileMan's toolbar): height, button size, inner padding, drop-down arrow.
+pub const COMMAND_BAR_HEIGHT: f32 = 38.0;
+pub const TOOL_BUTTON: f32 = 32.0;
+pub const TOOL_PADDING: f32 = 8.0;
+pub const TOOL_CHEVRON: f32 = 14.0;
+/// Below this window width the command bar drops the labels of New, Sort and View.
+pub const COMMAND_BAR_COMPACT: f32 = 720.0;
 /// Breadcrumb chevron button (opens the subfolder picker).
 pub const CRUMB_CHEVRON: f32 = 20.0;
 pub const PICKER_MAX_HEIGHT: f32 = 420.0;

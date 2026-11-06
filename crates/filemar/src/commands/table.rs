@@ -2,7 +2,7 @@
 //! produce separators. Shortcuts follow Explorer and the browsers (`filemar-ui` §6).
 
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_shift, key, shift};
-use egui::{Key, KeyboardShortcut};
+use egui::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::copy_path::PathFormat;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
@@ -116,6 +116,7 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::Theme(Theme::Neon), View, 2, "Theme", "Neon (dark)", true),
     sub(Cmd::Theme(Theme::Miami), View, 2, "Theme", "Miami (dark)", true),
     c(Cmd::FullScreen, View, 3, "Full screen", key(Key::F11), true),
+    c(Cmd::FullScreenCycle, View, 3, "Full screen with the current tab only", shift(Key::F11), true),
     sub(Cmd::SortBy(SortKey::Name), View, 4, "Sort by", "Name", true),
     sub(Cmd::SortBy(SortKey::Modified), View, 4, "Sort by", "Date modified", true),
     sub(Cmd::SortBy(SortKey::Type), View, 4, "Sort by", "Type", true),
@@ -134,6 +135,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::RecentFiles, Go, 1, "Recent files …", ctrl_shift(Key::O), true),
     c(Cmd::QuickJump, Go, 1, "Quick jump …", ctrl(Key::P), true),
     c(Cmd::CommandPalette, Go, 1, "Commands …", ctrl_shift(Key::P), true),
+    c(Cmd::FocusNextPane, Go, 1, "Next pane", key(Key::F6), true),
+    c(Cmd::FocusPreviousPane, Go, 1, "Previous pane", shift(Key::F6), true),
     c(Cmd::Filter, Go, 2, "Filter", ctrl(Key::F), true),
     c(Cmd::SearchSubfolders, Go, 2, "Search subfolders", ctrl_shift(Key::F), true),
     c(Cmd::SearchContents, Go, 2, "Search file contents", ctrl_shift(Key::I), true),
@@ -183,4 +186,21 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::KeyboardShortcuts, Help, 0, "Keyboard shortcuts", key(Key::F1), true),
     c(Cmd::CheckForUpdates, Help, 0, "Check for updates", None, true),
     c(Cmd::About, Help, 0, "About filemar", None, true),
+];
+
+const fn k(modifiers: Modifiers, key: Key) -> KeyboardShortcut {
+    KeyboardShortcut::new(modifiers, key)
+}
+
+/// Second shortcuts known from Explorer and the browsers. Not editable; they stay active while the command keeps
+/// its default shortcut (see `shortcuts_by_specificity`).
+#[rustfmt::skip]
+pub static ALIASES: &[(Cmd, KeyboardShortcut)] = &[
+    (Cmd::CloseTab, k(Modifiers::COMMAND, Key::F4)),
+    (Cmd::Filter, k(Modifiers::COMMAND, Key::E)),
+    (Cmd::Filter, k(Modifiers::NONE, Key::F3)),
+    (Cmd::QuickJump, k(Modifiers::COMMAND, Key::K)),
+    (Cmd::EnterAddress, k(Modifiers::ALT, Key::D)),
+    (Cmd::EnterAddress, k(Modifiers::NONE, Key::F4)),
+    (Cmd::Refresh, k(Modifiers::COMMAND, Key::R)),
 ];
