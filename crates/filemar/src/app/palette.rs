@@ -73,7 +73,7 @@ impl CommandPalette {
             let text = format!("{} {} {path}", kind, filemar_core::i18n::t(kind)).to_lowercase();
             self.haystack.push((text, Entry::Folder { path, kind }));
         }
-        for c in COMMANDS.iter().filter(|c| c.ready) {
+        for c in COMMANDS.iter().filter(|c| c.shown()) {
             let text = format!(
                 "{} {} {} {} {}",
                 c.menu.label(),

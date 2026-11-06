@@ -100,6 +100,18 @@ impl Platform for LinuxPlatform {
         Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
     }
 
+    fn run_elevated(&self, _exe: &Path, _args: &str) -> io::Result<bool> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
+    }
+
+    fn run_as_user(&self, _exe: &Path) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
+    }
+
+    fn is_elevated(&self) -> bool {
+        rustix::process::geteuid().is_root()
+    }
+
     fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
         clipboard::set_files(paths, cut)
     }

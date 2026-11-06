@@ -584,7 +584,13 @@ own implementation – smaller, and drawn with the same row cache rules as the r
   new tab, Close shell. Navigating in a shell tab changes the shell's folder.
 - Runner: AltGr text on Windows (reported as Ctrl+Alt, dropped by egui-winit) now reaches text fields and shells;
   `ViewportCommand::RequestPaste` is served (clipboard text as a paste event).
-- Open: elevated / other-user shells (Windows), merging a shell tab back into a folder tab, reflow, bold font.
+- Done later (open-items pass): bold text (drawn twice, one pixel apart – the monospace font has no bold face);
+  reflow on resize (`terminal/reflow.rs`: wrapped lines are joined and wrapped again, primary screen only; lines
+  that fit keep their rows, history rows may stay shorter than the width, ~1.5 ms for 10,000 lines); "Move shell to
+  folder tab" (the tab of its folder, else the neighboring folder tab, else a new one); Windows: "Restart filemar as
+  administrator" (session saved, the elevated process waits for this one with `--wait-instance`, tabs come back)
+  and "Open shell as other user …" (own console, `runasuser`) – hidden where the platform cannot
+  (`commands::set_platform`, `Command::shown`). Windows part builds and passes clippy, not run.
 
 ### Phase 11 – Settings, help, language
 Settings window (categories + search across pages), editable keyboard shortcuts, autostart with the OS, German translation.

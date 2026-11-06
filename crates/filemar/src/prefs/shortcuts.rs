@@ -49,7 +49,7 @@ impl Editor {
         }
         for menu in Menu::ALL {
             r.section(ui, menu.label());
-            for command in COMMANDS.iter().filter(|c| c.ready && c.menu == menu) {
+            for command in COMMANDS.iter().filter(|c| c.shown() && c.menu == menu) {
                 changed |= self.row(r, ui, shared, command);
             }
         }

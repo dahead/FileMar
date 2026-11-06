@@ -48,6 +48,23 @@ impl Runner {
         }
     }
 
+    /// Starts filemar again with administrator rights (the new process waits for this one to quit, then restores
+    /// the saved windows and tabs) and quits; stays when the user declines the prompt.
+    pub(super) fn restart_elevated(&mut self, event_loop: &ActiveEventLoop) {
+        self.collect_session();
+        // Written right here, once: the new process reads it as soon as this one has quit.
+        if let Err(e) = self.shared.session.save(&self.shared.config_dir) {
+            eprintln!("cannot save the session before restarting: {e}");
+            return;
+        }
+        let Ok(exe) = std::env::current_exe() else { return };
+        match self.shared.platform.run_elevated(&exe, filemar_platform::RESTART_SWITCH) {
+            Ok(true) => event_loop.exit(),
+            Ok(false) => {} // the user declined
+            Err(e) => eprintln!("cannot restart with administrator rights: {e}"),
+        }
+    }
+
     fn create_tray(&mut self) {
         let Some(icon) =
             filemar_platform::image_util::decode(include_bytes!("../../../../assets/linux/filemar.png"), 64)

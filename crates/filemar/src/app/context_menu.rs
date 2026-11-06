@@ -144,7 +144,7 @@ impl MenuBuilder<'_> {
     /// One command; `default`: the action of a double click, shown in bold (Explorer).
     fn entry(&mut self, ui: &mut Ui, group: u8, cmd: Cmd, default: bool) {
         let command = Command::get(cmd);
-        if !command.ready {
+        if !command.shown() {
             return;
         }
         self.separator_for(ui, group);
@@ -174,7 +174,7 @@ impl MenuBuilder<'_> {
         self.separator_for(ui, group);
         ui.menu_button(filemar_core::i18n::t(label), |ui| {
             ui.set_min_width(m::MENU_MIN_WIDTH);
-            for command in COMMANDS.iter().filter(|c| c.ready && filter(c)) {
+            for command in COMMANDS.iter().filter(|c| c.shown() && filter(c)) {
                 self.button(ui, command, false);
             }
         });

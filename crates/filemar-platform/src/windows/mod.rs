@@ -99,6 +99,18 @@ impl Platform for WindowsPlatform {
         shell::run_as_admin(path, parent)
     }
 
+    fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool> {
+        shell::run_elevated(exe, args)
+    }
+
+    fn run_as_user(&self, exe: &Path) -> io::Result<()> {
+        shell::run_as_user(exe)
+    }
+
+    fn is_elevated(&self) -> bool {
+        shell::is_elevated()
+    }
+
     fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
         clipboard::set_files(paths, cut)
     }

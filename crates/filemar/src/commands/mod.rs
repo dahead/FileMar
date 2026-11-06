@@ -105,6 +105,12 @@ pub enum Cmd {
     RestartShell,
     CloseShell,
     MoveShellToTab,
+    /// A shell of a shell tab goes back to a folder tab (of its folder, else the neighbor).
+    MoveShellToFolderTab,
+    /// Windows: restart filemar with administrator rights (tabs are kept), for elevated shells.
+    RestartAsAdmin,
+    /// Windows: the default shell as another user, in a console of its own.
+    ShellAsOtherUser,
     ClearScrollback,
     // Favorites, Tools, Help
     ToggleFavorite,
@@ -112,6 +118,21 @@ pub enum Cmd {
     KeyboardShortcuts,
     CheckForUpdates,
     About,
+}
+
+/// Commands this platform (or this process) cannot run, set once at start.
+static UNAVAILABLE: std::sync::OnceLock<Vec<Cmd>> = std::sync::OnceLock::new();
+
+/// Hides the commands the platform cannot run (call once at start).
+pub fn set_platform(platform: &dyn filemar_platform::Platform) {
+    let caps = platform.capabilities();
+    let mut unavailable = Vec::new();
+    if !caps.run_as_admin {
+        unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser]);
+    } else if platform.is_elevated() {
+        unavailable.push(Cmd::RestartAsAdmin);
+    }
+    let _ = UNAVAILABLE.set(unavailable);
 }
 
 /// [`Cmd::FolderColor`] value that removes the color.
@@ -191,6 +212,11 @@ impl Command {
         self.submenu.map(filemar_core::i18n::t)
     }
 
+    /// Shown in menus, the palette and the shortcut list: implemented, and possible on this platform.
+    pub fn shown(&self) -> bool {
+        self.ready && !UNAVAILABLE.get().is_some_and(|u| u.contains(&self.id))
+    }
+
     /// The shortcut in effect, as the user reads it.
     pub fn shortcut_label(&self) -> Option<String> {
         keymap::shortcut(self.id).map(keymap::label)
@@ -201,7 +227,7 @@ impl Command {
 /// extra Shift/Alt logically).
 pub fn shortcuts_by_specificity() -> Vec<(KeyboardShortcut, Cmd)> {
     let mut list: Vec<_> =
-        COMMANDS.iter().filter(|c| c.ready).filter_map(|c| keymap::shortcut(c.id).map(|s| (s, c.id))).collect();
+        COMMANDS.iter().filter(|c| c.shown()).filter_map(|c| keymap::shortcut(c.id).map(|s| (s, c.id))).collect();
     let weight = |m: Modifiers| m.alt as u8 + m.shift as u8 + m.command as u8 + m.ctrl as u8;
     list.sort_by_key(|(s, _)| std::cmp::Reverse(weight(s.modifiers)));
     list

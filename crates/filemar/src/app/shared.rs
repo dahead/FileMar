@@ -42,6 +42,8 @@ pub enum Request {
     Hide,
     /// The user wants to quit (asks first while file operations run).
     Exit,
+    /// Start filemar again with administrator rights and quit (Windows; the session is kept).
+    RestartElevated,
     /// Quit now; running file operations are cancelled.
     ExitNow,
     /// Quit as soon as no file operation runs any more.
@@ -88,6 +90,7 @@ impl Shared {
         let _ = std::thread::Builder::new().name("shells".into()).spawn(move || {
             let _ = cell.set(platform.shells());
         });
+        crate::commands::set_platform(platform);
         let system_language = platform.ui_language();
         apply_global(&settings, &system_language);
         Self {

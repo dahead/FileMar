@@ -13,7 +13,7 @@ impl App {
         let mut pick = None;
         egui::MenuBar::new().ui(ui, |ui| {
             for menu in Menu::ALL {
-                if !COMMANDS.iter().any(|c| c.ready && c.menu == menu) {
+                if !COMMANDS.iter().any(|c| c.shown() && c.menu == menu) {
                     continue;
                 }
                 ui.menu_button(menu.label(), |ui| {
@@ -44,7 +44,7 @@ impl App {
     }
 
     fn menu_items(&self, ui: &mut Ui, ctx: &egui::Context, shared: &Shared, menu: Menu, clicked: &mut Option<Cmd>) {
-        let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.ready && c.menu == menu).collect();
+        let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu).collect();
         // Reserve the check mark column only in menus that have toggles, so labels line up.
         let check_column =
             items.iter().any(|c| c.submenu.is_none() && self.command_checked(ctx, c.id, shared).is_some());
