@@ -8,6 +8,7 @@ mod backup;
 mod custom;
 mod groups;
 mod pages;
+mod pinned;
 mod rows;
 mod shortcuts;
 mod updates;
@@ -76,7 +77,9 @@ pub struct SettingsDialog {
     groups: groups::GroupsPage,
     custom: custom::CustomPage,
     backup: backup::Backup,
-    autostart: autostart::Autostart,
+    pinned: pinned::PinnedPage,
+    autostart: autostart::OsSwitch,
+    default_fm: autostart::OsSwitch,
     /// Name of the window's renderer (about page).
     renderer: String,
     /// Esc of this frame belonged to the recorder or the search box: the window stays open.
@@ -93,7 +96,9 @@ impl SettingsDialog {
             groups: Default::default(),
             custom: Default::default(),
             backup: Default::default(),
-            autostart: autostart::Autostart::start(ctx, shared.platform),
+            pinned: Default::default(),
+            autostart: autostart::autostart(ctx, shared.platform),
+            default_fm: autostart::default_file_manager(ctx, shared.platform),
             renderer,
             hold_esc: false,
         }
@@ -114,6 +119,7 @@ impl SettingsDialog {
     pub fn ui(&mut self, ui: &mut Ui, shared: &mut Shared, win: WindowParts, p: &'static Palette) -> bool {
         let mut win = win;
         self.autostart.poll();
+        self.default_fm.poll();
         let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
         self.hold_esc = esc && (self.shortcuts.recording() || !self.search.is_empty());
         let screen = ui.ctx().content_rect();
@@ -209,9 +215,9 @@ impl SettingsDialog {
     fn page_ui(&mut self, page: Page, r: &mut Rows, ui: &mut Ui, shared: &mut Shared, win: &mut WindowParts) {
         r.page(ui, page.title());
         let changed = match page {
-            Page::General => pages::general(r, ui, shared, &mut self.autostart),
+            Page::General => pages::general(r, ui, shared, &mut self.autostart, &mut self.default_fm),
             Page::Appearance => pages::appearance(r, ui, shared),
-            Page::Files => pages::files(r, ui, shared),
+            Page::Files => pages::files(r, ui, shared) | self.pinned.ui(r, ui, shared),
             Page::Shell => pages::shell(r, ui, shared),
             Page::Windows => pages::windows(r, ui, shared),
             Page::Shortcuts => self.shortcuts.ui(r, ui, shared),

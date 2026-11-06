@@ -3,6 +3,7 @@
 mod accent;
 mod autostart;
 mod clipboard;
+mod default_fm;
 mod desktop_entry;
 mod details;
 mod dir_reader;
@@ -181,6 +182,18 @@ impl Platform for LinuxPlatform {
 
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {
         clipboard::files()
+    }
+
+    fn default_file_manager(&self, _exe: &Path) -> bool {
+        default_fm::is_default()
+    }
+
+    fn set_default_file_manager(&self, exe: Option<&Path>) -> io::Result<()> {
+        default_fm::set(exe)
+    }
+
+    fn system_pinned_folders(&self) -> Vec<PathBuf> {
+        locations::bookmarks().into_iter().map(|l| l.path).collect()
     }
 
     fn locations(&self) -> Vec<Location> {

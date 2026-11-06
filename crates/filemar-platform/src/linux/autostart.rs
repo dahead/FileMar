@@ -24,7 +24,7 @@ fn is_enabled_at(file: &Path) -> bool {
 }
 
 /// Quotes an argument for an `Exec` line if needed.
-fn exec_arg(arg: &str) -> String {
+pub(super) fn exec_arg(arg: &str) -> String {
     if arg.chars().any(|c| " \t\"'\\$`".contains(c)) {
         let escaped = arg.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "\\$").replace('`', "\\`");
         format!("\"{escaped}\"")

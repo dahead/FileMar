@@ -5,7 +5,7 @@ use std::io;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW,
-    RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
+    RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -128,6 +128,15 @@ pub fn set_user_string(path: &str, value: &str, data: &str) -> io::Result<()> {
 pub fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
     let (path, value) = (wide(path), wide(value));
     match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), PCWSTR(value.as_ptr())) } {
+        ERROR_FILE_NOT_FOUND => Ok(()),
+        err => check(err),
+    }
+}
+
+/// Deletes a key with all its subkeys below `HKEY_CURRENT_USER`; a missing key is not an error.
+pub fn delete_user_tree(path: &str) -> io::Result<()> {
+    let path = wide(path);
+    match unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr())) } {
         ERROR_FILE_NOT_FOUND => Ok(()),
         err => check(err),
     }
