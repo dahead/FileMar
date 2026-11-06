@@ -22,6 +22,12 @@ use wayland_client::Proxy;
 use wayland_client::backend::ObjectId;
 use wayland_client::protocol::wl_surface::WlSurface;
 
+/// MIME type of tab drags between windows of this process (other filemar processes ignore it).
+pub fn tab_mime() -> &'static str {
+    static MIME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    MIME.get_or_init(|| format!("application/x-filemar-tabs;pid={}", std::process::id()))
+}
+
 /// The connections with attached windows (one per `wl_display`, in practice one).
 static CONNECTIONS: Mutex<Vec<Arc<Shared>>> = Mutex::new(Vec::new());
 
@@ -83,6 +89,10 @@ impl DndWindow for WaylandDnd {
 
     fn start_drag(&self, paths: &[PathBuf], allowed: DropEffects) -> io::Result<()> {
         source::start_drag(&self.shared, self.key, paths, allowed)
+    }
+
+    fn start_tab_drag(&self) -> io::Result<()> {
+        source::start_tab_drag(&self.shared, self.key)
     }
 }
 

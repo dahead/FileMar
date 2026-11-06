@@ -44,6 +44,15 @@ pub fn start_drag(shared: &Shared, key: u64, paths: &[PathBuf], allowed: DropEff
     if paths.is_empty() || actions.is_empty() {
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    start(shared, key, clipboard::encode(paths, false), actions)
+}
+
+/// Starts dragging tabs out of window `key` (see `DndWindow::start_tab_drag`); the data is only a marker.
+pub fn start_tab_drag(shared: &Shared, key: u64) -> io::Result<()> {
+    start(shared, key, vec![(super::tab_mime(), Vec::new())], DndAction::Move)
+}
+
+fn start(shared: &Shared, key: u64, formats: Vec<(&'static str, Vec<u8>)>, actions: DndAction) -> io::Result<()> {
     let mut g = lock(&shared.inner);
     if g.version() < 3 {
         // Without `dnd_finished` the end of a drag cannot be told; such compositors are rare.
@@ -57,7 +66,7 @@ pub fn start_drag(shared: &Shared, key: u64, paths: &[PathBuf], allowed: DropEff
         Some((surface, serial)) if *surface == win.surface.id() => *serial,
         _ => return Err(io::Error::other("no primary button press on the window")),
     };
-    let formats = Arc::new(clipboard::encode(paths, false));
+    let formats = Arc::new(formats);
     let source = manager.create_data_source(&shared.qh, SourceData { formats: formats.clone() });
     for (mime, _) in formats.iter() {
         source.offer((*mime).to_owned());

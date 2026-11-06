@@ -431,9 +431,12 @@ Result (2026-11-06):
   at exit) and restored; closed windows are kept (File → Reopen closed window). Single instance: later starts hand
   their folder to the running instance (tab in the most recently used window; none = new window). Tray icon with
   minimize to tray, keep running in tray, start minimized (`--autostart`).
-- Open: cross-window tab drops need window positions, which Wayland does not provide – there a detached tab always
-  opens a new window and dragging every tab out does nothing; no live preview in the target window while dragging;
-  one wgpu device per window (could be shared).
+- Done later (open-items pass): tabs between windows on Wayland – once a tab drag leaves its window the system
+  carries it (`DndWindow::start_tab_drag`, MIME `application/x-filemar-tabs;pid=…`), filemar windows report
+  `TabsOver`/`TabsDrop`, a drop nowhere opens a new window (`runner/tab_drag.rs`); live preview: the window under
+  the pointer opens a gap where the tabs would land (Wayland through `TabsOver`, Windows/X11 through
+  `Request::HoverTabs` and window positions). Checked headless (sway) with two windows. Open: no drag image under
+  the pointer while the system carries a tab drag (Wayland drag icon surface). Shared wgpu device came in phase 9.
 
 ### Phase 7 – File operations UI
 Background operations with the operations window, per-operation progress, pause/resume, cancel, copyable errors;

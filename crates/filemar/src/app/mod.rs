@@ -16,6 +16,7 @@ mod palette;
 mod persist;
 mod second;
 mod shared;
+mod tab_drag;
 mod terminal;
 mod title_bar;
 
@@ -50,6 +51,8 @@ pub struct App {
     /// Menu bar shown with Alt/F10 while `always_show_menu` is off.
     menu_bar_open: bool,
     alt: keyboard::AltTracker,
+    /// A tab drag outside the window is reported to the runner (see [`Request::HoverTabs`]).
+    hovering_tabs: bool,
     /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
     zoom_rest: f32,
     palette: palette::CommandPalette,
@@ -100,6 +103,7 @@ impl App {
             menu_bar_open: false,
             alt: Default::default(),
             zoom_rest: 0.0,
+            hovering_tabs: false,
             palette: Default::default(),
             tabs: Tabs::from_bundle(bundle),
             nav: NavBar::default(),
@@ -229,6 +233,7 @@ impl App {
             .frame(Frame::NONE.fill(palette.window))
             .show_separator_line(false)
             .show(ui, |ui| self.title_bar(ui, shared));
+        self.report_tab_hover(shared);
         if shared.settings.always_show_menu || self.menu_bar_open {
             egui::Panel::top("menu_bar")
                 .exact_size(m::MENU_BAR_HEIGHT)
