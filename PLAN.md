@@ -1,0 +1,285 @@
+# filemar – Plan
+
+filemar is a fast, lightweight file manager written in Rust for **Windows and Linux**. Its feature set is modeled on
+FileMan 0.17 (`..\fileman`, C#/WPF, ~17,700 lines), used as a functional reference only: **no compatibility** with
+FileMan (settings, update channel, command line, names) is required or intended.
+
+## 0. Project rules (apply to the whole project, now and in the future)
+
+1. **600-line limit per code file.** Every source file (`.rs`, `.ps1`, `.sh`, `.py`, build scripts, …) has at most
+   600 lines, counting all lines (code, comments, blank lines). No exceptions – split large modules into
+   submodules (`foo/mod.rs` + `foo/bar.rs`), large tables into several files. Enforced by `tests/loc_limit.rs`
+   (`cargo test` fails on violations) and by the build scripts. Target size for new files: ≤ 400 lines.
+2. **US English only**: code, identifiers, types, comments, file and folder names, commit messages, logs, error texts
+   and UI texts. Other languages exist only as translation tables.
+3. The name is **filemar** everywhere: crate, binary (`filemar.exe` / `filemar`), config folder, window title.
+4. Platform-specific code lives only in `platform/windows/` and `platform/linux/` behind a common trait; the rest of the
+   code base has no `#[cfg(target_os)]`.
+
+These rules are also recorded in `CLAUDE.md`.
+
+---
+
+## 1. Key decisions
+
+### 1.1 GUI toolkit: egui (eframe) – fixed
+
+The UI is built with **egui** – this is decided and not revisited. Linux support rules out a Win32/Direct2D design;
+the comparison below documents why egui was chosen over the other cross-platform candidates:
+
+| Criterion | **egui / eframe** | iced | Slint |
+|---|---|---|---|
+| Virtualized list with 100k rows | `show_rows`, `egui_extras::TableBuilder` – built in | no built-in virtual list, own widget needed | `ListView` virtualized |
+| Multiple windows | multi-viewport | yes (since 0.13) | yes |
+| Embedded terminal | **`egui_term`** (alacritty_terminal + PTY) exists | `iced_term` exists | none, own work |
+| Theming (11 themes) | full control via `Visuals`/`Style` | full control | very good, built-in Fluent style |
+| Custom title bar with tabs | yes (`decorations(false)`, `StartDrag`) | yes | yes |
+| Accessibility | AccessKit | partial | AccessKit |
+| Rendering without a GPU (VM/RDP) | wgpu: DX12 WARP / Vulkan llvmpipe – **must be verified** | same question | own software renderer – strong |
+| API stability / ecosystem | mature, large ecosystem | API still changes a lot | stable, declarative `.slint` files |
+| License | MIT/Apache | MIT | GPLv3 or royalty-free with attribution |
+
+**Decision: egui**, because virtual lists, multi-window and the terminal widget already exist and the whole UI stays in
+Rust (no second language). The immediate-mode model fits a list-heavy app well (only visible rows are built per frame;
+repaint only on input/events). Rendering in VMs/RDP without a GPU is handled within egui: phase 0 measures the wgpu
+backend (DX12 with WARP fallback, Vulkan/llvmpipe) against the glow backend and picks the faster one per platform.
+
+### 1.2 What changes compared to FileMan because of Linux
+
+| FileMan feature | filemar |
+|---|---|
+| Embedded conhost windows (HWND reparenting) | real terminal emulator in the app (`egui_term`, ConPTY on Windows, PTY on Linux); shells: pwsh/powershell/cmd or `$SHELL`/bash/zsh/fish |
+| `CopyFileEx` file operations | own chunked copy loop (cross-platform, pause/cancel between chunks), timestamps via `filetime` |
+| `FileSystemWatcher` | `notify` crate |
+| Recycle bin via `SHFileOperation` | `trash` crate (Windows recycle bin, freedesktop trash) |
+| Shell icons / thumbnails | Windows: `SHGetFileInfo` / `IShellItemImageFactory`; Linux: freedesktop icon theme + thumbnail cache; fallback: own thumbnails via `image` |
+| Full Windows context menu (`IContextMenu`) | Windows only, "Show more options" (native popup on the window handle) |
+| Windows preview handlers (Office, PDF, mail) | Windows only, later and optional; own previews (text, image, Markdown, JSON) on both platforms |
+| OneDrive/SharePoint sidebar, Explorer integration, network share list, run as admin | Windows only (behind the platform trait); Linux: XDG user dirs, GTK bookmarks, mounts |
+| Single instance via mutex + named pipe | `interprocess` local socket (named pipe / Unix socket) |
+| Tray icon | `tray-icon` (Linux: AppIndicator, optional) |
+| DWM caption colors | own drawn title bar on both platforms |
+
+### 1.3 Crates
+
+| Crate | Use |
+|---|---|
+| `eframe`, `egui`, `egui_extras` (wgpu backend) | UI |
+| `egui_term` | embedded terminals |
+| `serde`, `toml`, `serde_json` | settings (`settings.toml`), session (`session.json`) |
+| `directories` | config/cache paths (`%APPDATA%\filemar`, `~/.config/filemar`) |
+| `notify` | folder watching |
+| `trash`, `open`, `filetime` | recycle bin, open with default app, timestamps |
+| `zip`, `regex`, `sha2`, `rayon`, `memchr`, `image` | ZIP, rename/filter, hashes, parallel search, thumbnails |
+| `interprocess` | single instance |
+| `tray-icon`, `drag` | tray icon, dragging files out of the app |
+| `ureq` (rustls) | update check over https |
+| `windows` (Windows only) | shell icons, context menu, clipboard file lists, known folders, OneDrive |
+| `freedesktop-icons`, `xdg` (Linux only) | icon theme, user dirs |
+
+---
+
+### 1.4 Performance is the top priority
+
+filemar must feel instant. Performance targets are requirements, not wishes – every phase measures them and a
+regression blocks the release.
+
+**Targets** (100,000 files in one folder, local SSD, warm OS cache, release build):
+
+| Operation | Target |
+|---|---|
+| First rows visible after opening the folder | **< 10 ms** |
+| Complete listing (all 100k entries with size, dates, attributes) | **< 50 ms** Windows, **< 50 ms** Linux |
+| Reopening a cached folder / switching tabs | **< 1 ms** |
+| Sorting by any column | **< 15 ms** (names: < 10 ms) |
+| Filter per keystroke | **< 5 ms** |
+| Frame time while scrolling/selecting | **< 4 ms** (240 fps headroom, no dropped frames at 60 Hz) |
+| Applying watcher changes (e.g. 1,000 new files) | **< 5 ms**, selection and scroll position kept |
+| Memory for the 100k listing | **< 20 MB** |
+| App start to first usable window | **< 150 ms** |
+
+Note: reading 100k directory entries from the file system itself takes tens of milliseconds even when cached
+(that is the OS, not filemar). Therefore the listing **streams**: the first batch is shown after a few milliseconds while
+the rest arrives, and cached folders open without touching the disk at all. Cold-cache (first access after boot,
+network shares) is measured and reported separately; it must never block the UI.
+
+**Techniques:**
+- **Directory reading without per-file system calls.**
+  Windows: `NtQueryDirectoryFile` with a 1–4 MB buffer (`FileDirectoryInformation`: name, size, times, attributes in one
+  call, no short names); `FindFirstFileExW(FindExInfoBasic, FIND_FIRST_EX_LARGE_FETCH)` as fallback.
+  Linux: `getdents64` via `rustix` with a large buffer, `d_type` gives file/folder immediately; `statx` (size, times)
+  runs in parallel chunks and fills columns progressively – sorting by name never waits for it.
+- **Compact data layout, no per-item allocations.** All names of a folder in one string arena (`u32` offsets);
+  items as a flat `Vec` of small fixed-size structs (offset, length, size `u64`, mtime `i64`, attributes `u32`,
+  extension id `u16`, flags). Extensions interned. Lowercase/natural-sort keys precomputed once per item.
+- **Sort and filter on index vectors** (`Vec<u32>`), never moving items; `rayon` `par_sort_unstable_by` above ~20k items;
+  filter scans the lowercase arena with `memchr`/SIMD-friendly loops, in parallel for large folders, incremental when
+  the filter text only grows.
+- **Rendering only what is visible.** `show_rows`/virtual table; formatted size/date strings and text layouts cached
+  for visible rows only; icons per extension, per-item icons/thumbnails lazy for visible rows on worker threads;
+  repaint only on input or new data.
+- **Never block the UI thread.** All I/O (listing, stat, icons, thumbnails, sizes, network) on workers; results arrive
+  in batches through channels; stale results (folder changed meanwhile) are dropped via a generation counter.
+- **Caching.** Per-tab listing cache (LRU, e.g. 12 folders) kept current by the watcher; subfolder listings for the
+  address-bar picker and sidebar prefetched in the background.
+- **Watcher merging.** `notify` events debounced (~30 ms), applied as incremental inserts/removals on the sorted
+  index (binary search), no full reload.
+- **Folders, folder sizes, search.** Recursive walks (folder sizes, subfolder search, full-text search) use the same
+  fast enumeration, parallelized per subtree with `rayon`, cancellable at any time.
+- **Allocator and build.** `mimalloc` as global allocator; release profile with `lto = "fat"`, `codegen-units = 1`,
+  `opt-level = 3`, `panic = "abort"`; optional PGO for release builds.
+
+**Measuring:**
+- `criterion` benchmarks in `filemar-core`/`filemar-platform`: enumeration, sort, filter, merge, rename preview
+  (generated test folders with 10k / 100k / 1M files).
+- Built-in timing (`FILEMAR_TRACE=<file>`) for time-to-first-row, full listing, frame times, startup.
+- `scripts/bench.ps1` / `bench.sh` runs all benchmarks and compares against the stored baseline; > 10 % slower fails.
+
+## 2. Architecture
+
+Cargo workspace:
+
+```
+filemar/
+├─ Cargo.toml                 workspace, version in [workspace.package]
+├─ CLAUDE.md                  project rules (600 lines, English)
+├─ crates/
+│  ├─ filemar-core/           pure logic, no UI, no platform code – fully unit-tested
+│  │   settings, session, file_item, sort, filter, quick_filter, batch_rename, zip_archive,
+│  │   fulltext, folder_sizes, file_ops (engine), undo, update_manifest, i18n
+│  ├─ filemar-platform/       trait `Platform` + windows/ + linux/ implementations
+│  │   icons, thumbnails, trash, open/open_with, clipboard (file lists), drag_out, locations (sidebar),
+│  │   native_menu (Windows), elevation, autostart, single_instance, tray, shells
+│  └─ filemar/                binary (egui app)
+│      app, commands (registry), theme (11 palettes), frame (title bar + tabs), main_window/*,
+│      views/ (details, list, tiles, icons), sidebar, address_bar, status_bar, dual_pane, preview,
+│      terminal, dialogs/ (settings, batch rename, file ops, properties, conflict, input), updater, bench
+├─ tests/loc_limit.rs         enforces the 600-line rule
+├─ assets/                    icon, .desktop file
+└─ scripts/                   build.ps1 (Windows), build.sh (Linux), deploy.ps1
+```
+
+### 2.1 Central command registry
+
+Every function is a `Command { id, label, default_shortcut, menu_path, is_enabled(ctx), run(ctx) }`. Menu bar, context
+menus, buttons, command palette (Ctrl+Shift+P), the shortcut list (F1) and the shortcut settings all read from it, so
+**customizable shortcuts** come almost for free.
+
+### 2.2 Threading
+
+- UI thread runs egui; workers send results through channels and call `ctx.request_repaint()`.
+- Directory loading in batches on a worker (`std::fs::read_dir`; on Windows `FindFirstFileExW` with large fetch if
+  benchmarks show a gain).
+- Watching via `notify`, changes merged into the list without losing selection/scroll position.
+- Icons/thumbnails: small worker pool (STA on Windows), cache per extension, only visible items, uploaded as egui textures.
+- File operations: one thread per operation; pause/cancel/conflict decisions via channels.
+
+### 2.3 Localization
+
+Texts keyed by their English wording: `t!("Copy")`, `tf!("{} items", n)`. German table split by area
+(`i18n/de/*.rs`, each < 600 lines); missing entries fall back to English. Language follows the OS, can be overridden.
+
+---
+
+## 3. Phases
+
+Each phase ends with a runnable build on Windows **and** Linux. Development happens on Windows; changes are pushed to
+Codeberg (`ssh://git@codeberg.org/dahead/FileMar.git`); the Linux system clones the repo once
+(`git clone https://codeberg.org/dahead/FileMar.git`) and then builds and tests each state directly
+(`git pull && cargo build --release && cargo test`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for
+automatic Linux builds and the line-limit test.
+
+### Phase 0 – Technology and performance spike (egui)
+Throw-away prototype, at most a few days, checks:
+- Fast enumeration of 100k files (Windows `NtQueryDirectoryFile`, Linux `getdents64` + parallel `statx`) against the
+  targets in §1.4; time to first row and full listing measured.
+- 100k-row details list in egui: frame times while scrolling, sorting, selecting (< 4 ms per frame).
+- Custom title bar with tabs, window dragging/resizing/snap on Windows 11 and on Linux (X11 + Wayland).
+- Multiple windows (multi-viewport).
+- Rendering in a Windows VM over RDP without a GPU and in a Linux VM (software rendering).
+- `egui_term` with pwsh (Windows) and bash (Linux).
+- Dragging files out to Explorer/Nautilus (`drag`), files dropped in.
+- Windows native context menu opened from the egui window.
+- Startup time and binary size; wgpu vs. glow backend per platform.
+
+Exit: written result in `docs/spike.md` with measured numbers; renderer backend chosen; performance targets in §1.4
+confirmed or adjusted with evidence.
+
+### Phase 1 – Project setup
+Workspace, `rust-toolchain.toml`, release profile (`lto`, `codegen-units=1`, `strip`), `windows_subsystem = "windows"`,
+icon/manifest on Windows (PerMonitorV2, long paths), `.desktop` file on Linux, `tests/loc_limit.rs`,
+build scripts (version bump), `.gitignore`, README, `git init` with repo-local identity
+(`user.email = dahead@mailbox.org`), remote `origin` → `ssh://git@codeberg.org/dahead/FileMar.git`, `.gitattributes` with LF line
+endings (shell scripts must stay runnable on Linux).
+
+### Phase 2 – Core logic (filemar-core) with tests
+Settings and session model, `FileItem`, natural sort, filter (`*`/`?`), quick filters, folder colors, batch rename engine
+(regex `$1`, `{name}`, `{n}`, `{date}`, `{today}`, case, duplicates, invalid names, swapped names), ZIP browsing/extracting
+(zip-slip guard, no overwrite)/compressing, full-text search (parallel, skip binary / > 50 MB / cloud-only), folder sizes,
+file operation engine (copy/move/delete/trash, scan, progress, pause, cancel, conflicts), undo stack.
+
+### Phase 3 – Platform layer
+Trait `Platform` with Windows and Linux implementations: icons, thumbnails, trash, open/open with/run as admin,
+clipboard file lists (Windows `CF_HDROP` + drop effect; Linux `text/uri-list` + `x-special/gnome-copied-files`),
+sidebar locations (Windows: known folders, OneDrive, SharePoint, drives, network; Linux: XDG dirs, bookmarks, mounts),
+single instance, autostart, tray. Each implementation with its own tests where possible.
+
+### Phase 4 – UI foundation
+eframe app, theme system (System/Light/Dark + Graphite, Midnight, Slate, Cyberpunk, Neon, Miami, Sand, Sage),
+own title bar, menu bar with all commands, command registry, keyboard handling, reduced-motion mode for software rendering.
+
+### Phase 5 – File list
+Details view (sortable/reorderable/resizable columns, show/hide), List, Tiles, medium/large icons with thumbnails,
+all virtualized; selection (click, Ctrl, Shift, rubber band), keyboard navigation, type-ahead in every view,
+inline rename (F2), folder colors, cloud status column (Windows).
+
+### Phase 6 – Tabs, navigation, windows
+Tabs in the title bar (Ctrl+T/W, Ctrl+Tab, Ctrl+1…9, middle click), tab colors and groups, tab drag between windows,
+breadcrumb address bar with subfolder picker, back/forward/up, sidebar, status bar, per-tab list cache, lazy loading of
+restored tabs, multiple windows with session restore, reopen closed window, single instance, tray.
+
+### Phase 7 – File operations UI
+Background operations with the operations window, per-operation progress, pause/resume, cancel, copyable errors;
+conflict dialog designed fresh (FileMan open items 16–19): stays in front, source and target side by side,
+"identical size" hint, checksum compare button, Replace/Skip/Keep both/for all. Undo (Ctrl+Z).
+
+### Phase 8 – Clipboard, drag & drop, context menu
+Copy/cut/paste (interoperable with Explorer and Nautilus/Dolphin), drag & drop in/out and inside the app,
+lean own context menu (Open – Clipboard – Edit – Organize – Details), Windows: "Show more options" native menu.
+
+### Phase 9 – Feature tier
+Dual pane, preview pane (text, image, Markdown, JSON; Windows preview handlers optional), quick look, filter (Ctrl+F),
+search in subfolders, full-text search, quick filter chips, batch rename dialog with live preview, ZIP as folder,
+command palette, properties dialog (with SHA-256 on click).
+
+### Phase 10 – Embedded terminals
+`egui_term`: shell as tab or split beside/below (resizable), multiple per tab, restart, restored with the session,
+default shell toggle (Ctrl+\`); available shells detected per platform.
+
+### Phase 11 – Settings, help, language
+Settings window (categories + search across pages), editable keyboard shortcuts, autostart with the OS, German translation.
+
+### Phase 12 – Updates and packaging
+- Windows: ZIP with `filemar.exe` + SHA-256 manifest, self-update from a share or https (`self_replace`).
+- Releases published on Codeberg (`codeberg.org/dahead/FileMar/releases`) as the update source.
+- Linux: tarball and AppImage (`.deb` optional via `cargo-deb`); self-update for AppImage/tarball, none for packages.
+- Benchmarks/self-tests (`FILEMAR_BENCH`), comparison with FileMan 0.17 (startup, 100k folder, memory).
+
+### Phase 13 – Further features
+Copy path variants, network comfort, compare folders, disk usage treemap, saved tab sessions, Git status, permissions
+view, file version/signature (Windows), custom commands, more preview formats, recent files, tab preview, pinned tabs.
+
+---
+
+## 4. Risks
+
+| Risk | Countermeasure |
+|---|---|
+| egui rendering without a GPU (RDP/VM) | Measured in phase 0; choose wgpu (WARP/llvmpipe) or glow per platform, reduced-motion mode. |
+| Performance targets missed as features grow | Benchmarks with baseline in every phase (§1.4); > 10 % regression blocks the release. |
+| Linux `statx` for 100k files is slower than Windows' single-call listing | Names first (sort by name needs no stat), `statx` in parallel chunks, columns fill progressively. |
+| egui looks less "native" than WPF Fluent | Own theme tokens and spacing, custom widgets for tabs/menus where needed. |
+| Platform features differ (context menu, previews, OneDrive) | Platform trait with explicit "not supported" results; UI hides unavailable commands. |
+| Drag out / file clipboard on Wayland | Tested in phase 0; text/uri-list fallback. |
+| 600-line limit leads to scattered code | Module structure planned up front (§2); split by responsibility, not by line count. |
+| Linux testing from a Windows machine | Push to Codeberg, pull and test on a real Linux machine (X11 and Wayland); later CI on Codeberg. |
