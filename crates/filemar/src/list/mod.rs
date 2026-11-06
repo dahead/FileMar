@@ -8,6 +8,7 @@ mod columns;
 mod details;
 mod drag;
 mod filtering;
+mod folder_sizes;
 pub mod format;
 mod grid;
 mod keys;
@@ -85,6 +86,8 @@ enum Async {
     Changes(PathBuf, Vec<Change>),
     /// Search hits (of this load generation) that no longer exist.
     ResultsGone(u64, Vec<u32>),
+    /// Total size of folder item (load generation, item, bytes).
+    FolderSize(u64, u32, u64),
 }
 
 pub struct FileList {
@@ -108,6 +111,8 @@ pub struct FileList {
     error: Option<String>,
     /// Message for the status bar (e.g. a file that could not be opened) and whether it is an error.
     message: Option<(String, bool)>,
+    /// Folders whose size was calculated.
+    sized: folder_sizes::SizedDirs,
     /// Opening this many files waits for the user's confirmation (the window asks).
     confirm_open: Option<usize>,
     /// After a reload: select these names again (refresh keeps the selection, rename selects the new name).
@@ -194,6 +199,7 @@ impl FileList {
             error: None,
             message: None,
             confirm_open: None,
+            sized: Default::default(),
             reselect: None,
             rename_after_reselect: false,
             colors: FolderColorMap::default(),
@@ -290,6 +296,7 @@ impl FileList {
                 Async::Changes(folder, changes) if folder == self.folder => self.apply_changes(&changes, settings),
                 Async::Changes(..) => {}
                 Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
+                Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),
             }
         }
         let mut changed = false;

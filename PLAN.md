@@ -618,6 +618,9 @@ Result (2026-11-06; builds and clippy clean for Linux and Windows, start-up smok
   ungroup, close, new group with a tab of the current folder) and "Back up settings" on the about page (export to a
   file, import from one – `Settings::export` / `Settings::import`, tested). Custom commands come with phase 13,
   the updates page with phase 12.
+- Also done then: the commands registered since phase 4 but not implemented – Open with … (Windows: system dialog;
+  Linux: own dialog with the desktop entries, default first), Run as administrator (Windows), Open in system file
+  manager, Calculate folder sizes (sizes appear in the Size column folder by folder, `list/folder_sizes.rs`).
 
 ### Phase 12 – Updates and packaging
 - Windows: ZIP with `filemar.exe` + SHA-256 manifest, self-update from a share or https (`self_replace`).

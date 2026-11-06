@@ -181,4 +181,9 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Saved to {}", "Gespeichert unter {}"),
     ("Settings from {} are in use now.", "Die Einstellungen aus {} gelten jetzt."),
     ("That did not work: {}", "Das hat nicht geklappt: {}"),
+    // Open with
+    ("Open “{}” with", "„{}“ öffnen mit"),
+    ("Looking for applications …", "Anwendungen werden gesucht …"),
+    ("No application for this file type was found.", "Für diesen Dateityp wurde keine Anwendung gefunden."),
+    ("{} (default)", "{} (Standard)"),
 ];

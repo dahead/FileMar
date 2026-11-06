@@ -81,10 +81,10 @@ fn cell_text(list: &mut FileList, env: &mut Env, c: Column, item: u32, it: &file
         Column::Modified => format::date(it.modified, buf),
         Column::Created => format::date(it.created, buf),
         Column::Size => {
-            if it.is_dir() {
-                buf.clear();
+            if it.is_dir() && !list.folder_size_known(item) {
+                list.buf.clear();
             } else {
-                format::size_kb(it.size, buf);
+                format::size_kb(it.size, &mut list.buf);
             }
             return true;
         }

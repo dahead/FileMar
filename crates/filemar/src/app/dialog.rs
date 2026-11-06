@@ -55,6 +55,35 @@ impl App {
         self.dialog = Some(Dialog::Rename(BatchRename::new(shared.platform, folder, sources, existing, options)));
     }
 
+    /// Open with … / Run as administrator / Open in the system file manager, for the selected file or the folder.
+    pub(super) fn open_externally(&mut self, ctx: &egui::Context, cmd: crate::commands::Cmd, shared: &Shared) {
+        use crate::commands::Cmd;
+        let platform = shared.platform;
+        let Some(list) = self.list() else { return };
+        let target = match cmd {
+            Cmd::OpenInSystemFileManager => list.folder().to_path_buf(),
+            _ => match list.selected_paths().as_slice() {
+                [one] => one.clone(),
+                _ => return,
+            },
+        };
+        if cmd == Cmd::OpenWith && !platform.capabilities().open_with_dialog {
+            self.dialog = Some(Dialog::OpenWith(crate::dialogs::open_with::OpenWith::open(platform, target, ctx)));
+            return;
+        }
+        let _ = std::thread::Builder::new().name("open-external".into()).spawn(move || {
+            let parent = filemar_platform::ParentWindow(0);
+            let result = match cmd {
+                Cmd::OpenWith => platform.open_with(&target, None, parent),
+                Cmd::RunAsAdmin => platform.run_as_admin(&target, parent),
+                _ => platform.open(&target, parent),
+            };
+            if let Err(e) = result {
+                eprintln!("cannot open {}: {e}", target.display());
+            }
+        });
+    }
+
     /// Quitting while file operations run: asks whether to wait for them, cancel them or stay.
     pub fn ask_exit(&mut self, running: usize) {
         self.dialog = Some(Dialog::ConfirmExit(running));
@@ -89,6 +118,7 @@ impl App {
                 let win = crate::prefs::WindowParts { tabs: &mut self.tabs, out: &mut self.bar_actions };
                 close = settings.ui(ui, shared, win, p);
             }
+            Dialog::OpenWith(open_with) => close = open_with.ui(ui, p),
             Dialog::ConfirmExit(count) => {
                 if let Some(answer) = confirm_exit_ui(ui, *count) {
                     shared.requests.extend(answer);
@@ -115,7 +145,7 @@ impl App {
         });
         // Properties close on Esc or a click outside; batch rename only through its buttons (no lost input).
         let closes_outside = match &self.dialog {
-            Some(Dialog::Properties(_) | Dialog::ConfirmOpen(_) | Dialog::ConfirmExit(_)) => true,
+            Some(Dialog::Properties(_) | Dialog::ConfirmOpen(_) | Dialog::ConfirmExit(_) | Dialog::OpenWith(_)) => true,
             Some(Dialog::Settings(s)) => !s.captures_keys(),
             _ => false,
         };
