@@ -17,6 +17,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Next pane", "Nächster Bereich"),
     ("Previous pane", "Vorheriger Bereich"),
     ("Full screen with the current tab only", "Vollbild nur mit dem aktuellen Tab"),
+    ("Resize window", "Fenstergröße ändern"),
     // ---- Open and run
     ("Create shortcut", "Verknüpfung erstellen"),
     ("Open file location", "Dateipfad öffnen"),
