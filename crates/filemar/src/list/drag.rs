@@ -62,7 +62,8 @@ impl FileList {
 
     /// Opacity of an item: hidden and cut items are faded.
     pub(super) fn fade(&self, item: u32, it: &FileItem) -> f32 {
-        if it.is_hidden() || (!self.cut.items.is_empty() && self.cut.items.contains(&item)) {
+        let same = self.compare_mark(item) == Some(filemar_core::compare::CompareMark::Same);
+        if same || it.is_hidden() || (!self.cut.items.is_empty() && self.cut.items.contains(&item)) {
             m::HIDDEN_OPACITY
         } else {
             1.0

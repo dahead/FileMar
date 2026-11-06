@@ -160,6 +160,7 @@ impl FileList {
             text.push_str(&free);
             text.push_str(t(" free"));
         }
+        self.compare_summary(&mut text);
         if let Some(git) = self.git_status().filter(|g| !g.branch.is_empty()) {
             text.push_str("  ·  ");
             text.push_str(&filemar_core::tf!("Git: {}", git.branch));

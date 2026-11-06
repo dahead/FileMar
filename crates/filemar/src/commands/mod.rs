@@ -50,6 +50,8 @@ pub enum Cmd {
     ShowFileOperations,
     SelectAll,
     InvertSelection,
+    /// Select what differs from the other list (while comparing).
+    SelectDifferences,
     CopyPath,
     /// Copy path variants (Edit → Copy path as).
     CopyPathAs(filemar_core::copy_path::PathFormat),
@@ -64,6 +66,8 @@ pub enum Cmd {
     HiddenItems,
     ShowThumbnails,
     SecondList,
+    /// Mark what differs between the two lists.
+    CompareLists,
     PreviewPane,
     Sidebar,
     AlwaysShowMenuBar,

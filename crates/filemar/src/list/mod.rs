@@ -5,6 +5,7 @@
 
 mod actions;
 mod columns;
+mod compare;
 mod custom;
 mod details;
 mod drag;
@@ -131,6 +132,10 @@ pub struct FileList {
     locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
     git: git::GitView,
+    /// Marks of "Compare the two lists", indexed like the listing.
+    compare: Option<Vec<filemar_core::compare::CompareMark>>,
+    /// Bumped whenever the shown items change (compare marks follow it).
+    view_version: u64,
     disk: Option<DiskSpace>,
     /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
     names: NameIndex,
@@ -215,6 +220,8 @@ impl FileList {
             locations,
             cloud: None,
             git: Default::default(),
+            compare: None,
+            view_version: 0,
             disk: None,
             names: NameIndex::default(),
             removed: 0,
@@ -380,6 +387,7 @@ impl FileList {
     }
 
     fn rebuild_view(&mut self) {
+        self.view_version += 1;
         self.view.clear();
         let filter = self.compiled_filter();
         let (listing, show_hidden) = (&self.listing, self.show_hidden);

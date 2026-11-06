@@ -30,6 +30,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
         }
         let st: ItemState = list.item_state(item, row);
         paint::background(&painter, rect, st, p);
+        super::compare::bar(&painter, rect, list.compare_mark(item), p);
         let it = *list.listing.item(item as usize);
         let fade = list.fade(item, &it);
         let text = p.text.gamma_multiply(fade);

@@ -186,6 +186,7 @@ impl App {
             self.bar_action(ctx, action, shared);
         }
         self.terminals_after_frame();
+        self.compare_after_frame(shared);
         if std::mem::take(&mut self.tabs.changed) {
             shared.session_dirty = true;
         }
