@@ -23,7 +23,7 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   linker (`link.exe`). MSVC comes from VS Professional 2026 ("Desktop development with C++").
 - The development machine is a Windows VM used over RDP **without a GPU**: there filemar must run on the CPU
   renderer (wgpu falls back to WARP with ~3.5 fps). Renderers: CPU + GPU with automatic selection, see
-  `PLAN.md` §1.1 and `docs/spike.md`. Test UI performance on the VM and on the Linux machine (RTX 4080).
+  `PLAN.md` §1.1 and `docs/spike.md`. The VM is only for building and functional tests.
 - `spike/` is the phase 0 prototype – reference code to port from, not part of the product.
 - Commands (repository root, PowerShell on Windows):
   ```powershell
@@ -34,11 +34,12 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
   $env:FILEMAR_RENDERER="gpu"; cargo run --release # renderer: cpu (default) or gpu
   .\scripts\build.ps1 [-Patch|-NoBump]             # tests, minor version bump, release build into publish\
-  .\scripts\bench.ps1 [-SaveBaseline]              # criterion benchmarks vs benchmarks\baseline-<host>.json
+  .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   ```
-  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline]`.
-  Version lives in `[workspace.package]`. The dev VM is noisy (other apps load the CPU); the bench script re-measures
-  suspected regressions and counts the fastest run.
+  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline|--add-new]`.
+  Version lives in `[workspace.package]`.
+- **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
+  representative. Benchmarks and performance numbers come from the user's real Windows and Linux hardware.
 - Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
 - `spike/` is its own standalone workspace – run cargo inside `spike/` (commands in `docs/spike.md` §6).
   The spike uses `FILEMAR_RENDERER=soft|wgpu`, the product `cpu|gpu`.
@@ -53,7 +54,13 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   `listing::Listing` (string arenas, no per-item allocation) and sorts/filters index vectors (`listing::sort`,
   `listing::filter`); `FileItem::name_key` is a precomputed natural-sort prefix key that must agree with
   `natural_cmp` (test `natural_key_agrees_with_natural_cmp`).
-- `crates/filemar-platform`: `Platform` trait; `src/windows/` and `src/linux/` are the only places for OS-specific code.
+- `crates/filemar-platform`: `Platform` trait (`filemar_platform::current()`); `src/windows/` and `src/linux/` are the
+  only places for OS-specific code. Shared code next to them must stay cfg-free (`trash.rs`, `instance.rs`,
+  `thumbnail.rs`, `image_util.rs`). Icons/thumbnails/clipboard/locations may block: call them from workers. On Windows
+  COM is initialized single-threaded per thread (`util::ensure_com`, same model as the `trash` crate). All Linux
+  dependencies are pure Rust, so Linux code can be checked on Windows:
+  `cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform` (`--tests` would also build the
+  dev-dependency `criterion`, which needs a Linux C compiler).
 - `crates/filemar`: the binary. No eframe – `runner.rs` is an own winit event loop (egui-winit input, repaint via an
   `EventLoopProxy` user event, drops all window state in `exiting` to avoid the Linux exit crash). `render/` holds the
   `Renderer` trait with `cpu.rs` (egui_software_backend + softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through
@@ -78,6 +85,7 @@ when it is done – the user starts each phase explicitly.
 - Platform-specific code only in `crates/filemar-platform/src/{windows,linux}/` behind the `Platform` trait.
 - **Performance is the top priority.** Meet the targets in `PLAN.md` §1.4 (e.g. first rows of a 100k-file folder in
   < 10 ms, cached folders < 1 ms, frames < 4 ms). Never do I/O on the UI thread, no per-item heap allocations in hot
-  paths, sort/filter on index vectors. Run the benchmarks for every change that touches listing, sorting, filtering,
-  rendering or file operations; a regression > 10 % must be fixed before merging.
+  paths, sort/filter on index vectors. Write code that is fast by design: few passes over the data, few
+  allocations, read and write files/disk as rarely as possible (batch, cache, avoid repeated stat/open calls). The
+  user runs the benchmarks on real hardware; a regression > 10 % there must be fixed.
 - UI functions are registered as commands in the command registry; menus, shortcuts and the command palette use it.

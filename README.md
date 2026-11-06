@@ -2,7 +2,8 @@
 
 A fast, lightweight file manager for **Windows and Linux**, written in Rust with [egui](https://github.com/emilk/egui).
 
-Status: early development (phase 1 of the plan – project setup). The app currently opens an empty window.
+Status: early development (phases 0–3 done: spike, project setup, core logic, platform layer). The app currently
+opens an empty window.
 See [`PLAN.md`](PLAN.md) for scope, performance targets and phases.
 
 ## Building

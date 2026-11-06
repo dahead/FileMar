@@ -1,0 +1,141 @@
+//! Data types exchanged between the platform layer and the app.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+/// An RGBA image with straight (not premultiplied) alpha, rows top to bottom.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Image {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl std::fmt::Debug for Image {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Image({}x{})", self.width, self.height)
+    }
+}
+
+impl Image {
+    /// True if at least one pixel is not fully transparent.
+    pub fn is_visible(&self) -> bool {
+        self.rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 0)
+    }
+}
+
+/// Native handle of the window that owns a dialog (Windows `HWND`); 0 = none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ParentWindow(pub isize);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Capabilities {
+    pub run_as_admin: bool,
+    /// The system has its own "Open with" dialog (Windows); otherwise the app lists [`AppInfo`]s.
+    pub open_with_dialog: bool,
+}
+
+/// An application that can open a file (Linux desktop entry).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AppInfo {
+    /// Desktop file id, e.g. `org.gnome.TextEditor.desktop`.
+    pub id: String,
+    pub name: String,
+    /// `Exec` line with field codes (`%f`, `%u`, ...).
+    pub exec: String,
+    pub icon: Option<String>,
+    /// The default application for this file type.
+    pub is_default: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClipboardFiles {
+    pub paths: Vec<PathBuf>,
+    /// Cut rather than copied: pasting moves the files.
+    pub cut: bool,
+}
+
+/// Sidebar group a location belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LocationGroup {
+    /// Home, Desktop, Documents, Downloads, ...
+    User,
+    /// OneDrive and synced SharePoint/Teams libraries.
+    Cloud,
+    /// GTK bookmarks.
+    Bookmarks,
+    /// Local drives and mounted volumes.
+    Drives,
+    /// Network drives and network mounts.
+    Network,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LocationKind {
+    Home,
+    Desktop,
+    Documents,
+    Downloads,
+    Pictures,
+    Music,
+    Videos,
+    Folder,
+    Cloud,
+    FixedDrive,
+    RemovableDrive,
+    OpticalDrive,
+    /// A network drive or mount; `connected = false` for a remembered mapping that is not connected.
+    NetworkDrive {
+        connected: bool,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Location {
+    /// Display name (already in the user's language where the system provides it).
+    pub name: String,
+    pub path: PathBuf,
+    pub group: LocationGroup,
+    pub kind: LocationKind,
+    /// Nesting level (SharePoint libraries below their organization folder).
+    pub indent: u8,
+    /// Network source (`\\server\share`, `server:/export`), if any.
+    pub remote: Option<String>,
+}
+
+impl Location {
+    pub fn new(name: impl Into<String>, path: impl Into<PathBuf>, group: LocationGroup, kind: LocationKind) -> Self {
+        Self { name: name.into(), path: path.into(), group, kind, indent: 0, remote: None }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiskSpace {
+    pub total: u64,
+    /// Bytes available to the current user.
+    pub free: u64,
+}
+
+/// What the tray icon shows.
+#[derive(Clone, Debug)]
+pub struct TraySpec {
+    pub tooltip: String,
+    pub icon: Image,
+    /// Context menu entries: (id, label). An empty label adds a separator.
+    pub menu: Vec<(u32, String)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrayEvent {
+    /// The icon was clicked (left click / primary activation).
+    Activate,
+    /// A menu entry was chosen.
+    Menu(u32),
+}
+
+pub type TrayCallback = Arc<dyn Fn(TrayEvent) + Send + Sync>;
+
+/// Keeps the tray icon alive; dropping it removes the icon.
+pub trait TrayHandle: Send {
+    fn set_tooltip(&self, tooltip: &str);
+}

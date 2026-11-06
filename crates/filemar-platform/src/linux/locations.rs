@@ -1,0 +1,205 @@
+//! Sidebar locations: home and XDG user folders, GTK bookmarks, mounted volumes (`/proc/self/mountinfo`) and
+//! network shares mounted by GVFS. Nothing here touches a network server.
+
+use super::xdg;
+use crate::{DiskSpace, Location, LocationGroup, LocationKind};
+use std::path::{Path, PathBuf};
+
+/// `XDG_<NAME>_DIR="$HOME/Folder"` lines of `user-dirs.dirs`.
+pub fn parse_user_dirs(text: &str, home: &Path) -> Vec<(String, PathBuf)> {
+    let mut result = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.starts_with('#')) {
+        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some(name) = key.strip_prefix("XDG_").and_then(|k| k.strip_suffix("_DIR")) else { continue };
+        let value = value.trim().trim_matches('"');
+        let path = match value.strip_prefix("$HOME") {
+            Some(rest) => home.join(rest.trim_start_matches('/')),
+            None => PathBuf::from(value),
+        };
+        if path.is_absolute() {
+            result.push((name.to_owned(), path));
+        }
+    }
+    result
+}
+
+pub fn user_folders() -> Vec<Location> {
+    let home = xdg::home();
+    let text = std::fs::read_to_string(xdg::config_home().join("user-dirs.dirs")).unwrap_or_default();
+    let dirs = parse_user_dirs(&text, &home);
+    let mut result = vec![Location::new(folder_name(&home), &home, LocationGroup::User, LocationKind::Home)];
+    for (key, kind) in [
+        ("DESKTOP", LocationKind::Desktop),
+        ("DOWNLOAD", LocationKind::Downloads),
+        ("DOCUMENTS", LocationKind::Documents),
+        ("PICTURES", LocationKind::Pictures),
+        ("MUSIC", LocationKind::Music),
+        ("VIDEOS", LocationKind::Videos),
+    ] {
+        if let Some((_, path)) = dirs.iter().find(|(k, p)| k == key && *p != home && p.is_dir()) {
+            result.push(Location::new(folder_name(path), path, LocationGroup::User, kind));
+        }
+    }
+    result
+}
+
+fn folder_name(path: &Path) -> String {
+    path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())
+}
+
+/// GTK bookmarks: `file:///path optional label` per line; other schemes (sftp://, smb://) are skipped.
+pub fn parse_bookmarks(text: &str) -> Vec<Location> {
+    text.lines()
+        .filter_map(|line| {
+            let (uri, label) = line.split_once(' ').map_or((line, None), |(u, l)| (u, Some(l.trim())));
+            let path = xdg::uri_to_path(uri.trim())?;
+            let name = label.filter(|l| !l.is_empty()).map_or_else(|| folder_name(&path), str::to_owned);
+            Some(Location::new(name, path, LocationGroup::Bookmarks, LocationKind::Folder))
+        })
+        .collect()
+}
+
+pub fn bookmarks() -> Vec<Location> {
+    let file = xdg::config_home().join("gtk-3.0/bookmarks");
+    parse_bookmarks(&std::fs::read_to_string(file).unwrap_or_default())
+}
+
+/// `\040` style escapes in mountinfo paths.
+fn unescape_octal(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let octal =
+            bytes.get(i + 1..i + 4).filter(|d| bytes[i] == b'\\' && d.iter().all(|c| (b'0'..=b'7').contains(c)));
+        match octal {
+            Some(d) => {
+                out.push((d[0] - b'0') * 64 + (d[1] - b'0') * 8 + (d[2] - b'0'));
+                i += 4;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+const NETWORK_FS: &[&str] =
+    &["nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "fuse.rclone", "davfs", "fuse.davfs2", "9p"];
+
+/// Mounts worth showing: the root file system, everything below /media, /run/media and /mnt, and network file
+/// systems anywhere outside the system folders.
+pub fn parse_mountinfo(text: &str) -> Vec<Location> {
+    let mut result = Vec::new();
+    for line in text.lines() {
+        let Some((left, right)) = line.split_once(" - ") else { continue };
+        let Some(mount_point) = left.split(' ').nth(4).map(unescape_octal) else { continue };
+        let mut right = right.split(' ');
+        let (Some(fs), Some(source)) = (right.next(), right.next().map(unescape_octal)) else { continue };
+        let network = NETWORK_FS.contains(&fs);
+        let removable = ["/media/", "/run/media/"].iter().any(|p| mount_point.starts_with(p));
+        let system = ["/proc", "/sys", "/dev", "/run", "/boot", "/snap", "/var", "/tmp", "/usr", "/efi"]
+            .iter()
+            .any(|p| mount_point == *p || mount_point.starts_with(&format!("{p}/")));
+        let local = mount_point == "/" || removable || mount_point.starts_with("/mnt/");
+        if !(local || network && !system) || result.iter().any(|l: &Location| l.path == Path::new(&mount_point)) {
+            continue;
+        }
+        let path = PathBuf::from(&mount_point);
+        let name = if mount_point == "/" { "File System".to_owned() } else { folder_name(&path) };
+        let mut loc = if network {
+            Location::new(name, path, LocationGroup::Network, LocationKind::NetworkDrive { connected: true })
+        } else if removable {
+            Location::new(name, path, LocationGroup::Drives, LocationKind::RemovableDrive)
+        } else {
+            Location::new(name, path, LocationGroup::Drives, LocationKind::FixedDrive)
+        };
+        if network {
+            loc.remote = Some(source);
+        }
+        result.push(loc);
+    }
+    result
+}
+
+pub fn mounts() -> Vec<Location> {
+    let mut result = parse_mountinfo(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default());
+    result.extend(gvfs_mounts());
+    result
+}
+
+/// Shares mounted through the file manager (`$XDG_RUNTIME_DIR/gvfs/smb-share:server=srv,share=data`).
+fn gvfs_mounts() -> Vec<Location> {
+    let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(Path::new(&runtime).join("gvfs")) else { return Vec::new() };
+    entries.flatten().map(|e| gvfs_location(&e.file_name().to_string_lossy(), e.path())).collect()
+}
+
+pub fn gvfs_location(name: &str, path: PathBuf) -> Location {
+    let (scheme, params) = name.split_once(':').unwrap_or((name, ""));
+    let param = |key: &str| params.split(',').find_map(|p| p.strip_prefix(key)?.strip_prefix('='));
+    let display = match (param("share"), param("host").or(param("server"))) {
+        (Some(share), Some(server)) => format!("{share} on {server}"),
+        (None, Some(server)) => server.to_owned(),
+        _ => name.to_owned(),
+    };
+    let mut loc = Location::new(display, path, LocationGroup::Network, LocationKind::NetworkDrive { connected: true });
+    loc.remote =
+        Some(format!("{}://{}", scheme.trim_end_matches("-share"), param("host").or(param("server")).unwrap_or("")));
+    loc
+}
+
+pub fn disk_space(path: &Path) -> Option<DiskSpace> {
+    let st = rustix::fs::statvfs(path).ok()?;
+    Some(DiskSpace { total: st.f_blocks * st.f_frsize, free: st.f_bavail * st.f_frsize })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn user_dirs() {
+        let text = "# comment\nXDG_DESKTOP_DIR=\"$HOME/Schreibtisch\"\nXDG_MUSIC_DIR=\"/data/music\"\nXDG_X=\"rel\"\n";
+        let dirs = parse_user_dirs(text, Path::new("/home/u"));
+        assert_eq!(dirs[0], ("DESKTOP".to_owned(), PathBuf::from("/home/u/Schreibtisch")));
+        assert_eq!(dirs[1], ("MUSIC".to_owned(), PathBuf::from("/data/music")));
+        assert_eq!(dirs.len(), 2);
+    }
+
+    #[test]
+    fn gtk_bookmarks() {
+        let b = parse_bookmarks("file:///home/u/Projekte%20A Projects\nfile:///srv/data\nsftp://host/x\n");
+        assert_eq!(b.len(), 2);
+        assert_eq!((b[0].name.as_str(), b[0].path.as_path()), ("Projects", Path::new("/home/u/Projekte A")));
+        assert_eq!(b[1].name, "data");
+    }
+
+    #[test]
+    fn mountinfo() {
+        let text = "\
+22 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw
+23 22 0:5 / /proc rw - proc proc rw
+24 22 8:17 / /run/media/u/USB\\040Stick rw - vfat /dev/sdb1 rw
+25 22 0:40 / /mnt/nas rw - nfs4 nas:/export rw
+26 22 0:41 / /home/u/share rw - cifs //srv/share rw
+27 22 0:42 / /run/user/1000/doc rw - fuse.portal portal rw
+28 22 8:3 / /boot/efi rw - vfat /dev/sda1 rw";
+        let m = parse_mountinfo(text);
+        let names: Vec<&str> = m.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(names, ["File System", "USB Stick", "nas", "share"]);
+        assert_eq!(m[1].kind, LocationKind::RemovableDrive);
+        assert_eq!(m[2].remote.as_deref(), Some("nas:/export"));
+        assert_eq!(m[3].group, LocationGroup::Network);
+    }
+
+    #[test]
+    fn gvfs_names() {
+        let loc = gvfs_location("smb-share:server=srv,share=data", PathBuf::from("/run/user/1/gvfs/x"));
+        assert_eq!(loc.name, "data on srv");
+        assert_eq!(loc.remote.as_deref(), Some("smb://srv"));
+        assert_eq!(gvfs_location("sftp:host=box,user=u", PathBuf::new()).name, "box");
+    }
+}

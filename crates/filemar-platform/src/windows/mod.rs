@@ -1,9 +1,124 @@
-//! Windows implementation of the platform layer.
+//! Windows implementation of the [`Platform`] trait.
+
+mod autostart;
+mod clipboard;
+mod dir_reader;
+mod drives;
+mod gdi;
+mod icons;
+mod locations;
+mod registry;
+mod shell;
+mod tray;
+mod util;
+
+use crate::trash::SystemTrash;
+use crate::{
+    AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, ParentWindow, Platform, TrayCallback,
+    TrayHandle, TraySpec,
+};
+use filemar_core::dir_reader::DirReader;
+use filemar_core::file_ops::Trash;
+use filemar_core::naming::NameRules;
+use filemar_core::paths::PathCase;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
+
+pub use dir_reader::WindowsDirReader;
 
 pub struct WindowsPlatform;
 
-impl crate::Platform for WindowsPlatform {
+impl Platform for WindowsPlatform {
     fn name(&self) -> &'static str {
         "Windows"
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        Capabilities { run_as_admin: true, open_with_dialog: true }
+    }
+
+    fn path_case(&self) -> PathCase {
+        PathCase::Insensitive
+    }
+
+    fn name_rules(&self) -> NameRules {
+        NameRules::WINDOWS
+    }
+
+    fn dir_reader(&self) -> Arc<dyn DirReader> {
+        Arc::new(WindowsDirReader)
+    }
+
+    fn trash(&self) -> Arc<dyn Trash> {
+        static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
+        TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Insensitive))).clone()
+    }
+
+    fn type_icon(&self, ext: &str, is_dir: bool, size: u32) -> Option<Image> {
+        icons::type_icon(ext, is_dir, size)
+    }
+
+    fn needs_item_icon(&self, ext: &str, attrs: u32) -> bool {
+        icons::needs_item_icon(ext, attrs)
+    }
+
+    fn item_icon(&self, path: &Path, size: u32) -> Option<Image> {
+        icons::item_icon(path, size)
+    }
+
+    fn type_name(&self, ext: &str, is_dir: bool) -> Option<String> {
+        icons::type_name(ext, is_dir)
+    }
+
+    fn thumbnail(&self, path: &Path, size: u32) -> Option<Image> {
+        icons::thumbnail(path, size)
+    }
+
+    fn open(&self, path: &Path, parent: ParentWindow) -> io::Result<()> {
+        shell::open(path, parent)
+    }
+
+    fn apps_for(&self, _path: &Path) -> Vec<AppInfo> {
+        Vec::new()
+    }
+
+    fn open_with(&self, path: &Path, _app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()> {
+        shell::open_with_dialog(path, parent)
+    }
+
+    fn run_as_admin(&self, path: &Path, parent: ParentWindow) -> io::Result<()> {
+        shell::run_as_admin(path, parent)
+    }
+
+    fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
+        clipboard::set_files(paths, cut)
+    }
+
+    fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {
+        clipboard::files()
+    }
+
+    fn locations(&self) -> Vec<Location> {
+        let mut all = locations::user_folders();
+        all.extend(locations::cloud_folders());
+        all.extend(drives::drives());
+        all
+    }
+
+    fn disk_space(&self, path: &Path) -> Option<DiskSpace> {
+        drives::disk_space(path)
+    }
+
+    fn autostart_enabled(&self) -> bool {
+        autostart::is_enabled()
+    }
+
+    fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()> {
+        autostart::set(exe)
+    }
+
+    fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
+        tray::create(spec, on_event)
     }
 }

@@ -4,13 +4,16 @@
 #
 # Options:
 #   --save-baseline  store the results as the new baseline instead of comparing
+#   --add-new        compare, then add benchmarks missing from the baseline (existing values stay)
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
-cargo bench -p filemar-core --bench listing
+cargo bench -p filemar-core -p filemar-platform --benches
 if [[ "${1:-}" == "--save-baseline" ]]; then
     python3 scripts/bench_compare.py --save
+elif [[ "${1:-}" == "--add-new" ]]; then
+    python3 scripts/bench_compare.py --add-new
 else
     python3 scripts/bench_compare.py
 fi
