@@ -19,6 +19,10 @@ pub enum SideAction {
     Pin(PathBuf),
     Unpin(PathBuf),
     RemoveFavorite(PathBuf),
+    /// Connect a remembered network drive (path, share).
+    Reconnect(PathBuf, String),
+    /// Disconnect a network drive or unmount a network mount.
+    Disconnect(PathBuf),
 }
 
 pub struct SideEnv<'a> {
@@ -27,6 +31,8 @@ pub struct SideEnv<'a> {
     pub folder: &'a Path,
     pub palette: &'static Palette,
     pub icons: &'a mut Icons,
+    /// Network locations and their states (re-read in the background).
+    pub network: std::sync::Arc<crate::network::NetSnapshot>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -56,6 +62,10 @@ struct Row<'a> {
     indent: u8,
     /// Grayed out (disconnected network drive).
     dim: bool,
+    /// A network location that did not answer (red mark).
+    unreachable: bool,
+    /// Network locations: whether connected, and the share (`\\\\server\\share`).
+    network: Option<(bool, Option<&'a str>)>,
 }
 
 #[derive(Default)]
@@ -80,6 +90,7 @@ impl Sidebar {
                 });
                 return;
             };
+            let net = env.network.clone();
             for group in [
                 LocationGroup::User,
                 LocationGroup::Cloud,
@@ -87,14 +98,24 @@ impl Sidebar {
                 LocationGroup::Drives,
                 LocationGroup::Network,
             ] {
-                let rows: Vec<Row> = locations
+                // Network locations come from the monitor once it has checked them (drives mapped later included).
+                let source = if group == LocationGroup::Network && net.ready { &net.locations[..] } else { locations };
+                let rows: Vec<Row> = source
                     .iter()
                     .filter(|l| l.group == group)
-                    .map(|l| Row {
-                        name: l.name.as_str().into(),
-                        path: &l.path,
-                        indent: l.indent,
-                        dim: l.kind == LocationKind::NetworkDrive { connected: false },
+                    .map(|l| {
+                        let state = net.states.get(&l.path);
+                        let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
+                        let connected = state.map_or(!remembered, |s| s.connected);
+                        let unreachable = state.is_some_and(|s| !s.reachable);
+                        Row {
+                            name: l.name.as_str().into(),
+                            path: &l.path,
+                            indent: l.indent,
+                            dim: !connected || unreachable,
+                            unreachable,
+                            network: (group == LocationGroup::Network).then_some((connected, l.remote.as_deref())),
+                        }
                     })
                     .collect();
                 self.section(ui, env, Section::Group(group), rows, &mut action);
@@ -142,7 +163,7 @@ impl Sidebar {
 }
 
 fn row_for(path: &Path) -> Row<'_> {
-    Row { name: crate::tabs::folder_title(path), path, indent: 0, dim: false }
+    Row { name: crate::tabs::folder_title(path), path, indent: 0, dim: false, unreachable: false, network: None }
 }
 
 fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option<SideAction> {
@@ -172,6 +193,14 @@ fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         let tint = if row.dim { Color32::from_white_alpha(110) } else { Color32::WHITE };
         ui.painter().image(icon.id, icon_rect, uv, tint);
+    }
+    if row.unreachable {
+        // A small red cross at the icon's corner, like Explorer's disconnected drives.
+        let c = icon_rect.right_bottom() - vec2(2.0, 2.0);
+        ui.painter().circle_filled(c, 4.5, Color32::from_rgb(0xC4, 0x2B, 0x1C));
+        let stroke = egui::Stroke::new(1.2, Color32::WHITE);
+        ui.painter().line_segment([c + vec2(-2.0, -2.0), c + vec2(2.0, 2.0)], stroke);
+        ui.painter().line_segment([c + vec2(-2.0, 2.0), c + vec2(2.0, -2.0)], stroke);
     }
     let text_x = x + 16.0 + m::ICON_GAP;
     let color = if row.dim { p.text_tertiary } else { p.text };
@@ -203,7 +232,30 @@ fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option
             _ if pinned => item(ui, t("Unpin from navigation pane"), SideAction::Unpin(path.clone())),
             _ => item(ui, t("Pin to navigation pane"), SideAction::Pin(path.clone())),
         }
+        match row.network {
+            Some((false, Some(remote))) => {
+                ui.separator();
+                item(ui, t("Reconnect"), SideAction::Reconnect(path.clone(), remote.to_owned()));
+            }
+            Some((true, _)) => {
+                ui.separator();
+                item(ui, t("Disconnect"), SideAction::Disconnect(path.clone()));
+            }
+            _ => {}
+        }
     });
-    resp.on_hover_text(row.path.to_string_lossy());
+    let mut tip = row.path.to_string_lossy().into_owned();
+    if let Some((_, Some(remote))) = row.network {
+        tip.push('\n');
+        tip.push_str(remote);
+    }
+    if row.unreachable {
+        tip.push('\n');
+        tip.push_str(t("Not reachable"));
+    } else if row.network.is_some_and(|(connected, _)| !connected) {
+        tip.push('\n');
+        tip.push_str(t("Disconnected"));
+    }
+    resp.on_hover_text(tip);
     action
 }

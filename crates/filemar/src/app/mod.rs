@@ -157,6 +157,7 @@ impl App {
         self.settings_version = shared.settings_version;
         self.icons = Some(Icons::new(ctx.clone(), shared.platform));
         self.watch = Some(FolderWatch::new(ctx.clone()));
+        shared.network.add_context(ctx);
         self.preview = Some(crate::preview::Preview::new(shared.platform));
         self.quick_look = Some(crate::preview::QuickLook::new(shared.platform));
         if self.dual_pane.visible && !self.dual_pane.path.is_empty() {

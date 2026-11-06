@@ -38,6 +38,8 @@ pub struct Capabilities {
     /// The system has its own file context menu ([`crate::Platform::show_native_menu`], Windows "Show more
     /// options").
     pub native_menu: bool,
+    /// The system has "Map network drive" / "Disconnect network drive" dialogs (Windows).
+    pub network_dialogs: bool,
 }
 
 /// An application that can open a file (Linux desktop entry).

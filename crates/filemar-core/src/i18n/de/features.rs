@@ -137,4 +137,14 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Binary file, {}", "Binärdatei, {}"),
     // ---- Preview formats (ZIP)
     ("Cannot read the ZIP file: {}", "Die ZIP-Datei kann nicht gelesen werden: {}"),
+    // ---- Network
+    ("Cannot connect {}: {}", "{} kann nicht verbunden werden: {}"),
+    ("Cannot disconnect {}: {}", "{} kann nicht getrennt werden: {}"),
+    ("Reconnect", "Wieder verbinden"),
+    ("Disconnect", "Trennen"),
+    ("Not reachable", "Nicht erreichbar"),
+    ("Disconnected", "Getrennt"),
+    ("{} is not reachable right now.", "{} ist gerade nicht erreichbar."),
+    ("Map network drive …", "Netzlaufwerk verbinden …"),
+    ("Disconnect network drive …", "Netzlaufwerk trennen …"),
 ];

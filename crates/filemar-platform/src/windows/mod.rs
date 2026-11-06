@@ -12,6 +12,7 @@ mod fonts;
 mod gdi;
 mod icons;
 mod locations;
+mod network;
 mod pidl;
 mod pty;
 mod registry;
@@ -45,7 +46,13 @@ impl Platform for WindowsPlatform {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities { run_as_admin: true, open_with_dialog: true, trash_name: "Recycle Bin", native_menu: true }
+        Capabilities {
+            run_as_admin: true,
+            open_with_dialog: true,
+            trash_name: "Recycle Bin",
+            native_menu: true,
+            network_dialogs: true,
+        }
     }
 
     fn path_case(&self) -> PathCase {
@@ -103,6 +110,18 @@ impl Platform for WindowsPlatform {
 
     fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool> {
         shell::run_elevated(exe, args)
+    }
+
+    fn network_dialog(&self, map: bool) -> io::Result<()> {
+        network::dialog(map)
+    }
+
+    fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()> {
+        network::reconnect(path, remote, interactive)
+    }
+
+    fn disconnect_network(&self, path: &Path) -> io::Result<()> {
+        network::disconnect(path)
     }
 
     fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {

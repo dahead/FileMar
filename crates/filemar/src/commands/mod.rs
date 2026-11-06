@@ -133,6 +133,10 @@ pub enum Cmd {
     EditCustomCommands,
     /// Treemap of the folder's disk usage.
     DiskUsage,
+    /// Windows: the system's "Map network drive" dialog.
+    MapNetworkDrive,
+    /// Windows: the system's "Disconnect network drive" dialog.
+    DisconnectNetworkDrive,
     KeyboardShortcuts,
     CheckForUpdates,
     About,
@@ -149,6 +153,9 @@ pub fn set_platform(platform: &dyn filemar_platform::Platform) {
         unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
     } else if platform.is_elevated() {
         unavailable.push(Cmd::RestartAsAdmin);
+    }
+    if !caps.network_dialogs {
+        unavailable.extend([Cmd::MapNetworkDrive, Cmd::DisconnectNetworkDrive]);
     }
     if filemar_core::copy_path::PathStyle::native() == filemar_core::copy_path::PathStyle::Unix {
         unavailable.push(Cmd::CopyPathAs(filemar_core::copy_path::PathFormat::ForwardSlashes));

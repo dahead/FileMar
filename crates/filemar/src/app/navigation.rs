@@ -112,11 +112,21 @@ impl App {
             folder: &tab.path,
             palette: theme::palette(shared.settings.theme, ui),
             icons,
+            network: shared.network.snapshot(),
         };
         let Some(action) = self.sidebar.show(ui, &mut env) else { return };
         let case = shared.platform.path_case();
         match action {
+            SideAction::Go(path) if shared.network.unreachable(&path) => {
+                let name = path.to_string_lossy().into_owned();
+                if let Some(list) = self.list_mut() {
+                    list.show_message(filemar_core::tf!("{} is not reachable right now.", name), true);
+                }
+                shared.network.check_now();
+            }
             SideAction::Go(path) => self.go(path, shared),
+            SideAction::Reconnect(path, remote) => shared.network.connect(shared.platform, path, Some(remote)),
+            SideAction::Disconnect(path) => shared.network.connect(shared.platform, path, None),
             SideAction::GoNewTab(path) => self.open_in_new_tab(path),
             SideAction::NewWindow(path) => shared.requests.push(Request::NewWindow(single_tab(path))),
             SideAction::Pin(path) => {
@@ -186,6 +196,11 @@ impl App {
             self.bar_action(ctx, action, shared);
         }
         self.terminals_after_frame();
+        if let Some(message) = shared.network.take_message()
+            && let Some(list) = self.list_mut()
+        {
+            list.show_message(message, true);
+        }
         self.compare_after_frame(shared);
         if std::mem::take(&mut self.tabs.changed) {
             shared.session_dirty = true;
