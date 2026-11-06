@@ -26,7 +26,7 @@ newer than this plan go into the phase whose area they belong to.
 | 11 – Settings, help, language | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
 | 12 – Updates and packaging | **done** (2026-11-06), update flow checked end to end on Linux (share source, headless); Windows (WinHTTP, ZIP), AppImage, .deb and Codeberg upload not run yet |
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
-| 14 – Feature list gaps | **in progress** (2026-11-06) |
+| 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -712,6 +712,39 @@ Everything in `docs/fileman-features.md` that phases 1–13 did not cover yet (a
 - Fast exit (windows disappear at once, shells terminated together, watchdog after 4 s, slow exits logged to
   `exit.log`), `FILEMAR_TRACE=<log>` startup/exit timestamps, `FILEMAR_THEME_SHOTS=<folder>` theme screenshots,
   `FILEMAR_BENCH_ONLY=…` with more self-test scenarios.
+- Found later: "This PC" (drives with their state as a folder of its own) and browsing a server's shares
+  (`\\server`) – both missing.
+
+Result (2026-11-06; Linux checked in the headless sway, Windows code clippy clean only):
+- Command bar (`toolbar/` draws, `app/toolbar.rs` decides): line glyphs that follow the theme, New / Sort / View
+  drop-downs from the registry (check marks as in the menus), edit buttons enabled like the commands, custom
+  command buttons ("Show as a button in the command bar", program icon or name), quick filter button (keeps the
+  chips bar open), favorite and hidden-items toggles, shell button with the Shell menu, settings. New, Sort and
+  View drop their labels below 720 px.
+- Alt alone opens the menu bar again: the modifier events are walked in order (a quick tap arrives within one
+  frame, so the state at the end of the frame never showed it).
+- Keyboard: second shortcuts (`commands::ALIASES`, active while the command keeps its default), F6 / Shift+F6
+  focus cycle (address bar → filter → navigation pane → list → shell; the navigation pane got keyboard navigation:
+  arrows, Page, Home/End, Enter, Esc), Shift+F11 window → full screen → full screen with the current tab only.
+- Open in new window, open file location (search results), open in terminal (`Platform::open_terminal`: Windows
+  Terminal or PowerShell; `$TERMINAL`, xdg-terminal-exec or a known terminal with its working-folder option),
+  create shortcut (`Platform::create_link`: `.lnk` via IShellLink, symbolic link on Linux).
+- Hash algorithm setting (SHA-256, SHA-1, MD5, SHA-384, SHA-512) for Copy hash and Properties; SHA-2 from
+  RustCrypto `sha2` (CPU SHA instructions) instead of the own implementation, SHA-1 from `sha1_smol`, MD5 `md-5`.
+- Settings → Files and folders → Pinned folders: reorder, unpin, import (`Platform::system_pinned_folders`:
+  Explorer's Quick access items offering the verb `unpinfromhome`, else all of them; GTK bookmarks).
+- Settings → General → "Open folders with filemar" (`Platform::set_default_file_manager`): HKCU Directory/Drive
+  shell verb with the previous default kept; `inode/directory` in `mimeapps.list` plus a desktop entry if none is
+  installed. Autostart and this switch share `prefs::autostart::OsSwitch`.
+- Window frame: Windows 11 DWM border in the active tab's folder color (`WindowChrome::set_border_color`), else a
+  1 px border painted by filemar; resize grip in the status bar corner; the status bar moves the window (double
+  click maximizes).
+- Diagnostics (`trace.rs`, `docs/bench-mode.md`): exit hides the windows first, watchdog after 4 s, slow exits in
+  `exit.log`; `FILEMAR_TRACE`; `FILEMAR_THEME_SHOTS` (CPU renderer frame copy, `Renderer::capture_next_frame`);
+  `FILEMAR_BENCH_ONLY` with command scenarios and a subfolder search.
+- Open: "This PC" and `\\server` share lists need virtual folders whose items are not `folder + name`
+  (the list builds every path that way) – a design decision for the next step. Seen on the side: in the light
+  themes the Linux folder icons of a light icon theme are hard to see.
 
 ---
 
