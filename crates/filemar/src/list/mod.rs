@@ -77,6 +77,8 @@ pub enum ListRequest {
 /// Results of background work started by the list (opening files, renaming, disk space).
 enum Async {
     Error(String),
+    /// Text for the clipboard (hashes), with the message for the status bar.
+    Copy(String, String),
     Renamed {
         folder: PathBuf,
         old: String,
@@ -279,6 +281,10 @@ impl FileList {
         while let Ok(msg) = self.async_rx.try_recv() {
             match msg {
                 Async::Error(e) => self.message = Some((e, true)),
+                Async::Copy(text, message) => {
+                    self.ctx.copy_text(text);
+                    self.message = Some((message, false));
+                }
                 Async::Renamed { folder, old, new } => {
                     if !self.rename_in_results(&folder, &old, &new) {
                         self.refresh();

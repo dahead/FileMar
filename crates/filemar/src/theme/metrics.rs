@@ -149,6 +149,8 @@ pub const QUICK_LOOK_SHARE: f32 = 0.8;
 /// Batch rename and properties dialogs.
 pub const RENAME_DIALOG_WIDTH: f32 = 720.0;
 pub const PROPERTIES_WIDTH: f32 = 440.0;
+/// Label column of the properties dialog's grids (they line up).
+pub const PROPERTIES_LABEL_WIDTH: f32 = 110.0;
 
 // ---- Embedded shells (phase 10)
 /// Font size of the terminal text.

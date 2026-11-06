@@ -235,6 +235,7 @@ impl App {
             Cmd::NewTextDocument => list.create_new(false),
             Cmd::CopyPath => ctx.copy_text(list.selected_paths_as(PathFormat::Full)),
             Cmd::CopyPathAs(format) => ctx.copy_text(list.selected_paths_as(format)),
+            Cmd::CopyHash => list.copy_hashes(),
             Cmd::CalculateFolderSizes => list.calculate_folder_sizes(),
             Cmd::View(mode) => {
                 list.set_mode(mode, settings);
@@ -294,6 +295,7 @@ impl App {
                     Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes => !list.is_read_only(),
                     Cmd::CompressToZip => list.has_selection() && !list.is_read_only(),
                     Cmd::Open => list.has_selection(),
+                    Cmd::CopyHash => list.selected_files() > 0 && !list.is_read_only(),
                     Cmd::Copy => list.has_selection(),
                     Cmd::CopyToSecondList => self.second.is_some() && list.has_selection(),
                     Cmd::MoveToSecondList => self.second.is_some() && list.has_selection() && !list.is_read_only(),

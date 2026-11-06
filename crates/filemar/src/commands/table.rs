@@ -77,6 +77,7 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::CopyPathAs(PathFormat::Quoted), Edit, 4, "Copy path as", "Quoted path", true),
     sub(Cmd::CopyPathAs(PathFormat::Uri), Edit, 4, "Copy path as", "File URI", true),
     sub(Cmd::CopyPathAs(PathFormat::ForwardSlashes), Edit, 4, "Copy path as", "Path with forward slashes", true),
+    c(Cmd::CopyHash, Edit, 4, "Copy SHA-256", None, true),
     sub(Cmd::FolderColor(0), Edit, 5, "Folder color", "Red", true),
     sub(Cmd::FolderColor(1), Edit, 5, "Folder color", "Orange", true),
     sub(Cmd::FolderColor(2), Edit, 5, "Folder color", "Yellow", true),

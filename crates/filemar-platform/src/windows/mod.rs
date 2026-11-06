@@ -4,6 +4,7 @@ mod autostart;
 pub(crate) mod chrome;
 mod clipboard;
 mod context_menu;
+mod details;
 mod dir_reader;
 mod dnd;
 mod drives;
@@ -102,6 +103,14 @@ impl Platform for WindowsPlatform {
 
     fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool> {
         shell::run_elevated(exe, args)
+    }
+
+    fn file_details(&self, path: &Path) -> crate::FileDetails {
+        details::file_details(path)
+    }
+
+    fn set_permissions(&self, _path: &Path, _mode: u32) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "no Unix permissions on Windows"))
     }
 
     fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {

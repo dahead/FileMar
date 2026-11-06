@@ -20,6 +20,10 @@ enum Msg {
     /// Running or final totals of the selected folders' contents.
     Contents(FolderSize, bool),
     Hash(Result<String, String>),
+    /// Owner, permissions, version and signature of a single item.
+    Details(filemar_platform::FileDetails),
+    /// The permission bits were changed (new bits) or could not be.
+    Mode(Result<u32, String>),
 }
 
 enum Hash {
@@ -30,7 +34,10 @@ enum Hash {
 }
 
 pub struct Properties {
+    platform: &'static dyn Platform,
     paths: Vec<PathBuf>,
+    details: Option<filemar_platform::FileDetails>,
+    mode_error: Option<String>,
     metas: Option<Vec<Option<ItemMeta>>>,
     contents: Option<(FolderSize, bool)>,
     hash: Hash,
@@ -77,6 +84,10 @@ impl Properties {
                 .collect();
             let _ = worker_tx.send(Msg::Meta(metas));
             worker_ctx.request_repaint();
+            if let [one] = &worker_paths[..] {
+                let _ = worker_tx.send(Msg::Details(platform.file_details(one)));
+                worker_ctx.request_repaint();
+            }
             if dirs.is_empty() {
                 return;
             }
@@ -95,7 +106,10 @@ impl Properties {
             worker_ctx.request_repaint();
         });
         Self {
+            platform,
             paths,
+            details: None,
+            mode_error: None,
             metas: None,
             contents: None,
             hash: Hash::Idle,
@@ -119,8 +133,29 @@ impl Properties {
                 Msg::Hash(Ok(hex)) => self.hash = Hash::Done(hex),
                 Msg::Hash(Err(e)) if e.is_empty() => self.hash = Hash::Idle,
                 Msg::Hash(Err(e)) => self.hash = Hash::Failed(e),
+                Msg::Details(details) => self.details = Some(details),
+                Msg::Mode(Ok(mode)) => {
+                    self.mode_error = None;
+                    if let Some(d) = &mut self.details {
+                        d.mode = Some(mode);
+                    }
+                }
+                Msg::Mode(Err(e)) => self.mode_error = Some(e),
             }
         }
+    }
+
+    /// Changes the permission bits on a worker (the check boxes follow when it is done).
+    fn set_mode(&mut self, ctx: &egui::Context, mode: u32) {
+        let (platform, tx, path, ctx) = (self.platform, self.tx.clone(), self.paths[0].clone(), ctx.clone());
+        let _ = std::thread::Builder::new().name("chmod".into()).spawn(move || {
+            let result = platform
+                .set_permissions(&path, mode)
+                .map(|()| mode)
+                .map_err(|e| filemar_core::tf!("Cannot change the permissions: {}", e));
+            let _ = tx.send(Msg::Mode(result));
+            ctx.request_repaint();
+        });
     }
 
     fn start_hash(&mut self, ctx: &egui::Context) {
@@ -155,81 +190,89 @@ impl Properties {
         ui.add(egui::Label::new(RichText::new(title).size(m::FONT_HEADING).strong()).truncate());
         ui.add_space(10.0);
         let mut buf = String::new();
-        egui::Grid::new("props").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
-            let row = |ui: &mut Ui, label: &str, value: &str| {
-                ui.label(RichText::new(label).color(p.text_secondary));
-                ui.add(egui::Label::new(value).selectable(true).truncate());
-                ui.end_row();
-            };
-            if let [_] = &self.paths[..]
-                && let Some(name) = self.type_names.first()
-            {
-                row(ui, t("Type"), name);
-            }
-            let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-            row(ui, t("Location"), &location);
-            let Some(metas) = &self.metas else {
-                row(ui, t("Size"), "…");
-                return;
-            };
-            let files: u64 = metas
-                .iter()
-                .flatten()
-                .filter(|m| m.attrs & filemar_core::listing::ATTR_DIRECTORY == 0)
-                .map(|m| m.size)
-                .sum();
-            let (mut bytes, mut nfiles, mut nfolders) = (files, 0u64, 0u64);
-            for m in metas.iter().flatten() {
-                if m.attrs & filemar_core::listing::ATTR_DIRECTORY != 0 {
-                    nfolders += 1;
-                } else {
-                    nfiles += 1;
+        egui::Grid::new("props").num_columns(2).min_col_width(m::PROPERTIES_LABEL_WIDTH).spacing([16.0, 6.0]).show(
+            ui,
+            |ui| {
+                let row = |ui: &mut Ui, label: &str, value: &str| {
+                    ui.label(RichText::new(label).color(p.text_secondary));
+                    ui.add(egui::Label::new(value).selectable(true).truncate());
+                    ui.end_row();
+                };
+                if let [_] = &self.paths[..]
+                    && let Some(name) = self.type_names.first()
+                {
+                    row(ui, t("Type"), name);
                 }
-            }
-            let mut computing = false;
-            if let Some((size, done)) = self.contents {
-                bytes += size.bytes;
-                nfiles += size.files;
-                nfolders += size.folders;
-                computing = !done;
-            } else if nfolders > 0 {
-                computing = true;
-            }
-            size_text(bytes, &mut buf);
-            if computing {
-                buf.push_str(t("  (counting …)"));
-            }
-            row(ui, t("Size"), &buf);
-            if nfolders > 0 || self.paths.len() > 1 {
-                let mut contains = String::new();
-                format::thousands(nfiles, &mut contains);
-                contains.push_str(if nfiles == 1 { t(" file, ") } else { t(" files, ") });
-                format::thousands(nfolders, &mut contains);
-                contains.push_str(if nfolders == 1 { t(" folder") } else { t(" folders") });
-                row(ui, t("Contains"), &contains);
-            }
-            if let [Some(meta)] = &metas[..] {
-                format::date(meta.created, &mut buf);
-                if !buf.is_empty() {
-                    row(ui, t("Created"), &buf);
+                let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                row(ui, t("Location"), &location);
+                let Some(metas) = &self.metas else {
+                    row(ui, t("Size"), "…");
+                    return;
+                };
+                let files: u64 = metas
+                    .iter()
+                    .flatten()
+                    .filter(|m| m.attrs & filemar_core::listing::ATTR_DIRECTORY == 0)
+                    .map(|m| m.size)
+                    .sum();
+                let (mut bytes, mut nfiles, mut nfolders) = (files, 0u64, 0u64);
+                for m in metas.iter().flatten() {
+                    if m.attrs & filemar_core::listing::ATTR_DIRECTORY != 0 {
+                        nfolders += 1;
+                    } else {
+                        nfiles += 1;
+                    }
                 }
-                format::date(meta.modified, &mut buf);
-                row(ui, t("Modified"), &buf);
-                let mut attrs = Vec::new();
-                if meta.attrs & ATTR_READONLY != 0 {
-                    attrs.push(t("Read-only"));
+                let mut computing = false;
+                if let Some((size, done)) = self.contents {
+                    bytes += size.bytes;
+                    nfiles += size.files;
+                    nfolders += size.folders;
+                    computing = !done;
+                } else if nfolders > 0 {
+                    computing = true;
                 }
-                if meta.attrs & ATTR_HIDDEN != 0 {
-                    attrs.push(t("Hidden"));
+                size_text(bytes, &mut buf);
+                if computing {
+                    buf.push_str(t("  (counting …)"));
                 }
-                if meta.attrs & ATTR_REPARSE != 0 {
-                    attrs.push(t("Link"));
+                row(ui, t("Size"), &buf);
+                if nfolders > 0 || self.paths.len() > 1 {
+                    let mut contains = String::new();
+                    format::thousands(nfiles, &mut contains);
+                    contains.push_str(if nfiles == 1 { t(" file, ") } else { t(" files, ") });
+                    format::thousands(nfolders, &mut contains);
+                    contains.push_str(if nfolders == 1 { t(" folder") } else { t(" folders") });
+                    row(ui, t("Contains"), &contains);
                 }
-                if !attrs.is_empty() {
-                    row(ui, t("Attributes"), &attrs.join(", "));
+                if let [Some(meta)] = &metas[..] {
+                    format::date(meta.created, &mut buf);
+                    if !buf.is_empty() {
+                        row(ui, t("Created"), &buf);
+                    }
+                    format::date(meta.modified, &mut buf);
+                    row(ui, t("Modified"), &buf);
+                    let mut attrs = Vec::new();
+                    if meta.attrs & ATTR_READONLY != 0 {
+                        attrs.push(t("Read-only"));
+                    }
+                    if meta.attrs & ATTR_HIDDEN != 0 {
+                        attrs.push(t("Hidden"));
+                    }
+                    if meta.attrs & ATTR_REPARSE != 0 {
+                        attrs.push(t("Link"));
+                    }
+                    if !attrs.is_empty() {
+                        row(ui, t("Attributes"), &attrs.join(", "));
+                    }
                 }
-            }
-        });
+            },
+        );
+        if let Some(details) = &self.details
+            && let Some(mode) = super::props_details::ui(ui, details, self.mode_error.as_deref(), p)
+        {
+            self.set_mode(ui.ctx(), mode);
+        }
         self.hash_section(ui, p);
         ui.add_space(14.0);
         let mut close = false;

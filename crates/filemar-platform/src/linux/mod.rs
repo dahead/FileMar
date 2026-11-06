@@ -4,6 +4,7 @@ mod accent;
 mod autostart;
 mod clipboard;
 mod desktop_entry;
+mod details;
 mod dir_reader;
 mod dnd;
 mod fonts;
@@ -103,6 +104,14 @@ impl Platform for LinuxPlatform {
 
     fn run_elevated(&self, _exe: &Path, _args: &str) -> io::Result<bool> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
+    }
+
+    fn file_details(&self, path: &Path) -> crate::FileDetails {
+        details::file_details(path)
+    }
+
+    fn set_permissions(&self, path: &Path, mode: u32) -> io::Result<()> {
+        details::set_permissions(path, mode)
     }
 
     fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
