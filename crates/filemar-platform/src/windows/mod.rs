@@ -11,6 +11,7 @@ mod drives;
 mod fonts;
 mod gdi;
 mod icons;
+mod links;
 mod locations;
 mod network;
 mod pidl;
@@ -52,6 +53,7 @@ impl Platform for WindowsPlatform {
             trash_name: "Recycle Bin",
             native_menu: true,
             network_dialogs: true,
+            shell_links: true,
         }
     }
 
@@ -142,6 +144,14 @@ impl Platform for WindowsPlatform {
 
     fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
         shell::launch(program, args, dir, elevated)
+    }
+
+    fn open_terminal(&self, dir: &Path) -> io::Result<()> {
+        links::open_terminal(dir)
+    }
+
+    fn create_link(&self, target: &Path, link: &Path) -> io::Result<()> {
+        links::create_shortcut(target, link)
     }
 
     fn run_as_user(&self, exe: &Path) -> io::Result<()> {

@@ -100,6 +100,11 @@ impl Sidebar {
     /// Esc gives the keyboard back to the list.
     pub fn take_keys(&mut self, ctx: &egui::Context) {
         let Some(focus) = self.focus else { return };
+        // A text field or a shell took the keyboard (Ctrl+L, Ctrl+F, a click): the pane lets go.
+        if ctx.memory(|m| m.focused().is_some()) {
+            self.focus = None;
+            return;
+        }
         let last = self.rows_shown.saturating_sub(1);
         let mut next = focus as isize;
         ctx.input_mut(|i| {

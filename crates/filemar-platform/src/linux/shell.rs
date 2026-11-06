@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// Starts a program without waiting for it; a background thread reaps it when it exits.
-fn spawn_detached(program: &str, args: &[String], dir: Option<&Path>) -> io::Result<()> {
+pub(super) fn spawn_detached(program: &str, args: &[String], dir: Option<&Path>) -> io::Result<()> {
     let mut cmd = Command::new(program);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     if let Some(dir) = dir.filter(|d| d.is_dir()) {

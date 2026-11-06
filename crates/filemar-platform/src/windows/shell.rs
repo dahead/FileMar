@@ -95,6 +95,12 @@ fn resolve_program(program: &str) -> std::path::PathBuf {
     path.to_path_buf()
 }
 
+/// `program` (with extension) found in a folder of the `PATH`.
+pub fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
+    let found = resolve_program(program);
+    found.is_absolute().then_some(found)
+}
+
 /// Quotes one argument for a Windows command line (`CommandLineToArgvW` rules).
 fn quote_arg(arg: &str) -> String {
     if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {

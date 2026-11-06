@@ -99,6 +99,10 @@ impl MenuBuilder<'_> {
         self.entry(ui, 0, Cmd::Open, true);
         if folders > 0 {
             self.entry(ui, 0, Cmd::OpenInNewTab, false);
+            self.entry(ui, 0, Cmd::OpenInNewWindow, false);
+        }
+        if list.is_some_and(|l| l.can_open_location()) {
+            self.entry(ui, 0, Cmd::OpenFileLocation, false);
         }
         self.entry(ui, 0, Cmd::OpenWith, false);
         self.entry(ui, 0, Cmd::QuickLook, false);
@@ -119,6 +123,7 @@ impl MenuBuilder<'_> {
             self.entry(ui, 2, Cmd::ExtractTo, false);
         }
         self.entry(ui, 2, Cmd::CompressToZip, false);
+        self.entry(ui, 2, Cmd::CreateShortcut, false);
         if self.app.second_list_open() {
             self.entry(ui, 2, Cmd::CopyToSecondList, false);
             self.entry(ui, 2, Cmd::MoveToSecondList, false);
@@ -157,6 +162,7 @@ impl MenuBuilder<'_> {
         self.submenu(ui, 1, "Copy path as");
         self.entry(ui, 2, Cmd::ToggleFavorite, false);
         self.entry(ui, 2, Cmd::OpenInSystemFileManager, false);
+        self.entry(ui, 2, Cmd::OpenInTerminal, false);
         self.custom_entries(ui, 3);
         self.entry(ui, 4, Cmd::Properties, false);
     }

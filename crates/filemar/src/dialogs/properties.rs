@@ -1,5 +1,6 @@
 //! Properties dialog (Alt+Enter): type, location, size (folders counted on a worker), dates and attributes of the
-//! selected items; for a single file the SHA-256 on click, with a field to compare it against a pasted hash.
+//! selected items; for a single file the hash on click (algorithm from the settings), with a field to compare it
+//! against a pasted hash.
 
 use crate::list::format;
 use crate::theme::{Palette, metrics as m};
@@ -47,6 +48,8 @@ pub struct Properties {
     rx: Receiver<Msg>,
     /// Type names per item, looked up by the window (icon cache).
     pub type_names: Vec<String>,
+    /// Algorithm of the hash on click (setting).
+    pub hash_algorithm: filemar_core::hash::HashAlgorithm,
 }
 
 impl Drop for Properties {
@@ -113,6 +116,7 @@ impl Properties {
             metas: None,
             contents: None,
             hash: Hash::Idle,
+            hash_algorithm: Default::default(),
             compare: String::new(),
             control,
             tx,
@@ -163,8 +167,9 @@ impl Properties {
         let control = Control::new();
         self.hash = Hash::Running(progress.clone(), control.clone());
         let (tx, path, ctx) = (self.tx.clone(), self.paths[0].clone(), ctx.clone());
-        let _ = std::thread::Builder::new().name("sha256".into()).spawn(move || {
-            let result = filemar_core::hash::sha256_file(&path, &control, &mut |done| {
+        let algorithm = self.hash_algorithm;
+        let _ = std::thread::Builder::new().name("file-hash".into()).spawn(move || {
+            let result = filemar_core::hash::file_hash(&path, algorithm, &control, &mut |done| {
                 progress.store(done, Ordering::Relaxed);
             })
             .map_err(|e| {
@@ -290,12 +295,13 @@ impl Properties {
         }
         ui.add_space(12.0);
         ui.separator();
-        ui.label(RichText::new("SHA-256").color(p.text_secondary));
+        let name = self.hash_algorithm.name();
+        ui.label(RichText::new(name).color(p.text_secondary));
         let size = self.metas.as_ref().and_then(|m| m[0]).map_or(0, |m| m.size);
         let ctx = ui.ctx().clone();
         match &self.hash {
             Hash::Idle => {
-                if ui.button(t("Calculate SHA-256")).clicked() {
+                if ui.button(filemar_core::tf!("Calculate {}", name)).clicked() {
                     self.start_hash(&ctx);
                 }
             }

@@ -26,6 +26,7 @@ impl App {
             paths.push(list.folder().to_path_buf());
         }
         let mut dialog = Properties::open(shared.platform, paths, ctx);
+        dialog.hash_algorithm = shared.settings.hash_algorithm;
         if let [one] = dialog.paths()
             && let Some(icons) = self.icons.as_mut()
         {

@@ -114,6 +114,8 @@ pub struct Settings {
     pub reduce_motion: ReduceMotion,
     pub show_hidden: bool,
     pub show_thumbnails: bool,
+    /// Algorithm of "Copy hash" and the properties dialog.
+    pub hash_algorithm: crate::hash::HashAlgorithm,
     pub large_icon_size: u32,
     pub always_show_menu: bool,
     pub fullscreen_show_tabs: bool,
@@ -173,6 +175,7 @@ impl Default for Settings {
             reduce_motion: ReduceMotion::Automatic,
             show_hidden: false,
             show_thumbnails: false,
+            hash_algorithm: Default::default(),
             large_icon_size: 96,
             always_show_menu: false,
             fullscreen_show_tabs: true,

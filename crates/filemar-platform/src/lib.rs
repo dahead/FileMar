@@ -83,6 +83,12 @@ pub trait Platform: Send + Sync {
     /// Starts `program` – a path, a program on the `PATH`, or a document / URL to open – with `args` in `dir`,
     /// without waiting for it; `elevated` asks for administrator rights ([`Capabilities::run_as_admin`]).
     fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()>;
+    /// Opens the system's terminal in `dir` (Windows Terminal or PowerShell; the desktop's terminal emulator).
+    /// Blocking only briefly (spawns): call it from a worker.
+    fn open_terminal(&self, dir: &Path) -> io::Result<()>;
+    /// Creates `link` pointing to `target`: a shell link (`.lnk`) where [`Capabilities::shell_links`], else a
+    /// symbolic link. Blocking: call it from a worker.
+    fn create_link(&self, target: &Path, link: &Path) -> io::Result<()>;
     /// Starts program `exe` as another user – the system asks for the account ([`Capabilities::run_as_admin`]).
     fn run_as_user(&self, exe: &Path) -> io::Result<()>;
     /// The process runs with administrator rights.

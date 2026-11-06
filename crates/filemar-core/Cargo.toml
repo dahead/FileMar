@@ -21,6 +21,9 @@ serde_json = "1.0.154"
 toml = "1.2.0"
 zip = { version = "9.4.1", default-features = false, features = ["deflate"] }
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+sha2 = "0.11.0"
+md-5 = "0.11.0"
+sha1_smol = "1.0.1"
 
 # Repository-wide checks live in the top-level tests/ folder; they run with this crate
 # because it builds fastest (no UI or platform dependencies).

@@ -16,6 +16,7 @@ mod git;
 mod grid;
 mod keys;
 mod layout;
+mod links;
 mod loader;
 mod nav;
 mod paint;
