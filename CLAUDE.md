@@ -90,7 +90,8 @@ over again (instructions in the file header). Before implementing a feature, che
   list of one tab (loader, `nav.rs` navigation and the per-tab folder cache, selection, `layout.rs` geometry of all
   views, details/grid painting, pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache with its worker threads, `find/` the search box and quick filter chips,
   `preview/` preview pane and quick look, `dialogs/` properties and batch rename, `archive.rs` ZIP folders,
-  `update/` the self-update (checking thread, download worker; core `update` holds manifest, unpacking and the
+  `toolbar/` the command bar's buttons and line glyphs (`app/toolbar.rs` places them), `trace.rs` start/exit
+  diagnostics (`FILEMAR_TRACE`, exit watchdog, `exit.log`), `update/` the self-update (checking thread, download worker; core `update` holds manifest, unpacking and the
   program swap, `Platform::download` the HTTP part), `bench/` the self-test mode (`FILEMAR_BENCH`),
   `terminal/` embedded shells (session + I/O threads, view with row cache, input, the tab's terminal area; the
   emulator itself is core `terminal`, PTY/ConPTY is `Platform::spawn_shell`), `commands/` the
