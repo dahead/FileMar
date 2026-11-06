@@ -123,6 +123,9 @@ pub trait Platform: Send + Sync {
     /// Sidebar locations: user folders, cloud folders, bookmarks, drives/mounts, network. Fast: never waits for
     /// a network server (reachability is checked separately).
     fn locations(&self) -> Vec<Location>;
+    /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux), for
+    /// "Import pinned folders". Blocking: call it from a worker.
+    fn system_pinned_folders(&self) -> Vec<PathBuf>;
     /// Size and free space of the volume holding `path`. May block on network paths.
     fn disk_space(&self, path: &Path) -> Option<DiskSpace>;
 
@@ -131,6 +134,11 @@ pub trait Platform: Send + Sync {
     fn autostart_enabled(&self) -> bool;
     /// Starts `exe` (with [`AUTOSTART_SWITCH`]) at login, or removes the entry when `exe` is `None`.
     fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()>;
+    /// Folders open with `exe` by default (Windows: folders and drives; Linux: the `inode/directory` default).
+    /// Reads the registry or `mimeapps.list`: call it from a worker.
+    fn default_file_manager(&self, exe: &Path) -> bool;
+    /// Makes `exe` the default for folders, or gives them back to the system's file manager with `None`.
+    fn set_default_file_manager(&self, exe: Option<&Path>) -> io::Result<()>;
     /// Shows a tray icon. `on_event` is called on a background thread. The icon disappears when the returned
     /// handle is dropped.
     fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>>;

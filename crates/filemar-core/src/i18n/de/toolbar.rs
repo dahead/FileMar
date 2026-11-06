@@ -25,4 +25,20 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Link to {}", "Verknüpfung mit {}"),
     ("Cannot create a shortcut to “{}”: {}", "Verknüpfung mit „{}“ kann nicht erstellt werden: {}"),
     ("Cannot open a terminal: {}", "Terminal kann nicht geöffnet werden: {}"),
+    // ---- Pinned folders
+    ("Pinned folders", "Angeheftete Ordner"),
+    ("Import pinned folders from Explorer", "Angeheftete Ordner aus Explorer importieren"),
+    ("Import bookmarks", "Lesezeichen importieren"),
+    ("Shown at the top of the navigation pane.", "Stehen oben im Navigationsbereich."),
+    ("No pinned folders found.", "Keine angehefteten Ordner gefunden."),
+    ("All of them are pinned already.", "Alle sind schon angeheftet."),
+    ("{} folders pinned.", "{} Ordner angeheftet."),
+    // ---- Default file manager
+    ("Open folders with filemar", "Ordner mit filemar öffnen"),
+    (
+        "Folders and drives open in filemar instead of the system's file manager. Can be undone at any time.",
+        "Ordner und Laufwerke öffnen sich in filemar statt im Dateimanager des Systems. Jederzeit rückgängig zu machen.",
+    ),
+    ("Could not change the folder association: {}", "Die Ordnerzuordnung konnte nicht geändert werden: {}"),
+    ("Open in filemar", "In filemar öffnen"),
 ];

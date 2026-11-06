@@ -4,6 +4,7 @@ mod autostart;
 pub(crate) mod chrome;
 mod clipboard;
 mod context_menu;
+mod default_fm;
 mod details;
 mod dir_reader;
 mod dnd;
@@ -15,6 +16,7 @@ mod links;
 mod locations;
 mod network;
 mod pidl;
+mod pins;
 mod pty;
 mod registry;
 mod shell;
@@ -176,6 +178,18 @@ impl Platform for WindowsPlatform {
 
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {
         clipboard::files()
+    }
+
+    fn default_file_manager(&self, exe: &Path) -> bool {
+        default_fm::is_default(exe)
+    }
+
+    fn set_default_file_manager(&self, exe: Option<&Path>) -> io::Result<()> {
+        default_fm::set(exe)
+    }
+
+    fn system_pinned_folders(&self) -> Vec<PathBuf> {
+        pins::pinned_folders()
     }
 
     fn locations(&self) -> Vec<Location> {

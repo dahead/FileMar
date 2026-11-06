@@ -2,7 +2,7 @@
 //! follows). Labels of choices that are also commands (themes, views, sort keys) come from the command registry,
 //! so menus and settings always use the same words.
 
-use super::autostart::Autostart;
+use super::autostart::OsSwitch;
 use super::rows::{Rows, label_column};
 use crate::app::Shared;
 use crate::commands::{Cmd, Command};
@@ -26,24 +26,22 @@ const THEMES: [Theme; 11] = [
     Theme::Miami,
 ];
 
-pub fn general(r: &mut Rows, ui: &mut Ui, shared: &mut Shared, autostart: &mut Autostart) -> bool {
+pub fn general(
+    r: &mut Rows,
+    ui: &mut Ui,
+    shared: &mut Shared,
+    autostart: &mut OsSwitch,
+    default_fm: &mut OsSwitch,
+) -> bool {
     let s = &mut shared.settings;
     let mut changed = false;
     r.section(ui, t("Startup"));
     changed |= r.toggle(ui, t("Restore open windows and tabs"), "", &mut s.restore_tabs);
     let label = t("Start filemar when you sign in");
-    if r.visible(ui, &[label, t("autostart")]) {
-        let mut on = autostart.enabled.unwrap_or(false);
-        let known = autostart.enabled.is_some();
-        if ui.add_enabled(known, egui::Checkbox::new(&mut on, label)).changed() {
-            autostart.set(on);
-        }
-        match &autostart.error {
-            Some(e) => r.help(ui, &filemar_core::tf!("Could not change the autostart entry: {}", e)),
-            None if known => {}
-            None => r.help(ui, t("Checking …")),
-        }
-    }
+    os_switch(r, ui, autostart, label, "", t("Could not change the autostart entry: {}"));
+    let label = t("Open folders with filemar");
+    let help = t("Folders and drives open in filemar instead of the system's file manager. Can be undone at any time.");
+    os_switch(r, ui, default_fm, label, help, t("Could not change the folder association: {}"));
 
     r.section(ui, t("Language"));
     let system = Language::from_code(&shared.system_language).native_name();
@@ -167,6 +165,23 @@ fn theme_card(ui: &mut Ui, th: Theme, name: &str, selected: bool, p: &theme::Pal
     let color = if selected { p.text } else { p.text_secondary };
     painter.text(card.center_bottom() + vec2(0.0, 5.0), egui::Align2::CENTER_TOP, name, font, color);
     resp.clicked()
+}
+
+/// A check box for a setting kept by the OS, disabled until its state is known.
+fn os_switch(r: &mut Rows, ui: &mut Ui, switch: &mut OsSwitch, label: &str, help: &str, error: &'static str) {
+    if !r.visible(ui, &[label, help, "autostart"]) {
+        return;
+    }
+    let mut on = switch.enabled.unwrap_or(false);
+    let known = switch.enabled.is_some();
+    if ui.add_enabled(known, egui::Checkbox::new(&mut on, label)).changed() {
+        switch.set(on);
+    }
+    match &switch.error {
+        Some(e) => r.help(ui, &error.replacen("{}", e, 1)),
+        None if known => r.help(ui, help),
+        None => r.help(ui, t("Checking …")),
+    }
 }
 
 pub fn files(r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
