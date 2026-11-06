@@ -14,6 +14,15 @@ pub struct CpuRenderer {
     rasterizer: EguiSoftwareRender,
     width: u32,
     height: u32,
+    /// Texture changes not yet handed to the rasterizer: it applies them only while rendering a frame,
+    /// so deltas of skipped frames (minimized, buffer error) are collected here.
+    pending_textures: egui::TexturesDelta,
+}
+
+impl Drop for CpuRenderer {
+    fn drop(&mut self) {
+        self.pending_textures.clear(); // dropping unapplied deltas on exit is intended
+    }
 }
 
 impl CpuRenderer {
@@ -27,6 +36,7 @@ impl CpuRenderer {
             rasterizer: EguiSoftwareRender::new(ColorFieldOrder::Bgra),
             width: 0,
             height: 0,
+            pending_textures: egui::TexturesDelta::default(),
         };
         renderer.resize(size.width, size.height);
         Ok(renderer)
@@ -55,9 +65,10 @@ impl Renderer for CpuRenderer {
     fn paint(
         &mut self,
         primitives: &[egui::ClippedPrimitive],
-        textures_delta: &egui::TexturesDelta,
+        textures_delta: egui::TexturesDelta,
         pixels_per_point: f32,
     ) {
+        self.pending_textures.append(textures_delta);
         if self.width == 0 || self.height == 0 {
             return; // minimized
         }
@@ -70,7 +81,8 @@ impl Renderer for CpuRenderer {
         let pixels: &mut [[u8; 4]] =
             unsafe { std::slice::from_raw_parts_mut(buffer.as_mut_ptr().cast(), buffer.len()) };
         let mut target = BufferMutRef::new(pixels, self.width as usize, self.height as usize);
-        self.rasterizer.render(&mut target, primitives, textures_delta, pixels_per_point);
+        self.rasterizer.render(&mut target, primitives, &self.pending_textures, pixels_per_point);
+        self.pending_textures.clear(); // applied by the rasterizer
         if let Err(e) = buffer.present() {
             eprintln!("softbuffer present: {e}");
         }

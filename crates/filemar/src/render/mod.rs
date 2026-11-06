@@ -17,11 +17,13 @@ pub trait Renderer {
     /// The window's inner size changed (physical pixels).
     fn resize(&mut self, width: u32, height: u32);
 
-    /// Uploads texture changes, draws `primitives` and presents the frame.
+    /// Uploads texture changes, draws `primitives` and presents the frame. Takes ownership of `textures_delta`:
+    /// every delta must eventually be applied, even when this frame is skipped (otherwise e.g. the font atlas,
+    /// which egui sends only once, is lost), and egui asserts in debug builds that a delta is not dropped unapplied.
     fn paint(
         &mut self,
         primitives: &[egui::ClippedPrimitive],
-        textures_delta: &egui::TexturesDelta,
+        textures_delta: egui::TexturesDelta,
         pixels_per_point: f32,
     );
 }
