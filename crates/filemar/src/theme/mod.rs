@@ -15,8 +15,8 @@ pub use palettes::Palette;
 pub fn apply(ctx: &egui::Context, theme: Theme) {
     match palettes::of(theme) {
         None => {
-            set_mode(ctx, egui::Theme::Light, &palettes::LIGHT);
-            set_mode(ctx, egui::Theme::Dark, &palettes::DARK);
+            set_mode(ctx, egui::Theme::Light, palettes::light());
+            set_mode(ctx, egui::Theme::Dark, palettes::dark());
             ctx.set_theme(ThemePreference::System);
         }
         Some(palette) => {
@@ -29,12 +29,16 @@ pub fn apply(ctx: &egui::Context, theme: Theme) {
 
 /// The palette in effect for `ui` (System resolves to Light or Dark with the OS).
 pub fn palette(theme: Theme, ui: &egui::Ui) -> &'static Palette {
-    palettes::of(theme).unwrap_or(if ui.visuals().dark_mode { &palettes::DARK } else { &palettes::LIGHT })
+    palettes::of(theme).unwrap_or(if ui.visuals().dark_mode { palettes::dark() } else { palettes::light() })
 }
 
 /// [`palette`] without a `Ui` (floating windows drawn on the context).
 pub fn palette_ctx(theme: Theme, ctx: &egui::Context) -> &'static Palette {
-    palettes::of(theme).unwrap_or(if ctx.global_style().visuals.dark_mode { &palettes::DARK } else { &palettes::LIGHT })
+    palettes::of(theme).unwrap_or(if ctx.global_style().visuals.dark_mode {
+        palettes::dark()
+    } else {
+        palettes::light()
+    })
 }
 
 /// Linear mix of two colors (`t` = 0 → `a`, 1 → `b`), opaque.

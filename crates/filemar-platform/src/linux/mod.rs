@@ -1,5 +1,6 @@
 //! Linux implementation of the [`Platform`] trait.
 
+mod accent;
 mod autostart;
 mod clipboard;
 mod desktop_entry;
@@ -140,6 +141,18 @@ impl Platform for LinuxPlatform {
 
     fn ui_language(&self) -> String {
         fonts::ui_language()
+    }
+
+    fn accent_colors(&self) -> Option<crate::AccentColors> {
+        accent::accent_colors()
+    }
+
+    fn attach_chrome(
+        &self,
+        _window: NativeWindow,
+        _repaint: crate::chrome::Repaint,
+    ) -> Option<Box<dyn crate::chrome::WindowChrome>> {
+        None
     }
 
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {

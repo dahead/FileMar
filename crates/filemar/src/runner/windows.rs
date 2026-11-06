@@ -38,6 +38,7 @@ impl Runner {
             .with_decorations(false)
             .with_visible(visible)
             .with_maximized(g.maximized);
+        attrs = filemar_platform::window_attributes(attrs);
         if let (Some(x), Some(y)) = (g.x, g.y) {
             attrs = attrs.with_position(PhysicalPosition::new(x, y));
         }
@@ -66,6 +67,11 @@ impl Runner {
             let _ = callback_proxy.send_event(super::UserEvent::Dnd(id, event));
         });
         app.attach_dnd(native_window(&window).and_then(|w| self.shared.platform.attach_dnd(w, events)));
+        let repaint_proxy = self.proxy.clone();
+        let repaint: filemar_platform::chrome::Repaint = Arc::new(move || {
+            let _ = repaint_proxy.send_event(super::UserEvent::Repaint(id));
+        });
+        app.chrome = native_window(&window).and_then(|w| self.shared.platform.attach_chrome(w, repaint));
         let mut info = egui::ViewportInfo::default();
         egui_winit::update_viewport_info(&mut info, &ctx, &window, true);
         window.request_redraw();

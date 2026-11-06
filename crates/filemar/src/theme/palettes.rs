@@ -60,14 +60,31 @@ mod table {
     pub const MIAMI: Palette = p(true, 0x2A0E45, 0x35125A, 0x1E0933, 0x431A70, 0xFFE9F6, 0x5CE6EA, 0xB487D0, 0x5E2A8A, 0xFF2E97);
 }
 
-pub use table::{DARK, LIGHT};
+/// Windows 11 light / dark with the system's accent color, once it is known.
+static SYSTEM_ACCENT: std::sync::OnceLock<[Palette; 2]> = std::sync::OnceLock::new();
+
+/// Uses the system's accent color (`light` on light backgrounds, `dark` on dark ones) in the System, Light and
+/// Dark themes. Only the first call counts; returns whether it did.
+pub fn set_system_accent(light: Color32, dark: Color32) -> bool {
+    SYSTEM_ACCENT.set([Palette { accent: light, ..table::LIGHT }, Palette { accent: dark, ..table::DARK }]).is_ok()
+}
+
+/// Windows 11 light (with the system accent once known).
+pub fn light() -> &'static Palette {
+    SYSTEM_ACCENT.get().map_or(&table::LIGHT, |p| &p[0])
+}
+
+/// Windows 11 dark (with the system accent once known).
+pub fn dark() -> &'static Palette {
+    SYSTEM_ACCENT.get().map_or(&table::DARK, |p| &p[1])
+}
 
 /// The palette of a named theme; `None` for System (it follows the OS between [`LIGHT`] and [`DARK`]).
 pub fn of(theme: Theme) -> Option<&'static Palette> {
     Some(match theme {
         Theme::System => return None,
-        Theme::Light => &table::LIGHT,
-        Theme::Dark => &table::DARK,
+        Theme::Light => light(),
+        Theme::Dark => dark(),
         Theme::Graphite => &table::GRAPHITE,
         Theme::Midnight => &table::MIDNIGHT,
         Theme::Slate => &table::SLATE,

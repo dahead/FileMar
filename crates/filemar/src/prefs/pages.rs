@@ -130,8 +130,8 @@ fn theme_card(ui: &mut Ui, th: Theme, name: &str, selected: bool, p: &theme::Pal
             let mid = card.center().x;
             let (l, d) = (Rect::from_min_max(card.min, egui::pos2(mid, card.max.y)), card);
             [
-                (&theme::palettes::LIGHT, l),
-                (&theme::palettes::DARK, Rect::from_min_max(egui::pos2(mid, d.min.y), d.max)),
+                (theme::palettes::light(), l),
+                (theme::palettes::dark(), Rect::from_min_max(egui::pos2(mid, d.min.y), d.max)),
             ]
         }
     };

@@ -4,8 +4,8 @@ use super::util::{from_wide_string, wide};
 use std::io;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW, RegEnumKeyExW,
-    RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
+    HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW,
+    RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -87,6 +87,21 @@ fn get_string(key: HKEY, value: &str) -> Option<String> {
     let ptr = buf.as_mut_ptr().cast();
     check(unsafe { RegGetValueW(key, PCWSTR::null(), name, flags, None, Some(ptr), Some(&mut bytes)) }).ok()?;
     Some(from_wide_string(&buf))
+}
+
+/// A `REG_BINARY` value below `HKEY_CURRENT_USER`.
+pub fn user_binary(path: &str, value: &str) -> Option<Vec<u8>> {
+    let key = Key::open_user(path).ok()?;
+    let value = wide(value);
+    let name = PCWSTR(value.as_ptr());
+    let mut bytes = 0u32;
+    let flags = RRF_RT_REG_BINARY;
+    check(unsafe { RegGetValueW(key.0, PCWSTR::null(), name, flags, None, None, Some(&mut bytes)) }).ok()?;
+    let mut buf = vec![0u8; bytes as usize];
+    let ptr = buf.as_mut_ptr().cast();
+    check(unsafe { RegGetValueW(key.0, PCWSTR::null(), name, flags, None, Some(ptr), Some(&mut bytes)) }).ok()?;
+    buf.truncate(bytes as usize);
+    Some(buf)
 }
 
 pub fn user_string(path: &str, value: &str) -> Option<String> {

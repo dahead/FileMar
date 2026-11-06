@@ -73,6 +73,8 @@ pub struct App {
     preview: Option<crate::preview::Preview>,
     quick_look: Option<crate::preview::QuickLook>,
     dialog: Option<crate::dialogs::Dialog>,
+    /// System additions to the title bar (Windows 11 snap layouts), set by the runner.
+    pub chrome: Option<Box<dyn filemar_platform::chrome::WindowChrome>>,
     archive: archive::ArchiveState,
     /// Second list (dual pane) and whether it has the focus; its saved state.
     second: Option<second::SecondPane>,
@@ -113,6 +115,7 @@ impl App {
             preview: None,
             quick_look: None,
             dialog: None,
+            chrome: None,
             archive: Default::default(),
             second: None,
             second_focused: false,

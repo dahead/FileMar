@@ -1,6 +1,7 @@
 //! Windows implementation of the [`Platform`] trait.
 
 mod autostart;
+pub(crate) mod chrome;
 mod clipboard;
 mod context_menu;
 mod dir_reader;
@@ -139,6 +140,18 @@ impl Platform for WindowsPlatform {
 
     fn ui_language(&self) -> String {
         fonts::ui_language()
+    }
+
+    fn accent_colors(&self) -> Option<crate::AccentColors> {
+        fonts::accent_colors()
+    }
+
+    fn attach_chrome(
+        &self,
+        window: NativeWindow,
+        repaint: crate::chrome::Repaint,
+    ) -> Option<Box<dyn crate::chrome::WindowChrome>> {
+        chrome::attach(window, repaint)
     }
 
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {
