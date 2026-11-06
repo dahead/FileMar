@@ -17,8 +17,15 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
 
 - On Windows build with `cargo` from **PowerShell**, not Git Bash: Git Bash's `/usr/bin/link` shadows the MSVC
   linker (`link.exe`). MSVC comes from VS Professional 2026 ("Desktop development with C++").
-- The development machine is a Windows VM used over RDP **without a GPU** – the CPU renderer is the default for
-  that reason (see `docs/spike.md`). Test UI performance there.
+- The development machine is a Windows VM used over RDP **without a GPU**: there filemar must run on the CPU
+  renderer (wgpu falls back to WARP with ~3.5 fps). Renderers: CPU + GPU with automatic selection, see
+  `PLAN.md` §1.1 and `docs/spike.md`. Test UI performance on the VM and on the Linux machine (RTX 4080).
+- `spike/` is the phase 0 prototype – reference code to port from, not part of the product.
+
+## Where we are
+
+Check the **Status** table at the top of `PLAN.md` first; it names the next phase. Work one phase at a time and stop
+when it is done – the user starts each phase explicitly.
 
 ## Hard rules
 

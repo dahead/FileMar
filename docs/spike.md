@@ -79,7 +79,8 @@ Findings:
 
 ## 4. Decisions
 
-1. **UI stays egui, but filemar uses its own runner instead of eframe:** `winit` + `egui-winit` +
+1. **UI stays egui, but filemar uses its own runner instead of eframe** (refined afterwards: CPU and GPU
+   renderer with automatic selection, see `PLAN.md` §1.1): `winit` + `egui-winit` +
    CPU rasterizer (`egui_software_backend`, here via its egui 0.37 port `hdrshot-egui-backend`) +
    `softbuffer` (GDI on Windows, X11/Wayland shared memory on Linux). This is the default renderer –
    it is fast on machines without a GPU (VMs, RDP) and needs no DirectX/OpenGL at all.
