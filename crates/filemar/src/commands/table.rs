@@ -3,6 +3,7 @@
 
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_shift, key, shift};
 use egui::{Key, KeyboardShortcut};
+use filemar_core::copy_path::PathFormat;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
 
@@ -71,6 +72,11 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::SelectAll, Edit, 4, "Select all", ctrl(Key::A), true),
     c(Cmd::InvertSelection, Edit, 4, "Invert selection", None, true),
     c(Cmd::CopyPath, Edit, 4, "Copy path", ctrl_shift(Key::C), true),
+    sub(Cmd::CopyPathAs(PathFormat::Name), Edit, 4, "Copy path as", "Name", true),
+    sub(Cmd::CopyPathAs(PathFormat::Folder), Edit, 4, "Copy path as", "Folder path", true),
+    sub(Cmd::CopyPathAs(PathFormat::Quoted), Edit, 4, "Copy path as", "Quoted path", true),
+    sub(Cmd::CopyPathAs(PathFormat::Uri), Edit, 4, "Copy path as", "File URI", true),
+    sub(Cmd::CopyPathAs(PathFormat::ForwardSlashes), Edit, 4, "Copy path as", "Path with forward slashes", true),
     sub(Cmd::FolderColor(0), Edit, 5, "Folder color", "Red", true),
     sub(Cmd::FolderColor(1), Edit, 5, "Folder color", "Orange", true),
     sub(Cmd::FolderColor(2), Edit, 5, "Folder color", "Yellow", true),

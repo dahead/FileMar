@@ -51,6 +51,8 @@ pub enum Cmd {
     SelectAll,
     InvertSelection,
     CopyPath,
+    /// Copy path variants (Edit → Copy path as).
+    CopyPathAs(filemar_core::copy_path::PathFormat),
     /// Color of the selected folders: index into `folder_colors::PALETTE`, [`NO_FOLDER_COLOR`] removes it.
     FolderColor(u8),
     // View
@@ -131,6 +133,9 @@ pub fn set_platform(platform: &dyn filemar_platform::Platform) {
         unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
     } else if platform.is_elevated() {
         unavailable.push(Cmd::RestartAsAdmin);
+    }
+    if filemar_core::copy_path::PathStyle::native() == filemar_core::copy_path::PathStyle::Unix {
+        unavailable.push(Cmd::CopyPathAs(filemar_core::copy_path::PathFormat::ForwardSlashes));
     }
     let _ = UNAVAILABLE.set(unavailable);
 }

@@ -2,6 +2,7 @@
 //! No UI and no platform-specific code; everything here is unit-tested.
 
 pub mod control;
+pub mod copy_path;
 pub mod dir_reader;
 pub mod file_ops;
 pub mod folder_colors;
