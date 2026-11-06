@@ -60,7 +60,9 @@ pub fn show_panel(ctx: &egui::Context, open: &mut bool, ops: &mut Operations, pa
 fn header(ui: &mut egui::Ui, ops: &mut Operations, palette: &Palette, reduced_motion: bool) {
     Frame::NONE.inner_margin(Margin::symmetric(12, 10)).show(ui, |ui| {
         let active = ops.active_count();
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        // One row of fixed height: a bare right-to-left layout would take (and center in) the whole height.
+        let row = vec2(ui.available_width(), m::CONTROL_HEIGHT);
+        ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if active > 0 {
                 if ui.button(t("Cancel all")).clicked() {
                     ops.cancel_all();

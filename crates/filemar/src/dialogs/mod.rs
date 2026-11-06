@@ -13,4 +13,6 @@ pub enum Dialog {
     Settings(Box<crate::prefs::SettingsDialog>),
     /// Opening this many files at once (more than a few) waits for this question.
     ConfirmOpen(usize),
+    /// Quitting while this many file operations run.
+    ConfirmExit(usize),
 }

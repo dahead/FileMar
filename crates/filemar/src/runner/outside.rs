@@ -88,7 +88,7 @@ impl Runner {
                 }
             }
             TrayEvent::Menu(TRAY_NEW_WINDOW) => self.open_tabs_window(event_loop, home_bundle(), None, None),
-            TrayEvent::Menu(TRAY_EXIT) => event_loop.exit(),
+            TrayEvent::Menu(TRAY_EXIT) => self.try_exit(event_loop, None),
             TrayEvent::Menu(_) => {}
         }
     }

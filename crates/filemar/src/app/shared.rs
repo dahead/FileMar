@@ -40,7 +40,12 @@ pub enum Request {
     ReleasePointer,
     /// Minimize to the tray: hide the window.
     Hide,
+    /// The user wants to quit (asks first while file operations run).
     Exit,
+    /// Quit now; running file operations are cancelled.
+    ExitNow,
+    /// Quit as soon as no file operation runs any more.
+    ExitWhenDone,
 }
 
 pub struct Shared {

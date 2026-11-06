@@ -149,4 +149,13 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Open {} files?", "{} Dateien öffnen?"),
     ("Open {} files", "{} Dateien öffnen"),
     ("Each file opens in its default application.", "Jede Datei wird mit ihrer Standard-App geöffnet."),
+    ("A file operation is still running", "Ein Dateivorgang läuft noch"),
+    ("{} file operations are still running", "{} Dateivorgänge laufen noch"),
+    (
+        "filemar can quit when they are done, or cancel them now. Files already copied or moved stay.",
+        "filemar kann sich beenden, sobald sie fertig sind, oder sie jetzt abbrechen. Schon kopierte oder verschobene Dateien bleiben erhalten.",
+    ),
+    ("Keep filemar open", "filemar offen lassen"),
+    ("Cancel and quit", "Abbrechen und beenden"),
+    ("Quit when finished", "Beenden, wenn fertig"),
 ];
