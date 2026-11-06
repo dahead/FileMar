@@ -2,7 +2,10 @@
 //! list and the status bar. Commands come from the registry (`crate::commands`); what they do is in [`commands`].
 //! State shared by all windows (settings, session, locations) is in [`Shared`].
 
+mod clipboard;
 mod commands;
+mod context_menu;
+mod dnd;
 mod file_ops;
 mod keyboard;
 mod menu_bar;
@@ -58,6 +61,8 @@ pub struct App {
     title: String,
     /// File operations panel, delete confirmation and the undo stack of this window.
     ops: file_ops::FileOpsState,
+    clip: clipboard::ClipState,
+    dnd: dnd::DndState,
 }
 
 impl App {
@@ -85,6 +90,8 @@ impl App {
             bar_actions: Vec::new(),
             title: String::new(),
             ops: Default::default(),
+            clip: Default::default(),
+            dnd: Default::default(),
         }
     }
 
@@ -148,6 +155,8 @@ impl App {
             icons.begin_frame();
         }
         self.file_ops_begin(&ctx, shared);
+        self.clipboard_poll(&ctx, shared);
+        self.dnd_begin(&ctx, shared);
         if !self.modal_open() {
             self.handle_keyboard(&ctx, shared);
         }
@@ -189,21 +198,27 @@ impl App {
                 shared.session_dirty = true;
             }
         }
-        egui::CentralPanel::default().frame(Frame::NONE.fill(palette.content)).show(ui, |ui| {
+        let central = egui::CentralPanel::default().frame(Frame::NONE.fill(palette.content)).show(ui, |ui| {
             let tab = &mut self.tabs.tabs[self.tabs.active];
-            let (Some(list), Some(icons)) = (tab.list.as_mut(), self.icons.as_mut()) else { return };
+            let (Some(list), Some(icons)) = (tab.list.as_mut(), self.icons.as_mut()) else { return None };
             let owner = (tab.id, list.load_generation());
             if owner != self.icons_owner {
                 self.icons_owner = owner;
                 icons.new_folder();
             }
-            let mut env = Env { settings: &mut shared.settings, icons, palette, settings_changed: false };
-            ui.push_id(tab.id, |ui| list.show(ui, &mut env));
+            let cut = shared.cut.as_ref();
+            let mut env = Env { settings: &mut shared.settings, icons, palette, cut, settings_changed: false };
+            let response = ui.push_id(tab.id, |ui| list.show(ui, &mut env)).inner;
             if env.settings_changed {
                 shared.save_settings();
             }
+            Some(response)
         });
+        if let Some(response) = central.inner {
+            self.list_context_menu(&ctx, &response, shared);
+        }
         self.file_ops_show(&ctx, shared);
+        self.dnd_end(&ctx, shared);
         self.after_frame(&ctx, shared);
     }
 

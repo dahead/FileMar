@@ -201,11 +201,27 @@ impl ApplicationHandler<UserEvent> for Runner {
             UserEvent::GpuProbed(id, result) => self.on_gpu_probed(id, result),
             UserEvent::Args(args) => self.on_args(event_loop, args),
             UserEvent::Tray(event) => self.on_tray(event_loop, event),
+            UserEvent::Dnd(id, event) => {
+                if let Some(state) = self.windows.get_mut(&id) {
+                    let scale = state.window.scale_factor() as f32 * state.ctx.zoom_factor();
+                    let zoom = state.ctx.zoom_factor();
+                    state.app.on_dnd(event, |p| {
+                        let s = if p.physical { scale } else { zoom };
+                        egui::Pos2::new(p.x / s, p.y / s)
+                    });
+                    state.window.request_redraw();
+                }
+            }
         }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         let Some(state) = self.windows.get_mut(&id) else { return };
+        // Ctrl+C/X/V (and Shift+Del on Windows) become clipboard events only while a text field has the keyboard;
+        // otherwise they stay key presses for the file commands (cut, copy, paste, delete permanently).
+        if matches!(event, WindowEvent::KeyboardInput { .. }) {
+            state.input.set_clipboard_shortcuts(state.ctx.egui_wants_keyboard_input());
+        }
         let response = state.input.on_window_event(&state.window, &event);
         match event {
             WindowEvent::CloseRequested => self.close_window(event_loop, id),

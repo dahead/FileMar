@@ -2,17 +2,21 @@
 
 mod autostart;
 mod clipboard;
+mod context_menu;
 mod dir_reader;
+mod dnd;
 mod drives;
 mod fonts;
 mod gdi;
 mod icons;
 mod locations;
+mod pidl;
 mod registry;
 mod shell;
 mod tray;
 mod util;
 
+use crate::dnd::{DndCallback, DndWindow, NativeWindow};
 use crate::trash::SystemTrash;
 use crate::{
     AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, ParentWindow, Platform, TrayCallback,
@@ -37,7 +41,7 @@ impl Platform for WindowsPlatform {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities { run_as_admin: true, open_with_dialog: true, trash_name: "Recycle Bin" }
+        Capabilities { run_as_admin: true, open_with_dialog: true, trash_name: "Recycle Bin", native_menu: true }
     }
 
     fn path_case(&self) -> PathCase {
@@ -95,6 +99,14 @@ impl Platform for WindowsPlatform {
 
     fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
         clipboard::set_files(paths, cut)
+    }
+
+    fn attach_dnd(&self, window: NativeWindow, events: DndCallback) -> Option<Box<dyn DndWindow>> {
+        dnd::attach(window, events)
+    }
+
+    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
+        context_menu::show(paths, parent, at)
     }
 
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {

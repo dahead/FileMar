@@ -68,6 +68,26 @@ impl App {
             Cmd::Delete => self.delete_selected(false, shared),
             Cmd::DeletePermanently => self.delete_selected(true, shared),
             Cmd::ShowFileOperations => self.ops.panel_open = true,
+            Cmd::Cut => self.copy_to_clipboard(ctx, true, shared),
+            Cmd::Copy => self.copy_to_clipboard(ctx, false, shared),
+            Cmd::Paste => self.paste(ctx, None, shared),
+            Cmd::PasteIntoFolder => {
+                let folder = self.selected_single_folder();
+                self.paste(ctx, folder, shared);
+            }
+            Cmd::ShowMoreOptions => self.native_menu(ctx, shared),
+            Cmd::SortBy(key) => {
+                let sort = &mut shared.settings.sort;
+                if sort.key != key {
+                    sort.key = key;
+                    sort.descending = key.starts_descending();
+                }
+                shared.save_settings();
+            }
+            Cmd::SortDescending(descending) => {
+                shared.settings.sort.descending = descending;
+                shared.save_settings();
+            }
             _ => {
                 if let Some(tab_cmd) = self.tab_command(cmd) {
                     menu::apply(&mut self.tabs, tab_cmd, &mut self.bar_actions);
@@ -151,6 +171,8 @@ impl App {
                 let Some(list) = self.tabs.active_list() else { return true };
                 match cmd {
                     Cmd::Open | Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently => list.has_selection(),
+                    Cmd::Cut | Cmd::Copy => list.has_selection(),
+                    Cmd::PasteIntoFolder => self.selected_single_folder().is_some(),
                     Cmd::OpenInNewTab => list.selected_folders() > 0,
                     Cmd::FolderColor(_) => list.selected_folders() > 0,
                     _ => true,
@@ -175,6 +197,8 @@ impl App {
                 Some(s.favorites.iter().any(|f| case.eq(f, &path)))
             }
             Cmd::View(mode) => self.tabs.active_list().map(|l| l.mode() == mode),
+            Cmd::SortBy(key) => Some(s.sort.key == key),
+            Cmd::SortDescending(descending) => Some(s.sort.descending == descending),
             Cmd::SwitchTab(k) => Some(if k == 9 {
                 self.tabs.active + 1 == self.tabs.tabs.len()
             } else {

@@ -15,6 +15,8 @@ pub(super) struct ItemState {
     pub pressed: bool,
     /// Keyboard focus ring (only after keyboard navigation).
     pub focused: bool,
+    /// A drag is over this folder and would drop into it.
+    pub drop_target: bool,
 }
 
 impl FileList {
@@ -24,6 +26,7 @@ impl FileList {
             hovered: self.pointer.hovered == Some(row) && self.pointer.band.is_none(),
             pressed: self.pointer.pressed == Some(row),
             focused: self.keyboard_focus && self.sel.cursor == Some(item),
+            drop_target: self.drop_row == Some(row),
         }
     }
 }
@@ -31,7 +34,7 @@ impl FileList {
 /// Fill and focus ring of an item (Explorer: subtle hover, accent-tinted selection, darker while pressed).
 pub(super) fn background(painter: &Painter, rect: Rect, st: ItemState, p: &Palette) {
     let radius = CornerRadius::same(m::RADIUS_CONTROL);
-    let tint = match (st.selected, st.hovered || st.pressed) {
+    let tint = match (st.selected || st.drop_target, st.hovered || st.pressed || st.drop_target) {
         (true, false) => Some(mix(p.content, p.accent, 0.20)),
         (true, true) => Some(mix(p.content, p.accent, 0.28)),
         (false, true) => Some(mix(p.content, p.text, 0.06)),
@@ -41,7 +44,7 @@ pub(super) fn background(painter: &Painter, rect: Rect, st: ItemState, p: &Palet
     if let Some(fill) = tint {
         painter.rect_filled(rect, radius, fill);
     }
-    if st.focused {
+    if st.focused || st.drop_target {
         painter.rect_stroke(rect, radius, Stroke::new(1.0, p.accent), StrokeKind::Inside);
     }
 }
@@ -70,7 +73,7 @@ pub(super) fn icon(list: &FileList, icons: &mut Icons, ui: &Ui, rect: Rect, item
     if icon.is_none() {
         icon = icons.type_icon(ext, it.is_dir(), px);
     }
-    let opacity = if it.is_hidden() { m::HIDDEN_OPACITY } else { 1.0 };
+    let opacity = list.fade(item, it);
     match icon {
         Some(icon) => draw_image(ui.painter(), rect, icon, ui.ctx().pixels_per_point(), opacity),
         None => {

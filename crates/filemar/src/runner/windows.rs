@@ -14,6 +14,14 @@ use winit::window::{Window, WindowId};
 
 use super::renderer_switch;
 
+/// Raw handles of `window` for the platform layer.
+fn native_window(window: &Window) -> Option<filemar_platform::dnd::NativeWindow> {
+    use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+    let handle = window.window_handle().ok()?.as_raw();
+    let display = window.display_handle().ok()?.as_raw();
+    Some(filemar_platform::dnd::NativeWindow { window: handle, display })
+}
+
 /// New windows opened from a window are placed this far (physical pixels) below and right of it.
 const CASCADE: i32 = 32;
 
@@ -56,6 +64,11 @@ impl Runner {
             None,
             None,
         );
+        let callback_proxy = self.proxy.clone();
+        let events: filemar_platform::dnd::DndCallback = Arc::new(move |event| {
+            let _ = callback_proxy.send_event(super::UserEvent::Dnd(id, event));
+        });
+        app.attach_dnd(native_window(&window).and_then(|w| self.shared.platform.attach_dnd(w, events)));
         let mut info = egui::ViewportInfo::default();
         egui_winit::update_viewport_info(&mut info, &ctx, &window, true);
         window.request_redraw();
@@ -211,6 +224,15 @@ impl Runner {
                     }
                 }
                 Request::Hide => self.hide_window(source),
+                Request::ReleasePointer => {
+                    if let Some(state) = self.windows.get_mut(&source) {
+                        let events = &mut state.input.egui_input_mut().events;
+                        let pos = state.ctx.pointer_latest_pos().unwrap_or_default();
+                        let (button, modifiers) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
+                        events.push(egui::Event::PointerButton { pos, button, pressed: false, modifiers });
+                        events.push(egui::Event::PointerGone);
+                    }
+                }
                 Request::Exit => event_loop.exit(),
             }
         }

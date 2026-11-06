@@ -14,7 +14,7 @@ pub(super) struct PointerState {
     /// Row the primary button went down on (pressed look until release).
     pub pressed: Option<usize>,
     /// Press on an already selected item without modifiers: on release without dragging, only this item stays
-    /// selected (a drag would move the whole selection, phase 8).
+    /// selected (a drag moves the whole selection).
     pending_single: Option<u32>,
     pub band: Option<Band>,
     rows: Vec<u32>,
@@ -95,6 +95,15 @@ pub(super) fn handle(list: &mut FileList, ui: &Ui, response: &Response, frame: &
         return;
     }
 
+    if response.drag_started_by(egui::PointerButton::Primary)
+        && list.pointer.pressed.is_some()
+        && list.pointer.band.is_none()
+        && !mods.shift
+    {
+        list.pointer.pending_single = None;
+        list.pointer.pressed = None;
+        list.start_drag(ui.ctx());
+    }
     if list.pointer.band.is_some() && down {
         update_band(list, ui, frame, pointer);
     }

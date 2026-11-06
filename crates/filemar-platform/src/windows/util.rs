@@ -1,10 +1,12 @@
 //! Small Win32 helpers: wide strings, COM initialization, handle guards.
 
 use std::ffi::OsString;
+use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::Path;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
+use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 
 /// NUL-terminated UTF-16 copy of a path or string.
 pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
@@ -32,6 +34,25 @@ thread_local! {
 /// Initializes COM (single-threaded apartment, like the `trash` crate) once per thread.
 pub fn ensure_com() -> bool {
     COM.with(|ok| *ok)
+}
+
+/// OLE (single-threaded COM apartment plus drag & drop and the OLE clipboard) initialized on the current thread
+/// until dropped. For own threads only: the UI thread is initialized by winit.
+pub struct Ole;
+
+impl Ole {
+    pub fn init() -> io::Result<Self> {
+        // SAFETY: called once per thread, balanced by `OleUninitialize` in `drop`.
+        unsafe { OleInitialize(None) }?;
+        Ok(Self)
+    }
+}
+
+impl Drop for Ole {
+    fn drop(&mut self) {
+        // SAFETY: balances the successful `OleInitialize` of `init` on the same thread.
+        unsafe { OleUninitialize() };
+    }
 }
 
 /// Closes a kernel handle on drop.

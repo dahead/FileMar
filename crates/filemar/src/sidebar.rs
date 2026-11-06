@@ -6,6 +6,7 @@ use crate::icons::Icons;
 use crate::theme::{self, Palette, metrics as m};
 use egui::{Align2, Color32, Rect, Sense, TextStyle, Ui, pos2, vec2};
 use filemar_core::settings::Settings;
+use filemar_platform::dnd::DropEffect;
 use filemar_platform::{Location, LocationGroup, LocationKind};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -149,8 +150,10 @@ fn row_ui(ui: &mut Ui, env: &mut SideEnv, section: Section, row: &Row) -> Option
     let (rect, resp) = ui.allocate_exact_size(vec2(width, m::SIDEBAR_ROW_HEIGHT), Sense::click());
     let case = env.settings.folder_colors.case();
     let current = case.eq(&row.path.to_string_lossy(), &env.folder.to_string_lossy());
-    let fill = match (current, resp.is_pointer_button_down_on(), resp.hovered()) {
-        (true, _, _) => theme::mix(p.content, p.accent, 0.18),
+    // A file drag over the entry drops into that folder.
+    let drop_here = crate::drop::offer(ui.ctx(), rect, row.path).is_some_and(|e| e != DropEffect::None);
+    let fill = match (current || drop_here, resp.is_pointer_button_down_on(), resp.hovered()) {
+        (true, _, _) => theme::mix(p.content, p.accent, if drop_here { 0.28 } else { 0.18 }),
         (false, true, _) => theme::mix(p.content, p.text, 0.05),
         (false, false, true) => theme::mix(p.content, p.text, 0.08),
         _ => Color32::TRANSPARENT,

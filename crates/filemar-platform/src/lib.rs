@@ -4,6 +4,7 @@
 //! Everything that may block (icons, thumbnails, locations, clipboard, disk space) is meant to run on worker
 //! threads, never on the UI thread.
 
+pub mod dnd;
 pub mod image_util;
 pub mod instance;
 pub mod thumbnail;
@@ -66,6 +67,16 @@ pub trait Platform: Send + Sync {
     fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()>;
     /// The file list on the clipboard, if there is one.
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>>;
+
+    // ---- Drag and drop, native menu (UI thread) -------------------------------------------------------------
+    /// Connects `window` to native drag & drop: it becomes a drop target for files from other applications
+    /// (events through `events`) and can drag files out ([`dnd::DndWindow::start_drag`]). Call once per window,
+    /// on the UI thread, after the window was created. `None` where native drag & drop is unavailable.
+    fn attach_dnd(&self, window: dnd::NativeWindow, events: dnd::DndCallback) -> Option<Box<dyn dnd::DndWindow>>;
+    /// Shows the system's own context menu for `paths` (all in one folder) at screen position `at` (physical
+    /// pixels) and runs the chosen entry ([`Capabilities::native_menu`]). Returns at once; the menu runs on its
+    /// own thread.
+    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()>;
 
     // ---- Locations ------------------------------------------------------------------------------------------
     /// Sidebar locations: user folders, cloud folders, bookmarks, drives/mounts, network. Fast: never waits for

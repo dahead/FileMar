@@ -6,6 +6,7 @@
 mod actions;
 mod columns;
 mod details;
+mod drag;
 pub mod format;
 mod grid;
 mod keys;
@@ -17,6 +18,8 @@ mod pointer;
 mod rename;
 mod selection;
 mod show;
+
+pub use drag::CutMark;
 
 use crate::icons::Icons;
 use crate::theme::Palette;
@@ -46,6 +49,8 @@ pub struct Env<'a> {
     pub settings: &'a mut Settings,
     pub icons: &'a mut Icons,
     pub palette: &'static Palette,
+    /// Items cut to the clipboard (shown faded).
+    pub cut: Option<&'a CutMark>,
     /// Set when the list changed a setting (sort, view, columns) that must be saved.
     pub settings_changed: bool,
 }
@@ -120,6 +125,9 @@ pub struct FileList {
     /// The keyboard was used last: show the focus ring on the cursor item.
     keyboard_focus: bool,
     pointer: pointer::PointerState,
+    /// Row of the folder item a drag is over (drawn as the drop target).
+    drop_row: Option<usize>,
+    cut: drag::CutItems,
     header: columns::HeaderState,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
@@ -184,6 +192,8 @@ impl FileList {
             scroll_to: None,
             keyboard_focus: false,
             pointer: Default::default(),
+            drop_row: None,
+            cut: Default::default(),
             header: Default::default(),
             type_ahead: Default::default(),
             rename: None,

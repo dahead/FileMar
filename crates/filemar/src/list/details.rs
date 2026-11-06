@@ -20,7 +20,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
         let st: ItemState = list.item_state(item, row);
         paint::background(&painter, rect.shrink2(vec2(0.0, 1.0)), st, p);
         let it = *list.listing.item(item as usize);
-        let fade = if it.is_hidden() { m::HIDDEN_OPACITY } else { 1.0 };
+        let fade = list.fade(item, &it);
         for &(c, x, w) in &cols {
             let cell = Rect::from_min_size(pos2(rect.left() + x, rect.top()), vec2(w, rect.height()));
             let clip = cell.shrink2(vec2(1.0, 0.0)).intersect(frame.clip);

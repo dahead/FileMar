@@ -5,6 +5,7 @@ use super::picker::{Picker, Subfolders};
 use super::{NavAction, NavEnv};
 use crate::theme::{self, metrics as m};
 use egui::{Color32, Rect, Sense, Stroke, TextStyle, Ui, pos2, vec2};
+use filemar_platform::dnd::DropEffect;
 use std::path::{Component, Path, PathBuf};
 
 const CRUMB_PAD: f32 = 6.0;
@@ -94,6 +95,10 @@ impl Crumbs {
             let w = (crumb.width + 2.0 * CRUMB_PAD).min(area.right() - x - m::CRUMB_CHEVRON).max(0.0);
             let r = Rect::from_min_size(pos2(x, area.top() + 2.0), vec2(w, area.height() - 4.0));
             let resp = ui.interact(r, ui.scope_id().with(("crumb", i)), Sense::click());
+            // A file drag over a crumb drops into that folder.
+            if crate::drop::offer(ui.ctx(), r, &crumb.path).is_some_and(|e| e != DropEffect::None) {
+                ui.painter().rect_filled(r, m::RADIUS_CONTROL, theme::mix(p.content, p.accent, 0.25));
+            }
             hover(ui, r, &resp, p);
             let painter = ui.painter().with_clip_rect(r);
             let color = if i == last { p.text } else { p.text_secondary };
