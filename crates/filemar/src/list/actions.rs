@@ -200,14 +200,15 @@ impl FileList {
         self.sel.invert(&self.view);
     }
 
-    /// Full paths of the selected items (or the folder itself if nothing is selected), one per line.
-    pub fn selected_paths_text(&self) -> String {
+    /// The selected items' paths (or the folder itself if nothing is selected) as text in `format`.
+    pub fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
         let mut paths: Vec<String> =
             self.sel.in_order(&self.view).map(|i| self.item_path(i as usize).to_string_lossy().into_owned()).collect();
         if paths.is_empty() {
             paths.push(self.folder.to_string_lossy().into_owned());
         }
-        paths.join("\n")
+        let style = filemar_core::copy_path::PathStyle::native();
+        filemar_core::copy_path::format_paths(paths.iter().map(String::as_str), format, style)
     }
 
     /// Switches the view and remembers it for this folder.

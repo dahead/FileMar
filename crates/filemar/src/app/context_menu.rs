@@ -102,6 +102,7 @@ impl MenuBuilder<'_> {
             self.entry(ui, 1, Cmd::PasteIntoFolder, false);
         }
         self.entry(ui, 1, Cmd::CopyPath, false);
+        self.submenu(ui, 1, "Copy path as");
         self.entry(ui, 2, Cmd::Rename, false);
         self.entry(ui, 2, Cmd::Delete, false);
         if list.is_some_and(|l| l.selected_zips() > 0) {
@@ -129,6 +130,7 @@ impl MenuBuilder<'_> {
         self.entry(ui, 1, Cmd::Paste, false);
         self.submenu_of(ui, 1, "New", |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(ui, 1, Cmd::CopyPath, false);
+        self.submenu(ui, 1, "Copy path as");
         self.entry(ui, 2, Cmd::ToggleFavorite, false);
         self.entry(ui, 2, Cmd::OpenInSystemFileManager, false);
         self.entry(ui, 3, Cmd::Properties, false);

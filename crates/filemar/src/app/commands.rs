@@ -5,6 +5,7 @@ use crate::commands::{Cmd, Command, NO_FOLDER_COLOR};
 use crate::list::Scope;
 use crate::tabs::menu::{self, TabCmd};
 use egui::ViewportCommand;
+use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
 use filemar_core::history::FolderList;
 
@@ -209,7 +210,8 @@ impl App {
             Cmd::Rename => list.begin_rename(),
             Cmd::NewFolder => list.create_new(true),
             Cmd::NewTextDocument => list.create_new(false),
-            Cmd::CopyPath => ctx.copy_text(list.selected_paths_text()),
+            Cmd::CopyPath => ctx.copy_text(list.selected_paths_as(PathFormat::Full)),
+            Cmd::CopyPathAs(format) => ctx.copy_text(list.selected_paths_as(format)),
             Cmd::CalculateFolderSizes => list.calculate_folder_sizes(),
             Cmd::View(mode) => {
                 list.set_mode(mode, settings);
