@@ -3,6 +3,8 @@
 filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **egui** (fixed decision, no other
 toolkit). See `PLAN.md` for scope and phases.
 FileMan (`..\fileman`, C#/WPF) is a functional reference only – no compatibility with it is required.
+FileMan is still being developed: before implementing a feature, check its **current** state (`git -C ../fileman log`,
+its README and source) instead of relying on the feature lists in `PLAN.md`, which reflect FileMan 0.17.
 
 ## Git
 
@@ -10,6 +12,13 @@ FileMan (`..\fileman`, C#/WPF) is a functional reference only – no compatibili
 - Remote: `ssh://git@codeberg.org/dahead/FileMar.git` (Codeberg). Linux is tested by pulling from there on a Linux machine.
 - Line endings LF (`.gitattributes`), so scripts work on Linux.
 - Claude commits locally (unsigned, `commit.gpgsign=false` repo-local); the user pushes. Claude never pushes.
+
+## Building
+
+- On Windows build with `cargo` from **PowerShell**, not Git Bash: Git Bash's `/usr/bin/link` shadows the MSVC
+  linker (`link.exe`). MSVC comes from VS Professional 2026 ("Desktop development with C++").
+- The development machine is a Windows VM used over RDP **without a GPU** – the CPU renderer is the default for
+  that reason (see `docs/spike.md`). Test UI performance there.
 
 ## Hard rules
 

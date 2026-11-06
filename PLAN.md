@@ -22,7 +22,7 @@ These rules are also recorded in `CLAUDE.md`.
 
 ## 1. Key decisions
 
-### 1.1 GUI toolkit: egui (eframe) – fixed
+### 1.1 GUI toolkit: egui – fixed (own runner with CPU rendering, see phase 0)
 
 The UI is built with **egui** – this is decided and not revisited. Linux support rules out a Win32/Direct2D design;
 the comparison below documents why egui was chosen over the other cross-platform candidates:
@@ -35,14 +35,19 @@ the comparison below documents why egui was chosen over the other cross-platform
 | Theming (11 themes) | full control via `Visuals`/`Style` | full control | very good, built-in Fluent style |
 | Custom title bar with tabs | yes (`decorations(false)`, `StartDrag`) | yes | yes |
 | Accessibility | AccessKit | partial | AccessKit |
-| Rendering without a GPU (VM/RDP) | wgpu: DX12 WARP / Vulkan llvmpipe – **must be verified** | same question | own software renderer – strong |
+| Rendering without a GPU (VM/RDP) | wgpu/WARP: 3.5 fps, glow: does not start; **CPU rasterizer + softbuffer: 135 fps** (phase 0) | same question | own software renderer – strong |
 | API stability / ecosystem | mature, large ecosystem | API still changes a lot | stable, declarative `.slint` files |
 | License | MIT/Apache | MIT | GPLv3 or royalty-free with attribution |
 
 **Decision: egui**, because virtual lists, multi-window and the terminal widget already exist and the whole UI stays in
 Rust (no second language). The immediate-mode model fits a list-heavy app well (only visible rows are built per frame;
-repaint only on input/events). Rendering in VMs/RDP without a GPU is handled within egui: phase 0 measures the wgpu
-backend (DX12 with WARP fallback, Vulkan/llvmpipe) against the glow backend and picks the faster one per platform.
+repaint only on input/events).
+
+**Rendering (decided in phase 0, see `docs/spike.md`):** filemar does not use eframe. It has its own small runner:
+`winit` + `egui-winit` + a CPU rasterizer for egui (`egui_software_backend`) + `softbuffer` (GDI on Windows,
+X11/Wayland shared memory on Linux). On the target machine (Windows VM over RDP, no GPU) eframe/wgpu reached
+3.5 frames/s and glow did not start, the CPU path 135 frames/s with the full 100k table. A wgpu renderer may be
+added later as an option for GPU machines.
 
 ### 1.2 What changes compared to FileMan because of Linux
 
@@ -64,7 +69,7 @@ backend (DX12 with WARP fallback, Vulkan/llvmpipe) against the glow backend and 
 
 | Crate | Use |
 |---|---|
-| `eframe`, `egui`, `egui_extras` (wgpu backend) | UI |
+| `egui`, `egui_extras`, `egui-winit`, `winit`, `softbuffer`, `egui_software_backend` | UI, own runner, CPU rendering |
 | `egui_term` | embedded terminals |
 | `serde`, `toml`, `serde_json` | settings (`settings.toml`), session (`session.json`) |
 | `directories` | config/cache paths (`%APPDATA%\filemar`, `~/.config/filemar`) |
@@ -88,15 +93,15 @@ regression blocks the release.
 
 | Operation | Target |
 |---|---|
-| First rows visible after opening the folder | **< 10 ms** |
-| Complete listing (all 100k entries with size, dates, attributes) | **< 50 ms** Windows, **< 50 ms** Linux |
+| First rows visible after opening the folder | **< 10 ms** (measured: 0.5 ms enumeration) |
+| Complete listing (all 100k entries with size, dates, attributes) | **< 60 ms** Windows (OS-bound, measured 53 ms), **< 50 ms** Linux |
 | Reopening a cached folder / switching tabs | **< 1 ms** |
 | Sorting by any column | **< 15 ms** (names: < 10 ms) |
 | Filter per keystroke | **< 5 ms** |
 | Frame time while scrolling/selecting | **< 4 ms** (240 fps headroom, no dropped frames at 60 Hz) |
 | Applying watcher changes (e.g. 1,000 new files) | **< 5 ms**, selection and scroll position kept |
 | Memory for the 100k listing | **< 20 MB** |
-| App start to first usable window | **< 150 ms** |
+| App start to first usable window | **< 150 ms** (measured: 148 ms incl. first rows) |
 
 Note: reading 100k directory entries from the file system itself takes tens of milliseconds even when cached
 (that is the OS, not filemar). Therefore the listing **streams**: the first batch is shown after a few milliseconds while
@@ -189,7 +194,7 @@ Codeberg (`ssh://git@codeberg.org/dahead/FileMar.git`); the Linux system clones 
 (`git pull && cargo build --release && cargo test`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for
 automatic Linux builds and the line-limit test.
 
-### Phase 0 – Technology and performance spike (egui)
+### Phase 0 – Technology and performance spike (egui) – done, results in `docs/spike.md`
 Throw-away prototype, at most a few days, checks:
 - Fast enumeration of 100k files (Windows `NtQueryDirectoryFile`, Linux `getdents64` + parallel `statx`) against the
   targets in §1.4; time to first row and full listing measured.
@@ -202,7 +207,11 @@ Throw-away prototype, at most a few days, checks:
 - Windows native context menu opened from the egui window.
 - Startup time and binary size; wgpu vs. glow backend per platform.
 
-Exit: written result in `docs/spike.md` with measured numbers; renderer backend chosen; performance targets in §1.4
+Result: CPU rendering with an own runner chosen; Windows enumeration via `GetFileInformationByHandleEx`;
+targets confirmed. Still open from this list (moved to later phases, see `docs/spike.md` §5): Linux measurements,
+terminal, drag-out, native context menu, title bar, multiple windows.
+
+Original exit criterion: written result in `docs/spike.md` with measured numbers; renderer backend chosen; performance targets in §1.4
 confirmed or adjusted with evidence.
 
 ### Phase 1 – Project setup
@@ -225,7 +234,7 @@ sidebar locations (Windows: known folders, OneDrive, SharePoint, drives, network
 single instance, autostart, tray. Each implementation with its own tests where possible.
 
 ### Phase 4 – UI foundation
-eframe app, theme system (System/Light/Dark + Graphite, Midnight, Slate, Cyberpunk, Neon, Miami, Sand, Sage),
+Own runner (winit + egui-winit + CPU rasterizer + softbuffer, from the spike), theme system (System/Light/Dark + Graphite, Midnight, Slate, Cyberpunk, Neon, Miami, Sand, Sage),
 own title bar, menu bar with all commands, command registry, keyboard handling, reduced-motion mode for software rendering.
 
 ### Phase 5 – File list
@@ -275,7 +284,7 @@ view, file version/signature (Windows), custom commands, more preview formats, r
 
 | Risk | Countermeasure |
 |---|---|
-| egui rendering without a GPU (RDP/VM) | Measured in phase 0; choose wgpu (WARP/llvmpipe) or glow per platform, reduced-motion mode. |
+| egui rendering without a GPU (RDP/VM) | Solved in phase 0: CPU rasterizer + softbuffer (135 fps vs. 3.5 fps with wgpu/WARP). Risk left: the CPU backend is young (v0.0.3, egui 0.37 port by a third party) – vendor it into the repo if needed. |
 | Performance targets missed as features grow | Benchmarks with baseline in every phase (§1.4); > 10 % regression blocks the release. |
 | Linux `statx` for 100k files is slower than Windows' single-call listing | Names first (sort by name needs no stat), `statx` in parallel chunks, columns fill progressively. |
 | egui looks less "native" than WPF Fluent | Own theme tokens and spacing, custom widgets for tabs/menus where needed. |
