@@ -1,18 +1,32 @@
-//! The application UI. Phase 1: an empty window with a status line.
+//! The application UI.
+
+use crate::runner::RendererInfo;
+use filemar_core::settings::{ReduceMotion, Settings};
 
 pub struct App {
+    settings: Settings,
+    renderer: Option<RendererInfo>,
+    reduced_motion: bool,
     status: String,
 }
 
 impl App {
-    pub fn new() -> Self {
-        Self { status: String::new() }
+    pub fn new(settings: Settings) -> Self {
+        Self { settings, renderer: None, reduced_motion: false, status: String::new() }
     }
 
-    /// Called by the runner whenever the active renderer changes.
-    pub fn set_renderer(&mut self, renderer_name: &str) {
+    /// Called by the runner when the window gets its first renderer and whenever the renderer changes.
+    pub fn set_renderer(&mut self, ctx: &egui::Context, info: RendererInfo) {
+        self.reduced_motion = match self.settings.reduce_motion {
+            ReduceMotion::Automatic => info.software_only,
+            ReduceMotion::On => true,
+            ReduceMotion::Off => false,
+        };
+        // egui's own transitions (collapsing headers, scroll animations) follow the same rule.
+        ctx.global_style_mut(|style| style.animation_time = if self.reduced_motion { 0.0 } else { 1.0 / 12.0 });
         let platform = filemar_platform::current().name();
-        self.status = format!("{} {} · {platform} · {renderer_name}", filemar_core::APP_NAME, filemar_core::VERSION);
+        self.status = format!("{} {} · {platform} · {}", filemar_core::APP_NAME, filemar_core::VERSION, info.name);
+        self.renderer = Some(info);
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui) {

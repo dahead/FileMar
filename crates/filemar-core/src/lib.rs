@@ -9,6 +9,7 @@ pub mod folder_sizes;
 pub mod history;
 pub mod ids;
 pub mod listing;
+pub mod machine;
 pub mod naming;
 pub mod paths;
 pub mod rename;

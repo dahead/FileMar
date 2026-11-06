@@ -1,5 +1,5 @@
 //! GPU renderer: egui-wgpu on DX12 / Vulkan / Metal. Software adapters (WARP, llvmpipe) work but are
-//! far slower than the CPU renderer; avoiding them is the job of the automatic selection (phase 4).
+//! far slower than the CPU renderer; the automatic selection (`super::select`) only switches to a real GPU.
 
 use egui_wgpu::wgpu;
 use std::sync::Arc;
@@ -15,25 +15,56 @@ pub struct GpuRenderer {
     name: String,
 }
 
-impl GpuRenderer {
-    pub fn new(window: Arc<Window>) -> Result<Self, String> {
-        let descriptor = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window.clone())).with_env();
+/// A wgpu device created off the UI thread (the slow part: ~100–300 ms of driver start-up). Becomes a renderer
+/// once a surface for the window is attached on the UI thread.
+pub struct GpuDevice {
+    instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    /// e.g. "NVIDIA GeForce RTX 4080, Vulkan, DiscreteGpu".
+    pub description: String,
+    /// A discrete or integrated GPU – not a software adapter (WARP, llvmpipe, SwiftShader) or a virtual one.
+    pub is_real: bool,
+}
+
+impl GpuDevice {
+    /// Creates instance, adapter and device. Blocks; meant for a background thread.
+    pub fn create(window: Arc<Window>) -> Result<Self, String> {
+        let descriptor = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window)).with_env();
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor { backends: wgpu::Backends::PRIMARY, ..descriptor });
-        let surface = instance.create_surface(window.clone()).map_err(|e| format!("surface: {e}"))?;
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             force_fallback_adapter: false,
-            compatible_surface: Some(&surface),
+            compatible_surface: None,
             ..Default::default()
         }))
         .map_err(|e| format!("adapter: {e}"))?;
         let info = adapter.get_info();
+        let is_real = matches!(info.device_type, wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu);
         let (device, queue) = pollster::block_on(
             adapter.request_device(&wgpu::DeviceDescriptor { label: Some("filemar"), ..Default::default() }),
         )
         .map_err(|e| format!("device: {e}"))?;
+        let description = format!("{}, {:?}, {:?}", info.name, info.backend, info.device_type);
+        Ok(Self { instance, adapter, device, queue, description, is_real })
+    }
+}
 
+impl GpuRenderer {
+    /// Creates device and renderer in one go (blocks the calling thread for the driver start-up).
+    pub fn new(window: Arc<Window>) -> Result<Self, String> {
+        Self::from_device(GpuDevice::create(window.clone())?, window)
+    }
+
+    /// Attaches a surface for `window` to an already created device. Fast; runs on the UI thread.
+    pub fn from_device(gpu: GpuDevice, window: Arc<Window>) -> Result<Self, String> {
+        let GpuDevice { instance, adapter, device, queue, description, .. } = gpu;
+        let surface = instance.create_surface(window.clone()).map_err(|e| format!("surface: {e}"))?;
+        if !adapter.is_surface_supported(&surface) {
+            return Err(format!("{description} cannot present to this window"));
+        }
         let size = window.inner_size();
         let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
@@ -46,7 +77,7 @@ impl GpuRenderer {
         surface.configure(&device, &config);
 
         let renderer = egui_wgpu::Renderer::new(&device, config.format, egui_wgpu::RendererOptions::default());
-        let name = format!("GPU ({}, {:?}, {:?})", info.name, info.backend, info.device_type);
+        let name = format!("GPU ({description})");
         Ok(Self { surface, renderer, device, queue, config, name })
     }
 
@@ -87,6 +118,10 @@ impl GpuRenderer {
 impl super::Renderer for GpuRenderer {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn is_cpu(&self) -> bool {
+        false
     }
 
     fn resize(&mut self, width: u32, height: u32) {
