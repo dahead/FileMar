@@ -22,7 +22,9 @@ pub fn show(ui: &mut Ui, task: &mut Task, palette: &Palette, reduced_motion: boo
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         // Buttons first (right to left), the title takes the rest and is cut off with an ellipsis.
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        // A row of fixed height: a bare right-to-left layout would take (and center in) all the height left.
+        let row = egui::vec2(ui.available_width(), m::CONTROL_HEIGHT - 4.0);
+        ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
             buttons(ui, task, actions);
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 let title = RichText::new(task.title()).strong().color(palette.text);

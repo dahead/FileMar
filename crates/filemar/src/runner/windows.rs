@@ -125,7 +125,7 @@ impl Runner {
             if self.tray.is_some() && settings.keep_running_in_tray {
                 self.hide_window(id);
             } else {
-                event_loop.exit();
+                self.try_exit(event_loop, Some(id));
             }
             return;
         }
@@ -241,8 +241,31 @@ impl Runner {
                         events.push(egui::Event::PointerGone);
                     }
                 }
-                Request::Exit => event_loop.exit(),
+                Request::Exit => self.try_exit(event_loop, Some(source)),
+                Request::ExitNow => {
+                    self.shared.ops.cancel_all();
+                    event_loop.exit();
+                }
+                Request::ExitWhenDone => self.exit_when_done = true,
             }
+        }
+    }
+
+    /// Quits – unless file operations run: then a window asks what to do (`Request::ExitNow` / `ExitWhenDone`).
+    pub(super) fn try_exit(&mut self, event_loop: &ActiveEventLoop, from: Option<WindowId>) {
+        let running = self.shared.ops.active_count();
+        if running == 0 {
+            event_loop.exit();
+            return;
+        }
+        let Some(id) = from.filter(|id| self.windows.contains_key(id)).or_else(|| self.order.last().copied()) else {
+            event_loop.exit();
+            return;
+        };
+        self.show_window(id);
+        if let Some(state) = self.windows.get_mut(&id) {
+            state.app.ask_exit(running);
+            state.window.request_redraw();
         }
     }
 

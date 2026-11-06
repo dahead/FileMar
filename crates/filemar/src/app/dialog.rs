@@ -55,6 +55,11 @@ impl App {
         self.dialog = Some(Dialog::Rename(BatchRename::new(shared.platform, folder, sources, existing, options)));
     }
 
+    /// Quitting while file operations run: asks whether to wait for them, cancel them or stay.
+    pub fn ask_exit(&mut self, running: usize) {
+        self.dialog = Some(Dialog::ConfirmExit(running));
+    }
+
     /// Shows the question of a list that wants to open many files at once.
     pub(super) fn poll_open_confirmation(&mut self) {
         if self.dialog.is_none()
@@ -81,6 +86,12 @@ impl App {
             },
             Dialog::Properties(props) => close = props.ui(ui, p),
             Dialog::Settings(settings) => close = settings.ui(ui, shared, p),
+            Dialog::ConfirmExit(count) => {
+                if let Some(answer) = confirm_exit_ui(ui, *count) {
+                    shared.requests.extend(answer);
+                    close = true;
+                }
+            }
             Dialog::ConfirmOpen(count) => match confirm_open_ui(ui, *count) {
                 Some(true) => {
                     open_confirmed = true;
@@ -101,7 +112,7 @@ impl App {
         });
         // Properties close on Esc or a click outside; batch rename only through its buttons (no lost input).
         let closes_outside = match &self.dialog {
-            Some(Dialog::Properties(_) | Dialog::ConfirmOpen(_)) => true,
+            Some(Dialog::Properties(_) | Dialog::ConfirmOpen(_) | Dialog::ConfirmExit(_)) => true,
             Some(Dialog::Settings(s)) => !s.captures_keys(),
             _ => false,
         };
@@ -149,6 +160,34 @@ fn confirm_open_ui(ui: &mut egui::Ui, count: usize) -> Option<bool> {
         let open = ui.add(egui::Button::new(tf!("Open {} files", count)).fill(ui.visuals().selection.bg_fill));
         if open.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             answer = Some(true);
+        }
+    });
+    answer
+}
+
+/// "2 file operations are still running" – `Some(request)` to quit (when finished or now), `Some(None)` to stay.
+fn confirm_exit_ui(ui: &mut egui::Ui, running: usize) -> Option<Option<super::Request>> {
+    ui.set_width(crate::theme::metrics::CONFIRM_WIDTH + 80.0);
+    let title = if running == 1 {
+        t("A file operation is still running")
+    } else {
+        &tf!("{} file operations are still running", running)
+    };
+    ui.heading(title);
+    ui.add_space(6.0);
+    ui.label(t("filemar can quit when they are done, or cancel them now. Files already copied or moved stay."));
+    ui.add_space(16.0);
+    let mut answer = None;
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if ui.button(t("Keep filemar open")).clicked() {
+            answer = Some(None);
+        }
+        if ui.button(t("Cancel and quit")).clicked() {
+            answer = Some(Some(super::Request::ExitNow));
+        }
+        let wait = ui.add(egui::Button::new(t("Quit when finished")).fill(ui.visuals().selection.bg_fill));
+        if wait.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            answer = Some(Some(super::Request::ExitWhenDone));
         }
     });
     answer

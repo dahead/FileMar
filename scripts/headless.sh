@@ -3,7 +3,8 @@
 # own Wayland socket, no window on any monitor, input only reaches the headless session.
 #
 #   scripts/headless.sh start [WxH]     start the headless compositor (default 1600x1000)
-#   scripts/headless.sh run [args]      start target/debug/filemar in it (config copy, single instance off)
+#   scripts/headless.sh run [--fresh] [args]  start target/debug/filemar in it (config copy, single instance off;
+#                                       --fresh: without the saved windows and tabs)
 #   scripts/headless.sh shot [file]     screenshot (default: $STATE/shot.png), prints the path
 #   scripts/headless.sh key <wtype args>  keys, e.g. key -M ctrl -k comma -m ctrl   or   key "text"
 #   scripts/headless.sh click X Y [right]  move the pointer to X,Y (pixels) and click
@@ -54,6 +55,10 @@ start)
 run)
     shift
     config="$STATE/config"
+    if [[ "${1:-}" == --fresh ]]; then
+        shift
+        rm -f "$config/session.json"
+    fi
     if [[ ! -d "$config" ]]; then
         mkdir -p "$config"
         cp -r "${XDG_CONFIG_HOME:-$HOME/.config}/filemar/." "$config/" 2>/dev/null || true
@@ -101,7 +106,7 @@ stop)
     rm -f "$STATE/sway.pid" "$STATE/socket"
     ;;
 *)
-    sed -n '2,17p' "$0"
+    sed -n '2,18p' "$0"
     exit 1
     ;;
 esac

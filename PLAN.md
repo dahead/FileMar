@@ -467,8 +467,10 @@ Result (2026-11-06):
   status bar, folder colors go back), New folder (Ctrl+Shift+N) and New text document (created with the first free
   name, then selected and renamed), Show file operations. Renaming a colored folder keeps its color.
 - Platform: `Capabilities::trash_name` ("Recycle Bin" / "Trash") for the texts.
-- Open: copy and move have no trigger yet (paste and drag & drop in phase 8); exiting while operations run does not
-  ask yet (the operation threads end with the process).
+- Done later (open-items pass): quitting while operations run asks (Ctrl+Q, last window, tray): "Quit when
+  finished" (default; the runner quits once none runs), "Cancel and quit", "Keep filemar open". Fixed then (found
+  headless): the panel header and the card title rows used bare right-to-left layouts that took the whole height,
+  so the panel filled the window and the cards sat at its bottom. Copy/move triggers came in phase 8.
 
 ### Phase 8 – Clipboard, drag & drop, context menu
 Copy/cut/paste (interoperable with Explorer and Nautilus/Dolphin), drag & drop in/out and inside the app,

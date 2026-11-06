@@ -75,6 +75,8 @@ struct Runner {
     started: Instant,
     /// The window showing a gap for tabs dragged from another window.
     tab_hover: Option<WindowId>,
+    /// Quit once no file operation runs (the user chose "Exit when finished").
+    exit_when_done: bool,
 }
 
 pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
@@ -94,6 +96,7 @@ pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
         error: None,
         started: Instant::now(),
         tab_hover: None,
+        exit_when_done: false,
     };
     event_loop.run_app(&mut runner).map_err(|e| format!("event loop: {e}"))?;
     runner.error.map_or(Ok(()), Err)
@@ -282,6 +285,10 @@ impl ApplicationHandler<UserEvent> for Runner {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.exit_when_done && self.shared.ops.active_count() == 0 {
+            event_loop.exit();
+            return;
+        }
         let now = Instant::now();
         let mut next = self.save_session_if_due();
         for state in self.windows.values_mut() {
