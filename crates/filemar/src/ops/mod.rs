@@ -39,6 +39,8 @@ pub struct Operations {
     pub moved: Vec<(PathBuf, PathBuf)>,
     /// Instant of the last poll, so several windows polling in one frame do the work once.
     polled: Option<Instant>,
+    /// Bumped whenever an operation finishes (search results check their hits then).
+    pub finished: u64,
 }
 
 impl Operations {
@@ -50,6 +52,7 @@ impl Operations {
             next_id: 1,
             undo: Vec::new(),
             moved: Vec::new(),
+            finished: 0,
             polled: None,
         }
     }
@@ -94,6 +97,7 @@ impl Operations {
         for task in &mut self.tasks {
             let kind = task.kind;
             if let Some(outcome) = task.poll(now) {
+                self.finished += 1;
                 if kind == OpKind::Move {
                     self.moved.extend(outcome.moved.iter().cloned());
                 }

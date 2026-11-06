@@ -51,6 +51,8 @@ pub struct App {
     /// Menu bar shown with Alt/F10 while `always_show_menu` is off.
     menu_bar_open: bool,
     alt: keyboard::AltTracker,
+    /// Tab was pressed for switching lists (taken out of egui's input by the runner, see [`App::takes_tab`]).
+    pub tab_pressed: bool,
     /// Where the list's context menu opened with the keyboard (Menu key, Shift+F10) is shown.
     key_menu_at: Option<egui::Pos2>,
     /// A tab drag outside the window is reported to the runner (see [`Request::HoverTabs`]).
@@ -107,6 +109,7 @@ impl App {
             zoom_rest: 0.0,
             hovering_tabs: false,
             key_menu_at: None,
+            tab_pressed: false,
             palette: Default::default(),
             tabs: Tabs::from_bundle(bundle),
             nav: NavBar::default(),
@@ -275,6 +278,11 @@ impl App {
         let central = egui::CentralPanel::default()
             .frame(Frame::NONE.fill(palette.content))
             .show(ui, |ui| self.tab_area(ui, shared, palette, keyboard));
+        // With two lists, an accent line marks the one with the focus (the second list draws its own).
+        if self.second.is_some() && !self.second_focused {
+            let top = central.response.rect;
+            ui.painter().hline(top.x_range(), top.top() + 1.0, egui::Stroke::new(2.0, palette.accent));
+        }
         let (response, focus_main) = central.inner;
         if focus_main {
             self.second_focused = false;

@@ -108,6 +108,20 @@ impl Runner {
         egui_winit::update_viewport_info(&mut state.info, &state.ctx, &state.window, false);
         let mut raw_input = state.input.take_egui_input(&state.window);
         raw_input.viewports.insert(egui::ViewportId::ROOT, state.info.clone());
+        // Tab between the two lists: egui would move its widget focus on Tab before the app sees the key.
+        if state.app.takes_tab(&state.ctx) {
+            raw_input.events.retain(|e| match e {
+                egui::Event::Key { key: egui::Key::Tab, pressed, modifiers, .. }
+                    if !modifiers.ctrl && !modifiers.alt =>
+                {
+                    if *pressed {
+                        state.app.tab_pressed = true;
+                    }
+                    false
+                }
+                _ => true,
+            });
+        }
         state.info.events.clear();
 
         let settings_version = self.shared.settings_version;
@@ -248,7 +262,8 @@ impl ApplicationHandler<UserEvent> for Runner {
         // Ctrl+C/X/V (and Shift+Del on Windows) become clipboard events only while a text field has the keyboard;
         // otherwise they stay key presses for the file commands (cut, copy, paste, delete permanently).
         if matches!(event, WindowEvent::KeyboardInput { .. }) {
-            state.input.set_clipboard_shortcuts(state.ctx.egui_wants_keyboard_input());
+            let text = state.app.keyboard_is_text(&state.ctx);
+            state.input.set_clipboard_shortcuts(text);
         }
         let response = state.input.on_window_event(&state.window, &event);
         if let WindowEvent::ModifiersChanged(m) = &event {

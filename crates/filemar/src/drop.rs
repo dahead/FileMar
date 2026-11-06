@@ -18,7 +18,12 @@ use std::sync::Arc;
 /// Payload of a drag started in a file list.
 pub struct FileDrag {
     pub paths: Arc<[PathBuf]>,
+    /// Items inside a ZIP file: their extracted copies, filled by a worker started with the drag.
+    pub prepared: Option<Prepared>,
 }
+
+/// Real files for items that only exist inside an archive (extracted to a temporary folder), or the error.
+pub type Prepared = Arc<std::sync::OnceLock<Result<Vec<PathBuf>, String>>>;
 
 /// The drag of this frame.
 #[derive(Clone)]
@@ -29,6 +34,8 @@ pub struct Drag {
     pub keys: DragKeys,
     /// Started in this window (otherwise it comes from outside).
     pub internal: bool,
+    /// Items from a ZIP file (see [`FileDrag::prepared`]): they can only be copied.
+    pub prepared: Option<Prepared>,
     /// Mount points of the drives, longest first, for the move-or-copy rule.
     volumes: Arc<Vec<PathBuf>>,
     case: PathCase,
@@ -69,7 +76,12 @@ impl Drag {
         volumes: Arc<Vec<PathBuf>>,
         case: PathCase,
     ) -> Self {
-        Self { paths, pos, keys, internal, volumes, case }
+        Self { paths, pos, keys, internal, prepared: None, volumes, case }
+    }
+
+    pub fn with_prepared(mut self, prepared: Option<Prepared>) -> Self {
+        self.prepared = prepared;
+        self
     }
 
     /// The effect of dropping into `folder`.
@@ -79,6 +91,10 @@ impl Drag {
         let same_folder = first.parent().is_some_and(|p| case.path_key(p) == case.path_key(folder));
         if self.paths.iter().any(|p| case.is_under(folder, p)) {
             return DropEffect::None;
+        }
+        if self.prepared.is_some() {
+            // Items of an archive are copied out; the archive itself stays as it is.
+            return if same_folder { DropEffect::None } else { DropEffect::Copy };
         }
         if same_folder {
             // Ctrl duplicates in place ("name - Copy"); anything else would do nothing.

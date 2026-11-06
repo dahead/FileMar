@@ -16,7 +16,11 @@ impl App {
         if self.toggle_menu_bar_with_alt(ctx) {
             self.menu_bar_open = !self.menu_bar_open;
         }
-        let typing = ctx.egui_wants_keyboard_input();
+        // Only a text field takes plain keys: a button focused with Tab must not swallow Del, F2 or Enter.
+        let typing = ctx.text_edit_focused();
+        if std::mem::take(&mut self.tab_pressed) && self.second.is_some() {
+            self.second_focused = !self.second_focused;
+        }
         let mut fired = Vec::new();
         let dual = self.second.is_some();
         ctx.input_mut(|i| {
@@ -97,6 +101,20 @@ impl App {
 }
 
 impl App {
+    /// Tab (and Shift+Tab) move the focus between the two lists – unless a text field or a shell has the keyboard.
+    /// Asked by the runner before the frame, so egui's own Tab focus navigation never sees the key.
+    pub fn takes_tab(&mut self, ctx: &egui::Context) -> bool {
+        if self.second.is_none() || self.modal_open() || self.terminal_has_focus(ctx) {
+            return false;
+        }
+        !ctx.text_edit_focused()
+    }
+
+    /// A text field or a shell has the keyboard: Ctrl+C/X/V are clipboard events then, not file commands.
+    pub fn keyboard_is_text(&mut self, ctx: &egui::Context) -> bool {
+        ctx.text_edit_focused() || self.terminal_has_focus(ctx)
+    }
+
     /// Ctrl+wheel over the list area `rect`: one zoom step per wheel notch (`true` = larger); touchpads add up.
     pub(super) fn wheel_zoom(&mut self, ctx: &egui::Context, rect: egui::Rect) -> Option<bool> {
         let (over, delta) = ctx.input(|i| {

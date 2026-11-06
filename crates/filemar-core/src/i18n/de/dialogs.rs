@@ -189,10 +189,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "Zielordner (wird bei Bedarf erstellt; vorhandene Dateien bleiben erhalten):",
     ),
     ("Extract", "Extrahieren"),
-    (
-        "Items in a ZIP file: copy them (Ctrl+C) or use Extract.",
-        "Elemente in einer ZIP-Datei: kopieren (Strg+C) oder „Extrahieren“ verwenden.",
-    ),
     // Window, context menu, drag & drop, tray
     ("Minimize", "Minimieren"),
     ("Restore down", "Verkleinern"),

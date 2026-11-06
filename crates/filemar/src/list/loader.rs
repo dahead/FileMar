@@ -40,7 +40,9 @@ impl Loader {
         let stop = cancel.clone();
         let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
             if crate::archive::in_zip(&folder)
-                && let Some((archive, inner)) = filemar_core::zip_archive::split_zip_path(&folder)
+                && let Some((archive, inner)) = crate::archive::resolve_nested(&folder)
+                    .ok()
+                    .and_then(|real| filemar_core::zip_archive::split_zip_path(&real))
             {
                 read_zip(&archive, &inner, sorted, &tx);
                 ctx.request_repaint();

@@ -18,6 +18,8 @@ type UndoResult = (UndoEntry, Vec<(PathBuf, String)>);
 pub(super) struct FileOpsState {
     /// The "File operations" panel is shown in this window.
     pub panel_open: bool,
+    /// `Operations::finished` last seen (search results recheck their hits when it changes).
+    finished_seen: u64,
     /// Paths waiting for the "Delete permanently" confirmation.
     confirm_delete: Option<Vec<PathBuf>>,
     /// Enter / Esc pressed this frame while the confirmation is open (taken away from everything else).
@@ -33,6 +35,7 @@ impl Default for FileOpsState {
         let (undo_tx, undo_rx) = channel();
         Self {
             panel_open: false,
+            finished_seen: 0,
             confirm_delete: None,
             confirm_keys: (false, false),
             undo: UndoStack::default(),
@@ -83,6 +86,12 @@ impl App {
             });
         }
         shared.ops.poll();
+        if shared.ops.finished != self.ops.finished_seen {
+            self.ops.finished_seen = shared.ops.finished;
+            for list in self.tabs.tabs.iter_mut().filter_map(|t| t.list.as_mut()) {
+                list.recheck_results();
+            }
+        }
         for entry in shared.ops.take_undo(&self.id) {
             self.select_results(&entry);
             self.ops.undo.push(entry);

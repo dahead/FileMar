@@ -18,6 +18,7 @@ mod paint;
 mod pointer;
 mod rename;
 pub mod search;
+mod search_live;
 mod selection;
 mod show;
 
@@ -82,6 +83,8 @@ enum Async {
     Disk(PathBuf, Option<DiskSpace>),
     /// Watcher changes of the folder, with the entries' metadata read on a worker.
     Changes(PathBuf, Vec<Change>),
+    /// Search hits (of this load generation) that no longer exist.
+    ResultsGone(u64, Vec<u32>),
 }
 
 pub struct FileList {
@@ -268,8 +271,10 @@ impl FileList {
             match msg {
                 Async::Error(e) => self.message = Some((e, true)),
                 Async::Renamed { folder, old, new } => {
-                    self.refresh();
-                    self.reselect = Some(vec![new.clone()]);
+                    if !self.rename_in_results(&folder, &old, &new) {
+                        self.refresh();
+                        self.reselect = Some(vec![new.clone()]);
+                    }
                     let entry = UndoEntry::Rename { folder, pairs: vec![(old, new)] };
                     self.requests.push(ListRequest::Undo(entry));
                 }
@@ -284,6 +289,7 @@ impl FileList {
                 Async::Disk(..) => {}
                 Async::Changes(folder, changes) if folder == self.folder => self.apply_changes(&changes, settings),
                 Async::Changes(..) => {}
+                Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
             }
         }
         let mut changed = false;
