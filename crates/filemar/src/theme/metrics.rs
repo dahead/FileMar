@@ -110,6 +110,8 @@ pub const TAB_DETACH_DISTANCE: f32 = 40.0;
 pub const NAV_BAR_HEIGHT: f32 = 44.0;
 pub const NAV_BUTTON: f32 = 32.0;
 /// Command bar below the address row (FileMan's toolbar): height, button size, inner padding, drop-down arrow.
+/// Resize grip at the right end of the status bar.
+pub const RESIZE_GRIP: f32 = 16.0;
 pub const COMMAND_BAR_HEIGHT: f32 = 38.0;
 pub const TOOL_BUTTON: f32 = 32.0;
 pub const TOOL_PADDING: f32 = 8.0;

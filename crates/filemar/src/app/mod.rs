@@ -12,6 +12,7 @@ mod dialog;
 mod dnd;
 mod file_ops;
 mod focus;
+mod frame;
 mod keyboard;
 mod menu_bar;
 mod navigation;
@@ -102,6 +103,8 @@ pub struct App {
     compare: compare::CompareState,
     /// Full screen with the current tab only (Shift+F11): no title, menu, navigation, command or status bar.
     tab_only: bool,
+    /// Border color last handed to the system (Windows 11).
+    border_sent: frame::BorderSent,
 }
 
 impl App {
@@ -148,6 +151,7 @@ impl App {
             show_update: false,
             compare: Default::default(),
             tab_only: false,
+            border_sent: Default::default(),
         }
     }
 
@@ -282,6 +286,7 @@ impl App {
         self.dialog_ui(&ctx, shared, palette);
         self.file_ops_show(&ctx, shared);
         self.dnd_end(&ctx, shared);
+        self.window_border(&ctx, &shared.settings, palette);
         self.after_frame(&ctx, shared);
     }
 
@@ -443,12 +448,14 @@ impl App {
 
     fn status_bar(&mut self, ui: &mut egui::Ui, shared: &Shared) {
         let palette = theme::palette(shared.settings.theme, ui);
+        self.status_bar_handle(ui);
         ui.horizontal_centered(|ui| {
             let font = egui::TextStyle::Small.resolve(ui.style());
             if let Some(list) = self.tabs.active_list() {
                 list.status_bar(ui, palette);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(m::RESIZE_GRIP - 8.0);
                 if let Some(info) = &self.renderer {
                     ui.label(egui::RichText::new(&info.name).font(font).weak());
                 }
@@ -457,5 +464,6 @@ impl App {
                 self.ops_status(ui, shared);
             });
         });
+        self.resize_grip(ui, palette);
     }
 }

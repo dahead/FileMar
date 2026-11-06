@@ -9,6 +9,7 @@ use raw_window_handle::RawWindowHandle;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
@@ -92,7 +93,18 @@ impl WindowChrome for Chrome {
         let s = self.state();
         ButtonState { hovered: s.hovered.load(Ordering::Relaxed), pressed: s.pressed.load(Ordering::Relaxed) }
     }
+
+    fn set_border_color(&self, rgb: Option<[u8; 3]>) {
+        // COLORREF 0x00BBGGRR; DWMWA_COLOR_DEFAULT restores the system's border. Windows 10 ignores the attribute.
+        let color: u32 = rgb.map_or(DWMWA_COLOR_DEFAULT, |[r, g, b]| r as u32 | (g as u32) << 8 | (b as u32) << 16);
+        // SAFETY: `hwnd` is the live window this chrome belongs to; the value is a 4-byte COLORREF.
+        let _ = unsafe {
+            DwmSetWindowAttribute(self.hwnd, DWMWA_BORDER_COLOR, (&color as *const u32).cast(), size_of::<u32>() as u32)
+        };
+    }
 }
+
+const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
 
 impl Drop for Chrome {
     fn drop(&mut self) {

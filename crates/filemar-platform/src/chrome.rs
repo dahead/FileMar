@@ -20,4 +20,6 @@ pub trait WindowChrome {
     /// none (full screen).
     fn set_maximize_button(&self, rect: Option<[i32; 4]>);
     fn maximize_button(&self) -> ButtonState;
+    /// Color of the thin window border the system draws (Windows 11); `None` = the system's default.
+    fn set_border_color(&self, rgb: Option<[u8; 3]>);
 }
