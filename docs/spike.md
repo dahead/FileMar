@@ -50,17 +50,45 @@ with pixels and lies in the WARP/RDP presentation path, not in egui or our code.
 
 The table itself costs ~1 ms per frame to build (only visible rows, formatting reuses buffers).
 
+## 3b. Linux results
+
+**Test machine:** Arch Linux desktop, 16 threads, NVIDIA GeForce RTX 4080, same generated 100k folder in `/tmp`.
+
+| Measurement | Result |
+|---|---|
+| `getdents64` + parallel `statx`: first batch / complete | 3.4 ms / **33.9 ms** |
+| `std::fs::read_dir` + `metadata`: first batch / complete | 0.3 ms / 108.8 ms |
+| Sorting (name, size, modified, type) | 10–13 ms |
+| Filtering | 0.2–0.5 ms |
+
+| Renderer | Time between frames (avg) | Frame CPU (avg) | Start → first frame | Start → first rows |
+|---|---|---|---|---|
+| **CPU rasterizer + softbuffer** | 18.3 ms (~55 fps) | 17.5 ms | **3.9 ms** | **12.2 ms** |
+| wgpu (RTX 4080, Vulkan) | 7.7 ms (vsync-bound) | 0.9 ms | 274 ms | 291 ms |
+
+Findings:
+- `getdents64` + parallel `statx` is 3× faster than `std` and meets the < 50 ms target.
+- The first batch (3.4 ms) waits for `statx` of 256 entries; showing names before their stat data would make it
+  ~0.3 ms – optional optimization.
+- With a fast GPU, wgpu renders frames with much less CPU, but needs ~270 ms to start; the CPU renderer starts
+  in 4 ms and still reaches ~55 fps while repainting the whole table every frame. The CPU renderer is slower per
+  frame here than on the Windows VM (7.4 ms), most likely because of more pixels (display scale) – it is
+  single-threaded; tile-parallel rasterizing with rayon is a possible later optimization.
+- Bug found: `list_ui` with the CPU renderer crashed (segfault) when closing on Linux – window and softbuffer
+  surface were dropped after the X11/Wayland connection was closed. Fixed by releasing them in `exiting()`.
+
 ## 4. Decisions
 
 1. **UI stays egui, but filemar uses its own runner instead of eframe:** `winit` + `egui-winit` +
    CPU rasterizer (`egui_software_backend`, here via its egui 0.37 port `hdrshot-egui-backend`) +
    `softbuffer` (GDI on Windows, X11/Wayland shared memory on Linux). This is the default renderer –
    it is fast on machines without a GPU (VMs, RDP) and needs no DirectX/OpenGL at all.
-   A GPU renderer (wgpu) can be added later as an option for machines where it is faster (high-DPI, 4K).
+   A GPU renderer (wgpu) can be added later as an option for machines where it is faster (high-DPI, 4K);
+   Linux confirmed the trade-off: wgpu frames are cheaper on a strong GPU, but the CPU path starts ~70× faster
+   (4 ms vs. 274 ms) and is fluid enough.
    Consequence: multi-window (egui viewports) must be implemented in our runner – planned for phase 6.
 2. **Windows enumeration:** `GetFileInformationByHandleEx(FileFullDirectoryInfo)`, 64 KB buffer,
-   first batch after the first kernel call. **Linux:** `getdents64` + parallel `statx` (implemented,
-   still to be measured on Linux).
+   first batch after the first kernel call. **Linux:** `getdents64` + parallel `statx` (33.9 ms for 100k).
 3. Data layout (string arenas + fixed-size entries), index-vector sorting with rayon, memchr filter:
    confirmed, targets met.
 4. Adjusted performance targets: "complete listing of 100k" < 60 ms on Windows (OS-bound); first rows < 1 ms
@@ -70,7 +98,6 @@ The table itself costs ~1 ms per frame to build (only visible rows, formatting r
 
 | Item | Moved to |
 |---|---|
-| Measurements on Linux (enumeration, CPU renderer on X11/Wayland) | Run by the user, see below |
 | Embedded terminal (`egui_term`) with the own runner | phase 10 (check `egui_term` egui version first) |
 | Drag files out to Explorer/Nautilus, native Windows context menu | phase 8 |
 | Custom title bar with tabs, window dragging/snap | phase 4 |

@@ -136,6 +136,14 @@ impl ApplicationHandler<RepaintRequest> for Runner {
         }
     }
 
+    /// Releases surface, egui state and window while the display connection still exists.
+    /// Dropping them after `run_app` returned crashed on Linux (X11/Wayland connection already closed).
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.surface = None;
+        self.state = None;
+        self.window = None;
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         match self.repaint_at {
             Some(at) if Instant::now() >= at => {
