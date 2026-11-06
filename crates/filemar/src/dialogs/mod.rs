@@ -3,6 +3,7 @@
 pub mod batch_rename;
 pub mod open_with;
 pub mod properties;
+mod props_details;
 pub mod tab_sessions;
 
 pub use batch_rename::{BatchRename, RenameOutcome};

@@ -158,3 +158,40 @@ pub struct Installation {
     pub exe: std::path::PathBuf,
     pub kind: filemar_core::update::PackageKind,
 }
+
+/// Extra facts about one file or folder for the properties dialog (read on a worker).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FileDetails {
+    pub owner: Option<String>,
+    /// Owning group (Unix).
+    pub group: Option<String>,
+    /// Unix permission bits (`0o7777`) where the file system has them; they can be changed with
+    /// [`crate::Platform::set_permissions`].
+    pub mode: Option<u32>,
+    /// Access control entries (Windows), in the order of the list.
+    pub access: Vec<AccessEntry>,
+    /// Version resource of a program or library: (US English label, value), e.g. ("File version", "1.2.3.4").
+    pub version: Vec<(&'static str, String)>,
+    /// Authenticode signature, for file types that can carry one (Windows).
+    pub signature: Option<Signature>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccessEntry {
+    pub account: String,
+    /// US English name of the rights ("Full control", "Read", "Special").
+    pub rights: &'static str,
+    /// Allows (else denies) the rights.
+    pub allow: bool,
+    /// Inherited from the parent folder.
+    pub inherited: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Signature {
+    /// Valid, signed by this publisher.
+    Valid(String),
+    Unsigned,
+    /// Signed, but the signature is not valid (reason).
+    Invalid(String),
+}

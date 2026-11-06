@@ -109,6 +109,9 @@ impl MenuBuilder<'_> {
         }
         self.entry(ui, 1, Cmd::CopyPath, false);
         self.submenu(ui, 1, "Copy path as");
+        if list.is_some_and(|l| l.selected_files() > 0) {
+            self.entry(ui, 1, Cmd::CopyHash, false);
+        }
         self.entry(ui, 2, Cmd::Rename, false);
         self.entry(ui, 2, Cmd::Delete, false);
         if list.is_some_and(|l| l.selected_zips() > 0) {

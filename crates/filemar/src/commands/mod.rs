@@ -53,6 +53,8 @@ pub enum Cmd {
     CopyPath,
     /// Copy path variants (Edit → Copy path as).
     CopyPathAs(filemar_core::copy_path::PathFormat),
+    /// SHA-256 of the selected files to the clipboard.
+    CopyHash,
     /// Color of the selected folders: index into `folder_colors::PALETTE`, [`NO_FOLDER_COLOR`] removes it.
     FolderColor(u8),
     // View
