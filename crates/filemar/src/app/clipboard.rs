@@ -44,12 +44,14 @@ impl Shared {
 impl App {
     /// Ctrl+C / Ctrl+X: the selected items go to the clipboard (Ctrl+X: marked for moving).
     pub(super) fn copy_to_clipboard(&mut self, ctx: &egui::Context, cut: bool, shared: &mut Shared) {
-        let Some(list) = self.tabs.active_list_mut() else { return };
+        let Some(list) = self.list_mut() else { return };
         let paths = list.selected_paths();
         if paths.is_empty() {
             return;
         }
         let count = paths.len();
+        // Items inside a ZIP file can only be copied (they are extracted first).
+        let cut = cut && !list.is_read_only();
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
         shared.set_cut(cut.then(|| (list.folder().to_path_buf(), names)));
         let what = if count == 1 { "1 item".to_owned() } else { format!("{count} items") };
@@ -57,6 +59,14 @@ impl App {
         list.show_message(format!("{verb} {what} – paste with Ctrl+V"), false);
         let (platform, tx, ctx) = (shared.platform, self.clip.tx.clone(), ctx.clone());
         let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
+            let paths = match crate::archive::materialize(&paths) {
+                Ok(paths) => paths,
+                Err(e) => {
+                    let _ = tx.send(ClipMsg::Error(format!("Cannot extract from the ZIP file: {e}")));
+                    ctx.request_repaint();
+                    return;
+                }
+            };
             if let Err(e) = platform.set_clipboard_files(&paths, cut) {
                 let _ = tx.send(ClipMsg::Error(format!("Could not use the clipboard: {e}")));
                 ctx.request_repaint();
@@ -69,7 +79,7 @@ impl App {
         if self.clip.reading {
             return;
         }
-        let Some(target) = into.or_else(|| self.tabs.active_list().map(|l| l.folder().to_path_buf())) else {
+        let Some(target) = into.or_else(|| self.list().map(|l| l.folder().to_path_buf())) else {
             return;
         };
         self.clip.reading = true;
@@ -83,7 +93,7 @@ impl App {
 
     /// The selected folder, when exactly one item is selected and it is a folder ("Paste into folder").
     pub(super) fn selected_single_folder(&self) -> Option<PathBuf> {
-        let list = self.tabs.active_list()?;
+        let list = self.list()?;
         let paths = list.selected_paths();
         match &paths[..] {
             [one] if list.selected_folders() == 1 => Some(one.clone()),
@@ -109,7 +119,7 @@ impl App {
                 }
             };
             if let Some(text) = message
-                && let Some(list) = self.tabs.active_list_mut()
+                && let Some(list) = self.list_mut()
             {
                 list.show_message(text, true);
             }

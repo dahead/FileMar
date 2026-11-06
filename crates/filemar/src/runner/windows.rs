@@ -6,13 +6,10 @@ use super::{Runner, WindowState};
 use crate::app::{App, Request, TabBundle};
 use egui::Pos2;
 use filemar_core::session::{MAX_CLOSED_WINDOWS, WindowGeometry, WindowSession};
-use renderer_switch::Selection;
 use std::sync::Arc;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{Window, WindowId};
-
-use super::renderer_switch;
 
 /// Raw handles of `window` for the platform layer.
 fn native_window(window: &Window) -> Option<filemar_platform::dnd::NativeWindow> {
@@ -51,11 +48,11 @@ impl Runner {
         ctx.set_request_repaint_callback(move |_| {
             let _ = proxy.send_event(super::UserEvent::Repaint(id));
         });
-        let mut selection = Selection::new(self.choice, self.machine.clone(), self.config_dir.clone());
-        let renderer = selection.create(&window, &self.proxy)?;
+        let display = event_loop.owned_display_handle();
+        let (renderer, selection) = self.renderers.create(&window, &display, &self.proxy)?;
         let mut app = App::new(session, self.fonts.clone());
         app.setup(&ctx, &self.shared);
-        app.set_renderer(&ctx, selection.info(renderer.as_ref()), &self.shared);
+        app.set_renderer(&ctx, self.renderers.info(renderer.as_ref()), &self.shared);
         let input = egui_winit::State::new(
             ctx.clone(),
             egui::ViewportId::ROOT,

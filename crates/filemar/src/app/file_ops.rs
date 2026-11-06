@@ -44,13 +44,13 @@ impl Default for FileOpsState {
 impl App {
     /// A modal dialog is open: commands and the file list get no keys.
     pub(super) fn modal_open(&self) -> bool {
-        self.ops.confirm_delete.is_some()
+        self.ops.confirm_delete.is_some() || self.dialog.is_some()
     }
 
     /// Start of the frame: progress and results of the operations and of undo; while the confirmation is open
     /// its keys are taken out of the input so the list and the shortcuts do not see them.
     pub(super) fn file_ops_begin(&mut self, ctx: &egui::Context, shared: &mut Shared) {
-        if self.modal_open() {
+        if self.ops.confirm_delete.is_some() {
             self.ops.confirm_keys = ctx.input_mut(|i| {
                 let keys = (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape));
                 i.events.retain(|e| !matches!(e, egui::Event::Key { .. } | egui::Event::Text(_)));
@@ -95,7 +95,7 @@ impl App {
 
     /// Delete: to the trash (undoable). Permanently (Shift+Del): after a confirmation.
     pub(super) fn delete_selected(&mut self, permanent: bool, shared: &mut Shared) {
-        let Some(list) = self.tabs.active_list() else { return };
+        let Some(list) = self.list() else { return };
         let paths = list.selected_paths();
         if paths.is_empty() {
             return;
@@ -214,7 +214,7 @@ impl App {
             [(path, e)] => (format!("Could not undo {what} for “{}”: {e}", path.display()), true),
             [(_, e), ..] => (format!("Could not undo {what} for {} items: {e}", errors.len()), true),
         };
-        if let Some(list) = self.tabs.active_list_mut() {
+        if let Some(list) = self.list_mut() {
             list.show_message(message.0, message.1);
         }
     }

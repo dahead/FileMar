@@ -2,7 +2,7 @@
 //! resizes, dragging a header reorders (the others show the insertion point), right-click shows/hides columns.
 
 use super::show::Frame;
-use super::{Env, FileList};
+use super::{Env, FileList, Scope};
 use crate::theme::{metrics as m, mix};
 use egui::{Align2, Checkbox, CursorIcon, Rect, Sense, Stroke, Ui, pos2, vec2};
 use filemar_core::listing::sort::SortKey;
@@ -22,17 +22,28 @@ impl HeaderState {
     }
 }
 
-/// Lays out the visible columns (the status column only in cloud folders).
-pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, cloud: bool) {
+/// Lays out the visible columns (the status column only in cloud folders; search results get "Folder" and, for a
+/// full-text search, "Match" right after the name).
+pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, cloud: bool, search: Option<Scope>) {
     h.cols.clear();
     let mut x = 0.0;
-    for &c in &settings.columns {
-        if c == Column::Status && !cloud {
-            continue;
-        }
+    let mut push = |c: Column, h: &mut HeaderState| {
         let w = settings.column_widths.get(c.id()).copied().unwrap_or_else(|| default_width(c));
         h.cols.push((c, x, w));
         x += w;
+    };
+    for &c in &settings.columns {
+        match c {
+            Column::Status if !cloud => continue,
+            Column::Folder | Column::Match => continue,
+            _ => push(c, h),
+        }
+        if c == Column::Name && search.is_some() {
+            if search == Some(Scope::Contents) {
+                push(Column::Match, h);
+            }
+            push(Column::Folder, h);
+        }
     }
 }
 
@@ -44,6 +55,8 @@ fn default_width(c: Column) -> f32 {
         Column::Size => 100.0,
         Column::Attributes => 90.0,
         Column::Status => 64.0,
+        Column::Folder => 260.0,
+        Column::Match => 360.0,
     }
 }
 
@@ -56,6 +69,8 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Created => "Date created",
         Column::Attributes => "Attributes",
         Column::Status => "Status",
+        Column::Folder => "Folder",
+        Column::Match => "Match",
     }
 }
 
@@ -66,7 +81,7 @@ fn sort_key(c: Column) -> Option<SortKey> {
         Column::Type => Some(SortKey::Type),
         Column::Size => Some(SortKey::Size),
         Column::Created => Some(SortKey::Created),
-        Column::Attributes | Column::Status => None,
+        Column::Attributes | Column::Status | Column::Folder | Column::Match => None,
     }
 }
 

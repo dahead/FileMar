@@ -6,6 +6,7 @@ pub mod dir_reader;
 pub mod file_ops;
 pub mod folder_colors;
 pub mod folder_sizes;
+pub mod hash;
 pub mod history;
 pub mod ids;
 pub mod listing;

@@ -2,6 +2,7 @@
 
 use super::{App, Request, Shared};
 use crate::commands::{Cmd, Command, NO_FOLDER_COLOR};
+use crate::list::Scope;
 use crate::tabs::menu::{self, TabCmd};
 use egui::ViewportCommand;
 use filemar_core::folder_colors::PALETTE;
@@ -35,6 +36,10 @@ impl App {
                 shared.save_settings();
             }
             Cmd::CommandPalette => self.palette.toggle(),
+            Cmd::QuickJump => {
+                let sources = self.jump_sources(shared);
+                self.palette.toggle_jump(sources);
+            }
             Cmd::HiddenItems => {
                 shared.settings.show_hidden = !shared.settings.show_hidden;
                 shared.save_settings();
@@ -42,6 +47,36 @@ impl App {
             Cmd::ShowThumbnails => {
                 shared.settings.show_thumbnails = !shared.settings.show_thumbnails;
                 shared.save_settings();
+            }
+            Cmd::PreviewPane => {
+                shared.settings.show_preview = !shared.settings.show_preview;
+                shared.save_settings();
+            }
+            Cmd::Filter | Cmd::SearchSubfolders | Cmd::SearchContents => {
+                // The search box belongs to the tab's list.
+                self.second_focused = false;
+                let scope = match cmd {
+                    Cmd::Filter => Scope::Folder,
+                    Cmd::SearchSubfolders => Scope::Subfolders,
+                    _ => Scope::Contents,
+                };
+                if let Some(list) = self.tabs.active_list_mut() {
+                    list.focus_find(scope, &shared.settings);
+                }
+            }
+            Cmd::Properties => self.open_properties(ctx, shared),
+            Cmd::SecondList => self.toggle_second_list(ctx, shared),
+            Cmd::CopyToSecondList => self.transfer_to_other(filemar_core::file_ops::OpKind::Copy, shared),
+            Cmd::MoveToSecondList => self.transfer_to_other(filemar_core::file_ops::OpKind::Move, shared),
+            Cmd::ExtractHere => self.extract_here(ctx),
+            Cmd::ExtractTo => self.open_extract_to(),
+            Cmd::CompressToZip => self.compress_selected(ctx),
+            Cmd::RenameMultiple => self.open_batch_rename(shared),
+            Cmd::Rename if self.list().is_some_and(|l| l.selected_count() > 1) => self.open_batch_rename(shared),
+            Cmd::QuickLook => {
+                if let Some(q) = &mut self.quick_look {
+                    q.open = !q.open;
+                }
             }
             Cmd::Sidebar => {
                 shared.settings.show_sidebar = !shared.settings.show_sidebar;
@@ -102,6 +137,23 @@ impl App {
         }
     }
 
+    /// Tabs and folders for quick jump.
+    fn jump_sources(&self, shared: &Shared) -> super::palette::JumpSources {
+        let mut sources = super::palette::JumpSources::default();
+        for (i, tab) in self.tabs.tabs.iter().enumerate() {
+            sources.tabs.push((i, tab.title().into_owned(), tab.path.to_string_lossy().into_owned()));
+        }
+        let s = &shared.settings;
+        sources.folders.extend(s.favorites.iter().map(|f| (f.clone(), "Favorite")));
+        sources.folders.extend(s.pinned_folders.iter().map(|f| (f.clone(), "Pinned")));
+        let current = self.tabs.active_tab().path.to_string_lossy();
+        let case = shared.platform.path_case();
+        sources
+            .folders
+            .extend(shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), "Recent")));
+        sources
+    }
+
     /// Tab commands, applied like the tab bar's own (closing the last tab closes the window).
     fn tab_command(&self, cmd: Cmd) -> Option<TabCmd> {
         let active = self.tabs.active;
@@ -126,7 +178,7 @@ impl App {
 
     /// Commands acting on the file list of the active tab.
     fn run_list_command(&mut self, ctx: &egui::Context, cmd: Cmd, shared: &mut Shared) {
-        let Some(list) = self.tabs.active_list_mut() else { return };
+        let Some(list) = self.list_mut() else { return };
         let settings = &mut shared.settings;
         match cmd {
             Cmd::Open => list.open_selected(settings),
@@ -168,10 +220,23 @@ impl App {
             Cmd::SwitchTab(k) => k == 9 || (k as usize) <= n,
             Cmd::Undo => self.can_undo(),
             _ => {
-                let Some(list) = self.tabs.active_list() else { return true };
+                let Some(list) = self.list() else { return true };
                 match cmd {
-                    Cmd::Open | Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently => list.has_selection(),
-                    Cmd::Cut | Cmd::Copy => list.has_selection(),
+                    Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => {
+                        list.has_selection() && !list.is_read_only()
+                    }
+                    Cmd::RenameMultiple => list.selected_count() > 1 && !list.is_read_only(),
+                    Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::FolderColor(_) | Cmd::PasteIntoFolder
+                        if list.is_read_only() =>
+                    {
+                        false
+                    }
+                    Cmd::ExtractHere | Cmd::ExtractTo => list.selected_zips() > 0,
+                    Cmd::CompressToZip => list.has_selection() && !list.is_read_only(),
+                    Cmd::Open => list.has_selection(),
+                    Cmd::Copy => list.has_selection(),
+                    Cmd::CopyToSecondList => self.second.is_some() && list.has_selection(),
+                    Cmd::MoveToSecondList => self.second.is_some() && list.has_selection() && !list.is_read_only(),
                     Cmd::PasteIntoFolder => self.selected_single_folder().is_some(),
                     Cmd::OpenInNewTab => list.selected_folders() > 0,
                     Cmd::FolderColor(_) => list.selected_folders() > 0,
@@ -191,12 +256,15 @@ impl App {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
             Cmd::Sidebar => Some(s.show_sidebar),
+            Cmd::PreviewPane => Some(s.show_preview),
+            Cmd::SecondList => Some(self.second.is_some()),
+            Cmd::QuickLook => Some(self.quick_look.as_ref().is_some_and(|q| q.open)),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy();
                 let case = shared.platform.path_case();
                 Some(s.favorites.iter().any(|f| case.eq(f, &path)))
             }
-            Cmd::View(mode) => self.tabs.active_list().map(|l| l.mode() == mode),
+            Cmd::View(mode) => self.list().map(|l| l.mode() == mode),
             Cmd::SortBy(key) => Some(s.sort.key == key),
             Cmd::SortDescending(descending) => Some(s.sort.descending == descending),
             Cmd::SwitchTab(k) => Some(if k == 9 {

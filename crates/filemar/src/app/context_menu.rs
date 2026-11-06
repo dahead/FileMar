@@ -12,7 +12,7 @@ use filemar_platform::ParentWindow;
 impl App {
     /// Shows the context menu of the file list (`response` covers the list content).
     pub(super) fn list_context_menu(&mut self, ctx: &Context, response: &Response, shared: &mut Shared) {
-        let has_selection = self.tabs.active_list().is_some_and(|l| l.has_selection());
+        let has_selection = self.list().is_some_and(|l| l.has_selection());
         let shift = ctx.input(|i| i.modifiers.shift);
         if response.secondary_clicked() && shift && has_selection && shared.platform.capabilities().native_menu {
             self.native_menu(ctx, shared);
@@ -35,7 +35,7 @@ impl App {
 
     /// The system's context menu for the selection (or the shown folder) at the pointer.
     pub(super) fn native_menu(&mut self, ctx: &Context, shared: &Shared) {
-        let Some(list) = self.tabs.active_list() else { return };
+        let Some(list) = self.list() else { return };
         let mut paths = list.selected_paths();
         if paths.is_empty() {
             paths.push(list.folder().to_path_buf());
@@ -46,7 +46,7 @@ impl App {
         let ppp = ppp.unwrap_or(1.0);
         let at = ((at.x * ppp).round() as i32, (at.y * ppp).round() as i32);
         if let Err(e) = shared.platform.show_native_menu(&paths, ParentWindow::default(), at)
-            && let Some(list) = self.tabs.active_list_mut()
+            && let Some(list) = self.list_mut()
         {
             list.show_message(format!("Cannot show the system menu: {e}"), true);
         }
@@ -64,13 +64,14 @@ struct MenuBuilder<'a> {
 
 impl MenuBuilder<'_> {
     fn item_menu(&mut self, ui: &mut Ui) {
-        let list = self.app.tabs.active_list();
+        let list = self.app.list();
         let folders = list.map_or(0, |l| l.selected_folders());
         self.entry(ui, 0, Cmd::Open, true);
         if folders > 0 {
             self.entry(ui, 0, Cmd::OpenInNewTab, false);
         }
         self.entry(ui, 0, Cmd::OpenWith, false);
+        self.entry(ui, 0, Cmd::QuickLook, false);
         self.entry(ui, 1, Cmd::Cut, false);
         self.entry(ui, 1, Cmd::Copy, false);
         if self.app.selected_single_folder().is_some() {
@@ -79,7 +80,15 @@ impl MenuBuilder<'_> {
         self.entry(ui, 1, Cmd::CopyPath, false);
         self.entry(ui, 2, Cmd::Rename, false);
         self.entry(ui, 2, Cmd::Delete, false);
+        if list.is_some_and(|l| l.selected_zips() > 0) {
+            self.entry(ui, 2, Cmd::ExtractHere, false);
+            self.entry(ui, 2, Cmd::ExtractTo, false);
+        }
         self.entry(ui, 2, Cmd::CompressToZip, false);
+        if self.app.second_list_open() {
+            self.entry(ui, 2, Cmd::CopyToSecondList, false);
+            self.entry(ui, 2, Cmd::MoveToSecondList, false);
+        }
         if folders > 0 && list.is_some_and(|l| l.selected_folders() == l.selected_paths().len()) {
             self.submenu(ui, 3, "Folder color");
         }

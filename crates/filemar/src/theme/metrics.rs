@@ -128,3 +128,22 @@ pub const OPS_STATUS_BAR_WIDTH: f32 = 90.0;
 pub const OPS_STATUS_MAX_WIDTH: f32 = 360.0;
 /// Confirmation dialogs.
 pub const DIALOG_WIDTH: f32 = 400.0;
+
+// ---- Search, preview, dialogs (phase 9)
+/// Search box at the right end of the navigation bar: share of the bar width and its limits.
+pub const FIND_BOX_SHARE: f32 = 0.26;
+pub const FIND_BOX_MIN_WIDTH: f32 = 180.0;
+pub const FIND_BOX_MAX_WIDTH: f32 = 340.0;
+/// Row of quick filter chips below the navigation bar.
+pub const CHIPS_BAR_HEIGHT: f32 = 36.0;
+pub const CHIP_HEIGHT: f32 = 26.0;
+/// Preview pane on the right of the list.
+pub const PREVIEW_WIDTH: f32 = 320.0;
+pub const PREVIEW_MIN_WIDTH: f32 = 200.0;
+/// Text previews read at most this many bytes.
+pub const PREVIEW_MAX_TEXT: usize = 256 * 1024;
+/// Quick look window size (share of the app window).
+pub const QUICK_LOOK_SHARE: f32 = 0.8;
+/// Batch rename and properties dialogs.
+pub const RENAME_DIALOG_WIDTH: f32 = 720.0;
+pub const PROPERTIES_WIDTH: f32 = 440.0;

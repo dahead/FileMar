@@ -71,14 +71,16 @@ its README and source) instead of relying on the feature lists in `PLAN.md`, whi
   renderer switch (`renderer_switch.rs`). `render/` holds the `Renderer` trait with `cpu.rs` (egui_software_backend +
   softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through the `egui_wgpu::wgpu` re-export so versions cannot
   diverge); renderers take ownership of each `TexturesDelta` (egui debug-asserts that none is dropped unapplied).
-  The runner opens any number of windows, each with its own egui context, renderer and `App`; `app::Shared` holds
+  The runner opens any number of windows, each with its own egui context, renderer and `App` (all GPU renderers
+  share one wgpu device, `runner/renderer_switch.rs`); `app::Shared` holds
   what all windows share (settings, session, sidebar locations) and the `Request`s a window makes to the runner.
   `app/` is the UI of one window (title bar, menu bar, palette, keyboard, navigation glue), `tabs/` the tabs and
   groups with the animated tab bar and drag & drop, `nav/` the navigation bar (breadcrumbs, subfolder picker),
   `sidebar.rs` the navigation pane, `watch.rs` the folder watcher, `drop.rs` the file drag of a frame and its drop
   targets (`app/dnd.rs` connects it to the platform's native drag & drop, `Platform::attach_dnd`), `list/` the file
   list of one tab (loader, `nav.rs` navigation and the per-tab folder cache, selection, `layout.rs` geometry of all
-  views, details/grid painting, pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache with its worker threads, `commands/` the
+  views, details/grid painting, pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache with its worker threads, `find/` the search box and quick filter chips,
+  `preview/` preview pane and quick look, `dialogs/` properties and batch rename, `archive.rs` ZIP folders, `commands/` the
   command registry (`Cmd` + table; what a command does is in `app/commands.rs`), `theme/` palettes, metrics (all
   sizes/durations) and the UI font.
   `machine.toml` (core `machine`) caches the GPU probe and the UI font; no migration code for any file format.

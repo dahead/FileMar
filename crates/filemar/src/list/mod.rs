@@ -7,6 +7,7 @@ mod actions;
 mod columns;
 mod details;
 mod drag;
+mod filtering;
 pub mod format;
 mod grid;
 mod keys;
@@ -16,10 +17,14 @@ mod nav;
 mod paint;
 mod pointer;
 mod rename;
+pub mod search;
 mod selection;
 mod show;
 
+pub use details::type_fallback;
 pub use drag::CutMark;
+pub use filtering::FindState;
+pub use search::Scope;
 
 use crate::icons::Icons;
 use crate::theme::Palette;
@@ -51,6 +56,8 @@ pub struct Env<'a> {
     pub palette: &'static Palette,
     /// Items cut to the clipboard (shown faded).
     pub cut: Option<&'a CutMark>,
+    /// The list may take keys (no dialog open).
+    pub keyboard: bool,
     /// Set when the list changed a setting (sort, view, columns) that must be saved.
     pub settings_changed: bool,
 }
@@ -66,6 +73,7 @@ pub enum ListRequest {
 enum Async {
     Error(String),
     Renamed {
+        folder: PathBuf,
         old: String,
         new: String,
     },
@@ -136,6 +144,10 @@ pub struct FileList {
     /// Bumped whenever other items are shown (navigation, reload); the window drops the item icons of the old
     /// folder when it changes.
     load_generation: u64,
+    /// Search box: filter text, scope and quick filters.
+    find: FindState,
+    /// Search results shown instead of the folder's items.
+    search: Option<search::Results>,
     /// Scratch buffer for formatting cells.
     buf: String,
 }
@@ -200,6 +212,8 @@ impl FileList {
             async_tx,
             async_rx,
             load_generation: 0,
+            find: FindState::default(),
+            search: None,
             buf: String::new(),
         };
         list.navigate(folder, settings);
@@ -247,10 +261,10 @@ impl FileList {
         while let Ok(msg) = self.async_rx.try_recv() {
             match msg {
                 Async::Error(e) => self.message = Some((e, true)),
-                Async::Renamed { old, new } => {
+                Async::Renamed { folder, old, new } => {
                     self.refresh();
                     self.reselect = Some(vec![new.clone()]);
-                    let entry = UndoEntry::Rename { folder: self.folder.clone(), pairs: vec![(old, new)] };
+                    let entry = UndoEntry::Rename { folder, pairs: vec![(old, new)] };
                     self.requests.push(ListRequest::Undo(entry));
                 }
                 Async::Created(name) => {
@@ -330,11 +344,22 @@ impl FileList {
 
     fn rebuild_view(&mut self) {
         self.view.clear();
-        if self.show_hidden {
-            self.view.extend_from_slice(&self.order);
-        } else {
-            let items = self.listing.items();
-            self.view.extend(self.order.iter().copied().filter(|&i| !items[i as usize].is_hidden()));
+        let filter = self.compiled_filter();
+        let (listing, show_hidden) = (&self.listing, self.show_hidden);
+        let visible = |&i: &u32| show_hidden || !listing.item(i as usize).is_hidden();
+        match &filter {
+            None if show_hidden => self.view.extend_from_slice(&self.order),
+            None => self.view.extend(self.order.iter().copied().filter(visible)),
+            Some(f) => {
+                self.view.extend(self.order.iter().copied().filter(|i| visible(i) && f.matches(listing, *i as usize)))
+            }
+        }
+    }
+
+    /// Selects these names once the running reload is done (new items from extract or compress).
+    pub fn reselect_names(&mut self, names: Vec<String>) {
+        if !names.is_empty() {
+            self.reselect = Some(names);
         }
     }
 

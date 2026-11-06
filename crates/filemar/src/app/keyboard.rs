@@ -18,6 +18,7 @@ impl App {
         }
         let typing = ctx.egui_wants_keyboard_input();
         let mut fired = Vec::new();
+        let dual = self.second.is_some();
         ctx.input_mut(|i| {
             if i.events.is_empty() {
                 return;
@@ -29,6 +30,15 @@ impl App {
             if self.menu_bar_open && !typing && i.consume_key(egui::Modifiers::NONE, Key::Escape) {
                 self.menu_bar_open = false;
                 return;
+            }
+            // With the second list shown, F5 / F6 copy / move to the other list (commander style).
+            if dual && !typing {
+                if i.consume_key(egui::Modifiers::NONE, Key::F5) {
+                    fired.push(crate::commands::Cmd::CopyToSecondList);
+                }
+                if i.consume_key(egui::Modifiers::NONE, Key::F6) {
+                    fired.push(crate::commands::Cmd::MoveToSecondList);
+                }
             }
             // Several shortcuts can arrive in one frame (fast typing, slow frames): run them all.
             'events: loop {

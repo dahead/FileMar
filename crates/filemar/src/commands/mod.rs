@@ -57,6 +57,7 @@ pub enum Cmd {
     HiddenItems,
     ShowThumbnails,
     SecondList,
+    PreviewPane,
     Sidebar,
     AlwaysShowMenuBar,
     Theme(Theme),

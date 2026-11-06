@@ -17,8 +17,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 6 – Tabs, navigation, windows | **done** (2026-11-06), checked on Linux/Hyprland except mouse interaction; Windows pending |
 | 7 – File operations UI | **done** (2026-11-06), copy/move are started from phase 8 on (clipboard, drag & drop) |
 | 8 – Clipboard, drag & drop, context menu | **done** (2026-11-06), manual tests on Windows and Hyprland pending |
-| 9 – Feature tier | **next** |
-| 10–13 | open |
+| 9 – Feature tier | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
+| 10 – Embedded terminals | **next** |
+| 11–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -498,6 +499,41 @@ Result (2026-11-06, builds and clippy clean for Linux and Windows; nothing teste
 Dual pane, preview pane (text, image, Markdown, JSON; Windows preview handlers optional), quick look, filter (Ctrl+F),
 search in subfolders, full-text search, quick filter chips, batch rename dialog with live preview, ZIP as folder,
 command palette, properties dialog (with SHA-256 on click).
+
+Result (2026-11-06, builds and clippy clean for Linux and Windows; only a start-up smoke test, nothing tested by hand):
+- Shared GPU device (open point of phase 6): one GPU probe per process (`runner/renderer_switch.rs`, `Renderers`);
+  all windows share one wgpu device (created from the event loop's display handle, so no window is kept alive by it),
+  each window has only its own surface and egui-wgpu renderer; once the GPU is known, new windows start on it.
+- Search box (`find/`) at the right end of the navigation bar with three scopes: filter this folder (per keystroke,
+  substring or `*`/`?`), search subfolders by name and search file contents (after 250 / 450 ms or Enter); Esc clears,
+  Down moves into the list. Ctrl+F, Ctrl+Shift+F, Ctrl+Shift+I. Quick filter chips (kind, size, date modified, file
+  type) slide in below the bar while the box is used or a filter is active; active chips show their value and a
+  remove button; the summary says "12 of 340 items" / "Searching … 120 results" with Stop.
+- Search results (`list/search.rs`): streamed from a worker into the list (hits in batches, folders interned), with
+  the "Folder" and, for full-text search, "Match" columns; every item keeps its folder (`FileList::item_path`) so
+  open, rename, copy, drag and icons work; leaving the search shows the folder from the list's cache at once.
+  Core: content hits carry their metadata; `Column::Folder`/`Column::Match`.
+- Preview pane (Alt+P, resizable, width saved) and quick look (Space, arrows move on, Enter opens, Esc/Space close)
+  in `preview/`: images (own decoder, size caption), text, JSON (pretty-printed, colored) and Markdown (headings,
+  lists, quotes, code); other files show the system thumbnail if there is one. One worker per preview always takes
+  the newest request.
+- Properties (Alt+Enter, `dialogs/properties.rs`): type, location, size with exact bytes, contents of folders counted
+  on a worker, dates, attributes; for one file SHA-256 on click (progress, cancel, copy, compare with a pasted hash).
+  SHA-256 is an own implementation in core (`hash.rs`, checked against the FIPS vectors) because `sha2` could not be
+  downloaded in this session – replace it with the `sha2` crate if speed matters.
+- Batch rename (F2 with several items, Edit → Rename multiple, `dialogs/batch_rename.rs`): find/replace (regex, case,
+  all), "Apply to" name/extension/both, pattern with `{name}` `{n}` `{date}` `{today}`, counter, case; live preview
+  with problems marked; "Rename 8 items" runs on a worker, one undo step; the options are remembered per window.
+- ZIP as folder (`archive.rs`, loader): `.zip` files open like folders (read-only: no rename/delete/new/paste/cut/
+  drag, no watcher); opening or copying items inside extracts them to a temporary folder first. Extract here,
+  Extract to … (dialog with the target prefilled), Compress to ZIP – on workers, undoable, results selected.
+- Quick jump (Ctrl+P): tabs, favorites, pinned and recent folders and all commands; a typed absolute path or `~/…`
+  opens with Enter. Ctrl+Shift+P stays commands only.
+- Second list (Ctrl+Shift+D, `app/second.rs`): right of the tab's list with its own navigation bar, history and
+  context menu; the list clicked last has the focus (accent line) and gets the commands and keys; F5/F6 copy/move
+  the selection to the other list's folder (while it is shown F5 is not Refresh); saved per window in the session.
+- Open: Windows preview handlers; nested ZIPs; dragging out of a ZIP (copy works); search results ignore the
+  watcher and cut marks; renaming in search results runs the search again; Tab/F6 focus cycle between the lists.
 
 ### Phase 10 – Embedded terminals
 `egui_term`: shell as tab or split beside/below (resizable), multiple per tab, restart, restored with the session,

@@ -5,7 +5,7 @@
 //! - [`gpu::GpuRenderer`]: egui-wgpu on DX12 / Vulkan / Metal. Less CPU per frame on a real GPU.
 //!
 //! Automatic mode (`PLAN.md` §1.1): start on the CPU renderer, create the GPU device on a background thread
-//! ([`GpuDevice`]) and switch only for a real GPU; [`mirror::TextureMirror`] re-uploads the textures.
+//! ([`GpuDevice`], one for all windows) and switch only for a real GPU; [`mirror::TextureMirror`] re-uploads the textures.
 
 mod cpu;
 mod gpu;
@@ -50,18 +50,6 @@ pub fn parse_choice(value: &str) -> Option<RendererChoice> {
 
 pub fn create_cpu(window: Arc<Window>) -> Result<Box<dyn Renderer>, String> {
     Ok(Box::new(cpu::CpuRenderer::new(window)?))
-}
-
-/// Creates the GPU renderer, blocking for the driver start-up. Falls back to the CPU renderer, which works
-/// everywhere, if no GPU renderer can be created (no adapter, driver error).
-pub fn create_gpu_or_cpu(window: Arc<Window>) -> Result<Box<dyn Renderer>, String> {
-    match GpuRenderer::new(window.clone()) {
-        Ok(renderer) => Ok(Box::new(renderer)),
-        Err(e) => {
-            eprintln!("GPU renderer unavailable ({e}), using the CPU renderer");
-            create_cpu(window)
-        }
-    }
 }
 
 #[cfg(test)]

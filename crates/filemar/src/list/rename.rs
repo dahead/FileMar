@@ -23,6 +23,9 @@ pub(super) struct Rename {
 impl FileList {
     /// Starts renaming the focused (or first selected) item.
     pub fn begin_rename(&mut self) {
+        if self.is_read_only() {
+            return;
+        }
         let item =
             self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next());
         let Some(item) = item else { return };
@@ -44,8 +47,9 @@ impl FileList {
         if new == r.original || rules.problem(&new).is_some() {
             return;
         }
-        let from = self.listing.path(&self.folder, r.item as usize);
-        let to = self.folder.join(&new);
+        let folder = self.item_folder(r.item as usize);
+        let from = self.item_path(r.item as usize);
+        let to = folder.join(&new);
         let case_only = self.platform.path_case().eq(&new, &r.original);
         let tx = self.async_tx.clone();
         let ctx = self.ctx.clone();
@@ -56,7 +60,7 @@ impl FileList {
                 std::fs::rename(&from, &to).map_err(|e| format!("Cannot rename “{}”: {e}", r.original))
             };
             let _ = tx.send(match result {
-                Ok(()) => Async::Renamed { old: r.original, new },
+                Ok(()) => Async::Renamed { folder, old: r.original, new },
                 Err(e) => Async::Error(e),
             });
             ctx.request_repaint();

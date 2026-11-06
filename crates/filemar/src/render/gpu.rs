@@ -3,6 +3,7 @@
 
 use egui_wgpu::wgpu;
 use std::sync::Arc;
+use winit::event_loop::OwnedDisplayHandle;
 use winit::window::Window;
 
 pub struct GpuRenderer {
@@ -15,8 +16,8 @@ pub struct GpuRenderer {
     name: String,
 }
 
-/// A wgpu device created off the UI thread (the slow part: ~100–300 ms of driver start-up). Becomes a renderer
-/// once a surface for the window is attached on the UI thread.
+/// A wgpu device created off the UI thread (the slow part: ~100–300 ms of driver start-up), shared by all windows.
+/// Each window attaches its own surface and egui-wgpu renderer on the UI thread ([`GpuRenderer::from_device`]).
 pub struct GpuDevice {
     instance: wgpu::Instance,
     adapter: wgpu::Adapter,
@@ -30,8 +31,9 @@ pub struct GpuDevice {
 
 impl GpuDevice {
     /// Creates instance, adapter and device. Blocks; meant for a background thread.
-    pub fn create(window: Arc<Window>) -> Result<Self, String> {
-        let descriptor = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window)).with_env();
+    /// Uses the event loop's display handle, not a window's, so no window is kept alive by the device.
+    pub fn create(display: OwnedDisplayHandle) -> Result<Self, String> {
+        let descriptor = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display)).with_env();
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor { backends: wgpu::Backends::PRIMARY, ..descriptor });
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -53,24 +55,20 @@ impl GpuDevice {
 }
 
 impl GpuRenderer {
-    /// Creates device and renderer in one go (blocks the calling thread for the driver start-up).
-    pub fn new(window: Arc<Window>) -> Result<Self, String> {
-        Self::from_device(GpuDevice::create(window.clone())?, window)
-    }
-
-    /// Attaches a surface for `window` to an already created device. Fast; runs on the UI thread.
-    pub fn from_device(gpu: GpuDevice, window: Arc<Window>) -> Result<Self, String> {
-        let GpuDevice { instance, adapter, device, queue, description, .. } = gpu;
+    /// Attaches a surface for `window` to the shared device. Fast; runs on the UI thread.
+    pub fn from_device(gpu: &GpuDevice, window: Arc<Window>) -> Result<Self, String> {
+        let GpuDevice { instance, adapter, description, .. } = gpu;
+        let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
         let surface = instance.create_surface(window.clone()).map_err(|e| format!("surface: {e}"))?;
         if !adapter.is_surface_supported(&surface) {
             return Err(format!("{description} cannot present to this window"));
         }
         let size = window.inner_size();
         let mut config = surface
-            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
+            .get_default_config(adapter, size.width.max(1), size.height.max(1))
             .ok_or("the adapter cannot present to this window")?;
         // egui-wgpu expects a gamma-space (non-sRGB) target.
-        let formats = surface.get_capabilities(&adapter).formats;
+        let formats = surface.get_capabilities(adapter).formats;
         config.format = egui_wgpu::preferred_framebuffer_format(&formats).map_err(|e| format!("format: {e}"))?;
         config.present_mode = wgpu::PresentMode::AutoVsync;
         config.desired_maximum_frame_latency = 1;

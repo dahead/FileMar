@@ -12,12 +12,16 @@
 
 mod anim;
 mod app;
+mod archive;
 mod commands;
+mod dialogs;
 mod drop;
+mod find;
 mod icons;
 mod list;
 mod nav;
 mod ops;
+mod preview;
 mod render;
 mod runner;
 mod sidebar;

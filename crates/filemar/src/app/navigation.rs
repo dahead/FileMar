@@ -6,7 +6,7 @@ use super::{App, Request, Shared, TabBundle};
 use crate::nav::{NavAction, NavEnv};
 use crate::sidebar::{SideAction, SideEnv};
 use crate::tabs::bar::BarAction;
-use crate::theme;
+use crate::theme::{self, metrics as m};
 use filemar_core::history::FolderList;
 use filemar_core::session::TabState;
 use std::path::PathBuf;
@@ -19,6 +19,9 @@ impl App {
     }
 
     pub(super) fn go_back(&mut self, shared: &Shared) {
+        if self.second_nav(crate::nav::NavAction::Back, shared) {
+            return;
+        }
         let tab = self.tabs.active_tab_mut();
         let current = tab.path.to_string_lossy().into_owned();
         if let Some(target) = tab.history.go_back(&current) {
@@ -31,6 +34,9 @@ impl App {
     }
 
     pub(super) fn go_forward(&mut self, shared: &Shared) {
+        if self.second_nav(crate::nav::NavAction::Forward, shared) {
+            return;
+        }
         let tab = self.tabs.active_tab_mut();
         let current = tab.path.to_string_lossy().into_owned();
         if let Some(target) = tab.history.go_forward(&current) {
@@ -43,7 +49,7 @@ impl App {
     }
 
     pub(super) fn go_up(&mut self, shared: &Shared) {
-        if let Some(list) = self.tabs.active_list_mut() {
+        if let Some(list) = self.list_mut() {
             list.go_up(&shared.settings);
         }
     }
@@ -68,7 +74,18 @@ impl App {
             show_hidden: shared.settings.show_hidden,
             recent: shared.session.recent_folders.menu(&current, 15, case).collect(),
         };
-        let Some(action) = self.nav.show(ui, &env) else { return };
+        let full = ui.max_rect();
+        let find_width = crate::find::box_width(full.width());
+        let find_rect = egui::Rect::from_center_size(
+            egui::pos2(full.right() - 8.0 - find_width / 2.0, full.center().y),
+            egui::vec2(find_width, m::CONTROL_HEIGHT),
+        );
+        let mut nav_ui = ui.new_child(egui::UiBuilder::new().max_rect(full.with_max_x(find_rect.left() - 2.0)));
+        let action = self.nav.show(&mut nav_ui, &env);
+        if let Some(list) = self.tabs.active_list_mut() {
+            crate::find::search_box(ui, find_rect, list, &mut self.find, &shared.settings);
+        }
+        let Some(action) = action else { return };
         match action {
             NavAction::Back => self.go_back(shared),
             NavAction::Forward => self.go_forward(shared),
@@ -177,7 +194,14 @@ impl App {
     /// Watches the folders of the tabs that have a list; reloads the ones that changed.
     fn watch_folders(&mut self, ctx: &egui::Context, settings: &filemar_core::settings::Settings) {
         let Some(watch) = &mut self.watch else { return };
-        let folders = self.tabs.tabs.iter().filter_map(|t| t.list.as_ref().map(|l| l.folder()));
+        let second = self.second.as_ref().map(|s| s.list.folder());
+        let folders = self
+            .tabs
+            .tabs
+            .iter()
+            .filter_map(|t| t.list.as_ref().map(|l| l.folder()))
+            .chain(second)
+            .filter(|f| !crate::archive::in_zip(f));
         watch.sync(folders);
         let mut changed = Vec::new();
         watch.changed(ctx, &mut changed);
@@ -190,6 +214,11 @@ impl App {
             }
         }
         for (folder, what) in changed {
+            if let Some(second) = &mut self.second
+                && second.list.folder() == folder
+            {
+                second.list.folder_changed(what.clone(), true);
+            }
             let active = self.tabs.active;
             let mut what = Some(what);
             // Several tabs may show the folder: the visible one merges the entries, the others reload when shown.

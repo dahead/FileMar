@@ -40,6 +40,11 @@ impl FileList {
 
     /// Shows `folder` without recording it in the history (back / forward).
     pub fn show_folder(&mut self, folder: PathBuf, settings: &Settings) {
+        if self.search.take().is_some() {
+            // Search results are not cached (the folder's own items already are).
+            self.folder = PathBuf::new();
+        }
+        self.reset_find();
         self.stash();
         let case = self.platform.path_case();
         self.mode = settings.view_for(&folder, case, None);
@@ -73,7 +78,7 @@ impl FileList {
     }
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).
-    fn stash(&mut self) {
+    pub(super) fn stash(&mut self) {
         if self.folder.as_os_str().is_empty() || self.loader.is_some() || self.error.is_some() {
             return;
         }
@@ -100,6 +105,11 @@ impl FileList {
 
     /// Reads the folder again, keeping the items on screen, the selection and the scroll position.
     pub fn refresh(&mut self) {
+        if let Some(r) = &self.search {
+            let (scope, query) = (r.scope, r.query.clone());
+            self.run_search(scope, &query);
+            return;
+        }
         let names: Vec<String> =
             self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
@@ -109,6 +119,9 @@ impl FileList {
     /// The watcher saw changes in the folder: the changed entries are read on a worker and merged in
     /// ([`Self::apply_changes`]). A background tab, a folder still loading, or a whole-folder change reloads instead.
     pub fn folder_changed(&mut self, changed: Changed, visible: bool) {
+        if self.search.is_some() {
+            return; // the results stay as found
+        }
         let names = match changed {
             Changed::Entries(names) if visible && self.loader.is_none() && self.error.is_none() => names,
             _ => {

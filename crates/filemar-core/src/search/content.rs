@@ -5,7 +5,7 @@
 use super::{SearchOptions, walk};
 use crate::control::Control;
 use crate::dir_reader::DirReader;
-use crate::listing::{ATTR_DIRECTORY, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS};
+use crate::listing::{ATTR_DIRECTORY, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS, ItemMeta};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -87,6 +87,8 @@ const SKIPPED_EXTENSIONS: &[&str] = &[
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContentHit {
     pub path: PathBuf,
+    /// Metadata of the file as seen while walking.
+    pub meta: ItemMeta,
     /// 1-based number of the first matching line.
     pub line: usize,
     /// The trimmed line, shortened to a window around the match if it is long.
@@ -109,20 +111,20 @@ pub fn content_search(
     }
     let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(2, 8));
     let hits = AtomicUsize::new(0);
-    let (tx, rx) = mpsc::sync_channel::<PathBuf>(1024);
+    let (tx, rx) = mpsc::sync_channel::<(PathBuf, ItemMeta)>(1024);
     let rx = Mutex::new(rx);
     std::thread::scope(|s| {
         for _ in 0..workers {
             s.spawn(|| {
                 loop {
-                    let Ok(path) = rx.lock().unwrap_or_else(|e| e.into_inner()).recv() else { return };
+                    let Ok((path, meta)) = rx.lock().unwrap_or_else(|e| e.into_inner()).recv() else { return };
                     if control.is_cancelled() || hits.load(Ordering::Relaxed) >= options.max_results {
                         continue; // drain the queue so the walker can finish
                     }
                     if let Ok(Some((line, snippet))) = find_in_file(&path, &term)
                         && hits.fetch_add(1, Ordering::Relaxed) < options.max_results
                     {
-                        on_hit(ContentHit { path, line, snippet });
+                        on_hit(ContentHit { path, meta, line, snippet });
                     }
                 }
             });
@@ -132,7 +134,7 @@ pub fn content_search(
                 && meta.size > 0
                 && meta.size <= MAX_FILE_SIZE
                 && !has_skipped_extension(name.to_string_lossy().as_ref());
-            if candidate && tx.send(dir.join(name)).is_err() {
+            if candidate && tx.send((dir.join(name), *meta)).is_err() {
                 return false;
             }
             hits.load(Ordering::Relaxed) < options.max_results
