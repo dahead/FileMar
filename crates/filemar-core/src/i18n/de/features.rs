@@ -129,4 +129,12 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Scanning … {} in {} files", "Wird gelesen … {} in {} Dateien"),
     ("{} in {} files", "{} in {} Dateien"),
     ("{} smaller files", "{} kleinere Dateien"),
+    // ---- Preview formats
+    ("Cannot read the folder: {}", "Der Ordner kann nicht gelesen werden: {}"),
+    ("{} folders, {} files ({})", "{} Ordner, {} Dateien ({})"),
+    ("ZIP file: {} files, {} unpacked", "ZIP-Datei: {} Dateien, {} entpackt"),
+    ("{} rows, {} columns", "{} Zeilen, {} Spalten"),
+    ("Binary file, {}", "Binärdatei, {}"),
+    // ---- Preview formats (ZIP)
+    ("Cannot read the ZIP file: {}", "Die ZIP-Datei kann nicht gelesen werden: {}"),
 ];
