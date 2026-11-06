@@ -196,6 +196,10 @@ impl ApplicationHandler<UserEvent> for Runner {
             }
         }
         self.start_outside_connections();
+        let (platform, proxy) = (self.shared.platform, self.proxy.clone());
+        let _ = std::thread::Builder::new().name("accent".into()).spawn(move || {
+            let _ = proxy.send_event(UserEvent::Accent(platform.accent_colors()));
+        });
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
@@ -208,6 +212,15 @@ impl ApplicationHandler<UserEvent> for Runner {
             UserEvent::GpuProbed(result) => self.on_gpu_probed(result),
             UserEvent::Args(args) => self.on_args(event_loop, args),
             UserEvent::Tray(event) => self.on_tray(event_loop, event),
+            UserEvent::Accent(Some(accent)) => {
+                let rgb = |c: [u8; 3]| egui::Color32::from_rgb(c[0], c[1], c[2]);
+                if crate::theme::palettes::set_system_accent(rgb(accent.light), rgb(accent.dark)) {
+                    // Every window applies its theme again in its next frame.
+                    self.shared.settings_version += 1;
+                    self.redraw_all();
+                }
+            }
+            UserEvent::Accent(None) => {}
             UserEvent::Dnd(id, event) => {
                 if let Some(state) = self.windows.get_mut(&id) {
                     let scale = state.window.scale_factor() as f32 * state.ctx.zoom_factor();

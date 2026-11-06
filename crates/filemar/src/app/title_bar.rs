@@ -41,6 +41,9 @@ impl App {
         }
 
         if fullscreen {
+            if let Some(chrome) = &self.chrome {
+                chrome.set_maximize_button(None);
+            }
             return;
         }
         let mut x = rect.right();
@@ -48,7 +51,22 @@ impl App {
             let button =
                 Rect::from_min_max(Pos2::new(x - m::CAPTION_BUTTON_WIDTH, rect.top()), Pos2::new(x, rect.bottom()));
             x -= m::CAPTION_BUTTON_WIDTH;
-            if caption_button(ui, button, caption, maximized, palette) {
+            // Windows 11: the system knows where the maximize button is (snap layouts) and reports its state.
+            let system = match (&self.chrome, caption) {
+                (Some(chrome), Caption::Maximize) => {
+                    let ppp = ctx.pixels_per_point();
+                    let px = |v: f32| (v * ppp).round() as i32;
+                    chrome.set_maximize_button(Some([
+                        px(button.left()),
+                        px(button.top()),
+                        px(button.right()),
+                        px(button.bottom()),
+                    ]));
+                    Some(chrome.maximize_button())
+                }
+                _ => None,
+            };
+            if caption_button(ui, button, caption, maximized, system, palette) {
                 match caption {
                     Caption::Minimize if shared.tray && shared.settings.minimize_to_tray => {
                         shared.requests.push(Request::Hide);
@@ -93,11 +111,23 @@ impl App {
 }
 
 /// Paints one caption button; returns true when clicked.
-fn caption_button(ui: &mut Ui, rect: Rect, caption: Caption, maximized: bool, p: &Palette) -> bool {
+/// `system`: the button's state as the system reports it (it gets the pointer instead of egui, see
+/// `filemar_platform::chrome`).
+fn caption_button(
+    ui: &mut Ui,
+    rect: Rect,
+    caption: Caption,
+    maximized: bool,
+    system: Option<filemar_platform::chrome::ButtonState>,
+    p: &Palette,
+) -> bool {
     let response = ui.interact(rect, ui.scope_id().with(("caption", caption as u8)), Sense::click());
     let close = caption == Caption::Close;
+    let sys = system.unwrap_or_default();
+    let pressed = response.is_pointer_button_down_on() || sys.pressed;
+    let hovered = response.hovered() || sys.hovered;
     // Windows 11: neutral overlay on hover, red for close; pressed is a little dimmer.
-    let (fill, glyph) = match (response.is_pointer_button_down_on(), response.hovered(), close) {
+    let (fill, glyph) = match (pressed, hovered, close) {
         (true, _, true) => (Color32::from_rgb(0xC4, 0x2B, 0x1C).gamma_multiply(0.85), Color32::WHITE),
         (false, true, true) => (Color32::from_rgb(0xC4, 0x2B, 0x1C), Color32::WHITE),
         (true, _, false) => (theme::mix(p.window, p.text, 0.06), p.text_secondary),

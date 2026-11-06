@@ -4,6 +4,7 @@
 //! Everything that may block (icons, thumbnails, locations, clipboard, disk space) is meant to run on worker
 //! threads, never on the UI thread.
 
+pub mod chrome;
 pub mod dnd;
 pub mod image_util;
 pub mod instance;
@@ -79,6 +80,15 @@ pub trait Platform: Send + Sync {
     /// own thread.
     fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()>;
 
+    /// System decorations of `window`'s own title bar: Windows 11 snap layouts on the maximize button. Call once
+    /// per window, on the UI thread, after it was created; `repaint` is called when the button's state changes.
+    /// `None` where the system adds nothing.
+    fn attach_chrome(
+        &self,
+        window: dnd::NativeWindow,
+        repaint: chrome::Repaint,
+    ) -> Option<Box<dyn chrome::WindowChrome>>;
+
     // ---- Locations ------------------------------------------------------------------------------------------
     /// Sidebar locations: user folders, cloud folders, bookmarks, drives/mounts, network. Fast: never waits for
     /// a network server (reachability is checked separately).
@@ -101,6 +111,8 @@ pub trait Platform: Send + Sync {
     fn ui_font(&self) -> Option<FontFace>;
     /// The user's UI language as a locale name ("de-DE", "en_US.UTF-8"; "" if unknown). Cheap.
     fn ui_language(&self) -> String;
+    /// The user's accent color, if the system has one. May block (D-Bus on Linux): call it from a worker.
+    fn accent_colors(&self) -> Option<AccentColors>;
 
     // ---- Embedded shells ------------------------------------------------------------------------------------
     /// Installed shells, the default one first. Looks at the disk: call it from a worker.
@@ -116,6 +128,15 @@ pub trait Platform: Send + Sync {
 
 /// Command line switch added to the autostart entry, so the app knows it was started at login.
 pub const AUTOSTART_SWITCH: &str = "--autostart";
+
+/// Window attributes with the platform's additions for filemar's undecorated windows (Windows: keep the DWM
+/// shadow and the frame styles that snapping needs).
+pub fn window_attributes(attrs: winit::window::WindowAttributes) -> winit::window::WindowAttributes {
+    #[cfg(windows)]
+    return windows::chrome::window_attributes(attrs);
+    #[cfg(target_os = "linux")]
+    return attrs;
+}
 
 /// The implementation for the platform filemar was built for.
 pub fn current() -> &'static dyn Platform {

@@ -1237,8 +1237,10 @@ dependencies = [
  "wayland-client",
  "windows",
  "windows-core",
+ "winit",
  "wl-clipboard-rs",
  "x11rb 0.14.0",
+ "zbus",
 ]
 
 [[package]]

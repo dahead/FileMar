@@ -353,8 +353,12 @@ Result (2026-11-06):
   bar (hidden by default, "Always show menu bar"); command palette Ctrl+Shift+P.
 - Own title bar on an undecorated window: drag, double-click maximize, caption buttons, resize at the edges.
 - Reduced motion: setting `reduce_motion` (Automatic = CPU renderer without a real GPU); sets egui's animation time.
-- Open: on Windows the undecorated window has no DWM shadow/snap layouts yet (needs `WM_NCCALCSIZE`/`WM_NCHITTEST`
-  in the platform layer); accent color from the OS; settings UI for renderer/motion (phase 11).
+- Done later (open-items pass after phase 11): Windows DWM shadow (winit `undecorated_shadow` through
+  `filemar_platform::window_attributes`) and Windows 11 snap layouts (`Platform::attach_chrome`: a window subclass
+  answers `HTMAXBUTTON` over the app's maximize button, reports hover/press, maximizes/restores on release);
+  accent color from the OS (`Platform::accent_colors` on a worker: Windows `AccentPalette`, Linux portal
+  `org.freedesktop.appearance accent-color` or KDE `kdeglobals`) for System/Light/Dark; settings UI in phase 11.
+  Windows part builds and passes clippy, not run yet.
 
 ### Phase 5 – File list
 Details view (sortable/reorderable/resizable columns, show/hide), List, Tiles, medium/large icons with thumbnails,

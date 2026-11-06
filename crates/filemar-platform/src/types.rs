@@ -144,3 +144,10 @@ pub type TrayCallback = Arc<dyn Fn(TrayEvent) + Send + Sync>;
 pub trait TrayHandle: Send {
     fn set_tooltip(&self, tooltip: &str);
 }
+
+/// The user's accent color in the shades the system uses on light and on dark backgrounds (RGB).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AccentColors {
+    pub light: [u8; 3],
+    pub dark: [u8; 3],
+}

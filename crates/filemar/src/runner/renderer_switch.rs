@@ -23,6 +23,8 @@ pub enum UserEvent {
     Tray(filemar_platform::TrayEvent),
     /// Native drag & drop event of the window.
     Dnd(WindowId, filemar_platform::dnd::DndEvent),
+    /// The system's accent color was read (background, at start).
+    Accent(Option<filemar_platform::AccentColors>),
 }
 
 pub enum ProbeResult {
