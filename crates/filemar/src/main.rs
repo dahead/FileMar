@@ -33,6 +33,7 @@ mod sidebar;
 mod tabs;
 mod terminal;
 mod theme;
+mod toolbar;
 mod update;
 mod watch;
 

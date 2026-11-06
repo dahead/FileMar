@@ -137,6 +137,7 @@ fn details(ui: &mut Ui, c: &mut CustomCommand, run_as_admin: bool) -> bool {
         }
     });
     changed |= ui.checkbox(&mut c.in_context_menu, t("Show in the context menu")).changed();
+    changed |= ui.checkbox(&mut c.on_toolbar, t("Show as a button in the command bar")).changed();
     changed |= ui.checkbox(&mut c.per_item, t("Start once per selected item")).changed();
     if run_as_admin {
         changed |= ui.checkbox(&mut c.run_as_admin, t("Run as administrator")).changed();

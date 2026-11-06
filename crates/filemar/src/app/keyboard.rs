@@ -2,6 +2,7 @@
 //! pressing and releasing Alt alone toggles it; Alt used together with another key does not).
 
 use super::{App, Shared};
+use crate::commands::Cmd;
 use egui::{Event, Key};
 
 #[derive(Default)]
@@ -61,7 +62,9 @@ impl App {
                     // While a text field has focus, only shortcuts with Ctrl/Alt reach commands (typing stays typing).
                     let m = shortcut.modifiers;
                     let plain = !m.command && !m.ctrl && !m.alt;
-                    if typing && (plain || (!m.shift && is_text_editing(shortcut.logical_key))) {
+                    // F6 leaves a text field as well (focus cycle).
+                    let pane = matches!(cmd, Cmd::FocusNextPane | Cmd::FocusPreviousPane);
+                    if typing && !pane && (plain || (!m.shift && is_text_editing(shortcut.logical_key))) {
                         continue;
                     }
                     if i.consume_shortcut(shortcut) {
@@ -77,25 +80,30 @@ impl App {
         }
     }
 
-    /// True when Alt was pressed and released on its own.
+    /// True when Alt was pressed and released on its own. The events are walked in order: a quick tap delivers
+    /// press and release within one frame, so the modifier state at the end of the frame never shows it.
     fn toggle_menu_bar_with_alt(&mut self, ctx: &egui::Context) -> bool {
-        let (alt, other_input) = ctx.input(|i| {
-            let other = i.events.iter().any(|e| matches!(e, Event::Key { .. } | Event::PointerButton { .. }))
-                || i.modifiers.ctrl
-                || i.modifiers.shift;
-            (i.modifiers.alt, other)
-        });
         let tracker = &mut self.alt;
         let mut toggle = false;
-        if alt && !tracker.was_down {
-            tracker.alone = !other_input;
-        } else if alt && other_input {
-            tracker.alone = false;
-        } else if !alt && tracker.was_down {
-            toggle = tracker.alone && !other_input;
-            tracker.alone = false;
-        }
-        tracker.was_down = alt;
+        ctx.input(|i| {
+            for event in &i.events {
+                match event {
+                    Event::ModifiersChanged(m) => {
+                        if m.alt && !tracker.was_down {
+                            tracker.alone = !m.ctrl && !m.shift && !m.command;
+                        } else if m.alt && (m.ctrl || m.shift) {
+                            tracker.alone = false;
+                        } else if !m.alt && tracker.was_down {
+                            toggle ^= tracker.alone;
+                            tracker.alone = false;
+                        }
+                        tracker.was_down = m.alt;
+                    }
+                    Event::Key { .. } | Event::PointerButton { .. } | Event::Text(_) => tracker.alone = false,
+                    _ => {}
+                }
+            }
+        });
         toggle
     }
 }

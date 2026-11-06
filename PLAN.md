@@ -26,6 +26,7 @@ newer than this plan go into the phase whose area they belong to.
 | 11 – Settings, help, language | **done** (2026-11-06), builds and clippy clean for Linux and Windows; not tested by hand |
 | 12 – Updates and packaging | **done** (2026-11-06), update flow checked end to end on Linux (share source, headless); Windows (WinHTTP, ZIP), AppImage, .deb and Codeberg upload not run yet |
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
+| 14 – Feature list gaps | **in progress** (2026-11-06) |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -692,6 +693,25 @@ Result (2026-11-06; Linux checked in the headless sway, Windows code clippy clea
   ~465 MB but makes sort/filter frames 25–40 % slower, so it was not taken (performance first). Still open: drop
   the GPU device when no window can present with it.
 - `scripts/headless.sh`: `FILEMAR_HEADLESS_BIN` runs another binary (e.g. the release build).
+
+### Phase 14 – Feature list gaps
+Everything in `docs/fileman-features.md` that phases 1–13 did not cover yet (audit of 2026-11-06):
+- Command toolbar like FileMan's (in the navigation bar row): New ▾ (folder, text document, tab, window), cut, copy,
+  paste, rename, delete, Sort ▾, View ▾, custom command buttons, quick filters, favorite and hidden-items toggles,
+  shell button with its menu, settings.
+- Keyboard: second shortcuts (Ctrl+F4 close tab, Ctrl+E / F3 filter, Ctrl+K quick jump, Alt+D / F4 address bar,
+  Ctrl+R refresh), focus cycle with F6 (address bar → filter → sidebar → file list → shell), Shift+F11 cycles
+  window → full screen with tab bar → full screen with the current tab only.
+- Open and run: open in new window, open file location (search results), open in terminal (Windows Terminal /
+  the desktop's terminal emulator), create shortcut (Windows `.lnk`, Linux symbolic link).
+- Copy hash / Properties hash: algorithm setting SHA-256, SHA-1, MD5, SHA-384, SHA-512.
+- Custom commands optionally as toolbar buttons (with the program's icon), in the command toolbar.
+- Sidebar: import pinned folders from the system (Explorer Quick Access on Windows, GTK bookmarks on Linux).
+- Replace the system file manager: open folders with filemar by default (setting).
+- Window: colored window border, resize grip in the status bar.
+- Fast exit (windows disappear at once, shells terminated together, watchdog after 4 s, slow exits logged to
+  `exit.log`), `FILEMAR_TRACE=<log>` startup/exit timestamps, `FILEMAR_THEME_SHOTS=<folder>` theme screenshots,
+  `FILEMAR_BENCH_ONLY=…` with more self-test scenarios.
 
 ---
 
