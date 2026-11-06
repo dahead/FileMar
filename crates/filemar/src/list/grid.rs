@@ -31,7 +31,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
         let st: ItemState = list.item_state(item, row);
         paint::background(&painter, rect, st, p);
         let it = *list.listing.item(item as usize);
-        let fade = if it.is_hidden() { m::HIDDEN_OPACITY } else { 1.0 };
+        let fade = list.fade(item, &it);
         let text = p.text.gamma_multiply(fade);
         let name = list.listing.name(item as usize);
         match mode {

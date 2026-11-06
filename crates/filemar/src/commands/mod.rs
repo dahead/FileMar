@@ -8,6 +8,7 @@ mod table;
 pub use table::COMMANDS;
 
 use egui::{Key, KeyboardShortcut, Modifiers};
+use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,8 @@ pub enum Cmd {
     CompressToZip,
     OpenInSystemFileManager,
     Properties,
+    /// The system's own context menu (Windows "Show more options").
+    ShowMoreOptions,
     CloseWindow,
     Exit,
     // Edit
@@ -35,6 +38,8 @@ pub enum Cmd {
     Cut,
     Copy,
     Paste,
+    /// Paste into the selected folder (context menu of a folder).
+    PasteIntoFolder,
     CopyToSecondList,
     MoveToSecondList,
     Rename,
@@ -56,6 +61,10 @@ pub enum Cmd {
     AlwaysShowMenuBar,
     Theme(Theme),
     FullScreen,
+    /// Sort the lists by this key.
+    SortBy(SortKey),
+    /// Sort direction: `true` = descending.
+    SortDescending(bool),
     CalculateFolderSizes,
     Refresh,
     // Go

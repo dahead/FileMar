@@ -4,6 +4,7 @@ mod autostart;
 mod clipboard;
 mod desktop_entry;
 mod dir_reader;
+mod dnd;
 mod fonts;
 mod icons;
 mod locations;
@@ -13,6 +14,7 @@ mod thumbnails;
 mod tray;
 mod xdg;
 
+use crate::dnd::{DndCallback, DndWindow, NativeWindow};
 use crate::trash::SystemTrash;
 use crate::{
     AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, ParentWindow, Platform, TrayCallback,
@@ -37,7 +39,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities { run_as_admin: false, open_with_dialog: false, trash_name: "Trash" }
+        Capabilities { run_as_admin: false, open_with_dialog: false, trash_name: "Trash", native_menu: false }
     }
 
     fn path_case(&self) -> PathCase {
@@ -98,6 +100,14 @@ impl Platform for LinuxPlatform {
 
     fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
         clipboard::set_files(paths, cut)
+    }
+
+    fn attach_dnd(&self, window: NativeWindow, events: DndCallback) -> Option<Box<dyn DndWindow>> {
+        dnd::attach(window, events)
+    }
+
+    fn show_native_menu(&self, _paths: &[PathBuf], _parent: ParentWindow, _at: (i32, i32)) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
     }
 
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {

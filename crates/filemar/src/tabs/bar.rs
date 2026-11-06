@@ -90,6 +90,8 @@ pub struct BarState {
     scrolled_to: Option<u64>,
     /// Open the "List all tabs" menu in the next frame (command).
     pub(super) open_list: bool,
+    /// Tab under a file drag and since when (it is shown after a moment, "spring-loaded").
+    pub(super) spring: Option<(u64, f64)>,
 }
 
 impl BarState {
@@ -150,7 +152,8 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
                 let id = sui.scope_id().with(("tab", tabs.tabs[i].id));
                 let resp = sui.interact(rect, id, Sense::click_and_drag());
                 let active = i == tabs.active;
-                let hovered = resp.hovered() && !dragging;
+                let file_drop = drag::file_drop_on_tab(tabs, &ctx, rect, i, &mut cmds);
+                let hovered = (resp.hovered() && !dragging) || file_drop;
                 let show_close = !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
                 let close = show_close.then(|| {
                     let r = paint::close_rect(rect);

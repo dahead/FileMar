@@ -3,6 +3,7 @@
 
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_shift, key, shift};
 use egui::{Key, KeyboardShortcut};
+use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
 
 const fn c(
@@ -50,14 +51,16 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::ExtractTo, File, 2, "Extract to …", None, false),
     c(Cmd::CompressToZip, File, 2, "Compress to ZIP", None, false),
     c(Cmd::OpenInSystemFileManager, File, 3, "Open in system file manager", None, false),
+    c(Cmd::ShowMoreOptions, File, 3, "Show more options …", None, true),
     c(Cmd::Properties, File, 3, "Properties", alt(Key::Enter), false),
     c(Cmd::CloseWindow, File, 4, "Close window", alt(Key::F4), true),
     c(Cmd::Exit, File, 4, "Exit", ctrl(Key::Q), true),
     // ---- Edit
     c(Cmd::Undo, Edit, 0, "Undo", ctrl(Key::Z), true),
-    c(Cmd::Cut, Edit, 1, "Cut", ctrl(Key::X), false),
-    c(Cmd::Copy, Edit, 1, "Copy", ctrl(Key::C), false),
-    c(Cmd::Paste, Edit, 1, "Paste", ctrl(Key::V), false),
+    c(Cmd::Cut, Edit, 1, "Cut", ctrl(Key::X), true),
+    c(Cmd::Copy, Edit, 1, "Copy", ctrl(Key::C), true),
+    c(Cmd::Paste, Edit, 1, "Paste", ctrl(Key::V), true),
+    c(Cmd::PasteIntoFolder, Edit, 1, "Paste into folder", None, true),
     c(Cmd::CopyToSecondList, Edit, 1, "Copy to second list", None, false),
     c(Cmd::MoveToSecondList, Edit, 1, "Move to second list", None, false),
     c(Cmd::Rename, Edit, 2, "Rename", key(Key::F2), true),
@@ -101,6 +104,13 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::Theme(Theme::Neon), View, 2, "Theme", "Neon (dark)", true),
     sub(Cmd::Theme(Theme::Miami), View, 2, "Theme", "Miami (dark)", true),
     c(Cmd::FullScreen, View, 3, "Full screen", key(Key::F11), true),
+    sub(Cmd::SortBy(SortKey::Name), View, 4, "Sort by", "Name", true),
+    sub(Cmd::SortBy(SortKey::Modified), View, 4, "Sort by", "Date modified", true),
+    sub(Cmd::SortBy(SortKey::Type), View, 4, "Sort by", "Type", true),
+    sub(Cmd::SortBy(SortKey::Size), View, 4, "Sort by", "Size", true),
+    sub(Cmd::SortBy(SortKey::Created), View, 4, "Sort by", "Date created", true),
+    sub(Cmd::SortDescending(false), View, 4, "Sort by", "Ascending", true),
+    sub(Cmd::SortDescending(true), View, 4, "Sort by", "Descending", true),
     c(Cmd::CalculateFolderSizes, View, 4, "Calculate folder sizes", None, false),
     c(Cmd::Refresh, View, 4, "Refresh", key(Key::F5), true),
     // ---- Go

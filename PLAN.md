@@ -16,8 +16,9 @@ FileMan (settings, update channel, command line, names) is required or intended.
 | 5 – File list | **done** (2026-11-06), check on Windows pending |
 | 6 – Tabs, navigation, windows | **done** (2026-11-06), checked on Linux/Hyprland except mouse interaction; Windows pending |
 | 7 – File operations UI | **done** (2026-11-06), copy/move are started from phase 8 on (clipboard, drag & drop) |
-| 8 – Clipboard, drag & drop, context menu | **next** |
-| 9–13 | open |
+| 8 – Clipboard, drag & drop, context menu | **done** (2026-11-06), manual tests on Windows and Hyprland pending |
+| 9 – Feature tier | **next** |
+| 10–13 | open |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -460,6 +461,38 @@ Result (2026-11-06):
 ### Phase 8 – Clipboard, drag & drop, context menu
 Copy/cut/paste (interoperable with Explorer and Nautilus/Dolphin), drag & drop in/out and inside the app,
 lean own context menu (Open – Clipboard – Edit – Organize – Details), Windows: "Show more options" native menu.
+
+Result (2026-11-06, builds and clippy clean for Linux and Windows; nothing tested by hand yet):
+- Clipboard (`app/clipboard.rs`): Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V) and "Paste into folder" through the
+  platform's file lists (Explorer/Nautilus/Dolphin formats), read and written on workers; paste starts a copy or
+  move operation, cut items are faded in every window and can be pasted once (the clipboard is emptied, like
+  Explorer). Ctrl+C/X/V (and Shift+Del on Windows) reach the commands as keys unless a text field has the keyboard
+  (`runner`: egui-winit's clipboard shortcuts are switched per key event) – this also fixes Shift+Del on Windows.
+- Context menu (`app/context_menu.rs`) from the command registry: items (Open in bold – Open in new tab – Cut, Copy,
+  Paste into folder, Copy path – Rename, Delete – Folder color – Show more options, Properties) and free space
+  (View, Sort by, Refresh – Paste, New, Copy path – Favorite). New commands: Sort by (key, ascending/descending),
+  Paste into folder, Show more options. Windows: Shift+right-click opens the system menu directly.
+- Drag & drop (`drop.rs`, `app/dnd.rs`, `list/drag.rs`): dragging the selection in the list is an egui payload; drop
+  targets are folder items, the list background, tabs (hovering 0.6 s shows the tab), sidebar entries and
+  breadcrumbs; each asks `drop::offer` and is highlighted. Effect rule like Explorer: Ctrl copies, Shift moves,
+  otherwise move on the same drive (longest matching drive/network location) and copy to another; never into a
+  dragged folder or its own folder (Ctrl there duplicates). A badge next to the pointer says "Move to Documents ·
+  3 items". Escape cancels. Leaving the window hands the drag to the system (`DndWindow::start_drag`); egui gets a
+  synthesized button release.
+- Platform (`filemar-platform/src/dnd.rs`, `Platform::attach_dnd`, `show_native_menu`): the app answers the system
+  drop target with the effect of the frame's target (one frame later). Windows (`windows/dnd/`): own `IDropTarget`
+  replaces winit's (position, Ctrl/Shift/Alt, Explorer drag image via `IDropTargetHelper`); a move into filemar
+  reports "no effect" to the source so it never deletes the originals (filemar moves them itself); drag out with
+  `SHDoDragDrop` and Explorer's own data object on an own OLE thread (`AttachThreadInput`), so the windows keep
+  rendering. Native context menu (`windows/context_menu.rs`) on an own STA thread with a hidden owner window
+  (`IContextMenu2/3` submenus). Linux/Wayland (`linux/dnd/`): own `wl_data_device`, `wl_seat` and `wl_pointer` on
+  winit's connection (`wayland-backend` `client_system`, shared per display, own dispatcher thread); drop in reads
+  `text/uri-list` as soon as the drag enters; drag out offers `text/uri-list` + `x-special/gnome-copied-files`.
+  X11: drops come through winit (`DroppedFile`, no hover feedback); dragging out is not possible (winit's
+  connection holds the pointer grab).
+- Open: keyboard opening of the context menu (Menu key / Shift+F10); selecting pasted/dropped items; virtual files
+  (Outlook attachments, RDP); X11 drag out; Windows tests (drag-out thread, optimized move, context menu thread
+  lifetime) and Hyprland tests (Nautilus/Dolphin both ways, between filemar windows, exit during a drag).
 
 ### Phase 9 – Feature tier
 Dual pane, preview pane (text, image, Markdown, JSON; Windows preview handlers optional), quick look, filter (Ctrl+F),

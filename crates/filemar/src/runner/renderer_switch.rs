@@ -19,6 +19,8 @@ pub enum UserEvent {
     /// Command line of a later instance (single instance).
     Args(Vec<String>),
     Tray(filemar_platform::TrayEvent),
+    /// Native drag & drop event of the window.
+    Dnd(WindowId, filemar_platform::dnd::DndEvent),
 }
 
 pub enum ProbeResult {

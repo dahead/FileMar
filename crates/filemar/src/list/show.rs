@@ -2,7 +2,7 @@
 //! header (details), the rubber band, inline rename, and the status bar text.
 
 use super::layout::Layout;
-use super::{Env, FileList, columns, details, grid, keys, pointer, rename};
+use super::{Env, FileList, columns, details, drag, grid, keys, pointer, rename};
 use crate::theme::metrics as m;
 use egui::{Align2, Rect, ScrollArea, Sense, Ui, Vec2, scroll_area::ScrollSource, vec2};
 use filemar_core::settings::ViewMode;
@@ -31,10 +31,12 @@ pub(super) fn icon_cell(icon: f32) -> Vec2 {
 }
 
 impl FileList {
-    pub fn show(&mut self, ui: &mut Ui, env: &mut Env) {
+    /// Draws the list; returns the response of its content area (for the context menu).
+    pub fn show(&mut self, ui: &mut Ui, env: &mut Env) -> egui::Response {
         self.reload_if_stale();
         self.receive(env.settings);
         self.sync_settings(env.settings);
+        self.sync_cut(env.cut);
         let available = ui.available_size();
         let cloud = self.is_cloud();
         let layout = match self.mode {
@@ -70,6 +72,7 @@ impl FileList {
             }
             let frame = Frame { layout, origin: rect.min, viewport, clip };
             pointer::handle(self, ui, &response, &frame, env);
+            drag::drop_target(self, ui, &frame);
             if let Some(item) = self.scroll_to.take()
                 && let Some(row) = super::selection::row_of(&self.view, item)
             {
@@ -91,8 +94,10 @@ impl FileList {
                 rename::show(self, ui, &frame, env);
             }
             self.empty_message(ui, &frame, env);
+            response
         });
         self.scroll_offset = output.state.clamped_offset();
+        output.inner
     }
 
     fn empty_message(&self, ui: &Ui, frame: &Frame, env: &Env) {

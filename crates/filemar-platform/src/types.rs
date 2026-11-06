@@ -35,6 +35,9 @@ pub struct Capabilities {
     pub open_with_dialog: bool,
     /// What the user knows the trash as: "Recycle Bin" (Windows), "Trash" (Linux desktops).
     pub trash_name: &'static str,
+    /// The system has its own file context menu ([`crate::Platform::show_native_menu`], Windows "Show more
+    /// options").
+    pub native_menu: bool,
 }
 
 /// An application that can open a file (Linux desktop entry).

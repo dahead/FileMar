@@ -1,0 +1,149 @@
+//! Context menu of the file list, lean like FileMan's: Open – Clipboard – Edit – Organize – Details for items,
+//! View – Clipboard/New – Organize for free space. Entries come from the command registry (label, shortcut,
+//! enabled state); commands that are not ready yet are left out. On Windows "Show more options …" and
+//! Shift+right-click open the system's full menu.
+
+use super::{App, Shared};
+use crate::commands::{COMMANDS, Cmd, Command};
+use crate::theme::metrics as m;
+use egui::{Context, Response, RichText, Ui};
+use filemar_platform::ParentWindow;
+
+impl App {
+    /// Shows the context menu of the file list (`response` covers the list content).
+    pub(super) fn list_context_menu(&mut self, ctx: &Context, response: &Response, shared: &mut Shared) {
+        let has_selection = self.tabs.active_list().is_some_and(|l| l.has_selection());
+        let shift = ctx.input(|i| i.modifiers.shift);
+        if response.secondary_clicked() && shift && has_selection && shared.platform.capabilities().native_menu {
+            self.native_menu(ctx, shared);
+            return;
+        }
+        let mut clicked = None;
+        response.context_menu(|ui| {
+            ui.set_min_width(m::MENU_MIN_WIDTH);
+            let mut menu = MenuBuilder { app: self, ctx, shared, clicked: &mut clicked, last_group: None };
+            if has_selection {
+                menu.item_menu(ui);
+            } else {
+                menu.background_menu(ui);
+            }
+        });
+        if let Some(cmd) = clicked {
+            self.run_command(ctx, cmd, shared);
+        }
+    }
+
+    /// The system's context menu for the selection (or the shown folder) at the pointer.
+    pub(super) fn native_menu(&mut self, ctx: &Context, shared: &Shared) {
+        let Some(list) = self.tabs.active_list() else { return };
+        let mut paths = list.selected_paths();
+        if paths.is_empty() {
+            paths.push(list.folder().to_path_buf());
+        }
+        let (inner, ppp) = ctx.input(|i| (i.viewport().inner_rect, i.viewport().native_pixels_per_point));
+        let pointer = ctx.pointer_latest_pos().unwrap_or_else(|| ctx.content_rect().center());
+        let at = inner.map_or(pointer, |r| r.min + pointer.to_vec2());
+        let ppp = ppp.unwrap_or(1.0);
+        let at = ((at.x * ppp).round() as i32, (at.y * ppp).round() as i32);
+        if let Err(e) = shared.platform.show_native_menu(&paths, ParentWindow::default(), at)
+            && let Some(list) = self.tabs.active_list_mut()
+        {
+            list.show_message(format!("Cannot show the system menu: {e}"), true);
+        }
+    }
+}
+
+struct MenuBuilder<'a> {
+    app: &'a App,
+    ctx: &'a Context,
+    shared: &'a Shared,
+    clicked: &'a mut Option<Cmd>,
+    /// Group of the last entry: a new group starts with a separator.
+    last_group: Option<u8>,
+}
+
+impl MenuBuilder<'_> {
+    fn item_menu(&mut self, ui: &mut Ui) {
+        let list = self.app.tabs.active_list();
+        let folders = list.map_or(0, |l| l.selected_folders());
+        self.entry(ui, 0, Cmd::Open, true);
+        if folders > 0 {
+            self.entry(ui, 0, Cmd::OpenInNewTab, false);
+        }
+        self.entry(ui, 0, Cmd::OpenWith, false);
+        self.entry(ui, 1, Cmd::Cut, false);
+        self.entry(ui, 1, Cmd::Copy, false);
+        if self.app.selected_single_folder().is_some() {
+            self.entry(ui, 1, Cmd::PasteIntoFolder, false);
+        }
+        self.entry(ui, 1, Cmd::CopyPath, false);
+        self.entry(ui, 2, Cmd::Rename, false);
+        self.entry(ui, 2, Cmd::Delete, false);
+        self.entry(ui, 2, Cmd::CompressToZip, false);
+        if folders > 0 && list.is_some_and(|l| l.selected_folders() == l.selected_paths().len()) {
+            self.submenu(ui, 3, "Folder color");
+        }
+        if self.shared.platform.capabilities().native_menu {
+            self.entry(ui, 4, Cmd::ShowMoreOptions, false);
+        }
+        self.entry(ui, 4, Cmd::Properties, false);
+    }
+
+    fn background_menu(&mut self, ui: &mut Ui) {
+        self.submenu_of(ui, 0, "View", |c| matches!(c.id, Cmd::View(_)));
+        self.submenu(ui, 0, "Sort by");
+        self.entry(ui, 0, Cmd::Refresh, false);
+        self.entry(ui, 1, Cmd::Paste, false);
+        self.submenu_of(ui, 1, "New", |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        self.entry(ui, 1, Cmd::CopyPath, false);
+        self.entry(ui, 2, Cmd::ToggleFavorite, false);
+        self.entry(ui, 2, Cmd::OpenInSystemFileManager, false);
+        self.entry(ui, 3, Cmd::Properties, false);
+    }
+
+    fn separator_for(&mut self, ui: &mut Ui, group: u8) {
+        if self.last_group.is_some_and(|g| g != group) {
+            ui.separator();
+        }
+        self.last_group = Some(group);
+    }
+
+    /// One command; `default`: the action of a double click, shown in bold (Explorer).
+    fn entry(&mut self, ui: &mut Ui, group: u8, cmd: Cmd, default: bool) {
+        let command = Command::get(cmd);
+        if !command.ready {
+            return;
+        }
+        self.separator_for(ui, group);
+        self.button(ui, command, default);
+    }
+
+    fn button(&mut self, ui: &mut Ui, command: &Command, default: bool) {
+        let checked = self.app.command_checked(self.ctx, command.id, self.shared) == Some(true);
+        let label = if checked { format!("✓  {}", command.label) } else { command.label.to_owned() };
+        let text = if default { RichText::new(label).strong() } else { RichText::new(label) };
+        let mut button = egui::Button::new(text);
+        if let Some(shortcut) = App::shortcut_text(self.ctx, command.id) {
+            button = button.shortcut_text(shortcut);
+        }
+        if ui.add_enabled(self.app.command_enabled(command.id, self.shared), button).clicked() {
+            *self.clicked = Some(command.id);
+            ui.close();
+        }
+    }
+
+    /// A registry submenu (all ready commands with `submenu == name`).
+    fn submenu(&mut self, ui: &mut Ui, group: u8, name: &'static str) {
+        self.submenu_of(ui, group, name, |c| c.submenu == Some(name));
+    }
+
+    fn submenu_of(&mut self, ui: &mut Ui, group: u8, label: &str, filter: impl Fn(&Command) -> bool) {
+        self.separator_for(ui, group);
+        ui.menu_button(label, |ui| {
+            ui.set_min_width(m::MENU_MIN_WIDTH);
+            for command in COMMANDS.iter().filter(|c| c.ready && filter(c)) {
+                self.button(ui, command, false);
+            }
+        });
+    }
+}

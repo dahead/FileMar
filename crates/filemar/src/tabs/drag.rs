@@ -119,3 +119,39 @@ fn drop_in_bar(tabs: &mut Tabs, drag: &Drag, strip: Rect) {
 fn is_collapsed(tabs: &Tabs, group: Option<usize>) -> bool {
     group.and_then(|g| tabs.groups.get(g)).is_some_and(|g| g.collapsed)
 }
+
+/// Hovering a tab this long during a file drag shows it.
+const SPRING_DELAY: f64 = 0.6;
+
+/// A tab as a drop target for files: dropping goes into its folder; hovering it a moment shows it. Returns
+/// whether a file drag is over the tab.
+pub(super) fn file_drop_on_tab(
+    tabs: &mut Tabs,
+    ctx: &egui::Context,
+    rect: Rect,
+    i: usize,
+    cmds: &mut Vec<super::menu::TabCmd>,
+) -> bool {
+    let id = tabs.tabs[i].id;
+    if crate::drop::offer(ctx, rect, &tabs.tabs[i].path).is_none() {
+        if tabs.bar.spring.is_some_and(|(t, _)| t == id) {
+            tabs.bar.spring = None;
+        }
+        return false;
+    }
+    let now = ctx.input(|inp| inp.time);
+    match tabs.bar.spring {
+        Some((t, since)) if t == id => {
+            if i != tabs.active && now - since >= SPRING_DELAY {
+                cmds.push(super::menu::TabCmd::Activate(i));
+            } else if i != tabs.active {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(SPRING_DELAY - (now - since)));
+            }
+        }
+        _ => {
+            tabs.bar.spring = Some((id, now));
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(SPRING_DELAY));
+        }
+    }
+    true
+}

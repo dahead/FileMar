@@ -31,6 +31,8 @@ pub enum Request {
     /// Every tab was dragged out and released at `pointer`: the tabs join the window under the pointer and this
     /// window closes (nothing happens if there is no window there).
     MergeWindow(Pos2),
+    /// The system took over a drag (files dragged out of the window): egui must see the pointer button go up.
+    ReleasePointer,
     /// Minimize to the tray: hide the window.
     Hide,
     Exit,
@@ -54,6 +56,8 @@ pub struct Shared {
     pub tray: bool,
     /// File operations of all windows.
     pub ops: crate::ops::Operations,
+    /// Items cut to the clipboard (shown faded in every window).
+    pub cut: Option<crate::list::CutMark>,
 }
 
 impl Shared {
@@ -75,6 +79,7 @@ impl Shared {
             requests: Vec::new(),
             tray: false,
             ops: crate::ops::Operations::new(platform),
+            cut: None,
         }
     }
 

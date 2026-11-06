@@ -13,6 +13,7 @@
 mod anim;
 mod app;
 mod commands;
+mod drop;
 mod icons;
 mod list;
 mod nav;
