@@ -95,10 +95,17 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
 /// Resident set size and its peak in bytes (`/proc/self/status`).
 pub fn memory_usage() -> Option<(u64, u64)> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let field = |name: &str| -> Option<u64> {
-        let line = status.lines().find(|l| l.starts_with(name))?;
-        let kib: u64 = line[name.len()..].trim().trim_end_matches("kB").trim().parse().ok()?;
-        Some(kib * 1024)
-    };
-    Some((field("VmRSS:")?, field("VmHWM:")?))
+    Some((status_field(&status, "VmRSS:")?, status_field(&status, "VmHWM:")?))
+}
+
+/// Resident anonymous memory in bytes (`RssAnon` of `/proc/self/status`: heap, stacks, private mappings).
+pub fn private_memory() -> Option<u64> {
+    status_field(&std::fs::read_to_string("/proc/self/status").ok()?, "RssAnon:")
+}
+
+/// A "Name:   1234 kB" field of `/proc/self/status` in bytes.
+fn status_field(status: &str, name: &str) -> Option<u64> {
+    let line = status.lines().find(|l| l.starts_with(name))?;
+    let kib: u64 = line[name.len()..].trim().trim_end_matches("kB").trim().parse().ok()?;
+    Some(kib * 1024)
 }

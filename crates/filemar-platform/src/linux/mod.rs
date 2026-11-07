@@ -233,6 +233,10 @@ impl Platform for LinuxPlatform {
         update::memory_usage()
     }
 
+    fn private_memory(&self) -> Option<u64> {
+        update::private_memory()
+    }
+
     fn raw_command_line(&self) -> Option<String> {
         None
     }
