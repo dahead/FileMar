@@ -15,6 +15,15 @@ impl App {
         self.run_command(ctx, cmd, shared);
     }
 
+    /// The window's tabs (functional self-tests look at and change them directly).
+    pub fn bench_tabs(&self) -> &crate::tabs::Tabs {
+        &self.tabs
+    }
+
+    pub fn bench_tabs_mut(&mut self) -> &mut crate::tabs::Tabs {
+        &mut self.tabs
+    }
+
     pub fn bench_renderer(&self) -> String {
         self.renderer.as_ref().map(|r| r.name.clone()).unwrap_or_default()
     }

@@ -13,6 +13,8 @@ pub enum Group {
     Render,
     Scenario(usize),
     Search,
+    /// Functional self-test `usize` of [`super::checks::ALL`]; runs only when named.
+    Check(usize),
 }
 
 pub const NAMES: &[(&str, Group)] = &[
@@ -26,6 +28,18 @@ pub const NAMES: &[(&str, Group)] = &[
     ("palette", Group::Scenario(3)),
     ("settings", Group::Scenario(4)),
     ("search", Group::Search),
+    // Functional self-tests (`super::checks::ALL`, same order); "windows" and "exit" end the process.
+    ("fileops", Group::Check(0)),
+    ("groups", Group::Check(1)),
+    ("sessions", Group::Check(2)),
+    ("rename", Group::Check(3)),
+    ("zip", Group::Check(4)),
+    ("typeahead", Group::Check(5)),
+    ("network", Group::Check(6)),
+    ("shell", Group::Check(7)),
+    ("show", Group::Check(8)),
+    ("windows", Group::Check(9)),
+    ("exit", Group::Check(10)),
 ];
 
 #[derive(Clone, Copy)]
@@ -95,10 +109,12 @@ pub static SCENARIOS: &[Scenario] = &[
     },
 ];
 
-/// The groups selected by `FILEMAR_BENCH_ONLY` (all without it); unknown names are reported.
+/// The groups selected by `FILEMAR_BENCH_ONLY` (without it: all measurements, no functional self-test); unknown
+/// names are reported.
 pub fn selected() -> (Vec<Group>, Vec<String>) {
     let Some(only) = std::env::var("FILEMAR_BENCH_ONLY").ok().filter(|v| !v.trim().is_empty()) else {
-        return (NAMES.iter().map(|&(_, g)| g).collect(), Vec::new());
+        let all = NAMES.iter().map(|&(_, g)| g).filter(|g| !matches!(g, Group::Check(_)));
+        return (all.collect(), Vec::new());
     };
     let mut groups = Vec::new();
     let mut unknown = Vec::new();

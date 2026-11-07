@@ -4,6 +4,8 @@
 //! `<temp>/filemar-bench-100k` (created once, not timed). `FILEMAR_BENCH_ONLY=sort,zoom,…` runs only those groups
 //! ([`scenarios::NAMES`]). FileMan has the same mode (`FILEMAN_BENCH`); see `docs/bench-mode.md`.
 
+mod check;
+mod checks;
 mod folder;
 mod scenarios;
 
@@ -11,6 +13,7 @@ use scenarios::{Action, Group, SCENARIOS};
 
 use crate::app::{App, Shared};
 use crate::commands::Cmd;
+use crate::render::Renderer;
 use filemar_core::listing::sort::SortKey;
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -69,6 +72,8 @@ enum Step {
     Search {
         t0: Option<Instant>,
     },
+    /// Functional self-test `index` of [`checks::ALL`].
+    Check(usize, Box<dyn check::Check>),
     Done,
 }
 
@@ -82,6 +87,8 @@ pub struct Bench {
     first_rows: Vec<f64>,
     complete: Vec<f64>,
     groups: Vec<Group>,
+    /// Input events for the measured window's next frame (functional self-tests type and press keys).
+    input: Vec<egui::Event>,
 }
 
 const SORTS: [SortKey; 4] = [SortKey::Size, SortKey::Modified, SortKey::Type, SortKey::Name];
@@ -108,6 +115,7 @@ impl Bench {
             first_rows: Vec::new(),
             complete: Vec::new(),
             groups,
+            input: Vec::new(),
         }
     }
 
@@ -122,6 +130,7 @@ impl Bench {
             Some(Group::Render) => Step::Frames { left: FRAMES },
             Some(Group::Scenario(index)) => Step::Scenario { index, action: 0, issued: false },
             Some(Group::Search) => Step::Search { t0: None },
+            Some(Group::Check(index)) => Step::Check(index, (checks::ALL[index])(self.ends_process(index))),
             None => {
                 self.memory(shared, "Memory at the end");
                 self.finish()
@@ -129,9 +138,26 @@ impl Bench {
         }
     }
 
+    /// Whether check `index` is the last selected group, so it may end the process itself ("windows", "exit").
+    fn ends_process(&self, index: usize) -> bool {
+        self.groups.last() == Some(&Group::Check(index))
+    }
+
+    /// Input events for the measured window's next frame.
+    pub fn take_input(&mut self) -> Vec<egui::Event> {
+        std::mem::take(&mut self.input)
+    }
+
     /// Called after every frame of the measured window with the time the frame took; returns true when the
     /// window must draw again, and quits the process when everything is measured.
-    pub fn after_frame(&mut self, ctx: &egui::Context, app: &mut App, shared: &mut Shared, frame_ms: f64) -> bool {
+    pub fn after_frame(
+        &mut self,
+        ctx: &egui::Context,
+        app: &mut App,
+        shared: &mut Shared,
+        renderer: &mut dyn Renderer,
+        frame_ms: f64,
+    ) -> bool {
         let step = std::mem::replace(&mut self.step, Step::Done);
         self.step = match step {
             Step::FirstFrame => {
@@ -268,6 +294,24 @@ impl Bench {
                     self.next_group(Some(Group::Search), shared)
                 }
             }
+            Step::Check(index, mut script) => {
+                let log_dir = self.log.parent().map(PathBuf::from).unwrap_or_default();
+                let frame = check::Frame {
+                    ctx,
+                    app,
+                    shared,
+                    renderer,
+                    input: &mut self.input,
+                    log_dir: &log_dir,
+                    out: &mut self.out,
+                };
+                if script.frame(frame) {
+                    self.flush();
+                    self.next_group(Some(Group::Check(index)), shared)
+                } else {
+                    Step::Check(index, script)
+                }
+            }
             Step::Done => Step::Done,
         };
         true
@@ -329,20 +373,27 @@ impl Bench {
     }
 
     fn finish(&mut self) -> ! {
-        use std::io::Write;
         self.out.push('\n');
-        let written = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.log)
-            .and_then(|mut f| f.write_all(self.out.as_bytes()));
-        if let Err(e) = written {
-            eprintln!("cannot write {}: {e}", self.log.display());
-        }
-        eprint!("{}", self.out);
+        self.flush();
         // Without the usual exit: nothing of the test is saved.
         std::process::exit(0);
     }
+
+    /// Appends what was logged so far to the log file (and stderr).
+    fn flush(&mut self) {
+        append_log(&self.log, &std::mem::take(&mut self.out));
+    }
+}
+
+/// Appends `text` to the log file and prints it to stderr.
+pub(crate) fn append_log(log: &std::path::Path, text: &str) {
+    use std::io::Write;
+    let written =
+        std::fs::OpenOptions::new().create(true).append(true).open(log).and_then(|mut f| f.write_all(text.as_bytes()));
+    if let Err(e) = written {
+        eprintln!("cannot write {}: {e}", log.display());
+    }
+    eprint!("{text}");
 }
 
 fn ms_since(t0: Instant) -> f64 {

@@ -109,6 +109,11 @@ impl Task {
         self.outcome.is_some()
     }
 
+    /// The progress right now (the snapshot is only taken when the operations are polled).
+    pub fn progress_now(&self) -> ProgressSnapshot {
+        self.progress.snapshot()
+    }
+
     pub fn is_paused(&self) -> bool {
         self.control.is_paused()
     }

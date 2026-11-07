@@ -9,7 +9,7 @@ mod task;
 
 pub use card::progress_bar;
 pub use panel::show_panel;
-pub use task::Task;
+pub use task::{Compare, Task};
 
 use filemar_core::file_ops::{self, OpContext, OpKind, OpRequest, Operation};
 use filemar_core::i18n::t;
