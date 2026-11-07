@@ -37,7 +37,9 @@ pub(super) fn handle(list: &mut FileList, ui: &Ui, response: &Response, frame: &
     let n = list.view.len();
     let to_content = |p: Pos2| p - frame.origin.to_vec2();
     let pointer = ui.ctx().pointer_latest_pos();
-    let in_body = pointer.filter(|p| frame.clip.contains(*p) && response.contains_pointer());
+    // `hovered`, not `contains_pointer`: the latter is also true under widgets on top of the list, such as the
+    // scroll bars, so pressing a scroll bar would start a rubber band as well.
+    let in_body = pointer.filter(|p| frame.clip.contains(*p) && response.hovered());
     list.pointer.hovered = in_body.and_then(|p| frame.layout.hit(to_content(p), n));
     let (pressed, secondary, released, down, mods) = ui.input(|i| {
         let pr = &i.pointer;
