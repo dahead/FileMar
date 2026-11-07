@@ -1,0 +1,223 @@
+//! Context menu of the file list, lean like FileMan's: Open – Clipboard – Edit – Organize – Details for items,
+//! View – Clipboard/New – Organize for free space. Entries come from the command registry (label, shortcut,
+//! enabled state); commands that are not ready yet are left out. Where the system has its own menu (Windows),
+//! "Show more options" and Shift+right click open it.
+
+use super::Root;
+use crate::commands::{COMMANDS, Cmd, Command};
+use crate::shared::Shared;
+use crate::widgets::menu::MenuEntry;
+use filemar_core::i18n::t;
+use gpui::{Context, Entity, Pixels, Point, Window};
+
+/// Builds the menu: entries grouped, a separator between groups.
+struct MenuBuilder<'a> {
+    root: &'a Root,
+    entity: Entity<Root>,
+    cx: &'a gpui::App,
+    entries: Vec<MenuEntry>,
+    last_group: Option<u8>,
+}
+
+impl MenuBuilder<'_> {
+    fn separator_for(&mut self, group: u8) {
+        if self.last_group.is_some_and(|g| g != group) {
+            self.entries.push(MenuEntry::Separator);
+        }
+        self.last_group = Some(group);
+    }
+
+    fn command_entry(&self, command: &Command) -> MenuEntry {
+        let (entity, cmd) = (self.entity.clone(), command.id);
+        MenuEntry::item(command.text(), move |window, cx| {
+            entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
+        })
+        .shortcut(command.shortcut_label())
+        .enabled(self.root.ops_command_enabled(cmd, self.cx))
+    }
+
+    fn entry(&mut self, group: u8, cmd: Cmd) {
+        let command = Command::get(cmd);
+        if !command.shown() {
+            return;
+        }
+        self.separator_for(group);
+        let entry = self.command_entry(command);
+        self.entries.push(entry);
+    }
+
+    fn push(&mut self, group: u8, entry: MenuEntry) {
+        self.separator_for(group);
+        self.entries.push(entry);
+    }
+
+    /// A registry submenu (all ready commands with `submenu == name`).
+    fn submenu(&mut self, group: u8, name: &'static str) {
+        self.submenu_of(group, name, |c| c.submenu == Some(name));
+    }
+
+    fn submenu_of(&mut self, group: u8, label: &'static str, filter: impl Fn(&Command) -> bool) {
+        let entries: Vec<MenuEntry> =
+            COMMANDS.iter().filter(|c| c.shown() && filter(c)).map(|c| self.command_entry(c)).collect();
+        if !entries.is_empty() {
+            self.push(group, MenuEntry::Submenu { label: t(label).into(), entries });
+        }
+    }
+
+    /// The custom commands meant for the context menu that apply to the selection (or the folder).
+    fn custom_entries(&mut self, group: u8) {
+        let commands = &Shared::get(self.cx).settings.custom_commands;
+        for (i, command) in commands.iter().enumerate() {
+            if command.in_context_menu && self.root.custom_applies(command, self.cx) {
+                let entity = self.entity.clone();
+                let entry = MenuEntry::item(command.name.clone(), move |_, cx| {
+                    entity.update(cx, |root, cx| root.run_custom_command(i, cx));
+                });
+                self.push(group, entry);
+            }
+        }
+    }
+}
+
+impl Root {
+    /// Right click (or the Menu key) in the file list at window position `at`: the item menu with a selection,
+    /// the folder menu without; Shift+right click on items opens the system's menu where there is one.
+    pub fn show_list_context_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let shift = window.modifiers().shift;
+        self.list_menu(at, shift, window, cx);
+    }
+
+    fn list_menu(&mut self, at: Point<Pixels>, native: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(list) = self.active_list() else { return };
+        let has_selection = list.read(cx).has_selection();
+        if has_selection && native && Shared::get(cx).platform.capabilities().native_menu {
+            self.show_native_menu(window, cx);
+            return;
+        }
+        if has_selection {
+            self.prefetch_open_with(cx);
+        }
+        let open_with = if has_selection { self.open_with_submenu(cx) } else { None };
+        let mut menu = MenuBuilder { root: self, entity: cx.entity(), cx, entries: Vec::new(), last_group: None };
+        if has_selection {
+            menu.item_menu(open_with);
+        } else {
+            menu.background_menu();
+        }
+        let entries = menu.entries;
+        self.open_menu(entries, at, window, cx);
+    }
+
+    /// The Menu key or Shift+F10 opens the list's context menu (near the top left of the list; the list does not
+    /// tell where its cursor row is yet). Returns whether the key was taken.
+    pub(super) fn context_menu_key(
+        &mut self,
+        e: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let k = &e.keystroke;
+        let m = k.modifiers;
+        let menu_key = k.key == "menu" && !m.shift && !m.control && !m.alt;
+        let shift_f10 = k.key == "f10" && m.shift && !m.control && !m.alt;
+        if !(menu_key || shift_f10) || self.fops.dialog.is_some() {
+            return false;
+        }
+        use crate::theme::metrics as mt;
+        let y = mt::TITLE_BAR_HEIGHT + mt::NAV_BAR_HEIGHT + mt::LIST_HEADER_HEIGHT + 32.0;
+        self.list_menu(gpui::point(gpui::px(32.0), gpui::px(y)), false, window, cx);
+        cx.stop_propagation();
+        true
+    }
+
+    /// Whether `cmd` can run now (context-dependent commands are disabled, not hidden).
+    pub(super) fn ops_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> bool {
+        let Some(list) = self.active_list() else { return true };
+        let list = list.read(cx);
+        let read_only = list.is_read_only();
+        match cmd {
+            Cmd::Undo => self.can_undo(),
+            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::Rename => list.has_selection() && !read_only,
+            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::FolderColor(_) | Cmd::PasteIntoFolder
+                if read_only =>
+            {
+                false
+            }
+            Cmd::ExtractHere | Cmd::ExtractTo => list.selected_zips() > 0,
+            Cmd::OpenWith | Cmd::RunAsAdmin => list.selected_count() == 1 && list.selected_folders() == 0 && !read_only,
+            Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !read_only,
+            Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !read_only,
+            Cmd::Copy | Cmd::Open => list.has_selection(),
+            Cmd::CopyToSecondList => self.second_list_folder(cx).is_some() && list.has_selection(),
+            Cmd::MoveToSecondList => self.second_list_folder(cx).is_some() && list.has_selection() && !read_only,
+            Cmd::PasteIntoFolder => self.selected_single_folder(cx).is_some(),
+            Cmd::OpenInNewTab => list.selected_folders() > 0,
+            Cmd::FolderColor(_) => list.selected_folders() > 0,
+            _ => true,
+        }
+    }
+}
+
+impl MenuBuilder<'_> {
+    fn item_menu(&mut self, open_with: Option<MenuEntry>) {
+        let Some(list) = self.root.active_list() else { return };
+        let list = list.read(self.cx);
+        let (folders, count, files, zips) =
+            (list.selected_folders(), list.selected_count(), list.selected_files(), list.selected_zips());
+        self.entry(0, Cmd::Open);
+        if folders > 0 {
+            self.entry(0, Cmd::OpenInNewTab);
+            self.entry(0, Cmd::OpenInNewWindow);
+        }
+        match open_with {
+            Some(submenu) if Command::get(Cmd::OpenWith).shown() => self.push(0, submenu),
+            _ => self.entry(0, Cmd::OpenWith),
+        }
+        self.entry(0, Cmd::QuickLook);
+        self.entry(1, Cmd::Cut);
+        self.entry(1, Cmd::Copy);
+        if self.root.selected_single_folder(self.cx).is_some() {
+            self.entry(1, Cmd::PasteIntoFolder);
+        }
+        self.entry(1, Cmd::CopyPath);
+        self.submenu(1, "Copy path as");
+        if files > 0 {
+            self.entry(1, Cmd::CopyHash);
+        }
+        self.entry(2, Cmd::Rename);
+        self.entry(2, Cmd::Delete);
+        if zips > 0 {
+            self.entry(2, Cmd::ExtractHere);
+            self.entry(2, Cmd::ExtractTo);
+        }
+        self.entry(2, Cmd::CompressToZip);
+        self.entry(2, Cmd::CreateShortcut);
+        if self.root.second_list_folder(self.cx).is_some() {
+            self.entry(2, Cmd::CopyToSecondList);
+            self.entry(2, Cmd::MoveToSecondList);
+        }
+        if folders > 0 && folders == count {
+            self.submenu(3, "Folder color");
+        }
+        self.custom_entries(4);
+        if Shared::get(self.cx).platform.capabilities().native_menu {
+            self.entry(5, Cmd::ShowMoreOptions);
+        }
+        self.entry(5, Cmd::Properties);
+    }
+
+    fn background_menu(&mut self) {
+        self.submenu_of(0, "View", |c| matches!(c.id, Cmd::View(_)));
+        self.submenu(0, "Sort by");
+        self.entry(0, Cmd::Refresh);
+        self.entry(1, Cmd::Paste);
+        self.submenu_of(1, "New", |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        self.entry(1, Cmd::CopyPath);
+        self.submenu(1, "Copy path as");
+        self.entry(2, Cmd::ToggleFavorite);
+        self.entry(2, Cmd::OpenInSystemFileManager);
+        self.entry(2, Cmd::OpenInTerminal);
+        self.custom_entries(3);
+        self.entry(4, Cmd::Properties);
+    }
+}

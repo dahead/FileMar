@@ -338,12 +338,9 @@ impl super::Root {
                     }
                 });
             }
-            PaletteAction::Custom(index) => self.run_custom_command(*index, window, cx),
+            PaletteAction::Custom(index) => self.run_custom_command(*index, cx),
         }
     }
-
-    /// Runs custom command `index` on the selection (ported with the context menu / tools area).
-    pub(super) fn run_custom_command(&mut self, _index: usize, _window: &mut Window, _cx: &mut Context<Self>) {}
 }
 
 /// Custom commands with a program: (index, name).
