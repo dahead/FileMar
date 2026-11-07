@@ -137,6 +137,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("{} – {} tabs", "{} – {} Tabs"),
     ("Group name", "Gruppenname"),
     ("e.g. Work", "z. B. Arbeit"),
+    ("This PC", "Dieser PC"),
     ("Name the new group", "Neue Gruppe benennen"),
     ("Rename group", "Gruppe umbenennen"),
     ("Create group", "Gruppe erstellen"),

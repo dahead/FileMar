@@ -189,7 +189,7 @@ fn second_nav(ui: &mut egui::Ui, second: &mut SecondPane, shared: &Shared, p: &'
         folder: &folder,
         can_back: !second.history.back.is_empty(),
         can_forward: !second.history.forward.is_empty(),
-        can_up: folder.parent().is_some(),
+        can_up: filemar_core::virtual_folder::parent(&folder, true).is_some(),
         show_hidden: shared.settings.show_hidden,
         recent: Vec::new(),
     };

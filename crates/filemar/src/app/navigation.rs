@@ -80,7 +80,7 @@ impl App {
             folder: &tab.path,
             can_back: !tab.history.back.is_empty(),
             can_forward: !tab.history.forward.is_empty(),
-            can_up: tab.path.parent().is_some(),
+            can_up: filemar_core::virtual_folder::parent(&tab.path, true).is_some(),
             show_hidden: shared.settings.show_hidden,
             recent: shared.session.recent_folders.menu(&current, 15, case).collect(),
         };
@@ -269,7 +269,7 @@ impl App {
             .iter()
             .filter_map(|t| t.list.as_ref().map(|l| l.folder()))
             .chain(second)
-            .filter(|f| !crate::archive::in_zip(f));
+            .filter(|f| !crate::archive::in_zip(f) && !filemar_core::virtual_folder::is_virtual(f));
         watch.sync(folders);
         let mut changed = Vec::new();
         watch.changed(ctx, &mut changed);
