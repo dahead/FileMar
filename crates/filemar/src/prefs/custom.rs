@@ -139,8 +139,9 @@ fn row(ui: &mut Ui, r: &Rows, c: &CustomCommand, i: usize, count: usize, open: b
         ui.label(RichText::new(if open { "▾" } else { "▸" }).color(r.palette.text_secondary));
         let name = if c.name.trim().is_empty() { t("New command") } else { c.name.as_str() };
         ui.label(RichText::new(name).strong());
+        ui.add_space(12.0);
         let program = if c.program.is_empty() { t("No program yet") } else { c.program.as_str() };
-        ui.add(egui::Label::new(RichText::new(program).color(r.palette.text_secondary)).truncate());
+        ui.add(egui::Label::new(RichText::new(program).small().color(r.palette.text_secondary)).truncate());
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.small_button(t("Delete")).clicked() {
                 action = Some(RowAction::Delete);
