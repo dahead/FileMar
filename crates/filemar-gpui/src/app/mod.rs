@@ -3,9 +3,11 @@
 //! command does is in [`commands`]. State shared by all windows lives in the [`Shared`](crate::shared::Shared)
 //! global.
 
+mod command_state;
 mod commands;
 mod keyboard;
 mod layout;
+mod menu_bar;
 mod palette;
 
 use crate::list::{FileList, ListEvent};
@@ -28,6 +30,7 @@ pub struct Root {
     focus: FocusHandle,
     /// UI font family (from the machine cache).
     font: Option<SharedString>,
+    menu_bar: menu_bar::MenuBarState,
     /// The open command palette / quick jump.
     palette: Option<(Entity<palette::CommandPalette>, Subscription)>,
     /// Subscriptions to the tabs' lists, by tab id.
@@ -45,6 +48,7 @@ impl Root {
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
             palette: None,
+            menu_bar: Default::default(),
         };
         root.ensure_list(window, cx);
         root.focus_list(window, cx);
