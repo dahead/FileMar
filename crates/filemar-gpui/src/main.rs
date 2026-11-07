@@ -13,8 +13,10 @@ mod archive;
 mod commands;
 mod list;
 mod persist;
+mod preview;
 mod shared;
 mod tabs;
+mod terminal;
 mod theme;
 mod widgets;
 

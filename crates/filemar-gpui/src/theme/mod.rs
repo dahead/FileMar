@@ -2,6 +2,7 @@
 //! appearance (light or dark); the named themes pin their palette.
 
 pub mod metrics;
+pub mod mono;
 pub mod palettes;
 
 use filemar_core::settings::Theme;

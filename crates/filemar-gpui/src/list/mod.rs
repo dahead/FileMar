@@ -1,6 +1,7 @@
 //! The file list of one tab: loading (streamed from a worker), sorting and hiding on index vectors, selection, and
 //! the details view, virtualized with GPUI's `uniform_list` – only visible rows are built. Painting is in [`view`].
 
+mod current;
 pub mod format;
 mod keys;
 mod loader;

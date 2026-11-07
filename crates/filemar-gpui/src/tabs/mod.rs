@@ -24,11 +24,13 @@ pub struct Tab {
     pub path: PathBuf,
     pub history: History,
     pub list: Option<Entity<FileList>>,
+    /// Embedded shells of the tab (`terminal::tab`).
+    pub terms: crate::terminal::tab::TabTerminals,
 }
 
 impl Tab {
     pub fn new(path: PathBuf) -> Self {
-        Tab { id: new_tab_id(), path, history: History::default(), list: None }
+        Tab { id: new_tab_id(), path, history: History::default(), list: None, terms: Default::default() }
     }
 
     pub fn title(&self) -> Cow<'_, str> {

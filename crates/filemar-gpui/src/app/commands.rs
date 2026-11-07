@@ -78,6 +78,21 @@ impl Root {
                     list.update(cx, |l, cx| l.open_cursor(cx));
                 }
             }
+            Cmd::QuickLook | Cmd::PreviewPane => {
+                self.run_preview_command(cmd, cx);
+            }
+            Cmd::ToggleShell
+            | Cmd::NewShell
+            | Cmd::NewShellTab
+            | Cmd::ShellsBelow
+            | Cmd::ShellFollowsFolder
+            | Cmd::RestartShell
+            | Cmd::CloseShell
+            | Cmd::MoveShellToTab
+            | Cmd::MoveShellToFolderTab
+            | Cmd::ClearScrollback
+            | Cmd::RestartAsAdmin
+            | Cmd::ShellAsOtherUser => self.run_shell_command(cmd, window, cx),
             Cmd::CloseWindow => window.remove_window(),
             Cmd::Exit => cx.quit(),
             _ => {}
