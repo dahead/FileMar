@@ -21,6 +21,8 @@ impl Render for Root {
             Some(list) => list.into_any_element(),
             None => div().into_any_element(),
         };
+        self.sync_previews(window, cx);
+        let content = self.tab_area(content, p, window, cx);
         div()
             .id("root")
             .track_focus(&self.focus)
@@ -28,6 +30,7 @@ impl Render for Root {
             .on_key_down(cx.listener(Self::key_down))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_drag_move(cx.listener(Self::file_drag_moved))
+            .capture_key_down(cx.listener(Self::quick_look_key))
             .size_full()
             .flex()
             .flex_col()
@@ -39,10 +42,18 @@ impl Render for Root {
             .children(super::menu_bar::slot(self, p, window, cx))
             .child(self.nav_strip(&title, p))
             .child(self.command_bar(p, window, cx))
-            .child(div().flex_1().min_h_0().bg(p.content).child(content))
-            .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(div().flex_1().min_w_0().bg(p.content).child(content))
+                    .children(self.preview_pane_element()),
+            )
             .child(self.status_bar(p, window, cx))
             .children(self.ops_layers(p, window, cx))
+            .child(self.quick_look_element())
+            .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
     }
 }
