@@ -26,6 +26,9 @@ impl Render for Root {
         };
         let bars = !self.chrome.tab_only;
         self.sync_compare(cx);
+        if let Some(message) = Shared::get(cx).network.take_message() {
+            self.show_message(message, true, cx);
+        }
         let content: AnyElement = match self.tabs.active_list().cloned() {
             Some(list) => list.into_any_element(),
             None => div().into_any_element(),
@@ -96,7 +99,7 @@ impl Render for Root {
             .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
             .children(self.dialog_overlay(p, cx))
-            .children(self.drag_ghost(p, cx))
+            .children(self.drag_ghost(p, window.scale_factor(), cx))
             .children(self.overlay(p, cx))
             .children(self.window_border(p, window, cx))
             .children(self.resize_edges(window))

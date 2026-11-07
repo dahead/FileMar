@@ -52,8 +52,10 @@ pub struct Row {
     pub name: SharedString,
     pub path: PathBuf,
     pub indent: u8,
-    /// Grayed out (disconnected network drive).
+    /// Grayed out (disconnected network drive, unreachable location).
     pub dim: bool,
+    /// A network location that did not answer (red mark).
+    pub unreachable: bool,
     /// Network locations: whether connected, and the share (`\\\\server\\share`).
     pub network: Option<(bool, Option<String>)>,
 }
@@ -70,8 +72,9 @@ pub struct Sidebar {
     pub collapsed: HashSet<Section>,
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     pub focus: Option<usize>,
-    /// What the entries were built from: settings version and whether the locations were known.
-    built: Option<(u64, bool)>,
+    /// What the entries were built from: settings version, whether the locations were known and the network
+    /// monitor's snapshot.
+    built: Option<(u64, bool, usize)>,
     pub entries: Vec<Entry>,
     /// The pane's width is being dragged.
     pub resizing: bool,
@@ -81,8 +84,14 @@ pub struct Sidebar {
 
 impl Sidebar {
     /// Rebuilds the entries when the settings or the locations changed.
-    pub fn sync(&mut self, settings: &Settings, version: u64, locations: Option<&[Location]>) {
-        let key = (version, locations.is_some());
+    pub fn sync(
+        &mut self,
+        settings: &Settings,
+        version: u64,
+        locations: Option<&[Location]>,
+        net: &std::sync::Arc<crate::network::NetSnapshot>,
+    ) {
+        let key = (version, locations.is_some(), std::sync::Arc::as_ptr(net) as usize);
         if self.built == Some(key) {
             return;
         }
@@ -91,7 +100,7 @@ impl Sidebar {
         let folder_row = |section, p: &String| {
             let path = PathBuf::from(p);
             let name = crate::tabs::folder_title(&path).into_owned().into();
-            Row { section, name, path, indent: 0, dim: false, network: None }
+            Row { section, name, path, indent: 0, dim: false, unreachable: false, network: None }
         };
         let pinned: Vec<Row> = settings.pinned_folders.iter().map(|p| folder_row(Section::Pinned, p)).collect();
         self.push_section(Section::Pinned, pinned);
@@ -113,16 +122,23 @@ impl Sidebar {
                 path: PathBuf::from(filemar_core::virtual_folder::THIS_PC),
                 indent: 0,
                 dim: false,
+                unreachable: false,
                 network: None,
             });
-            let rows = this_pc.into_iter().chain(locations.iter().filter(|l| l.group == group).map(|l| {
-                let connected = l.kind != LocationKind::NetworkDrive { connected: false };
+            // Network locations come from the monitor once it has checked them (drives mapped later included).
+            let source = if group == LocationGroup::Network && net.ready { &net.locations[..] } else { locations };
+            let rows = this_pc.into_iter().chain(source.iter().filter(|l| l.group == group).map(|l| {
+                let state = net.states.get(&l.path);
+                let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
+                let connected = state.map_or(!remembered, |s| s.connected);
+                let unreachable = state.is_some_and(|s| !s.reachable);
                 Row {
                     section,
                     name: l.name.clone().into(),
                     path: l.path.clone(),
                     indent: l.indent,
-                    dim: !connected,
+                    dim: !connected || unreachable,
+                    unreachable,
                     network: (group == LocationGroup::Network).then(|| (connected, l.remote.clone())),
                 }
             }));

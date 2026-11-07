@@ -21,6 +21,12 @@ pub struct TabLook {
     pub separator: bool,
     /// Its folder is being read.
     pub loading: bool,
+    /// The folder icon from the icon cache (`None`: not ready, the drawn folder glyph stands in).
+    pub icon: Option<crate::icons::Icon>,
+    /// A shell tab (prompt icon).
+    pub shell: bool,
+    /// [`Tab::title`].
+    pub title: gpui::SharedString,
 }
 
 /// Folder color of a tab's folder (own or inherited).
@@ -86,6 +92,10 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
     }
     let icon = if look.loading {
         glyphs::glyph(Glyph::Refresh, m::ICON_SMALL, p.text_secondary).into_any_element()
+    } else if look.shell {
+        prompt_icon(if look.active { p.text } else { p.text_secondary }).into_any_element()
+    } else if let Some(icon) = &look.icon {
+        gpui::img(icon.image.clone()).flex_none().size(px(m::ICON_SMALL)).into_any_element()
     } else {
         glyphs::folder(m::ICON_SMALL, folder.unwrap_or_else(glyphs::folder_color)).into_any_element()
     };
@@ -101,7 +111,7 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .text_color(if look.active { p.text } else { p.text_secondary })
-                        .child(tab.title().into_owned()),
+                        .child(look.title.clone()),
                 )
             },
         );
@@ -192,4 +202,13 @@ pub fn bar_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div> {
         .rounded(px(m::RADIUS_CONTROL as f32))
         .hover(|s| s.bg(mix(p.window, p.text, 0.09)))
         .active(|s| s.bg(mix(p.window, p.text, 0.05)))
+}
+
+/// Icon of a shell tab: a prompt (`>_`) in a rounded frame.
+fn prompt_icon(color: Rgba) -> impl gpui::IntoElement {
+    crate::widgets::pen::icon(m::ICON_SMALL, color, |p| {
+        p.rect(0.0, 0.0, 14.0, 12.0);
+        p.polyline(&[(-4.0, -3.0), (-1.0, 0.0), (-4.0, 3.0)]);
+        p.line((1.0, 3.5), (4.5, 3.5));
+    })
 }
