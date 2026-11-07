@@ -84,7 +84,7 @@ pub(super) fn update(tabs: &mut Tabs, ctx: &egui::Context, strip: Rect, out: &mu
         if drag.ids.len() >= tabs.tabs.len() {
             out.push(BarAction::MergeWindow(drag.pointer));
         } else {
-            out.push(BarAction::Detach { ids: drag.ids, keep_group: drag.group.is_some(), pointer: drag.pointer });
+            out.push(BarAction::Detach { ids: drag.ids, pointer: drag.pointer });
         }
         return;
     }
@@ -102,6 +102,8 @@ fn drop_in_bar(tabs: &mut Tabs, drag: &Drag, strip: Rect) {
         None
     } else {
         let own = tabs.position_of(drag.ids[0]).and_then(|i| tabs.tabs[i].group.clone());
+        // The only tab of its group takes the group along wherever it lands (outside other groups).
+        let alone = own.as_deref().is_some_and(|g| tabs.group_span(g).len() == 1);
         let left = k.checked_sub(1).and_then(|i| units.get(i));
         let right = units.get(k);
         let id_of = |g: Option<usize>| g.and_then(|g| tabs.groups.get(g)).map(|g| g.id.clone());
@@ -109,6 +111,7 @@ fn drop_in_bar(tabs: &mut Tabs, drag: &Drag, strip: Rect) {
             (_, Some(r)) if !r.chip && r.group.is_some() => id_of(r.group),
             (Some(l), _) if l.chip && l.group.is_some() && !is_collapsed(tabs, l.group) => id_of(l.group),
             (Some(l), _) if !l.chip && l.group.is_some() && id_of(l.group) == own => own,
+            _ if alone => own,
             _ => None,
         }
     };
@@ -152,9 +155,9 @@ impl Tabs {
         self.bar.drag.as_ref().filter(|d| d.detached && !d.native).map(|d| (d.pointer, d.ids.len()))
     }
 
-    /// Ends the drag and returns its tabs and whether a whole group is dragged.
-    pub fn take_drag(&mut self) -> Option<(Vec<u64>, bool)> {
-        self.bar.drag.take().map(|d| (d.ids, d.group.is_some()))
+    /// Ends the drag and returns its tabs.
+    pub fn take_drag(&mut self) -> Option<Vec<u64>> {
+        self.bar.drag.take().map(|d| d.ids)
     }
 
     /// Drops the dragged tabs back into this window's bar, centered at window x `x`.

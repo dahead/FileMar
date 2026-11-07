@@ -30,10 +30,10 @@ impl App {
         self.tabs.native_drag().is_some_and(|n| n >= self.tabs.tabs.len())
     }
 
-    /// Ends the drag and removes its tabs (moving to another window); a single tab leaves its group.
+    /// Ends the drag and removes its tabs (moving to another window), see `Tabs::take_bundle`.
     pub fn take_dragged_tabs(&mut self) -> Option<TabBundle> {
-        let (ids, keep_group) = self.tabs.take_drag()?;
-        Some(super::navigation::take(&mut self.tabs, &ids, keep_group))
+        let ids = self.tabs.take_drag()?;
+        Some(self.tabs.take_bundle(&ids))
     }
 
     /// Ends the drag without moving any tab.

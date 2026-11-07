@@ -33,6 +33,10 @@ pub enum TabCmd {
     Ungroup(String),
     CloseGroup(String),
     MoveGroupToNewWindow(String),
+    /// Move group `String` past its right (`true`) or left neighbor.
+    MoveGroup(String, bool),
+    /// Folder color of tab `usize`'s folder (`None` removes it).
+    FolderColor(usize, Option<Rgb>),
 }
 
 /// Applies `cmd`; what needs the window or the runner goes to `out`.
@@ -78,18 +82,23 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             if tabs.tabs.len() > 1
                 && let Some(tab) = tabs.tabs.get(i)
             {
-                out.push(BarAction::MoveToNewWindow { ids: vec![tab.id], keep_group: false });
+                out.push(BarAction::MoveToNewWindow { ids: vec![tab.id] });
             }
         }
         TabCmd::AddToNewGroup(i) => {
-            tabs.add_to_new_group(i);
+            if let Some(group) = tabs.add_to_new_group(i) {
+                out.push(BarAction::NameGroup { group, new: true });
+            }
         }
         TabCmd::AddToGroup(i, g) => tabs.add_to_group(i, &g),
         TabCmd::RemoveFromGroup(i) => tabs.remove_from_group(i),
         TabCmd::ToggleGroup(g) => tabs.toggle_collapsed(&g),
-        TabCmd::StartRename(g) => {
-            let name = tabs.group(&g).map(|x| x.name.clone()).unwrap_or_default();
-            tabs.bar.renaming = Some(super::bar::Renaming { group: g, text: name, focused: false });
+        TabCmd::StartRename(g) => out.push(BarAction::NameGroup { group: g, new: false }),
+        TabCmd::MoveGroup(g, right) => tabs.move_group(&g, right),
+        TabCmd::FolderColor(i, color) => {
+            if let Some(tab) = tabs.tabs.get(i) {
+                out.push(BarAction::FolderColor { path: tab.path.clone(), color });
+            }
         }
         TabCmd::Rename(g, name) => tabs.rename_group(&g, &name),
         TabCmd::Recolor(g, color) => tabs.recolor_group(&g, color),
@@ -107,7 +116,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::MoveGroupToNewWindow(g) => {
             let ids = tabs.group_tab_ids(&g);
             if ids.len() < tabs.tabs.len() {
-                out.push(BarAction::MoveToNewWindow { ids, keep_group: true });
+                out.push(BarAction::MoveToNewWindow { ids });
             }
         }
     }
@@ -133,6 +142,7 @@ pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, cmds: &mut Vec<TabCmd>) {
     let pinned = tabs.tabs[i].pinned;
     let label = if pinned { "Unpin tab" } else { "Pin tab" };
     item(ui, cmds, label, Some(Cmd::PinTab), true, TabCmd::Pin(i, !pinned));
+    folder_color_menu(ui, i, cmds);
     ui.separator();
     item(ui, cmds, "Add tab to new group", None, true, TabCmd::AddToNewGroup(i));
     let own = tabs.tabs[i].group.clone();
@@ -182,12 +192,33 @@ pub fn group_menu(ui: &mut Ui, tabs: &Tabs, id: &str, cmds: &mut Vec<TabCmd>) {
     let label = if group.collapsed { "Expand group" } else { "Collapse group" };
     item(ui, cmds, label, None, true, TabCmd::ToggleGroup(gid()));
     ui.separator();
+    let span = tabs.group_span(id);
+    item(ui, cmds, "Move group left", None, span.start > tabs.pinned_count(), TabCmd::MoveGroup(gid(), false));
+    item(ui, cmds, "Move group right", None, span.end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true));
+    ui.separator();
     item(ui, cmds, "New tab in group", None, true, TabCmd::NewTabInGroup(gid()));
     let movable = members < tabs.tabs.len();
     item(ui, cmds, "Move group to new window", None, movable, TabCmd::MoveGroupToNewWindow(gid()));
     ui.separator();
     item(ui, cmds, "Ungroup", None, true, TabCmd::Ungroup(gid()));
     item(ui, cmds, "Close group", None, true, TabCmd::CloseGroup(gid()));
+}
+
+/// "Folder color" of a tab: colors the tab (and its folder everywhere), like the list's "Folder color".
+fn folder_color_menu(ui: &mut Ui, i: usize, cmds: &mut Vec<TabCmd>) {
+    ui.menu_button(t("Folder color"), |ui| {
+        for (name, color) in PALETTE {
+            if ui.button(egui::RichText::new(format!("●  {}", t(name))).color(rgb(color))).clicked() {
+                cmds.push(TabCmd::FolderColor(i, Some(color)));
+                ui.close();
+            }
+        }
+        ui.separator();
+        if ui.button(t("No color")).clicked() {
+            cmds.push(TabCmd::FolderColor(i, None));
+            ui.close();
+        }
+    });
 }
 
 /// "Work", or "Unnamed group" for a group without a name.

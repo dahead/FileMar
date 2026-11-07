@@ -151,6 +151,15 @@ impl App {
                 Some(false) => close = true,
                 None => {}
             },
+            Dialog::GroupName(d) => match d.ui(ui, p) {
+                Some(crate::dialogs::group_name::GroupNameAnswer::Done { group, name, color }) => {
+                    self.tabs.rename_group(&group, &name);
+                    self.tabs.recolor_group(&group, color);
+                    close = true;
+                }
+                Some(crate::dialogs::group_name::GroupNameAnswer::Cancel) => close = true,
+                None => {}
+            },
             Dialog::Rename(rename) => match rename.ui(ui, p) {
                 RenameOutcome::Open => {}
                 RenameOutcome::Cancelled => close = true,
