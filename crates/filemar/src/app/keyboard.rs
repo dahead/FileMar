@@ -39,7 +39,8 @@ impl App {
             {
                 fired.push(zoom_in);
             }
-            if i.consume_key(egui::Modifiers::NONE, Key::F10) {
+            // Exactly F10: Shift+F10 opens the context menu.
+            if consume_exact(i, egui::Modifiers::NONE, Key::F10) {
                 self.menu_bar_open = !self.menu_bar_open;
                 return;
             }
@@ -172,6 +173,18 @@ pub(super) fn side_buttons(ctx: &egui::Context) -> Vec<Cmd> {
 }
 
 /// Keys a text field uses itself even with Ctrl (select all, copy, cut, paste, undo).
+/// Consumes a press of `key` with exactly `modifiers` (egui's own matching ignores Shift and Alt the pattern does
+/// not name, so `consume_key(NONE, F10)` would also take Shift+F10).
+fn consume_exact(i: &mut egui::InputState, modifiers: egui::Modifiers, key: Key) -> bool {
+    let hit = i.events.iter().position(
+        |e| matches!(e, Event::Key { key: k, pressed: true, modifiers: m, .. } if *k == key && *m == modifiers),
+    );
+    if let Some(at) = hit {
+        i.events.remove(at);
+    }
+    hit.is_some()
+}
+
 fn is_text_editing(key: Key) -> bool {
     matches!(key, Key::A | Key::C | Key::X | Key::V | Key::Z | Key::ArrowLeft | Key::ArrowRight)
 }

@@ -16,6 +16,8 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(30);
 pub enum Flow {
     Next,
     Wait,
+    /// Go back this many steps (repeat a block, e.g. once per detected shell).
+    Back(usize),
 }
 
 /// What a step works with: the measured window, the shared state and the log.
@@ -28,6 +30,8 @@ pub struct Env<'a> {
     pub input: &'a mut Vec<egui::Event>,
     /// Time since the step started (first run).
     pub waited: Duration,
+    /// How long the frame before this step took (ms).
+    pub frame_ms: f64,
     /// Folder of the log file: screenshots go there.
     pub log_dir: &'a Path,
     out: &'a mut String,
@@ -126,6 +130,11 @@ impl Env<'_> {
         self.renderer.capture_next_frame()
     }
 
+    /// Drops a captured frame that is not needed.
+    pub fn discard_capture(&mut self) {
+        let _ = self.renderer.take_capture();
+    }
+
     /// Writes the captured frame as `<log folder>/<name>.png`; false while no capture is there yet.
     pub fn save_capture(&mut self, name: &str) -> bool {
         let Some((w, h, rgba)) = self.renderer.take_capture() else { return false };
@@ -206,6 +215,7 @@ pub struct Frame<'a> {
     pub input: &'a mut Vec<egui::Event>,
     pub log_dir: &'a Path,
     pub out: &'a mut String,
+    pub frame_ms: f64,
 }
 
 pub struct Script<S> {
@@ -256,20 +266,22 @@ impl<S> Check for Script<S> {
             renderer: f.renderer,
             input: f.input,
             waited: started.elapsed(),
+            frame_ms: f.frame_ms,
             log_dir: f.log_dir,
             out: f.out,
             tally: &mut self.tally,
         };
         let next = match step(&mut self.state, &mut env) {
-            Flow::Next => true,
+            Flow::Next => Some(self.index + 1),
+            Flow::Back(n) => Some(self.index.saturating_sub(n)),
             Flow::Wait if env.waited > STEP_TIMEOUT => {
                 env.check(&format!("step {} finished in time", self.index + 1), false, "timeout");
-                true
+                Some(self.index + 1)
             }
-            Flow::Wait => false,
+            Flow::Wait => None,
         };
-        if next {
-            self.index += 1;
+        if let Some(next) = next {
+            self.index = next;
             self.step_started = None;
         }
         false

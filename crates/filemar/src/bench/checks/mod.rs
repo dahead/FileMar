@@ -8,6 +8,8 @@ mod groups;
 mod network;
 mod rename;
 mod sessions;
+mod shell;
+mod show;
 mod typeahead;
 mod zip;
 
@@ -21,4 +23,6 @@ pub static ALL: &[fn(bool) -> Box<dyn Check>] = &[
     |_| Script::boxed("ZIP folders", zip::State::default(), zip::steps()),
     |_| Script::boxed("Type-ahead", typeahead::State::default(), typeahead::steps()),
     |_| Script::boxed("Network", network::State::default(), network::steps()),
+    |_| Script::boxed("Embedded shells", shell::State::default(), shell::steps()),
+    |_| Script::boxed("Screenshots", show::State::default(), show::steps()),
 ];

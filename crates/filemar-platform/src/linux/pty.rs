@@ -15,8 +15,10 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Entries of `/etc/shells` that are not interactive shells.
-const NOT_SHELLS: &[&str] = &["nologin", "false", "true", "git-shell", "rbash", "tmux", "screen", "sync"];
+/// Entries of `/etc/shells` that are not interactive shells (systemd-homed's fallback shell only waits for the
+/// home directory and ends).
+const NOT_SHELLS: &[&str] =
+    &["nologin", "false", "true", "git-shell", "rbash", "tmux", "screen", "sync", "systemd-home-fallback-shell"];
 
 pub fn shells() -> Vec<ShellInfo> {
     let mut paths: Vec<PathBuf> = std::env::var_os("SHELL").map(PathBuf::from).into_iter().collect();
