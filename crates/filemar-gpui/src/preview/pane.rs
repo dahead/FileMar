@@ -1,0 +1,148 @@
+//! The preview pane right of the file list (Alt+P): name and caption of the focused item above its preview. Its
+//! left edge is dragged to resize it; the width is saved in the settings (`preview_width`).
+
+use super::{HasPreview, Preview};
+use crate::shared::Shared;
+use crate::theme::{self, metrics as m};
+use crate::widgets::drag;
+use filemar_core::i18n::t;
+use gpui::{
+    BorrowAppContext as _, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement as _, Pixels, Point, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+};
+use std::path::PathBuf;
+
+/// Widest the pane gets (also never more than the window minus the list's minimum).
+const MAX_WIDTH: f32 = 900.0;
+/// The list keeps at least this much room.
+const LIST_MIN: f32 = 240.0;
+
+pub struct PreviewPane {
+    preview: Preview,
+    /// Width while dragging (saved when the drag ends); else the settings' width.
+    drag: Option<(f32, Pixels, f32)>,
+    width: f32,
+}
+
+impl HasPreview for PreviewPane {
+    fn preview(&mut self) -> &mut Preview {
+        &mut self.preview
+    }
+}
+
+impl PreviewPane {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let shared = Shared::get(cx);
+        let width = if shared.settings.preview_width > 0.0 { shared.settings.preview_width } else { m::PREVIEW_WIDTH };
+        PreviewPane { preview: Preview::new(shared.platform, false, cx), drag: None, width }
+    }
+
+    /// Shows `target` (path, is folder) – the list's focused item; loads it on the worker when it changed.
+    pub fn set_target(&mut self, target: Option<(PathBuf, bool)>, cx: &mut Context<Self>) {
+        if self.preview.set_target(target) {
+            cx.notify();
+        }
+    }
+
+    /// Frees the shown preview (the pane is being hidden).
+    pub fn clear(&mut self, window: &mut Window) {
+        self.preview.clear(window);
+    }
+
+    fn edge_down(&mut self, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.drag = Some((self.width, e.position.x, self.width));
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn drag_move(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((start_width, start_x, _)) = self.drag else { return };
+        let max = MAX_WIDTH.min(f32::from(window.viewport_size().width) - LIST_MIN).max(m::PREVIEW_MIN_WIDTH);
+        let width = (start_width + f32::from(start_x - at.x)).clamp(m::PREVIEW_MIN_WIDTH, max).round();
+        if width != self.width {
+            self.width = width;
+            self.drag = Some((start_width, start_x, width));
+            cx.notify();
+        }
+    }
+
+    fn drag_end(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        if self.drag.take().is_none() {
+            return;
+        }
+        let width = self.width;
+        cx.update_global::<Shared, _>(|s, _| {
+            if (s.settings.preview_width - width).abs() > 0.5 {
+                s.settings.preview_width = width;
+                s.save_settings();
+            }
+        });
+        cx.notify();
+    }
+}
+
+impl Render for PreviewPane {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = theme::palette(Shared::get(cx).settings.theme, window);
+        let name = self
+            .preview
+            .target()
+            .map(|path| path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned());
+        let caption = self.preview.caption();
+        let body = self.preview.body(t("Select a file to preview it."), p, window, cx);
+        let dragging = self.drag.is_some();
+        let edge = div()
+            .id("preview_edge")
+            .absolute()
+            .left(px(-m::SPLITTER_GRIP / 2.0))
+            .top_0()
+            .bottom_0()
+            .w(px(m::SPLITTER_GRIP))
+            .cursor_col_resize()
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::edge_down))
+            .child(
+                div()
+                    .absolute()
+                    .left(px(m::SPLITTER_GRIP / 2.0 - if dragging { 1.0 } else { 0.5 }))
+                    .top_0()
+                    .bottom_0()
+                    .w(px(if dragging { 2.0 } else { 1.0 }))
+                    .bg(p.divider)
+                    .when(dragging, |d| d.bg(p.accent))
+                    .hover(|s| s.bg(p.accent)),
+            );
+        div()
+            .relative()
+            .flex_none()
+            .w(px(self.width))
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(p.content)
+            .text_color(p.text)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .px(px(12.0))
+                    .py(px(10.0))
+                    .when_some(name, |d, name| {
+                        d.child(
+                            div()
+                                .text_size(px(m::FONT_BODY + 2.0))
+                                .whitespace_nowrap()
+                                .text_ellipsis_middle()
+                                .child(name),
+                        )
+                    })
+                    .when_some(caption, |d, caption| {
+                        d.child(div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(caption))
+                    })
+                    .child(div().flex_1().min_h_0().mt(px(6.0)).child(body)),
+            )
+            .child(edge)
+            .when(dragging, |d| d.child(drag::tracker(cx, Self::drag_move, Self::drag_end)))
+    }
+}

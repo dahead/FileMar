@@ -20,6 +20,9 @@ mod palette;
 mod toolbar;
 
 pub use dnd::external_payload;
+mod preview;
+mod terminal;
+mod terminal_actions;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
@@ -50,6 +53,8 @@ pub struct Root {
     list_subs: Vec<(u64, Subscription)>,
     /// File operations of this window: panel, dialogs, undo stack, status message.
     pub(crate) fops: file_ops::FileOpsState,
+    /// Preview pane and quick look (`preview.rs`).
+    previews: preview::Previews,
 }
 
 impl Root {
@@ -66,8 +71,10 @@ impl Root {
             menu_bar: Default::default(),
             tool_menu: None,
             fops: file_ops::FileOpsState::new(cx),
+            previews: preview::Previews::new(window, cx),
         };
         root.init_file_ops(window, cx);
+        root.restore_terminals(&session.tabs, window, cx);
         root.ensure_list(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.
@@ -107,6 +114,8 @@ impl Root {
                 tab.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
                 tab.path = to.clone();
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
+                let to = to.clone();
+                self.terminals_follow(&to, cx);
                 self.tabs.changed = true;
             }
             ListEvent::Shown(folder) => {
