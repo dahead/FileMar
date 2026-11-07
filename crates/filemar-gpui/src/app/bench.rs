@@ -64,6 +64,12 @@ impl Root {
         }
     }
 
+    /// The status bar message: the window's (file operations, archives, renames) or else the active list's.
+    pub fn bench_message(&self, cx: &App) -> Option<String> {
+        let own = self.fops.message.as_ref().map(|(text, _)| text.clone());
+        own.or_else(|| self.active_list().and_then(|l| l.read(cx).bench_messages().0))
+    }
+
     pub fn bench_search_running(&self, cx: &App) -> bool {
         self.active_list().is_some_and(|l| l.read(cx).is_search_running())
     }
