@@ -258,8 +258,8 @@ impl Root {
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
                     // A fresh press: only a drag that starts from it suppresses its click.
-                root.tabs.bar.suppress_click = false;
-                let ids = root.tabs.group_tab_ids(&drag_id);
+                    root.tabs.bar.suppress_click = false;
+                    let ids = root.tabs.group_tab_ids(&drag_id);
                     root.tabs.bar.pending = Some(Pending { ids, group: Some(drag_id.clone()), origin, grab, width });
                 }),
             )
