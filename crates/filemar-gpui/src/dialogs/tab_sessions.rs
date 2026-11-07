@@ -1,0 +1,275 @@
+//! Tabs → Tab sessions: save the window's tabs under a name (groups, views, history and shells included) and open
+//! a saved session in a new window, add it to this window or replace this window's tabs with it; update, rename and
+//! delete sessions (deleting can be undone while the dialog is open). The sessions live in `Shared::session`; the
+//! window carries out the [`SessionAction`]s (`app/dialog.rs`).
+
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m};
+use crate::widgets::controls::{self, link, small_button, warn_color};
+use crate::widgets::dropdown::{DropdownSlot, menu_button};
+use crate::widgets::menu::MenuEntry;
+use crate::widgets::{InputEvent, TextInput, Tooltip, button, modal, primary_button, text_field};
+use filemar_core::i18n::t;
+use filemar_core::session::SavedTabSession;
+use filemar_core::tf;
+use gpui::{
+    App, AppContext as _, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Window, div, px,
+};
+
+/// How a saved session is opened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenMode {
+    NewWindow,
+    /// Its tabs are added at the end of this window.
+    Add,
+    /// This window's tabs are closed (they can be reopened) and the session's tabs take their place.
+    Replace,
+}
+
+/// What the dialog asks the window to do.
+pub enum SessionAction {
+    /// Save the window's tabs under this name (a session with the same name is replaced).
+    Save(String),
+    Open(usize, OpenMode),
+    /// Save the window's tabs into session `usize`.
+    Update(usize),
+    Rename(usize, String),
+    Delete(usize),
+    /// Put a deleted session back.
+    Restore(SavedTabSession),
+    Close,
+}
+
+pub struct TabSessions {
+    name: Entity<TextInput>,
+    /// The session being renamed and its field.
+    renaming: Option<(usize, Entity<TextInput>, Subscription)>,
+    /// The last deleted session (offered for undo).
+    pub deleted: Option<SavedTabSession>,
+    tab_count: usize,
+    menus: DropdownSlot,
+    focus: FocusHandle,
+    _sub: Subscription,
+}
+
+impl EventEmitter<SessionAction> for TabSessions {}
+
+impl Focusable for TabSessions {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.name.read(cx).focus_handle(cx)
+    }
+}
+
+impl TabSessions {
+    /// `tab_count`: tabs of the window (the save line names it).
+    pub fn new(tab_count: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let name = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("e.g. Project X")));
+        let sub = cx.subscribe(&name, |this, _, e: &InputEvent, cx| match e {
+            InputEvent::Submit => this.save(cx),
+            InputEvent::Cancel => cx.emit(SessionAction::Close),
+            _ => cx.notify(),
+        });
+        TabSessions {
+            name,
+            renaming: None,
+            deleted: None,
+            tab_count,
+            menus: DropdownSlot::default(),
+            focus: cx.focus_handle(),
+            _sub: sub,
+        }
+    }
+
+    pub fn set_tab_count(&mut self, count: usize) {
+        self.tab_count = count;
+    }
+
+    /// Remembers a session the window deleted (for Undo).
+    pub fn set_deleted(&mut self, session: Option<SavedTabSession>) {
+        self.deleted = session;
+    }
+
+    fn save(&mut self, cx: &mut Context<Self>) {
+        let name = self.name.read(cx).text().trim().to_owned();
+        if name.is_empty() {
+            return;
+        }
+        self.name.update(cx, |i, cx| i.set_text("", cx));
+        cx.emit(SessionAction::Save(name));
+        cx.notify();
+    }
+
+    fn start_rename(&mut self, i: usize, current: String, window: &mut Window, cx: &mut Context<Self>) {
+        let field = cx.new(|cx| TextInput::new(window, cx));
+        field.update(cx, |f, cx| {
+            f.set_text(current, cx);
+            f.select_all(cx);
+        });
+        let focus = field.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        let sub = cx.subscribe(&field, move |this, field, e: &InputEvent, cx| match e {
+            InputEvent::Submit | InputEvent::Blur => {
+                let name = field.read(cx).text().trim().to_owned();
+                if this.renaming.take().is_some() && !name.is_empty() {
+                    cx.emit(SessionAction::Rename(i, name));
+                }
+                cx.notify();
+            }
+            InputEvent::Cancel => {
+                this.renaming = None;
+                cx.notify();
+            }
+            _ => {}
+        });
+        self.renaming = Some((i, field, sub));
+        cx.notify();
+    }
+
+    fn row(
+        &self,
+        i: usize,
+        session: &SavedTabSession,
+        p: &Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        if let Some((_, field, _)) = self.renaming.as_ref().filter(|(r, _, _)| *r == i) {
+            return div().py(px(4.0)).child(text_field(field, p, window, cx).w(px(240.0)));
+        }
+        let mut date = String::new();
+        crate::list::format::date(session.saved, &mut date);
+        let n = session.tabs.len();
+        let tabs = if n == 1 { t("1 tab").to_owned() } else { tf!("{} tabs", n) };
+        let entity = cx.entity();
+        let name = session.name.clone();
+        let more = menu_button(
+            &self.menus.view(),
+            format!("session-{i}"),
+            small_button(("more", i), "…", true, p),
+            24.0,
+            |this: &mut Self| &mut this.menus,
+            move |_| {
+                let (e1, e2, e3, name) = (entity.clone(), entity.clone(), entity.clone(), name.clone());
+                vec![
+                    MenuEntry::item(t("Save current tabs here"), move |_, cx| {
+                        e1.update(cx, |_, cx| cx.emit(SessionAction::Update(i)))
+                    }),
+                    MenuEntry::item(t("Rename"), move |window, cx| {
+                        e2.update(cx, |this, cx| this.start_rename(i, name.clone(), window, cx))
+                    }),
+                    MenuEntry::item(t("Delete"), move |_, cx| e3.update(cx, |_, cx| cx.emit(SessionAction::Delete(i)))),
+                ]
+            },
+            cx,
+        );
+        let emit =
+            |action: fn(usize) -> SessionAction| cx.listener(move |_, _: &gpui::ClickEvent, _, cx| cx.emit(action(i)));
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .py(px(8.0))
+            .border_b_1()
+            .border_color(p.divider)
+            .child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap(px(10.0))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(session.name.clone()))
+                    .child(div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(tf!(
+                        "{} · saved {}",
+                        tabs,
+                        date
+                    ))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(
+                        primary_button(("open", i), t("Open in new window"), p)
+                            .on_click(emit(|i| SessionAction::Open(i, OpenMode::NewWindow))),
+                    )
+                    .child(
+                        button(("add", i), t("Add to window"), p)
+                            .on_click(emit(|i| SessionAction::Open(i, OpenMode::Add))),
+                    )
+                    .child(
+                        button(("replace", i), t("Replace tabs"), p)
+                            .tooltip(Tooltip::text(t("Closes this window's tabs; they can be reopened")))
+                            .on_click(emit(|i| SessionAction::Open(i, OpenMode::Replace))),
+                    )
+                    .child(more),
+            )
+    }
+}
+
+impl Render for TabSessions {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let sessions = Shared::get(cx).session.tab_sessions.clone();
+        let typed = self.name.read(cx).text().trim().to_lowercase();
+        let can_save = !typed.is_empty();
+        let save = if can_save {
+            primary_button("save", t("Save"), p).on_click(cx.listener(|this, _, _, cx| this.save(cx)))
+        } else {
+            crate::widgets::controls::disabled_button("save", t("Save"), p)
+        };
+        let mut frame = modal::dialog_frame(m::DIALOG_WIDTH + 160.0, p)
+            .id("tab-sessions")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
+                if e.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    cx.emit(SessionAction::Close);
+                }
+            }))
+            .child(controls::heading(t("Tab sessions"), m::FONT_HEADING).mb(px(8.0)))
+            .child(div().mb(px(4.0)).child(tf!("Save the {} tabs of this window as", self.tab_count)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(text_field(&self.name, p, window, cx).flex_1())
+                    .child(save),
+            );
+        if can_save && sessions.iter().any(|s| s.name.to_lowercase() == typed) {
+            frame = frame.child(
+                div()
+                    .text_size(px(m::FONT_SMALL))
+                    .text_color(warn_color(p))
+                    .child(t("A session with this name exists and will be replaced.")),
+            );
+        }
+        let mut list = div().id("sessions").flex().flex_col().mt(px(12.0)).max_h(px(360.0)).overflow_y_scroll();
+        if sessions.is_empty() {
+            list = list.child(div().text_color(p.text_secondary).child(t("No saved tab sessions yet.")));
+        }
+        for (i, session) in sessions.iter().enumerate() {
+            list = list.child(self.row(i, session, p, window, cx));
+        }
+        frame = frame.child(list);
+        if let Some(deleted) = &self.deleted {
+            let session = deleted.clone();
+            frame = frame.child(
+                div()
+                    .flex()
+                    .gap(px(8.0))
+                    .mt(px(6.0))
+                    .child(div().text_color(p.text_secondary).child(tf!("“{}” deleted.", deleted.name)))
+                    .child(link("undo", t("Undo"), p).on_click(cx.listener(move |this, _, _, cx| {
+                        this.deleted = None;
+                        cx.emit(SessionAction::Restore(session.clone()));
+                    }))),
+            );
+        }
+        frame.child(modal::button_row([button("close", t("Close"), p)
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(SessionAction::Close)))
+            .into_any_element()]))
+    }
+}

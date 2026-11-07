@@ -8,6 +8,7 @@ mod clipboard;
 mod command_state;
 mod commands;
 mod context_menu;
+mod dialog;
 mod dnd;
 mod external;
 mod file_ops;
@@ -17,6 +18,10 @@ mod menu_bar;
 mod ops_commands;
 mod ops_view;
 mod palette;
+mod process;
+mod update_host;
+
+pub use process::install_update;
 mod toolbar;
 
 pub use dnd::external_payload;
@@ -55,6 +60,8 @@ pub struct Root {
     pub(crate) fops: file_ops::FileOpsState,
     /// Preview pane and quick look (`preview.rs`).
     previews: preview::Previews,
+    /// The open modal dialog (`dialog.rs`).
+    dialogs: dialog::Dialogs,
 }
 
 impl Root {
@@ -72,6 +79,7 @@ impl Root {
             tool_menu: None,
             fops: file_ops::FileOpsState::new(cx),
             previews: preview::Previews::new(window, cx),
+            dialogs: Default::default(),
         };
         root.init_file_ops(window, cx);
         root.restore_terminals(&session.tabs, window, cx);

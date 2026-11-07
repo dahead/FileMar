@@ -9,6 +9,10 @@ use gpui::{Context, KeyDownEvent, Window};
 
 impl Root {
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // A modal dialog keeps the keys to itself.
+        if self.has_dialog() {
+            return;
+        }
         if let Some(cmd) = Self::backtick_command(e) {
             cx.stop_propagation();
             return self.run_command(cmd, window, cx);

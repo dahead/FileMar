@@ -1,0 +1,203 @@
+//! A horizontal slider (Fluent): track with the filled part in the accent color, a round thumb and the value with
+//! its unit on the right. Drag or click to change it, arrow keys step it while it has the focus. Emits
+//! [`SliderEvent::Changed`] while dragging and [`SliderEvent::Committed`] when the value is final (release, click,
+//! key), so expensive work (saving the settings) waits for the end.
+
+use crate::theme::{Palette, metrics as m, mix};
+use gpui::{
+    App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, Pixels, Render, SharedString, Styled as _, Window,
+    canvas, div, px,
+};
+use std::cell::Cell;
+use std::rc::Rc;
+
+pub enum SliderEvent {
+    Changed(i64),
+    Committed(i64),
+}
+
+pub struct Slider {
+    value: i64,
+    min: i64,
+    max: i64,
+    step: i64,
+    suffix: SharedString,
+    width: f32,
+    dragging: bool,
+    focus: FocusHandle,
+    /// Bounds of the track in the last frame (pointer → value).
+    track: Rc<Cell<Bounds<Pixels>>>,
+}
+
+impl EventEmitter<SliderEvent> for Slider {}
+
+impl Focusable for Slider {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Slider {
+    pub fn new(
+        value: i64,
+        min: i64,
+        max: i64,
+        step: i64,
+        suffix: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Slider {
+            value: value.clamp(min, max),
+            min,
+            max,
+            step: step.max(1),
+            suffix: suffix.into(),
+            width: m::SETTINGS_CHOICE_WIDTH - 70.0,
+            dragging: false,
+            focus: cx.focus_handle(),
+            track: Rc::new(Cell::new(Bounds::default())),
+        }
+    }
+
+    pub fn value(&self) -> i64 {
+        self.value
+    }
+
+    /// Follows a value changed elsewhere (no event).
+    pub fn set_value(&mut self, value: i64, cx: &mut Context<Self>) {
+        if !self.dragging && self.value != value {
+            self.value = value.clamp(self.min, self.max);
+            cx.notify();
+        }
+    }
+
+    pub fn set_suffix(&mut self, suffix: impl Into<SharedString>) {
+        self.suffix = suffix.into();
+    }
+
+    fn snap(&self, v: i64) -> i64 {
+        let steps = ((v - self.min) as f64 / self.step as f64).round() as i64;
+        (self.min + steps * self.step).clamp(self.min, self.max)
+    }
+
+    fn value_at(&self, x: Pixels) -> i64 {
+        let b = self.track.get();
+        let w = f32::from(b.size.width).max(1.0);
+        let t = (f32::from(x - b.origin.x) / w).clamp(0.0, 1.0);
+        self.snap(self.min + ((self.max - self.min) as f32 * t).round() as i64)
+    }
+
+    fn set(&mut self, v: i64, commit: bool, cx: &mut Context<Self>) {
+        let changed = v != self.value;
+        self.value = v;
+        if changed {
+            cx.emit(SliderEvent::Changed(v));
+        }
+        if commit {
+            cx.emit(SliderEvent::Committed(v));
+        }
+        cx.notify();
+    }
+
+    fn mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        self.dragging = true;
+        let v = self.value_at(e.position.x);
+        self.set(v, false, cx);
+    }
+
+    fn mouse_move(&mut self, e: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.dragging && e.pressed_button == Some(MouseButton::Left) {
+            let v = self.value_at(e.position.x);
+            self.set(v, false, cx);
+        }
+    }
+
+    fn mouse_up(&mut self, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.dragging) {
+            cx.emit(SliderEvent::Committed(self.value));
+            cx.notify();
+        }
+    }
+
+    fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let v = match e.keystroke.key.as_str() {
+            "left" | "down" => self.value - self.step,
+            "right" | "up" => self.value + self.step,
+            "home" => self.min,
+            "end" => self.max,
+            "pageup" => self.value + self.step * 4,
+            "pagedown" => self.value - self.step * 4,
+            _ => return,
+        };
+        cx.stop_propagation();
+        let v = self.snap(v);
+        self.set(v, true, cx);
+    }
+
+    fn paint_track(&self, p: &Palette) -> impl IntoElement {
+        let t = if self.max > self.min { (self.value - self.min) as f32 / (self.max - self.min) as f32 } else { 0.0 };
+        let track = self.track.clone();
+        div()
+            .relative()
+            .flex_none()
+            .w(px(self.width))
+            .h(px(20.0))
+            .child(canvas(move |bounds, _, _| track.set(bounds), |_, _, _, _| {}).absolute().size_full())
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top(px(8.0))
+                    .w_full()
+                    .h(px(4.0))
+                    .rounded(px(2.0))
+                    .bg(mix(p.layer, p.text, 0.25)),
+            )
+            .child(
+                div().absolute().left_0().top(px(8.0)).w(px(self.width * t)).h(px(4.0)).rounded(px(2.0)).bg(p.accent),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(px(0.0))
+                    .left(px(self.width * t - 10.0))
+                    .size(px(20.0))
+                    .rounded(px(10.0))
+                    .bg(p.content)
+                    .border_1()
+                    .border_color(mix(p.divider, p.text, 0.2))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(div().size(px(if self.dragging { 10.0 } else { 12.0 })).rounded(px(6.0)).bg(p.accent)),
+            )
+    }
+}
+
+impl Render for Slider {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
+        let p = crate::theme::palette(theme, window);
+        let focused = self.focus.is_focused(window);
+        div()
+            .id("slider")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_move(cx.listener(Self::mouse_move))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.mouse_up(cx)))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.mouse_up(cx)))
+            .flex()
+            .items_center()
+            .gap(px(12.0))
+            .h(px(m::CONTROL_HEIGHT))
+            .px(px(10.0))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .border_1()
+            .border_color(if focused { mix(p.accent, p.content, 0.4) } else { gpui::transparent_black().into() })
+            .child(self.paint_track(p))
+            .child(div().min_w(px(56.0)).child(format!("{}{}", self.value, self.suffix)))
+    }
+}

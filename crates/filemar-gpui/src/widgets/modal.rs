@@ -1,0 +1,63 @@
+//! Modal dialogs inside a window (Fluent 2): a dimmed backdrop over the whole window with the dialog centered on
+//! it ([`overlay`]), the dialog's surface ([`dialog_frame`]) and its button row ([`button_row`], primary button
+//! last = rightmost, Fluent order). The backdrop takes every mouse event, so nothing behind the dialog reacts; the
+//! owner keeps the keyboard focus inside the dialog (its window ignores shortcuts while a dialog is open).
+
+use crate::theme::{Palette, metrics as m, mix};
+use gpui::{
+    AnyElement, AnyView, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
+    Styled as _, Window, deferred, div, px,
+};
+
+/// Draw order of dialogs above menus of the window (menus opened from a dialog draw above it).
+pub const DIALOG_PRIORITY: usize = 10;
+
+/// The surface of a dialog: rounded, raised, `width` wide, Fluent padding.
+pub fn dialog_frame(width: f32, p: &Palette) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .w(px(width))
+        .max_w_full()
+        .p(px(m::DIALOG_PADDING as f32))
+        .rounded(px(m::RADIUS_OVERLAY as f32))
+        .bg(p.popup)
+        .border_1()
+        .border_color(mix(p.divider, p.text, 0.2))
+        .shadow_lg()
+        .text_color(p.text)
+        .text_size(px(m::FONT_BODY))
+}
+
+/// The buttons at the bottom of a dialog, right-aligned, `gap` between them. Pass them in reading order: the
+/// default (primary) button first like Windows 11 dialogs (`primary, secondary, cancel`).
+pub fn button_row(buttons: impl IntoIterator<Item = AnyElement>) -> Div {
+    div().flex().flex_row().justify_end().items_center().gap(px(8.0)).mt(px(20.0)).children(buttons)
+}
+
+/// Backdrop color: the window dimmed (darker in dark themes).
+fn backdrop(p: &Palette) -> Rgba {
+    Rgba { r: 0.0, g: 0.0, b: 0.0, a: if p.dark { 0.45 } else { 0.3 } }
+}
+
+/// The dialog `view` centered over a dimmed backdrop that covers the window. `on_outside` runs for a click on the
+/// backdrop (close the dialog when that is safe).
+pub fn overlay(view: AnyView, p: &Palette, on_outside: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
+    deferred(
+        div()
+            .id("modal-backdrop")
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(24.0))
+            .bg(backdrop(p))
+            .occlude()
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| on_outside(window, cx))
+            .child(div().id("modal-dialog").occlude().max_h_full().flex().child(view)),
+    )
+    .with_priority(DIALOG_PRIORITY)
+}

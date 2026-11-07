@@ -55,6 +55,7 @@ impl Render for Root {
             .child(self.quick_look_element())
             .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
+            .children(self.dialog_overlay(p, cx))
     }
 }
 
