@@ -1,0 +1,203 @@
+//! An image preview: fitted into the area (centered, never scaled above its own pixels) until the user zooms. A click
+//! toggles between fit and actual pixels, Ctrl+wheel zooms around the pointer, dragging or the wheel pans a zoomed
+//! image.
+
+use super::HasPreview;
+use crate::preview::Content;
+use gpui::{
+    AnyElement, Bounds, Context, Corners, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, RenderImage, ScrollDelta,
+    ScrollWheelEvent, Size, Styled as _, canvas, div, point, px, size,
+};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+/// Zoom limits (image pixels per device pixel) and the step of one wheel notch.
+const MIN_ZOOM: f32 = 0.05;
+const MAX_ZOOM: f32 = 16.0;
+const STEP: f32 = 1.25;
+/// A press that moved less than this is a click.
+const CLICK_SLOP: f32 = 3.0;
+
+/// Where the image is drawn: its size, the zoom and the pan offset.
+#[derive(Clone, Copy)]
+struct Geometry {
+    /// Decoded size (px).
+    size: (u32, u32),
+    /// `None`: fit into the area; else image pixels per device pixel.
+    zoom: Option<f32>,
+    /// Offset of the image's center from the area's center.
+    offset: Point<Pixels>,
+}
+
+impl Geometry {
+    /// Size in window pixels at device scale `scale` (one image pixel per device pixel).
+    fn natural(&self, scale: f32) -> Size<Pixels> {
+        size(px(self.size.0 as f32 / scale), px(self.size.1 as f32 / scale))
+    }
+
+    fn fit(&self, bounds: Bounds<Pixels>, scale: f32) -> f32 {
+        let n = self.natural(scale);
+        (bounds.size.width / n.width).min(bounds.size.height / n.height).min(1.0)
+    }
+
+    /// The rectangle the image is drawn in.
+    fn shown(&self, bounds: Bounds<Pixels>, scale: f32) -> Bounds<Pixels> {
+        let z = self.zoom.unwrap_or_else(|| self.fit(bounds, scale));
+        let n = self.natural(scale);
+        let s = size(n.width * z, n.height * z);
+        let c = bounds.center() + self.offset;
+        Bounds::new(point(c.x - s.width / 2.0, c.y - s.height / 2.0), s)
+    }
+
+    /// Keeps a zoomed image from leaving the area.
+    fn clamp(&mut self, bounds: Bounds<Pixels>, scale: f32) {
+        let s = self.shown(bounds, scale).size;
+        let max_x = ((s.width - bounds.size.width) / 2.0).max(px(0.0));
+        let max_y = ((s.height - bounds.size.height) / 2.0).max(px(0.0));
+        self.offset = point(self.offset.x.clamp(-max_x, max_x), self.offset.y.clamp(-max_y, max_y));
+    }
+}
+
+pub struct ImageView {
+    pub image: Arc<RenderImage>,
+    /// Decoded size (px).
+    pub size: (u32, u32),
+    /// The file's own size when the preview was scaled down.
+    pub original: Option<(u32, u32)>,
+    geo: Geometry,
+    /// The press of a click or drag: where it started, the offset then and whether it became a drag.
+    press: Option<(Point<Pixels>, Point<Pixels>, bool)>,
+    /// Area and device scale of the last draw (for zooming around the pointer).
+    last: Rc<Cell<(Bounds<Pixels>, f32)>>,
+}
+
+impl ImageView {
+    pub fn new(image: Arc<RenderImage>, size: (u32, u32), original: Option<(u32, u32)>) -> Self {
+        let last = Rc::new(Cell::new((Bounds::default(), 1.0)));
+        let geo = Geometry { size, zoom: None, offset: Point::default() };
+        ImageView { image, size, original, geo, press: None, last }
+    }
+
+    fn clamp(&mut self) {
+        let (bounds, scale) = self.last.get();
+        self.geo.clamp(bounds, scale);
+    }
+
+    /// Zooms by `factor` keeping the image point under `at` in place.
+    fn zoom_at(&mut self, factor: f32, at: Point<Pixels>) {
+        let (bounds, scale) = self.last.get();
+        let old = self.geo.zoom.unwrap_or_else(|| self.geo.fit(bounds, scale));
+        let new = (old * factor).clamp(MIN_ZOOM, MAX_ZOOM);
+        let rel = at - bounds.center() - self.geo.offset;
+        let k = new / old;
+        self.geo.offset = self.geo.offset + rel - point(rel.x * k, rel.y * k);
+        self.geo.zoom = Some(new);
+        self.clamp();
+    }
+
+    /// Click: fit ↔ actual pixels (around the pointer).
+    fn toggle(&mut self, at: Point<Pixels>) {
+        if self.geo.zoom.is_some() {
+            self.geo.zoom = None;
+            self.geo.offset = Point::default();
+        } else {
+            let (bounds, scale) = self.last.get();
+            let fit = self.geo.fit(bounds, scale);
+            self.geo.zoom = Some(fit);
+            self.zoom_at(1.0 / fit, at);
+        }
+    }
+
+    pub fn element<V: HasPreview>(&self, cx: &mut Context<V>) -> AnyElement {
+        let image = self.image.clone();
+        let last = self.last.clone();
+        let zoomed = self.geo.zoom.is_some();
+        let geo = self.geo;
+        div()
+            .id("preview_image")
+            .size_full()
+            .overflow_hidden()
+            .cursor(if zoomed { CursorStyle::OpenHand } else { CursorStyle::PointingHand })
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| {
+                        let scale = window.scale_factor();
+                        last.set((bounds, scale));
+                        let shown = geo.shown(bounds, scale);
+                        let _ = window.paint_image(bounds, shown, Corners::default(), image, 0, false);
+                    },
+                )
+                .size_full(),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|owner, e: &MouseDownEvent, _, _| {
+                    with_image(owner, |v| v.press = Some((e.position, v.geo.offset, false)));
+                }),
+            )
+            .on_mouse_move(cx.listener(|owner, e: &MouseMoveEvent, _, cx| {
+                let moved = with_image(owner, |v| {
+                    let Some((start, offset, dragging)) = v.press else { return false };
+                    let d = e.position - start;
+                    if !dragging && d.x.abs().max(d.y.abs()) < px(CLICK_SLOP) {
+                        return false;
+                    }
+                    v.press = Some((start, offset, true));
+                    if v.geo.zoom.is_some() {
+                        v.geo.offset = offset + d;
+                        v.clamp();
+                    }
+                    true
+                });
+                if moved == Some(true) {
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|owner, e: &MouseUpEvent, _, cx| {
+                    with_image(owner, |v| {
+                        if let Some((_, _, false)) = v.press.take() {
+                            v.toggle(e.position);
+                        }
+                    });
+                    cx.notify();
+                }),
+            )
+            .on_scroll_wheel(cx.listener(|owner, e: &ScrollWheelEvent, _, cx| {
+                let line = px(40.0);
+                let delta = match e.delta {
+                    ScrollDelta::Pixels(p) => p,
+                    ScrollDelta::Lines(l) => point(line * l.x, line * l.y),
+                };
+                let handled = with_image(owner, |v| {
+                    if e.modifiers.control {
+                        v.zoom_at(if delta.y > px(0.0) { STEP } else { 1.0 / STEP }, e.position);
+                        true
+                    } else if v.geo.zoom.is_some() {
+                        v.geo.offset += delta;
+                        v.clamp();
+                        true
+                    } else {
+                        false
+                    }
+                });
+                if handled == Some(true) {
+                    cx.stop_propagation();
+                    cx.notify();
+                }
+            }))
+            .into_any_element()
+    }
+}
+
+/// Runs `f` on the owner's image view, if it shows an image.
+fn with_image<V: HasPreview, R>(owner: &mut V, f: impl FnOnce(&mut ImageView) -> R) -> Option<R> {
+    match &mut owner.preview().content {
+        Content::Image(view) => Some(f(view)),
+        _ => None,
+    }
+}

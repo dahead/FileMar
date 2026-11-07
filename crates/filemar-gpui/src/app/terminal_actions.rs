@@ -1,0 +1,338 @@
+//! The Shell commands and what the terminal area asks for: opening, closing, moving and restarting shells, the
+//! arrangement, the area's context menus.
+
+use super::Root;
+use crate::commands::Cmd;
+use crate::shared::Shared;
+use crate::tabs::Tab;
+use crate::terminal::TermSession;
+use crate::terminal::area::{AreaAction, MenuKind};
+use crate::widgets::menu::MenuEntry;
+use filemar_core::i18n::t;
+use gpui::{BorrowAppContext as _, Context, Entity, Pixels, Point, Window};
+
+impl Root {
+    fn focus_session(&self, session: Option<&Entity<TermSession>>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(s) = session {
+            let focus = s.read(cx).focus.clone();
+            window.focus(&focus, cx);
+        }
+    }
+
+    /// A new shell tab right of the active tab, showing `session`.
+    fn insert_shell_tab(&mut self, session: Entity<TermSession>, window: &mut Window, cx: &mut Context<Self>) {
+        let dir = session.read(cx).folder();
+        let mut tab = Tab::new(dir);
+        tab.terms.shell_tab = true;
+        tab.terms.add(session.clone());
+        let at = (self.tabs.active + 1).min(self.tabs.tabs.len());
+        self.tabs.tabs.insert(at, tab);
+        self.activate_tab(at, window, cx);
+        self.focus_session(Some(&session), window, cx);
+    }
+
+    /// Opens a shell (`shell`: id, `None`: the default one) in the active tab's terminals, or in a new shell tab.
+    pub(super) fn open_shell(
+        &mut self,
+        shell: Option<&str>,
+        as_tab: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let dir = self.shell_folder();
+        let settings = &Shared::get(cx).settings;
+        let (default, below) = (settings.default_shell.clone(), settings.terminal_below);
+        let session = TermSession::create(shell.unwrap_or(&default), dir, cx);
+        self.watch_session(&session, cx);
+        if as_tab {
+            self.insert_shell_tab(session, window, cx);
+        } else {
+            let terms = &mut self.tabs.active_tab_mut().terms;
+            if terms.sessions.is_empty() {
+                terms.below = below;
+            }
+            terms.add(session.clone());
+            self.focus_session(Some(&session), window, cx);
+        }
+        self.tabs.changed = true;
+    }
+
+    /// Ctrl+`: opens the default shell, shows hidden shells, focuses them, or hides them when they have the focus.
+    fn toggle_shell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focused = self.focused_terminal(window, cx).is_some();
+        let terms = &mut self.tabs.active_tab_mut().terms;
+        if terms.sessions.is_empty() {
+            self.open_shell(None, false, window, cx);
+            return;
+        }
+        if focused && !terms.shell_tab {
+            terms.hidden = true;
+            self.focus_list(window, cx);
+        } else {
+            terms.hidden = false;
+            let session = terms.active_session().cloned();
+            self.focus_session(session.as_ref(), window, cx);
+        }
+        self.tabs.changed = true;
+    }
+
+    pub(super) fn run_shell_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
+        let index = self.tabs.active_tab().terms.active;
+        match cmd {
+            Cmd::ToggleShell => self.toggle_shell(window, cx),
+            Cmd::NewShell => self.open_shell(None, false, window, cx),
+            Cmd::NewShellTab => self.open_shell(None, true, window, cx),
+            Cmd::ShellsBelow => self.area_action(AreaAction::ToggleBelow, window, cx),
+            Cmd::ShellFollowsFolder => cx.update_global::<Shared, _>(|s, _| {
+                s.settings.terminal_follows_folder = !s.settings.terminal_follows_folder;
+                s.save_settings();
+            }),
+            Cmd::RestartShell => self.restart_shell(index, cx),
+            Cmd::CloseShell => self.area_action(AreaAction::Close(index), window, cx),
+            Cmd::MoveShellToTab => self.shell_to_tab(index, window, cx),
+            Cmd::MoveShellToFolderTab => self.shell_to_folder_tab(index, window, cx),
+            Cmd::ClearScrollback => self.clear_scrollback(index, cx),
+            Cmd::ShellAsOtherUser => self.shell_as_other_user(cx),
+            Cmd::RestartAsAdmin => self.restart_as_admin(cx),
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// Whether a Shell command can run now (`None` for other commands).
+    pub fn shell_command_enabled(&self, cmd: Cmd) -> Option<bool> {
+        let terms = &self.tabs.active_tab().terms;
+        let has = terms.active_session().is_some();
+        Some(match cmd {
+            Cmd::RestartShell | Cmd::CloseShell | Cmd::ClearScrollback => has,
+            Cmd::MoveShellToTab => has && (!terms.shell_tab || terms.sessions.len() > 1),
+            Cmd::MoveShellToFolderTab => has && terms.shell_tab,
+            Cmd::ShellsBelow => !terms.shell_tab,
+            _ => return None,
+        })
+    }
+
+    /// Check marks of the Shell commands (`None` for other commands).
+    pub fn shell_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+        let terms = &self.tabs.active_tab().terms;
+        let s = &Shared::get(cx).settings;
+        match cmd {
+            Cmd::ToggleShell => Some(terms.visible()),
+            Cmd::ShellsBelow => Some(if terms.sessions.is_empty() { s.terminal_below } else { terms.below }),
+            Cmd::ShellFollowsFolder => Some(s.terminal_follows_folder),
+            _ => None,
+        }
+    }
+
+    pub(super) fn area_action(&mut self, action: AreaAction, window: &mut Window, cx: &mut Context<Self>) {
+        let terms = &mut self.tabs.active_tab_mut().terms;
+        match action {
+            AreaAction::Activate(i) => {
+                terms.active = i.min(terms.sessions.len().saturating_sub(1));
+                let session = terms.active_session().cloned();
+                self.focus_session(session.as_ref(), window, cx);
+            }
+            AreaAction::Close(i) => {
+                terms.remove(i);
+                let session = terms.active_session().cloned();
+                if session.is_some() {
+                    self.focus_session(session.as_ref(), window, cx);
+                } else {
+                    self.focus_list(window, cx);
+                }
+                self.close_empty_shell_tabs();
+                if self.tabs.active < self.tabs.tabs.len() {
+                    self.activate_tab(self.tabs.active, window, cx);
+                }
+            }
+            AreaAction::New(shell) => self.open_shell(shell.as_deref(), false, window, cx),
+            AreaAction::Hide => {
+                terms.hidden = true;
+                self.focus_list(window, cx);
+            }
+            AreaAction::ToggleBelow => {
+                let below = cx.update_global::<Shared, _>(|s, _| {
+                    let now = if terms.sessions.is_empty() { s.settings.terminal_below } else { terms.below };
+                    s.settings.terminal_below = !now;
+                    s.save_settings();
+                    !now
+                });
+                let terms = &mut self.tabs.active_tab_mut().terms;
+                terms.below = below;
+                // The shell keeps the keyboard (the click on the strip went to the window).
+                let session = terms.active_session().cloned();
+                self.focus_session(session.as_ref(), window, cx);
+            }
+            AreaAction::Menu(kind, at) => self.area_menu(kind, at, window, cx),
+            AreaAction::Blur => {
+                if self.menu.is_none() {
+                    self.focus_list(window, cx);
+                }
+            }
+        }
+        self.tabs.changed = true;
+        cx.notify();
+    }
+
+    fn restart_shell(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(s) = self.tabs.active_tab().terms.sessions.get(index).cloned() {
+            s.update(cx, |s, cx| s.restart(cx));
+        }
+    }
+
+    fn clear_scrollback(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(s) = self.tabs.active_tab().terms.sessions.get(index).cloned() {
+            s.update(cx, |s, cx| s.clear_history(cx));
+        }
+    }
+
+    /// Moves session `index` into a tab of its own.
+    fn shell_to_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.tabs.active_tab_mut().terms.remove(index) else { return };
+        self.insert_shell_tab(session, window, cx);
+        self.close_empty_shell_tabs();
+        self.tabs.changed = true;
+    }
+
+    /// Moves session `index` of a shell tab back below the list of a folder tab.
+    fn shell_to_folder_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.tabs.active_tab_mut().terms.remove(index) else { return };
+        let folder = session.read(cx).folder();
+        let target = self.folder_tab_for(&folder, cx);
+        let target_id = self.tabs.tabs[target].id;
+        let terms = &mut self.tabs.tabs[target].terms;
+        terms.add(session.clone());
+        terms.hidden = false;
+        self.close_empty_shell_tabs();
+        if let Some(i) = self.tabs.tabs.iter().position(|t| t.id == target_id) {
+            self.activate_tab(i, window, cx);
+        }
+        self.focus_session(Some(&session), window, cx);
+        self.tabs.changed = true;
+    }
+
+    /// The folder tab a shell from a shell tab moves to: the one showing `folder`, else the nearest folder tab to the
+    /// left (then right) of the active tab, else a new folder tab for `folder` next to it.
+    fn folder_tab_for(&mut self, folder: &std::path::Path, cx: &Context<Self>) -> usize {
+        let case = Shared::get(cx).platform.path_case();
+        let key = case.path_key(folder);
+        let tabs = &self.tabs.tabs;
+        let is_folder_tab = |i: usize| !tabs[i].terms.shell_tab;
+        if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && case.path_key(&tabs[i].path) == key) {
+            return i;
+        }
+        let active = self.tabs.active;
+        let left = (0..active).rev().find(|&i| is_folder_tab(i));
+        if let Some(i) = left.or_else(|| (active + 1..tabs.len()).find(|&i| is_folder_tab(i))) {
+            return i;
+        }
+        self.tabs.open(folder.to_path_buf(), Some(active + 1), false)
+    }
+
+    /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).
+    pub(super) fn close_empty_shell_tabs(&mut self) {
+        let empty: Vec<u64> =
+            self.tabs.tabs.iter().filter(|t| t.terms.shell_tab && t.terms.sessions.is_empty()).map(|t| t.id).collect();
+        for id in empty {
+            let Some(i) = self.tabs.tabs.iter().position(|t| t.id == id) else { continue };
+            if !self.tabs.close(i) {
+                self.tabs.tabs[i].terms.shell_tab = false;
+            }
+        }
+    }
+
+    /// The context menus of the terminal area.
+    fn area_menu(&mut self, kind: MenuKind, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let entity = cx.entity();
+        let run = move |f: fn(&mut Root, usize, &mut Window, &mut Context<Root>), index: usize| {
+            let entity = entity.clone();
+            move |window: &mut Window, cx: &mut gpui::App| entity.update(cx, |root, cx| f(root, index, window, cx))
+        };
+        let terms = &self.tabs.active_tab().terms;
+        let shell_tab = terms.shell_tab;
+        let session_entries = |index: usize| {
+            let mut entries =
+                vec![MenuEntry::item(t("Restart shell"), run(|r, i, _, cx| r.restart_shell(i, cx), index))];
+            if shell_tab {
+                entries.push(MenuEntry::item(t("Move shell to folder tab"), run(Root::shell_to_folder_tab, index)));
+            } else {
+                entries.push(MenuEntry::item(t("Move shell to new tab"), run(Root::shell_to_tab, index)));
+            }
+            entries.push(MenuEntry::item(
+                t("Close shell"),
+                run(|r, i, w, cx| r.area_action(AreaAction::Close(i), w, cx), index),
+            ));
+            entries
+        };
+        let entries = match kind {
+            MenuKind::View(index) => {
+                let session = terms.sessions.get(index).cloned();
+                let has_selection = session.as_ref().is_some_and(|s| s.read(cx).view.selection.is_some());
+                let (copy_from, paste_to) = (session.clone(), session);
+                let mut entries = vec![
+                    MenuEntry::item(t("Copy"), move |_, cx| {
+                        if let Some(s) = &copy_from {
+                            s.update(cx, |s, cx| s.copy(cx));
+                        }
+                    })
+                    .shortcut(Some("Ctrl+Shift+C".into()))
+                    .enabled(has_selection),
+                    MenuEntry::item(t("Paste"), move |_, cx| {
+                        if let Some(s) = &paste_to {
+                            s.update(cx, |s, cx| s.paste(cx));
+                        }
+                    })
+                    .shortcut(Some("Ctrl+V".into())),
+                    MenuEntry::Separator,
+                ];
+                entries.extend(session_entries(index));
+                entries
+                    .push(MenuEntry::item(t("Clear scrollback"), run(|r, i, _, cx| r.clear_scrollback(i, cx), index)));
+                entries
+            }
+            MenuKind::Pill(index) => session_entries(index),
+            MenuKind::Shells => {
+                let shells = Shared::get(cx).shells.get().cloned().unwrap_or_default();
+                let entity = cx.entity();
+                shells
+                    .into_iter()
+                    .map(|shell| {
+                        let entity = entity.clone();
+                        MenuEntry::item(shell.name.clone(), move |window, cx| {
+                            entity.update(cx, |root, cx| {
+                                root.area_action(AreaAction::New(Some(shell.id.clone())), window, cx)
+                            })
+                        })
+                    })
+                    .collect()
+            }
+        };
+        if !entries.is_empty() {
+            self.open_menu(entries, at, window, cx);
+        }
+    }
+
+    /// The default shell as another user (Windows asks for the account; it opens in a console of its own).
+    fn shell_as_other_user(&self, cx: &Context<Self>) {
+        let shared = Shared::get(cx);
+        let Some(shells) = shared.shells.get() else { return };
+        let Some(shell) = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell) else { return };
+        let (platform, exe) = (shared.platform, shell.program.clone());
+        let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
+            if let Err(e) = platform.run_as_user(&exe) {
+                eprintln!("cannot start {} as another user: {e}", exe.display());
+            }
+        });
+    }
+
+    /// Restarts filemar with administrator rights (Windows): the new process waits for this one and restores the
+    /// session it saves on quitting.
+    fn restart_as_admin(&self, cx: &mut Context<Self>) {
+        let Ok(exe) = std::env::current_exe() else { return };
+        match Shared::get(cx).platform.run_elevated(&exe, filemar_platform::RESTART_SWITCH) {
+            Ok(true) => cx.quit(),
+            Ok(false) => {} // the user declined
+            Err(e) => eprintln!("cannot restart with administrator rights: {e}"),
+        }
+    }
+}

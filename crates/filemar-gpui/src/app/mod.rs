@@ -6,6 +6,9 @@
 mod commands;
 mod keyboard;
 mod layout;
+mod preview;
+mod terminal;
+mod terminal_actions;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
@@ -29,6 +32,8 @@ pub struct Root {
     font: Option<SharedString>,
     /// Subscriptions to the tabs' lists, by tab id.
     list_subs: Vec<(u64, Subscription)>,
+    /// Preview pane and quick look (`preview.rs`).
+    previews: preview::Previews,
 }
 
 impl Root {
@@ -41,7 +46,9 @@ impl Root {
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
+            previews: preview::Previews::new(window, cx),
         };
+        root.restore_terminals(&session.tabs, cx);
         root.ensure_list(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.
@@ -81,6 +88,8 @@ impl Root {
                 tab.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
                 tab.path = to.clone();
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
+                let to = to.clone();
+                self.terminals_follow(&to, cx);
                 self.tabs.changed = true;
             }
             ListEvent::Shown(folder) => {

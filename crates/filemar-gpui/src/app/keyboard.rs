@@ -8,6 +8,9 @@ use gpui::{Context, KeyDownEvent, Window};
 
 impl Root {
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.terminal_keeps_key(e, window, cx) {
+            return;
+        }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         let Some(command) = keymap::command_for(shortcut) else { return };
         cx.stop_propagation();

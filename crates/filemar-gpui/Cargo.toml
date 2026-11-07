@@ -19,6 +19,10 @@ futures = "0.3"
 unicode-segmentation = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Preview images go to GPUI as `image` frames (same versions as GPUI uses).
+image = { version = "0.25", default-features = false }
+smallvec = "1"
+raw-window-handle = "0.6"
 # Pinned to one Zed commit like the Widow project: GPUI has no stable API, the crates.io release (0.2.2) is far
 # behind main, and gpui_platform (the Linux/Windows backends) is not published at all.
 gpui = { git = "https://github.com/zed-industries/zed", rev = "a95da07db20cf36bd750ecc4bdfecdf2b29e3f0f", default-features = false, features = ["wayland", "x11"] }

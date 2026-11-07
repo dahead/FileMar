@@ -20,11 +20,14 @@ impl Render for Root {
             Some(list) => list.into_any_element(),
             None => div().into_any_element(),
         };
+        self.sync_previews(window, cx);
+        let content = self.tab_area(content, p, window, cx);
         div()
             .id("root")
             .track_focus(&self.focus)
             .key_context("Window")
             .on_key_down(cx.listener(Self::key_down))
+            .capture_key_down(cx.listener(Self::quick_look_key))
             .size_full()
             .flex()
             .flex_col()
@@ -34,8 +37,16 @@ impl Render for Root {
             .when_some(self.font.clone(), |d, font| d.font_family(font))
             .child(self.tab_strip(p, cx))
             .child(self.nav_strip(&title, p))
-            .child(div().flex_1().min_h_0().bg(p.content).child(content))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(div().flex_1().min_w_0().bg(p.content).child(content))
+                    .children(self.preview_pane_element()),
+            )
             .child(self.status_bar(p, cx))
+            .child(self.quick_look_element())
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
     }
 }
