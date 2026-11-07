@@ -26,6 +26,12 @@ pub(super) struct Drag {
 }
 
 impl Drag {
+    /// Where the drop lands: the pointer (in the bar). The pointer, not the middle of the dragged tabs, so a wide
+    /// group can go before the first tab and needs no extra distance to pass a neighbor.
+    pub fn probe(&self, strip: Rect) -> f32 {
+        self.pointer.x.clamp(strip.left(), strip.right())
+    }
+
     /// Left edge of the dragged tabs while they are in the bar.
     pub fn ghost_x(&self, strip: Rect) -> f32 {
         (self.pointer.x - self.grab.x).clamp(strip.left(), (strip.right() - self.width).max(strip.left()))
@@ -46,7 +52,7 @@ pub(super) struct Unit {
     pub x1: f32,
 }
 
-/// Index of the gap the dragged tabs would land in, for the ghost centered at `center`.
+/// Index of the gap the dragged tabs would land in, for the drop point `center`.
 pub(super) fn insertion(units: &[Unit], center: f32) -> usize {
     units.iter().position(|u| center < (u.x0 + u.x1) / 2.0).unwrap_or(units.len())
 }
@@ -94,8 +100,7 @@ pub(super) fn update(tabs: &mut Tabs, ctx: &egui::Context, strip: Rect, out: &mu
 /// Moves the dragged tabs to the gap under the ghost; a single tab joins or leaves groups by where it lands.
 fn drop_in_bar(tabs: &mut Tabs, drag: &Drag, strip: Rect) {
     let units = std::mem::take(&mut tabs.bar.units);
-    let center = drag.ghost_x(strip) + drag.width / 2.0;
-    let k = insertion(&units, center);
+    let k = insertion(&units, drag.probe(strip));
     let remaining = tabs.tabs.len() - drag.ids.len();
     let to = units.get(k).map_or(remaining, |u| u.first_tab);
     let group = if drag.group.is_some() {
@@ -165,7 +170,7 @@ impl Tabs {
         let (Some(mut drag), Some(strip)) = (self.bar.drag.take(), self.bar.strip) else { return };
         drag.native = false;
         drag.detached = false;
-        drag.pointer.x = x - drag.width / 2.0 + drag.grab.x;
+        drag.pointer.x = x;
         drop_in_bar(self, &drag, strip);
     }
 }

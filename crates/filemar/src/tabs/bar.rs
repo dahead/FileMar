@@ -330,7 +330,7 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
     scroll_into_view(view, &mut items, &mut units, strip);
     // The gap for dragged tabs.
     if let Some(d) = drag.filter(|d| !d.detached) {
-        let k = drag::insertion(&units, d.ghost_x(strip) + d.width / 2.0);
+        let k = drag::insertion(&units, d.probe(strip));
         for item in &mut items {
             if item.unit >= k {
                 item.x += d.width;
