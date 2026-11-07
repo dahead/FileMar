@@ -887,6 +887,8 @@ the renderers are deleted, together with the egui/wgpu/winit/softbuffer dependen
 6. [ ] Search and quick filter, preview pane and quick look, properties, batch rename and the other dialogs,
    settings window.
 7. [ ] Embedded terminals, self-update, tray, single instance, self-test (`FILEMAR_BENCH`).
+   Self-test done (2026-11-08): `crates/filemar-gpui/src/bench/`, every group and functional check of the egui
+   version, same log format; differences (frame timing, no screenshots) in `docs/bench-mode.md`.
 8. [ ] Switch: rename the crate, delete the egui code, update scripts, `CLAUDE.md`, `README.md` and docs.
 
 **Own workspace:** `crates/filemar-gpui` is excluded from the main workspace and has its own `Cargo.lock` and
@@ -917,6 +919,11 @@ memory there are checked during stage 1 on the Windows VM.
     libraries and its allocations do not count. Number: the process' private memory (Linux `RssAnon`, Windows
     private working set) without the driver's share, cross-checked with the allocator's bytes in use; add it to the
     self-test as a budget check that fails > 100 MB (and log the full RSS next to it).
+    Done in the GPUI self-test (2026-11-08): "Private memory after start / at the end" lines
+    (`Platform::private_memory`) with `OK` / `FAILED` against 100 MB, the RSS beside them, and a summary line.
+    Still open: the driver's anonymous allocations are counted (not separable in `RssAnon`), no allocator
+    cross-check yet, and the default run is heavier than the scenario above (7 tabs of 100k, settings as
+    configured – the line tells whether thumbnails and reduce motion are on).
   - [ ] Find where the memory goes: listings and the per-tab folder cache (several 100k snapshots per tab),
     search results, icon/thumbnail caches, fonts and glyph atlases, GPU driver and textures, allocator retention
     (mimalloc), thread stacks.
