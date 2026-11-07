@@ -72,7 +72,9 @@ impl Root {
                 self.chrome.nav.edit = None;
                 self.focus_list(window, cx);
             }
-            InputEvent::Blur => self.chrome.nav.edit = None,
+            // GPUI may report a blur while the field still has the focus (focus set during a key press).
+            InputEvent::Blur if !edit.input.read(cx).is_focused(window) => self.chrome.nav.edit = None,
+            InputEvent::Blur => {}
             InputEvent::Key(_) => {}
         }
         cx.notify();
