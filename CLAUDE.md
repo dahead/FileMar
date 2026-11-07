@@ -26,7 +26,9 @@ over again (instructions in the file header). Before implementing a feature, che
 - The development machine is a Windows VM used over RDP **without a GPU**: there filemar must run on the CPU
   renderer (wgpu falls back to WARP with ~3.5 fps). Renderers: CPU + GPU with automatic selection, see
   `PLAN.md` §1.1 and `docs/spike.md`. The VM is only for building and functional tests.
-- `spike/` is the phase 0 prototype – reference code to port from, not part of the product.
+- `spike/` is the phase 0 prototype – reference code to port from, not part of the product. It is its own
+  standalone workspace: run cargo inside `spike/` (commands in `docs/spike.md` §6);
+  it uses `FILEMAR_RENDERER=soft|wgpu`, the product `cpu|gpu`.
 - Commands (repository root, PowerShell on Windows):
   ```powershell
   cargo build                                      # debug build (console window kept for eprintln! output)
@@ -41,7 +43,8 @@ over again (instructions in the file header). Before implementing a feature, che
   $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
   Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline|--add-new]`,
-  `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`. Releases and the update manifest: `docs/releases.md`;
+  `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
+  users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
   Claude may run `publish.py --dry-run` but never publishes (same rule as pushing).
   Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
@@ -51,11 +54,9 @@ over again (instructions in the file header). Before implementing a feature, che
 - **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
   representative. Benchmarks and performance numbers come from the user's real Windows and Linux hardware.
 - Checking the app on Linux without touching the desktop: `scripts/headless.sh` runs filemar in a headless sway
-  (own Wayland socket, copied config, single instance off; `FILEMAR_HEADLESS_BIN` picks another binary): `start`, `run`, `shot`, `key` (wtype), `click`/`move`/
-  `pointer` (`tools/vpointer`, a standalone virtual-pointer helper), `stop`. Never launch it on the user's desktop.
+  (own Wayland socket, copied config, single instance off; `FILEMAR_HEADLESS_BIN` picks another binary): `start`,
+  `run`, `shot`, `key` (wtype), `click`/`move`/`pointer` (`tools/vpointer`, a standalone virtual-pointer helper), `stop`. Never launch it on the user's desktop.
 - Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
-- `spike/` is its own standalone workspace – run cargo inside `spike/` (commands in `docs/spike.md` §6).
-  The spike uses `FILEMAR_RENDERER=soft|wgpu`, the product `cpu|gpu`.
 
 ## Architecture
 
@@ -85,7 +86,9 @@ over again (instructions in the file header). Before implementing a feature, che
   what all windows share (settings, session, sidebar locations) and the `Request`s a window makes to the runner.
   `app/` is the UI of one window (title bar, menu bar, palette, keyboard, navigation glue), `tabs/` the tabs and
   groups with the animated tab bar and drag & drop, `nav/` the navigation bar (breadcrumbs, subfolder picker),
-  `sidebar.rs` the navigation pane, `network.rs` the network monitor (reachability with a time limit, reconnect), `watch.rs` the folder watcher, `drop.rs` the file drag of a frame and its drop
+  `sidebar.rs` the navigation pane, `ops/` the process-wide background file operations (one thread each, the
+  "File operations" panel, status bar summary, undo handed back to the starting window), `anim.rs` the
+  interruptible ease-out value animation (durations from `theme::metrics`), `network.rs` the network monitor (reachability with a time limit, reconnect), `watch.rs` the folder watcher, `drop.rs` the file drag of a frame and its drop
   targets (`app/dnd.rs` connects it to the platform's native drag & drop, `Platform::attach_dnd`), `list/` the file
   list of one tab (loader, `nav.rs` navigation and the per-tab folder cache, selection, `layout.rs` geometry of all
   views, details/grid painting, pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache with its worker threads, `find/` the search box and quick filter chips,
@@ -108,7 +111,8 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the next phase. Work one phase at a time and stop
+Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–14 are done; the
+table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
 when it is done – the user starts each phase explicitly.
 
 ## Hard rules

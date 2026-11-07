@@ -72,10 +72,11 @@ trap 'rm -rf "$stage"' EXIT
 top="filemar-$version"
 mkdir -p "$stage/$top"
 install -m 755 "$exe" "$stage/$top/filemar"
+install -m 755 "$root/scripts/install.sh" "$stage/$top/install.sh"
 install -m 644 "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$stage/$top/"
 [[ -f "$root/README.md" ]] && install -m 644 "$root/README.md" "$stage/$top/"
-(cd "$stage/$top" && sha256sum filemar filemar.desktop filemar.png $([[ -f README.md ]] && echo README.md) \
-    > SHA256SUMS.txt)
+(cd "$stage/$top" && sha256sum filemar install.sh filemar.desktop filemar.png \
+    $([[ -f README.md ]] && echo README.md) > SHA256SUMS.txt)
 exe_sha="$(sha "$stage/$top/filemar")"
 tar --format=gnu --owner=0 --group=0 --numeric-owner -C "$stage" -czf "$dist/$tarball" "$top"
 echo "Tarball:  dist/$tarball ($(du -h "$dist/$tarball" | cut -f1))"
