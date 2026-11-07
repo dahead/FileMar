@@ -29,9 +29,12 @@ impl App {
         self.open_settings(ctx, page, shared);
     }
 
-    /// The dialog that is open, if any (its type name, e.g. "Settings").
-    pub fn bench_dialog(&self) -> Option<&crate::dialogs::Dialog> {
-        self.dialog.as_ref()
+    /// The batch rename dialog, while it is open.
+    pub fn bench_rename_dialog(&mut self) -> Option<&mut crate::dialogs::batch_rename::BatchRename> {
+        match self.dialog.as_mut() {
+            Some(crate::dialogs::Dialog::Rename(dialog)) => Some(dialog),
+            _ => None,
+        }
     }
 
     /// Carries out a tab sessions dialog action (save, open, update, delete).

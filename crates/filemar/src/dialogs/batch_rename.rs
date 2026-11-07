@@ -238,6 +238,18 @@ impl BatchRename {
         });
     }
 
+    /// The preview of the current options (self-test).
+    pub fn bench_previews(&mut self) -> Vec<RenamePreview> {
+        self.recompute();
+        self.previews.clone()
+    }
+
+    /// Presses "Rename" (self-test); the result arrives like after the button.
+    pub fn bench_start(&mut self, ctx: egui::Context) {
+        self.recompute();
+        self.start(ctx);
+    }
+
     fn start(&mut self, ctx: egui::Context) {
         let pairs: Vec<(String, String)> =
             self.previews.iter().filter(|r| r.is_change()).map(|r| (r.old.clone(), r.new.clone())).collect();

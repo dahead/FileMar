@@ -5,6 +5,7 @@ mod fileops;
 mod fileops_more;
 mod fs_util;
 mod groups;
+mod rename;
 mod sessions;
 
 use super::check::{Check, Script};
@@ -13,4 +14,5 @@ pub static ALL: &[fn(bool) -> Box<dyn Check>] = &[
     |_| Script::boxed("File operations", fileops::State::default(), fileops::steps()),
     |_| Script::boxed("Tab groups", groups::State::default(), groups::steps()),
     |_| Script::boxed("Tab sessions", sessions::State::default(), sessions::steps()),
+    |_| Script::boxed("Batch rename", rename::State::default(), rename::steps()),
 ];
