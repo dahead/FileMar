@@ -12,10 +12,13 @@ mod app;
 mod archive;
 mod commands;
 mod list;
+mod network;
 mod persist;
 mod shared;
 mod tabs;
 mod theme;
+mod trace;
+mod update;
 mod widgets;
 
 use filemar_core::machine::MachineCache;
@@ -34,7 +37,10 @@ fn main() {
     let windows = start_windows(&settings, &session, command_line_folder());
 
     gpui_platform::application().run(move |cx: &mut App| {
-        cx.set_global(shared::Shared::new(platform, settings, session, config_dir));
+        let repaint = shared::repaint_waker(cx);
+        cx.set_global(shared::Shared::new(platform, settings, session, config_dir, repaint.clone()));
+        // Update checks start 20 s after the start and wake every window when their state changes.
+        cx.global::<shared::Shared>().update.start(Box::new(move || repaint()));
         for window in windows {
             open_window(window, font.clone(), cx);
         }
