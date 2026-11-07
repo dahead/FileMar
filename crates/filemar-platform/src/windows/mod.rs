@@ -18,6 +18,7 @@ mod locations;
 mod network;
 mod pidl;
 mod pins;
+mod preview_host;
 mod pty;
 mod registry;
 mod shell;
@@ -239,6 +240,18 @@ impl Platform for WindowsPlatform {
 
     fn hand_off_command_line(&self, raw: &str) -> io::Result<()> {
         explorer_args::hand_off(raw)
+    }
+
+    fn has_preview_handler(&self, path: &Path) -> bool {
+        preview_host::handler_for(path).is_some()
+    }
+
+    fn attach_preview_host(
+        &self,
+        window: NativeWindow,
+        repaint: crate::chrome::Repaint,
+    ) -> Option<Box<dyn crate::preview_host::PreviewHost>> {
+        preview_host::Host::attach(window, repaint).map(|h| Box::new(h) as Box<dyn crate::preview_host::PreviewHost>)
     }
 
     fn ui_language(&self) -> String {

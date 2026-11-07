@@ -1,11 +1,11 @@
-//! Minimal registry access (current user): read string values, list subkeys and value names, set/delete values.
+//! Minimal registry access (current user, classes): read string values, list subkeys and value names, set/delete values.
 
 use super::util::{from_wide_string, wide};
 use std::io;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW,
-    RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
+    HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegCloseKey,
+    RegDeleteKeyValueW, RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -21,6 +21,14 @@ impl Key {
         let path = wide(path);
         let mut key = HKEY::default();
         check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
+        Ok(Key(key))
+    }
+
+    /// A key below `HKEY_CLASSES_ROOT` (the user's and the machine's classes merged).
+    pub fn open_classes(path: &str) -> io::Result<Key> {
+        let path = wide(path);
+        let mut key = HKEY::default();
+        check(unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
 
@@ -106,6 +114,11 @@ pub fn user_binary(path: &str, value: &str) -> Option<Vec<u8>> {
 
 pub fn user_string(path: &str, value: &str) -> Option<String> {
     Key::open_user(path).ok()?.string(value)
+}
+
+/// A string value below `HKEY_CLASSES_ROOT`.
+pub fn classes_string(path: &str, value: &str) -> Option<String> {
+    Key::open_classes(path).ok()?.string(value)
 }
 
 /// Sets a `REG_SZ` value below `HKEY_CURRENT_USER` (the key is created if needed).

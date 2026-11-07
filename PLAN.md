@@ -28,7 +28,7 @@ newer than this plan go into the phase whose area they belong to.
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
-| 16 – Remaining FileMan features | **in progress** – done: close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar"; open: Windows preview handlers, cross-process tabs decision (list in phase 16) |
+| 16 – Remaining FileMan features | **in progress** – done: close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look; open: cross-process tabs decision (list in phase 16) |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -814,9 +814,13 @@ Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, uncha
   - [x] Commas and quotes split like Explorer does (Windows reads the raw command line, `Platform::raw_command_line`).
 - [x] "Open folders with filemar" (`windows/default_fm.rs`) also registers `CLSID\{20D04FE0-…}` (This PC, e.g. the
   desktop icon) with `"::{20D04FE0-…}"` as argument, like FileMan. Windows: clippy clean, not run.
-- [ ] Quick look with Windows preview handlers (FileMan `Interop/PreviewHandlerHost.cs`): Office, PDF, mail and
-  other files with a registered `IPreviewHandler` show in quick look and the preview pane (user, 2026-11-07: part of
-  this phase).
+- [x] Quick look with Windows preview handlers (FileMan `Interop/PreviewHandlerHost.cs`): types with a registered
+  `IPreviewHandler` (PDF, Office, mail, …; looked up like Explorer: extension, ProgID, system file associations,
+  perceived type) show in a native child window over quick look's preview area (`Platform::attach_preview_host`,
+  `windows/preview_host.rs`). Order as in FileMan: images and known text types stay filemar's own, then the handler.
+  The handlers run on an own STA thread with a message loop (out of process first, like Explorer), so starting one
+  never blocks the UI; only the newest request is loaded; the window appears once quick look is fully open and the
+  list keeps the keyboard focus. The preview pane keeps its own previews. Windows: clippy clean, not run.
 - [ ] Decide: tabs between two separate filemar processes (single instance off). Today tabs only move between
   windows of one process (`TabBundle` + `Request`, `Shared::windows`); the single-instance pipe/socket only takes a
   command line and is no API. FileMan has no API either – noted as an open question, not a FileMan feature.

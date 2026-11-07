@@ -156,6 +156,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("{} × {} pixels", "{} × {} Pixel"),
     ("Select a file to preview it.", "Wählen Sie eine Datei aus, um eine Vorschau anzuzeigen."),
     ("Nothing selected", "Nichts ausgewählt"),
+    ("No preview available", "Keine Vorschau verfügbar"),
     ("Close", "Schließen"),
     ("No preview for this file type", "Keine Vorschau für diesen Dateityp"),
     ("Cannot read the file: {}", "Die Datei kann nicht gelesen werden: {}"),

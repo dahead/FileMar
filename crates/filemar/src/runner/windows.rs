@@ -71,7 +71,8 @@ impl Runner {
         let repaint: filemar_platform::chrome::Repaint = Arc::new(move || {
             let _ = repaint_proxy.send_event(super::UserEvent::Repaint(id));
         });
-        app.chrome = native_window(&window).and_then(|w| self.shared.platform.attach_chrome(w, repaint));
+        app.chrome = native_window(&window).and_then(|w| self.shared.platform.attach_chrome(w, repaint.clone()));
+        app.preview_host = native_window(&window).and_then(|w| self.shared.platform.attach_preview_host(w, repaint));
         let mut info = egui::ViewportInfo::default();
         egui_winit::update_viewport_info(&mut info, &ctx, &window, true);
         window.request_redraw();
