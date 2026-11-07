@@ -374,6 +374,7 @@ impl ApplicationHandler<UserEvent> for Runner {
         watch.step("windows closed");
         self.renderers.release();
         watch.step("renderers released");
+        crate::bench::exited();
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {

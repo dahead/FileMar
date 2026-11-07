@@ -1,6 +1,7 @@
 //! The functional self-tests (`FILEMAR_BENCH_ONLY=<name>`), in the order of `super::scenarios::NAMES`. Each
 //! constructor gets whether its test is the last one selected (only then may "windows" and "exit" end the process).
 
+mod exit;
 mod fileops;
 mod fileops_more;
 mod fs_util;
@@ -11,11 +12,15 @@ mod sessions;
 mod shell;
 mod show;
 mod typeahead;
+mod windows;
 mod zip;
 
 use super::check::{Check, Script};
 
-pub static ALL: &[fn(bool) -> Box<dyn Check>] = &[
+/// Builds a self-test; the argument tells whether it is the last one selected.
+type MakeCheck = fn(bool) -> Box<dyn Check>;
+
+pub static ALL: &[MakeCheck] = &[
     |_| Script::boxed("File operations", fileops::State::default(), fileops::steps()),
     |_| Script::boxed("Tab groups", groups::State::default(), groups::steps()),
     |_| Script::boxed("Tab sessions", sessions::State::default(), sessions::steps()),
@@ -25,4 +30,6 @@ pub static ALL: &[fn(bool) -> Box<dyn Check>] = &[
     |_| Script::boxed("Network", network::State::default(), network::steps()),
     |_| Script::boxed("Embedded shells", shell::State::default(), shell::steps()),
     |_| Script::boxed("Screenshots", show::State::default(), show::steps()),
+    |ends| Script::boxed("Windows", windows::State::new(ends), windows::steps()),
+    |ends| Script::boxed("Exit", exit::State::new(ends), exit::steps()),
 ];

@@ -7,7 +7,8 @@ update checks are off in this mode.
 | Variable | Meaning |
 |---|---|
 | `FILEMAR_BENCH=<log>` | run the self-test, append the results to `<log>` (also printed to stderr) |
-| `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `search`; start and the first load always run |
+| `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `search`, and the functional self-tests below (only when named); start and the first load always run |
+| `FILEMAR_BENCH_SHELLS=1` | the `exit` self-test opens shells as well |
 | `FILEMAR_BENCH_DIR=<folder>` | folder with 100,000 files; created when missing (not timed), default `<temp>/filemar-bench-100k` |
 | `FILEMAR_RENDERER=cpu\|gpu` | renderer to measure (default: the setting) |
 | `FILEMAR_CONFIG_DIR=<folder>` | measure with another configuration |
@@ -22,6 +23,33 @@ What is measured (code: `crates/filemar/src/bench/`):
 - Command scenarios on the 100k folder (`bench/scenarios.rs`), each action measured by the frame showing it:
   zoom through the views, toggling panes and view options, duplicating / switching / closing tabs, the command
   palette and quick jump, the settings window; and a subfolder search for "4242" until it is done.
+
+## Functional self-tests
+
+Named in `FILEMAR_BENCH_ONLY` (not part of the default run), they drive the measured window frame by frame
+(commands, typed text and keys as egui input events of this window only – no system-wide input) and log `OK` /
+`FAILED` lines with what was seen, plus a summary per test; screenshots (CPU renderer) go next to the log. Test data
+lives in `<temp>/filemar-<name>` and is removed afterwards. Code: `crates/filemar/src/bench/check.rs` (steps,
+checks) and `bench/checks/`.
+
+| Name | What it checks |
+|---|---|
+| `fileops` | copy (content identical, read-only flag, hidden file), conflicts (skip / replace for all, keep both, content comparison), copy into the same folder (" - Copy") and into itself, pause / resume and cancel in a 200 MB file, a write-protected target folder, move and merge, delete permanently, trash and restore |
+| `groups` | tab groups: order, collapse / expand, move and reorder, ungroup and close, a group moved to a new window and back; screenshots of the window and the "Tab groups" settings page |
+| `sessions` | saved tab sessions: save, add to the window (new group id, its active tab shown), replace (reopenable), open in a new window, update, delete; dialog screenshot |
+| `rename` | batch rename preview (literal / regex replace, scopes, counter, case, every problem), renaming on disk and undo, swaps and case-only renames; dialog screenshot |
+| `zip` | compress the selection, browse inside the ZIP (read-only, Up leaves it), a missing folder inside it, extract here twice; screenshot |
+| `typeahead` | type-ahead in large icons, details and list: prefix, pause, cycling one letter, Esc |
+| `network` | network monitor in time, "This PC" fast and complete, an unreadable folder fails at once; a network location reported offline (simulated) is marked, opening it shows a message, it comes back |
+| `shell` | every detected shell below the list and as a tab: time on the UI thread, prompt, a command's output, longest frame, closing |
+| `show` | screenshots: item and background context menu (Shift+F10), menu bar, command palette, every settings page |
+| `windows` | new window, a tab moved to a new window, a window closed and reopened, the session; as the last test: closing every window exits filemar |
+| `exit` | uses filemar (large icons with thumbnails, quick look, shells with `FILEMAR_BENCH_SHELLS=1`), then quits; passes when the exit finishes within 8 s (as the last test) |
+
+```sh
+FILEMAR_RENDERER=cpu FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=fileops,zip ./target/release/filemar
+```
+On Linux without touching the desktop: run it inside `scripts/headless.sh` (`run` passes the environment on).
 
 ## Other diagnostics
 

@@ -7,8 +7,11 @@
 mod check;
 mod checks;
 mod folder;
+mod log;
 mod scenarios;
 
+use log::append_log;
+pub(crate) use log::exited;
 use scenarios::{Action, Group, SCENARIOS};
 
 use crate::app::{App, Shared};
@@ -309,6 +312,7 @@ impl Bench {
                     renderer,
                     input: &mut self.input,
                     log_dir: &log_dir,
+                    log: &self.log,
                     out: &mut self.out,
                     frame_ms,
                 };
@@ -390,17 +394,6 @@ impl Bench {
     fn flush(&mut self) {
         append_log(&self.log, &std::mem::take(&mut self.out));
     }
-}
-
-/// Appends `text` to the log file and prints it to stderr.
-pub(crate) fn append_log(log: &std::path::Path, text: &str) {
-    use std::io::Write;
-    let written =
-        std::fs::OpenOptions::new().create(true).append(true).open(log).and_then(|mut f| f.write_all(text.as_bytes()));
-    if let Err(e) = written {
-        eprintln!("cannot write {}: {e}", log.display());
-    }
-    eprint!("{text}");
 }
 
 fn ms_since(t0: Instant) -> f64 {
