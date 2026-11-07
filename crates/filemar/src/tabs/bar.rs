@@ -435,6 +435,13 @@ fn paint_ghost(tabs: &mut Tabs, ui: &Ui, strip: Rect, env: &mut BarEnv) {
     let tab_w = tabs.bar.tab_width;
     let height = strip.bottom() - top;
     let ghost_left = x;
+    // A single tab in the bar shows the group it would land in, so joining or leaving a group is visible before
+    // the drop; group members and detached tabs keep their own group.
+    let target = (drag.group.is_none() && !drag.detached).then(|| {
+        let k = drag::insertion(&tabs.bar.units, drag.probe(strip));
+        let g = drag::target_group(tabs, drag.ids[0], &tabs.bar.units, k);
+        g.and_then(|g| tabs.group(g)).map(|g| menu::rgb(g.color))
+    });
     if let Some(gid) = &drag.group
         && let Some(g) = tabs.groups.iter().position(|x| &x.id == gid)
     {
@@ -453,8 +460,8 @@ fn paint_ghost(tabs: &mut Tabs, ui: &Ui, strip: Rect, env: &mut BarEnv) {
         let Some(i) = tabs.position_of(id) else { continue };
         let tab_w = if tabs.tabs[i].pinned { m::TAB_PINNED_WIDTH } else { tab_w };
         let rect = Rect::from_min_size(pos2(x, y), vec2(tab_w, height));
-        // The dragged tabs keep their group's color (and line) while they move.
-        let group = tabs.tabs[i].group.as_deref().and_then(|g| tabs.group(g)).map(|g| menu::rgb(g.color));
+        let own = || tabs.tabs[i].group.as_deref().and_then(|g| tabs.group(g)).map(|g| menu::rgb(g.color));
+        let group = target.unwrap_or_else(own);
         let active = i == tabs.active;
         let look = TabLook { active, hovered: false, close: None, group, separator: false, opacity };
         paint::tab(ui, rect, &tabs.tabs[i], &look, env.icons, env.palette, env.settings);
