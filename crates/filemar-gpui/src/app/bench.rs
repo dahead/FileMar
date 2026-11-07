@@ -1,0 +1,112 @@
+//! What the self-test ([`crate::bench`]) does with a window: open folders in tabs, run commands, look at the
+//! active list's state, reach the open dialog.
+
+use super::Root;
+use crate::commands::Cmd;
+use crate::dialogs::batch_rename::BatchRename;
+use crate::dialogs::tab_sessions::SessionAction;
+use crate::list::Scope;
+use crate::sidebar::SideAction;
+use gpui::{App, Context, Entity, Window};
+use std::path::PathBuf;
+
+impl Root {
+    /// Opens `folder` in a new tab at the end and activates it.
+    pub fn bench_open_tab(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let end = self.tabs.tabs.len();
+        let index = self.tabs.open(folder, Some(end), None, true);
+        self.activate_tab(index, window, cx);
+    }
+
+    /// After the self-test changed `tabs` directly: the active tab gets its list, the window publishes its tabs.
+    pub fn bench_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tabs.changed = true;
+        self.activate_tab(self.tabs.active, window, cx);
+    }
+
+    pub fn bench_run(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
+        self.run_command(cmd, window, cx);
+    }
+
+    /// Shown items of the active list and whether it is still loading (`None`: no list yet).
+    pub fn bench_list_state(&self, cx: &App) -> Option<(usize, bool)> {
+        self.active_list().map(|l| {
+            let l = l.read(cx);
+            (l.shown_count(), l.is_loading())
+        })
+    }
+
+    /// Types `text` into the active list's filter ("This folder").
+    pub fn bench_filter(&mut self, text: &str, cx: &mut Context<Self>) {
+        if let Some(list) = self.active_list() {
+            list.update(cx, |l, cx| l.set_find_text(text, cx));
+        }
+    }
+
+    /// Searches the subfolders of the active list's folder for `text`, at once.
+    pub fn bench_search(&mut self, text: &str, cx: &mut Context<Self>) {
+        if let Some(list) = self.active_list() {
+            list.update(cx, |l, cx| {
+                l.focus_find(Scope::Subfolders, cx);
+                l.set_find_text(text, cx);
+                l.submit_find(cx);
+            });
+        }
+    }
+
+    /// Back to the plain folder after [`Self::bench_search`].
+    pub fn bench_clear_find(&mut self, cx: &mut Context<Self>) {
+        if let Some(list) = self.active_list() {
+            list.update(cx, |l, cx| {
+                l.clear_find(cx);
+                l.set_find_scope(Scope::Folder, cx);
+            });
+        }
+    }
+
+    /// The status bar message: the window's (file operations, archives, renames) or else the active list's.
+    pub fn bench_message(&self, cx: &App) -> Option<String> {
+        let own = self.fops.message.as_ref().map(|(text, _)| text.clone());
+        own.or_else(|| self.active_list().and_then(|l| l.read(cx).bench_messages().0))
+    }
+
+    pub fn bench_search_running(&self, cx: &App) -> bool {
+        self.active_list().is_some_and(|l| l.read(cx).is_search_running())
+    }
+
+    pub fn bench_open_settings(&mut self, page: crate::prefs::Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_settings(page, window, cx);
+    }
+
+    pub fn bench_close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_dialog(window, cx);
+    }
+
+    /// The batch rename dialog, while it is open.
+    pub fn bench_rename_dialog(&self) -> Option<Entity<BatchRename>> {
+        self.bench_dialog()?.downcast::<BatchRename>().ok()
+    }
+
+    /// Carries out a tab sessions dialog action (save, open, update, delete).
+    pub fn bench_tab_session(&mut self, action: SessionAction, window: &mut Window, cx: &mut Context<Self>) {
+        self.tab_session_action(action, window, cx);
+        cx.notify();
+    }
+
+    /// Opens a location like a click in the navigation pane.
+    pub fn bench_go_location(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.side_action(SideAction::Go(path), window, cx);
+    }
+
+    /// Opens shell `shell` (id) below the list or as a shell tab, like the Shell menu.
+    pub fn bench_open_shell(&mut self, shell: &str, as_tab: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_shell(Some(shell), as_tab, window, cx);
+        cx.notify();
+    }
+
+    /// What is open over the list: a popup menu, the menu bar (or one of its menus), the command palette.
+    pub fn bench_popups(&self) -> (bool, bool, bool) {
+        let bar = self.menu_bar.open || self.menu_bar.menu.is_some();
+        (self.menu.is_some(), bar, self.palette.is_some())
+    }
+}

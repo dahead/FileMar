@@ -5,6 +5,7 @@
 
 mod address;
 mod archive;
+mod bench;
 mod chips;
 mod chrome;
 mod clipboard;

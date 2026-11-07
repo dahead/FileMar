@@ -115,7 +115,7 @@ pub fn start(startup: Startup, cx: &mut App) {
             let _ = inbox.unbounded_send(Inbound::Args(args));
         });
     }
-    if tray_setting {
+    if tray_setting && !crate::shared::Shared::get(cx).isolated {
         tray::create(cx);
     }
     if !crate::shared::Shared::get(cx).isolated {
