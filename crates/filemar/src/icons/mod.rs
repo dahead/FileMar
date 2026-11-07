@@ -2,8 +2,10 @@
 //! worker threads ([`worker`]) and shows up a few frames later. Keys are 64-bit hashes, so a lookup for a visible
 //! row allocates nothing.
 //!
-//! Type icons and type names stay for the whole session; item icons and thumbnails belong to the current folder
-//! and are dropped when it changes ([`Icons::new_folder`]). Thumbnails are limited to [`MAX_THUMBNAILS`] textures.
+//! Type icons and type names stay for the whole session. Item icons and thumbnails are keyed by folder and name: they
+//! stay when another folder or tab is shown, so switching back shows them at once; only the waiting requests of the
+//! old folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond [`MAX_THUMBNAILS`] and
+//! [`MAX_ITEM_ICONS`] textures.
 
 mod worker;
 
@@ -22,6 +24,7 @@ use worker::{Done, Job, Output, Queue, Request};
 
 /// Thumbnail textures kept at most; the least recently shown go first.
 const MAX_THUMBNAILS: usize = 400;
+const MAX_ITEM_ICONS: usize = 2000;
 
 enum Slot {
     Pending,
@@ -48,6 +51,8 @@ pub struct Icons {
     slots: HashMap<u64, Slot>,
     names: HashMap<u64, Option<String>>,
     thumbnails: usize,
+    /// Ready item icons (per file, e.g. programs and shortcuts on Windows).
+    item_icons: usize,
 }
 
 impl Icons {
@@ -70,6 +75,7 @@ impl Icons {
             slots: HashMap::new(),
             names: HashMap::new(),
             thumbnails: 0,
+            item_icons: 0,
         }
     }
 
@@ -97,27 +103,28 @@ impl Icons {
                     let thumbnail = done.key & 0xF == KIND_THUMB;
                     let per_folder = done.generation != 0;
                     self.thumbnails += thumbnail as usize;
+                    self.item_icons += (per_folder && !thumbnail) as usize;
                     let slot = Slot::Ready { texture, last_used: self.frame, per_folder, thumbnail };
                     self.slots.insert(done.key, slot);
                 }
             }
         }
         if self.thumbnails > MAX_THUMBNAILS {
-            self.evict_thumbnails();
+            self.thumbnails -= self.evict(true, self.thumbnails - MAX_THUMBNAILS * 3 / 4);
+        }
+        if self.item_icons > MAX_ITEM_ICONS {
+            self.item_icons -= self.evict(false, self.item_icons - MAX_ITEM_ICONS * 3 / 4);
         }
     }
 
-    /// A new folder is shown: forget its item icons and thumbnails, skip its waiting requests.
+    /// Another folder (or tab) is shown: the waiting requests of the old one are skipped; what is ready stays.
     pub fn new_folder(&mut self) {
         self.generation += 1;
         self.current.store(self.generation, Ordering::Relaxed);
         self.queue.retain_generation(self.generation);
         self.thumbs.retain_generation(self.generation);
-        self.slots.retain(|key, slot| match slot {
-            Slot::Ready { per_folder, .. } => !*per_folder,
-            _ => !is_per_folder(*key),
-        });
-        self.thumbnails = 0;
+        // Skipped requests are asked for again when their folder is shown again.
+        self.slots.retain(|key, slot| !matches!(slot, Slot::Pending) || !is_per_folder(*key));
     }
 
     pub fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
@@ -172,21 +179,28 @@ impl Icons {
         }
     }
 
-    fn evict_thumbnails(&mut self) {
+    /// Drops up to `excess` per-folder textures (thumbnails or item icons) not drawn this frame, least recently used
+    /// first; returns how many went.
+    fn evict(&mut self, thumbnails: bool, excess: usize) -> usize {
         let mut ages: Vec<(u64, u64)> = self
             .slots
             .iter()
             .filter_map(|(k, s)| match s {
-                Slot::Ready { thumbnail: true, last_used, .. } if *last_used < self.frame => Some((*last_used, *k)),
+                Slot::Ready { thumbnail, per_folder: true, last_used, .. }
+                    if *thumbnail == thumbnails && *last_used < self.frame =>
+                {
+                    Some((*last_used, *k))
+                }
                 _ => None,
             })
             .collect();
         ages.sort_unstable();
-        let excess = self.thumbnails.saturating_sub(MAX_THUMBNAILS * 3 / 4);
+        let mut removed = 0;
         for (_, key) in ages.into_iter().take(excess) {
             self.slots.remove(&key);
-            self.thumbnails -= 1;
+            removed += 1;
         }
+        removed
     }
 }
 
