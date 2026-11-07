@@ -8,14 +8,18 @@
 // Modules moved over from the egui app carry functions the later port stages use; remove this at the switch.
 #![allow(dead_code)]
 
+mod app;
 mod archive;
+mod commands;
 mod list;
+mod persist;
+mod shared;
+mod tabs;
 mod theme;
-mod window;
+mod widgets;
 
-use filemar_core::i18n::{self, Language};
 use filemar_core::machine::MachineCache;
-use filemar_core::session::Session;
+use filemar_core::session::{Session, TabState, WindowSession};
 use filemar_core::settings::Settings;
 use gpui::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 use std::path::{Path, PathBuf};
@@ -25,46 +29,56 @@ fn main() {
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let settings = Settings::load(&config_dir, platform.path_case());
-    i18n::set_language(Language::resolve(&settings.language, &platform.ui_language()));
     let session = Session::load(&config_dir);
     let font = ui_font_family(platform, &config_dir);
-    let folder = start_folder(&settings, &session);
+    let windows = start_windows(&settings, &session, command_line_folder());
 
     gpui_platform::application().run(move |cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(1100.0), px(700.0)), cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions { title: Some(filemar_core::APP_NAME.into()), ..Default::default() }),
-            app_id: Some(filemar_core::APP_NAME.to_owned()),
-            window_min_size: Some(size(px(480.0), px(320.0))),
-            ..Default::default()
-        };
-        let opened = cx.open_window(options, |window, cx| {
-            cx.new(|cx| window::Root::new(platform, &settings, font, folder, window, cx))
-        });
-        match opened {
-            Ok(_) => cx.activate(true),
-            Err(e) => {
-                eprintln!("filemar: cannot open the window: {e}");
-                cx.quit();
-            }
+        cx.set_global(shared::Shared::new(platform, settings, session, config_dir));
+        for window in windows {
+            open_window(window, font.clone(), cx);
         }
+        cx.activate(true);
     });
 }
 
-/// The folder of the first tab: a folder on the command line (Explorer-style parsing comes with the launch
-/// handling later in the port), the last session's active tab when tabs are restored, or the home folder.
-fn start_folder(settings: &Settings, session: &Session) -> PathBuf {
-    if let Some(arg) = std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_dir()) {
-        return arg;
+/// Opens a window with the tabs of `session`.
+pub fn open_window(session: WindowSession, font: Option<String>, cx: &mut App) {
+    let bounds = Bounds::centered(None, size(px(1100.0), px(700.0)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        titlebar: Some(TitlebarOptions { title: Some(filemar_core::APP_NAME.into()), ..Default::default() }),
+        app_id: Some(filemar_core::APP_NAME.to_owned()),
+        window_min_size: Some(size(px(480.0), px(320.0))),
+        ..Default::default()
+    };
+    if let Err(e) = cx.open_window(options, |window, cx| cx.new(|cx| app::Root::new(session, font, window, cx))) {
+        eprintln!("filemar: cannot open a window: {e}");
     }
-    let restored = settings
-        .restore_tabs
-        .then(|| session.windows.iter().rev().find(|w| !w.tabs.is_empty()))
-        .flatten()
-        .and_then(|w| w.tabs.get(w.active_tab).or(w.tabs.first()))
-        .map(|tab| PathBuf::from(&tab.path));
-    restored.or_else(std::env::home_dir).unwrap_or_else(|| PathBuf::from("/"))
+}
+
+/// A folder on the command line (Explorer-style parsing comes with the launch handling later in the port).
+fn command_line_folder() -> Option<PathBuf> {
+    std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_dir())
+}
+
+/// The windows to open: the saved ones (with `folder` as a new tab in the most recent one), or one window.
+fn start_windows(settings: &Settings, session: &Session, folder: Option<PathBuf>) -> Vec<WindowSession> {
+    let tab = |path: PathBuf| TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
+    let mut windows = if settings.restore_tabs { session.windows.clone() } else { Vec::new() };
+    windows.retain(|w| !w.tabs.is_empty());
+    match (windows.last_mut(), folder) {
+        (Some(last), Some(folder)) => {
+            last.tabs.push(tab(folder));
+            last.active_tab = last.tabs.len() - 1;
+        }
+        (Some(_), None) => {}
+        (None, folder) => {
+            let path = folder.or_else(std::env::home_dir).unwrap_or_else(|| PathBuf::from("/"));
+            windows.push(WindowSession { tabs: vec![tab(path)], ..Default::default() });
+        }
+    }
+    windows
 }
 
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.

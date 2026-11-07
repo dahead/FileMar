@@ -10,10 +10,10 @@ mod view;
 use crate::theme::Palette;
 use filemar_core::listing::Listing;
 use filemar_core::listing::sort::{self, SortOrder};
-use filemar_core::settings::{Settings, Theme};
+use filemar_core::settings::Settings;
 use filemar_platform::Platform;
 use futures::StreamExt as _;
-use gpui::{Context, FocusHandle, Task, UniformListScrollHandle};
+use gpui::{Context, EventEmitter, FocusHandle, Pixels, Point, Task, UniformListScrollHandle};
 use loader::{Loader, Msg, Wake};
 use selection::Selection;
 use std::path::PathBuf;
@@ -22,6 +22,18 @@ use std::sync::Arc;
 /// Up to this many items the order is re-sorted with every streamed batch; larger folders show the batches in
 /// arrival order and sort once at the end (a few ms instead of one sort per batch).
 const SORT_EACH_BATCH: usize = 4096;
+
+/// What the list tells its tab.
+pub enum ListEvent {
+    /// The list opened another folder by itself (double click, Backspace): record it in the history.
+    Navigated { from: PathBuf, to: PathBuf },
+    /// The list shows this folder (any reason).
+    Shown(PathBuf),
+    /// Right click (or the Menu key) at this window position: the window shows the context menu.
+    ContextMenu(Point<Pixels>),
+}
+
+impl EventEmitter<ListEvent> for FileList {}
 
 pub struct FileList {
     platform: &'static dyn Platform,
@@ -43,7 +55,8 @@ pub struct FileList {
     wake: Wake,
     _pump: Task<()>,
     type_ahead: keys::TypeAhead,
-    theme: Theme,
+    /// Name of the item to select once the folder is read (the folder we came from when going up).
+    reselect: Option<std::ffi::OsString>,
     /// The palette of the last render (rows are built inside it).
     palette: &'static Palette,
     /// Reused text buffer for formatting cells.
@@ -81,7 +94,7 @@ impl FileList {
             wake,
             _pump: pump,
             type_ahead: keys::TypeAhead::default(),
-            theme: settings.theme,
+            reselect: None,
             palette: crate::theme::palettes::light(),
             buf: String::new(),
         }
@@ -107,8 +120,23 @@ impl FileList {
         self.loader.is_some()
     }
 
-    /// Shows `folder`: the old items go at once, the new ones stream in.
+    /// Opens `folder` and records the move in the tab's history ([`ListEvent::Navigated`]).
     pub fn navigate(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        let from = self.folder.clone();
+        self.show_folder(folder.clone(), cx);
+        cx.emit(ListEvent::Navigated { from, to: folder });
+    }
+
+    /// Shows `folder` without recording it (back / forward, first show): the old items go at once, the new ones
+    /// stream in.
+    pub fn show_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        cx.emit(ListEvent::Shown(folder.clone()));
+        self.reselect = self
+            .folder
+            .strip_prefix(&folder)
+            .ok()
+            .and_then(|rest| rest.components().next())
+            .map(|c| c.as_os_str().to_owned());
         self.folder = folder.clone();
         self.listing = Listing::default();
         self.order.clear();
@@ -124,6 +152,35 @@ impl FileList {
     pub fn go_up(&mut self, cx: &mut Context<Self>) {
         if let Some(parent) = self.folder.parent().map(PathBuf::from) {
             self.navigate(parent, cx);
+        }
+    }
+
+    /// Reads the shown folder again.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        let folder = self.folder.clone();
+        self.show_folder(folder, cx);
+    }
+
+    pub fn set_show_hidden(&mut self, show: bool, cx: &mut Context<Self>) {
+        self.show_hidden = show;
+        self.rebuild_view();
+        cx.notify();
+    }
+
+    pub fn select_all(&mut self, cx: &mut Context<Self>) {
+        self.sel.select_all(&self.view);
+        cx.notify();
+    }
+
+    pub fn invert_selection(&mut self, cx: &mut Context<Self>) {
+        self.sel.invert(&self.view);
+        cx.notify();
+    }
+
+    /// Opens the focused item (Enter).
+    pub fn open_cursor(&mut self, cx: &mut Context<Self>) {
+        if let Some(row) = self.sel.cursor.and_then(|c| selection::row_of(&self.view, c)) {
+            self.open_row(row, cx);
         }
     }
 
@@ -147,6 +204,15 @@ impl FileList {
                     }
                     if self.listing.len() > SORT_EACH_BATCH {
                         sort::sort_indices(&self.listing, &mut self.order, self.sort);
+                    }
+                    self.rebuild_view();
+                    // Going up: the folder we came from gets the cursor.
+                    if let Some(name) = self.reselect.take()
+                        && let Some(item) = self.listing.find(&name)
+                        && let Some(row) = selection::row_of(&self.view, item as u32)
+                    {
+                        self.sel.select_only(item as u32);
+                        self.scroll.scroll_to_item(row, gpui::ScrollStrategy::Center);
                     }
                 }
             }
