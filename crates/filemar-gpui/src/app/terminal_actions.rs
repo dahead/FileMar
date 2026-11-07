@@ -93,7 +93,7 @@ impl Root {
             Cmd::MoveShellToFolderTab => self.shell_to_folder_tab(index, window, cx),
             Cmd::ClearScrollback => self.clear_scrollback(index, cx),
             Cmd::ShellAsOtherUser => self.shell_as_other_user(cx),
-            Cmd::RestartAsAdmin => self.restart_as_admin(cx),
+            Cmd::RestartAsAdmin => crate::runner::restart_elevated(cx),
             _ => {}
         }
         cx.notify();
@@ -334,16 +334,5 @@ impl Root {
                 eprintln!("cannot start {} as another user: {e}", exe.display());
             }
         });
-    }
-
-    /// Restarts filemar with administrator rights (Windows): the new process waits for this one and restores the
-    /// session it saves on quitting.
-    fn restart_as_admin(&self, cx: &mut Context<Self>) {
-        let Ok(exe) = std::env::current_exe() else { return };
-        match Shared::get(cx).platform.run_elevated(&exe, filemar_platform::RESTART_SWITCH) {
-            Ok(true) => cx.quit(),
-            Ok(false) => {} // the user declined
-            Err(e) => eprintln!("cannot restart with administrator rights: {e}"),
-        }
     }
 }

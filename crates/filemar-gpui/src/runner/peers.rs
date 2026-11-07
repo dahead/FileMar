@@ -1,0 +1,193 @@
+//! Tabs between filemar processes (single instance off, or a second filemar with its own config): every process
+//! is a peer ([`filemar_platform::peers`]) that answers [`PeerRequest`]s about its windows. The other processes'
+//! windows show up in "Move to window" menus (refreshed when a window gets the focus), and a tab dragged over one
+//! of them shows the gap there and lands in it, like between windows of one process (`peer_answers.rs`). Requests
+//! go out on one worker thread, so the UI never waits for another process.
+
+use super::{Inbound, Inbox};
+use crate::windows::TabBundle;
+use filemar_platform::peers::{self, PeerServer};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::time::Duration;
+
+/// How long a request waits for the UI thread of the asked process.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(3);
+
+#[derive(Debug, Serialize, Deserialize)]
+pub enum PeerRequest {
+    /// The visible windows, most recently focused last.
+    Windows,
+    /// The asking process started, quit, or opened or closed a window: ask for the windows again.
+    Changed,
+    /// Dragged tabs (`count`) hover at screen point `at` (logical pixels); `None`: they left.
+    Hover { at: Option<(f32, f32)>, count: usize },
+    /// Tabs for the window under screen point `at`, or for window `window` (a menu); a new window if there is none.
+    Give { bundle: TabBundle, window: Option<String>, at: Option<(f32, f32)> },
+    /// The tabs of a drag the system carried out of the asking process (the egui app on Wayland). The GPUI port
+    /// has no system-carried tab drags yet: it never has such tabs and answers `Taken(None)`.
+    TakeDragged,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub enum PeerAnswer {
+    #[default]
+    Done,
+    Windows(Vec<PeerWindow>),
+    Taken(Option<TabBundle>),
+}
+
+/// A window of another process.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PeerWindow {
+    pub pid: u32,
+    /// `<pid>/<session id>` of the window (its own process sends the bare session id).
+    pub id: String,
+    pub title: String,
+    /// The window on screen (logical pixels: x, y, width, height); `None` where the system does not tell.
+    pub rect: Option<[i32; 4]>,
+}
+
+impl PeerWindow {
+    pub fn contains(&self, (px, py): (f32, f32)) -> bool {
+        self.rect
+            .is_some_and(|[x, y, w, h]| px >= x as f32 && py >= y as f32 && px < (x + w) as f32 && py < (y + h) as f32)
+    }
+}
+
+/// Results of the worker for the UI thread.
+pub enum PeerEvent {
+    /// A request from another process; the answer goes back through the sender.
+    Request(PeerRequest, SyncSender<PeerAnswer>),
+    /// The other processes' windows.
+    Windows(Vec<PeerWindow>),
+    /// Tabs could not be given to another process: they open here in a new window (nothing is lost).
+    Undelivered(TabBundle),
+}
+
+enum Job {
+    Refresh,
+    /// Tell every peer that this process' windows changed.
+    Announce,
+    Send {
+        pid: u32,
+        request: PeerRequest,
+    },
+}
+
+/// This process as a peer: the server for the others' requests and the worker for its own.
+pub struct Peers {
+    _server: PeerServer,
+    jobs: Sender<Job>,
+    /// The other processes' windows, refreshed when a window gets the focus or a peer announces a change.
+    pub windows: Vec<PeerWindow>,
+    /// The peer that shows the gap for a tab drag of this process.
+    pub hover: Option<u32>,
+}
+
+impl Peers {
+    pub fn start(config_dir: PathBuf, inbox: Inbox) -> Option<Peers> {
+        let dir = config_dir.join("peers");
+        let mut server = PeerServer::start(filemar_core::APP_NAME, &dir)
+            .map_err(|e| eprintln!("no tab exchange with other filemar processes: {e}"))
+            .ok()?;
+        let requests = inbox.clone();
+        server.serve(move |message| {
+            let answer = match serde_json::from_slice::<PeerRequest>(&message) {
+                Ok(request) => {
+                    let (tx, rx) = sync_channel(1);
+                    let _ = requests.unbounded_send(Inbound::Peer(PeerEvent::Request(request, tx)));
+                    rx.recv_timeout(ANSWER_TIMEOUT).unwrap_or_default()
+                }
+                Err(_) => PeerAnswer::Done,
+            };
+            serde_json::to_vec(&answer).unwrap_or_default()
+        });
+        let (jobs, rx) = channel();
+        std::thread::Builder::new().name("peer-requests".into()).spawn(move || work(dir, rx, inbox)).ok()?;
+        Some(Peers { _server: server, jobs, windows: Vec::new(), hover: None })
+    }
+
+    pub fn refresh(&self) {
+        let _ = self.jobs.send(Job::Refresh);
+    }
+
+    /// The other processes learn that this process' windows changed.
+    pub fn announce(&self) {
+        let _ = self.jobs.send(Job::Announce);
+    }
+
+    pub fn send(&self, pid: u32, request: PeerRequest) {
+        let _ = self.jobs.send(Job::Send { pid, request });
+    }
+
+    /// This process quits: its marker goes away and the others learn it (waits briefly for each of them).
+    pub fn leave(self, config_dir: &std::path::Path) {
+        drop(self._server);
+        let message = serde_json::to_vec(&PeerRequest::Changed).unwrap_or_default();
+        for pid in peers::peer_ids(&config_dir.join("peers")) {
+            let _ = peers::request(filemar_core::APP_NAME, pid, &message);
+        }
+    }
+}
+
+fn work(dir: PathBuf, rx: Receiver<Job>, inbox: Inbox) {
+    let ask = |pid: u32, request: &PeerRequest| -> Option<PeerAnswer> {
+        let message = serde_json::to_vec(request).ok()?;
+        match peers::request(filemar_core::APP_NAME, pid, &message) {
+            Ok(answer) => serde_json::from_slice(&answer).ok(),
+            Err(_) => {
+                peers::forget(&dir, pid);
+                None
+            }
+        }
+    };
+    let event = |e: PeerEvent| {
+        let _ = inbox.unbounded_send(Inbound::Peer(e));
+    };
+    while let Ok(first) = rx.recv() {
+        let mut jobs: Vec<Job> = std::iter::once(first).chain(rx.try_iter()).collect();
+        // A hover is outdated by any later hover.
+        let is_hover = |j: &Job| matches!(j, Job::Send { request: PeerRequest::Hover { .. }, .. });
+        let last_hover = jobs.iter().rposition(is_hover);
+        let mut index = 0;
+        jobs.retain(|j| {
+            index += 1;
+            !is_hover(j) || Some(index - 1) == last_hover
+        });
+        for job in jobs {
+            match job {
+                Job::Refresh => {
+                    let mut all = Vec::new();
+                    for pid in peers::peer_ids(&dir) {
+                        if let Some(PeerAnswer::Windows(windows)) = ask(pid, &PeerRequest::Windows) {
+                            // Two processes may show windows of the same saved session: the process id keeps ids apart.
+                            all.extend(windows.into_iter().map(|w| PeerWindow {
+                                pid,
+                                id: format!("{pid}/{}", w.id),
+                                ..w
+                            }));
+                        }
+                    }
+                    event(PeerEvent::Windows(all));
+                }
+                Job::Announce => {
+                    for pid in peers::peer_ids(&dir) {
+                        ask(pid, &PeerRequest::Changed);
+                    }
+                }
+                Job::Send { pid, request: request @ PeerRequest::Give { .. } } => {
+                    if ask(pid, &request).is_none()
+                        && let PeerRequest::Give { bundle, .. } = request
+                    {
+                        event(PeerEvent::Undelivered(bundle));
+                    }
+                }
+                Job::Send { pid, request } => {
+                    ask(pid, &request);
+                }
+            }
+        }
+    }
+}

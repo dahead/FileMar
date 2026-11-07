@@ -114,7 +114,7 @@ impl Root {
             }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| match caption {
-                Caption::Minimize => window.minimize_window(),
+                Caption::Minimize => root.minimize(window, cx),
                 Caption::Maximize => window.zoom_window(),
                 Caption::Close => root.close_window(window, cx),
             }))

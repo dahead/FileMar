@@ -16,6 +16,7 @@ impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_chrome(window, cx);
         crate::drop::begin_frame();
+        crate::trace::first_frame();
         let settings = &Shared::get(cx).settings;
         let p = theme::palette(settings.theme, window);
         let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);
