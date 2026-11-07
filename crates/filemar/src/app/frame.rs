@@ -76,12 +76,12 @@ impl App {
         if resp.drag_started() {
             ui.ctx().send_viewport_cmd(ViewportCommand::BeginResize(ResizeDirection::SouthEast));
         }
-        // Six dots in a triangle, like Explorer's and FileMan's grip.
-        let color = if resp.hovered() { p.text_secondary } else { p.text_tertiary };
-        let corner = rect.right_bottom() - vec2(4.0, 4.0);
-        for (dx, dy) in [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (0, 2)] {
-            let c = corner - vec2(dx as f32 * 4.0, dy as f32 * 4.0);
-            ui.painter().rect_filled(Rect::from_center_size(c, vec2(2.0, 2.0)), 0.0, color);
+        // Three diagonal lines fanning out from the corner: visible in light and dark themes.
+        let color = if resp.hovered() { p.text } else { p.text_secondary };
+        let stroke = Stroke::new(1.5, color);
+        let corner = rect.right_bottom() - vec2(3.0, 3.0);
+        for len in [4.0, 8.0, 12.0] {
+            ui.painter().line_segment([corner - vec2(len, 0.0), corner - vec2(0.0, len)], stroke);
         }
     }
 }

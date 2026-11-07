@@ -52,7 +52,11 @@ pub struct App {
     /// The UI font, handed to egui in [`App::setup`].
     fonts: Option<egui::FontDefinitions>,
     renderer: Option<RendererInfo>,
+    /// No animations at all ("Reduce motion: On").
     reduced_motion: bool,
+    /// Software rendering without a GPU ("Reduce motion: Automatic"): functional animations run at a low frame
+    /// rate, egui's own transitions (menus, collapsing) are off.
+    low_frame_rate: bool,
     /// Ready shortcuts, most specific first.
     shortcuts: Vec<(KeyboardShortcut, crate::commands::Cmd)>,
     /// Menu bar shown with Alt/F10 while `always_show_menu` is off.
@@ -119,6 +123,7 @@ impl App {
             fonts,
             renderer: None,
             reduced_motion: false,
+            low_frame_rate: false,
             shortcuts: crate::commands::shortcuts_by_specificity(),
             menu_bar_open: false,
             alt: Default::default(),
@@ -179,13 +184,11 @@ impl App {
 
     /// Called by the runner when the window gets its first renderer and whenever the renderer changes.
     pub fn set_renderer(&mut self, ctx: &egui::Context, info: RendererInfo, shared: &Shared) {
-        self.reduced_motion = match shared.settings.reduce_motion {
-            ReduceMotion::Automatic => info.software_only,
-            ReduceMotion::On => true,
-            ReduceMotion::Off => false,
-        };
-        // egui's own transitions (collapsing headers, scroll animations) follow the same rule.
-        ctx.all_styles_mut(|style| style.animation_time = if self.reduced_motion { 0.0 } else { m::MOTION_FAST });
+        self.reduced_motion = shared.settings.reduce_motion == ReduceMotion::On;
+        self.low_frame_rate = shared.settings.reduce_motion == ReduceMotion::Automatic && info.software_only;
+        // egui's own transitions (menus, collapsing headers, scroll animations) are decoration: off for both.
+        let off = self.reduced_motion || self.low_frame_rate;
+        ctx.all_styles_mut(|style| style.animation_time = if off { 0.0 } else { m::MOTION_FAST });
         self.renderer = Some(info);
     }
 
@@ -325,15 +328,20 @@ impl App {
             .frame(Frame::NONE.fill(palette.layer))
             .show_separator_line(false)
             .show(ui, |ui| self.nav_bar(ui, shared));
-        egui::Panel::top("command_bar")
-            .exact_size(m::COMMAND_BAR_HEIGHT)
-            .frame(Frame::NONE.fill(palette.layer))
-            .show(ui, |ui| self.command_bar(ui, shared));
+        // A shell tab has no files to act on: no command bar.
+        if !self.tabs.active_tab().terms.shell_tab {
+            egui::Panel::top("command_bar")
+                .exact_size(m::COMMAND_BAR_HEIGHT)
+                .frame(Frame::NONE.fill(palette.layer))
+                .show(ui, |ui| self.command_bar(ui, shared));
+        }
         self.chips_panel(ui, ctx, shared, palette);
-        egui::Panel::bottom("status_bar")
-            .exact_size(m::STATUS_BAR_HEIGHT)
-            .frame(Frame::NONE.fill(palette.layer).inner_margin(Margin::symmetric(12, 0)))
-            .show(ui, |ui| self.status_bar(ui, shared));
+        if shared.settings.show_status_bar {
+            egui::Panel::bottom("status_bar")
+                .exact_size(m::STATUS_BAR_HEIGHT)
+                .frame(Frame::NONE.fill(palette.layer).inner_margin(Margin::symmetric(12, 0)))
+                .show(ui, |ui| self.status_bar(ui, shared));
+        }
         if std::mem::take(&mut self.show_update) {
             self.open_settings(ctx, crate::prefs::Page::Updates, shared);
         }

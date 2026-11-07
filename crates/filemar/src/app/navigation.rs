@@ -89,7 +89,11 @@ impl App {
             egui::pos2(full.right() - 8.0 - find_width / 2.0, full.center().y),
             egui::vec2(find_width, m::CONTROL_HEIGHT),
         );
-        let mut nav_ui = ui.new_child(egui::UiBuilder::new().max_rect(full.with_max_x(find_rect.left() - 2.0)));
+        // A tab without a file list (a shell tab) has no search box: the address bar takes the whole width.
+        let has_list = self.tabs.active_list().is_some();
+        let nav_rect =
+            if has_list { full.with_max_x(find_rect.left() - 2.0) } else { full.with_max_x(full.right() - 8.0) };
+        let mut nav_ui = ui.new_child(egui::UiBuilder::new().max_rect(nav_rect));
         let action = self.nav.show(&mut nav_ui, &env);
         if let Some(list) = self.tabs.active_list_mut() {
             crate::find::search_box(ui, find_rect, list, &mut self.find, &shared.settings);

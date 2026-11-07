@@ -50,11 +50,15 @@ enum Glyph {
 /// Draws the terminal area into `ui`'s whole rectangle.
 pub fn show(ui: &mut Ui, terms: &mut TabTerminals, env: &AreaEnv, actions: &mut Vec<AreaAction>) {
     let full = ui.max_rect();
-    let strip = Rect::from_min_size(full.min, vec2(full.width(), m::TERMINAL_STRIP_HEIGHT));
+    // A shell tab with a single shell needs no strip: the tab itself names the shell (new shells: Shell menu).
+    let strip_height = if terms.shell_tab && terms.sessions.len() < 2 { 0.0 } else { m::TERMINAL_STRIP_HEIGHT };
+    let strip = Rect::from_min_size(full.min, vec2(full.width(), strip_height));
     let view_rect = full.with_min_y(strip.bottom());
-    let focused = terms.active_session().is_some_and(|s| ui.memory(|mem| mem.has_focus(s.widget_id())));
-    let mut strip_ui = ui.new_child(UiBuilder::new().max_rect(strip));
-    strip_bar(&mut strip_ui, terms, env, focused, actions);
+    if strip_height > 0.0 {
+        let focused = terms.active_session().is_some_and(|s| ui.memory(|mem| mem.has_focus(s.widget_id())));
+        let mut strip_ui = ui.new_child(UiBuilder::new().max_rect(strip));
+        strip_bar(&mut strip_ui, terms, env, focused, actions);
+    }
     let ctx = ui.ctx().clone();
     let shell_tab = terms.shell_tab;
     let Some(s) = terms.active_session_mut() else { return };

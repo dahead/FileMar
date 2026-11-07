@@ -133,6 +133,10 @@ impl App {
                 shared.settings.show_sidebar = !shared.settings.show_sidebar;
                 shared.save_settings();
             }
+            Cmd::StatusBar => {
+                shared.settings.show_status_bar = !shared.settings.show_status_bar;
+                shared.save_settings();
+            }
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy().into_owned();
                 let case = shared.platform.path_case();
@@ -341,6 +345,7 @@ impl App {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
             Cmd::Sidebar => Some(s.show_sidebar),
+            Cmd::StatusBar => Some(s.show_status_bar),
             Cmd::PreviewPane => Some(s.show_preview),
             Cmd::SecondList => Some(self.second.is_some()),
             Cmd::CompareLists => Some(self.compare.on && self.second.is_some()),

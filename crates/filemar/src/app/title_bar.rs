@@ -36,7 +36,13 @@ impl App {
             Pos2::new(rect.right() - captions - m::TITLE_BAR_RIGHT_GAP, rect.bottom()),
         );
         if let Some(icons) = self.icons.as_mut() {
-            let mut env = BarEnv { icons, palette, settings: &shared.settings, reduced_motion: self.reduced_motion };
+            let mut env = BarEnv {
+                icons,
+                palette,
+                settings: &shared.settings,
+                reduced_motion: self.reduced_motion,
+                low_frame_rate: self.low_frame_rate,
+            };
             bar::show(&mut self.tabs, ui, strip, &mut env, &mut self.bar_actions);
         }
 

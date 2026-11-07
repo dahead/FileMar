@@ -104,6 +104,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::HiddenItems, View, 1, "Hidden items", ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, "Show thumbnails", None, true),
     c(Cmd::Sidebar, View, 2, "Navigation pane", None, true),
+    c(Cmd::StatusBar, View, 2, "Status bar", None, true),
     c(Cmd::PreviewPane, View, 2, "Preview pane", alt(Key::P), true),
     c(Cmd::SecondList, View, 2, "Second list", ctrl_shift(Key::D), true),
     c(Cmd::CompareLists, View, 2, "Compare the two lists", None, true),

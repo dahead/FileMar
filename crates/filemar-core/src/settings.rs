@@ -154,6 +154,7 @@ pub struct Settings {
 
     // Sidebar
     pub show_sidebar: bool,
+    pub show_status_bar: bool,
     pub favorites: Vec<String>,
     pub pinned_folders: Vec<String>,
 
@@ -208,6 +209,7 @@ impl Default for Settings {
             show_preview: false,
             preview_width: 0.0,
             show_sidebar: true,
+            show_status_bar: true,
             favorites: Vec::new(),
             pinned_folders: Vec::new(),
             restore_tabs: true,

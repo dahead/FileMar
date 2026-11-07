@@ -3,7 +3,7 @@
 //! appear only above rows that match, so the result reads like the pages themselves, just shorter.
 
 use crate::theme::{Palette, metrics as m};
-use egui::{RichText, Ui};
+use egui::{RichText, Shape, Stroke, StrokeKind, Ui, UiBuilder, layers::ShapeIdx};
 
 pub struct Rows<'a> {
     /// Lowercase search text ("" = not searching).
@@ -16,6 +16,8 @@ pub struct Rows<'a> {
     /// The current section's heading matches the search: all its rows are shown.
     section_matches: bool,
     first_section: bool,
+    /// The open section card: its background shape (filled in when the card closes) and top edge.
+    card: Option<(ShapeIdx, f32)>,
 }
 
 impl<'a> Rows<'a> {
@@ -28,6 +30,7 @@ impl<'a> Rows<'a> {
             pending_section: None,
             section_matches: false,
             first_section: true,
+            card: None,
         }
     }
 
@@ -41,6 +44,7 @@ impl<'a> Rows<'a> {
 
     /// Starts a page; while searching its title is shown above its first match.
     pub fn page(&mut self, ui: &mut Ui, title: &'static str) {
+        self.close_card(ui);
         self.pending_section = None;
         self.section_matches = false;
         if self.searching() {
@@ -62,10 +66,44 @@ impl<'a> Rows<'a> {
     }
 
     fn heading(&mut self, ui: &mut Ui, title: &str) {
+        self.close_card(ui);
         ui.add_space(if self.first_section { 6.0 } else { m::SETTINGS_SECTION_GAP });
         self.first_section = false;
         ui.label(RichText::new(title).strong());
-        ui.add_space(2.0);
+        ui.add_space(6.0);
+        self.open_card(ui);
+    }
+
+    /// Starts the card behind a section's rows (Windows 11 settings): its shape is reserved now, painted at the end.
+    fn open_card(&mut self, ui: &mut Ui) {
+        let shape = ui.painter().add(Shape::Noop);
+        self.card = Some((shape, ui.cursor().top()));
+        ui.add_space(m::SETTINGS_CARD_PAD);
+    }
+
+    /// Ends the open card (the next section, page or [`Self::finish`]).
+    fn close_card(&mut self, ui: &mut Ui) {
+        let Some((shape, top)) = self.card.take() else { return };
+        ui.add_space(m::SETTINGS_CARD_PAD);
+        let x = ui.max_rect().x_range();
+        let rect = egui::Rect::from_x_y_ranges(
+            (x.min - m::SETTINGS_CARD_PAD)..=(x.max + m::SETTINGS_CARD_PAD),
+            top..=ui.cursor().top(),
+        );
+        let p = self.palette;
+        let card = egui::epaint::RectShape::new(
+            rect,
+            m::RADIUS_CONTROL,
+            p.content,
+            Stroke::new(1.0, p.divider),
+            StrokeKind::Inside,
+        );
+        ui.painter().set(shape, card);
+    }
+
+    /// Closes the last card; call after the last page.
+    pub fn finish(&mut self, ui: &mut Ui) {
+        self.close_card(ui);
     }
 
     /// Whether a row described by `texts` is shown; draws pending headings above the first one shown.
@@ -87,16 +125,23 @@ impl<'a> Rows<'a> {
         true
     }
 
-    /// Secondary text below a setting.
+    /// Secondary text below a setting, starting where the text of a check box starts.
     pub fn help(&self, ui: &mut Ui, text: &str) {
-        if !text.is_empty() {
-            ui.add_space(-2.0);
-            // An indented block, so wrapped lines stay indented as well.
-            let margin = egui::Margin { left: m::SETTINGS_HELP_INDENT as i8, ..Default::default() };
-            egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
-                ui.add(egui::Label::new(RichText::new(text).small().color(self.palette.text_secondary)).wrap());
-            });
+        let indent = ui.spacing().icon_width + ui.spacing().icon_spacing;
+        self.help_at(ui, text, indent);
+    }
+
+    /// Secondary text below a setting, `indent` points in; wrapped lines stay indented as well.
+    pub fn help_at(&self, ui: &mut Ui, text: &str, indent: f32) {
+        if text.is_empty() {
+            return;
         }
+        ui.add_space(-2.0);
+        let rect = ui.available_rect_before_wrap();
+        let rect = rect.with_min_x(rect.left() + indent);
+        ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+            ui.add(egui::Label::new(RichText::new(text).small().color(self.palette.text_secondary)).wrap());
+        });
     }
 
     /// A check box; returns true when it changed.
@@ -143,7 +188,7 @@ impl<'a> Rows<'a> {
                 },
             );
         });
-        self.help(ui, help);
+        self.help_at(ui, help, 0.0);
         changed
     }
 }
