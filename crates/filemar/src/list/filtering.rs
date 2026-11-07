@@ -127,6 +127,25 @@ impl FileList {
         self.view.len()
     }
 
+    /// Shown names in display order, the cursor item's name and the selected names (self-test).
+    pub fn bench_names(&self) -> (Vec<String>, Option<String>, Vec<String>) {
+        let name = |i: u32| self.display_name(i as usize).to_owned();
+        let shown = self.view.iter().map(|&i| name(i)).collect();
+        let selected = self.sel.in_order(&self.view).map(name).collect();
+        (shown, self.sel.cursor.map(name), selected)
+    }
+
+    /// Selects exactly the items named `names`, the first one gets the cursor (self-test).
+    pub fn bench_select(&mut self, names: &[&str]) {
+        self.sel.clear();
+        let hits: Vec<u32> =
+            self.view.iter().copied().filter(|&i| names.contains(&self.display_name(i as usize))).collect();
+        for &item in hits.iter().rev() {
+            self.sel.set(item, true);
+            self.sel.cursor = Some(item);
+        }
+    }
+
     /// Down arrow in the search box: the list takes over with the first item focused.
     pub fn focus_items(&mut self) {
         if self.sel.cursor.is_none()

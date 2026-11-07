@@ -72,6 +72,32 @@ impl Env<'_> {
         self.app.bench_tabs().active_tab().path.clone()
     }
 
+    /// The active list's shown names in display order, its cursor item and its selected names.
+    pub fn list_names(&self) -> (Vec<String>, Option<String>, Vec<String>) {
+        self.app.bench_tabs().active_list().map(|l| l.bench_names()).unwrap_or_default()
+    }
+
+    /// Selects exactly the items named `names` in the active list.
+    pub fn select(&mut self, names: &[&str]) {
+        if let Some(list) = self.app.bench_tabs_mut().active_list_mut() {
+            list.bench_select(names);
+        }
+    }
+
+    /// Sorts every list by name, ascending (the copied configuration may sort otherwise; nothing is written).
+    pub fn sort_by_name(&mut self) {
+        let sort = &mut self.shared.settings.sort;
+        sort.key = filemar_core::listing::sort::SortKey::Name;
+        sort.descending = false;
+        self.shared.save_settings();
+    }
+
+    /// Runs a command like a menu or shortcut would.
+    pub fn run(&mut self, cmd: crate::commands::Cmd) {
+        let ctx = self.ctx.clone();
+        self.app.bench_run(&ctx, cmd, self.shared);
+    }
+
     /// The active list has read its folder.
     pub fn list_loaded(&self) -> bool {
         matches!(self.app.bench_list_state(), Some((_, false)))
