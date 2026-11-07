@@ -178,14 +178,23 @@ impl Root {
         );
     }
 
-    /// After a batch rename: refresh the list. INTEGRATION: record `UndoEntry::Rename { folder, pairs: result.done }`
-    /// and show "{} items renamed" / "{} not renamed – “{}”: {}" in the status bar once undo and messages exist.
-    fn renamed(&mut self, _folder: &std::path::Path, result: &RenameResult, cx: &mut Context<Self>) {
-        if let Some((name, e)) = result.errors.first() {
-            eprintln!("{}", filemar_core::tf!("{} not renamed – “{}”: {}", result.errors.len(), name, e));
+    /// After a batch rename: the renames go on the undo stack, the list reads the folder again and the status bar
+    /// says what happened.
+    fn renamed(&mut self, folder: &std::path::Path, result: &RenameResult, cx: &mut Context<Self>) {
+        if !result.done.is_empty() {
+            let entry =
+                filemar_core::undo::UndoEntry::Rename { folder: folder.to_path_buf(), pairs: result.done.clone() };
+            self.record_undo(entry, cx);
         }
+        let message = match result.errors.first() {
+            Some((name, e)) => (filemar_core::tf!("{} not renamed – “{}”: {}", result.errors.len(), name, e), true),
+            None => (filemar_core::tf!("{} items renamed", result.done.len()), false),
+        };
         if let Some(list) = self.active_list() {
-            list.update(cx, |l, cx| l.refresh(cx));
+            list.update(cx, |l, cx| {
+                l.refresh(cx);
+                l.show_message(message.0, message.1, cx);
+            });
         }
     }
 

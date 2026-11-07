@@ -7,16 +7,17 @@ use super::menu::{Send, TabCmd, rgb};
 use crate::widgets::menu::MenuEntry;
 
 /// The menu's entries: one per tab, the active one checked.
-pub fn entries(tabs: &Tabs, send: &Send) -> Vec<MenuEntry> {
+pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
     tabs.tabs
         .iter()
         .enumerate()
         .map(|(i, tab)| {
             let (activate, close) = (send.clone(), send.clone());
-            let mut entry =
-                MenuEntry::item(tab.title().into_owned(), move |window, cx| activate(TabCmd::Activate(i), window, cx))
-                    .checked(i == tabs.active)
-                    .on_middle(move |window, cx| close(TabCmd::Close(i), window, cx));
+            let mut entry = MenuEntry::item(tab.title(cx).into_owned(), move |window, cx| {
+                activate(TabCmd::Activate(i), window, cx)
+            })
+            .checked(i == tabs.active)
+            .on_middle(move |window, cx| close(TabCmd::Close(i), window, cx));
             if let Some(group) = tabs.group_of(i) {
                 entry = entry.dot(rgb(group.color));
             }

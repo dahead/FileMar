@@ -12,7 +12,12 @@ use filemar_core::i18n::t;
 use gpui::{BorrowAppContext as _, Context, Entity, Pixels, Point, Window};
 
 impl Root {
-    fn focus_session(&self, session: Option<&Entity<TermSession>>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn focus_session(
+        &self,
+        session: Option<&Entity<TermSession>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(s) = session {
             let focus = s.read(cx).focus.clone();
             window.focus(&focus, cx);

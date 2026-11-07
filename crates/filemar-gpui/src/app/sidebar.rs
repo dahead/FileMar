@@ -25,7 +25,8 @@ impl Root {
     ) -> AnyElement {
         let shared = Shared::get(cx);
         let locations = shared.locations.get().map(Vec::as_slice);
-        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, locations);
+        let net = shared.network.snapshot();
+        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, locations, &net);
         if locations.is_none() && !self.chrome.sidebar.waiting {
             // The locations are read in the background: look again shortly.
             self.chrome.sidebar.waiting = true;
@@ -51,7 +52,8 @@ impl Root {
                 Entry::Row(row) if !self.chrome.sidebar.collapsed.contains(&row.section) => {
                     let is_current = case.eq(&row.path.to_string_lossy(), &current);
                     let has_focus = focused && self.chrome.sidebar.focus == Some(visible);
-                    list = list.child(self.side_row(row, index, is_current, has_focus, p, cx));
+                    let row = row.clone();
+                    list = list.child(self.side_row(&row, index, is_current, has_focus, p, window, cx));
                     visible += 1;
                 }
                 Entry::Row(_) => {}
@@ -116,6 +118,7 @@ impl Root {
             .into_any_element()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn side_row(
         &self,
         row: &Row,
@@ -123,28 +126,45 @@ impl Root {
         current: bool,
         focused: bool,
         p: &'static Palette,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let settings = &Shared::get(cx).settings;
-        let folder = settings.folder_colors.get(&row.path).map(crate::tabs::menu::rgb);
+        let color = Shared::get(cx).settings.folder_colors.get(&row.path);
+        let cached = cached_folder_icon(color, window, cx);
+        let folder = color.map(crate::tabs::menu::rgb);
         let mut icon_color = folder.unwrap_or_else(glyphs::folder_color);
         if row.dim {
             icon_color.a = 0.45;
         }
+        let opacity = if row.dim { 0.45 } else { 1.0 };
+        let icon = match cached {
+            Some(icon) => gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element(),
+            None => glyphs::folder(m::ICON_SMALL, icon_color).into_any_element(),
+        };
+        let icon = div()
+            .relative()
+            .flex_none()
+            .size(px(m::ICON_SMALL))
+            .child(icon)
+            .when(row.unreachable, |d| d.child(unreachable_mark()));
         let mut tip = row.path.to_string_lossy().into_owned();
-        if let Some((connected, remote)) = &row.network {
-            if let Some(remote) = remote {
-                tip.push('\n');
-                tip.push_str(remote);
-            }
-            if !connected {
-                tip.push('\n');
-                tip.push_str(t("Disconnected"));
-            }
+        if let Some((_, Some(remote))) = &row.network {
+            tip.push('\n');
+            tip.push_str(remote);
+        }
+        if row.unreachable {
+            tip.push('\n');
+            tip.push_str(t("Not reachable"));
+        } else if row.network.as_ref().is_some_and(|(connected, _)| !connected) {
+            tip.push('\n');
+            tip.push_str(t("Disconnected"));
         }
         let (go, tab, menu_row) = (row.path.clone(), row.path.clone(), row.clone());
         let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
-        div()
+        // A file drag over the entry drops into that folder (not into "This PC" or an unreachable location).
+        let drop_folder =
+            (!row.unreachable && !filemar_core::virtual_folder::is_this_pc(&row.path)).then(|| row.path.clone());
+        let el = div()
             .id(("side_row", index))
             .flex()
             .flex_none()
@@ -176,7 +196,7 @@ impl Root {
                     root.open_menu(entries, e.position, window, cx);
                 }),
             )
-            .child(glyphs::folder(m::ICON_SMALL, icon_color))
+            .child(icon)
             .child(
                 div()
                     .flex_1()
@@ -186,8 +206,8 @@ impl Root {
                     .text_ellipsis()
                     .text_color(if row.dim { p.text_tertiary } else { p.text })
                     .child(row.name.clone()),
-            )
-            .into_any_element()
+            );
+        crate::drop::target(el, drop_folder, mix(p.content, p.accent, 0.28)).into_any_element()
     }
 
     fn side_menu(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
@@ -259,4 +279,38 @@ impl Root {
         cx.stop_propagation();
         cx.notify();
     }
+}
+
+/// The system's folder icon (painted in `color`) from the icon cache at the window's scale; `None` while it is
+/// being made (the window is drawn again when it is ready) or when the system has none.
+pub(super) fn cached_folder_icon(
+    color: Option<filemar_core::folder_colors::Rgb>,
+    window: &Window,
+    cx: &mut Context<Root>,
+) -> Option<crate::icons::Icon> {
+    crate::icons::Icons::ensure(cx);
+    let px = (m::ICON_SMALL * window.scale_factor()).round() as u32;
+    let weak = cx.weak_entity();
+    gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
+        let icon = match color {
+            Some(color) => icons.folder_icon(color, px),
+            None => icons.type_icon("", true, px),
+        };
+        if icon.is_none() {
+            icons.wait_window(weak);
+        }
+        icon
+    })
+}
+
+/// A small red cross at the icon's corner (an unreachable network location, like Explorer's disconnected drives).
+fn unreachable_mark() -> impl IntoElement {
+    let red = gpui::rgb(0xC42B1C);
+    div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(red).child(
+        crate::widgets::pen::icon(9.0, gpui::white(), |p| {
+            p.width = 1.2;
+            p.line((-2.0, -2.0), (2.0, 2.0));
+            p.line((-2.0, 2.0), (2.0, -2.0));
+        }),
+    )
 }

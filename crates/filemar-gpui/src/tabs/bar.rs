@@ -93,6 +93,8 @@ pub struct BarState {
     pub pointer_in: bool,
     /// A drag just ended on a chip: its click does not toggle the group.
     pub suppress_click: bool,
+    /// The tab under a file drag and since when ([`crate::anim::now`]): it is shown after a moment.
+    pub spring: Option<(u64, f64)>,
 }
 
 impl BarState {

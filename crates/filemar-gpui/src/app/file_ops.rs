@@ -80,21 +80,21 @@ impl Root {
         let ops = Operations::get(cx);
         let (finished, has_undo, wants, moved) =
             (ops.finished, ops.has_undo_for(&id), ops.wants_panel(&id), !ops.moved.is_empty());
-        let seen = self.fops.finished_seen;
-        let mut folders: Vec<PathBuf> = ops.changed.iter().filter(|(n, _)| *n > seen).map(|(_, f)| f.clone()).collect();
-        self.fops.finished_seen = finished;
+        // The folder watcher brings the changes into the lists; search results check on a worker which hits are
+        // gone (results are not watched).
+        if finished != self.fops.finished_seen {
+            self.fops.finished_seen = finished;
+            for list in self.all_lists() {
+                list.update(cx, |l, _| l.recheck_results());
+            }
+        }
         if has_undo {
             let entries = cx.update_global::<Operations, _>(|ops, _| ops.take_undo(&id));
             for entry in entries {
-                // The target folder reloads with the results selected (not a second time below).
-                if let Some(folder) = self.select_results(&entry, cx) {
-                    folders.retain(|f| *f != folder);
-                }
+                // The target folder reloads with the results selected.
+                self.select_results(&entry, cx);
                 self.fops.undo.push(entry);
             }
-        }
-        if !folders.is_empty() {
-            self.refresh_folders(&folders, cx);
         }
         if moved {
             let moved = cx.update_global::<Operations, _>(|ops, _| std::mem::take(&mut ops.moved));
@@ -113,11 +113,17 @@ impl Root {
         cx.notify();
     }
 
-    /// Lists of this window showing a folder a finished operation changed read it again (until the folder
-    /// watcher is ported, this is how they learn about the change).
+    /// Every list of this window: the tabs' and the second list.
+    pub(super) fn all_lists(&self) -> Vec<gpui::Entity<crate::list::FileList>> {
+        let tabs = self.tabs.tabs.iter().filter_map(|t| t.list.clone());
+        tabs.chain(self.second.as_ref().map(|s| s.list.clone())).collect()
+    }
+
+    /// Lists of this window showing one of `folders` read it again (a drag out of the window moved files: the
+    /// target may be on a file system the watcher does not see).
     pub(super) fn refresh_folders(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
         let case = Shared::get(cx).platform.path_case();
-        for list in self.tabs.tabs.iter().filter_map(|t| t.list.clone()) {
+        for list in self.all_lists() {
             let shown = list.read(cx).folder().to_path_buf();
             if folders.iter().any(|f| case.path_key(f) == case.path_key(&shown)) {
                 list.update(cx, |l, cx| l.refresh_selecting(None, cx));
@@ -142,7 +148,7 @@ impl Root {
         let folder = first.parent()?;
         let case = Shared::get(cx).platform.path_case();
         let name = first.file_name().map(|n| n.to_os_string());
-        for list in self.tabs.tabs.iter().filter_map(|t| t.list.clone()) {
+        for list in self.all_lists() {
             if case.path_key(list.read(cx).folder()) == case.path_key(folder) {
                 list.update(cx, |l, cx| l.refresh_selecting(name.clone(), cx));
             }

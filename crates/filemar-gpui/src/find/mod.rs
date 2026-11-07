@@ -1,0 +1,128 @@
+//! The search box at the right end of the navigation bar (like Explorer's) and the quick filter chips below it: the
+//! window-level state and what both parts share. The box has three scopes: filter this folder (per keystroke),
+//! search subfolders by name and search file contents (both start shortly after typing stops, or at once with
+//! Enter). Esc clears it. The elements are drawn by the window (`app/find_box.rs`, `app/chips.rs`); the list side
+//! (filtering, searching) is `list/filtering.rs` and `list/search.rs`.
+
+pub mod chips;
+
+use crate::anim::Anim;
+use crate::commands::Cmd;
+use crate::list::{FileList, Scope};
+use crate::widgets::TextInput;
+use crate::widgets::pen;
+use filemar_core::i18n::t;
+use gpui::{Entity, Hsla, IntoElement, Subscription};
+
+/// Window-level state of the search UI.
+pub struct FindUi {
+    /// The search box's text field (one per window, it edits the active tab's list).
+    pub input: Entity<TextInput>,
+    pub _subscription: Subscription,
+    /// The scope whose placeholder the field shows.
+    pub placeholder_scope: Option<Scope>,
+    /// The pointer is over the chips bar (it stays while it is used).
+    pub bar_hovered: bool,
+    /// The quick filter button of the command bar keeps the chips bar open.
+    pub bar_pinned: bool,
+    /// Height share of the chips bar (0 hidden … 1 shown), animated.
+    pub bar: Anim,
+}
+
+impl FindUi {
+    /// Whether the chips bar is shown for `list` (`box_focused`: the search box has the keyboard; `menu_open`: a
+    /// popup menu is open, a chip's menu keeps the bar).
+    pub fn wants_bar(&self, list: &FileList, box_focused: bool, menu_open: bool) -> bool {
+        list.find().is_active()
+            || self.bar_pinned
+            || list.search_scope().is_some()
+            || box_focused
+            || self.bar_hovered
+            || (menu_open && self.bar.target() > 0.0)
+    }
+}
+
+pub fn placeholder(scope: Scope) -> &'static str {
+    match scope {
+        Scope::Folder => t("Filter, e.g. *.jpg"),
+        Scope::Subfolders => t("Search subfolders"),
+        Scope::Contents => t("Search file contents"),
+    }
+}
+
+pub fn scope_command(scope: Scope) -> Cmd {
+    match scope {
+        Scope::Folder => Cmd::Filter,
+        Scope::Subfolders => Cmd::SearchSubfolders,
+        Scope::Contents => Cmd::SearchContents,
+    }
+}
+
+/// The scope a search command focuses (`None`: not a search command).
+pub fn command_scope(cmd: Cmd) -> Option<Scope> {
+    match cmd {
+        Cmd::Filter => Some(Scope::Folder),
+        Cmd::SearchSubfolders => Some(Scope::Subfolders),
+        Cmd::SearchContents => Some(Scope::Contents),
+        _ => None,
+    }
+}
+
+/// The magnifier of the scope button (14 × 14).
+pub fn magnifier(color: impl Into<Hsla>) -> impl IntoElement {
+    pen::icon(14.0, color, |p| {
+        p.width = 1.4;
+        p.circle(-1.5, -1.5, 4.5);
+        p.line((1.8, 1.8), (5.5, 5.5));
+    })
+}
+
+/// A small "⌄" (10 × 10).
+pub fn chevron(color: impl Into<Hsla>) -> impl IntoElement {
+    pen::icon(10.0, color, |p| {
+        p.width = 1.2;
+        p.polyline(&[(-3.0, -1.5), (0.0, 1.5), (3.0, -1.5)]);
+    })
+}
+
+/// The "×" of the clear and remove buttons (12 × 12).
+pub fn cross(color: impl Into<Hsla>) -> impl IntoElement {
+    pen::icon(12.0, color, |p| {
+        let s = 4.0;
+        p.line((-s, -s), (s, s));
+        p.line((-s, s), (s, -s));
+    })
+}
+
+/// "Searching subfolders … 120 found", "120 found in 0.8 s", "12 of 340 items": the summary at the right end of the
+/// chips bar.
+pub fn summary(list: &FileList, out: &mut String) {
+    use crate::list::format::{decimal, thousands};
+    out.clear();
+    let shown = list.shown_count();
+    match list.search_scope() {
+        Some(scope) => {
+            if list.is_search_running() {
+                out.push_str(t(if scope == Scope::Contents {
+                    "Searching file contents … "
+                } else {
+                    "Searching … "
+                }));
+            }
+            thousands(shown as u64, out);
+            out.push_str(t(if shown == 1 { " result" } else { " results" }));
+            if let Some(elapsed) = list.search_elapsed() {
+                let mut secs = String::new();
+                decimal(elapsed.as_secs_f64(), 1, &mut secs);
+                out.push_str(&filemar_core::tf!(" in {} s", secs));
+            }
+        }
+        None if list.find().is_active() => {
+            let (mut shown_text, mut total) = (String::new(), String::new());
+            thousands(shown as u64, &mut shown_text);
+            thousands(list.unfiltered_count() as u64, &mut total);
+            out.push_str(&filemar_core::tf!("{} of {} items", shown_text, total));
+        }
+        None => {}
+    }
+}

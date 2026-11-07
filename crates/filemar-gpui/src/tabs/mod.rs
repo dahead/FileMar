@@ -72,9 +72,13 @@ impl Tab {
         }
     }
 
-    /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`).
-    pub fn title(&self) -> Cow<'_, str> {
-        folder_title(&self.path)
+    /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`); a shell tab shows its shell's
+    /// title.
+    pub fn title(&self, cx: &App) -> Cow<'_, str> {
+        match self.terms.active_session() {
+            Some(session) if self.terms.shell_tab => Cow::Owned(session.read(cx).title()),
+            _ => folder_title(&self.path),
+        }
     }
 
     pub fn is_loading(&self, cx: &App) -> bool {

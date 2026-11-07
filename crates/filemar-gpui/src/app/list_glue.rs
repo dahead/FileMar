@@ -3,11 +3,11 @@
 
 use super::Root;
 use crate::commands::{Cmd, NO_FOLDER_COLOR};
-use crate::list::{FileList, ListEvent, Scope};
+use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
-use gpui::{BorrowAppContext as _, Context, Entity, Window};
+use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
 
 impl Root {
     /// List events that are not about navigation (those are in `Root::list_event`).
@@ -36,10 +36,24 @@ impl Root {
                     s.session_dirty = true;
                 });
             }
-            // Hooks for parts ported elsewhere: the undo stack (file operations), the "open N files?" question
-            // (dialogs; answer with `FileList::open_selected_confirmed`) and the native drag & drop (`DragStart`
-            // carries the paths and, for ZIP items, their extracted copies).
-            ListEvent::Undo(_) | ListEvent::ConfirmOpen(_) | ListEvent::StartDrag(_) => {}
+            ListEvent::Undo(entry) => self.record_undo(entry.clone(), cx),
+            // "Open 42 files?": the first button opens them.
+            ListEvent::ConfirmOpen(n) => {
+                let n = *n;
+                let confirm = cx.new(|cx| crate::dialogs::confirm::Confirm::open_files(n, cx));
+                self.open_confirm(
+                    confirm,
+                    move |_, chosen, _, cx| {
+                        if chosen == 0 {
+                            list.update(cx, |l, cx| l.open_selected_confirmed(cx));
+                        }
+                    },
+                    window,
+                    cx,
+                );
+            }
+            // The drag is GPUI's own (`crate::drop`): rows start it themselves.
+            ListEvent::StartDrag(_) => {}
             ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::ContextMenu(_) => {}
         }
     }
@@ -100,6 +114,8 @@ impl Root {
             Cmd::SortBy(key) => Some(s.sort.key == key),
             Cmd::SortDescending(descending) => Some(s.sort.descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
+            Cmd::SecondList => Some(self.second.is_some()),
+            Cmd::CompareLists => Some(self.compare.on && self.second.is_some()),
             _ => None,
         }
     }
@@ -142,10 +158,6 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
             l.set_folder_color(color, cx);
         }
         Cmd::ParentFolder => l.go_up(cx),
-        // The search box (ported with the find UI) reads `take_find_focus` and the scope from `find()`.
-        Cmd::Filter => l.focus_find(Scope::Folder, cx),
-        Cmd::SearchSubfolders => l.focus_find(Scope::Subfolders, cx),
-        Cmd::SearchContents => l.focus_find(Scope::Contents, cx),
         _ => return,
     }
     cx.notify();
