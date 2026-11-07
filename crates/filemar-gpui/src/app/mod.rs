@@ -5,6 +5,7 @@
 
 mod address;
 mod archive;
+mod bench;
 mod chrome;
 mod clipboard;
 mod command_state;

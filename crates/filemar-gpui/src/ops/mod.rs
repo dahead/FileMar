@@ -11,7 +11,7 @@ pub mod panel;
 pub mod progress;
 mod task;
 
-pub use task::Task;
+pub use task::{Compare, Task};
 
 use filemar_core::file_ops::{self, OpContext, OpKind, OpRequest, Operation};
 use filemar_core::i18n::t;

@@ -2,6 +2,7 @@
 //!
 //! Environment:
 //!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
+//!   FILEMAR_BENCH=<log file>        self-test: measure, append the results to the log and quit (`bench`)
 
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -11,6 +12,7 @@
 mod anim;
 mod app;
 mod archive;
+mod bench;
 mod commands;
 mod dialogs;
 mod drop;
@@ -42,6 +44,8 @@ use gpui::App;
 use std::path::{Path, PathBuf};
 
 fn main() {
+    let launched = std::time::Instant::now();
+    let bench = bench::log_path();
     let platform = filemar_platform::current();
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
@@ -52,15 +56,25 @@ fn main() {
 
     gpui_platform::application().run(move |cx: &mut App| {
         let repaint = shared::repaint_waker(cx);
-        cx.set_global(shared::Shared::new(platform, settings, session, config_dir, repaint.clone()));
-        // Update checks start 20 s after the start and wake every window when their state changes.
-        cx.global::<shared::Shared>().update.start(Box::new(move || repaint()));
+        let mut shared = shared::Shared::new(platform, settings, session, config_dir, repaint.clone());
+        if bench.is_some() {
+            // The self-test runs next to a normal filemar and never writes settings or session.
+            shared.read_only();
+        } else {
+            // Update checks start 20 s after the start and wake every window when their state changes.
+            shared.update.start(Box::new(move || repaint()));
+        }
+        cx.set_global(shared);
         windows::init(font, cx);
         for window in windows {
             windows::open_window(window, cx);
         }
         cx.activate(true);
+        if let Some(log) = bench.clone() {
+            bench::start(log, launched, cx);
+        }
     });
+    bench::exited();
 }
 
 /// A folder on the command line (Explorer-style parsing comes with the launch handling later in the port).
