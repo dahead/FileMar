@@ -79,8 +79,8 @@ over again (instructions in the file header). Before implementing a feature, che
 - `crates/filemar`: the binary. No eframe – `runner/` is an own winit event loop (egui-winit input, repaint via an
   `EventLoopProxy` user event, drops all window state in `exiting` to avoid the Linux exit crash) with the automatic
   renderer switch (`renderer_switch.rs`). `render/` holds the `Renderer` trait with `cpu.rs` (crate
-  `filemar-egui-software`: the egui_software_backend rasterizer, vendored and parallelized + softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through the `egui_wgpu::wgpu` re-export so versions cannot
-  diverge); renderers take ownership of each `TexturesDelta` (egui debug-asserts that none is dropped unapplied).
+  `filemar-egui-software`: the egui_software_backend rasterizer, vendored and parallelized + softbuffer) and
+  `gpu.rs` (egui-wgpu; wgpu is used through the `egui_wgpu::wgpu` re-export so versions cannot diverge); renderers take ownership of each `TexturesDelta` (egui debug-asserts that none is dropped unapplied).
   The runner opens any number of windows, each with its own egui context, renderer and `App` (all GPU renderers
   share one wgpu device, `runner/renderer_switch.rs`); `app::Shared` holds
   what all windows share (settings, session, sidebar locations) and the `Request`s a window makes to the runner.
