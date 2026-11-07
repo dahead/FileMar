@@ -78,6 +78,26 @@ impl Root {
                     list.update(cx, |l, cx| l.open_cursor(cx));
                 }
             }
+            Cmd::Undo
+            | Cmd::Delete
+            | Cmd::DeletePermanently
+            | Cmd::ShowFileOperations
+            | Cmd::Cut
+            | Cmd::Copy
+            | Cmd::Paste
+            | Cmd::PasteIntoFolder
+            | Cmd::ExtractHere
+            | Cmd::ExtractTo
+            | Cmd::CompressToZip
+            | Cmd::CreateShortcut
+            | Cmd::OpenWith
+            | Cmd::RunAsAdmin
+            | Cmd::ShowMoreOptions
+            | Cmd::OpenInSystemFileManager
+            | Cmd::OpenInTerminal
+            | Cmd::CopyToSecondList
+            | Cmd::MoveToSecondList
+            | Cmd::FolderColor(_) => self.run_ops_command(cmd, window, cx),
             Cmd::CloseWindow => window.remove_window(),
             Cmd::Exit => cx.quit(),
             _ => {}

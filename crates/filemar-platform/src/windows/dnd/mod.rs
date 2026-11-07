@@ -49,6 +49,12 @@ pub fn attach(window: NativeWindow, events: DndCallback) -> Option<Box<dyn DndWi
     Some(Box::new(WindowsDnd { hwnd, answer, events, dragging: Arc::new(AtomicBool::new(false)) }))
 }
 
+/// Drags files out without a drop target of ours (the UI toolkit is the window's drop target).
+pub fn start_file_drag(paths: &[PathBuf], allowed: DropEffects, ended: DndCallback) -> io::Result<()> {
+    static DRAGGING: std::sync::LazyLock<Arc<AtomicBool>> = std::sync::LazyLock::new(Default::default);
+    source::start(paths, allowed_mask(allowed), &DRAGGING, &ended)
+}
+
 impl DndWindow for WindowsDnd {
     fn set_drop_effect(&self, effect: DropEffect) {
         self.answer.store(to_dropeffect(effect).0, Ordering::Relaxed);

@@ -11,7 +11,9 @@
 mod app;
 mod archive;
 mod commands;
+mod drop;
 mod list;
+mod ops;
 mod persist;
 mod shared;
 mod tabs;
