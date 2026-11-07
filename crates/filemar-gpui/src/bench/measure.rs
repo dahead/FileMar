@@ -290,7 +290,9 @@ impl Bench {
                 if win.read(cx).is_ok_and(|r| r.bench_search_running(cx)) {
                     Step::Search { t0: Some(t0) }
                 } else {
-                    let (shown, _) = list.unwrap_or_default();
+                    // Live, not as of the frame: the search may have ended after it was painted.
+                    let live = win.read(cx).ok().and_then(|r| r.bench_list_state(cx));
+                    let (shown, _) = live.unwrap_or_default();
                     let ms = ms_since(t0);
                     let what = "Search subfolders of 100k (\"4242\")";
                     let _ = writeln!(self.out, "{what:<44} {ms:7.1} ms  ({shown} results)");
