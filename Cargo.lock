@@ -1240,6 +1240,7 @@ dependencies = [
  "ksni",
  "md-5",
  "percent-encoding",
+ "png",
  "raw-window-handle",
  "rayon",
  "resvg",

@@ -57,6 +57,7 @@ zbus = { version = "5.19.0", default-features = false, features = ["async-io", "
 ksni = { version = "0.3.7", default-features = false, features = ["blocking", "async-io"] }
 md-5 = "0.11.0"
 percent-encoding = "2.3.2"
+png = "0.18.1"
 rayon = "1.12"
 resvg = { version = "0.49.0", default-features = false }
 rustix = { version = "1.1.6", features = ["event", "fs", "process", "pty", "termios"] }

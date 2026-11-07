@@ -39,6 +39,8 @@ pub struct Icon {
 pub struct Icons {
     ctx: egui::Context,
     queue: Arc<Queue>,
+    /// Thumbnails wait in a queue of their own (slow, see [`worker`]).
+    thumbs: Arc<Queue>,
     rx: Receiver<Done>,
     current: Arc<AtomicU64>,
     generation: u64,
@@ -51,12 +53,16 @@ pub struct Icons {
 impl Icons {
     pub fn new(ctx: egui::Context, platform: &'static dyn Platform) -> Self {
         let queue = Arc::new(Queue::default());
+        let thumbs = Arc::new(Queue::default());
         let current = Arc::new(AtomicU64::new(1));
         let (tx, rx) = channel();
-        worker::spawn(platform, queue.clone(), current.clone(), tx, ctx.clone());
+        let (n, t) = (worker::ICON_WORKERS, worker::THUMB_WORKERS);
+        worker::spawn("icons", n, platform, queue.clone(), current.clone(), tx.clone(), ctx.clone());
+        worker::spawn("thumbs", t, platform, thumbs.clone(), current.clone(), tx, ctx.clone());
         Self {
             ctx,
             queue,
+            thumbs,
             rx,
             current,
             generation: 1,
@@ -106,6 +112,7 @@ impl Icons {
         self.generation += 1;
         self.current.store(self.generation, Ordering::Relaxed);
         self.queue.retain_generation(self.generation);
+        self.thumbs.retain_generation(self.generation);
         self.slots.retain(|key, slot| match slot {
             Slot::Ready { per_folder, .. } => !*per_folder,
             _ => !is_per_folder(*key),
@@ -158,7 +165,8 @@ impl Icons {
             },
             Entry::Vacant(e) => {
                 e.insert(Slot::Pending);
-                self.queue.push(Request { key, job: job(), generation });
+                let queue = if key & 0xF == KIND_THUMB { &self.thumbs } else { &self.queue };
+                queue.push(Request { key, job: job(), generation });
                 None
             }
         }
