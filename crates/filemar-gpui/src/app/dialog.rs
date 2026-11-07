@@ -237,31 +237,22 @@ impl Root {
         );
     }
 
-    /// "Name the new group" / "Rename group": `on_done(group, name, color)` applies the answer to the tabs.
+    /// "Name the new group" / "Rename group": `dialog` is `cx.new(|cx| GroupName::new(group, name, color, new,
+    /// window, cx))`; `on_done(group, name, color)` applies the answer to the tabs.
     pub fn open_group_name(
         &mut self,
-        group: String,
-        name: String,
-        color: Rgb,
-        new: bool,
+        dialog: Entity<GroupName>,
         on_done: impl Fn(&mut Root, &str, &str, Rgb, &mut Context<Root>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let dialog = cx.new(|cx| GroupName::new(group, name, color, new, window, cx));
-        self.show_dialog(
-            dialog,
-            Kind::Other,
-            false,
-            move |root, e: &GroupNameAnswer, window, cx| {
-                if let GroupNameAnswer::Done { group, name, color } = e {
-                    on_done(root, group, name, *color, cx);
-                }
-                root.close_dialog(window, cx);
-            },
-            window,
-            cx,
-        );
+        let on_event = move |root: &mut Root, e: &GroupNameAnswer, window: &mut Window, cx: &mut Context<Root>| {
+            if let GroupNameAnswer::Done { group, name, color } = e {
+                on_done(root, group, name, *color, cx);
+            }
+            root.close_dialog(window, cx);
+        };
+        self.show_dialog(dialog, Kind::Other, false, on_event, window, cx);
     }
 
     /// A question (`dialogs::confirm`); `on_answer` gets the chosen button (the last one = cancel, also Esc and a

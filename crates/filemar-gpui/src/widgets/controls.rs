@@ -124,7 +124,7 @@ pub fn group_box(p: &Palette) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(6.0))
+        .gap(px(2.0))
         .p(px(m::SETTINGS_CARD_PAD))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .bg(p.content)

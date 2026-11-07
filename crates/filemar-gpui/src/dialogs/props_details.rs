@@ -91,7 +91,10 @@ pub(super) fn view(
 }
 
 /// Read / write / execute check boxes for owner, group and others, with `rwxr-xr-x (755)` below.
-fn permissions(mode: u32, p: &Palette, on_mode: Rc<dyn Fn(u32, &mut App)>) -> Div {
+/// Called with new permission bits.
+type OnMode = Rc<dyn Fn(u32, &mut App)>;
+
+fn permissions(mode: u32, p: &Palette, on_mode: OnMode) -> Div {
     let cell = |d: Div| d.w(px(70.0)).flex_none();
     let mut head = div().flex().child(cell(div()));
     for title in [t("Read"), t("Write"), t("Execute")] {

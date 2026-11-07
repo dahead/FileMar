@@ -81,6 +81,9 @@ pub fn choice_entries<T: Copy + PartialEq + 'static>(
 }
 
 /// A drop-down `width` wide showing `label`. A click builds the entries with `entries` and opens them below.
+// The owner's slot, its accessor and the entry builder are separate on purpose: the slot is read while rendering,
+// the accessor and builder run later in the click handler.
+#[allow(clippy::too_many_arguments)]
 pub fn dropdown<V: 'static>(
     slot: &OpenMenu,
     key: impl Into<SharedString>,
