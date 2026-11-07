@@ -37,6 +37,7 @@ impl Render for Root {
             .child(div().flex_1().min_h_0().bg(p.content).child(content))
             .child(self.status_bar(p, cx))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
+            .children(self.dialog_overlay(p, cx))
     }
 }
 

@@ -8,6 +8,10 @@ use gpui::{Context, KeyDownEvent, Window};
 
 impl Root {
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // A modal dialog keeps the keys to itself.
+        if self.has_dialog() {
+            return;
+        }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         let Some(command) = keymap::command_for(shortcut) else { return };
         cx.stop_propagation();

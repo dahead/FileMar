@@ -1,7 +1,15 @@
 //! Shared controls in the Fluent 2 / Windows 11 look (`filemar-ui` skill): text field, buttons, check box,
-//! tooltips and popup menus ([`menu`]). Every size comes from `theme::metrics`, every color from the palette.
+//! tooltips and popup menus ([`menu`]); drop-downs ([`dropdown`]), sliders ([`slider`]), number fields
+//! ([`number_field`]), toggles/radios/cards ([`controls`]), scroll areas ([`scroll`]) and modal dialogs ([`modal`]).
+//! Every size comes from `theme::metrics`, every color from the palette.
 
+pub mod controls;
+pub mod dropdown;
 pub mod menu;
+pub mod modal;
+pub mod number_field;
+pub mod scroll;
+pub mod slider;
 pub mod text_element;
 pub mod text_input;
 
