@@ -61,12 +61,22 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Show in the context menu", "Im Kontextmenü anzeigen"),
     ("Start once per selected item", "Für jedes ausgewählte Element einzeln starten"),
     (
-        "Your own programs and scripts for the selected items or the current folder. They appear in Tools, in the context menu and in the command palette.",
-        "Eigene Programme und Skripte für die ausgewählten Elemente oder den aktuellen Ordner. Sie erscheinen unter Extras, im Kontextmenü und in der Befehlspalette.",
+        "Programs and scripts for the selection or the current folder: in Tools, the context menu and the command palette.",
+        "Programme und Skripte für die Auswahl oder den aktuellen Ordner: unter Extras, im Kontextmenü und in der Befehlspalette.",
     ),
+    ("Placeholders", "Platzhalter"),
+    ("No custom commands yet.", "Noch keine eigenen Befehle."),
+    ("No program yet", "Noch kein Programm"),
     (
-        "Placeholders: {path} first selected item (the folder if nothing is selected) · {paths} all selected items · {name} · {nameNoExt} · {ext} · {folder} the current folder. Paths need no quotes. Environment variables are expanded.",
-        "Platzhalter: {path} erstes ausgewähltes Element (der Ordner, wenn nichts ausgewählt ist) · {paths} alle ausgewählten Elemente · {name} · {nameNoExt} · {ext} · {folder} der aktuelle Ordner. Pfade brauchen keine Anführungszeichen. Umgebungsvariablen werden ersetzt.",
+        "The first selected item (the folder if nothing is selected)",
+        "Das erste ausgewählte Element (der Ordner, wenn nichts ausgewählt ist)",
+    ),
+    ("All selected items", "Alle ausgewählten Elemente"),
+    ("Name of the first selected item", "Name des ersten ausgewählten Elements"),
+    ("Name without extension", "Name ohne Erweiterung"),
+    (
+        "Paths need no quotes; environment variables are expanded.",
+        "Pfade brauchen keine Anführungszeichen; Umgebungsvariablen werden ersetzt.",
     ),
     // ---- Properties: owner, permissions, version, signature
     ("Owner", "Besitzer"),
