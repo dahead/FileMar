@@ -35,7 +35,8 @@ pub fn panel(
                 .child("✕")
                 .on_click(move |_, window, cx| close(window, cx)),
         );
-    let mut cards = div().id("ops-cards").flex().flex_col().gap(px(8.0)).p(px(12.0)).overflow_y_scroll().flex_1().min_h_0();
+    let mut cards =
+        div().id("ops-cards").flex().flex_col().gap(px(8.0)).p(px(12.0)).overflow_y_scroll().flex_1().min_h_0();
     if ops.tasks.is_empty() {
         cards = cards.child(div().text_color(p.text_secondary).child(t("No file operations")));
     }
