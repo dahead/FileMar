@@ -30,10 +30,38 @@ Packages are always written before the manifest, so a client never sees a manife
 | Target | File | Contents |
 |---|---|---|
 | Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `README.md`, `SHA256SUMS.txt` at the root |
-| Linux | `filemar-<v>-linux-<arch>.tar.gz` | folder `filemar-<v>/` with `filemar`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt` |
+| Linux | `filemar-<v>-linux-<arch>.tar.gz` | folder `filemar-<v>/` with `filemar`, `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt` |
 | Linux | `filemar-<v>-<arch>.AppImage` | built when `appimagetool` is found (`$APPIMAGETOOL` or `PATH`); `--appimage` requires it |
 | Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs to `/usr/bin`, desktop file and icon under `/usr/share` |
 | all | `filemar-update-<os>-<arch>.json` | the update manifest |
+
+## Release ZIPs from git (`scripts/release.sh`)
+
+`./scripts/release.sh [<tag or commit>] [--tag] [--skip-tests] [--src-only]` builds from a clean `git archive`
+export of the commit (default `HEAD`, which needs a clean working tree), so a release never contains uncommitted
+changes. The version is the one in that commit's `Cargo.toml`. It writes into `dist/`:
+
+- `filemar-<v>-linux-<arch>.zip`: folder `filemar-<v>/` with `filemar`, `install.sh`, `filemar.desktop`,
+  `filemar.png`, `README.md`, `SHA256SUMS.txt`;
+- `filemar-<v>-src.zip`: the source of the commit.
+
+`--tag` creates the local annotated tag `v<version>` (Claude never pushes it). The build uses its own cache folder
+`target/release-export`. The update manifest and the Codeberg upload stay with `deploy.sh` and `publish.py`.
+
+## Installing on Linux (`install.sh`)
+
+filemar is a single program file: besides libc it only loads system libraries at run time (Wayland or X11,
+xkbcommon, Vulkan optional). `install.sh` ships in the tarball and the ZIP:
+
+| Command | Installs to | Updates |
+|---|---|---|
+| `./install.sh` | `~/.local/bin`, menu entry and icon under `~/.local/share` | filemar updates itself |
+| `sudo ./install.sh --system` | `/usr/local/bin`, `/usr/local/share` | by running a newer `install.sh` (`/usr/` counts as managed) |
+| `./install.sh --prefix DIR` | `DIR/bin`, `DIR/share` | |
+
+`--uninstall` removes it again (settings stay), `--binary FILE` installs another program file. The script checks
+`SHA256SUMS.txt`, refuses programs built for another CPU, writes the desktop file with the full program path, and
+names the missing libraries with the install command of the distribution (pacman, apt, dnf, zypper).
 
 ## Manifest format
 

@@ -46,6 +46,12 @@ The Windows ZIP, the Linux tarball and the AppImage update themselves from Codeb
 sources set in Settings → Updates); a `.deb` is updated by the package manager. Details, the manifest format and
 the full workflow: [`docs/releases.md`](docs/releases.md).
 
+## Installing on Linux
+
+Unpack a release (`filemar-<v>-linux-<arch>.zip` or `.tar.gz`) and run `./install.sh` (for the current user,
+updates itself) or `sudo ./install.sh --system` (for all users, `/usr/local`). `./install.sh --uninstall` removes it.
+Release ZIPs are built from a git commit or tag with `./scripts/release.sh [<tag>] [--tag]`.
+
 ## Renderers
 
 filemar draws its UI either on the CPU (works everywhere, including VMs and RDP sessions without a GPU) or on
