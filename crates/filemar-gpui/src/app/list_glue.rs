@@ -3,7 +3,7 @@
 
 use super::Root;
 use crate::commands::{Cmd, NO_FOLDER_COLOR};
-use crate::list::{FileList, ListEvent};
+use crate::list::{FileList, ListEvent, Scope};
 use crate::shared::Shared;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
@@ -142,6 +142,10 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
             l.set_folder_color(color, cx);
         }
         Cmd::ParentFolder => l.go_up(cx),
+        // The search box (ported with the find UI) reads `take_find_focus` and the scope from `find()`.
+        Cmd::Filter => l.focus_find(Scope::Folder, cx),
+        Cmd::SearchSubfolders => l.focus_find(Scope::Subfolders, cx),
+        Cmd::SearchContents => l.focus_find(Scope::Contents, cx),
         _ => return,
     }
     cx.notify();
