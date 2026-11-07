@@ -149,7 +149,7 @@ impl Root {
                     self.open_batch_rename(folder, sources, existing, window, cx);
                 }
             }
-            Cmd::Exit => cx.quit(),
+            Cmd::Exit => self.request_exit(window, cx),
             _ => self.run_list_command(cmd, window, cx),
         }
         cx.notify();

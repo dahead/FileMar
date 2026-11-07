@@ -82,6 +82,20 @@ impl Windows {
         list.map(|(n, w)| (filemar_core::tf!("Window {}", n + 1), w.id.clone(), w.title.clone())).collect()
     }
 
+    /// [`Self::others`] followed by the windows of other filemar processes, numbered after this process' ones.
+    pub fn others_with_peers(own: &str, cx: &App) -> OtherWindows {
+        let windows = Self::get(cx);
+        let mut others = windows.others(own);
+        let base = windows.list.len();
+        others.extend(
+            crate::runner::peer_windows(cx)
+                .iter()
+                .enumerate()
+                .map(|(n, w)| (filemar_core::tf!("Window {}", base + n + 1), w.id.clone(), w.title.clone())),
+        );
+        others
+    }
+
     pub fn handle_of(&self, id: &str) -> Option<WindowHandle<Root>> {
         self.list.iter().find(|w| w.id == id).map(|w| w.handle)
     }
@@ -100,10 +114,9 @@ impl Windows {
 /// Creates the registry (once, before the first window).
 pub fn init(font: Option<String>, cx: &mut App) {
     cx.set_global(Windows { font, ..Default::default() });
-    // Quitting writes the session with every window.
+    // Quitting writes the session with every window and says goodbye to the other processes.
     cx.on_app_quit(|cx| {
-        session::collect(cx);
-        cx.update_global::<crate::shared::Shared, _>(|s, _| s.finish());
+        crate::runner::exiting(cx);
         async {}
     })
     .detach();
@@ -111,7 +124,8 @@ pub fn init(font: Option<String>, cx: &mut App) {
 
 /// Adds or refreshes window `info` (its tabs, groups or title changed). Returns whether anything changed.
 pub fn publish(info: WindowInfo, cx: &mut App) -> bool {
-    cx.update_global::<Windows, _>(|w, _| match w.list.iter_mut().find(|x| x.id == info.id) {
+    let mut opened = false;
+    let changed = cx.update_global::<Windows, _>(|w, _| match w.list.iter_mut().find(|x| x.id == info.id) {
         Some(old) if old.same_content(&info) && old.bounds == info.bounds => false,
         Some(old) => {
             *old = info;
@@ -120,9 +134,14 @@ pub fn publish(info: WindowInfo, cx: &mut App) -> bool {
         None => {
             w.focus_order.push(info.id.clone());
             w.list.push(info);
+            opened = true;
             true
         }
-    })
+    });
+    if opened {
+        crate::runner::windows_changed(cx);
+    }
+    changed
 }
 
 /// Window `id` got the focus: it moves to the end of the focus order.
@@ -133,6 +152,7 @@ pub fn activated(id: &str, cx: &mut App) {
             w.focus_order.push(id.to_owned());
         }
     });
+    crate::runner::refresh_peers(cx);
 }
 
 /// Window `id` closed.
@@ -141,4 +161,5 @@ pub fn forget(id: &str, cx: &mut App) {
         w.list.retain(|x| x.id != id);
         w.focus_order.retain(|x| x != id);
     });
+    crate::runner::windows_changed(cx);
 }

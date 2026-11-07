@@ -10,12 +10,15 @@ use gpui::{BorrowAppContext as _, Context, Pixels, Point, Window, point, px};
 
 impl Root {
     /// The window is asked to close (caption button, Alt+F4, the window manager): returns whether it may close now.
-    /// The last window quits the app, writing the session with it.
-    pub(super) fn close_requested(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// The last window quits the app (asking first while file operations run) – or goes into the tray when filemar
+    /// keeps running there.
+    pub(super) fn close_requested(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if Windows::get(cx).list.len() <= 1 {
-            let own = self.window_session(cx);
-            cx.update_global::<Shared, _>(|s, _| s.session.windows = vec![own]);
-            cx.quit();
+            if crate::runner::keeps_running_in_tray(cx) {
+                self.hide_to_tray(window, cx);
+            } else {
+                self.request_exit(window, cx);
+            }
             return false;
         }
         let mut closed = self.window_session(cx);
@@ -72,13 +75,17 @@ impl Root {
         o.x != Pixels::ZERO || o.y != Pixels::ZERO
     }
 
-    /// A tab drag outside the bar moved to `pointer`: the window under it shows where the tabs would land.
+    /// A tab drag outside the bar moved to `pointer`: the window under it shows where the tabs would land; outside
+    /// this process' windows, the window of another filemar process under it does.
     pub(super) fn detached_hover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let hover = self.tabs.detached_drag();
         let target = hover.and_then(|(p, n)| {
             let (handle, x) = Windows::get(cx).window_at(Self::to_screen(window, p), &self.id)?;
             Some((handle, x, n))
         });
+        let known = Self::positions_known(window);
+        let screen = hover.filter(|_| target.is_none() && known).map(|(p, _)| screen_xy(Self::to_screen(window, p)));
+        crate::runner::hover_peer(screen, hover.map_or(1, |(_, n)| n), cx);
         let previous = self.chrome.hover_target.take();
         if let Some(old) = previous.filter(|old| target.as_ref().is_none_or(|(h, _, _)| h != old)) {
             cx.defer(move |cx| {
@@ -104,12 +111,17 @@ impl Root {
     ) {
         self.chrome.hover_target = None;
         let screen = Self::to_screen(window, pointer);
+        let known = Self::positions_known(window);
         let target = Windows::get(cx).window_at(screen, &self.id);
-        let bundle = self.tabs.take_bundle(&ids);
+        let bundle = self.take_moving(&ids, cx);
         match target {
             Some((handle, x)) => windows::open::give_tabs(handle, bundle, Some(x), cx),
             None => {
-                let at = Self::positions_known(window).then(|| point(screen.x - px(80.0), screen.y - px(16.0)));
+                // Over a window of another filemar process: it takes them.
+                let Some(bundle) = crate::runner::drop_on_peer(known.then(|| screen_xy(screen)), bundle, cx) else {
+                    return self.activate_tab(self.tabs.active, window, cx);
+                };
+                let at = known.then(|| point(screen.x - px(80.0), screen.y - px(16.0)));
                 let id = self.id.clone();
                 cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), at, cx));
             }
@@ -124,6 +136,14 @@ impl Root {
         let screen = Self::to_screen(window, pointer);
         if let Some((handle, x)) = Windows::get(cx).window_at(screen, &self.id) {
             self.merge_into(handle, Some(x), window, cx);
+        } else if Self::positions_known(window) && crate::runner::peer_at(screen_xy(screen), cx).is_some() {
+            // Every tab moves to another process' window: this window closes.
+            let bundle = self.take_all_moving(cx);
+            if let Some(bundle) = crate::runner::drop_on_peer(Some(screen_xy(screen)), bundle, cx) {
+                cx.defer(move |cx| windows::open_bundle(bundle, None, None, cx));
+            }
+            windows::forget(&self.id, cx);
+            window.remove_window();
         }
     }
 
@@ -135,21 +155,36 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let bundle: TabBundle = self.tabs.bundle();
+        let bundle: TabBundle = self.take_all_moving(cx);
         windows::open::give_tabs(target, bundle, x, cx);
         windows::forget(&self.id, cx);
         window.remove_window();
     }
 
-    /// Moves the tabs `ids` to the window with session id `target` (a new window if it is gone).
+    /// Moves the tabs `ids` to the window with session id `target` – a window of this process or of another
+    /// filemar process – or to a new window if it is gone.
     pub(super) fn give_tabs_to(&mut self, ids: Vec<u64>, target: &str, window: &mut Window, cx: &mut Context<Self>) {
         let handle = Windows::get(cx).handle_of(target);
+        let all = ids.len() >= self.tabs.tabs.len();
         match handle {
-            Some(handle) if ids.len() >= self.tabs.tabs.len() => self.merge_into(handle, None, window, cx),
+            Some(handle) if all => self.merge_into(handle, None, window, cx),
             Some(handle) => {
-                let bundle = self.tabs.take_bundle(&ids);
+                let bundle = self.take_moving(&ids, cx);
                 windows::open::give_tabs(handle, bundle, None, cx);
                 self.activate_tab(self.tabs.active, window, cx);
+            }
+            None if crate::runner::peer_windows(cx).iter().any(|w| w.id == target) => {
+                let bundle = if all { self.take_all_moving(cx) } else { self.take_moving(&ids, cx) };
+                if let Some(bundle) = crate::runner::give_to_peer(target, bundle, cx) {
+                    let id = self.id.clone();
+                    cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), None, cx));
+                }
+                if all {
+                    windows::forget(&self.id, cx);
+                    window.remove_window();
+                } else {
+                    self.activate_tab(self.tabs.active, window, cx);
+                }
             }
             None => self.move_to_new_window(ids, window, cx),
         }
@@ -160,7 +195,7 @@ impl Root {
         if ids.len() >= self.tabs.tabs.len() {
             return;
         }
-        let bundle = self.tabs.take_bundle(&ids);
+        let bundle = self.take_moving(&ids, cx);
         let id = self.id.clone();
         cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), None, cx));
         self.activate_tab(self.tabs.active, window, cx);
@@ -172,4 +207,9 @@ impl Root {
         let id = self.id.clone();
         cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), None, cx));
     }
+}
+
+/// A screen point as the coordinates other filemar processes understand (logical pixels).
+fn screen_xy(p: Point<Pixels>) -> (f32, f32) {
+    (f32::from(p.x), f32::from(p.y))
 }

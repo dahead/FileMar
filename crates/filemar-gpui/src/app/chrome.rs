@@ -164,7 +164,10 @@ impl Root {
         self.tabs.set_incoming(None);
         let len = self.tabs.tabs.len();
         let at = x.map_or(len, |x| self.tabs.bar.tab_index_at(len, x));
-        self.tabs.insert_bundle(bundle, at);
+        let states = bundle.tabs.clone();
+        let ids = self.tabs.insert_bundle(bundle, at);
+        // Shells of the tabs were parked by the window they come from.
+        self.adopt_shells(&ids, &states, window, cx);
         self.activate_tab(self.tabs.active, window, cx);
     }
 

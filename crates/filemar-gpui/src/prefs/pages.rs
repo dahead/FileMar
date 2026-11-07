@@ -9,7 +9,7 @@ use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
 use crate::widgets::checkbox;
 use filemar_core::i18n::{Language, t};
-use filemar_core::settings::{ReduceMotion, RendererChoice, Settings, Theme};
+use filemar_core::settings::{ReduceMotion, Settings, Theme};
 use gpui::{
     Context, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
     prelude::FluentBuilder as _, px,
@@ -97,19 +97,8 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
         |s, v| s.reduce_motion = v,
         cx,
     );
-    let renderers = [
-        (RendererChoice::Automatic, t("Automatic")),
-        (RendererChoice::Cpu, t("Processor (CPU)")),
-        (RendererChoice::Gpu, t("Graphics card (GPU)")),
-    ];
-    r.choice(
-        t("Renderer"),
-        t("Automatic starts on the processor and switches to a real graphics card when there is one. Takes effect after restarting filemar."),
-        s.renderer,
-        &renderers,
-        |s, v| s.renderer = v,
-        cx,
-    );
+    // No renderer choice: GPUI always renders through the graphics API (the system's software driver without a
+    // graphics card). `Settings::renderer` stays for the egui app until the switch.
 }
 
 /// A check box for a setting kept by the OS, disabled until its state is known.

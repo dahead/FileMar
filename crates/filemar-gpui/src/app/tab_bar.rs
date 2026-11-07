@@ -212,7 +212,7 @@ impl Root {
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
                     let Some(i) = root.tabs.position_of(id) else { return };
-                    let others = Windows::get(cx).others(&root.id);
+                    let others = Windows::others_with_peers(&root.id, cx);
                     let send = root.tab_sender(cx);
                     let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send);
                     root.open_menu(entries, e.position, window, cx);
@@ -273,7 +273,7 @@ impl Root {
                 MouseButton::Right,
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
-                    let others = Windows::get(cx).others(&root.id);
+                    let others = Windows::others_with_peers(&root.id, cx);
                     let send = root.tab_sender(cx);
                     let entries = crate::tabs::menu::group_menu(&root.tabs, &menu_id, &others, &send);
                     root.open_menu(entries, e.position, window, cx);

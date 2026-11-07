@@ -23,10 +23,10 @@ mod nav_bar;
 mod navigation;
 mod ops_commands;
 mod ops_view;
+mod outside;
 mod overlay;
 mod palette;
 mod preview;
-mod process;
 mod sidebar;
 mod tab_actions;
 mod tab_bar;
@@ -40,7 +40,6 @@ mod update_host;
 mod window_ops;
 
 pub use dnd::external_payload;
-pub use process::install_update;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
@@ -117,11 +116,14 @@ impl Root {
         }
         let path = tab.path.clone();
         let id = tab.id;
+        // An item to select once the folder is read (a folder opened from outside with `/select,`).
+        let select = tab.pending_select.take();
         let platform = Shared::get(cx).platform;
         let list = cx.new(|cx| {
             let settings = Shared::get(cx).settings.clone();
             let mut list = FileList::new(platform, &settings, cx);
             list.show_folder(path, cx);
+            list.reselect_names(select.into_iter().collect());
             list
         });
         let sub = cx.subscribe_in(&list, window, move |root, _, event: &ListEvent, window, cx| {

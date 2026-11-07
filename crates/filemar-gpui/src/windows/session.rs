@@ -27,21 +27,24 @@ pub fn schedule_save(cx: &mut App) {
     .detach();
 }
 
-/// Puts every window's state into `Shared::session.windows`.
+/// Puts every window's state into `Shared::session.windows`: the windows waiting in the tray first, then the open
+/// ones in focus order (the most recent one last gets the folders of later command lines).
 pub fn collect(cx: &mut App) {
     let windows = Windows::get(cx);
     let handles: Vec<_> = windows
         .focus_order
         .iter()
-        .filter_map(|id| windows.list.iter().find(|w| &w.id == id).map(|w| w.handle))
+        .filter_map(|id| windows.list.iter().find(|w| &w.id == id).map(|w| (w.id.clone(), w.handle)))
         .collect();
-    let mut sessions = Vec::with_capacity(handles.len());
-    for handle in handles {
-        if let Ok(root) = handle.read(cx) {
-            sessions.push(root.window_session(cx));
+    let mut sessions = crate::runner::hidden_sessions(cx);
+    let saved = &Shared::get(cx).session.windows;
+    for (id, handle) in handles {
+        match handle.read(cx) {
+            Ok(root) => sessions.push(root.window_session(cx)),
+            // A window being updated right now cannot be read: its last saved state stays.
+            Err(_) => sessions.extend(saved.iter().find(|w| w.id == id).cloned()),
         }
     }
-    // A window being updated right now cannot be read; keep the last saved state rather than losing windows.
     if !sessions.is_empty() {
         cx.update_global::<Shared, _>(|s, _| s.session.windows = sessions);
     }

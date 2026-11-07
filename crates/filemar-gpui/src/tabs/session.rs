@@ -74,8 +74,8 @@ impl Tabs {
 
     /// Inserts the tabs of `bundle` at `at` and shows the bundle's active one (a loaded tab session shows the tab
     /// that was active when it was saved). Groups keep their id when this window has no group with that id, else
-    /// the tabs join the existing group.
-    pub fn insert_bundle(&mut self, bundle: TabBundle, at: usize) {
+    /// the tabs join the existing group. Returns the new tabs' ids in the bundle's order.
+    pub fn insert_bundle(&mut self, bundle: TabBundle, at: usize) -> Vec<u64> {
         for group in bundle.groups {
             if self.group(&group.id).is_none() {
                 self.groups.push(group.into());
@@ -84,11 +84,13 @@ impl Tabs {
         let at = at.min(self.tabs.len());
         let tabs: Vec<Tab> = bundle.tabs.into_iter().map(tab_from_state).collect();
         let shown = tabs.get(bundle.active).or(tabs.first()).map(|t| t.id);
+        let ids = tabs.iter().map(|t| t.id).collect();
         self.tabs.splice(at..at, tabs);
         self.normalize();
         if let Some(i) = shown.and_then(|id| self.position_of(id)) {
             self.activate(i);
         }
         self.changed = true;
+        ids
     }
 }
