@@ -76,6 +76,7 @@ impl Runner {
         egui_winit::update_viewport_info(&mut info, &ctx, &window, true);
         window.request_redraw();
         let modifiers = Default::default();
+        self.list_window(&app.id);
         let state =
             WindowState { renderer, selection, input, info, ctx, app, repaint_at: None, visible, modifiers, window };
         self.windows.insert(id, state);
@@ -129,8 +130,7 @@ impl Runner {
             }
             return;
         }
-        let Some(state) = self.windows.remove(&id) else { return };
-        self.order.retain(|w| *w != id);
+        let Some(state) = self.forget_window(id) else { return };
         let mut closed = state.app.window_session();
         closed.closed_at = Some(chrono::Utc::now().timestamp());
         let list = &mut self.shared.session.closed_windows;
@@ -208,6 +208,9 @@ impl Runner {
                         }
                     }
                 }
+                Request::GiveTabs { bundle, window } => self.give_tabs_to(event_loop, source, bundle, &window),
+                Request::MergeInto(window) => self.merge_into(source, &window),
+                Request::TabCmd { window, cmd } => self.send_tab_cmd(&window, cmd),
                 Request::HoverTabs(hover) => self.hover_tabs(source, hover),
                 Request::DropTabs { bundle, pointer } => {
                     self.set_tab_hover(None);
@@ -224,11 +227,9 @@ impl Runner {
                     self.set_tab_hover(None);
                     let target = self.to_screen(source, pointer).and_then(|p| self.window_at(p, source));
                     if let Some((target, x)) = target
-                        && let Some(mut state) = self.windows.remove(&source)
+                        && let Some(mut state) = self.forget_window(source)
                     {
-                        self.order.retain(|w| *w != source);
                         self.give_tabs(target, state.app.take_all_tabs(), x);
-                        self.shared.session_dirty = true;
                     }
                 }
                 Request::Hide => self.hide_window(source),

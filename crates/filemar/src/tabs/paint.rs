@@ -46,6 +46,13 @@ pub(super) fn tab(ui: &Ui, rect: Rect, tab: &Tab, look: &TabLook, icons: &mut Ic
     let painter = ui.painter().with_clip_rect(rect.expand2(vec2(0.0, 1.0)));
     let fade = |c: Color32| c.gamma_multiply(look.opacity);
     let top = CornerRadius { nw: m::TAB_RADIUS, ne: m::TAB_RADIUS, sw: 0, se: 0 };
+    let folder = if tab.terms.shell_tab { None } else { folder_color(tab, settings) };
+    // Inactive tabs are tinted in their group's color, else in their folder's color (like FileMan).
+    let tint = match (look.group, folder) {
+        (Some(group), _) => Some(group.gamma_multiply(m::TAB_GROUP_TINT)),
+        (None, Some(c)) => Some(Color32::from_rgb(c.0, c.1, c.2).gamma_multiply(m::TAB_FOLDER_TINT)),
+        (None, None) => None,
+    };
     if look.active {
         painter.rect_filled(rect, top, fade(p.layer));
         // Outline on top and sides (the bottom edge lies outside the clip, so the tab joins the bar below) and a
@@ -57,8 +64,8 @@ pub(super) fn tab(ui: &Ui, rect: Rect, tab: &Tab, look: &TabLook, icons: &mut Ic
         painter.rect_filled(bar, 1, fade(look.group.unwrap_or(p.accent)));
     } else if look.hovered {
         painter.rect_filled(rect.shrink2(vec2(2.0, 3.0)), m::TAB_RADIUS, fade(theme::mix(p.window, p.text, 0.07)));
-    } else if let Some(color) = look.group {
-        painter.rect_filled(rect.shrink2(vec2(2.0, 3.0)), m::TAB_RADIUS, color.gamma_multiply(0.10 * look.opacity));
+    } else if let Some(tint) = tint {
+        painter.rect_filled(rect.shrink2(vec2(2.0, 3.0)), m::TAB_RADIUS, tint.gamma_multiply(look.opacity));
     }
     if look.separator {
         let x = rect.right() - 0.5;
@@ -73,7 +80,7 @@ pub(super) fn tab(ui: &Ui, rect: Rect, tab: &Tab, look: &TabLook, icons: &mut Ic
         prompt_icon(&painter, icon_rect, fade(p.text));
     } else {
         let px = (m::ICON_SMALL * ui.ctx().pixels_per_point()).round() as u32;
-        let icon = match folder_color(tab, settings) {
+        let icon = match folder {
             Some(color) => icons.folder_icon(color, px),
             None => icons.type_icon("", true, px),
         };

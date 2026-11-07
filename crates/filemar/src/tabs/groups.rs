@@ -18,6 +18,59 @@ impl Tabs {
         self.tabs[self.group_span(id)].iter().map(|t| t.id).collect()
     }
 
+    /// The groups in tab bar order with their tab counts (for the other windows).
+    pub fn group_infos(&self) -> Vec<crate::app::GroupInfo> {
+        let mut infos: Vec<crate::app::GroupInfo> = Vec::new();
+        for tab in &self.tabs {
+            let Some(id) = tab.group.as_deref() else { continue };
+            match infos.last_mut() {
+                Some(last) if last.id == id => last.tabs += 1,
+                _ => {
+                    if let Some(g) = self.group(id) {
+                        infos.push(crate::app::GroupInfo {
+                            id: g.id.clone(),
+                            name: g.name.clone(),
+                            color: g.color,
+                            tabs: 1,
+                        });
+                    }
+                }
+            }
+        }
+        infos
+    }
+
+    /// Groups in tab bar order (the order of their first tabs).
+    pub fn group_order(&self) -> Vec<String> {
+        let mut order: Vec<String> = Vec::new();
+        for tab in &self.tabs {
+            if let Some(g) = &tab.group
+                && order.last() != Some(g)
+                && !order.contains(g)
+            {
+                order.push(g.clone());
+            }
+        }
+        order
+    }
+
+    /// Moves group `id` before the previous group (`up`) or after the next one; tabs without a group stay.
+    pub fn reorder_group(&mut self, id: &str, up: bool) {
+        let order = self.group_order();
+        let Some(k) = order.iter().position(|g| g == id) else { return };
+        let ids = self.group_tab_ids(id);
+        let to = if up {
+            let Some(prev) = k.checked_sub(1) else { return };
+            self.group_span(&order[prev]).start
+        } else {
+            let Some(next) = order.get(k + 1) else { return };
+            self.group_span(next).end - ids.len()
+        };
+        self.move_tabs(&ids, to);
+        self.normalize();
+        self.changed = true;
+    }
+
     /// Puts tab `index` into a new group; returns the group id.
     pub fn add_to_new_group(&mut self, index: usize) -> Option<String> {
         if index >= self.tabs.len() {
@@ -72,16 +125,6 @@ impl Tabs {
         }
         self.normalize();
         self.changed = true;
-    }
-
-    /// Closes the tabs of group `id`; returns false if that would close every tab (the window closes instead).
-    pub fn close_group(&mut self, id: &str) -> bool {
-        let ids = self.group_tab_ids(id);
-        if ids.len() >= self.tabs.len() {
-            return false;
-        }
-        self.close_many(&ids);
-        true
     }
 
     /// Collapses or expands group `id`. Collapsing the group of the active tab shows the nearest tab outside it.

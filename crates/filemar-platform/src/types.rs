@@ -110,11 +110,13 @@ pub struct Location {
     pub indent: u8,
     /// Network source (`\\server\share`, `server:/export`), if any.
     pub remote: Option<String>,
+    /// Block device of a local volume where the system names one (`/dev/sda1`), shown in This PC.
+    pub device: Option<String>,
 }
 
 impl Location {
     pub fn new(name: impl Into<String>, path: impl Into<PathBuf>, group: LocationGroup, kind: LocationKind) -> Self {
-        Self { name: name.into(), path: path.into(), group, kind, indent: 0, remote: None }
+        Self { name: name.into(), path: path.into(), group, kind, indent: 0, remote: None, device: None }
     }
 }
 

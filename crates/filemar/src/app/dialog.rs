@@ -119,7 +119,7 @@ impl App {
             },
             Dialog::Properties(props) => close = props.ui(ui, p),
             Dialog::Settings(settings) => {
-                let win = crate::prefs::WindowParts { tabs: &mut self.tabs, out: &mut self.bar_actions };
+                let win = crate::prefs::WindowParts { tabs: &mut self.tabs, out: &mut self.bar_actions, id: &self.id };
                 close = settings.ui(ui, shared, win, p);
             }
             Dialog::OpenWith(open_with) => close = open_with.ui(ui, p),
@@ -143,6 +143,14 @@ impl App {
                     close = true;
                 }
             }
+            Dialog::ConfirmCloseTabs(ids) => match confirm_close_ui(ui, ids.len()) {
+                Some(true) => {
+                    crate::tabs::menu::close_now(&mut self.tabs, ids, &mut self.bar_actions);
+                    close = true;
+                }
+                Some(false) => close = true,
+                None => {}
+            },
             Dialog::ConfirmOpen(count) => match confirm_open_ui(ui, *count) {
                 Some(true) => {
                     open_confirmed = true;
@@ -175,6 +183,7 @@ impl App {
             Some(
                 Dialog::Properties(_)
                 | Dialog::ConfirmOpen(_)
+                | Dialog::ConfirmCloseTabs(_)
                 | Dialog::ConfirmExit(_)
                 | Dialog::OpenWith(_)
                 | Dialog::TabSessions(_)
@@ -226,12 +235,36 @@ fn confirm_open_ui(ui: &mut egui::Ui, count: usize) -> Option<bool> {
     ui.label(t("Each file opens in its default application."));
     ui.add_space(16.0);
     let mut answer = None;
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
         if ui.button(t("Cancel")).clicked() {
             answer = Some(false);
         }
         let open = ui.add(egui::Button::new(tf!("Open {} files", count)).fill(ui.visuals().selection.bg_fill));
         if open.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            answer = Some(true);
+        }
+    });
+    answer
+}
+
+/// "Close 5 tabs?" – `Some(true)` closes them, `Some(false)` keeps them.
+fn confirm_close_ui(ui: &mut egui::Ui, count: usize) -> Option<bool> {
+    ui.set_width(crate::theme::metrics::CONFIRM_WIDTH);
+    ui.heading(tf!("Close {} tabs?", count));
+    ui.add_space(6.0);
+    let reopen = crate::commands::Command::get(crate::commands::Cmd::ReopenClosedTab).shortcut_label();
+    match reopen {
+        Some(keys) => ui.label(tf!("Closed tabs can be reopened with {}.", keys)),
+        None => ui.label(t("Closed tabs can be reopened with “Reopen closed tab”.")),
+    };
+    ui.add_space(16.0);
+    let mut answer = None;
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+        if ui.button(t("Cancel")).clicked() {
+            answer = Some(false);
+        }
+        let close = ui.add(egui::Button::new(tf!("Close {} tabs", count)).fill(ui.visuals().selection.bg_fill));
+        if close.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             answer = Some(true);
         }
     });
@@ -251,7 +284,7 @@ fn confirm_exit_ui(ui: &mut egui::Ui, running: usize) -> Option<Option<super::Re
     ui.label(t("filemar can quit when they are done, or cancel them now. Files already copied or moved stay."));
     ui.add_space(16.0);
     let mut answer = None;
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
         if ui.button(t("Keep filemar open")).clicked() {
             answer = Some(None);
         }

@@ -37,6 +37,8 @@ pub enum Page {
 pub struct WindowParts<'a> {
     pub tabs: &'a mut crate::tabs::Tabs,
     pub out: &'a mut Vec<crate::tabs::bar::BarAction>,
+    /// Session id of the window.
+    pub id: &'a str,
 }
 
 impl Page {
@@ -236,7 +238,7 @@ impl SettingsDialog {
             Page::Updates => updates::ui(r, ui, shared),
             Page::Commands => self.custom.ui(r, ui, shared),
             Page::Groups => {
-                self.groups.ui(r, ui, win.tabs, win.out);
+                self.groups.ui(r, ui, shared, win);
                 false
             }
             Page::About => about::ui(r, ui, shared, &self.renderer) | self.backup.ui(r, ui, shared),

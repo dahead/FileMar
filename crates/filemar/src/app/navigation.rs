@@ -214,7 +214,8 @@ impl App {
             list.show_message(message, true);
         }
         self.compare_after_frame(shared);
-        if std::mem::take(&mut self.tabs.changed) {
+        let mut changed = std::mem::take(&mut self.tabs.changed);
+        if changed {
             shared.session_dirty = true;
         }
         self.watch_folders(ctx, &shared.settings);
@@ -222,7 +223,9 @@ impl App {
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
+            changed = true;
         }
+        self.publish_window_info(shared, changed);
     }
 
     pub(super) fn bar_action(&mut self, ctx: &egui::Context, action: BarAction, shared: &mut Shared) {
@@ -235,6 +238,24 @@ impl App {
             BarAction::MoveToNewWindow { ids } => {
                 let bundle = self.tabs.take_bundle(&ids);
                 shared.requests.push(Request::NewWindow(bundle));
+            }
+            BarAction::MoveToWindow { ids, window } => {
+                if ids.len() >= self.tabs.tabs.len() {
+                    shared.requests.push(Request::MergeInto(window));
+                } else {
+                    let bundle = self.tabs.take_bundle(&ids);
+                    shared.requests.push(Request::GiveTabs { bundle, window });
+                }
+            }
+            BarAction::ConfirmClose(ids) => {
+                // Another dialog (the settings window closing a group) stays open: the user chose explicitly there.
+                if self.dialog.is_none() {
+                    self.dialog = Some(crate::dialogs::Dialog::ConfirmCloseTabs(ids));
+                } else {
+                    let mut out = Vec::new();
+                    crate::tabs::menu::close_now(&mut self.tabs, &ids, &mut out);
+                    self.bar_actions.extend(out);
+                }
             }
             BarAction::Detach { ids, pointer } => {
                 let bundle = self.tabs.take_bundle(&ids);

@@ -22,6 +22,8 @@ pub enum Dialog {
     GroupName(group_name::GroupName),
     /// Opening this many files at once (more than a few) waits for this question.
     ConfirmOpen(usize),
+    /// Closing these tabs at once waits for this question.
+    ConfirmCloseTabs(Vec<u64>),
     /// Quitting while this many file operations run.
     ConfirmExit(usize),
 }

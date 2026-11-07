@@ -24,6 +24,10 @@ pub enum BarAction {
     FocusAddress,
     /// Tabs moving to a new window; groups all of whose tabs move go along (see `Tabs::take_bundle`).
     MoveToNewWindow { ids: Vec<u64> },
+    /// Tabs (a group) moving to the window with this session id.
+    MoveToWindow { ids: Vec<u64>, window: String },
+    /// Closing these tabs needs the user's confirmation first.
+    ConfirmClose(Vec<u64>),
     /// Tabs dragged out of the bar and released at `pointer` (window coordinates).
     Detach { ids: Vec<u64>, pointer: Pos2 },
     /// Ask for a group's name and color (`new`: it was just created).
@@ -43,6 +47,8 @@ pub struct BarEnv<'a> {
     pub reduced_motion: bool,
     /// Animate at [`m::LOW_FRAME_RATE_INTERVAL`] (software rendering without a GPU).
     pub low_frame_rate: bool,
+    /// The open windows (a group can move to another one).
+    pub windows: menu::Windows<'a>,
 }
 
 #[derive(Clone, Copy)]
@@ -147,7 +153,7 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
         }
         let rect = Rect::from_min_max(pos2(item.x, tab_top), pos2(item.x + item.w, strip.bottom()));
         match item.kind {
-            Kind::Chip(g) => chip(tabs, sui, rect, g, dragging, &mut cmds),
+            Kind::Chip(g) => chip(tabs, sui, rect, g, dragging, env.windows, &mut cmds),
             Kind::Tab(i) => {
                 let id = sui.scope_id().with(("tab", tabs.tabs[i].id));
                 let resp = sui.interact(rect, id, Sense::click_and_drag());
@@ -235,7 +241,15 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
     }
 }
 
-fn chip(tabs: &mut Tabs, ui: &mut Ui, rect: Rect, g: usize, dragging: bool, cmds: &mut Vec<TabCmd>) {
+fn chip(
+    tabs: &mut Tabs,
+    ui: &mut Ui,
+    rect: Rect,
+    g: usize,
+    dragging: bool,
+    windows: menu::Windows,
+    cmds: &mut Vec<TabCmd>,
+) {
     let group = &tabs.groups[g];
     let gid = group.id.clone();
     let resp = ui.interact(rect, ui.scope_id().with(("chip", &gid)), Sense::click_and_drag());
@@ -260,7 +274,7 @@ fn chip(tabs: &mut Tabs, ui: &mut Ui, rect: Rect, g: usize, dragging: bool, cmds
             native: false,
         });
     }
-    resp.context_menu(|ui| menu::group_menu(ui, tabs, &gid, cmds));
+    resp.context_menu(|ui| menu::group_menu(ui, tabs, &gid, windows, cmds));
     if !dragging {
         let name = menu::group_label(&tabs.groups[g].name);
         let tip = if count == 1 {

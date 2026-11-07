@@ -102,8 +102,7 @@ impl Runner {
         self.give_tabs(target, bundle, x);
         if emptied {
             // Every tab moved: the window merges into the target (like `Request::MergeWindow`).
-            self.windows.remove(&source);
-            self.order.retain(|w| *w != source);
+            self.forget_window(source);
         }
     }
 

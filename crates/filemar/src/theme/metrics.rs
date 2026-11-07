@@ -96,6 +96,10 @@ pub const TAB_MIN_WIDTH: f32 = 100.0;
 /// Below this width only the active tab shows its close button.
 pub const TAB_CLOSE_MIN_WIDTH: f32 = 96.0;
 pub const TAB_RADIUS: u8 = 8;
+/// Opacity of the group color behind an inactive member tab.
+pub const TAB_GROUP_TINT: f32 = 0.10;
+/// Opacity of the folder color behind an inactive tab outside groups.
+pub const TAB_FOLDER_TINT: f32 = 0.16;
 pub const TAB_PAD: f32 = 10.0;
 /// Width of a pinned tab (icon only).
 pub const TAB_PINNED_WIDTH: f32 = 2.0 * TAB_PAD + ICON_SMALL;

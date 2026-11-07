@@ -322,6 +322,14 @@ pub fn windows(r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
     );
     changed |= r.toggle_enabled(ui, t("Start minimized when started at sign-in"), "", &mut s.start_minimized, tray);
 
+    r.section(ui, t("Tabs"));
+    changed |= r.toggle(
+        ui,
+        t("Ask before closing three or more tabs at once"),
+        t("Close other tabs, close tabs to the right and close group."),
+        &mut s.confirm_close_tabs,
+    );
+
     r.section(ui, t("Instances"));
     changed |= r.toggle(
         ui,

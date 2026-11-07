@@ -23,6 +23,8 @@ pub enum Msg {
         order: Vec<u32>,
         sort: SortOrder,
     },
+    /// Display names of the items of a virtual folder by item name (drive labels in This PC).
+    Labels(Vec<(String, String)>),
     /// The read finished; `Err` holds a message for the user.
     Done(Result<(), String>),
 }
@@ -51,7 +53,7 @@ impl Loader {
             let streamed = sorted.is_none();
             let mut batch = Listing::with_capacity(FIRST_BATCH);
             let mut limit = FIRST_BATCH;
-            let result = reader.read_dir(&folder, &mut |name, meta| {
+            let mut visit = |name: &std::ffi::OsStr, meta| {
                 if stop.load(Ordering::Relaxed) {
                     return;
                 }
@@ -63,7 +65,18 @@ impl Loader {
                         ctx.request_repaint();
                     }
                 }
-            });
+            };
+            let result = if filemar_core::virtual_folder::is_this_pc(&folder) {
+                let mut labels = Vec::new();
+                let mut label = |name: &std::ffi::OsStr, text: &str| {
+                    labels.push((name.to_string_lossy().into_owned(), text.to_owned()));
+                };
+                let result = reader.read_dir_labeled(&folder, &mut visit, &mut label);
+                let _ = tx.send(Msg::Labels(labels));
+                result
+            } else {
+                reader.read_dir(&folder, &mut visit)
+            };
             if stop.load(Ordering::Relaxed) {
                 return;
             }

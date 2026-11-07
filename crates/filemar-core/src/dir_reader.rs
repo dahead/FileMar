@@ -13,6 +13,17 @@ pub trait DirReader: Send + Sync {
     /// a link to a folder has `ATTR_DIRECTORY | ATTR_REPARSE`.
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()>;
 
+    /// Like [`DirReader::read_dir`], and for a virtual folder also calls `label` with an item's display name
+    /// ("System (C:)" for `C:\` in This PC). Real folders have no labels.
+    fn read_dir_labeled(
+        &self,
+        dir: &Path,
+        visit: &mut dyn FnMut(&OsStr, ItemMeta),
+        _label: &mut dyn FnMut(&OsStr, &str),
+    ) -> io::Result<()> {
+        self.read_dir(dir, visit)
+    }
+
     /// Should a recursive walk enter this linked folder? Default: never (avoids cycles and double counting).
     /// The Windows layer enters cloud folders (OneDrive roots are reparse points).
     fn enter_link(&self, _path: &Path) -> bool {
