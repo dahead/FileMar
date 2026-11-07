@@ -208,4 +208,6 @@ pub static ALIASES: &[(Cmd, KeyboardShortcut)] = &[
     (Cmd::EnterAddress, k(Modifiers::ALT, Key::D)),
     (Cmd::EnterAddress, k(Modifiers::NONE, Key::F4)),
     (Cmd::Refresh, k(Modifiers::COMMAND, Key::R)),
+    (Cmd::NextTab, k(Modifiers::COMMAND, Key::PageDown)),
+    (Cmd::PreviousTab, k(Modifiers::COMMAND, Key::PageUp)),
 ];
