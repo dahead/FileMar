@@ -9,7 +9,7 @@
 #   scripts/headless.sh key <wtype args>  keys, e.g. key -M ctrl -k comma -m ctrl   or   key "text"
 #   scripts/headless.sh click X Y [right]  move the pointer to X,Y (pixels) and click
 #   scripts/headless.sh move X Y        move the pointer only (hover)
-#   scripts/headless.sh pointer CMD...  raw tools/vpointer commands: move X Y, down/up/click left|right, wheel N, sleep MS
+#   scripts/headless.sh pointer CMD...  raw tools/vpointer commands: move X Y, down/up/click left|right|middle|back|forward, wheel N, sleep MS
 #   scripts/headless.sh kill            stop filemar
 #   scripts/headless.sh stop            stop filemar and the compositor
 #

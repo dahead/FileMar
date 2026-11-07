@@ -274,6 +274,12 @@ impl App {
         if focus_main {
             self.second_focused = false;
         }
+        // After the panels: a side button pressed over the second list has just given it the focus.
+        if !self.modal_open() {
+            for cmd in keyboard::side_buttons(&ctx) {
+                self.run_command(&ctx, cmd, shared);
+            }
+        }
         // The whole list area zooms, also below the last item (the list's response ends with its items).
         if let Some(larger) = self.wheel_zoom(&ctx, central.response.rect) {
             self.run_command(&ctx, crate::commands::Cmd::Zoom(larger), shared);
