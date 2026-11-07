@@ -127,6 +127,11 @@ impl Runner {
         let frame_start = Instant::now();
         let Some(state) = self.windows.get_mut(&id) else { return };
         egui_winit::update_viewport_info(&mut state.info, &state.ctx, &state.window, false);
+        if let Some((bench, Some(window))) = &mut self.bench
+            && *window == id
+        {
+            state.input.egui_input_mut().events.extend(bench.take_input());
+        }
         let mut raw_input = state.input.take_egui_input(&state.window);
         raw_input.viewports.insert(egui::ViewportId::ROOT, state.info.clone());
         // Tab between the two lists: egui would move its widget focus on Tab before the app sees the key.
@@ -165,7 +170,7 @@ impl Runner {
             && *window.get_or_insert(id) == id
         {
             let frame_ms = frame_start.elapsed().as_secs_f64() * 1000.0;
-            if bench.after_frame(&state.ctx, &mut state.app, &mut self.shared, frame_ms) {
+            if bench.after_frame(&state.ctx, &mut state.app, &mut self.shared, state.renderer.as_mut(), frame_ms) {
                 state.window.request_redraw();
             }
         }
