@@ -42,6 +42,11 @@ impl App {
         self.tab_session_action(action, shared);
     }
 
+    /// Opens a location like a click in the sidebar.
+    pub fn bench_go_location(&mut self, path: PathBuf, shared: &Shared) {
+        self.go_location(path, shared);
+    }
+
     pub fn bench_renderer(&self) -> String {
         self.renderer.as_ref().map(|r| r.name.clone()).unwrap_or_default()
     }

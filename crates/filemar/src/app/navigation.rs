@@ -12,6 +12,20 @@ use filemar_core::session::TabState;
 use std::path::PathBuf;
 
 impl App {
+    /// Opens a sidebar location; one the network monitor knows to be unreachable shows a message instead of
+    /// waiting for it.
+    pub(super) fn go_location(&mut self, path: PathBuf, shared: &Shared) {
+        if shared.network.unreachable(&path) {
+            let name = path.to_string_lossy().into_owned();
+            if let Some(list) = self.list_mut() {
+                list.show_message(filemar_core::tf!("{} is not reachable right now.", name), true);
+            }
+            shared.network.check_now();
+        } else {
+            self.go(path, shared);
+        }
+    }
+
     pub(super) fn go(&mut self, path: PathBuf, shared: &Shared) {
         if self.shell_tab_go(path.clone()) {
             return;
@@ -129,14 +143,7 @@ impl App {
         let Some(action) = self.sidebar.show(ui, &mut env) else { return };
         let case = shared.platform.path_case();
         match action {
-            SideAction::Go(path) if shared.network.unreachable(&path) => {
-                let name = path.to_string_lossy().into_owned();
-                if let Some(list) = self.list_mut() {
-                    list.show_message(filemar_core::tf!("{} is not reachable right now.", name), true);
-                }
-                shared.network.check_now();
-            }
-            SideAction::Go(path) => self.go(path, shared),
+            SideAction::Go(path) => self.go_location(path, shared),
             SideAction::Reconnect(path, remote) => shared.network.connect(shared.platform, path, Some(remote)),
             SideAction::Disconnect(path) => shared.network.connect(shared.platform, path, None),
             SideAction::GoNewTab(path) => self.open_in_new_tab(path),

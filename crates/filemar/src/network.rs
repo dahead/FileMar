@@ -36,18 +36,21 @@ pub struct NetworkMonitor {
     contexts: Arc<Mutex<Vec<egui::Context>>>,
     /// An error of a reconnect / disconnect for the status bar.
     message: Arc<Mutex<Option<String>>>,
+    /// Locations the self-test reports as unreachable whatever their probe says.
+    offline: Arc<Mutex<HashSet<PathBuf>>>,
 }
 
 impl NetworkMonitor {
     pub fn start(platform: &'static dyn Platform) -> Self {
         let snapshot: Arc<Mutex<Arc<NetSnapshot>>> = Arc::default();
         let contexts: Arc<Mutex<Vec<egui::Context>>> = Arc::default();
+        let offline: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
         let (wake, rx) = channel();
-        let (shared, ctxs) = (snapshot.clone(), contexts.clone());
+        let (shared, ctxs, off) = (snapshot.clone(), contexts.clone(), offline.clone());
         let _ = std::thread::Builder::new()
             .name("network-monitor".into())
-            .spawn(move || run(platform, &shared, &ctxs, &rx));
-        Self { snapshot, wake, contexts, message: Arc::default() }
+            .spawn(move || run(platform, &shared, &ctxs, &off, &rx));
+        Self { snapshot, wake, contexts, message: Arc::default(), offline }
     }
 
     /// Reconnects (`Some(remote)`) or disconnects the drive or mount at `path` on a worker, then checks again.
@@ -102,6 +105,18 @@ impl NetworkMonitor {
         let _ = self.wake.send(());
     }
 
+    /// Self-test: report `path` as unreachable (`true`) or check it normally again; checks again now.
+    pub fn simulate_offline(&self, path: &Path, offline: bool) {
+        let mut set = lock(&self.offline);
+        if offline {
+            set.insert(path.to_path_buf());
+        } else {
+            set.remove(path);
+        }
+        drop(set);
+        self.check_now();
+    }
+
     /// Known to be unreachable.
     pub fn unreachable(&self, path: &Path) -> bool {
         self.snapshot().states.get(path).is_some_and(|s| !s.reachable)
@@ -116,6 +131,7 @@ fn run(
     platform: &'static dyn Platform,
     snapshot: &Mutex<Arc<NetSnapshot>>,
     contexts: &Mutex<Vec<egui::Context>>,
+    offline: &Mutex<HashSet<PathBuf>>,
     wake: &Receiver<()>,
 ) {
     // Probes that did not answer in time keep running; a location is not probed again until its probe returns.
@@ -123,7 +139,12 @@ fn run(
     loop {
         let locations: Vec<Location> =
             platform.locations().into_iter().filter(|l| l.group == LocationGroup::Network).collect();
-        let states = probe_all(platform, &locations, &in_flight);
+        let mut states = probe_all(platform, &locations, &in_flight);
+        for path in lock(offline).iter() {
+            if let Some(state) = states.get_mut(path) {
+                state.reachable = false;
+            }
+        }
         let changed = {
             let mut current = lock(snapshot);
             let changed = current.states != states || current.locations != locations;

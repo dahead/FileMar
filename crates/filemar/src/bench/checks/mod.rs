@@ -5,6 +5,7 @@ mod fileops;
 mod fileops_more;
 mod fs_util;
 mod groups;
+mod network;
 mod rename;
 mod sessions;
 mod typeahead;
@@ -19,4 +20,5 @@ pub static ALL: &[fn(bool) -> Box<dyn Check>] = &[
     |_| Script::boxed("Batch rename", rename::State::default(), rename::steps()),
     |_| Script::boxed("ZIP folders", zip::State::default(), zip::steps()),
     |_| Script::boxed("Type-ahead", typeahead::State::default(), typeahead::steps()),
+    |_| Script::boxed("Network", network::State::default(), network::steps()),
 ];
