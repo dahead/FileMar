@@ -29,6 +29,7 @@ newer than this plan go into the phase whose area they belong to.
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
 | 16 – Remaining FileMan features | **done** (2026-11-07): close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes, scroll speed, larger zoom; Linux checked headless, Windows parts clippy clean, not run |
+| 17 – GPUI and 100 MB memory limit | **next** (todo, user 2026-11-07): UI from egui to GPUI (Zed), at most 100 MB RAM per instance with minimal settings |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -857,6 +858,35 @@ Done before the phase started (user report of 2026-11-07): View → Status bar (
 help texts in the settings, a visible resize grip, 40 px free title bar left of the tabs, shell tabs without command
 bar, shell strip (single shell) and search box (address bar full width), "Reduce motion: Automatic" keeps the
 functional animations on software rendering (tab bar at 20 frames/s; egui's menu/collapse effects off).
+
+
+### Phase 17 – GPUI and a 100 MB memory limit (next)
+User decision of 2026-11-07. Starts when the user starts it; nothing is done yet.
+
+- [ ] **UI toolkit: from egui to GPUI** (Zed's UI framework), following the user's Widow project
+  (`~/RustroverProjects/widow`): `gpui` + `gpui_platform` pinned to one Zed git commit (GPUI has no stable API;
+  Widow pins `a95da07…`, features `wayland`, `x11`); Windows backend as well. This replaces the egui decision in
+  §1.1 and `CLAUDE.md` (update both when the phase starts). `filemar-core` and `filemar-platform` stay; the UI in
+  `crates/filemar` (~28,000 lines: runner, renderers, app, tabs, list, dialogs, settings, terminal view, …) is
+  rebuilt on GPUI; `crates/filemar-egui-software` and the own runner go away.
+- [ ] **Memory: at most 100 MB RAM per instance with minimal settings** (no thumbnails, no effects / animations).
+  Today's self-test ends at 300–350 MB (7 tabs with 100k folders) and starts at ~105 MB (CPU renderer) /
+  ~215 MB (GPU probe loads the driver libraries). Steps:
+  - [ ] Define the measurement first: scenario (start, a few folders, a 100k folder, tabs; thumbnails off, reduce
+    motion on) and the number (Windows: private working set; Linux: RSS and the private part, `RssAnon`/USS –
+    GPU driver libraries are file-backed and shared); add it to the self-test as a budget check that fails > 100 MB.
+  - [ ] Find where the memory goes: listings and the per-tab folder cache (several 100k snapshots per tab),
+    search results, icon/thumbnail caches, fonts and glyph atlases, GPU driver and textures, allocator retention
+    (mimalloc), thread stacks.
+  - [ ] Cut it: limits for the folder caches of background tabs (drop or shrink listings of inactive tabs),
+    smaller caches, no GPU driver where it is not needed, give memory back after big folders.
+  - [ ] Keep the performance targets of §1.4 (no regression > 10 %).
+- Open questions for the start of the phase:
+  - GPUI always needs a GPU API (Linux Vulkan, Windows DirectX): on machines without a GPU (the Windows dev VM over
+    RDP, Linux without a GPU) it runs on WARP / lavapipe – check speed and memory there; the CPU renderer is gone.
+  - Does 100 MB hold with GPUI's GPU driver loaded (Mesa RADV pulls in `libLLVM`, ~80 MB file-backed RSS)? This
+    decides which number counts.
+  - Order: memory work in core/platform first (stays with any UI), then the GPUI port – or both together.
 
 ---
 
