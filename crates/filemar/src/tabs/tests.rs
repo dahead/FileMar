@@ -76,3 +76,42 @@ fn a_group_moved_in_the_bar_stays_together() {
     let order: Vec<_> = tabs.tabs.iter().map(|t| t.group.clone().unwrap_or_default()).collect();
     assert_eq!(order, ["b", "", "a", "a"]);
 }
+
+/// The units of the bar for tabs [a1 a2 a3] (group a) and a plain tab while a3 is dragged: chip, a1, a2, plain.
+fn units_without_a3() -> Vec<super::drag::Unit> {
+    let unit = |first_tab, group, chip| super::drag::Unit { first_tab, group, chip, x0: 0.0, x1: 0.0 };
+    vec![unit(0, Some(0), true), unit(0, Some(0), false), unit(1, Some(0), false), unit(2, None, false)]
+}
+
+fn three_in_a_group() -> Tabs {
+    let tabs = vec![tab(Some("a")), tab(Some("a")), tab(Some("a")), tab(None)];
+    Tabs::new(tabs, vec![group("a", (1, 2, 3))], 0)
+}
+
+#[test]
+fn a_member_dropped_right_behind_its_group_leaves_it() {
+    let tabs = three_in_a_group();
+    let a3 = tabs.tabs[2].id;
+    assert_eq!(super::drag::target_group(&tabs, a3, &units_without_a3(), 3), None);
+}
+
+#[test]
+fn a_member_dropped_between_members_stays_in_its_group() {
+    let tabs = three_in_a_group();
+    let a3 = tabs.tabs[2].id;
+    assert_eq!(super::drag::target_group(&tabs, a3, &units_without_a3(), 2), Some("a"));
+}
+
+#[test]
+fn a_tab_dropped_right_behind_a_chip_joins_the_group() {
+    let tabs = three_in_a_group();
+    let a3 = tabs.tabs[2].id;
+    assert_eq!(super::drag::target_group(&tabs, a3, &units_without_a3(), 1), Some("a"));
+}
+
+#[test]
+fn a_tab_dropped_before_a_chip_stays_outside() {
+    let tabs = three_in_a_group();
+    let a3 = tabs.tabs[2].id;
+    assert_eq!(super::drag::target_group(&tabs, a3, &units_without_a3(), 0), None);
+}

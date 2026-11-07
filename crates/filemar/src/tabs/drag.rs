@@ -160,9 +160,9 @@ impl Tabs {
 }
 
 /// The group a single dragged tab `id` belongs to when dropped into gap `k`: dropped between members or right
-/// behind an open group's chip it joins that group; between other tabs it leaves its group (the only tab of a
-/// group takes the group along). So a group never holds a foreign tab, and a tab lands either inside a group as a
-/// member or before / after it.
+/// behind an open group's chip it joins that group; anywhere else – also right behind its own group – it leaves
+/// its group (the only tab of a group takes the group along). So a group never holds a foreign tab, and a tab lands
+/// either inside a group as a member or before / after it, like in Chrome.
 pub(super) fn target_group<'a>(tabs: &'a Tabs, id: u64, units: &[Unit], k: usize) -> Option<&'a str> {
     let own = tabs.position_of(id).and_then(|i| tabs.tabs[i].group.as_deref());
     let alone = own.is_some_and(|g| tabs.group_span(g).len() == 1);
@@ -172,7 +172,6 @@ pub(super) fn target_group<'a>(tabs: &'a Tabs, id: u64, units: &[Unit], k: usize
     match (left, right) {
         (_, Some(r)) if !r.chip && r.group.is_some() => id_of(r.group),
         (Some(l), _) if l.chip && l.group.is_some() && !is_collapsed(tabs, l.group) => id_of(l.group),
-        (Some(l), _) if !l.chip && l.group.is_some() && id_of(l.group) == own => own,
         _ if alone => own,
         _ => None,
     }
