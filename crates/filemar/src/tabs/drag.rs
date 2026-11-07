@@ -103,23 +103,7 @@ fn drop_in_bar(tabs: &mut Tabs, drag: &Drag, strip: Rect) {
     let k = insertion(&units, drag.probe(strip));
     let remaining = tabs.tabs.len() - drag.ids.len();
     let to = units.get(k).map_or(remaining, |u| u.first_tab);
-    let group = if drag.group.is_some() {
-        None
-    } else {
-        let own = tabs.position_of(drag.ids[0]).and_then(|i| tabs.tabs[i].group.clone());
-        // The only tab of its group takes the group along wherever it lands (outside other groups).
-        let alone = own.as_deref().is_some_and(|g| tabs.group_span(g).len() == 1);
-        let left = k.checked_sub(1).and_then(|i| units.get(i));
-        let right = units.get(k);
-        let id_of = |g: Option<usize>| g.and_then(|g| tabs.groups.get(g)).map(|g| g.id.clone());
-        match (left, right) {
-            (_, Some(r)) if !r.chip && r.group.is_some() => id_of(r.group),
-            (Some(l), _) if l.chip && l.group.is_some() && !is_collapsed(tabs, l.group) => id_of(l.group),
-            (Some(l), _) if !l.chip && l.group.is_some() && id_of(l.group) == own => own,
-            _ if alone => own,
-            _ => None,
-        }
-    };
+    let group = if drag.group.is_some() { None } else { target_group(tabs, drag.ids[0], &units, k).map(str::to_owned) };
     tabs.bar.units = units;
     tabs.move_tabs(&drag.ids, to);
     if drag.group.is_none()
@@ -172,6 +156,25 @@ impl Tabs {
         drag.detached = false;
         drag.pointer.x = x;
         drop_in_bar(self, &drag, strip);
+    }
+}
+
+/// The group a single dragged tab `id` belongs to when dropped into gap `k`: dropped between members or right
+/// behind an open group's chip it joins that group; between other tabs it leaves its group (the only tab of a
+/// group takes the group along). So a group never holds a foreign tab, and a tab lands either inside a group as a
+/// member or before / after it.
+pub(super) fn target_group<'a>(tabs: &'a Tabs, id: u64, units: &[Unit], k: usize) -> Option<&'a str> {
+    let own = tabs.position_of(id).and_then(|i| tabs.tabs[i].group.as_deref());
+    let alone = own.is_some_and(|g| tabs.group_span(g).len() == 1);
+    let left = k.checked_sub(1).and_then(|i| units.get(i));
+    let right = units.get(k);
+    let id_of = |g: Option<usize>| g.and_then(|g| tabs.groups.get(g)).map(|g| g.id.as_str());
+    match (left, right) {
+        (_, Some(r)) if !r.chip && r.group.is_some() => id_of(r.group),
+        (Some(l), _) if l.chip && l.group.is_some() && !is_collapsed(tabs, l.group) => id_of(l.group),
+        (Some(l), _) if !l.chip && l.group.is_some() && id_of(l.group) == own => own,
+        _ if alone => own,
+        _ => None,
     }
 }
 

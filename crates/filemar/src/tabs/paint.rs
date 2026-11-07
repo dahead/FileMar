@@ -5,7 +5,7 @@ use super::{Group, Tab};
 use crate::icons::Icons;
 use crate::theme::{self, Palette, metrics as m};
 use egui::text::{LayoutJob, TextWrapping};
-use egui::{Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Stroke, TextStyle, Ui, pos2, vec2};
+use egui::{Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, TextStyle, Ui, pos2, vec2};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
 
@@ -48,6 +48,13 @@ pub(super) fn tab(ui: &Ui, rect: Rect, tab: &Tab, look: &TabLook, icons: &mut Ic
     let top = CornerRadius { nw: m::TAB_RADIUS, ne: m::TAB_RADIUS, sw: 0, se: 0 };
     if look.active {
         painter.rect_filled(rect, top, fade(p.layer));
+        // Outline on top and sides (the bottom edge lies outside the clip, so the tab joins the bar below) and a
+        // bar along the top in the group color (accent outside groups): active at a glance, membership too.
+        let outline = Rect::from_min_max(rect.min, pos2(rect.right(), rect.bottom() + 4.0));
+        painter.rect_stroke(outline, top, Stroke::new(1.0, fade(p.divider)), StrokeKind::Inside);
+        let r = m::TAB_RADIUS as f32;
+        let bar = Rect::from_min_max(pos2(rect.left() + r, rect.top()), pos2(rect.right() - r, rect.top() + 2.0));
+        painter.rect_filled(bar, 1, fade(look.group.unwrap_or(p.accent)));
     } else if look.hovered {
         painter.rect_filled(rect.shrink2(vec2(2.0, 3.0)), m::TAB_RADIUS, fade(theme::mix(p.window, p.text, 0.07)));
     } else if let Some(color) = look.group {
