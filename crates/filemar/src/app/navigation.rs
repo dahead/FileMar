@@ -64,6 +64,13 @@ impl App {
     }
 
     pub(super) fn nav_bar(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        let mut full = ui.max_rect();
+        // With the second list shown, each list has its bar above it: this one ends where the second list begins.
+        if let Some(split) = self.second_split(full) {
+            let palette = theme::palette(shared.settings.theme, ui);
+            self.second_nav_bar(ui, full.with_min_x(split), shared, palette);
+            full = full.with_max_x(split);
+        }
         let tab = self.tabs.active_tab();
         let case = shared.platform.path_case();
         let current = tab.path.to_string_lossy();
@@ -77,7 +84,6 @@ impl App {
             show_hidden: shared.settings.show_hidden,
             recent: shared.session.recent_folders.menu(&current, 15, case).collect(),
         };
-        let full = ui.max_rect();
         let find_width = crate::find::box_width(full.width());
         let find_rect = egui::Rect::from_center_size(
             egui::pos2(full.right() - 8.0 - find_width / 2.0, full.center().y),
@@ -89,6 +95,8 @@ impl App {
             crate::find::search_box(ui, find_rect, list, &mut self.find, &shared.settings);
         }
         let Some(action) = action else { return };
+        // The tab's bar acts on the tab's list, even while the second list has the focus.
+        self.second_focused = false;
         match action {
             NavAction::Back => self.go_back(shared),
             NavAction::Forward => self.go_forward(shared),

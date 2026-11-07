@@ -95,6 +95,8 @@ pub struct App {
     /// Second list (dual pane) and whether it has the focus; its saved state.
     second: Option<second::SecondPane>,
     second_focused: bool,
+    /// Left edge of the second list last frame (splits the navigation bar row).
+    second_split: Option<f32>,
     dual_pane: filemar_core::session::DualPane,
     /// Batch rename options of the last use (the next dialog starts with them).
     rename_options: filemar_core::rename::RenameOptions,
@@ -146,6 +148,7 @@ impl App {
             archive: Default::default(),
             second: None,
             second_focused: false,
+            second_split: None,
             dual_pane: session.dual_pane.clone(),
             rename_options: Default::default(),
             show_update: false,
