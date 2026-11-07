@@ -1,5 +1,6 @@
 //! Previews of the focused item: the preview pane right of the list (Alt+P) and quick look (Space), both showing
-//! images, text, JSON and Markdown (documents with a system thumbnail show that). Files are read by one worker per
+//! images, text, JSON and Markdown (documents with a system thumbnail show that). Quick look leaves other types with
+//! a system preview handler (Windows: PDF, Office, mail) to it. Files are read by one worker per
 //! preview that always takes the newest request, so moving quickly through a list never queues up reads.
 
 mod formats;
@@ -14,6 +15,7 @@ use crate::theme::{Palette, metrics as m};
 use egui::{Rect, Ui};
 use filemar_core::i18n::t;
 use filemar_platform::Platform;
+use filemar_platform::preview_host::HostState;
 use load::Loaded;
 use render::TextView;
 use std::path::{Path, PathBuf};
@@ -23,8 +25,13 @@ enum Content {
     Nothing,
     Loading,
     Text(TextView),
-    Image { texture: egui::TextureHandle, original: Option<(u32, u32)> },
+    Image {
+        texture: egui::TextureHandle,
+        original: Option<(u32, u32)>,
+    },
     Message(String),
+    /// Shown by the system's preview handler in a native window over the area [`Preview::body`] reserves.
+    Native,
 }
 
 struct Request {
@@ -40,11 +47,33 @@ pub struct Preview {
     requests: Option<Sender<Request>>,
     results: Option<Receiver<(u64, Loaded)>>,
     request_id: u64,
+    /// Types with a system preview handler are left to it (quick look).
+    native: bool,
+    /// The state of the native preview, drawn below it (spinner, failure message).
+    pub native_state: HostState,
+    /// Where the native preview goes, set by the last [`Preview::body`].
+    native_area: Option<Rect>,
 }
 
 impl Preview {
-    pub fn new(platform: &'static dyn Platform) -> Self {
-        Self { platform, target: None, content: Content::Nothing, requests: None, results: None, request_id: 0 }
+    /// `native`: let the system's preview handlers show the types they handle.
+    pub fn new(platform: &'static dyn Platform, native: bool) -> Self {
+        Self {
+            platform,
+            target: None,
+            content: Content::Nothing,
+            requests: None,
+            results: None,
+            request_id: 0,
+            native,
+            native_state: HostState::Hidden,
+            native_area: None,
+        }
+    }
+
+    /// The area for the native preview of [`Preview::target`] (logical points), when it shows one.
+    pub fn native_area(&self) -> Option<Rect> {
+        self.native_area.filter(|_| matches!(self.content, Content::Native))
     }
 
     pub fn target(&self) -> Option<&Path> {
@@ -74,14 +103,14 @@ impl Preview {
     fn spawn_worker(&mut self, ctx: egui::Context) {
         let (req_tx, req_rx) = channel::<Request>();
         let (res_tx, res_rx) = channel();
-        let platform = self.platform;
+        let (platform, native) = (self.platform, self.native);
         let spawned = std::thread::Builder::new().name("preview".into()).spawn(move || {
             while let Ok(mut request) = req_rx.recv() {
                 // Only the newest request matters.
                 while let Ok(newer) = req_rx.try_recv() {
                     request = newer;
                 }
-                let loaded = load::load(platform, &request.path, request.is_dir);
+                let loaded = load::load(platform, &request.path, request.is_dir, native);
                 if res_tx.send((request.id, loaded)).is_err() {
                     return;
                 }
@@ -117,6 +146,7 @@ impl Preview {
                     Content::Image { texture, original }
                 }
                 Loaded::Message(text) => Content::Message(text),
+                Loaded::Native => Content::Native,
             };
         }
     }
@@ -138,6 +168,7 @@ impl Preview {
     pub fn body(&mut self, ui: &mut Ui, p: &Palette, empty: &str) {
         self.poll(&ui.ctx().clone(), p);
         let rect = ui.available_rect_before_wrap();
+        self.native_area = None;
         match &mut self.content {
             Content::Nothing => render::show_message(ui, rect, empty, p),
             Content::Loading => {
@@ -147,6 +178,17 @@ impl Preview {
             Content::Message(text) => render::show_message(ui, rect, text, p),
             Content::Image { texture, .. } => render::show_image(ui, rect.shrink(8.0), texture),
             Content::Text(view) => render::show_text(ui, view, view.wrap, p),
+            Content::Native => {
+                self.native_area = Some(rect);
+                match self.native_state {
+                    HostState::Failed => render::show_message(ui, rect, t("No preview available"), p),
+                    HostState::Shown => {}
+                    HostState::Hidden | HostState::Loading => {
+                        let spin = Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
+                        ui.put(spin, egui::Spinner::new().size(20.0).color(p.text_tertiary));
+                    }
+                }
+            }
         }
     }
 

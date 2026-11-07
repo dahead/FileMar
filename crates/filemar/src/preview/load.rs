@@ -39,6 +39,8 @@ pub enum Loaded {
     },
     /// Nothing to show; the text says why.
     Message(String),
+    /// The system's preview handler shows it (quick look on Windows, [`filemar_platform::preview_host`]).
+    Native,
 }
 
 const TEXT_EXTENSIONS: &[&str] = &[
@@ -108,8 +110,9 @@ fn syntax_of(ext: &str) -> Syntax {
     }
 }
 
-/// Loads the preview of `path` (blocking).
-pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool) -> Loaded {
+/// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
+/// images and known text types, like FileMan's quick look).
+pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) -> Loaded {
     if is_dir {
         return super::formats::folder(platform, path);
     }
@@ -124,6 +127,9 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool) -> Loaded {
         }
     }
     let known_text = TEXT_EXTENSIONS.contains(&ext.as_str()) || ext.is_empty();
+    if native && !known_text && platform.has_preview_handler(path) {
+        return Loaded::Native;
+    }
     match read_text(path, m::PREVIEW_MAX_TEXT) {
         Ok(Some((text, truncated))) if matches!(ext.as_str(), "csv" | "tsv") => {
             super::formats::table(&text, if ext == "tsv" { '\t' } else { ',' }, truncated)

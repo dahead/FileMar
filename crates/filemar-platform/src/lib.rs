@@ -8,6 +8,7 @@ pub mod chrome;
 pub mod dnd;
 pub mod image_util;
 pub mod instance;
+pub mod preview_host;
 pub mod pty;
 pub mod thumbnail;
 pub mod trash;
@@ -129,6 +130,18 @@ pub trait Platform: Send + Sync {
         window: dnd::NativeWindow,
         repaint: chrome::Repaint,
     ) -> Option<Box<dyn chrome::WindowChrome>>;
+
+    // ---- System previews ------------------------------------------------------------------------------------
+    /// The system has a preview handler for `path` (Windows: a registered `IPreviewHandler`). Reads the registry:
+    /// call it from a worker.
+    fn has_preview_handler(&self, path: &Path) -> bool;
+    /// A native preview host for `window` (on the UI thread, after the window was created); `repaint` is called
+    /// when its state changes. `None` where the system has no preview handlers.
+    fn attach_preview_host(
+        &self,
+        window: dnd::NativeWindow,
+        repaint: chrome::Repaint,
+    ) -> Option<Box<dyn preview_host::PreviewHost>>;
 
     // ---- Locations ------------------------------------------------------------------------------------------
     /// Sidebar locations: user folders, cloud folders, bookmarks, drives/mounts, network. Fast: never waits for

@@ -96,6 +96,8 @@ pub struct App {
     dialog: Option<crate::dialogs::Dialog>,
     /// System additions to the title bar (Windows 11 snap layouts), set by the runner.
     pub chrome: Option<Box<dyn filemar_platform::chrome::WindowChrome>>,
+    /// The system's previews in quick look (Windows preview handlers).
+    pub preview_host: Option<Box<dyn filemar_platform::preview_host::PreviewHost>>,
     archive: archive::ArchiveState,
     /// Second list (dual pane) and whether it has the focus; its saved state.
     second: Option<second::SecondPane>,
@@ -151,6 +153,7 @@ impl App {
             quick_look: None,
             dialog: None,
             chrome: None,
+            preview_host: None,
             archive: Default::default(),
             second: None,
             second_focused: false,
@@ -176,7 +179,7 @@ impl App {
         self.icons = Some(Icons::new(ctx.clone(), shared.platform));
         self.watch = Some(FolderWatch::new(ctx.clone()));
         shared.network.add_context(ctx);
-        self.preview = Some(crate::preview::Preview::new(shared.platform));
+        self.preview = Some(crate::preview::Preview::new(shared.platform, false));
         self.quick_look = Some(crate::preview::QuickLook::new(shared.platform));
         if self.dual_pane.visible && !self.dual_pane.path.is_empty() {
             self.open_second(ctx, PathBuf::from(&self.dual_pane.path), shared);
@@ -465,7 +468,7 @@ impl App {
         if q.open && target.is_none() {
             q.open = false;
         }
-        match q.show(ctx, target, p, self.reduced_motion) {
+        match q.show(ctx, target, p, self.reduced_motion, self.preview_host.as_mut()) {
             Some(crate::preview::quick_look::QuickLookAction::Close) => q.open = false,
             Some(crate::preview::quick_look::QuickLookAction::Open) => {
                 q.open = false;

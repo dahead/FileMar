@@ -245,6 +245,18 @@ impl Platform for LinuxPlatform {
         Err(io::Error::new(io::ErrorKind::Unsupported, "no system file manager to hand off to"))
     }
 
+    fn has_preview_handler(&self, _path: &Path) -> bool {
+        false
+    }
+
+    fn attach_preview_host(
+        &self,
+        _window: crate::dnd::NativeWindow,
+        _repaint: crate::chrome::Repaint,
+    ) -> Option<Box<dyn crate::preview_host::PreviewHost>> {
+        None
+    }
+
     fn ui_language(&self) -> String {
         fonts::ui_language()
     }

@@ -6,6 +6,7 @@ use crate::theme::{self, metrics as m};
 use egui::{Align2, Color32, Key, Rect, Sense, vec2};
 use filemar_core::i18n::t;
 use filemar_platform::Platform;
+use filemar_platform::preview_host::{PixelRect, PreviewHost};
 use std::path::PathBuf;
 
 pub struct QuickLook {
@@ -20,24 +21,32 @@ pub enum QuickLookAction {
 
 impl QuickLook {
     pub fn new(platform: &'static dyn Platform) -> Self {
-        Self { open: false, preview: Preview::new(platform) }
+        Self { open: false, preview: Preview::new(platform, true) }
     }
 
-    /// Draws quick look for `target` if open; returns what the user asked for.
+    /// Draws quick look for `target` if open; returns what the user asked for. `host` shows the types with a system
+    /// preview handler in a native window over the preview area, once quick look is fully open.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
         target: Option<(PathBuf, bool)>,
         p: &'static theme::Palette,
         reduced_motion: bool,
+        host: Option<&mut Box<dyn PreviewHost>>,
     ) -> Option<QuickLookAction> {
         let t = ctx.animate_bool_with_time(
             egui::Id::unique("quick_look"),
             self.open,
             if reduced_motion { 0.0 } else { m::MOTION_FAST },
         );
+        if let Some(host) = &host {
+            self.preview.native_state = host.state();
+        }
         if t <= 0.0 {
             self.preview.set_target(ctx, None);
+            if let Some(host) = host {
+                host.hide();
+            }
             return None;
         }
         if !self.open {
@@ -82,6 +91,14 @@ impl QuickLook {
                 child.set_opacity(t);
                 self.preview.body(&mut child, p, filemar_core::i18n::t("Nothing selected"));
             });
+        if let Some(host) = host {
+            // The native window cannot fade or follow the opening animation: it appears once quick look is open.
+            let area = self.preview.native_area().filter(|_| self.open && t >= 1.0);
+            match (area, self.preview.target()) {
+                (Some(area), Some(path)) => host.show(path, pixel_rect(area, ctx.pixels_per_point())),
+                _ => host.hide(),
+            }
+        }
         action
     }
 
@@ -119,4 +136,11 @@ impl QuickLook {
         ui.painter().hline(header.x_range(), header.bottom() - 0.5, egui::Stroke::new(1.0, p.divider));
         action
     }
+}
+
+/// `rect` (logical points) in physical pixels of the window's client area.
+fn pixel_rect(rect: Rect, pixels_per_point: f32) -> PixelRect {
+    let min = (rect.min.to_vec2() * pixels_per_point).round();
+    let max = (rect.max.to_vec2() * pixels_per_point).round();
+    PixelRect { x: min.x as i32, y: min.y as i32, width: (max.x - min.x) as i32, height: (max.y - min.y) as i32 }
 }
