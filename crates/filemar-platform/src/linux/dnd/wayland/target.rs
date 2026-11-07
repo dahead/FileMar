@@ -37,9 +37,11 @@ pub struct Offer {
     pos: DropPos,
     /// The file list format we accept (or the tab marker); `None` for drags without files (always refused, never
     /// reported).
-    mime: Option<&'static str>,
-    /// Tabs dragged from a window of this process (`super::tab_mime`), not files.
+    mime: Option<String>,
+    /// Tabs dragged from a filemar window (`super::tab_mime`), not files.
     tabs: bool,
+    /// The other filemar process the tabs come from (`None`: this one).
+    tab_source: Option<u32>,
     /// The file list; empty until read (`known`).
     paths: Arc<[PathBuf]>,
     known: bool,
@@ -84,7 +86,7 @@ impl Offer {
             DropEffect::None | DropEffect::Link => DndAction::empty(),
         };
         let accepted = !preferred.is_empty();
-        self.offer.accept(self.serial, self.mime.filter(|_| accepted).map(str::to_owned));
+        self.offer.accept(self.serial, self.mime.clone().filter(|_| accepted));
         if version >= 3 {
             let actions = if accepted { DndAction::Copy | DndAction::Move } else { DndAction::empty() };
             self.offer.set_actions(actions, preferred);
@@ -93,7 +95,7 @@ impl Offer {
 
     fn over(&self) -> DndEvent {
         if self.tabs {
-            return DndEvent::TabsOver { pos: self.pos };
+            return DndEvent::TabsOver { pos: self.pos, from: self.tab_source };
         }
         DndEvent::Over { pos: self.pos, paths: self.paths.clone(), keys: None }
     }
@@ -163,28 +165,32 @@ fn enter(shared: &Arc<Shared>, serial: u32, surface: &WlSurface, x: f64, y: f64,
     };
     let (key, effect) = (win.key, win.effect);
     let mimes = offer.data::<OfferData>().map(|d| lock(&d.0).mimes.clone()).unwrap_or_default();
-    let tabs = mimes.iter().any(|m| m == super::tab_mime());
-    let mime = if tabs {
-        Some(super::tab_mime())
-    } else {
-        [URI_LIST, GNOME_FILES].into_iter().find(|m| mimes.iter().any(|o| o == m))
-    };
+    let tab_mime = mimes.iter().find(|m| m.starts_with(super::TAB_MIME_PREFIX)).cloned();
+    let tabs = tab_mime.is_some();
+    let tab_source = tab_mime
+        .as_deref()
+        .and_then(|m| m[super::TAB_MIME_PREFIX.len()..].parse::<u32>().ok())
+        .filter(|pid| *pid != std::process::id());
+    let mime = tab_mime
+        .or_else(|| [URI_LIST, GNOME_FILES].into_iter().find(|m| mimes.iter().any(|o| o == m)).map(str::to_owned));
+    let has_mime = mime.is_some();
     let mut current = Offer {
         offer: offer.clone(),
         key,
         serial,
         pos: pos(x, y),
         mime,
+        tab_source,
         tabs,
         paths: Arc::from(Vec::new()),
         known: tabs,
         applied: None,
     };
-    if mime.is_some() && !tabs && !spawn_reader(shared.clone(), offer, mimes) {
+    if has_mime && !tabs && !spawn_reader(shared.clone(), offer, mimes) {
         current.known = true; // no thread: an empty, known list refuses the drag
     }
     current.apply(effect, g.version());
-    let e = (tabs || (mime.is_some() && !current.known)).then(|| current.over());
+    let e = (tabs || (has_mime && !current.known)).then(|| current.over());
     g.offer = Some(current);
     e.and_then(|e| g.emit(key, e))
 }
@@ -213,7 +219,7 @@ fn dropped(g: &mut Inner) -> Emit {
             offer.offer.finish();
         }
         offer.offer.destroy();
-        return g.emit(offer.key, DndEvent::TabsDrop { pos: offer.pos });
+        return g.emit(offer.key, DndEvent::TabsDrop { pos: offer.pos, from: offer.tab_source });
     }
     if offer.known {
         return finish_drop(g, offer);

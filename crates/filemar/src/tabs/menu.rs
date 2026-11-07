@@ -22,6 +22,8 @@ pub enum TabCmd {
     NewTab,
     ReopenClosed,
     MoveToNewWindow(usize),
+    /// Move tab `0` to the window with session id `1` (of this or another process).
+    MoveToWindow(usize, String),
     AddToNewGroup(usize),
     AddToGroup(usize, String),
     RemoveFromGroup(usize),
@@ -87,6 +89,11 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
                 && let Some(tab) = tabs.tabs.get(i)
             {
                 out.push(BarAction::MoveToNewWindow { ids: vec![tab.id] });
+            }
+        }
+        TabCmd::MoveToWindow(i, window) => {
+            if let Some(tab) = tabs.tabs.get(i) {
+                out.push(BarAction::MoveToWindow { ids: vec![tab.id], window });
             }
         }
         TabCmd::AddToNewGroup(i) => {
@@ -165,7 +172,7 @@ fn item(ui: &mut Ui, cmds: &mut Vec<TabCmd>, label: &'static str, shortcut: Opti
 }
 
 /// Context menu of tab `i`.
-pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, cmds: &mut Vec<TabCmd>) {
+pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, windows: Windows, cmds: &mut Vec<TabCmd>) {
     let n = tabs.tabs.len();
     item(ui, cmds, "New tab", Some(Cmd::NewTab), true, TabCmd::NewTab);
     item(ui, cmds, "Duplicate tab", None, true, TabCmd::Duplicate(i));
@@ -197,7 +204,14 @@ pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, cmds: &mut Vec<TabCmd>) {
         item(ui, cmds, "Remove from group", None, true, TabCmd::RemoveFromGroup(i));
     }
     ui.separator();
-    item(ui, cmds, "Move tab to new window", None, n > 1, TabCmd::MoveToNewWindow(i));
+    if windows.others().next().is_some() {
+        ui.menu_button(t("Move tab to window"), |ui| {
+            item(ui, cmds, "New window", None, n > 1, TabCmd::MoveToNewWindow(i));
+            other_windows(ui, windows, cmds, |window| TabCmd::MoveToWindow(i, window));
+        });
+    } else {
+        item(ui, cmds, "Move tab to new window", None, n > 1, TabCmd::MoveToNewWindow(i));
+    }
     ui.separator();
     item(ui, cmds, "Close tab", Some(Cmd::CloseTab), true, TabCmd::Close(i));
     item(ui, cmds, "Close other tabs", None, n > 1, TabCmd::CloseOthers(i));
@@ -205,11 +219,38 @@ pub fn tab_menu(ui: &mut Ui, tabs: &Tabs, i: usize, cmds: &mut Vec<TabCmd>) {
     item(ui, cmds, "Reopen closed tab", Some(Cmd::ReopenClosedTab), tabs.can_reopen(), TabCmd::ReopenClosed);
 }
 
-/// The open windows (a group menu offers the others) and the session id of this one.
+/// The open windows (a group menu offers the others), the session id of this one and the windows of other
+/// filemar processes.
 #[derive(Clone, Copy)]
 pub struct Windows<'a> {
     pub all: &'a [crate::app::WindowInfo],
     pub own: &'a str,
+    pub peers: &'a [crate::runner::PeerWindow],
+}
+
+impl<'a> Windows<'a> {
+    /// The other windows as menu items: "Window n" with the active tab's title, this process' windows first.
+    fn others(self) -> impl Iterator<Item = (String, &'a str, &'a str)> {
+        let own = self.all.iter().enumerate().filter(move |(_, w)| w.id != self.own);
+        let own = own.map(|(n, w)| (n + 1, w.id.as_str(), w.title.as_str()));
+        let base = self.all.len();
+        let peers = self.peers.iter().enumerate().map(move |(n, w)| (base + n + 1, w.id.as_str(), w.title.as_str()));
+        own.chain(peers).map(|(n, id, title)| (filemar_core::tf!("Window {}", n), id, title))
+    }
+}
+
+/// The other windows as items of a "Move … to window" menu, after a separator.
+fn other_windows(ui: &mut Ui, windows: Windows, cmds: &mut Vec<TabCmd>, cmd: impl Fn(String) -> TabCmd) {
+    let mut first = true;
+    for (label, id, title) in windows.others() {
+        if std::mem::take(&mut first) {
+            ui.separator();
+        }
+        if ui.add(egui::Button::new(label).shortcut_text(title)).clicked() {
+            cmds.push(cmd(id.to_owned()));
+            ui.close();
+        }
+    }
 }
 
 /// Context menu of the chip of group `id`.
@@ -245,16 +286,7 @@ pub fn group_menu(ui: &mut Ui, tabs: &Tabs, id: &str, windows: Windows, cmds: &m
 fn move_to_window_menu(ui: &mut Ui, can_new: bool, windows: Windows, cmds: &mut Vec<TabCmd>, id: &str) {
     ui.menu_button(t("Move group to window"), |ui| {
         item(ui, cmds, "New window", None, can_new, TabCmd::MoveGroupToNewWindow(id.to_owned()));
-        if windows.all.len() > 1 {
-            ui.separator();
-        }
-        for (n, window) in windows.all.iter().enumerate().filter(|(_, w)| w.id != windows.own) {
-            let label = filemar_core::tf!("Window {}", n + 1);
-            if ui.add(egui::Button::new(label).shortcut_text(window.title.as_str())).clicked() {
-                cmds.push(TabCmd::MoveGroupToWindow(id.to_owned(), window.id.clone()));
-                ui.close();
-            }
-        }
+        other_windows(ui, windows, cmds, |window| TabCmd::MoveGroupToWindow(id.to_owned(), window));
     });
 }
 

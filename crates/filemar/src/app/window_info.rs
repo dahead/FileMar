@@ -24,6 +24,11 @@ impl App {
         }
     }
 
+    /// The window's title as other processes list it: the active tab's title.
+    pub fn window_title(&self) -> String {
+        self.tabs.active_tab().title().into_owned()
+    }
+
     /// A tab command from another window, applied like this window's own (its results follow after the next frame).
     pub fn apply_tab_cmd(&mut self, cmd: TabCmd) {
         menu::apply(&mut self.tabs, cmd, &mut self.bar_actions);

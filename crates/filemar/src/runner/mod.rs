@@ -3,12 +3,14 @@
 //! moving tabs between windows, the session) is in [`windows`], the tray icon and other instances in [`outside`].
 
 mod outside;
+mod peers;
 mod renderer_switch;
 mod tab_drag;
 mod theme_shots;
 mod transfer;
 mod windows;
 
+pub use peers::PeerWindow;
 pub use renderer_switch::RendererInfo;
 
 use crate::app::{App, Shared};
@@ -77,6 +79,8 @@ struct Runner {
     /// The command line's target, shown after the pending windows opened.
     launch: Option<filemar_core::launch::Target>,
     instance: Option<Primary>,
+    /// Tab exchange with other filemar processes.
+    peers: Option<peers::Peers>,
     tray: Option<Box<dyn TrayHandle>>,
     last_session_save: Instant,
     error: Option<String>,
@@ -104,6 +108,7 @@ pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
         pending: startup.windows,
         launch: Some(startup.launch),
         instance: startup.instance,
+        peers: None,
         tray: None,
         last_session_save: Instant::now(),
         error: None,
@@ -279,6 +284,7 @@ impl ApplicationHandler<UserEvent> for Runner {
                 }
             }
             UserEvent::Accent(None) => {}
+            UserEvent::Peer(event) => self.on_peer(event_loop, event),
             UserEvent::Dnd(id, event) => {
                 let Some(event) = self.tab_dnd(event_loop, id, event) else { return };
                 if let Some(state) = self.windows.get_mut(&id) {
@@ -319,6 +325,10 @@ impl ApplicationHandler<UserEvent> for Runner {
             WindowEvent::Focused(true) => {
                 self.order.retain(|w| *w != id);
                 self.order.push(id);
+                // Coming from another process' window: its windows may have changed.
+                if let Some(peers) = &self.peers {
+                    peers.refresh();
+                }
                 if response.repaint {
                     state.window.request_redraw();
                 }
@@ -341,6 +351,10 @@ impl ApplicationHandler<UserEvent> for Runner {
         self.tray = None;
         // Dropping the windows ends their shells (each session's I/O thread kills its process).
         self.windows.clear();
+        if let Some(peers) = self.peers.take() {
+            peers.leave(&self.shared.config_dir);
+            watch.step("other filemar processes told");
+        }
         watch.step("windows closed");
         self.renderers.release();
         watch.step("renderers released");

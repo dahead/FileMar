@@ -24,6 +24,13 @@ impl Runner {
         if self.shared.settings.show_tray_icon {
             self.create_tray();
         }
+        if !self.shared.isolated {
+            self.peers = super::peers::Peers::start(self.shared.config_dir.clone(), self.proxy.clone());
+            if let Some(peers) = &self.peers {
+                peers.refresh();
+                peers.announce();
+            }
+        }
         let proxy = self.proxy.clone();
         if self.bench.is_some() {
             return;

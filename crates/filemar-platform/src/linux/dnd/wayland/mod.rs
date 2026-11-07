@@ -22,11 +22,14 @@ use wayland_client::Proxy;
 use wayland_client::backend::ObjectId;
 use wayland_client::protocol::wl_surface::WlSurface;
 
-/// MIME type of tab drags between windows of this process (other filemar processes ignore it).
+/// MIME type of tab drags between filemar windows; it names the source process (the data is only a marker: the
+/// target takes the tabs from that process).
 pub fn tab_mime() -> &'static str {
     static MIME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    MIME.get_or_init(|| format!("application/x-filemar-tabs;pid={}", std::process::id()))
+    MIME.get_or_init(|| format!("{TAB_MIME_PREFIX}{}", std::process::id()))
 }
+
+pub const TAB_MIME_PREFIX: &str = "application/x-filemar-tabs;pid=";
 
 /// The connections with attached windows (one per `wl_display`, in practice one).
 static CONNECTIONS: Mutex<Vec<Arc<Shared>>> = Mutex::new(Vec::new());

@@ -10,8 +10,8 @@ use filemar_platform::{Location, Platform};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
-/// Tabs on their way to another window (or a new one), with their groups.
-#[derive(Clone, Debug, Default)]
+/// Tabs on their way to another window (or a new one, or another filemar process), with their groups.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct TabBundle {
     pub tabs: Vec<TabState>,
     pub groups: Vec<TabGroup>,
@@ -101,6 +101,10 @@ pub struct Shared {
     pub requests: Vec<Request>,
     /// Open windows in the order they were opened ("Window 2"); each window keeps its own entry up to date.
     pub windows: Vec<WindowInfo>,
+    /// Windows of other filemar processes ("Move to window" menus, tab drags), refreshed on focus.
+    pub peers: Vec<crate::runner::PeerWindow>,
+    /// Self-test or theme screenshots: nothing is saved and no other process sees this one.
+    pub isolated: bool,
     /// A tray icon exists (minimize to tray, keep running in the tray).
     pub tray: bool,
     /// File operations of all windows.
@@ -145,6 +149,8 @@ impl Shared {
             shells,
             requests: Vec::new(),
             windows: Vec::new(),
+            peers: Vec::new(),
+            isolated: false,
             tray: false,
             ops: crate::ops::Operations::new(platform),
             cut: None,
@@ -165,7 +171,13 @@ impl Shared {
 
     /// Self-test: settings and session are never written.
     pub fn read_only(&mut self) {
+        self.isolated = true;
         self.settings_saver.disable();
+        self.session_saver.disable();
+    }
+
+    /// Another filemar process owns the session (single instance off): this one neither restores nor saves it.
+    pub fn separate(&mut self) {
         self.session_saver.disable();
     }
 
