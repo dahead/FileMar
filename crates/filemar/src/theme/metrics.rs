@@ -63,6 +63,8 @@ pub const COLUMN_GRIP: f32 = 4.0;
 /// Column width and row height of the list view.
 pub const LIST_COLUMN_WIDTH: f32 = 260.0;
 pub const LIST_ITEM_HEIGHT: f32 = 26.0;
+/// Zoomed details/list rows: icon + this much height (tiles: twice as much).
+pub const ZOOM_ROW_PAD: f32 = 12.0;
 /// Tiles: cell size and icon.
 pub const TILE_WIDTH: f32 = 280.0;
 pub const TILE_HEIGHT: f32 = 68.0;

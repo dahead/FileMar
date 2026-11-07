@@ -256,11 +256,9 @@ impl App {
                 shared.save_settings();
             }
             Cmd::Zoom(larger) => {
-                if let Some((mode, size)) = filemar_core::zoom::step(list.mode(), settings.large_icon_size, larger) {
-                    settings.large_icon_size = size;
-                    if mode != list.mode() {
-                        list.set_mode(mode, settings);
-                    }
+                let mode = list.mode();
+                if let Some(size) = filemar_core::zoom::step(mode, settings.icon_size(mode), larger) {
+                    settings.set_icon_size(mode, size);
                     shared.save_settings();
                 }
             }

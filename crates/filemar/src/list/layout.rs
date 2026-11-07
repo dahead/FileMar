@@ -32,13 +32,25 @@ const M: f32 = m::LIST_MARGIN;
 const GAP: f32 = m::GRID_GAP;
 
 impl Layout {
-    pub fn details(width: f32) -> Layout {
-        Layout::Details { row_h: m::LIST_ROW_HEIGHT, top: m::LIST_HEADER_HEIGHT, width }
+    /// Details rows for icons of `icon` points (zoom).
+    pub fn details(width: f32, icon: f32) -> Layout {
+        let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ROW_HEIGHT);
+        Layout::Details { row_h, top: m::LIST_HEADER_HEIGHT, width }
     }
 
-    pub fn list(viewport: Vec2) -> Layout {
-        let rows = (((viewport.y - 2.0 * M) / m::LIST_ITEM_HEIGHT).floor() as usize).max(1);
-        Layout::List { row_h: m::LIST_ITEM_HEIGHT, col_w: m::LIST_COLUMN_WIDTH, rows }
+    /// List columns for icons of `icon` points (zoom).
+    pub fn list(viewport: Vec2, icon: f32) -> Layout {
+        let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ITEM_HEIGHT);
+        let col_w = m::LIST_COLUMN_WIDTH + (icon - m::ICON_SMALL).max(0.0) * 4.0;
+        let rows = (((viewport.y - 2.0 * M) / row_h).floor() as usize).max(1);
+        Layout::List { row_h, col_w, rows }
+    }
+
+    /// Tiles for icons of `icon` points (zoom).
+    pub fn tiles(viewport: Vec2, icon: f32) -> Layout {
+        let w = m::TILE_WIDTH + (icon - m::TILE_ICON) * 2.0;
+        let h = (icon + 2.0 * m::ZOOM_ROW_PAD).max(m::TILE_HEIGHT);
+        Layout::grid(vec2(w, h), viewport)
     }
 
     pub fn grid(cell: Vec2, viewport: Vec2) -> Layout {

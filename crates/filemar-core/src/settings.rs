@@ -133,6 +133,8 @@ pub struct Settings {
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     pub large_icon_size: u32,
+    /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
+    pub icon_sizes: IconSizes,
     pub always_show_menu: bool,
     pub fullscreen_show_tabs: bool,
 
@@ -193,6 +195,7 @@ impl Default for Settings {
             show_thumbnails: false,
             hash_algorithm: Default::default(),
             large_icon_size: 96,
+            icon_sizes: IconSizes::default(),
             always_show_menu: false,
             fullscreen_show_tabs: true,
             default_view: ViewMode::Details,
@@ -225,7 +228,46 @@ impl Default for Settings {
     }
 }
 
+/// Zoomed icon size per view (the rows and cells of a view grow with its icons).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct IconSizes {
+    pub details: u32,
+    pub list: u32,
+    pub tiles: u32,
+    pub medium: u32,
+}
+
+impl Default for IconSizes {
+    fn default() -> Self {
+        IconSizes { details: 16, list: 16, tiles: 48, medium: 48 }
+    }
+}
+
 impl Settings {
+    /// Icon size of `view` in points (its zoom).
+    pub fn icon_size(&self, view: ViewMode) -> u32 {
+        match view {
+            ViewMode::Details => self.icon_sizes.details,
+            ViewMode::List => self.icon_sizes.list,
+            ViewMode::Tiles => self.icon_sizes.tiles,
+            ViewMode::MediumIcons => self.icon_sizes.medium,
+            ViewMode::LargeIcons => self.large_icon_size,
+        }
+    }
+
+    /// Sets the icon size of `view`, limited to its zoom range.
+    pub fn set_icon_size(&mut self, view: ViewMode, size: u32) {
+        let size = crate::zoom::clamp(view, size);
+        match view {
+            ViewMode::Details => self.icon_sizes.details = size,
+            ViewMode::List => self.icon_sizes.list = size,
+            ViewMode::Tiles => self.icon_sizes.tiles = size,
+            ViewMode::MediumIcons => self.icon_sizes.medium = size,
+            ViewMode::LargeIcons => self.large_icon_size = size,
+        }
+    }
+
     /// Loads `settings.toml` from `dir` (defaults if missing or broken).
     pub fn load(dir: &Path, case: PathCase) -> Settings {
         let s: Settings = crate::store::load(&dir.join(crate::store::SETTINGS_FILE));
@@ -246,7 +288,10 @@ impl Settings {
 
     fn normalized(mut self, case: PathCase) -> Settings {
         self.folder_colors.set_case(case);
-        self.large_icon_size = self.large_icon_size.clamp(32, 256);
+        self.large_icon_size = crate::zoom::clamp(ViewMode::LargeIcons, self.large_icon_size);
+        for view in [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons] {
+            self.set_icon_size(view, self.icon_size(view));
+        }
         self.columns.dedup();
         if !self.columns.contains(&Column::Name) {
             self.columns.insert(0, Column::Name);
