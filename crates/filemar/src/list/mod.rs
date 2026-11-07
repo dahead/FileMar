@@ -229,7 +229,7 @@ impl FileList {
             cache: VecDeque::new(),
             navigated_from: None,
             requests: Vec::new(),
-            layout: Layout::details(0.0),
+            layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL),
             origin: egui::Pos2::ZERO,
             viewport: Vec2::ZERO,
             scroll_offset: Vec2::ZERO,

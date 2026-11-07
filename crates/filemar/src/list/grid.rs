@@ -14,13 +14,8 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
     let font = egui::TextStyle::Body.resolve(ui.style());
     let small = egui::TextStyle::Small.resolve(ui.style());
     let mode = list.mode;
-    let thumbnails = env.settings.show_thumbnails && mode != ViewMode::List;
-    let icon_size = match mode {
-        ViewMode::List | ViewMode::Details => m::ICON_SMALL,
-        ViewMode::Tiles => m::TILE_ICON,
-        ViewMode::MediumIcons => m::MEDIUM_ICON,
-        ViewMode::LargeIcons => env.settings.large_icon_size as f32,
-    };
+    let icon_size = env.settings.icon_size(mode) as f32;
+    let thumbnails = env.settings.show_thumbnails && (mode != ViewMode::List || icon_size >= details::THUMBNAIL_MIN);
     let mut tooltip = None;
     for row in frame.layout.visible(frame.viewport, list.view.len()) {
         let item = list.view[row];
@@ -41,7 +36,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
                     pos2(rect.left() + m::CELL_PAD + icon_size / 2.0, rect.center().y),
                     vec2(icon_size, icon_size),
                 );
-                paint::icon(list, env.icons, ui, icon, item, icon_size, false);
+                paint::icon(list, env.icons, ui, icon, item, icon_size, thumbnails);
                 let x0 = icon.right() + m::ICON_GAP;
                 let (galley, short) = paint::name_galley(ui, name, &font, text, rect.right() - m::CELL_PAD - x0);
                 let pos = pos2(x0, rect.center().y - galley.size().y / 2.0);

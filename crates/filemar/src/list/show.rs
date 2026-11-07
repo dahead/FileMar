@@ -42,17 +42,17 @@ impl FileList {
         self.sync_cut(env.cut);
         let available = ui.available_size();
         let cloud = self.is_cloud();
+        let icon = env.settings.icon_size(self.mode) as f32;
         let layout = match self.mode {
             ViewMode::Details => {
                 let search = self.search_scope();
                 let git = self.git_status().is_some();
                 columns::arrange(&mut self.header, env.settings, cloud, git, search);
-                Layout::details(self.header.total_width())
+                Layout::details(self.header.total_width(), icon)
             }
-            ViewMode::List => Layout::list(available),
-            ViewMode::Tiles => Layout::grid(vec2(m::TILE_WIDTH, m::TILE_HEIGHT), available),
-            ViewMode::MediumIcons => Layout::grid(icon_cell(m::MEDIUM_ICON), available),
-            ViewMode::LargeIcons => Layout::grid(icon_cell(env.settings.large_icon_size as f32), available),
+            ViewMode::List => Layout::list(available, icon),
+            ViewMode::Tiles => Layout::tiles(available, icon),
+            ViewMode::MediumIcons | ViewMode::LargeIcons => Layout::grid(icon_cell(icon), available),
         };
         self.layout = layout;
         self.viewport = available;

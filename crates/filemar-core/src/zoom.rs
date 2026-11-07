@@ -1,36 +1,46 @@
-//! Zoom (Ctrl+mouse wheel, Ctrl+Plus / Ctrl+Minus): steps from small to large through the views, then the large
-//! icons grow in steps up to 256 px (FileMan's behavior).
+//! Zoom (Ctrl+mouse wheel, Ctrl+Plus / Ctrl+Minus): makes the current view larger or smaller in steps of its own
+//! icon size (rows and cells grow with the icon). The view itself never changes.
 
 use crate::settings::ViewMode;
 
-/// Views from smallest to largest.
-pub const ORDER: [ViewMode; 5] =
-    [ViewMode::List, ViewMode::Details, ViewMode::Tiles, ViewMode::MediumIcons, ViewMode::LargeIcons];
-
-/// Sizes of the large icons, one zoom step apart.
+/// Icon sizes of the details and list views, one zoom step apart.
+pub const SMALL_SIZES: [u32; 5] = [16, 20, 24, 32, 48];
+/// Icon sizes of the tiles view.
+pub const TILE_SIZES: [u32; 5] = [32, 48, 64, 96, 128];
+/// Icon sizes of the medium icons view.
+pub const MEDIUM_SIZES: [u32; 5] = [32, 40, 48, 56, 64];
+/// Icon sizes of the large icons view.
 pub const LARGE_SIZES: [u32; 7] = [64, 80, 96, 128, 160, 192, 256];
 
-/// One zoom step from `view` (with large icons of `large` px): the new view and large icon size, or `None` at the
-/// end of the range.
-pub fn step(view: ViewMode, large: u32, larger: bool) -> Option<(ViewMode, u32)> {
-    if view == ViewMode::LargeIcons {
-        // The step at or above the current size (an older setting may lie between two steps).
-        let i = LARGE_SIZES.iter().position(|&s| s >= large).unwrap_or(LARGE_SIZES.len() - 1);
-        return match (larger, i) {
-            (false, 0) => Some((ViewMode::MediumIcons, large)),
-            (false, i) => Some((view, LARGE_SIZES[i - 1])),
-            (true, i) => {
-                let next = if LARGE_SIZES[i] > large { i } else { i + 1 };
-                LARGE_SIZES.get(next).map(|&s| (view, s))
-            }
-        };
+/// The zoom steps of `view`.
+pub fn sizes(view: ViewMode) -> &'static [u32] {
+    match view {
+        ViewMode::Details | ViewMode::List => &SMALL_SIZES,
+        ViewMode::Tiles => &TILE_SIZES,
+        ViewMode::MediumIcons => &MEDIUM_SIZES,
+        ViewMode::LargeIcons => &LARGE_SIZES,
     }
-    let pos = ORDER.iter().position(|&v| v == view)?;
-    let target = if larger { pos + 1 } else { pos.checked_sub(1)? };
-    let next = *ORDER.get(target)?;
-    // From medium icons into the large ones: start small, so every step grows a little.
-    let size = if next == ViewMode::LargeIcons { LARGE_SIZES[0] } else { large };
-    Some((next, size))
+}
+
+/// One zoom step of `view` from icon size `size`: the new size, or `None` at the end of the range.
+pub fn step(view: ViewMode, size: u32, larger: bool) -> Option<u32> {
+    let steps = sizes(view);
+    // The step at or above the current size (an older setting may lie between two steps).
+    let i = steps.iter().position(|&s| s >= size).unwrap_or(steps.len() - 1);
+    if larger {
+        let next = if steps[i] > size { i } else { i + 1 };
+        steps.get(next).copied()
+    } else {
+        // Below the smallest step a smaller size still moves up to it only when growing.
+        let prev = if steps[i] < size { i } else { i.checked_sub(1)? };
+        steps.get(prev).copied()
+    }
+}
+
+/// `size` limited to the range of `view`.
+pub fn clamp(view: ViewMode, size: u32) -> u32 {
+    let steps = sizes(view);
+    size.clamp(steps[0], steps[steps.len() - 1])
 }
 
 #[cfg(test)]
@@ -39,37 +49,42 @@ mod tests {
     use ViewMode::*;
 
     #[test]
-    fn steps_through_the_views() {
-        assert_eq!(step(List, 96, true), Some((Details, 96)));
-        assert_eq!(step(Details, 96, true), Some((Tiles, 96)));
-        assert_eq!(step(Tiles, 96, false), Some((Details, 96)));
+    fn zoom_keeps_the_view_and_grows_its_icons() {
+        assert_eq!(step(Details, 16, true), Some(20));
     }
 
     #[test]
-    fn stops_at_the_smallest_view() {
-        assert_eq!(step(List, 96, false), None);
+    fn zoom_out_shrinks_one_step() {
+        assert_eq!(step(Tiles, 64, false), Some(48));
     }
 
     #[test]
-    fn large_icons_start_at_the_smallest_size() {
-        assert_eq!(step(MediumIcons, 200, true), Some((LargeIcons, 64)));
-    }
-
-    #[test]
-    fn large_icons_grow_and_shrink_in_steps() {
-        assert_eq!(step(LargeIcons, 96, true), Some((LargeIcons, 128)));
-        assert_eq!(step(LargeIcons, 96, false), Some((LargeIcons, 80)));
-        assert_eq!(step(LargeIcons, 64, false), Some((MediumIcons, 64)));
-    }
-
-    #[test]
-    fn size_between_steps_moves_to_the_next_step() {
-        assert_eq!(step(LargeIcons, 100, true), Some((LargeIcons, 128)));
-        assert_eq!(step(LargeIcons, 100, false), Some((LargeIcons, 96)));
+    fn stops_at_the_smallest_size() {
+        assert_eq!(step(List, 16, false), None);
     }
 
     #[test]
     fn stops_at_the_largest_size() {
         assert_eq!(step(LargeIcons, 256, true), None);
+    }
+
+    #[test]
+    fn size_between_steps_moves_to_the_next_step() {
+        assert_eq!(step(LargeIcons, 100, true), Some(128));
+    }
+
+    #[test]
+    fn size_between_steps_moves_to_the_previous_step() {
+        assert_eq!(step(LargeIcons, 100, false), Some(96));
+    }
+
+    #[test]
+    fn size_above_the_range_shrinks_to_the_largest_step() {
+        assert_eq!(step(MediumIcons, 200, false), Some(64));
+    }
+
+    #[test]
+    fn clamp_limits_to_the_view_range() {
+        assert_eq!(clamp(Details, 300), 48);
     }
 }

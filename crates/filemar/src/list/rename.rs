@@ -119,7 +119,8 @@ pub(super) fn show(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut En
 /// Where the text field goes: over the name of the item in `row`.
 fn field_rect(list: &FileList, frame: &Frame, row: usize, env: &Env) -> Rect {
     let item = frame.screen_rect(frame.layout.item_rect(row));
-    let text_left = m::CELL_PAD + m::ICON_SMALL + m::ICON_GAP - 4.0;
+    let icon = env.settings.icon_size(list.mode) as f32;
+    let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
     let h = m::LIST_ROW_HEIGHT - 4.0;
     match list.mode {
         ViewMode::Details => {
@@ -135,12 +136,11 @@ fn field_rect(list: &FileList, frame: &Frame, row: usize, env: &Env) -> Rect {
             pos2(item.right() - 2.0, item.center().y + h / 2.0),
         ),
         ViewMode::Tiles => {
-            let left = item.left() + m::CELL_PAD + m::TILE_ICON + m::ICON_GAP - 2.0;
-            Rect::from_min_max(pos2(left, item.top() + 4.0), pos2(item.right() - 4.0, item.top() + 4.0 + h))
+            let left = item.left() + m::CELL_PAD + icon + m::ICON_GAP - 2.0;
+            let top = (item.center().y - h * 1.5).max(item.top() + 4.0);
+            Rect::from_min_max(pos2(left, top), pos2(item.right() - 4.0, top + h))
         }
         ViewMode::MediumIcons | ViewMode::LargeIcons => {
-            let icon =
-                if list.mode == ViewMode::MediumIcons { m::MEDIUM_ICON } else { env.settings.large_icon_size as f32 };
             let top = item.top() + 6.0 + icon + 2.0;
             Rect::from_min_max(pos2(item.left() + 2.0, top), pos2(item.right() - 2.0, top + h))
         }

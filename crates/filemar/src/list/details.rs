@@ -7,12 +7,18 @@ use crate::theme::metrics as m;
 use egui::{Align2, Rect, Sense, Ui, pos2, vec2};
 use filemar_core::settings::Column;
 
+/// Smallest zoomed icon of the details and list views that shows thumbnails.
+pub(super) const THUMBNAIL_MIN: f32 = 32.0;
+
 pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut Env) {
     let p = env.palette;
     let painter = ui.painter().with_clip_rect(frame.clip);
     let font = egui::TextStyle::Body.resolve(ui.style());
     let cols = std::mem::take(&mut list.header.cols);
     let cloud = list.is_cloud();
+    let icon_size = env.settings.icon_size(filemar_core::settings::ViewMode::Details) as f32;
+    // Zoomed rows are tall enough for a recognizable thumbnail.
+    let thumbnails = env.settings.show_thumbnails && icon_size >= THUMBNAIL_MIN;
     let mut tooltip = None;
     let mut git_tip = None;
     for row in frame.layout.visible(frame.viewport, list.view.len()) {
@@ -34,10 +40,10 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
             match c {
                 Column::Name => {
                     let icon = Rect::from_center_size(
-                        pos2(cell.left() + m::CELL_PAD + m::ICON_SMALL / 2.0, cell.center().y),
-                        vec2(m::ICON_SMALL, m::ICON_SMALL),
+                        pos2(cell.left() + m::CELL_PAD + icon_size / 2.0, cell.center().y),
+                        vec2(icon_size, icon_size),
                     );
-                    paint::icon(list, env.icons, ui, icon, item, m::ICON_SMALL, false);
+                    paint::icon(list, env.icons, ui, icon, item, icon_size, thumbnails);
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
                     let name = list.listing.name(item as usize);
