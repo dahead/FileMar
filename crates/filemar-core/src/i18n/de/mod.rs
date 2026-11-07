@@ -6,6 +6,13 @@ mod dialogs2;
 mod features;
 mod list;
 mod list2;
+mod port_chrome;
+mod port_dialogs;
+mod port_list;
+mod port_ops;
+mod port_preview;
+mod port_runner;
+mod port_tabs;
 mod settings;
 mod shell;
 mod toolbar;
@@ -22,4 +29,11 @@ pub(super) static TABLES: &[&[(&str, &str)]] = &[
     shell::TEXTS,
     toolbar::TEXTS,
     update::TEXTS,
+    port_list::TEXTS,
+    port_tabs::TEXTS,
+    port_dialogs::TEXTS,
+    port_preview::TEXTS,
+    port_chrome::TEXTS,
+    port_ops::TEXTS,
+    port_runner::TEXTS,
 ];
