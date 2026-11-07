@@ -9,6 +9,7 @@ mod keyboard;
 mod layout;
 mod menu_bar;
 mod palette;
+mod toolbar;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
@@ -31,6 +32,8 @@ pub struct Root {
     /// UI font family (from the machine cache).
     font: Option<SharedString>,
     menu_bar: menu_bar::MenuBarState,
+    /// The drop-down open under a command bar button.
+    tool_menu: toolbar::ToolMenu,
     /// The open command palette / quick jump.
     palette: Option<(Entity<palette::CommandPalette>, Subscription)>,
     /// Subscriptions to the tabs' lists, by tab id.
@@ -49,6 +52,7 @@ impl Root {
             list_subs: Vec::new(),
             palette: None,
             menu_bar: Default::default(),
+            tool_menu: None,
         };
         root.ensure_list(window, cx);
         root.focus_list(window, cx);

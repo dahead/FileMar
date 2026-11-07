@@ -2,6 +2,7 @@
 //! tooltips and popup menus ([`menu`]). Every size comes from `theme::metrics`, every color from the palette.
 
 pub mod menu;
+pub mod pen;
 pub mod text_element;
 pub mod text_input;
 
