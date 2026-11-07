@@ -81,6 +81,11 @@ impl Tab {
         }
     }
 
+    /// The folder's display name (the title of a folder tab), without the shell's title.
+    pub fn folder_title(&self) -> Cow<'_, str> {
+        folder_title(&self.path)
+    }
+
     pub fn is_loading(&self, cx: &App) -> bool {
         self.list.as_ref().is_some_and(|l| l.read(cx).is_loading())
     }

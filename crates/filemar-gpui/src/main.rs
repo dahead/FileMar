@@ -7,7 +7,7 @@
 //! Environment:
 //!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
 //!   FILEMAR_TRACE=<log file>        time stamps of the start and exit steps (`trace`)
-//!   FILEMAR_BENCH=<log file>        self-test: runs on its own and saves nothing
+//!   FILEMAR_BENCH=<log file>        self-test: measure, append the results to the log and quit (`bench`)
 
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -17,6 +17,7 @@
 mod anim;
 mod app;
 mod archive;
+mod bench;
 mod commands;
 mod dialogs;
 mod drop;
@@ -58,13 +59,13 @@ fn main() {
     let launched = std::time::Instant::now();
     trace::init(launched);
     // The self-test runs on its own, next to a running filemar, and writes nothing.
-    let bench = std::env::var_os("FILEMAR_BENCH").is_some_and(|v| !v.is_empty());
+    let bench = bench::log_path();
     let platform = filemar_platform::current();
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let settings = Settings::load(&config_dir, platform.path_case());
     let Some(command_line) = launch::command_line(platform) else { return };
-    let instance = match settings.single_instance && !bench {
+    let instance = match settings.single_instance && bench.is_none() {
         true => launch::single_instance(&command_line, &config_dir),
         false => launch::Instance::Alone,
     };
@@ -75,7 +76,7 @@ fn main() {
     };
     trace::mark("settings loaded");
     // Single instance off: a process started while another one runs is not part of the session (like FileMan).
-    let separate = instance.is_none() && !bench && launch::another_process_runs(&config_dir);
+    let separate = instance.is_none() && bench.is_none() && launch::another_process_runs(&config_dir);
     let session = if separate { Session::default() } else { Session::load(&config_dir) };
     let font = ui_font_family(platform, &config_dir);
     trace::mark("session and fonts loaded");
@@ -89,13 +90,13 @@ fn main() {
         trace::mark("event loop running");
         let repaint = shared::repaint_waker(cx);
         let mut shared = shared::Shared::new(platform, settings, session, config_dir, repaint.clone());
-        if bench {
+        if bench.is_some() {
             shared.read_only();
         } else if separate {
             shared.separate();
         }
         cx.set_global(shared);
-        if !bench {
+        if bench.is_none() {
             // Update checks start 20 s after the start and wake every window when their state changes.
             cx.global::<shared::Shared>().update.start(Box::new(move || repaint()));
         }
@@ -103,7 +104,11 @@ fn main() {
         windows::init(font, cx);
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         cx.activate(true);
+        if let Some(log) = bench.clone() {
+            bench::start(log, launched, cx);
+        }
     });
+    bench::exited();
 }
 
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.

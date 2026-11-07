@@ -51,6 +51,41 @@ FILEMAR_RENDERER=cpu FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=fileops,zip ./ta
 ```
 On Linux without touching the desktop: run it inside `scripts/headless.sh` (`run` passes the environment on).
 
+## The GPUI port (`filemar-gpui`)
+
+The GPUI app (`crates/filemar-gpui`, `PLAN.md` phase 17) has the same mode with the same variables, groups,
+functional self-tests and log format (code: `crates/filemar-gpui/src/bench/`), so logs of both apps compare line by
+line. What differs:
+
+- **Driver:** a foreground task awaits each painted frame of the first window, runs the next step with the window's
+  `Root` and the globals, and asks for the next frame (`Window::refresh`); keys go to that window through
+  `Window::dispatch_keystroke`. The process quits with `exit(0)` at the end, without saving.
+- **Frame time** is GPUI's work on the UI thread for one frame of the window: building the elements
+  (`Root::render`), layout, prepaint and paint, measured by a wrapper element around the window's root
+  (`bench/frame.rs`). The GPU's own work and the wait for the display are not part of it.
+- **Actions** (sort, filter, scenarios) are timed as the command's own run time plus the work of the frame that shows
+  its result – no wait for the next display frame. Loading times (first rows, complete) are wall clock from opening
+  the tab to the end of the paint of the frame that shows them.
+- **Renderer:** GPUI always renders on the GPU (Vulkan / DirectX 11; software drivers where there is none);
+  `FILEMAR_RENDERER` does not apply. The start line names the GPU and driver.
+- **Memory budget** (`PLAN.md` phase 17): next to "Memory after start" / "Memory at the end" (working set / RSS)
+  the log has a "Private memory (…)" line – Linux `RssAnon`, Windows the private working set
+  (`Platform::private_memory`) – checked against 100 MB (`OK` / `FAILED`, with the RSS and whether thumbnails and
+  reduce motion are on), and a summary line `OK` / `FAILED Memory budget: private memory at most … MB` at the end.
+  A failed budget does not stop the other measurements.
+- **No screenshots:** GPUI cannot copy its frame, so no PNGs are written; `show` checks that each menu, the menu bar,
+  the palette and every settings page opened instead, and the other tests note it. On Linux,
+  `scripts/headless.sh shot` photographs the headless window from outside.
+- **Exit checks** (`windows`, `exit`) pass when GPUI's run loop has ended within 8 s.
+
+```sh
+FILEMAR_BENCH=/tmp/fm-bench.log FILEMAR_BENCH_DIR=/tmp/filemar-bench-100k \
+    crates/filemar-gpui/target/release/filemar-gpui
+# Linux, without touching the desktop:
+export FILEMAR_HEADLESS_BIN=$PWD/crates/filemar-gpui/target/release/filemar-gpui FILEMAR_HEADLESS_DIR=/tmp/fm-headless-bench
+scripts/headless.sh start; FILEMAR_BENCH=/tmp/fm-bench.log scripts/headless.sh run
+```
+
 ## Other diagnostics
 
 | Variable / file | Meaning |

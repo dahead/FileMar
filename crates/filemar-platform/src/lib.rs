@@ -195,6 +195,9 @@ pub trait Platform: Send + Sync {
     fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_core::control::Control) -> io::Result<()>;
     /// Memory use of this process in bytes: current and peak (working set / resident set).
     fn memory_usage(&self) -> Option<(u64, u64)>;
+    /// Private memory of this process in bytes (what it allocated itself, without mapped files and libraries):
+    /// Linux `RssAnon`, Windows the private working set. The self-test checks it against the memory budget.
+    fn private_memory(&self) -> Option<u64>;
 
     // ---- Embedded shells ------------------------------------------------------------------------------------
     /// Installed shells, the default one first. Looks at the disk: call it from a worker.

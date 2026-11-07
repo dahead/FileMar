@@ -239,6 +239,10 @@ impl Platform for WindowsPlatform {
         update::memory_usage()
     }
 
+    fn private_memory(&self) -> Option<u64> {
+        update::private_memory()
+    }
+
     fn raw_command_line(&self) -> Option<String> {
         explorer_args::raw_command_line()
     }
