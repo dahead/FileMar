@@ -28,7 +28,7 @@ newer than this plan go into the phase whose area they belong to.
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
-| 16 – Remaining FileMan features | **in progress** – done: close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look; open: cross-process tabs decision (list in phase 16) |
+| 16 – Remaining FileMan features | **in progress** – done: close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes; open: scroll speed setting, larger zoom (list in phase 16) |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -821,9 +821,17 @@ Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, uncha
   The handlers run on an own STA thread with a message loop (out of process first, like Explorer), so starting one
   never blocks the UI; only the newest request is loaded; the window appears once quick look is fully open and the
   list keeps the keyboard focus. The preview pane keeps its own previews. Windows: clippy clean, not run.
-- [ ] Decide: tabs between two separate filemar processes (single instance off). Today tabs only move between
-  windows of one process (`TabBundle` + `Request`, `Shared::windows`); the single-instance pipe/socket only takes a
-  command line and is no API. FileMan has no API either – noted as an open question, not a FileMan feature.
+- [x] Tabs between separate filemar processes (user, 2026-11-07: yes, built anew in Rust). Every process is a peer
+  (`filemar_platform::peers`: own local socket per process id, marker file in `<config>/peers`; `runner::peers` the
+  JSON protocol). Other processes' windows are listed in "Move tab to window" (new submenu) / "Move group to window"
+  and the settings' group page; a tab drag over another process' window shows the gap there and lands in it
+  (window positions known: Windows, X11), or the target takes the tabs from the source (Wayland: the tab MIME type
+  names the source process, `DndEvent::TabsOver/TabsDrop { from }`). Processes announce start, exit and window
+  changes; undeliverable tabs open in a new window. A process started while another runs (single instance off) is
+  not part of the session (like FileMan): one window, the session is neither restored nor saved. Linux checked
+  headless (menu move and Wayland drag between two processes); Windows clippy clean, not run.
+- [ ] Settings: scroll speed (user, 2026-11-07: scrolling is rather slow today).
+- [ ] Zoom (Ctrl+wheel, Ctrl+Plus) goes further: larger maximum icon sizes (user, 2026-11-07).
 - Later (user, 2026-11-07): self-test scenarios FileMan has and filemar lacks (`FILEMAR_BENCH_ONLY`): exit, shell,
   show, windows, fileops, groups, sessions, rename, zip, typeahead, network – once every feature is in, to check them.
 

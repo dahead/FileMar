@@ -218,28 +218,45 @@ impl Runner {
                         }
                     }
                 }
-                Request::GiveTabs { bundle, window } => self.give_tabs_to(event_loop, source, bundle, &window),
-                Request::MergeInto(window) => self.merge_into(source, &window),
+                Request::GiveTabs { bundle, window } => {
+                    if self.window_by_session(&window).is_some() {
+                        self.give_tabs_to(event_loop, source, bundle, &window);
+                    } else if let Some(bundle) = self.give_to_peer(&window, bundle) {
+                        self.give_tabs_to(event_loop, source, bundle, &window);
+                    }
+                }
+                Request::MergeInto(window) => self.merge_into(event_loop, source, &window),
                 Request::TabCmd { window, cmd } => self.send_tab_cmd(&window, cmd),
                 Request::HoverTabs(hover) => self.hover_tabs(source, hover),
                 Request::DropTabs { bundle, pointer } => {
                     self.set_tab_hover(None);
                     let screen = self.to_screen(source, pointer);
-                    match screen.and_then(|p| self.window_at(p, source)) {
+                    match screen.and_then(|p| self.window_at(p, Some(source))) {
                         Some((target, x)) => self.give_tabs(target, bundle, x),
                         None => {
-                            let at = screen.map(|p| PhysicalPosition::new(p.x as i32 - 80, p.y as i32 - 16));
-                            self.open_tabs_window(event_loop, bundle, Some(source), at);
+                            if let Some(bundle) = self.drop_on_peer(screen, bundle) {
+                                let at = screen.map(|p| PhysicalPosition::new(p.x as i32 - 80, p.y as i32 - 16));
+                                self.open_tabs_window(event_loop, bundle, Some(source), at);
+                            }
                         }
                     }
                 }
                 Request::MergeWindow(pointer) => {
                     self.set_tab_hover(None);
-                    let target = self.to_screen(source, pointer).and_then(|p| self.window_at(p, source));
+                    let screen = self.to_screen(source, pointer);
+                    let target = screen.and_then(|p| self.window_at(p, Some(source)));
                     if let Some((target, x)) = target
                         && let Some(mut state) = self.forget_window(source)
                     {
                         self.give_tabs(target, state.app.take_all_tabs(), x);
+                    } else if screen.is_some_and(|p| self.peer_at(p).is_some())
+                        && let Some(mut state) = self.forget_window(source)
+                    {
+                        // Every tab moves to another process' window: this window closes.
+                        let bundle = state.app.take_all_tabs();
+                        if let Some(bundle) = self.drop_on_peer(screen, bundle) {
+                            self.open_tabs_window(event_loop, bundle, None, None);
+                        }
                     }
                 }
                 Request::Hide => self.hide_window(source),
@@ -300,9 +317,9 @@ impl Runner {
     }
 
     /// The visible window (other than `except`) under screen point `p`, with `p`'s x in its coordinates (points).
-    pub(super) fn window_at(&self, p: Pos2, except: WindowId) -> Option<(WindowId, f32)> {
+    pub(super) fn window_at(&self, p: Pos2, except: Option<WindowId>) -> Option<(WindowId, f32)> {
         // Most recently focused first: it is most likely on top.
-        self.order.iter().rev().filter(|id| **id != except).find_map(|id| {
+        self.order.iter().rev().filter(|id| Some(**id) != except).find_map(|id| {
             let state = self.windows.get(id)?;
             if !state.visible {
                 return None;

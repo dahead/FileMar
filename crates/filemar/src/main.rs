@@ -85,7 +85,15 @@ fn main() {
         None
     };
     trace::mark("settings loaded");
-    let session = Session::load(&config_dir);
+    // Single instance off: a process started while another one runs is not part of the session (like FileMan).
+    let peers_dir = config_dir.join("peers");
+    let separate = instance.is_none()
+        && bench.is_none()
+        && !shots
+        && filemar_platform::peers::peer_ids(&peers_dir)
+            .into_iter()
+            .any(|pid| filemar_platform::peers::alive(filemar_core::APP_NAME, &peers_dir, pid));
+    let session = if separate { Session::default() } else { Session::load(&config_dir) };
     let mut machine = MachineCache::load(&config_dir);
     let fonts = ui_fonts(&mut machine, &config_dir);
     trace::mark("session and fonts loaded");
@@ -111,6 +119,8 @@ fn main() {
     let mut shared = app::Shared::new(platform, settings, session, config_dir.clone());
     if bench.is_some() || shots {
         shared.read_only();
+    } else if separate {
+        shared.separate();
     }
     let bench = bench.map(|log| bench::Bench::new(log, launched));
     let startup = runner::Startup { renderer, machine, config_dir, fonts, windows, instance, bench, launch: target };

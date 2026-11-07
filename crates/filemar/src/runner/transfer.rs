@@ -18,6 +18,9 @@ impl Runner {
         if !self.shared.windows.iter().any(|w| w.id == session_id) {
             self.shared.windows.push(WindowInfo { id: session_id.to_owned(), ..Default::default() });
         }
+        if let Some(peers) = &self.peers {
+            peers.announce();
+        }
     }
 
     /// Removes window `id` from the runner and the window list; the caller decides what happens to its state.
@@ -26,6 +29,9 @@ impl Runner {
         self.order.retain(|w| *w != id);
         self.shared.windows.retain(|w| w.id != state.app.id);
         self.shared.session_dirty = true;
+        if let Some(peers) = &self.peers {
+            peers.announce();
+        }
         Some(state)
     }
 
@@ -50,7 +56,15 @@ impl Runner {
     }
 
     /// Every tab of `source` moves to the window with session id `target`; `source` closes (not as a closed window).
-    pub(super) fn merge_into(&mut self, source: WindowId, target: &str) {
+    /// A window of another process takes them the same way.
+    pub(super) fn merge_into(&mut self, event_loop: &ActiveEventLoop, source: WindowId, target: &str) {
+        if self.window_by_session(target).is_none() && self.shared.peers.iter().any(|w| w.id == target) {
+            let Some(mut state) = self.forget_window(source) else { return };
+            if let Some(bundle) = self.give_to_peer(target, state.app.take_all_tabs()) {
+                self.open_tabs_window(event_loop, bundle, None, None);
+            }
+            return;
+        }
         let Some(id) = self.window_by_session(target).filter(|id| *id != source) else { return };
         let Some(mut state) = self.forget_window(source) else { return };
         let bundle = state.app.take_all_tabs();

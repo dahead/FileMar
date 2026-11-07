@@ -68,10 +68,12 @@ pub enum DndEvent {
     /// A drag started with [`DndWindow::start_drag`] or [`DndWindow::start_tab_drag`] ended: what the target did
     /// (`None` = cancelled or dropped where nobody took it).
     DragEnded(DropEffect),
-    /// Tabs dragged out of a window of this process (with [`DndWindow::start_tab_drag`]) are over this window.
-    TabsOver { pos: DropPos },
-    /// Those tabs were dropped on this window. The drag source then gets `DragEnded(Move)`.
-    TabsDrop { pos: DropPos },
+    /// Tabs dragged out of a filemar window (with [`DndWindow::start_tab_drag`]) are over this window. `from`: the
+    /// process id of another filemar process the drag comes from (`None`: this process).
+    TabsOver { pos: DropPos, from: Option<u32> },
+    /// Those tabs were dropped on this window. The drag source then gets `DragEnded(Move)`; tabs from another
+    /// process are taken from it by the app.
+    TabsDrop { pos: DropPos, from: Option<u32> },
 }
 
 pub type DndCallback = Arc<dyn Fn(DndEvent) + Send + Sync>;

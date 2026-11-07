@@ -27,6 +27,8 @@ pub enum UserEvent {
     Dnd(WindowId, filemar_platform::dnd::DndEvent),
     /// The system's accent color was read (background, at start).
     Accent(Option<filemar_platform::AccentColors>),
+    /// Tab exchange with other filemar processes.
+    Peer(super::peers::PeerEvent),
 }
 
 pub enum ProbeResult {

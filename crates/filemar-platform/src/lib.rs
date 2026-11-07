@@ -8,6 +8,7 @@ pub mod chrome;
 pub mod dnd;
 pub mod image_util;
 pub mod instance;
+pub mod peers;
 pub mod preview_host;
 pub mod pty;
 pub mod thumbnail;

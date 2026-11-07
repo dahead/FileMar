@@ -35,7 +35,7 @@ type Cmds = Vec<(Option<String>, TabCmd)>;
 impl GroupsPage {
     pub fn ui(&mut self, r: &mut Rows, ui: &mut Ui, shared: &mut Shared, win: &mut WindowParts) {
         r.section(ui, t("Groups of all windows"));
-        let several = shared.windows.len() > 1;
+        let several = shared.windows.len() + shared.peers.len() > 1;
         let own_title = win.tabs.active_tab().title().into_owned();
         let windows: Vec<Window> = shared
             .windows
@@ -51,6 +51,14 @@ impl GroupsPage {
                     groups: if own { win.tabs.group_infos() } else { w.groups.clone() },
                 }
             })
+            .chain(shared.peers.iter().enumerate().map(|(n, w)| Window {
+                // Windows of other filemar processes: groups can move there.
+                id: &w.id,
+                label: tf!("Window {}", shared.windows.len() + n + 1),
+                title: &w.title,
+                tabs: 0,
+                groups: Vec::new(),
+            }))
             .collect();
         let mut cmds: Cmds = Vec::new();
         if windows.iter().all(|w| w.groups.is_empty()) && r.visible(ui, &[t("No tab groups yet.")]) {

@@ -109,6 +109,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Reopen closed tab", "Geschlossenen Tab wieder öffnen"),
     ("Duplicate tab", "Tab duplizieren"),
     ("Move tab to new window", "Tab in neues Fenster verschieben"),
+    ("Move tab to window", "Tab in Fenster verschieben"),
     ("Close other tabs", "Andere Tabs schließen"),
     ("Close tabs to the right", "Tabs rechts schließen"),
     ("Add tab to new group", "Tab zu neuer Gruppe hinzufügen"),

@@ -3,8 +3,11 @@
 //!   ([`Request::HoverTabs`]); the window under it shows a gap where the tabs would land. On release the window
 //!   asks to drop them there (`Request::DropTabs` / `MergeWindow` in `windows.rs`).
 //! - Wayland (no positions): once the drag leaves its window the system carries it (`DndWindow::start_tab_drag`);
-//!   windows of this process report `TabsOver` / `TabsDrop`, the source `DragEnded`. Dropped nowhere, the tabs
-//!   open in a new window.
+//!   windows report `TabsOver` / `TabsDrop`, the source `DragEnded`. Dropped nowhere, the tabs open in a new
+//!   window. Dropped on another filemar process (`DragEnded(Move)` while the drag is still ours), the tabs wait
+//!   for that process to take them (`runner::peers`).
+//!
+//! Windows of other processes take part in both ways, see `runner::peers`.
 //!
 //! [`Request::HoverTabs`]: crate::app::Request::HoverTabs
 
@@ -18,16 +21,19 @@ impl Runner {
     /// Handles the tab drag parts of a drag & drop event of window `id`; other events are returned for the window.
     pub(super) fn tab_dnd(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: DndEvent) -> Option<DndEvent> {
         match event {
-            DndEvent::TabsOver { pos } => {
+            DndEvent::TabsOver { pos, .. } => {
                 let count = self.native_source().map_or(1, |(_, n)| n);
                 let x = self.points(id, pos)?.x;
                 self.set_tab_hover(Some((id, x, count)));
                 None
             }
-            DndEvent::TabsDrop { pos } => {
+            DndEvent::TabsDrop { pos, from } => {
                 self.set_tab_hover(None);
                 let x = self.points(id, pos)?.x;
-                self.drop_native_tabs(id, x);
+                match from {
+                    Some(pid) => self.take_from_peer(pid, id, x),
+                    None => self.drop_native_tabs(id, x),
+                }
                 None
             }
             DndEvent::Leave => {
@@ -46,13 +52,13 @@ impl Runner {
     }
 
     /// A tab drag the source window follows itself: show the gap in the window under the pointer.
+    /// Outside this process' windows, the window of another process under the pointer shows it.
     pub(super) fn hover_tabs(&mut self, source: WindowId, hover: Option<(Pos2, usize)>) {
-        let target = hover.and_then(|(pointer, count)| {
-            let screen = self.to_screen(source, pointer)?;
-            let (target, x) = self.window_at(screen, source)?;
-            Some((target, x, count))
-        });
+        let screen = hover.and_then(|(pointer, _)| self.to_screen(source, pointer));
+        let count = hover.map_or(1, |(_, n)| n);
+        let target = screen.and_then(|p| self.window_at(p, Some(source))).map(|(id, x)| (id, x, count));
         self.set_tab_hover(target);
+        self.hover_peer(screen.filter(|_| target.is_none()), count);
     }
 
     /// Moves the gap for incoming tabs to `hover` (window, x, count), clearing it in the window that had it.
@@ -111,13 +117,19 @@ impl Runner {
     fn end_native_tab_drag(&mut self, event_loop: &ActiveEventLoop, source: WindowId, effect: DropEffect) {
         let Some(state) = self.windows.get_mut(&source) else { return };
         state.window.request_redraw();
-        if state.app.drags_all_tabs() {
+        let to_peer = effect == DropEffect::Move && self.peers.is_some();
+        if !to_peer && state.app.drags_all_tabs() {
             state.app.cancel_tab_drag();
             return;
         }
-        // `Move` means another program took the marker (none should): treat it like a drop outside.
-        let _ = effect;
-        if let Some(bundle) = state.app.take_dragged_tabs() {
+        let Some(bundle) = state.app.take_dragged_tabs() else { return };
+        if to_peer {
+            // Another filemar process took the marker: it asks for the tabs; a window left without tabs closes.
+            if state.app.tab_count() == 0 {
+                self.forget_window(source);
+            }
+            self.hand_off(bundle);
+        } else {
             self.open_tabs_window(event_loop, bundle, Some(source), None);
         }
     }

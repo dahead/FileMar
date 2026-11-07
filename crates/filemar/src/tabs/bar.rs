@@ -204,7 +204,7 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
                         native: false,
                     });
                 }
-                resp.context_menu(|ui| menu::tab_menu(ui, tabs, i, &mut cmds));
+                resp.context_menu(|ui| menu::tab_menu(ui, tabs, i, env.windows, &mut cmds));
                 if !dragging {
                     super::hover::card(resp, &tabs.tabs[i], tabs, env.palette);
                 }
