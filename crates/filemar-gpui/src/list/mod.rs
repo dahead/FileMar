@@ -208,10 +208,12 @@ impl FileList {
             cx.notify();
         })
         .detach();
-        cx.on_release(|list: &mut FileList, cx| {
+        let id = cx.entity_id();
+        cx.on_release(move |list: &mut FileList, cx| {
             if list.icon_generation.0 != 0 && cx.has_global::<crate::icons::Icons>() {
                 cx.global_mut::<crate::icons::Icons>().release(list.icon_generation.0);
             }
+            crate::watch::FolderWatch::forget(id, cx);
         })
         .detach();
         let (async_tx, async_rx) = channel();

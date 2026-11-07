@@ -108,6 +108,16 @@ impl FolderWatch {
         });
     }
 
+    /// The list `id` went away (its tab closed).
+    pub fn forget(id: gpui::EntityId, cx: &mut App) {
+        if cx.has_global::<FolderWatch>() {
+            cx.update_global::<FolderWatch, _>(|w, _| {
+                w.lists.retain(|(l, _)| l.entity_id() != id);
+                w.sync();
+            });
+        }
+    }
+
     /// Watches exactly the folders of the registered lists.
     fn sync(&mut self) {
         let Some(watcher) = &mut self.watcher else { return };

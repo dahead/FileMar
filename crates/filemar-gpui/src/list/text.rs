@@ -37,7 +37,8 @@ impl<'a> Painter<'a> {
     pub fn new(window: &'a mut Window, cx: &'a mut App) -> Self {
         let style = window.text_style();
         let font = style.font();
-        let line_body = window.line_height();
+        // Tight like the egui list (names under icons get two lines in a fixed cell).
+        let line_body = px(crate::theme::metrics::FONT_BODY * 1.25);
         Painter {
             window,
             cx,
@@ -58,7 +59,7 @@ impl<'a> Painter<'a> {
     pub fn line_height(&self, size: Size) -> f32 {
         match size {
             Size::Body => f32::from(self.line_body),
-            Size::Small => f32::from(self.small) * 1.35,
+            Size::Small => f32::from(self.small) * 1.25,
         }
     }
 

@@ -84,6 +84,7 @@ impl FileList {
             cx.notify(); // the rename field follows
         }
         self.origin = area.min - self.scroll.offset;
+        self.drop_lost_rename();
         self.body = Rect::from_min_max(v2(area.left(), area.top() + top), area.max);
         let over = hitbox.is_hovered(window);
         let pointer = V2::from_point(window.mouse_position());

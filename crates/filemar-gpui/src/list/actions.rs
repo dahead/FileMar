@@ -245,6 +245,12 @@ impl FileList {
         cx.notify();
     }
 
+    /// The view the tab had (restored session): applies unless the folder has a view of its own.
+    pub fn restore_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
+        self.mode = Shared::get(cx).settings.view_for(&self.folder, self.platform.path_case(), Some(view));
+        cx.notify();
+    }
+
     /// One zoom step of the current view (`true` = larger icons and rows); saved in the settings.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
         let mode = self.mode;
