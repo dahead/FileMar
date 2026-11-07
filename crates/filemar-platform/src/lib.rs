@@ -95,6 +95,16 @@ pub trait Platform: Send + Sync {
     /// The process runs with administrator rights.
     fn is_elevated(&self) -> bool;
 
+    // ---- Command line ---------------------------------------------------------------------------------------
+    /// The command line after the program name, unsplit, where the system keeps it (Windows: Explorer's arguments
+    /// are split at commas, not like the C runtime does); `None` where the split arguments are all there is.
+    fn raw_command_line(&self) -> Option<String>;
+    /// The folder of a shell location (`shell:Downloads`, `::{CLSID}`), `None` when it is no file system folder.
+    fn shell_folder(&self, name: &str) -> Option<PathBuf>;
+    /// Hands a command line filemar cannot show (Control Panel, Recycle Bin, …) unchanged to the system's file
+    /// manager (Windows: explorer.exe); unsupported elsewhere.
+    fn hand_off_command_line(&self, raw: &str) -> io::Result<()>;
+
     // ---- Clipboard ------------------------------------------------------------------------------------------
     /// Puts a file list on the clipboard; `cut` marks it for moving (paste then moves the files).
     fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()>;
@@ -135,7 +145,7 @@ pub trait Platform: Send + Sync {
     fn autostart_enabled(&self) -> bool;
     /// Starts `exe` (with [`AUTOSTART_SWITCH`]) at login, or removes the entry when `exe` is `None`.
     fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()>;
-    /// Folders open with `exe` by default (Windows: folders and drives; Linux: the `inode/directory` default).
+    /// Folders open with `exe` by default (Windows: folders, drives and This PC; Linux: the `inode/directory` default).
     /// Reads the registry or `mimeapps.list`: call it from a worker.
     fn default_file_manager(&self, exe: &Path) -> bool;
     /// Makes `exe` the default for folders, or gives them back to the system's file manager with `None`.

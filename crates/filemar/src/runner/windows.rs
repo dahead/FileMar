@@ -93,6 +93,17 @@ impl Runner {
         near: Option<WindowId>,
         at: Option<PhysicalPosition<i32>>,
     ) {
+        self.open_tabs_window_id(event_loop, bundle, near, at);
+    }
+
+    /// [`Self::open_tabs_window`], returning the new window (`None` when it could not be created).
+    pub(super) fn open_tabs_window_id(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        bundle: TabBundle,
+        near: Option<WindowId>,
+        at: Option<PhysicalPosition<i32>>,
+    ) -> Option<WindowId> {
         let mut geometry = WindowGeometry::default();
         if let Some(state) = near.and_then(|id| self.windows.get(&id)) {
             let size = state.window.inner_size().to_logical::<f64>(state.window.scale_factor());
@@ -114,9 +125,7 @@ impl Runner {
             geometry,
             ..Default::default()
         };
-        if let Err(e) = self.open_window(event_loop, session, true) {
-            eprintln!("cannot open a window: {e}");
-        }
+        self.open_window(event_loop, session, true).map_err(|e| eprintln!("cannot open a window: {e}")).ok()
     }
 
     /// Closes window `id`. The last window exits the app – or hides in the tray when it keeps running there.

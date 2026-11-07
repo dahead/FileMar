@@ -9,6 +9,7 @@ mod details;
 mod dir_reader;
 mod dnd;
 mod drives;
+mod explorer_args;
 mod fonts;
 mod gdi;
 mod icons;
@@ -226,6 +227,18 @@ impl Platform for WindowsPlatform {
 
     fn memory_usage(&self) -> Option<(u64, u64)> {
         update::memory_usage()
+    }
+
+    fn raw_command_line(&self) -> Option<String> {
+        explorer_args::raw_command_line()
+    }
+
+    fn shell_folder(&self, name: &str) -> Option<PathBuf> {
+        explorer_args::shell_folder(name)
+    }
+
+    fn hand_off_command_line(&self, raw: &str) -> io::Result<()> {
+        explorer_args::hand_off(raw)
     }
 
     fn ui_language(&self) -> String {

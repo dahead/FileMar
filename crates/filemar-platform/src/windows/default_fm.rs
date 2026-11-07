@@ -1,6 +1,7 @@
-//! "Open folders with filemar" (FileMan's "Replace Explorer"): folders and drives open in filemar on double-click.
-//! Only below `HKCU\Software\Classes` (no administrator rights, undone at any time); the previous default verb is
-//! kept and restored. Virtual folders (Control Panel, Recycle Bin, This PC) stay with Explorer.
+//! "Open folders with filemar" (FileMan's "Replace Explorer"): folders, drives and This PC (e.g. its desktop icon)
+//! open in filemar on double-click. Only below `HKCU\Software\Classes` (no administrator rights, undone at any
+//! time); the previous default verb is kept and restored. Other virtual folders (Control Panel, Recycle Bin) stay with
+//! Explorer.
 
 use super::registry;
 use std::io;
@@ -9,7 +10,12 @@ use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify
 
 const VERB: &str = "filemar";
 const PREVIOUS: &str = "filemarPrevious";
-const CLASSES: [&str; 2] = ["Directory", "Drive"];
+/// Registry classes and the argument filemar gets for each (`::{CLSID}`, see `filemar_core::launch`).
+const CLASSES: [(&str, &str); 3] = [
+    ("Directory", "\"%1\""),
+    ("Drive", "\"%1\""),
+    (r"CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "\"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\""),
+];
 
 fn shell_key(class: &str) -> String {
     format!(r"Software\Classes\{class}\shell")
@@ -18,7 +24,7 @@ fn shell_key(class: &str) -> String {
 /// Enabled and pointing to `exe` (a moved program counts as off, so turning it on registers it again).
 pub fn is_default(exe: &Path) -> bool {
     let exe = exe.to_string_lossy().to_lowercase();
-    CLASSES.iter().all(|class| {
+    CLASSES.iter().all(|(class, _)| {
         let key = shell_key(class);
         let command = registry::user_string(&format!(r"{key}\{VERB}\command"), "");
         registry::user_string(&key, "").as_deref() == Some(VERB)
@@ -27,7 +33,7 @@ pub fn is_default(exe: &Path) -> bool {
 }
 
 pub fn set(exe: Option<&Path>) -> io::Result<()> {
-    for class in CLASSES {
+    for (class, arg) in CLASSES {
         let key = shell_key(class);
         let current = registry::user_string(&key, "");
         match exe {
@@ -39,7 +45,7 @@ pub fn set(exe: Option<&Path>) -> io::Result<()> {
                 let verb = format!(r"{key}\{VERB}");
                 registry::set_user_string(&verb, "", filemar_core::i18n::t("Open in filemar"))?;
                 registry::set_user_string(&verb, "Icon", &format!("\"{}\",0", exe.display()))?;
-                registry::set_user_string(&format!(r"{verb}\command"), "", &format!("\"{}\" \"%1\"", exe.display()))?;
+                registry::set_user_string(&format!(r"{verb}\command"), "", &format!("\"{}\" {arg}", exe.display()))?;
             }
             None => {
                 if current.as_deref() == Some(VERB) {

@@ -20,6 +20,21 @@ impl FileList {
         self.reselect = Some(vec![name]);
     }
 
+    /// The folder was opened from outside in this tab: shows it unfiltered (reading it again) and selects `select`
+    /// once it is read.
+    pub fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, settings: &Settings) {
+        if self.search.is_some() {
+            self.navigate(folder, settings);
+        } else {
+            self.reset_find();
+            self.rebuild_view();
+            self.refresh();
+        }
+        if let Some(name) = select {
+            self.reselect = Some(vec![name]);
+        }
+    }
+
     /// Creates a shortcut to each selected item in the shown folder (Windows: "name - Shortcut.lnk"; elsewhere a
     /// symbolic link "Link to name") on a worker; the watcher shows them.
     pub fn create_shortcuts(&mut self) {

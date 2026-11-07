@@ -49,13 +49,16 @@ pub struct Tab {
     pub list: Option<FileList>,
     /// Embedded shells of the tab.
     pub terms: TabTerminals,
+    /// Item to select once the list exists and has read the folder (`/select` from the command line).
+    pub pending_select: Option<String>,
 }
 
 impl Tab {
     pub fn new(path: PathBuf) -> Self {
         let terms = TabTerminals::default();
         let history = History::default();
-        Self { id: new_tab_id(), path, history, group: None, pinned: false, view: None, list: None, terms }
+        let (group, view, list, pending_select) = (None, None, None, None);
+        Self { id: new_tab_id(), path, history, group, pinned: false, view, list, terms, pending_select }
     }
 
     /// A tab with only a shell in `path`.

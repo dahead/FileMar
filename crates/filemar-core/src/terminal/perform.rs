@@ -215,21 +215,7 @@ impl Term {
 fn file_url_path(url: &[u8]) -> Option<String> {
     let rest = url.strip_prefix(b"file://")?;
     let path = &rest[rest.iter().position(|&b| b == b'/')?..];
-    let mut out = Vec::with_capacity(path.len());
-    let mut i = 0;
-    while i < path.len() {
-        let hex = |b: u8| (b as char).to_digit(16);
-        if path[i] == b'%'
-            && let (Some(h), Some(l)) = (path.get(i + 1).and_then(|&b| hex(b)), path.get(i + 2).and_then(|&b| hex(b)))
-        {
-            out.push((h * 16 + l) as u8);
-            i += 3;
-            continue;
-        }
-        out.push(path[i]);
-        i += 1;
-    }
-    let path = String::from_utf8(out).ok()?;
+    let path = String::from_utf8(crate::launch::percent_decode(path)).ok()?;
     // Windows shells report `/C:/Users/…`.
     let windows = path.len() > 2 && path.as_bytes()[2] == b':';
     Some(if windows { path[1..].replace('/', "\\") } else { path })

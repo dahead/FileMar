@@ -39,6 +39,7 @@ pub fn tab_from_state(state: TabState) -> Tab {
         pinned: state.pinned,
         view: state.view,
         list: None,
+        pending_select: None,
     }
 }
 
