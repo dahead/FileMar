@@ -28,7 +28,7 @@ newer than this plan go into the phase whose area they belong to.
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
-| 16 – Remaining FileMan features | **in progress** – done: close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes; open: scroll speed setting, larger zoom (list in phase 16) |
+| 16 – Remaining FileMan features | **done** (2026-11-07): close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes, scroll speed, larger zoom; Linux checked headless, Windows parts clippy clean, not run |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -830,8 +830,10 @@ Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, uncha
   changes; undeliverable tabs open in a new window. A process started while another runs (single instance off) is
   not part of the session (like FileMan): one window, the session is neither restored nor saved. Linux checked
   headless (menu move and Wayland drag between two processes); Windows clippy clean, not run.
-- [ ] Settings: scroll speed (user, 2026-11-07: scrolling is rather slow today).
-- [ ] Zoom (Ctrl+wheel, Ctrl+Plus) goes further: larger maximum icon sizes (user, 2026-11-07).
+- [x] Settings → Files and folders → Scroll speed: rows per mouse wheel notch (1–10, default 3 like Explorer; was
+  egui's fixed 40 points ≈ 1.4 rows). Touchpads keep scrolling by their own distance.
+- [x] Zoom goes further: details/list up to 96 px, tiles 256, medium icons 128, large icons 512 px. The thumbnail
+  cache counts in 256 × 256 px units, so large thumbnails cannot take several hundred MB.
 - Later (user, 2026-11-07): self-test scenarios FileMan has and filemar lacks (`FILEMAR_BENCH_ONLY`): exit, shell,
   show, windows, fileops, groups, sessions, rename, zip, typeahead, network – once every feature is in, to check them.
 

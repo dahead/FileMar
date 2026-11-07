@@ -220,10 +220,20 @@ pub fn files(r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
     if r.visible(ui, &[label]) {
         ui.horizontal(|ui| {
             label_column(ui, label, m::SETTINGS_LABEL_WIDTH, m::CONTROL_HEIGHT);
-            let slider = egui::Slider::new(&mut s.large_icon_size, 64..=256).step_by(16.0).suffix(" px");
+            let slider = egui::Slider::new(&mut s.large_icon_size, 64..=512).step_by(16.0).suffix(" px");
             let resp = ui.add(slider);
             changed |= resp.drag_stopped() || (resp.changed() && !resp.dragged());
         });
+    }
+    let label = t("Scroll speed");
+    if r.visible(ui, &[label, t("Rows per mouse wheel notch")]) {
+        ui.horizontal(|ui| {
+            label_column(ui, label, m::SETTINGS_LABEL_WIDTH, m::CONTROL_HEIGHT);
+            let slider = egui::Slider::new(&mut s.scroll_lines, 1..=10).suffix(t(" rows"));
+            let resp = ui.add(slider);
+            changed |= resp.drag_stopped() || (resp.changed() && !resp.dragged());
+        });
+        r.help(ui, t("Rows per mouse wheel notch"));
     }
     let keys = [SortKey::Name, SortKey::Modified, SortKey::Type, SortKey::Size, SortKey::Created]
         .map(|k| (k, Command::get(Cmd::SortBy(k)).text()));

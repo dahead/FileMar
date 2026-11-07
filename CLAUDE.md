@@ -111,7 +111,7 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–15 are done; the
+Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–16 are done; the
 table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
 when it is done – the user starts each phase explicitly.
 

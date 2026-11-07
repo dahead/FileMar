@@ -148,6 +148,8 @@ pub struct Settings {
     pub folder_views: BTreeMap<String, ViewMode>,
     pub folder_colors: FolderColors,
     pub search_recursive: bool,
+    /// Rows scrolled per mouse wheel notch (1–10).
+    pub scroll_lines: u32,
     /// Preview pane right of the list, and its width (0 = default).
     pub show_preview: bool,
     pub preview_width: f32,
@@ -198,6 +200,7 @@ impl Default for Settings {
             show_thumbnails: false,
             hash_algorithm: Default::default(),
             large_icon_size: 96,
+            scroll_lines: 3,
             icon_sizes: IconSizes::default(),
             always_show_menu: false,
             fullscreen_show_tabs: true,
@@ -294,6 +297,7 @@ impl Settings {
     fn normalized(mut self, case: PathCase) -> Settings {
         self.folder_colors.set_case(case);
         self.large_icon_size = crate::zoom::clamp(ViewMode::LargeIcons, self.large_icon_size);
+        self.scroll_lines = self.scroll_lines.clamp(1, 10);
         for view in [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons] {
             self.set_icon_size(view, self.icon_size(view));
         }
