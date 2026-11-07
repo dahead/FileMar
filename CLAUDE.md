@@ -4,8 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # filemar – project rules
 
-filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **egui** (fixed decision, no other
-toolkit). See `PLAN.md` for scope and phases.
+filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI moves from **egui** to **GPUI**
+(Zed's UI framework, phase 17, decided 2026-11-07): the GPUI app grows in `crates/filemar-gpui` (`gpui` +
+`gpui_platform` pinned to one Zed commit in the workspace `Cargo.toml`, like the user's Widow project
+`~/RustroverProjects/widow`); the egui app in `crates/filemar` stays the product until the port reaches parity and is
+then deleted (stages in `PLAN.md` phase 17). New UI work goes into the GPUI crate. See `PLAN.md` for scope and phases.
 FileMan (`..\fileman`, C#/WPF) is a functional reference only – no compatibility with it is required.
 **filemar implements every feature in `docs/fileman-features.md`** (FileMan's FEATURES.md, copied into this repo), on
 Windows and Linux; the name is always filemar. FileMan is still being developed: when its FEATURES.md changes, copy it
@@ -48,6 +51,10 @@ over again (instructions in the file header). Before implementing a feature, che
   Claude may run `publish.py --dry-run` but never publishes (same rule as pushing).
   Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
+- `crates/filemar-gpui` (GPUI port) is its **own workspace** while egui exists (dependency conflict, `PLAN.md`
+  phase 17): run cargo inside that folder (`cargo build`, `cargo clippy`, `cargo fmt`); the first build clones Zed
+  and takes minutes. It cannot be cross-checked for Windows from Linux – build it on the Windows VM. Headless check:
+  `FILEMAR_HEADLESS_BIN=$PWD/crates/filemar-gpui/target/debug/filemar-gpui scripts/headless.sh run --fresh [folder]`.
 - Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs` and
   `crates/filemar-platform/benches/enumerate.rs`; a single one: `cargo bench -p filemar-core --bench listing`.
   `scripts/bench_compare.py` compares results against the baseline.

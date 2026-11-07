@@ -23,6 +23,9 @@ pub enum GpuProbe {
 pub struct FontFace {
     pub path: String,
     pub index: u32,
+    /// The font's family name ("Iosevka", "Segoe UI Variable"): GPUI selects fonts by family, not by file.
+    #[serde(default)]
+    pub family: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,7 +56,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = MachineCache {
             gpu: GpuProbe::Real("RTX 4080".into()),
-            ui_font: Some(FontFace { path: "/usr/share/fonts/TTF/Iosevka-Regular.ttc".into(), index: 3 }),
+            ui_font: Some(FontFace {
+                path: "/usr/share/fonts/TTF/Iosevka-Regular.ttc".into(),
+                index: 3,
+                family: "Iosevka".into(),
+            }),
         };
         cache.save(dir.path()).unwrap();
         assert_eq!(MachineCache::load(dir.path()), cache);

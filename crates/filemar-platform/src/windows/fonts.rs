@@ -5,11 +5,15 @@ use std::path::PathBuf;
 
 pub fn ui_font() -> Option<FontFace> {
     let fonts = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into())).join("Fonts");
-    ["SegUIVar.ttf", "segoeui.ttf"]
+    [("SegUIVar.ttf", "Segoe UI Variable"), ("segoeui.ttf", "Segoe UI")]
         .iter()
-        .map(|name| fonts.join(name))
-        .find(|path| path.is_file())
-        .map(|path| FontFace { path: path.to_string_lossy().into_owned(), index: 0 })
+        .map(|(name, family)| (fonts.join(name), family))
+        .find(|(path, _)| path.is_file())
+        .map(|(path, family)| FontFace {
+            path: path.to_string_lossy().into_owned(),
+            index: 0,
+            family: (*family).to_owned(),
+        })
 }
 
 /// The Windows display language, e.g. "de-DE".

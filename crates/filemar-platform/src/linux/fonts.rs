@@ -9,7 +9,11 @@ pub fn ui_font() -> Option<FontFace> {
     match_font("Iosevka:style=Regular")
         .filter(|(_, family)| family.contains("Iosevka"))
         .or_else(|| match_font("sans-serif"))
-        .map(|(face, _)| face)
+        .map(|(mut face, family)| {
+            // fontconfig lists every name of the family ("Iosevka,Iosevka Extended"); the first one is canonical.
+            face.family = family.split(',').next().unwrap_or_default().to_owned();
+            face
+        })
 }
 
 /// `(face, family)` of the best match for a fontconfig `pattern`.
@@ -23,7 +27,7 @@ fn match_font(pattern: &str) -> Option<(FontFace, String)> {
     let path = parts.next()?.to_owned();
     let index = parts.next()?.parse().ok()?;
     let family = parts.next().unwrap_or_default().to_owned();
-    (!path.is_empty()).then_some((FontFace { path, index }, family))
+    (!path.is_empty()).then_some((FontFace { path, index, family: String::new() }, family))
 }
 
 /// The message language from the environment (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`), e.g. "de_DE.UTF-8".
