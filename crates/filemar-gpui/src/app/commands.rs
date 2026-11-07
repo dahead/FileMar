@@ -81,6 +81,10 @@ impl Root {
             Cmd::CommandPalette => self.toggle_palette(super::palette::PaletteMode::Commands, window, cx),
             Cmd::QuickJump => self.toggle_palette(super::palette::PaletteMode::Jump, window, cx),
             Cmd::RecentFiles => self.toggle_palette(super::palette::PaletteMode::Files, window, cx),
+            Cmd::AlwaysShowMenuBar => cx.update_global::<Shared, _>(|s, _| {
+                s.settings.always_show_menu = !s.settings.always_show_menu;
+                s.save_settings();
+            }),
             Cmd::CloseWindow => window.remove_window(),
             Cmd::Exit => cx.quit(),
             _ => {}

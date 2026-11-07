@@ -2,20 +2,56 @@
 //! up in the keymap (`commands::keymap`, the user's shortcuts) and runs the command.
 
 use super::Root;
-use crate::commands::key::KeyboardShortcut;
+use crate::commands::Cmd;
+use crate::commands::key::{Key, KeyboardShortcut};
 use crate::commands::keymap;
 use gpui::{Context, KeyDownEvent, Window};
 
 impl Root {
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.alt_used();
+        let ks = &e.keystroke;
+        let m = ks.modifiers;
+        let exact = |key: &str| ks.key == key && !m.control && !m.alt && !m.shift && !m.platform;
+        // Exactly F10 toggles the menu bar (Shift+F10 opens the context menu).
+        if exact("f10") {
+            self.menu_bar.open = !self.menu_bar.open;
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        if exact("escape") && self.menu_bar.open && !typing(window) {
+            self.menu_bar.open = false;
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        // Ctrl+= zooms in as well (US layouts have "+" on Shift+=), while Zoom in keeps its default shortcut.
+        let zoom_in = crate::commands::Cmd::Zoom(true);
+        if ks.key == "="
+            && m.control
+            && !m.shift
+            && !m.alt
+            && keymap::shortcut(zoom_in) == crate::commands::Command::get(zoom_in).default_shortcut
+        {
+            cx.stop_propagation();
+            self.run_command(zoom_in, window, cx);
+            return;
+        }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         // While typing into a text field, plain keys (Space, letters, Delete …) are text, not commands.
         let m = shortcut.modifiers;
         let function_key = shortcut.logical_key.name().starts_with('F') && shortcut.logical_key.name().len() > 1;
-        if !m.command && !m.alt && !function_key && typing(window) {
+        let text_key = matches!(
+            shortcut.logical_key,
+            Key::A | Key::C | Key::X | Key::V | Key::Z | Key::ArrowLeft | Key::ArrowRight
+        );
+        let Some(command) = keymap::command_for(shortcut) else { return };
+        // F6 leaves a text field as well (focus cycle).
+        let pane = matches!(command.id, Cmd::FocusNextPane | Cmd::FocusPreviousPane);
+        if typing(window) && !pane && ((!m.command && !m.alt && !function_key) || (!m.shift && text_key)) {
             return;
         }
-        let Some(command) = keymap::command_for(shortcut) else { return };
         cx.stop_propagation();
         self.run_command(command.id, window, cx);
     }
