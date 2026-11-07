@@ -32,6 +32,7 @@ impl Runner {
         if let Some(peers) = &self.peers {
             peers.announce();
         }
+        self.release_unused_gpu();
         Some(state)
     }
 

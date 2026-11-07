@@ -224,6 +224,17 @@ impl Runner {
             let info = self.renderers.info(state.renderer.as_ref());
             state.app.set_renderer(&state.ctx, info, &self.shared);
         }
+        self.release_unused_gpu();
+    }
+
+    /// Drops the shared GPU device once no window renders with it (see [`Renderers::release_unused`]). Without any
+    /// window (between closing one and opening the next) the device stays.
+    pub(super) fn release_unused_gpu(&mut self) {
+        if self.windows.is_empty() {
+            return;
+        }
+        let gpu_windows = self.windows.values().filter(|s| !s.renderer.is_cpu()).count();
+        self.renderers.release_unused(gpu_windows);
     }
 
     /// Writes the session when it changed, at most every [`SESSION_SAVE_INTERVAL`]; returns when to check again.
