@@ -259,3 +259,9 @@ pub fn heading(text: impl Into<SharedString>, size: f32) -> Div {
 pub fn separator(p: &Palette) -> Div {
     div().h(px(1.0)).w_full().my(px(6.0)).bg(p.divider)
 }
+
+/// A push button that cannot be used now: no hover or press feedback, dimmed text. Give it a tooltip with the
+/// reason where one helps (Fluent: disable only together with the reason).
+pub fn disabled_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+    super::button_base(id, label, p).bg(mix(p.layer, p.text, 0.02)).text_color(p.text_tertiary)
+}

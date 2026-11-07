@@ -116,17 +116,18 @@ pub fn hit(l: &MapLayout, pointer: Option<Point<Pixels>>) -> Option<(u32, Option
     found
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn paint(
     l: &MapLayout,
     tree: &UsageTree,
     pointer: Option<Point<Pixels>>,
+    font: gpui::Font,
     p: &Palette,
     window: &mut Window,
     cx: &mut App,
 ) {
     let border: Hsla = p.layer.into();
     let font_size = px(m::FONT_SMALL);
-    let font = window.text_style().font();
     let mut wrapper = window.text_system().line_wrapper(font.clone(), font_size);
     let line_height = window.line_height();
     let (mut text, mut size_text) = (String::new(), String::new());

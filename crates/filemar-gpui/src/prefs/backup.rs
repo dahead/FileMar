@@ -54,7 +54,10 @@ impl Backup {
         let export = button("export", t("Export"), p);
         let import = button("import", t("Import"), p);
         let (export, import) = if self.running {
-            (export.text_color(p.text_tertiary), import.text_color(p.text_tertiary))
+            (
+                crate::widgets::controls::disabled_button("export", t("Export"), p),
+                crate::widgets::controls::disabled_button("import", t("Import"), p),
+            )
         } else {
             (
                 export.on_click(cx.listener(move |this, _, _, cx| {

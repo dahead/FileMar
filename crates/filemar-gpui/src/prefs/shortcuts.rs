@@ -96,7 +96,7 @@ pub fn rows(
         // Always there (disabled without changes), so the rows below never move when it becomes useful.
         let reset = button("reset-all", t("Reset all shortcuts"), p);
         let reset = if s.shortcuts.is_empty() {
-            reset.text_color(p.text_tertiary)
+            crate::widgets::controls::disabled_button("reset-all", t("Reset all shortcuts"), p)
         } else {
             reset.on_click(cx.listener(|this, _, _, cx| {
                 this.shortcuts.conflict = None;

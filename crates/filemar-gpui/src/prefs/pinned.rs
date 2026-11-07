@@ -64,7 +64,7 @@ impl PinnedPage {
         }
         let button = button("import-pins", import, p);
         let button = if self.running {
-            button.text_color(p.text_tertiary)
+            crate::widgets::controls::disabled_button("import-pins", import, p)
         } else {
             button.on_click(cx.listener(move |this, _, _, cx| {
                 this.pinned.running = true;

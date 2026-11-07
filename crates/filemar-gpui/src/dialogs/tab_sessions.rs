@@ -217,7 +217,7 @@ impl Render for TabSessions {
         let save = if can_save {
             primary_button("save", t("Save"), p).on_click(cx.listener(|this, _, _, cx| this.save(cx)))
         } else {
-            button("save", t("Save"), p).text_color(p.text_tertiary)
+            crate::widgets::controls::disabled_button("save", t("Save"), p)
         };
         let mut frame = modal::dialog_frame(m::DIALOG_WIDTH + 160.0, p)
             .id("tab-sessions")
