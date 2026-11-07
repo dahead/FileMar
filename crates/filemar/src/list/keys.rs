@@ -1,6 +1,6 @@
 //! Keyboard handling of the list: arrow keys, Page Up/Down, Home/End (Shift extends, Ctrl moves only the focus,
 //! Ctrl+Space toggles), Backspace goes up, and type-ahead: typing jumps to the next item starting with the typed
-//! text; repeating one letter cycles through the items starting with it.
+//! text; repeating one letter cycles through the items starting with it; a pause or Esc starts a new input.
 
 use super::layout::Nav;
 use super::selection::row_of;
@@ -25,6 +25,8 @@ enum Input {
     ToggleCursor,
     Up,
     Text(String, f64),
+    /// Esc: the next typed text starts a new type-ahead input.
+    EndTypeAhead,
 }
 
 pub(super) fn handle(list: &mut FileList, ui: &Ui, env: &mut Env) {
@@ -55,6 +57,7 @@ pub(super) fn handle(list: &mut FileList, ui: &Ui, env: &mut Env) {
             }
             Input::Up => list.go_up(env.settings),
             Input::Text(text, time) => type_ahead(list, &text, time),
+            Input::EndTypeAhead => list.type_ahead.reset(),
         }
     }
 }
@@ -71,6 +74,7 @@ fn key_input(key: Key, mods: Modifiers) -> Option<Input> {
         Key::End => Nav::End,
         Key::Space if mods.command => return Some(Input::ToggleCursor),
         Key::Backspace if !mods.any() => return Some(Input::Up),
+        Key::Escape => return Some(Input::EndTypeAhead),
         _ => return None,
     };
     // Alt+arrows are commands (back, forward, up).

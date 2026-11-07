@@ -7,6 +7,7 @@ mod fs_util;
 mod groups;
 mod rename;
 mod sessions;
+mod typeahead;
 mod zip;
 
 use super::check::{Check, Script};
@@ -17,4 +18,5 @@ pub static ALL: &[fn(bool) -> Box<dyn Check>] = &[
     |_| Script::boxed("Tab sessions", sessions::State::default(), sessions::steps()),
     |_| Script::boxed("Batch rename", rename::State::default(), rename::steps()),
     |_| Script::boxed("ZIP folders", zip::State::default(), zip::steps()),
+    |_| Script::boxed("Type-ahead", typeahead::State::default(), typeahead::steps()),
 ];
