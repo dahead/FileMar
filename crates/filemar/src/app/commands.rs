@@ -123,8 +123,10 @@ impl App {
             Cmd::RenameMultiple => self.open_batch_rename(shared),
             Cmd::Rename if self.list().is_some_and(|l| l.selected_count() > 1) => self.open_batch_rename(shared),
             Cmd::QuickLook => {
+                // Without a selection there is nothing to look at: Space then does nothing (closing always works).
+                let selected = self.list().is_some_and(|l| l.has_selection());
                 if let Some(q) = &mut self.quick_look {
-                    q.open = !q.open;
+                    q.open = !q.open && selected;
                 }
             }
             Cmd::Sidebar => {
@@ -307,6 +309,7 @@ impl App {
                     Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage => !list.is_read_only(),
                     Cmd::CompressToZip => list.has_selection() && !list.is_read_only(),
                     Cmd::Open => list.has_selection(),
+                    Cmd::QuickLook => list.has_selection() || self.quick_look.as_ref().is_some_and(|q| q.open),
                     Cmd::SelectDifferences => list.is_comparing(),
                     Cmd::CopyHash => list.selected_files() > 0 && !list.is_read_only(),
                     Cmd::Copy => list.has_selection(),
