@@ -8,6 +8,10 @@ use gpui::{Context, KeyDownEvent, Window};
 
 impl Root {
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(cmd) = Self::backtick_command(e) {
+            cx.stop_propagation();
+            return self.run_command(cmd, window, cx);
+        }
         if self.terminal_keeps_key(e, window, cx) {
             return;
         }

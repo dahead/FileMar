@@ -94,6 +94,26 @@ impl Root {
         }
     }
 
+    /// Whether a preview command can run now (`None` for other commands): quick look needs a selection to open.
+    pub fn preview_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+        match cmd {
+            Cmd::QuickLook => {
+                let selected = self.active_list().is_some_and(|l| l.read(cx).has_selection());
+                Some(selected || self.quick_look_open(cx))
+            }
+            _ => None,
+        }
+    }
+
+    /// Check marks of the preview commands (`None` for other commands).
+    pub fn preview_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+        match cmd {
+            Cmd::QuickLook => Some(self.quick_look_open(cx)),
+            Cmd::PreviewPane => Some(Shared::get(cx).settings.show_preview),
+            _ => None,
+        }
+    }
+
     /// The preview commands; false for other commands.
     pub(super) fn run_preview_command(&mut self, cmd: Cmd, cx: &mut Context<Self>) -> bool {
         match cmd {

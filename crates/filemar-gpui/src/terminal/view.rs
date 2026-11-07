@@ -82,7 +82,7 @@ pub fn metrics(window: &Window) -> (Font, Size<Pixels>) {
     let id = ts.resolve_font(&font);
     let w = ts.advance(id, px(m::TERMINAL_FONT), 'M').map_or(px(m::TERMINAL_FONT * 0.6), |s| s.width);
     let scale = window.scale_factor();
-    let h = (m::TERMINAL_FONT * 1.25 * scale).ceil() / scale;
+    let h = (m::TERMINAL_FONT * 1.2 * scale).ceil() / scale;
     (font, size(w, px(h)))
 }
 

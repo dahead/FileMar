@@ -10,7 +10,7 @@ use filemar_platform::preview_host::HostState;
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, Context, Font, InteractiveElement as _, IntoElement,
     ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, StyledText, TextRun, Window, canvas, div,
-    list, px, rgb,
+    list, px, relative, rgb,
 };
 use std::rc::Rc;
 use std::time::Duration;
@@ -85,7 +85,13 @@ fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font) -> AnyEle
     } else {
         runs
     };
-    div().pl(px(indent)).text_size(px(size)).child(StyledText::new(text).with_runs(runs)).into_any_element()
+    let line_height = if line.style == LineStyle::Mono { 1.25 } else { 1.4 };
+    div()
+        .pl(px(indent))
+        .text_size(px(size))
+        .line_height(relative(line_height))
+        .child(StyledText::new(text).with_runs(runs))
+        .into_any_element()
 }
 
 fn text_view(view: &TextView, p: &'static Palette, window: &Window) -> AnyElement {
