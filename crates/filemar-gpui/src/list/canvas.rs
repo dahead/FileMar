@@ -1,0 +1,235 @@
+//! One paint of the file list on a GPUI canvas: geometry for the current view, scrolling, the visible items, the
+//! rubber band, the sticky column header (details), scroll bars and the empty-folder message; and the window-level
+//! mouse listeners that feed [`super::pointer`]. Only visible items are touched, so a 100k folder paints like a
+//! small one.
+
+use super::geom::{Rect, V2, v2};
+use super::layout::Layout;
+use super::paint::IconCtx;
+use super::text::{Align, Painter, Size};
+use super::{FileList, columns, details, grid};
+use crate::icons::Icons;
+use crate::shared::Shared;
+use crate::theme::metrics as m;
+use filemar_core::i18n::t;
+use filemar_core::settings::ViewMode;
+use gpui::{
+    BorrowAppContext as _, Bounds, Context, CursorStyle, DispatchPhase, Entity, Hitbox, HitboxBehavior, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollDelta, ScrollWheelEvent, Styled as _,
+    Window, canvas,
+};
+
+/// Where the content is on screen in this paint.
+#[derive(Clone, Copy)]
+pub(super) struct Frame {
+    pub layout: Layout,
+    /// Window position of the content origin.
+    pub origin: V2,
+    /// Visible part of the content, in content coordinates.
+    pub viewport: Rect,
+    /// Visible part on screen, without the sticky header.
+    pub clip: Rect,
+}
+
+impl Frame {
+    pub fn screen_rect(&self, r: Rect) -> Rect {
+        r.translate(self.origin)
+    }
+}
+
+/// Cell size of the icon views for an icon of `icon` points.
+pub(super) fn icon_cell(icon: f32) -> V2 {
+    v2(icon + m::ICON_CELL_EXTRA_WIDTH, icon + m::ICON_CELL_TEXT_HEIGHT)
+}
+
+/// The canvas element painting `list`.
+pub(super) fn element(list: Entity<FileList>) -> impl IntoElement {
+    let pre = list.clone();
+    canvas(
+        move |bounds, window, _cx| {
+            let _ = &pre;
+            window.insert_hitbox(bounds, HitboxBehavior::Normal)
+        },
+        move |bounds, hitbox, window, cx| list.update(cx, |l, cx| l.paint(bounds, hitbox, window, cx)),
+    )
+    .size_full()
+}
+
+impl FileList {
+    fn paint(&mut self, bounds: Bounds<Pixels>, hitbox: Hitbox, window: &mut Window, cx: &mut Context<Self>) {
+        self.reload_if_stale(cx);
+        self.sync_cut(cx);
+        let (icon, thumbnails_on, sort_key) = {
+            let s = &Shared::get(cx).settings;
+            (s.icon_size(self.mode) as f32, s.show_thumbnails, s.sort.key)
+        };
+        let area = Rect::from_bounds(bounds);
+        let layout = match self.mode {
+            ViewMode::Details => {
+                let (search, git, cloud) = (self.search_scope(), self.git_status().is_some(), self.is_cloud());
+                columns::arrange(&mut self.header, &Shared::get(cx).settings, cloud, git, search);
+                Layout::details(self.header.total_width(), icon)
+            }
+            ViewMode::List => Layout::list(area.size(), icon),
+            ViewMode::Tiles => Layout::tiles(area.size(), icon),
+            ViewMode::MediumIcons | ViewMode::LargeIcons => Layout::grid(icon_cell(icon), area.size()),
+        };
+        self.layout = layout;
+        let details_view = self.mode == ViewMode::Details;
+        let top = if details_view { m::LIST_HEADER_HEIGHT } else { 0.0 };
+        let before = self.scroll.offset;
+        self.scroll.update(layout.content_size(self.view.len(), area.size()), area.size());
+        if let Some(item) = self.scroll.to_item.take()
+            && let Some(row) = super::selection::row_of(&self.view, item)
+        {
+            self.scroll.show(layout.item_rect(row), top);
+        }
+        if self.scroll.offset != before && self.rename.is_some() {
+            cx.notify(); // the rename field follows
+        }
+        self.origin = area.min - self.scroll.offset;
+        self.body = Rect::from_min_max(v2(area.left(), area.top() + top), area.max);
+        let over = hitbox.is_hovered(window);
+        let pointer = V2::from_point(window.mouse_position());
+        self.pointer.pos = pointer;
+        if self.pointer.band.is_none() && !self.header.is_busy() {
+            self.pointer.hovered = if over { self.layout.hit(pointer - self.origin, self.view.len()) } else { None };
+            if self.scroll.on_bar(pointer) || !self.body.contains(pointer) {
+                self.pointer.hovered = None;
+            }
+        }
+        let frame = Frame {
+            layout,
+            origin: self.origin,
+            viewport: Rect::from_min_size(self.scroll.offset, area.size()),
+            clip: self.body,
+        };
+        let old_tip = (self.pointer.tip.map(|t| t.1), self.pointer.git_tip.map(|g| g.1));
+        self.pointer.tip = None;
+        self.pointer.git_tip = None;
+        let scale = window.scale_factor();
+        let this = cx.entity().downgrade();
+        Icons::ensure(cx);
+        cx.update_global::<Icons, _>(|icons, cx| {
+            if self.icon_generation.1 != self.load_generation {
+                self.icon_generation = (icons.new_folder(self.icon_generation.0), self.load_generation);
+            }
+            icons.drop_evicted(window);
+            let mut painter = Painter::new(window, cx);
+            let thumbnails = thumbnails_on
+                && (!matches!(self.mode, ViewMode::Details | ViewMode::List) || icon >= details::THUMBNAIL_MIN);
+            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.palette };
+            painter.clipped(area, |pt| {
+                pt.clipped(frame.clip, |pt| match self.mode {
+                    ViewMode::Details => details::paint(self, pt, &frame, &mut ic, icon),
+                    _ => grid::paint(self, pt, &frame, &mut ic, icon),
+                });
+                self.paint_band(pt, &frame);
+                if details_view {
+                    let bar = Rect::from_min_max(area.min, v2(area.right(), area.top() + m::LIST_HEADER_HEIGHT));
+                    columns::paint(self, pt, bar, self.origin.x + m::LIST_MARGIN, pointer, sort_key);
+                }
+                self.empty_message(pt, frame.clip);
+                self.scroll.paint(pt, self.body, pointer, self.palette);
+            });
+            if ic.icons.take_missed() {
+                ic.icons.wait(this.clone());
+            }
+        });
+        if (self.pointer.tip.map(|t| t.1), self.pointer.git_tip.map(|g| g.1)) != old_tip {
+            cx.notify(); // the tooltip target moved (render places it)
+        }
+        if self.header.on_grip(pointer) {
+            window.set_cursor_style(CursorStyle::ResizeLeftRight, &hitbox);
+        }
+        if self.band_autoscroll() {
+            window.request_animation_frame();
+        }
+        listen(this, hitbox, window);
+    }
+
+    fn paint_band(&self, painter: &mut Painter, frame: &Frame) {
+        let Some(band) = &self.pointer.band else { return };
+        let rect = frame.screen_rect(band.rect());
+        if rect.width() < 1.0 && rect.height() < 1.0 {
+            return;
+        }
+        let p = self.palette;
+        painter.clipped(frame.clip, |pt| {
+            pt.rect(rect, 0.0, super::text::faded(p.accent, 0.15));
+            pt.stroke(rect, 0.0, 1.0, p.accent);
+        });
+    }
+
+    fn empty_message(&self, painter: &mut Painter, clip: Rect) {
+        if !self.view.is_empty() || self.is_loading() {
+            return;
+        }
+        let text = match &self.error {
+            Some(e) => e.as_str(),
+            None if self.is_search_running() => t("Searching …"),
+            None if self.search.is_some() => t("No results. Try a shorter text or another scope."),
+            None if self.is_filtered() => t("No items match the filter."),
+            None => t("This folder is empty."),
+        };
+        let p = self.palette;
+        let color = if self.error.is_some() { super::paint::ERROR } else { p.text_tertiary };
+        let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
+        painter.text(pos, Align::Center, text, Size::Body, color);
+    }
+}
+
+/// The window-level mouse listeners of this paint: presses over the list, and moves and releases while the list
+/// has the pointer (dragging), so a band or a column drag goes on outside the list.
+fn listen(this: gpui::WeakEntity<FileList>, hitbox: Hitbox, window: &mut Window) {
+    let (list, hb) = (this.clone(), hitbox.clone());
+    window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
+            return;
+        }
+        let p = V2::from_point(e.position);
+        let _ = list.update(cx, |l, cx| l.mouse_down(e.button, p, e.modifiers, e.click_count, window, cx));
+        if e.button == MouseButton::Left {
+            window.capture_pointer(hb.id);
+        }
+    });
+    let (list, hb) = (this.clone(), hitbox.clone());
+    window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble {
+            return;
+        }
+        let over = hb.is_hovered(window);
+        let p = V2::from_point(e.position);
+        let left = e.pressed_button == Some(MouseButton::Left);
+        let _ = list.update(cx, |l, cx| {
+            if over || left {
+                l.mouse_move(p, left, e.modifiers, cx);
+            } else {
+                l.mouse_exit(cx);
+            }
+        });
+    });
+    let (list, hb) = (this.clone(), hitbox.clone());
+    window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble || e.button != MouseButton::Left {
+            return;
+        }
+        let _ = hb.is_hovered(window);
+        let p = V2::from_point(e.position);
+        let _ = list.update(cx, |l, cx| l.mouse_up(p, cx));
+    });
+    window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
+            return;
+        }
+        let line = f32::from(window.line_height()) * 3.0;
+        let d = e.delta.pixel_delta(gpui::px(line));
+        let lines = match e.delta {
+            ScrollDelta::Lines(l) => l.y,
+            ScrollDelta::Pixels(p) => f32::from(p.y) / 50.0,
+        };
+        let delta = v2(f32::from(d.x), f32::from(d.y));
+        let _ = this.update(cx, |l, cx| l.wheel(delta, lines, e.modifiers, cx));
+        cx.stop_propagation();
+    });
+}

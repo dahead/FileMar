@@ -1,0 +1,141 @@
+//! The list's element: the painted canvas ([`super::canvas`]) with the inline rename field and the tooltips of
+//! shortened names on top, and the status bar text of the list ([`FileList::status_text`]).
+
+use super::geom::Rect;
+use super::{FileList, canvas};
+use crate::shared::Shared;
+use crate::theme::{self, metrics as m};
+use crate::widgets::{self, Tooltip};
+use filemar_core::i18n::t;
+use gpui::{
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+
+/// What the window's status bar shows for the list.
+pub struct StatusText {
+    /// "1,234 items  ·  3 selected  ·  2.1 MB  ·  12 GB free  ·  Git: main".
+    pub main: String,
+    /// The last message (an error in the error color).
+    pub message: Option<(String, bool)>,
+}
+
+impl Render for FileList {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = theme::palette(Shared::get(cx).settings.theme, window);
+        self.palette = p;
+        self.ensure_rename_input(window, cx);
+        let mut root = div()
+            .id("file_list")
+            .key_context("FileList")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .bg(p.content)
+            .text_color(p.text)
+            .text_size(px(m::FONT_BODY))
+            .child(canvas::element(cx.entity()));
+        let origin = self.area_origin();
+        if let Some((rect, item)) = self.pointer.tip {
+            let name = SharedString::from(self.display_name(item as usize).to_owned());
+            root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
+        }
+        if let Some((rect, label)) = self.pointer.git_tip {
+            root = root.child(overlay(rect, origin).id("git_tip").tooltip(Tooltip::text(label)));
+        }
+        if let Some(rect) = self.rename_rect(cx)
+            && let Some(r) = &self.rename
+            && let Some((input, _)) = &r.input
+        {
+            let field: AnyElement = widgets::text_field(input, p, window, cx).size_full().into_any_element();
+            root = root.child(overlay(rect, origin).child(field));
+            if let Some(problem) = r.problem {
+                let tip = div()
+                    .absolute()
+                    .left(px(rect.left() - origin.0))
+                    .top(px(rect.bottom() - origin.1 + 2.0))
+                    .px(px(6.0))
+                    .py(px(3.0))
+                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .bg(p.popup)
+                    .border_1()
+                    .border_color(p.divider)
+                    .text_size(px(m::FONT_SMALL))
+                    .text_color(super::paint::ERROR)
+                    .child(problem);
+                root = root.child(tip);
+            }
+        }
+        root
+    }
+}
+
+/// An absolutely placed box over `rect` (window coordinates) inside the list at `origin`.
+fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
+    div()
+        .absolute()
+        .left(px(rect.left() - origin.0))
+        .top(px(rect.top() - origin.1))
+        .w(px(rect.width()))
+        .h(px(rect.height()))
+}
+
+impl FileList {
+    /// Window position of the list's top left corner in the last paint.
+    fn area_origin(&self) -> (f32, f32) {
+        let top = if self.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
+        (self.body.left(), self.body.top() - top)
+    }
+
+    /// Status bar text: item count, selection with total size, loading state, free space, compare and Git state,
+    /// and the last message.
+    pub fn status_text(&self) -> StatusText {
+        let mut text = String::new();
+        super::format::thousands(self.view.len() as u64, &mut text);
+        text.push_str(t(if self.view.len() == 1 { " item" } else { " items" }));
+        if self.is_loading() {
+            text.push_str(t("  ·  loading …"));
+        }
+        let count = self.sel.count();
+        if count > 0 {
+            text.push_str("  ·  ");
+            super::format::thousands(count as u64, &mut text);
+            text.push_str(t(" selected"));
+            let mut bytes = 0u64;
+            let mut files = 0usize;
+            for item in self.sel.in_order(&self.view) {
+                let it = self.listing.item(item as usize);
+                if !it.is_dir() {
+                    bytes += it.size;
+                    files += 1;
+                }
+            }
+            if files > 0 {
+                let mut size = String::new();
+                super::format::size_human(bytes, &mut size);
+                text.push_str("  ·  ");
+                text.push_str(&size);
+            }
+        }
+        if let Some(disk) = self.disk {
+            let mut free = String::new();
+            super::format::size_human(disk.free, &mut free);
+            text.push_str("  ·  ");
+            text.push_str(&free);
+            text.push_str(t(" free"));
+        }
+        self.compare_summary(&mut text);
+        if let Some(status) = self.git_status().filter(|g| !g.branch.is_empty()) {
+            text.push_str("  ·  ");
+            text.push_str(&filemar_core::tf!("Git: {}", status.branch));
+            if !status.tracking.is_empty() {
+                text.push_str(" (");
+                text.push_str(&status.tracking);
+                text.push(')');
+            }
+        }
+        StatusText { main: text, message: self.message.clone() }
+    }
+}

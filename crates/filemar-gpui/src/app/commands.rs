@@ -8,7 +8,6 @@ use gpui::{BorrowAppContext as _, Context, Window};
 
 impl Root {
     pub fn run_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
-        let list = self.active_list();
         match cmd {
             Cmd::NewTab => {
                 let path = self.tabs.active_tab().path.clone();
@@ -31,56 +30,13 @@ impl Root {
                 self.activate_tab(index.min(self.tabs.tabs.len() - 1), window, cx);
             }
             Cmd::Back | Cmd::Forward => self.history_step(cmd == Cmd::Back, cx),
-            Cmd::ParentFolder => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.go_up(cx));
-                }
-            }
-            Cmd::Refresh => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.refresh(cx));
-                }
-            }
-            Cmd::HiddenItems => {
-                let show = cx.update_global::<Shared, _>(|s, _| {
-                    s.settings.show_hidden = !s.settings.show_hidden;
-                    s.save_settings();
-                    s.settings.show_hidden
-                });
-                for list in self.tabs.tabs.iter().filter_map(|t| t.list.clone()) {
-                    list.update(cx, |l, cx| l.set_show_hidden(show, cx));
-                }
-            }
             Cmd::Theme(theme) => cx.update_global::<Shared, _>(|s, _| {
                 s.settings.theme = theme;
                 s.save_settings();
             }),
-            Cmd::SortBy(key) => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| {
-                        let order = filemar_core::listing::sort::SortOrder { key, descending: key.starts_descending() };
-                        l.set_sort(order, cx)
-                    });
-                }
-            }
-            Cmd::SelectAll => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.select_all(cx));
-                }
-            }
-            Cmd::InvertSelection => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.invert_selection(cx));
-                }
-            }
-            Cmd::Open => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.open_cursor(cx));
-                }
-            }
             Cmd::CloseWindow => window.remove_window(),
             Cmd::Exit => cx.quit(),
-            _ => {}
+            _ => self.run_list_command(cmd, window, cx),
         }
         cx.notify();
     }

@@ -1,0 +1,75 @@
+//! "Calculate folder sizes" (View menu): the folders of the list get their total size in the Size column. A worker
+//! computes one folder after the other and reports each as it is done, so sizes appear progressively; sorting by
+//! size follows. Results for another folder (the list moved on) are dropped and stop the worker.
+
+use super::FileList;
+use super::receive::Async;
+use filemar_core::control::Control;
+use filemar_core::folder_sizes;
+use filemar_core::listing::ItemMeta;
+use std::collections::HashSet;
+use std::path::PathBuf;
+
+/// Folders of one load generation whose size is known (their `size` holds the total).
+#[derive(Default)]
+pub(super) struct SizedDirs {
+    generation: u64,
+    items: HashSet<u32>,
+    job: Option<Control>,
+}
+
+impl FileList {
+    /// Starts computing the sizes of the shown folders.
+    pub fn calculate_folder_sizes(&mut self) {
+        let dirs: Vec<(u32, PathBuf)> = self
+            .view
+            .iter()
+            .filter(|&&i| self.listing.item(i as usize).is_dir())
+            .map(|&i| (i, self.item_path(i as usize)))
+            .collect();
+        if dirs.is_empty() || self.is_read_only() {
+            return;
+        }
+        if let Some(old) = self.sized.job.take() {
+            old.cancel();
+        }
+        let control = Control::new();
+        self.sized.job = Some(control.clone());
+        let (tx, wake, generation, reader) =
+            (self.async_tx.clone(), self.wake.clone(), self.load_generation, self.platform.dir_reader());
+        let _ = std::thread::Builder::new().name("folder-sizes".into()).spawn(move || {
+            for (item, path) in dirs {
+                let Ok(size) = folder_sizes::compute(&path, reader.as_ref(), &control, &mut |_| {}) else { return };
+                if tx.send(Async::FolderSize(generation, item, size.bytes)).is_err() {
+                    return;
+                }
+                wake();
+            }
+        });
+    }
+
+    /// A folder size arrived from the worker.
+    pub(super) fn set_folder_size(&mut self, generation: u64, item: u32, bytes: u64) {
+        if generation != self.load_generation {
+            if let Some(job) = self.sized.job.take() {
+                job.cancel();
+            }
+            return;
+        }
+        if self.sized.generation != generation {
+            self.sized = SizedDirs { generation, items: HashSet::new(), job: self.sized.job.take() };
+        }
+        let it = *self.listing.item(item as usize);
+        let meta = ItemMeta { attrs: it.attrs, size: bytes, modified: it.modified, created: it.created };
+        self.listing.set_meta(item as usize, meta);
+        self.sized.items.insert(item);
+        if self.sort.key == filemar_core::listing::sort::SortKey::Size {
+            self.resort();
+        }
+    }
+
+    /// The size of folder `item` is known (shown in the Size column).
+    pub(super) fn folder_size_known(&self, item: u32) -> bool {
+        self.sized.generation == self.load_generation && self.sized.items.contains(&item)
+    }
+}

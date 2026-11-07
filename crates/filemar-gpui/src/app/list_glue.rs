@@ -1,0 +1,148 @@
+//! The window's side of the file list: the list's events the window handles (column menu, new tabs, recent files,
+//! …) and the commands that act on the active tab's list, with their enabled and checked state.
+
+use super::Root;
+use crate::commands::{Cmd, NO_FOLDER_COLOR};
+use crate::list::{FileList, ListEvent};
+use crate::shared::Shared;
+use filemar_core::copy_path::PathFormat;
+use filemar_core::folder_colors::PALETTE;
+use gpui::{BorrowAppContext as _, Context, Entity, Window};
+
+impl Root {
+    /// List events that are not about navigation (those are in `Root::list_event`).
+    pub(super) fn list_glue_event(
+        &mut self,
+        list: Entity<FileList>,
+        event: &ListEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            ListEvent::ColumnMenu(at) => {
+                let entries = list.read(cx).column_menu_entries(cx);
+                self.open_menu(entries, *at, window, cx);
+            }
+            ListEvent::OpenInNewTab(path) => {
+                // Like a browser's middle click: the new tab opens behind the current one.
+                self.tabs.open(path.clone(), None, false);
+            }
+            ListEvent::Opened(files) => {
+                cx.update_global::<Shared, _>(|s, _| {
+                    let case = s.platform.path_case();
+                    for file in files {
+                        s.session.recent_files.visit(&file.to_string_lossy(), case);
+                    }
+                    s.session_dirty = true;
+                });
+            }
+            // Hooks for parts ported elsewhere: the undo stack (file operations), the "open N files?" question
+            // (dialogs; answer with `FileList::open_selected_confirmed`) and the native drag & drop (`DragStart`
+            // carries the paths and, for ZIP items, their extracted copies).
+            ListEvent::Undo(_) | ListEvent::ConfirmOpen(_) | ListEvent::StartDrag(_) => {}
+            ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::ContextMenu(_) => {}
+        }
+    }
+
+    /// Commands acting on the file list of the active tab (and list settings shared by all lists).
+    pub(super) fn run_list_command(&mut self, cmd: Cmd, _window: &mut Window, cx: &mut Context<Self>) {
+        match cmd {
+            Cmd::HiddenItems => toggle(cx, |s| &mut s.show_hidden),
+            Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
+            Cmd::SortBy(key) => cx.update_global::<Shared, _>(|s, _| {
+                let sort = &mut s.settings.sort;
+                if sort.key != key {
+                    sort.key = key;
+                    sort.descending = key.starts_descending();
+                }
+                s.save_settings();
+            }),
+            Cmd::SortDescending(descending) => cx.update_global::<Shared, _>(|s, _| {
+                s.settings.sort.descending = descending;
+                s.save_settings();
+            }),
+            _ => {
+                let Some(list) = self.active_list() else { return };
+                list.update(cx, |l, cx| list_command(l, cmd, cx));
+            }
+        }
+    }
+
+    /// Whether a list command can run now (`None`: not a list command).
+    pub fn list_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+        let list = self.active_list()?;
+        let l = list.read(cx);
+        let ro = l.is_read_only();
+        Some(match cmd {
+            Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
+            Cmd::RenameMultiple => l.selected_count() > 1 && !ro,
+            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::PasteIntoFolder if ro => false,
+            Cmd::FolderColor(_) => l.selected_folders() > 0 && !ro,
+            Cmd::ExtractHere | Cmd::ExtractTo => l.selected_zips() > 0,
+            Cmd::OpenWith | Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
+            Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => !ro,
+            Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !ro,
+            Cmd::Open | Cmd::Copy => l.has_selection(),
+            Cmd::SelectDifferences => l.is_comparing(),
+            Cmd::CopyHash => l.selected_files() > 0 && !ro,
+            Cmd::OpenInNewTab => l.selected_folders() > 0,
+            Cmd::OpenFileLocation => l.can_open_location(),
+            _ => return None,
+        })
+    }
+
+    /// Check mark of a list command (`None`: not a toggle or choice of the list).
+    pub fn list_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+        let s = &Shared::get(cx).settings;
+        match cmd {
+            Cmd::HiddenItems => Some(s.show_hidden),
+            Cmd::ShowThumbnails => Some(s.show_thumbnails),
+            Cmd::SortBy(key) => Some(s.sort.key == key),
+            Cmd::SortDescending(descending) => Some(s.sort.descending == descending),
+            Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
+            _ => None,
+        }
+    }
+}
+
+/// Flips a boolean setting and saves it (every list follows the settings).
+fn toggle(cx: &mut Context<Root>, field: impl FnOnce(&mut filemar_core::settings::Settings) -> &mut bool) {
+    cx.update_global::<Shared, _>(|s, _| {
+        let value = field(&mut s.settings);
+        *value = !*value;
+        s.save_settings();
+    });
+}
+
+fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
+    match cmd {
+        Cmd::Open => l.open_selected(cx),
+        Cmd::OpenInNewTab => l.open_selected_in_new_tabs(cx),
+        Cmd::OpenFileLocation => l.open_file_location(cx),
+        Cmd::OpenInTerminal => l.open_terminal(),
+        Cmd::CreateShortcut => l.create_shortcuts(),
+        Cmd::Refresh => l.refresh(cx),
+        Cmd::SelectAll => l.select_all(cx),
+        Cmd::InvertSelection => l.invert_selection(cx),
+        Cmd::SelectDifferences => l.select_differences(cx),
+        Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
+        Cmd::NewFolder => l.create_new(true),
+        Cmd::NewTextDocument => l.create_new(false),
+        Cmd::CopyPath => l.copy_paths(PathFormat::Full, cx),
+        Cmd::CopyPathAs(format) => l.copy_paths(format, cx),
+        Cmd::CopyHash => {
+            let algorithm = Shared::get(cx).settings.hash_algorithm;
+            l.copy_hashes(algorithm);
+        }
+        Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
+        Cmd::View(mode) => l.set_mode(mode, cx),
+        Cmd::Zoom(larger) => l.zoom(larger, cx),
+        Cmd::FolderColor(index) => {
+            let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
+            l.set_folder_color(color, cx);
+        }
+        Cmd::ParentFolder => l.go_up(cx),
+        _ => return,
+    }
+    cx.notify();
+}

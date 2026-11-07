@@ -11,11 +11,13 @@
 mod app;
 mod archive;
 mod commands;
+mod icons;
 mod list;
 mod persist;
 mod shared;
 mod tabs;
 mod theme;
+mod watch;
 mod widgets;
 
 use filemar_core::machine::MachineCache;
