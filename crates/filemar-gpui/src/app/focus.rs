@@ -1,0 +1,79 @@
+//! Keyboard focus between the panes (F6 / Shift+F6, like Explorer): address bar → filter → navigation pane → file
+//! list → shell, skipping what is not shown.
+
+use super::Root;
+use crate::shared::Shared;
+use gpui::{Context, Window};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Pane {
+    Address,
+    Filter,
+    Sidebar,
+    List,
+    Shell,
+}
+
+const ORDER: [Pane; 5] = [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List, Pane::Shell];
+
+impl Root {
+    fn current_pane(&self, window: &Window, cx: &gpui::App) -> Pane {
+        if self.chrome.nav.editing() || self.second.as_ref().is_some_and(|s| s.nav.editing()) {
+            Pane::Address
+        } else if self.search_focused(window, cx) {
+            Pane::Filter
+        } else if self.chrome.sidebar_focus.is_focused(window) {
+            Pane::Sidebar
+        } else if self.focused_terminal(window, cx).is_some() {
+            Pane::Shell
+        } else {
+            Pane::List
+        }
+    }
+
+    fn pane_available(&self, pane: Pane, cx: &gpui::App) -> bool {
+        let tab = self.tabs.active_tab();
+        let tab_only = self.chrome.tab_only;
+        match pane {
+            Pane::Address => !tab_only,
+            Pane::Filter => !tab_only && tab.list.is_some(),
+            Pane::Sidebar => !tab_only && Shared::get(cx).settings.show_sidebar,
+            Pane::List => tab.list.is_some(),
+            Pane::Shell => tab.terms.visible() && tab.terms.active_session().is_some(),
+        }
+    }
+
+    /// Moves the keyboard focus to the next (`forward`) or previous shown pane.
+    pub(super) fn cycle_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let current = self.current_pane(window, cx);
+        let at = ORDER.iter().position(|p| *p == current).unwrap_or(3);
+        let n = ORDER.len();
+        let next = (1..n)
+            .map(|step| ORDER[if forward { (at + step) % n } else { (at + n - step) % n }])
+            .find(|p| self.pane_available(*p, cx));
+        let Some(next) = next else { return };
+        // Leave the current pane: no text field, shell or sidebar keeps the keyboard.
+        self.chrome.nav.end_edit();
+        if let Some(second) = self.second.as_mut() {
+            second.nav.end_edit();
+        }
+        self.chrome.sidebar.focus = None;
+        self.second_focused = false;
+        match next {
+            Pane::Address => self.begin_address_edit(window, cx),
+            Pane::Filter => {
+                if let Some(list) = self.tabs.active_list() {
+                    let scope = list.read(cx).find().scope;
+                    self.focus_search(scope, window, cx);
+                }
+            }
+            Pane::Sidebar => self.focus_sidebar(window, cx),
+            Pane::List => self.focus_list(window, cx),
+            Pane::Shell => {
+                let session = self.tabs.active_tab().terms.active_session().cloned();
+                self.focus_session(session.as_ref(), window, cx);
+            }
+        }
+        cx.notify();
+    }
+}

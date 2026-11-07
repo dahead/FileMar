@@ -16,7 +16,7 @@ const MENU_FOLDERS: usize = 15;
 impl Root {
     /// Shows `path` in the active tab (recorded in its history).
     pub fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if let Some(list) = self.active_list() {
+        if let Some(list) = self.tabs.active_list().cloned() {
             list.update(cx, |l, cx| l.navigate(path, cx));
         }
     }
@@ -56,6 +56,12 @@ impl Root {
     }
 
     pub(super) fn nav_action(&mut self, action: NavAction, window: &mut Window, cx: &mut Context<Self>) {
+        if self.second_has_focus() {
+            self.second_nav(action, cx);
+            self.focus_list(window, cx);
+            cx.notify();
+            return;
+        }
         match action {
             NavAction::Back => self.history_jump(true, 1, cx),
             NavAction::Forward => self.history_jump(false, 1, cx),
@@ -82,7 +88,14 @@ impl Root {
             });
         };
         match action {
+            // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
+            SideAction::Go(path) if Shared::get(cx).network.unreachable(&path) => {
+                let name = path.to_string_lossy().into_owned();
+                self.show_message(filemar_core::tf!("{} is not reachable right now.", name), true, cx);
+                Shared::get(cx).network.check_now();
+            }
             SideAction::Go(path) => {
+                self.second_focused = false;
                 self.go(path, cx);
                 self.focus_list(window, cx);
             }
@@ -97,25 +110,14 @@ impl Root {
             SideAction::RemoveFavorite(path) => settings(cx, &|s| {
                 s.favorites.remove_folder(&path.to_string_lossy(), case);
             }),
+            // On a worker, then the monitor checks again; an error goes to the status bar.
             SideAction::Reconnect(path, remote) => {
-                let platform = Shared::get(cx).platform;
-                cx.background_executor()
-                    .spawn(async move {
-                        if let Err(e) = platform.reconnect_network(&path, &remote, true) {
-                            eprintln!("cannot reconnect {}: {e}", path.display());
-                        }
-                    })
-                    .detach();
+                let shared = Shared::get(cx);
+                shared.network.connect(shared.platform, path, Some(remote));
             }
             SideAction::Disconnect(path) => {
-                let platform = Shared::get(cx).platform;
-                cx.background_executor()
-                    .spawn(async move {
-                        if let Err(e) = platform.disconnect_network(&path) {
-                            eprintln!("cannot disconnect {}: {e}", path.display());
-                        }
-                    })
-                    .detach();
+                let shared = Shared::get(cx);
+                shared.network.connect(shared.platform, path, None);
             }
         }
         cx.notify();
@@ -129,7 +131,10 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let history = &self.tabs.active_tab().history;
+        let history = match &self.second {
+            Some(s) if self.second_focused => &s.history,
+            _ => &self.tabs.active_tab().history,
+        };
         let list = if back { &history.back } else { &history.forward };
         let weak = cx.weak_entity();
         let entries: Vec<MenuEntry> = list

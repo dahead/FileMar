@@ -20,10 +20,15 @@ use std::path::{MAIN_SEPARATOR, PathBuf};
 impl Root {
     /// Turns the address bar into a text field with the whole path selected.
     pub fn begin_address_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.begin_address_edit_on(self.second_has_focus(), window, cx);
+    }
+
+    /// The address bar of the tab's list or (`second`) of the second list turns into a text field.
+    pub(super) fn begin_address_edit_on(&mut self, second: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.chrome.tab_only {
             return;
         }
-        let path = self.tabs.active_tab().path.to_string_lossy().into_owned();
+        let path = self.side_folder(second, cx).to_string_lossy().into_owned();
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("Type a path, e.g. ~/Documents"));
             input.forward_keys = true;
@@ -31,18 +36,19 @@ impl Root {
             input.select_all(cx);
             input
         });
-        let subscription =
-            cx.subscribe_in(&input, window, |root, _, e: &InputEvent, window, cx| root.address_event(e, window, cx));
+        let subscription = cx.subscribe_in(&input, window, move |root, _, e: &InputEvent, window, cx| {
+            root.address_event(second, e, window, cx)
+        });
         let focus = gpui::Focusable::focus_handle(input.read(cx), cx);
         window.focus(&focus, cx);
-        self.chrome.nav.edit = Some(Edit { input, subscription, completion: Completion::default() });
+        self.nav_of(second).edit = Some(Edit { input, subscription, completion: Completion::default() });
         cx.notify();
     }
 
-    fn address_event(&mut self, e: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(edit) = self.chrome.nav.edit.as_mut() else { return };
+    fn address_event(&mut self, second: bool, e: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(edit) = self.nav_of(second).edit.as_mut() else { return };
         match e {
-            InputEvent::Changed => self.update_completion(cx),
+            InputEvent::Changed => self.update_completion(second, cx),
             InputEvent::Key("down") | InputEvent::Key("up") => {
                 edit.completion.step(matches!(e, InputEvent::Key("down")))
             }
@@ -52,28 +58,28 @@ impl Root {
                     let mut text = chosen.to_string_lossy().into_owned();
                     text.push(MAIN_SEPARATOR);
                     edit.input.update(cx, |input, cx| input.set_text(text, cx));
-                    self.update_completion(cx);
+                    self.update_completion(second, cx);
                 }
             }
             InputEvent::Submit => {
                 let text = edit.input.read(cx).text().to_owned();
                 let target = edit.completion.chosen().cloned();
-                self.chrome.nav.edit = None;
-                let folder = self.tabs.active_tab().path.clone();
+                self.nav_of(second).edit = None;
+                let folder = self.side_folder(second, cx);
                 match target {
-                    Some(path) => self.nav_action(NavAction::Go(path), window, cx),
+                    Some(path) => self.side_nav(second, NavAction::Go(path), window, cx),
                     None if !text.trim().is_empty() => {
-                        self.nav_action(NavAction::Go(expand(&text, &folder)), window, cx)
+                        self.side_nav(second, NavAction::Go(expand(&text, &folder)), window, cx)
                     }
                     None => self.focus_list(window, cx),
                 }
             }
             InputEvent::Cancel => {
-                self.chrome.nav.edit = None;
+                self.nav_of(second).edit = None;
                 self.focus_list(window, cx);
             }
             // GPUI may report a blur while the field still has the focus (focus set during a key press).
-            InputEvent::Blur if !edit.input.read(cx).is_focused(window) => self.chrome.nav.edit = None,
+            InputEvent::Blur if !edit.input.read(cx).is_focused(window) => self.nav_of(second).edit = None,
             InputEvent::Blur => {}
             InputEvent::Key(_) => {}
         }
@@ -81,9 +87,9 @@ impl Root {
     }
 
     /// Recomputes the suggestions; reads the typed folder's subfolders in the background when needed.
-    fn update_completion(&mut self, cx: &mut Context<Self>) {
-        let folder = self.tabs.active_tab().path.clone();
-        let Some(edit) = self.chrome.nav.edit.as_mut() else { return };
+    fn update_completion(&mut self, second: bool, cx: &mut Context<Self>) {
+        let folder = self.side_folder(second, cx);
+        let Some(edit) = self.nav_of(second).edit.as_mut() else { return };
         let text = edit.input.read(cx).text().to_owned();
         let Some(dir) = edit.completion.update(&text, &folder) else { return };
         let shared = Shared::get(cx);
@@ -93,13 +99,13 @@ impl Root {
         cx.spawn(async move |root, cx| {
             let result = task.await;
             let _ = root.update(cx, |root, cx| {
-                let Some(edit) = root.chrome.nav.edit.as_mut() else { return };
+                let Some(edit) = root.nav_of(second).edit.as_mut() else { return };
                 let names = match result {
                     Subfolders::Ready(names) => names,
                     Subfolders::Failed(_) => Default::default(),
                 };
                 edit.completion.arrived(dir, names);
-                root.update_completion(cx);
+                root.update_completion(second, cx);
                 cx.notify();
             });
         })
@@ -107,8 +113,14 @@ impl Root {
     }
 
     /// The text field and its suggestions.
-    pub(super) fn address_edit(&self, p: &'static Palette, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let Some(edit) = self.chrome.nav.edit.as_ref() else { return div().into_any_element() };
+    pub(super) fn address_edit(
+        &self,
+        second: bool,
+        p: &'static Palette,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(edit) = self.nav_ref(second).edit.as_ref() else { return div().into_any_element() };
         let completion = &edit.completion;
         let mut field = div().relative().flex_1().min_w_0().px(px(8.0)).child(edit.input.clone());
         if !completion.items.is_empty() {
@@ -144,8 +156,8 @@ impl Root {
                             gpui::MouseButton::Left,
                             cx.listener(move |root, _, window, cx| {
                                 cx.stop_propagation();
-                                root.chrome.nav.edit = None;
-                                root.nav_action(NavAction::Go(target.clone()), window, cx);
+                                root.nav_of(second).edit = None;
+                                root.side_nav(second, NavAction::Go(target.clone()), window, cx);
                             }),
                         )
                         .child(path.to_string_lossy().into_owned()),
@@ -166,8 +178,9 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let hidden = Shared::get(cx).settings.show_hidden;
-        self.chrome.nav.picker.open = Some((index, folder.clone()));
-        match self.chrome.nav.picker.cached(&folder, hidden) {
+        let second = self.second_has_focus();
+        self.nav_of(second).picker.open = Some((index, folder.clone()));
+        match self.nav_of(second).picker.cached(&folder, hidden) {
             Some(result) => self.show_picker(index, &folder, result, at, window, cx),
             None => {
                 let loading = MenuEntry::item(t("Reading subfolders …"), |_, _| {}).enabled(false);
@@ -178,10 +191,10 @@ impl Root {
                 cx.spawn_in(window, async move |root, cx| {
                     let result = task.await;
                     let _ = root.update_in(cx, |root, window, cx| {
-                        root.chrome.nav.picker.store(folder.clone(), hidden, result.clone());
+                        root.nav_of(second).picker.store(folder.clone(), hidden, result.clone());
                         // Only while the menu of this chevron is still open.
                         let open =
-                            root.chrome.nav.picker.open.as_ref().is_some_and(|(i, f)| *i == index && *f == folder);
+                            root.nav_of(second).picker.open.as_ref().is_some_and(|(i, f)| *i == index && *f == folder);
                         if open && root.menu.is_some() {
                             root.show_picker(index, &folder, result, at, window, cx);
                         }
@@ -201,7 +214,8 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let next = self.chrome.nav.crumbs.list.get(index + 1).map(|c| c.label.clone());
+        let second = self.second_has_focus();
+        let next = self.nav_ref(second).crumbs.list.get(index + 1).map(|c| c.label.clone());
         let entries: Vec<MenuEntry> = match result {
             Subfolders::Failed(e) => vec![MenuEntry::item(e, |_, _| {}).enabled(false)],
             Subfolders::Ready(names) if names.is_empty() => {
@@ -229,7 +243,7 @@ impl Root {
             entries.iter().position(|e| matches!(e, MenuEntry::Item { label, .. } if label.as_ref() == n))
         });
         self.open_menu(entries, at, window, cx);
-        self.chrome.nav.picker.open = Some((index, folder.to_path_buf()));
+        self.nav_of(second).picker.open = Some((index, folder.to_path_buf()));
         if let Some((menu, _, _)) = &self.menu {
             menu.update(cx, |menu, _| {
                 menu.set_size(px(240.0), Some(px(m::PICKER_MAX_HEIGHT)));

@@ -26,18 +26,20 @@ impl Root {
         Shared::get(cx).settings.reduce_motion == ReduceMotion::On
     }
 
-    /// Status bar items of the file operations: the message, and while operations run (or finished with errors)
-    /// their summary and overall progress.
-    pub(super) fn ops_status(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut items = Vec::new();
-        if let Some((text, error)) = &self.fops.message {
-            let color = if *error { card::error(p) } else { p.text_secondary };
-            items.push(div().min_w_0().truncate().text_color(color).child(text.clone()).into_any_element());
-        }
+    /// The file operations' message in the status bar (left, after the list's text).
+    pub(super) fn ops_message(&self, p: &Palette) -> Option<AnyElement> {
+        let (text, error) = self.fops.message.as_ref()?;
+        let color = if *error { card::error(p) } else { p.text_secondary };
+        Some(div().min_w_0().truncate().text_color(color).child(text.clone()).into_any_element())
+    }
+
+    /// While operations run (or finished with errors): their summary and overall progress for the right end of the
+    /// status bar; a click opens the panel.
+    pub(super) fn ops_status(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let ops = Operations::get(cx);
         let active = ops.active_count();
         if active == 0 && ops.error_count() == 0 {
-            return items;
+            return None;
         }
         let color = if ops.any_conflict() {
             card::warn(p)
@@ -65,9 +67,7 @@ impl Root {
         } else {
             summary
         };
-        items.push(div().flex_1().into_any_element());
-        items.push(summary.into_any_element());
-        items
+        Some(summary.into_any_element())
     }
 
     /// The panel and the modal dialog, drawn above the window's content.

@@ -158,6 +158,10 @@ pub const FIND_BOX_MAX_WIDTH: f32 = 340.0;
 /// Row of quick filter chips below the navigation bar.
 pub const CHIPS_BAR_HEIGHT: f32 = 36.0;
 pub const CHIP_HEIGHT: f32 = 26.0;
+/// The accent line over the list with the focus while two lists are shown.
+pub const FOCUS_LINE: f32 = 2.0;
+/// Narrowest width of either list while two lists are shown.
+pub const DUAL_MIN_WIDTH: f32 = 240.0;
 /// Preview pane on the right of the list.
 pub const PREVIEW_WIDTH: f32 = 320.0;
 pub const PREVIEW_MIN_WIDTH: f32 = 200.0;

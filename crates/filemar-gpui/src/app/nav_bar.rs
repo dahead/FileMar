@@ -20,17 +20,8 @@ use gpui::{
 const RECENT_WIDTH: f32 = 26.0;
 
 impl Root {
-    /// The search box at the right end of the navigation bar: filled by the search port (`find/`); `None` leaves
-    /// the address bar the whole width.
-    pub(super) fn search_box_slot(
-        &mut self,
-        _width: f32,
-        _window: &mut Window,
-        _cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        None
-    }
-
+    /// The navigation bar row; with the second list shown, each list has its bar above it and the row splits
+    /// where the second list begins.
     pub(super) fn nav_bar(
         &mut self,
         p: &'static Palette,
@@ -38,23 +29,50 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let width = f32::from(window.viewport_size().width);
+        let row = div().flex().flex_none().h(px(m::NAV_BAR_HEIGHT)).bg(p.layer);
+        match self.second_split(window, cx) {
+            Some(split) => row
+                .child(self.nav_part(false, split, p, window, cx))
+                .child(div().flex_none().w(px(1.0)).h_full().bg(p.divider))
+                .child(self.nav_part(true, (width - split - 1.0).max(0.0), p, window, cx)),
+            None => row.child(self.nav_part(false, width, p, window, cx)),
+        }
+    }
+
+    /// One list's bar, `width` wide (`second`: the second list's, without search box and recent folders).
+    fn nav_part(
+        &mut self,
+        second: bool,
+        width: f32,
+        p: &'static Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let find_width = (width * m::FIND_BOX_SHARE).clamp(m::FIND_BOX_MIN_WIDTH, m::FIND_BOX_MAX_WIDTH);
-        let search = if self.active_list().is_some() { self.search_box_slot(find_width, window, cx) } else { None };
-        let tab = self.tabs.active_tab();
-        let can_back = !tab.history.back.is_empty();
-        let can_forward = !tab.history.forward.is_empty();
-        let can_up = filemar_core::virtual_folder::parent(&tab.path, true).is_some();
+        let search = if second { None } else { self.search_box_slot(find_width, window, cx) };
+        let (can_back, can_forward, folder) = match (&self.second, second) {
+            (Some(s), true) => {
+                (!s.history.back.is_empty(), !s.history.forward.is_empty(), s.list.read(cx).folder().to_path_buf())
+            }
+            _ => {
+                let tab = self.tabs.active_tab();
+                (!tab.history.back.is_empty(), !tab.history.forward.is_empty(), tab.path.clone())
+            }
+        };
+        let can_up = filemar_core::virtual_folder::parent(&folder, true).is_some();
         let buttons = 8.0 + 3.0 * (m::NAV_BUTTON + 2.0) + 6.0;
         let right = 6.0 + m::NAV_BUTTON + 8.0 + search.as_ref().map_or(0.0, |_| find_width + 10.0);
         let address_width = (width - buttons - right).max(0.0);
-        let address = self.address_bar(address_width, p, window, cx);
+        let address = self.address_bar(second, &folder, address_width, p, window, cx);
         let nav_button =
             |id: &'static str, g: Glyph, enabled: bool, tip: String, action: NavAction, cx: &mut Context<Self>| {
                 let action2 = action.clone();
                 icon_button(id, g, enabled, p)
                     .tooltip(Tooltip::text(tip))
                     .when(enabled, |d| {
-                        d.on_click(cx.listener(move |root, _, window, cx| root.nav_action(action2.clone(), window, cx)))
+                        d.on_click(
+                            cx.listener(move |root, _, window, cx| root.side_nav(second, action2.clone(), window, cx)),
+                        )
                     })
                     .on_mouse_down(
                         MouseButton::Right,
@@ -66,14 +84,16 @@ impl Root {
                     )
             };
         div()
+            .id(if second { "nav_second" } else { "nav_main" })
             .flex()
             .flex_none()
             .items_center()
             .gap(px(2.0))
-            .h(px(m::NAV_BAR_HEIGHT))
+            .w(px(width))
+            .h_full()
             .pl(px(8.0))
             .pr(px(8.0))
-            .bg(p.layer)
+            .capture_any_mouse_down(cx.listener(move |root, _, _, cx| root.set_second_focused(second, cx)))
             .child(nav_button("nav_back", Glyph::Back, can_back, tooltip(t("Back"), Cmd::Back), NavAction::Back, cx))
             .child(nav_button(
                 "nav_forward",
@@ -101,16 +121,19 @@ impl Root {
                 cx,
             ))
             .children(search.map(|s| div().flex_none().w(px(find_width)).ml(px(8.0)).child(s)))
+            .into_any_element()
     }
 
     fn address_bar(
         &mut self,
+        second: bool,
+        folder: &std::path::Path,
         width: f32,
         p: &'static Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let editing = self.chrome.nav.edit.is_some();
+        let editing = self.nav_of(second).edit.is_some();
         let frame = div()
             .id("address")
             .relative()
@@ -122,15 +145,13 @@ impl Root {
             .border_1()
             .border_color(if editing { p.accent } else { p.divider });
         if editing {
-            return frame.child(self.address_edit(p, window, cx)).into_any_element();
+            return frame.child(self.address_edit(second, p, window, cx)).into_any_element();
         }
-        let folder = self.tabs.active_tab().path.clone();
         let font = self.font.clone();
-        self.chrome
-            .nav
+        self.nav_of(second)
             .crumbs
-            .rebuild(&folder, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
-        let area = width - 4.0 - RECENT_WIDTH - 4.0;
+            .rebuild(folder, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
+        let area = width - 4.0 - if second { 0.0 } else { RECENT_WIDTH + 4.0 };
         let recent = div()
             .id("nav_recent")
             .flex()
@@ -150,7 +171,7 @@ impl Root {
             .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
         frame
             .cursor(CursorStyle::IBeam)
-            .on_click(cx.listener(|root, _, window, cx| root.begin_address_edit(window, cx)))
+            .on_click(cx.listener(move |root, _, window, cx| root.begin_address_edit_on(second, window, cx)))
             .child(
                 div()
                     .flex()
@@ -160,18 +181,20 @@ impl Root {
                     .items_center()
                     .pl(px(4.0))
                     .overflow_hidden()
-                    .children(self.crumbs(area, p, cx)),
+                    .children(self.crumbs(second, area, p, cx)),
             )
-            .child(recent)
+            .when(!second, |d| d.child(recent))
             .into_any_element()
     }
 
     /// The breadcrumb buttons and chevrons that fit in `width`; the leading ones go into a "…" menu.
-    fn crumbs(&mut self, width: f32, p: &'static Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let crumbs = &self.chrome.nav.crumbs;
+    fn crumbs(&mut self, second: bool, width: f32, p: &'static Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let menu_open = self.menu.is_some();
+        let nav = self.nav_ref(second);
+        let crumbs = &nav.crumbs;
         let first = crumbs.first_shown(width);
         let last = crumbs.list.len().saturating_sub(1);
-        let open = self.chrome.nav.picker.open.as_ref().map(|(i, _)| *i).filter(|_| self.menu.is_some());
+        let open = nav.picker.open.as_ref().map(|(i, _)| *i).filter(|_| menu_open);
         let mut out = Vec::with_capacity(crumbs.list.len() * 2 + 1);
         let hover = mix(p.content, p.text, 0.09);
         if first > 0 {
@@ -207,21 +230,24 @@ impl Root {
             used += w + m::CRUMB_CHEVRON;
             let (go, tab) = (crumb.path.clone(), crumb.path.clone());
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
+            // A file drag over a crumb drops into that folder.
+            let drop_folder = (!filemar_core::virtual_folder::is_this_pc(&crumb.path)).then(|| crumb.path.clone());
+            let crumb_el = crumb_box(("crumb", i), hover);
             out.push(
-                crumb_box(("crumb", i), hover)
+                crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))
                     .w(px(w))
                     .px(px(CRUMB_PAD))
                     .text_color(color)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .when(i != last, |d| {
                         d.on_click(cx.listener(move |root, _, window, cx| {
-                            root.nav_action(NavAction::Go(go.clone()), window, cx)
+                            root.side_nav(second, NavAction::Go(go.clone()), window, cx)
                         }))
                     })
                     .on_mouse_up(
                         MouseButton::Middle,
                         cx.listener(move |root, _, window, cx| {
-                            root.nav_action(NavAction::GoNewTab(tab.clone()), window, cx)
+                            root.side_nav(second, NavAction::GoNewTab(tab.clone()), window, cx)
                         }),
                     )
                     .when(crumb.width + 2.0 * CRUMB_PAD > w, |d| d.tooltip(Tooltip::text(crumb.label.clone())))

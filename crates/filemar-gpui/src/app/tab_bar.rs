@@ -16,10 +16,13 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
 use crate::windows::Windows;
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, TextRun, Window, div, point,
+    AnyElement, Context, DragMoveEvent, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, TextRun, Window, div, point,
     prelude::FluentBuilder as _, px,
 };
+
+/// Hovering a tab this long during a file drag shows it.
+const SPRING_DELAY: f64 = 0.6;
 
 /// Width of `text` at `size` in the UI font (`font`: the family, else the window's default).
 pub(super) fn text_width(window: &Window, font: Option<&SharedString>, text: &str, size: f32) -> f32 {
@@ -95,7 +98,7 @@ impl Root {
             let next_plain = items.get(n + 1).is_some_and(|x| matches!(x.kind, Kind::Tab(j) if j != self.tabs.active));
             let el = match item.kind {
                 Kind::Chip(g) => self.chip_element(item, g, height, cx),
-                Kind::Tab(i) => self.tab_element(item, i, next_plain, height, p, cx),
+                Kind::Tab(i) => self.tab_element(item, i, next_plain, height, p, window, cx),
             };
             clip = clip.child(div().absolute().left(px(item.x - strip.left)).top(px(m::TAB_TOP_GAP)).child(el));
         }
@@ -137,7 +140,7 @@ impl Root {
     /// Opens the "List all tabs" menu under its button.
     pub(super) fn open_tab_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let send = self.tab_sender(cx);
-        let entries = list_menu::entries(&self.tabs, &send);
+        let entries = list_menu::entries(&self.tabs, &send, cx);
         let x = f32::from(window.viewport_size().width) - m::CAPTION_BUTTON_WIDTH * 3.0 - 320.0;
         self.open_menu(entries, point(px(x.max(0.0)), px(m::TITLE_BAR_HEIGHT)), window, cx);
         if let Some((menu, _, _)) = &self.menu {
@@ -145,6 +148,7 @@ impl Root {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn tab_element(
         &self,
         item: &Item,
@@ -152,8 +156,11 @@ impl Root {
         next_plain: bool,
         height: f32,
         p: &'static Palette,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
+        let icon = super::sidebar::cached_folder_icon(folder, window, cx);
         let tab = &self.tabs.tabs[i];
         let id = tab.id;
         let active = i == self.tabs.active;
@@ -166,6 +173,9 @@ impl Root {
             group: self.tabs.group_of(i).map(|g| crate::tabs::menu::rgb(g.color)),
             separator: !active && !hovered && next_plain,
             loading: tab.is_loading(cx),
+            icon,
+            shell: tab.terms.shell_tab,
+            title: tab.title(cx).into_owned().into(),
         };
         let show_close =
             !tab.pinned && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
@@ -220,10 +230,23 @@ impl Root {
             )
             .children(close);
         // No preview card over a drag or an open menu.
-        if !dragging && self.menu.is_none() {
+        if !dragging && self.menu.is_none() && !cx.has_active_drag() {
             el = el.tooltip(hover::card(&self.tabs, tab, cx));
         }
-        el.into_any_element()
+        // Files dropped on a tab go into its folder; hovering it a moment during a file drag shows it.
+        let el = el
+            .on_drag_move::<crate::drop::FileDrag>(cx.listener(
+                move |root, e: &DragMoveEvent<crate::drop::FileDrag>, window, cx| {
+                    root.spring_over(id, e.bounds.contains(&e.event.position), window, cx);
+                },
+            ))
+            .on_drag_move::<gpui::ExternalPaths>(cx.listener(
+                move |root, e: &DragMoveEvent<gpui::ExternalPaths>, window, cx| {
+                    root.spring_over(id, e.bounds.contains(&e.event.position), window, cx);
+                },
+            ));
+        let folder = (!tab.terms.shell_tab).then(|| tab.path.clone());
+        crate::drop::target(el, folder, crate::theme::mix(p.window, p.accent, 0.25)).into_any_element()
     }
 
     fn chip_element(&self, item: &Item, g: usize, height: f32, cx: &mut Context<Self>) -> AnyElement {
@@ -280,6 +303,36 @@ impl Root {
                 }),
             )
             .into_any_element()
+    }
+
+    /// A file drag moved; `inside`: over tab `id`. Hovering a tab [`SPRING_DELAY`] shows it ("spring-loaded").
+    fn spring_over(&mut self, id: u64, inside: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let bar = &mut self.tabs.bar;
+        if !inside {
+            if bar.spring.is_some_and(|(t, _)| t == id) {
+                bar.spring = None;
+            }
+            return;
+        }
+        if bar.spring.is_some_and(|(t, _)| t == id) {
+            return;
+        }
+        let since = anim::now();
+        bar.spring = Some((id, since));
+        cx.spawn_in(window, async move |root, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs_f64(SPRING_DELAY)).await;
+            let _ = root.update_in(cx, |root, window, cx| {
+                // Still over the same tab, and the drag still runs.
+                if root.tabs.bar.spring != Some((id, since)) || !cx.has_active_drag() {
+                    return;
+                }
+                root.tabs.bar.spring = None;
+                if let Some(i) = root.tabs.position_of(id).filter(|&i| i != root.tabs.active) {
+                    root.activate_tab(i, window, cx);
+                }
+            });
+        })
+        .detach();
     }
 
     /// Closes tab `id` with the pointer (close button, middle click): the tabs keep their width while the pointer

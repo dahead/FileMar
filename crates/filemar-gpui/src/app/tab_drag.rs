@@ -114,7 +114,7 @@ impl Root {
     }
 
     /// The dragged tabs under the pointer (in the bar, or floating when detached).
-    pub(super) fn drag_ghost(&self, p: &'static Palette, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn drag_ghost(&self, p: &'static Palette, scale: f32, cx: &Context<Self>) -> Option<AnyElement> {
         let drag = self.tabs.bar.drag.as_ref()?;
         let bar = &self.tabs.bar;
         let height = bar.strip.bottom - bar.strip.top - m::TAB_TOP_GAP;
@@ -135,12 +135,20 @@ impl Root {
                 Kind::Tab(i) => {
                     let group = target.unwrap_or_else(|| self.tabs.group_of(i).map(|g| rgb(g.color)));
                     line = line.or(group);
+                    let tab = &self.tabs.tabs[i];
+                    let px = (m::ICON_SMALL * scale).round() as u32;
+                    let icon = cx
+                        .try_global::<crate::icons::Icons>()
+                        .and_then(|icons| icons.ready_folder_icon(paint::folder_color(tab, settings), px));
                     let look = paint::TabLook {
                         active: i == self.tabs.active,
                         hovered: false,
                         group,
                         separator: false,
                         loading: false,
+                        icon,
+                        shell: tab.terms.shell_tab,
+                        title: tab.title(cx).into_owned().into(),
                     };
                     paint::tab(&self.tabs.tabs[i], &look, g.w, height, p, settings)
                 }
