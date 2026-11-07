@@ -208,7 +208,7 @@ mod tests {
         settings.favorites.add_folder("/a", case);
         settings.favorites.add_folder("/b", case);
         let mut side = Sidebar::default();
-        side.sync(&settings, 0, Some(&[]));
+        side.sync(&settings, 0, Some(&[]), &Default::default());
         // Two favorites and "This PC" leading the drives.
         assert_eq!(side.visible_rows().count(), 3);
         side.toggle(Section::Favorites);
@@ -223,7 +223,7 @@ mod tests {
         let case = filemar_core::paths::PathCase::Sensitive;
         settings.favorites.add_folder("/a", case);
         let mut side = Sidebar::default();
-        side.sync(&settings, 0, Some(&[]));
+        side.sync(&settings, 0, Some(&[]), &Default::default());
         side.move_focus(Some(5), false);
         assert_eq!(side.focus, Some(1));
         side.move_focus(Some(-5), false);
