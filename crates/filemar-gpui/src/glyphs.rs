@@ -2,8 +2,8 @@
 //! icon, drawn as paths so they stay sharp at every scale. Sizes are in points around the element's center.
 
 use gpui::{
-    AnyElement, Bounds, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Rgba, Styled as _, Window, canvas, div,
-    point, px,
+    AnyElement, Bounds, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Rgba, Styled as _, Window, canvas,
+    div, point, px,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
