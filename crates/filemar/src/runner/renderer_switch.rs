@@ -123,6 +123,15 @@ impl Renderers {
         self.gpu = Gpu::Unavailable;
     }
 
+    /// Drops the shared device when no window renders with it (none can present with it, e.g. a compositor without
+    /// GPU buffers): the driver libraries and the device's memory go, and later windows stay on the CPU renderer.
+    pub fn release_unused(&mut self, gpu_windows: usize) {
+        if gpu_windows == 0 && matches!(self.gpu, Gpu::Ready(_)) {
+            eprintln!("no window can present with the GPU, releasing it");
+            self.gpu = Gpu::Unavailable;
+        }
+    }
+
     pub fn info(&self, renderer: &dyn Renderer) -> RendererInfo {
         let software_only = renderer.is_cpu() && self.machine.gpu == GpuProbe::None;
         RendererInfo { name: renderer.name().to_owned(), software_only }

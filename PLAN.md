@@ -692,8 +692,13 @@ Result (2026-11-06; Linux checked in the headless sway, Windows code clippy clea
   mostly the GPU driver libraries loaded by the GPU probe (Vulkan ICDs incl. Mesa's LLVM, ~260 MB RSS file-backed)
   – unavoidable while the GPU renderer is used; a CPU-only start is ~105 MB RSS. mimalloc holds ~63 MB there with
   only ~17 MB live: purging freed memory at once (`purge_delay = 0`) cuts the end of the self-test from ~560 MB to
-  ~465 MB but makes sort/filter frames 25–40 % slower, so it was not taken (performance first). Still open: drop
-  the GPU device when no window can present with it.
+  ~465 MB but makes sort/filter frames 25–40 % slower, so it was not taken (performance first).
+- Done later (open-items pass, 2026-11-07): the shared GPU device is dropped once no window renders with it
+  (`Renderers::release_unused`, checked after the probe switch, opening and closing windows) – e.g. a real GPU whose
+  driver cannot present to the compositor's windows (headless sway: Radeon 760M, pixman). The Vulkan ICDs are
+  unloaded; RADV's `libLLVM` stays mapped (LLVM cannot be unloaded, ~80 MB clean file pages the kernel can drop).
+  Windows hidden in the tray keep the GPU: egui-wgpu's textures have no `COPY_SRC`, so they cannot be read back for
+  the CPU renderer.
 - `scripts/headless.sh`: `FILEMAR_HEADLESS_BIN` runs another binary (e.g. the release build).
 
 ### Phase 14 – Feature list gaps

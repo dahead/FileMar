@@ -83,6 +83,7 @@ impl Runner {
         self.windows.insert(id, state);
         self.order.push(id);
         self.shared.session_dirty = true;
+        self.release_unused_gpu();
         Ok(id)
     }
 
