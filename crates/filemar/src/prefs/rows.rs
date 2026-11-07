@@ -91,9 +91,10 @@ impl<'a> Rows<'a> {
     pub fn help(&self, ui: &mut Ui, text: &str) {
         if !text.is_empty() {
             ui.add_space(-2.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.add_space(m::SETTINGS_HELP_INDENT);
-                ui.label(RichText::new(text).small().color(self.palette.text_secondary));
+            // An indented block, so wrapped lines stay indented as well.
+            let margin = egui::Margin { left: m::SETTINGS_HELP_INDENT as i8, ..Default::default() };
+            egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
+                ui.add(egui::Label::new(RichText::new(text).small().color(self.palette.text_secondary)).wrap());
             });
         }
     }
