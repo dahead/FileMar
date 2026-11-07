@@ -71,6 +71,11 @@ impl Root {
         cx.notify();
     }
 
+    /// The open dialog's view (the self-test reaches into it).
+    pub(super) fn bench_dialog(&self) -> Option<AnyView> {
+        self.dialogs.slot.as_ref().map(|s| s.view.clone())
+    }
+
     pub fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.dialogs.slot.take().is_some() {
             self.focus_list(window, cx);

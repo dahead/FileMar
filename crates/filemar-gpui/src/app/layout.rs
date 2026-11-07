@@ -14,6 +14,7 @@ use gpui::{
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let bench_frame = crate::bench::frame::begin();
         self.sync_chrome(window, cx);
         crate::drop::begin_frame();
         let settings = &Shared::get(cx).settings;
@@ -67,7 +68,8 @@ impl Render for Root {
         if bars && show_status {
             root = root.child(self.status_bar(p, window, cx));
         }
-        root.children(self.ops_layers(p, window, cx))
+        let root = root
+            .children(self.ops_layers(p, window, cx))
             .child(self.quick_look_element())
             .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
@@ -76,7 +78,8 @@ impl Render for Root {
             .children(self.overlay(p, cx))
             .children(self.window_border(p, window, cx))
             .children(self.resize_edges(window))
-            .children(self.pointer_tracker(cx))
+            .children(self.pointer_tracker(cx));
+        crate::bench::frame::timed(bench_frame, root, window, || self.bench_list_state(cx))
     }
 }
 

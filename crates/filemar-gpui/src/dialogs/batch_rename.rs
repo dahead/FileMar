@@ -185,6 +185,17 @@ impl BatchRename {
         cycle_focus(&self.focus_order(cx), back, window, cx);
     }
 
+    /// The preview for the current options (self-test).
+    pub fn bench_previews(&mut self) -> &[RenamePreview] {
+        self.recompute();
+        &self.previews
+    }
+
+    /// "Rename n items" (self-test).
+    pub fn bench_start(&mut self, cx: &mut Context<Self>) {
+        self.start(cx);
+    }
+
     /// Starts the renames on a worker ("Rename n items" or Enter); does nothing without changes.
     pub(super) fn start(&mut self, cx: &mut Context<Self>) {
         self.recompute();
