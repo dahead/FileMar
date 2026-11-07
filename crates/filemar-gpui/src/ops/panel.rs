@@ -21,6 +21,9 @@ pub fn panel(
     cx: &App,
 ) -> AnyElement {
     let ops = Operations::get(cx);
+    // As tall as its cards need, up to the space above the status bar (a conflict shows its buttons at once).
+    let free = f32::from(window.viewport_size().height) - m::TITLE_BAR_HEIGHT - m::STATUS_BAR_HEIGHT - 24.0;
+    let max_height = free.max(160.0);
     let title_row = div()
         .flex()
         .items_center()
@@ -48,7 +51,7 @@ pub fn panel(
         .bottom(px(m::STATUS_BAR_HEIGHT + 12.0))
         .w(px(m::OPS_PANEL_WIDTH))
         .min_w(px(m::OPS_PANEL_MIN_WIDTH))
-        .max_h(px(m::OPS_PANEL_HEIGHT))
+        .max_h(px(max_height))
         .flex()
         .flex_col()
         .rounded(px(m::RADIUS_OVERLAY as f32))
