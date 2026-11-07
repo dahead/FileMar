@@ -28,6 +28,7 @@ newer than this plan go into the phase whose area they belong to.
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
+| 16 – Remaining FileMan features | **next** – list in phase 16 (audit of 2026-11-07) |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -785,6 +786,24 @@ Open from phase 14:
 
 Still open: the move to *another* window from the chip menu (FileMan: "move to another window"), drive labels in
 This PC (items show their root path, e.g. `C:\`), Windows runs of shares and shell thumbnails.
+
+
+### Phase 16 – Remaining FileMan features
+Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, unchanged) against the code. Missing:
+- [ ] Confirmation before closing many tabs at once (FileMan: from 3 tabs on – close other tabs, tabs to the right,
+  close group).
+- [ ] Group chip menu: move the group to *another* window (only "new window" exists).
+- [ ] Settings → Tab groups: the groups of *all* windows in tab bar order, with "move to another / new window".
+- [ ] Tabs show the folder color as a tinted background as well (filemar tints only the icon).
+- [ ] Self-test scenarios FileMan has and filemar lacks (`FILEMAR_BENCH_ONLY`): exit, shell, show, windows,
+  fileops, groups, sessions, rename, zip, typeahead, network.
+- [ ] Drive labels in This PC (items show only their root path, e.g. `C:\`).
+- Not now (user, 2026-11-07): quick look with Windows preview handlers.
+
+Done before the phase started (user report of 2026-11-07): View → Status bar (hide it), section cards and aligned
+help texts in the settings, a visible resize grip, 40 px free title bar left of the tabs, shell tabs without command
+bar, shell strip (single shell) and search box (address bar full width), "Reduce motion: Automatic" keeps the
+functional animations on software rendering (tab bar at 20 frames/s; egui's menu/collapse effects off).
 
 ---
 
