@@ -30,13 +30,30 @@ impl Root {
         !input::reserved(&e.keystroke) && self.focused_terminal(window, cx).is_some()
     }
 
-    /// Redraws the window when a shell's title changes or it exits; exited shells leave their tabs.
-    pub(super) fn watch_session(&mut self, session: &Entity<TermSession>, cx: &mut Context<Self>) {
-        // Detached: a shell moved to another window is watched there too; the handler is idempotent.
-        cx.subscribe(session, |root, _, _: &TermEvent, cx| root.terminals_changed(cx)).detach();
+    /// Ctrl+` / Ctrl+Shift+` also as the shifted character and by the key left of 1 on layouts without a backtick
+    /// key (German: ^ and °), while the commands keep their default shortcuts.
+    pub(super) fn backtick_command(e: &KeyDownEvent) -> Option<crate::commands::Cmd> {
+        use crate::commands::{Cmd, Command, keymap};
+        let m = e.keystroke.modifiers;
+        if !m.control
+            || m.alt
+            || m.platform
+            || !matches!(e.keystroke.key.as_str(), "`" | "~" | "^" | "°" | "dead_circumflex")
+        {
+            return None;
+        }
+        let cmd = if m.shift { Cmd::NewShellTab } else { Cmd::ToggleShell };
+        (keymap::shortcut(cmd) == Command::get(cmd).default_shortcut).then_some(cmd)
     }
 
-    fn terminals_changed(&mut self, cx: &mut Context<Self>) {
+    /// Redraws the window when a shell's title changes or it exits; exited shells leave their tabs.
+    pub(super) fn watch_session(&mut self, session: &Entity<TermSession>, window: &mut Window, cx: &mut Context<Self>) {
+        // Detached: a shell moved to another window is watched there too; the handler is idempotent.
+        cx.subscribe_in(session, window, |root, _, _: &TermEvent, window, cx| root.terminals_changed(window, cx))
+            .detach();
+    }
+
+    fn terminals_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut changed = false;
         for tab in &mut self.tabs.tabs {
             changed |= tab.terms.remove_exited(cx);
@@ -44,19 +61,30 @@ impl Root {
         if changed {
             self.close_empty_shell_tabs();
             self.tabs.changed = true;
+            // An exited shell had the keyboard: the active tab's shell (shell tab) or its list takes it.
+            if self.focused_terminal(window, cx).is_none() {
+                let terms = &self.tabs.active_tab().terms;
+                match terms.active_session().filter(|_| terms.shell_tab).cloned() {
+                    Some(s) => {
+                        let focus = s.read(cx).focus.clone();
+                        window.focus(&focus, cx);
+                    }
+                    None => self.activate_tab(self.tabs.active, window, cx),
+                }
+            }
         }
         cx.notify();
     }
 
     /// Terminals of the tabs restored from the session (same order as the window's tabs).
-    pub(super) fn restore_terminals(&mut self, states: &[TabState], cx: &mut Context<Self>) {
+    pub(super) fn restore_terminals(&mut self, states: &[TabState], window: &mut Window, cx: &mut Context<Self>) {
         for (i, state) in states.iter().enumerate().take(self.tabs.tabs.len()) {
             if state.terminals.is_empty() {
                 continue;
             }
             let terms = TabTerminals::restore(state, cx);
             for s in &terms.sessions {
-                self.watch_session(s, cx);
+                self.watch_session(s, window, cx);
             }
             self.tabs.tabs[i].terms = terms;
         }

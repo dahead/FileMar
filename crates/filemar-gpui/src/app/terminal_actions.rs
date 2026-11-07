@@ -43,7 +43,7 @@ impl Root {
         let settings = &Shared::get(cx).settings;
         let (default, below) = (settings.default_shell.clone(), settings.terminal_below);
         let session = TermSession::create(shell.unwrap_or(&default), dir, cx);
-        self.watch_session(&session, cx);
+        self.watch_session(&session, window, cx);
         if as_tab {
             self.insert_shell_tab(session, window, cx);
         } else {
@@ -174,16 +174,31 @@ impl Root {
         cx.notify();
     }
 
-    fn restart_shell(&mut self, index: usize, cx: &mut Context<Self>) {
+    /// Runs `f` on session `index` of the active tab.
+    fn with_session(&self, index: usize, cx: &mut Context<Self>, f: fn(&mut TermSession, &mut Context<TermSession>)) {
         if let Some(s) = self.tabs.active_tab().terms.sessions.get(index).cloned() {
-            s.update(cx, |s, cx| s.restart(cx));
+            s.update(cx, f);
         }
     }
 
+    fn restart_shell(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.with_session(index, cx, TermSession::restart);
+    }
+
     fn clear_scrollback(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(s) = self.tabs.active_tab().terms.sessions.get(index).cloned() {
-            s.update(cx, |s, cx| s.clear_history(cx));
-        }
+        self.with_session(index, cx, TermSession::clear_history);
+    }
+
+    /// Gives the active tab's shell the keyboard once the closing menu has handed it back to the list.
+    fn refocus_terminal_later(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let root = cx.entity();
+        window.defer(cx, move |window, cx| {
+            root.update(cx, |root, cx| {
+                let terms = &root.tabs.active_tab().terms;
+                let session = terms.active_session().filter(|_| terms.visible()).cloned();
+                root.focus_session(session.as_ref(), window, cx);
+            })
+        });
     }
 
     /// Moves session `index` into a tab of its own.
@@ -246,7 +261,12 @@ impl Root {
         let entity = cx.entity();
         let run = move |f: fn(&mut Root, usize, &mut Window, &mut Context<Root>), index: usize| {
             let entity = entity.clone();
-            move |window: &mut Window, cx: &mut gpui::App| entity.update(cx, |root, cx| f(root, index, window, cx))
+            move |window: &mut Window, cx: &mut gpui::App| {
+                entity.update(cx, |root, cx| {
+                    f(root, index, window, cx);
+                    root.refocus_terminal_later(window, cx);
+                })
+            }
         };
         let terms = &self.tabs.active_tab().terms;
         let shell_tab = terms.shell_tab;
@@ -266,23 +286,13 @@ impl Root {
         };
         let entries = match kind {
             MenuKind::View(index) => {
-                let session = terms.sessions.get(index).cloned();
-                let has_selection = session.as_ref().is_some_and(|s| s.read(cx).view.selection.is_some());
-                let (copy_from, paste_to) = (session.clone(), session);
+                let has_selection = terms.sessions.get(index).is_some_and(|s| s.read(cx).view.selection.is_some());
                 let mut entries = vec![
-                    MenuEntry::item(t("Copy"), move |_, cx| {
-                        if let Some(s) = &copy_from {
-                            s.update(cx, |s, cx| s.copy(cx));
-                        }
-                    })
-                    .shortcut(Some("Ctrl+Shift+C".into()))
-                    .enabled(has_selection),
-                    MenuEntry::item(t("Paste"), move |_, cx| {
-                        if let Some(s) = &paste_to {
-                            s.update(cx, |s, cx| s.paste(cx));
-                        }
-                    })
-                    .shortcut(Some("Ctrl+V".into())),
+                    MenuEntry::item(t("Copy"), run(|r, i, _, cx| r.with_session(i, cx, |s, cx| s.copy(cx)), index))
+                        .shortcut(Some("Ctrl+Shift+C".into()))
+                        .enabled(has_selection),
+                    MenuEntry::item(t("Paste"), run(|r, i, _, cx| r.with_session(i, cx, |s, cx| s.paste(cx)), index))
+                        .shortcut(Some("Ctrl+V".into())),
                     MenuEntry::Separator,
                 ];
                 entries.extend(session_entries(index));
@@ -300,7 +310,8 @@ impl Root {
                         let entity = entity.clone();
                         MenuEntry::item(shell.name.clone(), move |window, cx| {
                             entity.update(cx, |root, cx| {
-                                root.area_action(AreaAction::New(Some(shell.id.clone())), window, cx)
+                                root.area_action(AreaAction::New(Some(shell.id.clone())), window, cx);
+                                root.refocus_terminal_later(window, cx);
                             })
                         })
                     })

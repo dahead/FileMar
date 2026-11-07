@@ -48,7 +48,7 @@ impl Root {
             list_subs: Vec::new(),
             previews: preview::Previews::new(window, cx),
         };
-        root.restore_terminals(&session.tabs, cx);
+        root.restore_terminals(&session.tabs, window, cx);
         root.ensure_list(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.

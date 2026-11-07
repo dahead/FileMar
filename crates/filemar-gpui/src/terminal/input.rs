@@ -21,7 +21,7 @@ pub fn reserved(ks: &Keystroke) -> bool {
     let k = ks.key.as_str();
     m.platform
         || (m.control && m.shift && !matches!(k, "c" | "v" | "pageup" | "pagedown"))
-        || (m.control && matches!(k, "tab" | "`"))
+        || (m.control && matches!(k, "tab" | "`" | "~" | "^" | "°" | "dead_circumflex"))
         || (m.alt && k == "f4")
 }
 
