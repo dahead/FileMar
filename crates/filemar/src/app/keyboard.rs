@@ -157,6 +157,20 @@ impl App {
     }
 }
 
+/// Mouse back / forward buttons (X1 / X2) pressed this frame, as Back / Forward commands in order.
+pub(super) fn side_buttons(ctx: &egui::Context) -> Vec<Cmd> {
+    ctx.input(|i| {
+        i.events
+            .iter()
+            .filter_map(|e| match e {
+                Event::PointerButton { button: egui::PointerButton::Extra1, pressed: true, .. } => Some(Cmd::Back),
+                Event::PointerButton { button: egui::PointerButton::Extra2, pressed: true, .. } => Some(Cmd::Forward),
+                _ => None,
+            })
+            .collect()
+    })
+}
+
 /// Keys a text field uses itself even with Ctrl (select all, copy, cut, paste, undo).
 fn is_text_editing(key: Key) -> bool {
     matches!(key, Key::A | Key::C | Key::X | Key::V | Key::Z | Key::ArrowLeft | Key::ArrowRight)

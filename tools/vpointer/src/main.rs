@@ -1,5 +1,5 @@
 //! Virtual pointer for a headless wlroots compositor: `vpointer W H cmd...` with cmds
-//! `move X Y`, `down left|right`, `up left|right`, `click left|right`, `wheel N`, `sleep MS`.
+//! `move X Y`, `down|up|click left|right|middle|back|forward`, `wheel N`, `sleep MS`.
 use std::time::{Duration, Instant};
 use wayland_client::protocol::{wl_pointer, wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, QueueHandle};
@@ -44,7 +44,13 @@ fn main() {
     std::thread::sleep(Duration::from_millis(400));
     let t0 = Instant::now();
     let now = || t0.elapsed().as_millis() as u32;
-    let btn = |b: &str| if b == "right" { 0x111 } else { 0x110 };
+    let btn = |b: &str| match b {
+        "right" => 0x111,
+        "middle" => 0x112,
+        "back" => 0x113,
+        "forward" => 0x114,
+        _ => 0x110,
+    };
     let mut i = 2;
     while i < args.len() {
         match args[i].as_str() {
