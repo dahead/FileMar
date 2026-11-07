@@ -210,6 +210,8 @@ impl FileList {
                         sort::sort_indices(&self.listing, &mut self.order, self.sort);
                     }
                     self.rebuild_view();
+                    // The listing may have arrived in this drain (`Complete`): the selection must cover it.
+                    self.sel.resize(self.listing.len());
                     // Going up: the folder we came from gets the cursor.
                     if let Some(name) = self.reselect.take()
                         && let Some(item) = self.listing.find(&name)

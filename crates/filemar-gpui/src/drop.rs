@@ -18,7 +18,7 @@ use filemar_platform::dnd::{DragKeys, DropEffect};
 use filemar_platform::{Location, LocationGroup};
 use gpui::{
     App, AppContext as _, Context, Entity, ExternalPaths, InteractiveElement, IntoElement, ParentElement as _, Pixels,
-    Point, Render, Rgba, Styled as _, Window, div, px,
+    Point, Render, Rgba, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -171,11 +171,12 @@ fn keys(window: &Window) -> DragKeys {
 pub fn start_drag<S: DragSource + 'static>(
     source: Entity<S>,
 ) -> impl Fn(&FileDrag, Point<Pixels>, &mut Window, &mut App) -> Entity<DragBadge> {
-    move |drag, offset, _, cx| {
+    move |drag, offset, window, cx| {
         let (items, in_zip) = source.read(cx).drag_items(cx);
         let filled = drag.fill(items, in_zip, cx);
         HOVER.with_borrow_mut(|h| *h = (None, None));
-        cx.new(|_| DragBadge { drag: Some(filled), offset })
+        let font = window.root::<crate::app::Root>().flatten().and_then(|r| r.read(cx).ui_font());
+        cx.new(|_| DragBadge { drag: Some(filled), offset, font })
     }
 }
 
@@ -268,6 +269,7 @@ pub struct DragBadge {
     drag: Option<Arc<Drag>>,
     /// Pointer position inside the dragged row (the view is placed at the row's origin).
     offset: Point<Pixels>,
+    font: Option<gpui::SharedString>,
 }
 
 impl Render for DragBadge {
@@ -291,6 +293,7 @@ impl Render for DragBadge {
                 .text_color(p.text)
                 .whitespace_nowrap()
                 .shadow_md()
+                .when_some(self.font.clone(), |d, font| d.font_family(font))
                 .child(text),
         )
     }

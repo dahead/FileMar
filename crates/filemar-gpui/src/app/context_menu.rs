@@ -83,10 +83,14 @@ impl Root {
     /// Right click (or the Menu key) in the file list at window position `at`: the item menu with a selection,
     /// the folder menu without; Shift+right click on items opens the system's menu where there is one.
     pub fn show_list_context_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let shift = window.modifiers().shift;
+        self.list_menu(at, shift, window, cx);
+    }
+
+    fn list_menu(&mut self, at: Point<Pixels>, native: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let has_selection = list.read(cx).has_selection();
-        let native = Shared::get(cx).platform.capabilities().native_menu;
-        if has_selection && native && window.modifiers().shift {
+        if has_selection && native && Shared::get(cx).platform.capabilities().native_menu {
             self.show_native_menu(window, cx);
             return;
         }
@@ -102,6 +106,28 @@ impl Root {
         }
         let entries = menu.entries;
         self.open_menu(entries, at, window, cx);
+    }
+
+    /// The Menu key or Shift+F10 opens the list's context menu (near the top left of the list; the list does not
+    /// tell where its cursor row is yet). Returns whether the key was taken.
+    pub(super) fn context_menu_key(
+        &mut self,
+        e: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let k = &e.keystroke;
+        let m = k.modifiers;
+        let menu_key = k.key == "menu" && !m.shift && !m.control && !m.alt;
+        let shift_f10 = k.key == "f10" && m.shift && !m.control && !m.alt;
+        if !(menu_key || shift_f10) || self.fops.dialog.is_some() {
+            return false;
+        }
+        use crate::theme::metrics as mt;
+        let y = mt::TITLE_BAR_HEIGHT + mt::NAV_BAR_HEIGHT + mt::LIST_HEADER_HEIGHT + 32.0;
+        self.list_menu(gpui::point(gpui::px(32.0), gpui::px(y)), false, window, cx);
+        cx.stop_propagation();
+        true
     }
 
     /// Whether `cmd` can run now (context-dependent commands are disabled, not hidden).
