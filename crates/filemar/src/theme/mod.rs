@@ -41,6 +41,16 @@ pub fn palette_ctx(theme: Theme, ctx: &egui::Context) -> &'static Palette {
     })
 }
 
+/// Frame of every modal dialog (Fluent 2): the popup fill, a visible outline, the window shadow and 24 px of
+/// padding, so the content never touches the edge.
+pub fn dialog_frame(ctx: &egui::Context, p: &Palette) -> egui::Frame {
+    egui::Frame::window(&ctx.global_style())
+        .fill(p.popup)
+        .stroke(Stroke::new(1.0, mix(p.divider, p.text, 0.2)))
+        .corner_radius(CornerRadius::same(m::RADIUS_OVERLAY))
+        .inner_margin(Margin::same(m::DIALOG_PADDING))
+}
+
 /// Linear mix of two colors (`t` = 0 → `a`, 1 → `b`), opaque.
 pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;

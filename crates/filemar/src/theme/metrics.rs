@@ -141,6 +141,8 @@ pub const OPS_STATUS_BAR_WIDTH: f32 = 90.0;
 pub const OPS_STATUS_MAX_WIDTH: f32 = 360.0;
 /// Confirmation dialogs.
 pub const DIALOG_WIDTH: f32 = 400.0;
+/// Space between a dialog's edge and its content (Fluent 2 dialogs: 24).
+pub const DIALOG_PADDING: i8 = 24;
 
 // ---- Search, preview, dialogs (phase 9)
 /// Search box at the right end of the navigation bar: share of the bar width and its limits.

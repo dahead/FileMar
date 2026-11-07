@@ -107,7 +107,8 @@ impl App {
         let mut open_confirmed = false;
         let mut session_action = None;
         let mut go_to = None;
-        let modal = egui::Modal::new(egui::Id::unique("app_dialog")).show(ctx, |ui| match dialog {
+        let frame = crate::theme::dialog_frame(ctx, p);
+        let modal = egui::Modal::new(egui::Id::unique("app_dialog")).frame(frame).show(ctx, |ui| match dialog {
             Dialog::ExtractTo(d) => match super::archive::extract_to_ui(ui, d) {
                 Some(super::archive::ExtractToAnswer::Cancel) => close = true,
                 Some(super::archive::ExtractToAnswer::Extract(archives, target)) => {
