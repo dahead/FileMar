@@ -147,9 +147,12 @@ impl Env<'_> {
         self.read(|r, cx| r.active_list().map(|l| l.read(cx).bench_names()).unwrap_or_default())
     }
 
-    /// The active list's status bar message and load error.
+    /// The status bar message (the window's or the active list's) and the active list's load error.
     pub fn list_messages(&self) -> (Option<String>, Option<String>) {
-        self.read(|r, cx| r.active_list().map(|l| l.read(cx).bench_messages()).unwrap_or_default())
+        self.read(|r, cx| {
+            let error = r.active_list().and_then(|l| l.read(cx).bench_messages().1);
+            (r.bench_message(cx), error)
+        })
     }
 
     /// Selects exactly the items named `names` in the active list.
