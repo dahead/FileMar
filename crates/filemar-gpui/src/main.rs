@@ -98,6 +98,7 @@ fn main() {
             // Update checks start 20 s after the start and wake every window when their state changes.
             cx.global::<shared::Shared>().update.start(Box::new(move || repaint()));
         }
+        theme::load_system_accent(platform, cx);
         windows::init(font, cx);
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         cx.activate(true);

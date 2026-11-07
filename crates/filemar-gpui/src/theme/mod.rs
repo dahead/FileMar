@@ -22,3 +22,17 @@ pub fn mix(a: Rgba, b: Rgba, t: f32) -> Rgba {
     let l = |x: f32, y: f32| x + (y - x) * t;
     Rgba { r: l(a.r, b.r), g: l(a.g, b.g), b: l(a.b, b.b), a: 1.0 }
 }
+
+/// Reads the system's accent color on a worker (the registry on Windows) and uses it in the System, Light and Dark
+/// themes; every window repaints once it is known.
+pub fn load_system_accent(platform: &'static dyn filemar_platform::Platform, cx: &mut gpui::App) {
+    let task = cx.background_executor().spawn(async move { platform.accent_colors() });
+    cx.spawn(async move |cx| {
+        let Some(accent) = task.await else { return };
+        let rgb = |c: [u8; 3]| palettes::c(u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]));
+        if palettes::set_system_accent(rgb(accent.light), rgb(accent.dark)) {
+            cx.update(|cx| cx.refresh_windows());
+        }
+    })
+    .detach();
+}
