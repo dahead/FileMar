@@ -25,6 +25,7 @@ mod loader;
 mod nav;
 mod ops_api;
 mod paint;
+pub use paint::ERROR;
 mod pointer;
 mod receive;
 mod rename;
