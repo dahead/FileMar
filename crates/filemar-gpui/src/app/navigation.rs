@@ -88,7 +88,14 @@ impl Root {
             });
         };
         match action {
+            // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
+            SideAction::Go(path) if Shared::get(cx).network.unreachable(&path) => {
+                let name = path.to_string_lossy().into_owned();
+                self.show_message(filemar_core::tf!("{} is not reachable right now.", name), true, cx);
+                Shared::get(cx).network.check_now();
+            }
             SideAction::Go(path) => {
+                self.second_focused = false;
                 self.go(path, cx);
                 self.focus_list(window, cx);
             }
@@ -103,25 +110,14 @@ impl Root {
             SideAction::RemoveFavorite(path) => settings(cx, &|s| {
                 s.favorites.remove_folder(&path.to_string_lossy(), case);
             }),
+            // On a worker, then the monitor checks again; an error goes to the status bar.
             SideAction::Reconnect(path, remote) => {
-                let platform = Shared::get(cx).platform;
-                cx.background_executor()
-                    .spawn(async move {
-                        if let Err(e) = platform.reconnect_network(&path, &remote, true) {
-                            eprintln!("cannot reconnect {}: {e}", path.display());
-                        }
-                    })
-                    .detach();
+                let shared = Shared::get(cx);
+                shared.network.connect(shared.platform, path, Some(remote));
             }
             SideAction::Disconnect(path) => {
-                let platform = Shared::get(cx).platform;
-                cx.background_executor()
-                    .spawn(async move {
-                        if let Err(e) = platform.disconnect_network(&path) {
-                            eprintln!("cannot disconnect {}: {e}", path.display());
-                        }
-                    })
-                    .detach();
+                let shared = Shared::get(cx);
+                shared.network.connect(shared.platform, path, None);
             }
         }
         cx.notify();

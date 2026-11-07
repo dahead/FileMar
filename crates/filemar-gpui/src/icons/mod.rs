@@ -70,6 +70,8 @@ pub struct Icons {
     item_icons: usize,
     /// Lists that looked up something not ready yet: notified when results arrive.
     waiting: Vec<WeakEntity<FileList>>,
+    /// Windows (tab and navigation pane icons) waiting the same way.
+    waiting_windows: Vec<WeakEntity<crate::app::Root>>,
     /// A lookup since [`Icons::take_missed`] found nothing ready.
     missed: bool,
     /// Evicted images still in a window's sprite atlas (dropped by the next list that paints).
@@ -94,10 +96,16 @@ impl Icons {
         cx.spawn(async move |cx| {
             while wake_rx.next().await.is_some() {
                 while wake_rx.try_recv().is_ok() {}
-                let waiting = cx.update_global::<Icons, _>(|icons, _| icons.receive());
+                let (waiting, windows) = cx.update_global::<Icons, _>(|icons, _| {
+                    let lists = icons.receive();
+                    (lists, std::mem::take(&mut icons.waiting_windows))
+                });
                 cx.update(|cx| {
                     for list in waiting {
                         let _ = list.update(cx, |_, cx| cx.notify());
+                    }
+                    for window in windows {
+                        let _ = window.update(cx, |_, cx| cx.notify());
                     }
                 });
             }
@@ -125,6 +133,7 @@ impl Icons {
             thumbnails: 0,
             item_icons: 0,
             waiting: Vec::new(),
+            waiting_windows: Vec::new(),
             missed: false,
             evicted: Vec::new(),
         }
@@ -210,6 +219,13 @@ impl Icons {
         }
     }
 
+    /// A window drew an icon that is not ready yet: it is drawn again when results arrive.
+    pub fn wait_window(&mut self, window: WeakEntity<crate::app::Root>) {
+        if !self.waiting_windows.iter().any(|w| w.entity_id() == window.entity_id()) {
+            self.waiting_windows.push(window);
+        }
+    }
+
     /// Frees the sprite atlas space of evicted images in `window`.
     pub fn drop_evicted(&mut self, window: &mut Window) {
         for image in self.evicted.drain(..) {
@@ -236,6 +252,18 @@ impl Icons {
     pub fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
         let key = hash_key(KIND_FOLDER, |h| (color, px).hash(h));
         self.lookup(key, 0, || Job::Folder { color, px })
+    }
+
+    /// The folder icon (painted in `color`, else the plain one) if it is ready – without asking for it.
+    pub fn ready_folder_icon(&self, color: Option<Rgb>, px: u32) -> Option<Icon> {
+        let key = match color {
+            Some(color) => hash_key(KIND_FOLDER, |h| (color, px).hash(h)),
+            None => hash_key(KIND_TYPE, |h| ("", true, px).hash(h)),
+        };
+        match self.slots.get(&key) {
+            Some(Slot::Ready { icon, .. }) => Some(icon.clone()),
+            _ => None,
+        }
     }
 
     /// Display name of a file type ("Text Document"); `None` while loading or if the system has none.

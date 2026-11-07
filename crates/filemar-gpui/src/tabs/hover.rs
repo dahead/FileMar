@@ -1,5 +1,5 @@
 //! The tab preview: a card under a hovered tab (like the browsers' hover cards) with the folder's name and path,
-//! its group, whether it is pinned and – once the tab's folder was read – its item count.
+//! its group, and – once the tab's folder was read – the item count and the first items in the tab's order.
 
 use super::{Tab, Tabs, menu};
 use crate::theme::{metrics as m, mix};
@@ -9,13 +9,18 @@ use gpui::{
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
+/// Items listed on the card.
+const PREVIEW_ITEMS: usize = 8;
 const CARD_WIDTH: f32 = 280.0;
 
 #[derive(Clone)]
 enum Content {
     NotOpened,
     Loading,
-    Items(usize),
+    /// A shell tab: the shell's title.
+    Shell(String),
+    /// The item count and the first items (name, is folder).
+    Items(usize, Vec<(String, bool)>),
 }
 
 #[derive(Clone)]
@@ -29,15 +34,20 @@ pub struct TabCard {
 
 /// The tooltip builder for tab `index` (`.tooltip(card(..))`).
 pub fn card(tabs: &Tabs, tab: &Tab, cx: &App) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    let content = match &tab.list {
-        None => Content::NotOpened,
-        Some(list) if list.read(cx).is_loading() => Content::Loading,
-        Some(list) => Content::Items(list.read(cx).shown_count()),
+    let shell = tab.terms.active_session().filter(|_| tab.terms.shell_tab);
+    let content = match (&tab.list, shell) {
+        (_, Some(session)) => Content::Shell(session.read(cx).title()),
+        (None, None) => Content::NotOpened,
+        (Some(list), None) if list.read(cx).is_loading() => Content::Loading,
+        (Some(list), None) => {
+            let (count, items) = list.read(cx).preview_items(PREVIEW_ITEMS);
+            Content::Items(count, items.map(|(name, dir)| (name.to_owned(), dir)).collect())
+        }
     };
     let group =
         tab.group.as_deref().and_then(|g| tabs.group(g)).map(|g| (menu::group_label(&g.name), menu::rgb(g.color)));
     let card = TabCard {
-        title: tab.title().into_owned().into(),
+        title: tab.title(cx).into_owned().into(),
         path: tab.path.to_string_lossy().into_owned().into(),
         group,
         pinned: tab.pinned,
@@ -53,15 +63,10 @@ impl Render for TabCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
         let p = crate::theme::palette(theme, window);
-        let small = |text: String, color: Rgba| div().text_size(px(m::FONT_SMALL)).text_color(color).child(text);
-        let state = match self.content {
-            Content::NotOpened => t("Not opened yet").to_owned(),
-            Content::Loading => t("Loading …").to_owned(),
-            Content::Items(0) => t("This folder is empty.").to_owned(),
-            Content::Items(1) => t("1 item").to_owned(),
-            Content::Items(n) => filemar_core::tf!("{} items", n),
+        let small = |text: String, color: Rgba| {
+            div().text_size(px(m::FONT_SMALL)).text_color(color).overflow_hidden().whitespace_nowrap().child(text)
         };
-        div()
+        let mut card = div()
             .w(px(CARD_WIDTH))
             .flex()
             .flex_col()
@@ -78,7 +83,31 @@ impl Render for TabCard {
             .child(div().font_weight(FontWeight::SEMIBOLD).overflow_hidden().text_ellipsis().child(self.title.clone()))
             .child(small(self.path.to_string(), p.text_secondary))
             .when_some(self.group.clone(), |d, (name, color)| d.child(small(format!("●  {name}"), color)))
-            .when(self.pinned, |d| d.child(small(t("Pinned tab").to_owned(), p.text_secondary)))
-            .child(small(state, p.text_secondary))
+            .when(self.pinned, |d| d.child(small(t("Pinned tab").to_owned(), p.text_secondary)));
+        match &self.content {
+            Content::NotOpened => card = card.child(small(t("Not opened yet").to_owned(), p.text_secondary).italic()),
+            Content::Loading => card = card.child(small(t("Loading …").to_owned(), p.text_secondary)),
+            Content::Shell(title) => card = card.child(small(title.clone(), p.text_secondary)),
+            Content::Items(count, items) => {
+                card = card.child(div().my(px(3.0)).h(px(1.0)).bg(p.divider));
+                if *count == 0 {
+                    return card.child(small(t("This folder is empty.").to_owned(), p.text_secondary));
+                }
+                for (name, dir) in items {
+                    // Folders end with a separator, like `ls -F`.
+                    let line = small(name.clone(), p.text).text_ellipsis().flex().when(*dir, |d| {
+                        d.child(div().text_color(p.text_secondary).child(std::path::MAIN_SEPARATOR_STR))
+                    });
+                    card = card.child(line);
+                }
+                if *count > PREVIEW_ITEMS {
+                    let more = filemar_core::tf!("… and {} more", count - PREVIEW_ITEMS);
+                    card = card.child(small(more, p.text_secondary));
+                }
+                let total = if *count == 1 { t("1 item").to_owned() } else { filemar_core::tf!("{} items", count) };
+                card = card.child(small(total, p.text_secondary).font_weight(FontWeight::SEMIBOLD));
+            }
+        }
+        card
     }
 }

@@ -110,7 +110,7 @@ impl Root {
     pub(super) fn publish(&mut self, window: &Window, cx: &mut Context<Self>) {
         let info = WindowInfo {
             id: self.id.clone(),
-            title: self.tabs.active_tab().title().into_owned(),
+            title: self.tabs.active_tab().title(cx).into_owned(),
             tabs: self.tabs.tabs.len(),
             groups: self.tabs.group_infos(),
             handle: window.window_handle().downcast::<Root>().expect("a filemar window"),
@@ -147,7 +147,7 @@ impl Root {
         if self.chrome.tab_only && !window.is_fullscreen() {
             self.chrome.tab_only = false;
         }
-        let title = format!("{} – {}", self.tabs.active_tab().title(), filemar_core::APP_NAME);
+        let title = format!("{} – {}", self.tabs.active_tab().title(cx), filemar_core::APP_NAME);
         let title_changed = title != self.chrome.title;
         if title_changed {
             window.set_window_title(&title);

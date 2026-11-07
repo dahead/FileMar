@@ -230,8 +230,11 @@ impl Root {
             used += w + m::CRUMB_CHEVRON;
             let (go, tab) = (crumb.path.clone(), crumb.path.clone());
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
+            // A file drag over a crumb drops into that folder.
+            let drop_folder = (!filemar_core::virtual_folder::is_this_pc(&crumb.path)).then(|| crumb.path.clone());
+            let crumb_el = crumb_box(("crumb", i), hover);
             out.push(
-                crumb_box(("crumb", i), hover)
+                crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))
                     .w(px(w))
                     .px(px(CRUMB_PAD))
                     .text_color(color)
