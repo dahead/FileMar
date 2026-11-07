@@ -17,6 +17,8 @@ struct MenuBuilder<'a> {
     cx: &'a gpui::App,
     entries: Vec<MenuEntry>,
     last_group: Option<u8>,
+    /// For check marks that depend on the window (full screen).
+    window: Option<&'a Window>,
 }
 
 impl MenuBuilder<'_> {
@@ -27,13 +29,20 @@ impl MenuBuilder<'_> {
         self.last_group = Some(group);
     }
 
+    /// One command with its shortcut, enabled state and check mark (sort, view, favorite).
     fn command_entry(&self, command: &Command) -> MenuEntry {
         let (entity, cmd) = (self.entity.clone(), command.id);
-        MenuEntry::item(command.text(), move |window, cx| {
+        let mut entry = MenuEntry::item(command.text(), move |window, cx| {
             entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
         })
         .shortcut(command.shortcut_label())
-        .enabled(self.root.ops_command_enabled(cmd, self.cx))
+        .enabled(self.root.command_enabled(cmd, self.cx));
+        if let Some(window) = self.window
+            && self.root.command_checked(cmd, window, self.cx) == Some(true)
+        {
+            entry = entry.checked(true);
+        }
+        entry
     }
 
     fn entry(&mut self, group: u8, cmd: Cmd) {
@@ -98,7 +107,14 @@ impl Root {
             self.prefetch_open_with(cx);
         }
         let open_with = if has_selection { self.open_with_submenu(cx) } else { None };
-        let mut menu = MenuBuilder { root: self, entity: cx.entity(), cx, entries: Vec::new(), last_group: None };
+        let mut menu = MenuBuilder {
+            root: self,
+            entity: cx.entity(),
+            cx,
+            entries: Vec::new(),
+            last_group: None,
+            window: Some(window),
+        };
         if has_selection {
             menu.item_menu(open_with);
         } else {
@@ -108,8 +124,8 @@ impl Root {
         self.open_menu(entries, at, window, cx);
     }
 
-    /// The Menu key or Shift+F10 opens the list's context menu (near the top left of the list; the list does not
-    /// tell where its cursor row is yet). Returns whether the key was taken.
+    /// The Menu key or Shift+F10 opens the list's context menu under the cursor row (near the top left of the list
+    /// when the cursor row is not shown). Returns whether the key was taken.
     pub(super) fn context_menu_key(
         &mut self,
         e: &gpui::KeyDownEvent,
@@ -120,12 +136,14 @@ impl Root {
         let m = k.modifiers;
         let menu_key = k.key == "menu" && !m.shift && !m.control && !m.alt;
         let shift_f10 = k.key == "f10" && m.shift && !m.control && !m.alt;
-        if !(menu_key || shift_f10) || self.fops.dialog.is_some() {
+        if !(menu_key || shift_f10) || self.fops.dialog.is_some() || super::keyboard::typing(window) {
             return false;
         }
         use crate::theme::metrics as mt;
         let y = mt::TITLE_BAR_HEIGHT + mt::NAV_BAR_HEIGHT + mt::LIST_HEADER_HEIGHT + 32.0;
-        self.list_menu(gpui::point(gpui::px(32.0), gpui::px(y)), false, window, cx);
+        let fallback = gpui::point(gpui::px(32.0), gpui::px(y));
+        let at = self.active_list().and_then(|l| l.read(cx).context_anchor()).unwrap_or(fallback);
+        self.list_menu(at, false, window, cx);
         cx.stop_propagation();
         true
     }
@@ -164,7 +182,12 @@ impl MenuBuilder<'_> {
         let list = list.read(self.cx);
         let (folders, count, files, zips) =
             (list.selected_folders(), list.selected_count(), list.selected_files(), list.selected_zips());
-        self.entry(0, Cmd::Open);
+        // The double click action, in bold (Explorer).
+        if Command::get(Cmd::Open).shown() {
+            self.separator_for(0);
+            let entry = self.command_entry(Command::get(Cmd::Open)).bold();
+            self.entries.push(entry);
+        }
         if folders > 0 {
             self.entry(0, Cmd::OpenInNewTab);
             self.entry(0, Cmd::OpenInNewWindow);
