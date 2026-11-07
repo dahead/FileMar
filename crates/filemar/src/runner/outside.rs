@@ -3,6 +3,7 @@
 
 use super::{Runner, UserEvent};
 use crate::app::TabBundle;
+use filemar_core::launch::{self, Target};
 use filemar_core::session::TabState;
 use filemar_platform::{TrayEvent, TraySpec};
 use std::path::PathBuf;
@@ -140,26 +141,44 @@ impl Runner {
         }
     }
 
-    /// Command line of a later instance: its folder opens as a tab in the most recently used window.
+    /// Command line of a later instance (already resolved there, see [`filemar_core::launch`]).
     pub(super) fn on_args(&mut self, event_loop: &ActiveEventLoop, args: Vec<String>) {
-        // The sending instance already made the path absolute and turned a file into its folder.
-        let folder = args.iter().find(|a| !a.starts_with("--")).map(PathBuf::from);
-        let Some(folder) = folder else {
-            self.open_tabs_window(event_loop, home_bundle(), None, None);
-            return;
+        let new_window = args.iter().any(|a| a == launch::NEW_WINDOW_SWITCH);
+        self.on_launch(event_loop, Target::from_forward(&args), new_window);
+    }
+
+    /// What a command line asks for: a folder opens as a tab in the most recently used window (or activates the tab
+    /// showing it) with its item selected; a file opens with its application; nothing opens a new window.
+    pub(super) fn on_launch(&mut self, event_loop: &ActiveEventLoop, target: Target, new_window: bool) {
+        let (folder, select) = match target {
+            Target::Folder { folder, select } => (folder, select),
+            Target::File(path) => {
+                let platform = self.shared.platform;
+                let _ = std::thread::Builder::new().name("open-file".into()).spawn(move || {
+                    if let Err(e) = platform.open(&path, filemar_platform::ParentWindow(0)) {
+                        eprintln!("cannot open {}: {e}", path.display());
+                    }
+                });
+                return;
+            }
+            Target::None | Target::HandOff => {
+                self.open_tabs_window(event_loop, home_bundle(), None, None);
+                return;
+            }
         };
-        let target = self.order.last().copied();
-        match target.and_then(|id| self.windows.get_mut(&id).map(|s| (id, s))) {
-            Some((id, state)) => {
-                state.app.open_folder_tab(folder);
-                self.show_window(id);
-            }
-            None => {
-                let tab = TabState { path: folder.to_string_lossy().into_owned(), ..Default::default() };
-                let bundle = TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0 };
-                self.open_tabs_window(event_loop, bundle, None, None);
-            }
+        let recent = self.order.last().copied();
+        let last = recent.filter(|_| !new_window);
+        let target = last.or_else(|| {
+            let tab = TabState { path: folder.to_string_lossy().into_owned(), ..Default::default() };
+            let bundle = TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0 };
+            self.open_tabs_window_id(event_loop, bundle, recent, None)
+        });
+        let Some(id) = target else { return };
+        if let Some(state) = self.windows.get_mut(&id) {
+            state.app.show_from_outside(folder, select, &self.shared);
+            state.window.request_redraw();
         }
+        self.show_window(id);
     }
 }
 

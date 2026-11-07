@@ -214,10 +214,33 @@ impl App {
         self.tabs.insert_bundle(bundle, at);
     }
 
-    /// Opens `folder` in a new tab at the end and shows it (folders opened from outside).
+    /// Opens `folder` in a new tab at the end and shows it.
     pub fn open_folder_tab(&mut self, folder: PathBuf) {
         let end = self.tabs.tabs.len();
         self.tabs.open(folder, Some(end), None, true);
+    }
+
+    /// A folder opened from outside (command line, another instance): activates the tab showing it, or opens one
+    /// at the end, and selects `select` once the folder is read (a filter in that tab is cleared, so it shows).
+    pub fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, shared: &Shared) {
+        let case = shared.platform.path_case();
+        let key = folder.to_string_lossy();
+        let showing = |t: &crate::tabs::Tab| {
+            !t.terms.shell_tab
+                && case.eq(&t.list.as_ref().map_or(t.path.as_path(), |l| l.folder()).to_string_lossy(), &key)
+        };
+        let Some(index) = self.tabs.tabs.iter().position(showing) else {
+            let end = self.tabs.tabs.len();
+            let index = self.tabs.open(folder, Some(end), None, true);
+            self.tabs.tabs[index].pending_select = select;
+            return;
+        };
+        self.tabs.activate(index);
+        let tab = &mut self.tabs.tabs[index];
+        match tab.list.as_mut() {
+            Some(list) => list.show_from_outside(folder, select, &shared.settings),
+            None => tab.pending_select = select,
+        }
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
@@ -410,6 +433,9 @@ impl App {
             let list =
                 FileList::new(shared.platform, ctx.clone(), tab.path.clone(), &shared.settings, locations, tab.view);
             tab.list = Some(list);
+            if let (Some(list), Some(name)) = (tab.list.as_mut(), tab.pending_select.take()) {
+                list.reselect_names(vec![name]);
+            }
         }
     }
 

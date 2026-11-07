@@ -15,6 +15,7 @@ pub mod hash;
 pub mod history;
 pub mod i18n;
 pub mod ids;
+pub mod launch;
 pub mod listing;
 pub mod machine;
 pub mod naming;

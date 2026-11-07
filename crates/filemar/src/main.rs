@@ -1,7 +1,8 @@
 //! filemar – a fast file manager for Windows and Linux.
 //!
-//! Command line: `filemar [folder]` – with single instance (default) the folder opens as a tab in the running
-//! instance's most recently used window.
+//! Command line: like explorer.exe (`filemar [folder]`, `/select,<item>`, `shell:Downloads`, `::{CLSID}`, `file:`
+//! URLs, see `filemar_core::launch`) – with single instance (default) the folder opens as a tab in the running
+//! instance's most recently used window. `--new-window` opens it in a new window instead.
 //!
 //! Environment:
 //!   FILEMAR_RENDERER=auto|cpu|gpu   overrides the renderer setting (default: automatic)
@@ -38,6 +39,7 @@ mod trace;
 mod update;
 mod watch;
 
+use filemar_core::launch::{self, Target};
 use filemar_core::machine::MachineCache;
 use filemar_core::session::{Session, TabState, WindowSession};
 use filemar_core::settings::Settings;
@@ -56,14 +58,20 @@ fn main() {
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let settings = Settings::load(&config_dir, platform.path_case());
-    let args: Vec<String> = std::env::args_os().skip(1).map(|a| resolve_arg(Path::new(&a))).collect();
+    let Some((args, target)) = command_line(platform) else { return };
+    // What a running instance needs: the resolved target and the switches.
+    let mut forward = target.to_forward();
+    forward.extend(args.switches.iter().cloned());
+    if args.new_window {
+        forward.push(launch::NEW_WINDOW_SWITCH.to_owned());
+    }
     // The self-test runs on its own, next to a running filemar.
     let shots = std::env::var_os("FILEMAR_THEME_SHOTS").is_some_and(|d| !d.is_empty());
     let instance = if settings.single_instance && bench.is_none() && !shots {
-        let role = if args.iter().any(|a| a == filemar_platform::RESTART_SWITCH) {
+        let role = if args.has_switch(filemar_platform::RESTART_SWITCH) {
             instance::acquire_after_exit(filemar_core::APP_NAME, std::time::Duration::from_secs(15))
         } else {
-            instance::acquire(filemar_core::APP_NAME, &args)
+            instance::acquire(filemar_core::APP_NAME, &forward)
         };
         match role {
             Ok(Role::Secondary) => return,
@@ -91,32 +99,52 @@ fn main() {
     };
     // Theme screenshots copy the CPU renderer's frames.
     let renderer = if shots { filemar_core::settings::RendererChoice::Cpu } else { renderer };
-    let autostart = args.iter().any(|a| a == filemar_platform::AUTOSTART_SWITCH);
+    let autostart = args.has_switch(filemar_platform::AUTOSTART_SWITCH);
     let visible = !(autostart && settings.start_minimized && settings.show_tray_icon);
-    let folder = args.iter().find(|a| !a.starts_with("--")).map(PathBuf::from);
+    let folder = match &target {
+        Target::Folder { folder, .. } => Some(folder.clone()),
+        _ => None,
+    };
     // A restart (update, administrator rights) brings back the tabs even when they are not restored otherwise.
-    let restart = args.iter().any(|a| a == filemar_platform::RESTART_SWITCH);
+    let restart = args.has_switch(filemar_platform::RESTART_SWITCH);
     let windows = start_windows(&settings, &session, folder, restart).into_iter().map(|w| (w, visible)).collect();
     let mut shared = app::Shared::new(platform, settings, session, config_dir.clone());
     if bench.is_some() || shots {
         shared.read_only();
     }
     let bench = bench.map(|log| bench::Bench::new(log, launched));
-    let startup = runner::Startup { renderer, machine, config_dir, fonts, windows, instance, bench };
+    let startup = runner::Startup { renderer, machine, config_dir, fonts, windows, instance, bench, launch: target };
     if let Err(e) = runner::run(shared, startup) {
         eprintln!("filemar: {e}");
         std::process::exit(1);
     }
 }
 
-/// An argument as another process can use it: absolute, and a file stands for its folder. Switches stay.
-fn resolve_arg(arg: &Path) -> String {
-    if arg.to_string_lossy().starts_with("--") {
-        return arg.to_string_lossy().into_owned();
+/// The command line, read like Explorer's and resolved; `None` when it was handed to the system's file manager
+/// (Control Panel and other locations filemar cannot show), so this process ends.
+fn command_line(platform: &dyn filemar_platform::Platform) -> Option<(launch::Args, Target)> {
+    let raw = platform.raw_command_line();
+    let argv = || std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());
+    let tokens = match &raw {
+        Some(raw) => launch::from_raw(raw),
+        None => launch::from_argv(argv()),
+    };
+    let args = launch::parse(tokens);
+    let shell_folder = |name: &str| platform.shell_folder(name);
+    let is_file = |path: &Path| path.is_file();
+    let style = filemar_core::copy_path::PathStyle::native();
+    let target = launch::resolve(&args, &launch::Lookup { style, shell_folder: &shell_folder, is_file: &is_file });
+    if target != Target::HandOff {
+        return Some((args, target));
     }
-    let path = std::path::absolute(arg).unwrap_or_else(|_| arg.to_path_buf());
-    let folder = if path.is_file() { path.parent().map(Path::to_path_buf).unwrap_or(path) } else { path };
-    folder.to_string_lossy().into_owned()
+    let raw = raw.unwrap_or_else(|| argv().collect::<Vec<_>>().join(" "));
+    match platform.hand_off_command_line(&raw) {
+        Ok(()) => None,
+        Err(e) => {
+            eprintln!("cannot show {raw:?}: {e}");
+            Some((args, Target::None))
+        }
+    }
 }
 
 /// The windows to open: the saved ones (with `folder` as a new tab in the most recent one), or one window.

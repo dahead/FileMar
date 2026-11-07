@@ -14,6 +14,7 @@ mod locations;
 mod mime;
 mod pty;
 mod shell;
+mod shell_folders;
 mod terminal;
 mod thumbnailers;
 mod thumbnails;
@@ -230,6 +231,18 @@ impl Platform for LinuxPlatform {
 
     fn memory_usage(&self) -> Option<(u64, u64)> {
         update::memory_usage()
+    }
+
+    fn raw_command_line(&self) -> Option<String> {
+        None
+    }
+
+    fn shell_folder(&self, name: &str) -> Option<PathBuf> {
+        shell_folders::shell_folder(name)
+    }
+
+    fn hand_off_command_line(&self, _raw: &str) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "no system file manager to hand off to"))
     }
 
     fn ui_language(&self) -> String {

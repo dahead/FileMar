@@ -43,6 +43,8 @@ pub struct Startup {
     pub instance: Option<Primary>,
     /// Self-test mode (`FILEMAR_BENCH`).
     pub bench: Option<crate::bench::Bench>,
+    /// What the command line asks to show, once the windows are open.
+    pub launch: filemar_core::launch::Target,
 }
 
 /// Everything that belongs to one open window. Dropped while the display connection still exists (dropping it
@@ -72,6 +74,8 @@ struct Runner {
     fonts: Option<egui::FontDefinitions>,
     /// Windows to open once the event loop runs.
     pending: Vec<(WindowSession, bool)>,
+    /// The command line's target, shown after the pending windows opened.
+    launch: Option<filemar_core::launch::Target>,
     instance: Option<Primary>,
     tray: Option<Box<dyn TrayHandle>>,
     last_session_save: Instant,
@@ -98,6 +102,7 @@ pub fn run(shared: Shared, startup: Startup) -> Result<(), String> {
         renderers: Renderers::new(startup.renderer, startup.machine, startup.config_dir),
         fonts: startup.fonts,
         pending: startup.windows,
+        launch: Some(startup.launch),
         instance: startup.instance,
         tray: None,
         last_session_save: Instant::now(),
@@ -243,6 +248,9 @@ impl ApplicationHandler<UserEvent> for Runner {
                 event_loop.exit();
                 return;
             }
+        }
+        if let Some(target) = self.launch.take().filter(|t| *t != filemar_core::launch::Target::None) {
+            self.on_launch(event_loop, target, false);
         }
         self.start_outside_connections();
         let (platform, proxy) = (self.shared.platform, self.proxy.clone());
