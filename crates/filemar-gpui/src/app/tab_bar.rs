@@ -107,7 +107,11 @@ impl Root {
             let marker = div().absolute().left(px(x - strip.left - 1.0)).top(px(m::TAB_TOP_GAP + 4.0));
             clip = clip.child(marker.w(px(2.0)).h(px(height - m::TAB_TOP_GAP - 8.0)).rounded(px(1.0)).bg(p.accent));
         }
-        let end = items.iter().map(|i| i.x + i.w).fold(strip.left, f32::max);
+        let mut end = items.iter().map(|i| i.x + i.w).fold(strip.left, f32::max);
+        // "+" stays behind the gap of tabs dragged to the end.
+        if let (Some(x), Some(d)) = (self.insertion_marker(), self.tabs.bar.drag.as_ref()) {
+            end = end.max(x + d.width);
+        }
         self.tabs.bar.items = items;
         let new_x = (end + 4.0).min(strip.right - m::NEW_TAB_BUTTON);
         let button_top = area.top + m::TAB_TOP_GAP + (height - m::TAB_TOP_GAP - m::NEW_TAB_BUTTON) / 2.0;
@@ -253,7 +257,9 @@ impl Root {
                     cx.stop_propagation();
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
-                    let ids = root.tabs.group_tab_ids(&drag_id);
+                    // A fresh press: only a drag that starts from it suppresses its click.
+                root.tabs.bar.suppress_click = false;
+                let ids = root.tabs.group_tab_ids(&drag_id);
                     root.tabs.bar.pending = Some(Pending { ids, group: Some(drag_id.clone()), origin, grab, width });
                 }),
             )

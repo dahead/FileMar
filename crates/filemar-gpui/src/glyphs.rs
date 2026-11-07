@@ -1,7 +1,10 @@
 //! Small line glyphs of the window frame (caption buttons, tab close, navigation arrows, chevrons) and a folder
 //! icon, drawn as paths so they stay sharp at every scale. Sizes are in points around the element's center.
 
-use gpui::{Bounds, IntoElement, PathBuilder, Pixels, Point, Rgba, Styled as _, Window, canvas, point, px};
+use gpui::{
+    AnyElement, Bounds, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Rgba, Styled as _, Window, canvas, div,
+    point, px,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Glyph {
@@ -23,8 +26,16 @@ pub enum Glyph {
 }
 
 /// `glyph` in `color`, centered in a `size`×`size` box.
-pub fn glyph(g: Glyph, size: f32, color: Rgba) -> impl IntoElement {
-    canvas(|_, _, _| {}, move |bounds, _, window, _| paint(g, bounds, color, window)).size(px(size)).flex_none()
+pub fn glyph(g: Glyph, size: f32, color: Rgba) -> AnyElement {
+    if g == Glyph::Minimize {
+        // A path with a flat bounding box is not drawn: the bar is a box instead.
+        let bar = div().w(px(10.0)).h(px(1.0)).bg(color);
+        return div().flex().flex_none().items_center().justify_center().size(px(size)).child(bar).into_any_element();
+    }
+    canvas(|_, _, _| {}, move |bounds, _, window, _| paint(g, bounds, color, window))
+        .size(px(size))
+        .flex_none()
+        .into_any_element()
 }
 
 /// A folder icon (16×16 design) filled with `color`.
@@ -56,7 +67,7 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
             line(&mut b, &[(-6.0, 0.0), (6.0, 0.0)]);
             line(&mut b, &[(0.0, -6.0), (0.0, 6.0)]);
         }
-        Glyph::Minimize => line(&mut b, &[(-5.0, 0.0), (5.0, 0.0)]),
+        Glyph::Minimize => {}
         Glyph::Maximize => line(&mut b, &[(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0), (-5.0, -5.0)]),
         Glyph::Restore => {
             line(&mut b, &[(-5.0, -3.0), (3.0, -3.0), (3.0, 5.0), (-5.0, 5.0), (-5.0, -3.0)]);
