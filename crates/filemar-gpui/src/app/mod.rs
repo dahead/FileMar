@@ -3,20 +3,32 @@
 //! command does is in [`commands`]. State shared by all windows lives in the [`Shared`](crate::shared::Shared)
 //! global.
 
+mod address;
+mod chrome;
 mod commands;
+mod frame;
 mod keyboard;
 mod layout;
+mod nav_bar;
+mod navigation;
+mod overlay;
+mod sidebar;
+mod tab_actions;
+mod tab_bar;
+mod tab_drag;
+pub mod tab_sessions;
+mod title_bar;
+mod window_ops;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
-use crate::tabs::{Tab, Tabs};
+use crate::tabs::Tabs;
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::session::WindowSession;
 use gpui::{
     AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Pixels, Point, SharedString, Subscription,
     Window,
 };
-use std::path::PathBuf;
 
 pub struct Root {
     /// Session id of the window.
@@ -29,20 +41,26 @@ pub struct Root {
     font: Option<SharedString>,
     /// Subscriptions to the tabs' lists, by tab id.
     list_subs: Vec<(u64, Subscription)>,
+    /// Title bar, navigation bar and pane, window state (`chrome.rs`).
+    chrome: chrome::Chrome,
 }
 
 impl Root {
     pub fn new(session: WindowSession, font: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let tabs = session.tabs.iter().map(|t| Tab::new(PathBuf::from(&t.path))).collect();
+        let chrome = chrome::Chrome::new(&session, cx);
+        let bundle =
+            crate::windows::TabBundle { tabs: session.tabs, groups: session.groups, active: session.active_tab };
         let mut root = Root {
             id: if session.id.is_empty() { filemar_core::ids::new_id() } else { session.id },
-            tabs: Tabs::new(tabs, session.active_tab),
+            tabs: Tabs::from_bundle(bundle),
             menu: None,
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
+            chrome,
         };
         root.ensure_list(window, cx);
+        root.init_chrome(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.
         cx.observe_global::<Shared>(|_, cx| cx.notify()).detach();

@@ -8,20 +8,25 @@
 // Modules moved over from the egui app carry functions the later port stages use; remove this at the switch.
 #![allow(dead_code)]
 
+mod anim;
 mod app;
 mod archive;
 mod commands;
+mod glyphs;
 mod list;
+mod nav;
 mod persist;
 mod shared;
+mod sidebar;
 mod tabs;
 mod theme;
 mod widgets;
+mod windows;
 
 use filemar_core::machine::MachineCache;
 use filemar_core::session::{Session, TabState, WindowSession};
 use filemar_core::settings::Settings;
-use gpui::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use gpui::App;
 use std::path::{Path, PathBuf};
 
 fn main() {
@@ -35,26 +40,12 @@ fn main() {
 
     gpui_platform::application().run(move |cx: &mut App| {
         cx.set_global(shared::Shared::new(platform, settings, session, config_dir));
+        windows::init(font, cx);
         for window in windows {
-            open_window(window, font.clone(), cx);
+            windows::open_window(window, cx);
         }
         cx.activate(true);
     });
-}
-
-/// Opens a window with the tabs of `session`.
-pub fn open_window(session: WindowSession, font: Option<String>, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(1100.0), px(700.0)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(TitlebarOptions { title: Some(filemar_core::APP_NAME.into()), ..Default::default() }),
-        app_id: Some(filemar_core::APP_NAME.to_owned()),
-        window_min_size: Some(size(px(480.0), px(320.0))),
-        ..Default::default()
-    };
-    if let Err(e) = cx.open_window(options, |window, cx| cx.new(|cx| app::Root::new(session, font, window, cx))) {
-        eprintln!("filemar: cannot open a window: {e}");
-    }
 }
 
 /// A folder on the command line (Explorer-style parsing comes with the launch handling later in the port).

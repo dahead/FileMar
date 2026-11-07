@@ -1,0 +1,181 @@
+//! The window frame's state and its bookkeeping: navigation bar and pane, geometry, full screen, the open dialog
+//! of the tab bar, and – after every change – the window's entry in the registry (other windows list it), its
+//! title and a session save.
+
+use super::Root;
+use crate::nav::NavBar;
+use crate::shared::Shared;
+use crate::sidebar::Sidebar;
+use crate::tabs::group_name::GroupName;
+use crate::tabs::menu::BarAction;
+use crate::theme::metrics as m;
+use crate::windows::{self, TabBundle, WindowInfo};
+use filemar_core::session::{DualPane, WindowGeometry, WindowSession};
+use gpui::{Context, Entity, FocusHandle, Subscription, Window, WindowBounds};
+
+/// A small dialog of the tab bar over the window.
+pub enum Overlay {
+    GroupName(Entity<GroupName>, Subscription),
+    /// "Close 5 tabs?"
+    ConfirmClose(Vec<u64>),
+}
+
+pub struct Chrome {
+    pub nav: NavBar,
+    pub sidebar: Sidebar,
+    pub sidebar_focus: FocusHandle,
+    pub sidebar_width: f32,
+    /// Last known position and size, saved with the session.
+    pub geometry: WindowGeometry,
+    /// Full screen with the current tab only (Shift+F11): no title, menu, navigation, command or status bar.
+    pub tab_only: bool,
+    pub overlay: Option<Overlay>,
+    /// Keyboard focus of the confirmation (Enter, Esc).
+    pub overlay_focus: FocusHandle,
+    /// The title bar was pressed: moving the pointer starts moving the window (Linux; Windows does it itself).
+    pub title_move: bool,
+    /// The caption button under the pointer (the close glyph turns white on red).
+    pub caption_hover: Option<super::title_bar::Caption>,
+    /// The OS window title last set.
+    pub title: String,
+    /// The second list's saved state (kept for the session until the dual pane is ported).
+    pub dual_pane: DualPane,
+    /// The window under a detached tab drag, which shows a gap for the tabs.
+    pub hover_target: Option<gpui::WindowHandle<Root>>,
+    _observers: Vec<Subscription>,
+}
+
+impl Chrome {
+    pub fn new(session: &WindowSession, cx: &mut Context<Root>) -> Self {
+        Chrome {
+            nav: NavBar::default(),
+            sidebar: Sidebar::default(),
+            sidebar_focus: cx.focus_handle(),
+            sidebar_width: if session.sidebar_width > 0.0 { session.sidebar_width } else { m::SIDEBAR_WIDTH },
+            geometry: session.geometry,
+            tab_only: false,
+            overlay: None,
+            overlay_focus: cx.focus_handle(),
+            title_move: false,
+            caption_hover: None,
+            title: String::new(),
+            dual_pane: session.dual_pane.clone(),
+            hover_target: None,
+            _observers: Vec::new(),
+        }
+    }
+}
+
+impl Root {
+    /// Connects the window to the registry: closing, moving and resizing, activation.
+    pub(super) fn init_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let weak = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            weak.update(cx, |root, cx| root.close_requested(window, cx)).unwrap_or(true)
+        });
+        let bounds = cx.observe_window_bounds(window, |root, window, cx| {
+            root.track_geometry(window);
+            root.publish(window, cx);
+            windows::session::schedule_save(cx);
+        });
+        let activation = cx.observe_window_activation(window, |root, window, cx| {
+            if window.is_window_active() {
+                windows::activated(&root.id, cx);
+            }
+        });
+        self.chrome._observers = vec![bounds, activation];
+        self.track_geometry(window);
+        self.publish(window, cx);
+    }
+
+    /// Remembers position and size of a window that is neither maximized nor full screen.
+    fn track_geometry(&mut self, window: &Window) {
+        let g = &mut self.chrome.geometry;
+        match window.window_bounds() {
+            WindowBounds::Windowed(b) => {
+                g.maximized = false;
+                g.width = f32::from(b.size.width).round() as u32;
+                g.height = f32::from(b.size.height).round() as u32;
+                // Wayland does not tell the position: let the compositor place the window next time.
+                let known = b.origin.x != gpui::Pixels::ZERO || b.origin.y != gpui::Pixels::ZERO;
+                g.x = known.then(|| f32::from(b.origin.x).round() as i32);
+                g.y = known.then(|| f32::from(b.origin.y).round() as i32);
+            }
+            WindowBounds::Maximized(_) => g.maximized = true,
+            WindowBounds::Fullscreen(_) => {}
+        }
+    }
+
+    /// Refreshes this window's entry in the registry.
+    pub(super) fn publish(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let info = WindowInfo {
+            id: self.id.clone(),
+            title: self.tabs.active_tab().title().into_owned(),
+            tabs: self.tabs.tabs.len(),
+            groups: self.tabs.group_infos(),
+            handle: window.window_handle().downcast::<Root>().expect("a filemar window"),
+            bounds: window.bounds(),
+        };
+        windows::publish(info, cx);
+    }
+
+    /// The window's state for the session file.
+    pub fn window_session(&self) -> WindowSession {
+        let bundle = self.tabs.bundle();
+        WindowSession {
+            id: self.id.clone(),
+            tabs: bundle.tabs,
+            groups: bundle.groups,
+            active_tab: bundle.active,
+            geometry: self.chrome.geometry,
+            sidebar_width: self.chrome.sidebar_width,
+            dual_pane: self.chrome.dual_pane.clone(),
+            closed_at: None,
+        }
+    }
+
+    /// Bookkeeping before drawing: the active tab's list, the session, the registry and the window title.
+    pub(super) fn sync_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tabs.confirm_close = Shared::get(cx).settings.confirm_close_tabs;
+        self.ensure_list(window, cx);
+        let tabs = &self.tabs.tabs;
+        self.list_subs.retain(|(id, _)| tabs.iter().any(|t| t.id == *id));
+        if self.chrome.tab_only && !window.is_fullscreen() {
+            self.chrome.tab_only = false;
+        }
+        let title = format!("{} – {}", self.tabs.active_tab().title(), filemar_core::APP_NAME);
+        let title_changed = title != self.chrome.title;
+        if title_changed {
+            window.set_window_title(&title);
+            self.chrome.title = title;
+        }
+        if std::mem::take(&mut self.tabs.changed) || title_changed {
+            self.publish(window, cx);
+            windows::session::schedule_save(cx);
+        }
+    }
+
+    /// Tabs dropped onto this window (from another window) at window x `x`, or added at the end.
+    pub fn receive_tabs(&mut self, bundle: TabBundle, x: Option<f32>, window: &mut Window, cx: &mut Context<Self>) {
+        self.tabs.set_incoming(None);
+        let len = self.tabs.tabs.len();
+        let at = x.map_or(len, |x| self.tabs.bar.tab_index_at(len, x));
+        self.tabs.insert_bundle(bundle, at);
+        self.activate_tab(self.tabs.active, window, cx);
+    }
+
+    /// Tabs from another window hover over this window's bar at x `x` (`None`: they left or landed).
+    pub fn tab_hover(&mut self, hover: Option<(f32, usize)>, cx: &mut Context<Self>) {
+        if self.tabs.bar.incoming != hover {
+            self.tabs.set_incoming(hover);
+            cx.notify();
+        }
+    }
+
+    /// Applies what the tab bar asks for.
+    pub(super) fn bar_actions(&mut self, actions: Vec<BarAction>, window: &mut Window, cx: &mut Context<Self>) {
+        for action in actions {
+            self.bar_action(action, window, cx);
+        }
+    }
+}

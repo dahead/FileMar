@@ -1,0 +1,120 @@
+//! The window's frame (the window has no system frame): resize handles along the edges, a thin border in the
+//! active tab's folder color, the resize grip at the right end of the status bar, and the status bar as a second
+//! handle to move the window (double click maximizes, like the title bar).
+
+use super::Root;
+use crate::glyphs::{self, Glyph};
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m};
+use crate::widgets::Tooltip;
+use gpui::{
+    AnyElement, ClickEvent, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, ResizeEdge, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+
+/// Whether the window shows its own frame (neither maximized nor full screen).
+fn framed(window: &Window) -> bool {
+    !window.is_maximized() && !window.is_fullscreen()
+}
+
+impl Root {
+    /// Resize handles along the edges and corners, above everything else.
+    pub(super) fn resize_edges(&self, window: &Window) -> Option<AnyElement> {
+        if !framed(window) {
+            return None;
+        }
+        let b = px(m::RESIZE_BORDER);
+        let edge = |id: &'static str, e: ResizeEdge, cursor: CursorStyle| {
+            div().id(id).absolute().cursor(cursor).on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                cx.stop_propagation();
+                window.start_window_resize(e);
+            })
+        };
+        let layer = div()
+            .absolute()
+            .inset_0()
+            .child(edge("edge_top", ResizeEdge::Top, CursorStyle::ResizeUpDown).top_0().left(b).right(b).h(b))
+            .child(edge("edge_bottom", ResizeEdge::Bottom, CursorStyle::ResizeUpDown).bottom_0().left(b).right(b).h(b))
+            .child(edge("edge_left", ResizeEdge::Left, CursorStyle::ResizeLeftRight).left_0().top(b).bottom(b).w(b))
+            .child(edge("edge_right", ResizeEdge::Right, CursorStyle::ResizeLeftRight).right_0().top(b).bottom(b).w(b))
+            .child(corner(edge("corner_tl", ResizeEdge::TopLeft, CursorStyle::ResizeUpLeftDownRight)).top_0().left_0())
+            .child(
+                corner(edge("corner_tr", ResizeEdge::TopRight, CursorStyle::ResizeUpRightDownLeft)).top_0().right_0(),
+            )
+            .child(
+                corner(edge("corner_bl", ResizeEdge::BottomLeft, CursorStyle::ResizeUpRightDownLeft))
+                    .bottom_0()
+                    .left_0(),
+            )
+            .child(
+                corner(edge("corner_br", ResizeEdge::BottomRight, CursorStyle::ResizeUpLeftDownRight))
+                    .bottom_0()
+                    .right_0(),
+            );
+        Some(layer.into_any_element())
+    }
+
+    /// The border around the window in the active tab's folder color (the divider color without one).
+    pub(super) fn window_border(&self, p: &Palette, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
+        if !framed(window) {
+            return None;
+        }
+        let settings = &Shared::get(cx).settings;
+        let color = if settings.folder_colors.is_empty() {
+            None
+        } else {
+            settings.folder_colors.inherited(&self.tabs.active_tab().path)
+        };
+        let color = color.map_or(p.divider, crate::tabs::menu::rgb);
+        Some(div().absolute().inset_0().border_1().border_color(color).into_any_element())
+    }
+
+    /// Makes `bar` (the status bar) a handle that moves the window; double click maximizes.
+    pub(super) fn move_handle(
+        &self,
+        bar: Stateful<gpui::Div>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<gpui::Div> {
+        if window.is_fullscreen() {
+            return bar;
+        }
+        bar.on_mouse_down(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = true))
+            .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = false))
+            .on_mouse_move(cx.listener(|root, _, window, _| {
+                if std::mem::take(&mut root.chrome.title_move) {
+                    window.start_window_move();
+                }
+            }))
+            .on_click(|e: &ClickEvent, window, _| {
+                if e.click_count() == 2 {
+                    window.zoom_window();
+                }
+            })
+    }
+
+    /// The resize grip at the right end of the status bar (only for a framed window).
+    pub(super) fn resize_grip(&self, p: &Palette, window: &Window) -> Option<AnyElement> {
+        if !framed(window) {
+            return None;
+        }
+        let grip = div()
+            .id("resize_grip")
+            .absolute()
+            .right_0()
+            .bottom_0()
+            .size(px(m::RESIZE_GRIP))
+            .cursor(CursorStyle::ResizeUpLeftDownRight)
+            .tooltip(Tooltip::text(filemar_core::i18n::t("Resize window")))
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                cx.stop_propagation();
+                window.start_window_resize(ResizeEdge::BottomRight);
+            })
+            .child(glyphs::glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_secondary));
+        Some(grip.into_any_element())
+    }
+}
+
+fn corner(d: Stateful<gpui::Div>) -> Stateful<gpui::Div> {
+    d.size(px(m::RESIZE_BORDER * 2.0))
+}

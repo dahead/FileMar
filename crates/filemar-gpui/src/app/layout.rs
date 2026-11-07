@@ -1,84 +1,92 @@
-//! The window's layout: title bar (tabs), navigation bar, content (the active tab's list) and status bar, with the
-//! open popup menu on top. Each bar is ported in its own stage; the simple versions here keep the app usable.
+//! The window's layout, like the egui app: title bar with the tabs, [menu bar], navigation bar, [command bar], the
+//! content row (navigation pane, the active tab's list, [preview pane]) and the status bar; popup menus, the
+//! dragged tab, dialogs and the frame's resize handles on top. Full screen with the current tab only (Shift+F11)
+//! shows the content row alone. The parts in brackets are slots other port stages fill.
 
 use super::Root;
 use crate::shared::Shared;
-use crate::theme::{self, Palette, metrics as m, mix};
+use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
 use filemar_core::i18n::t;
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render,
+    Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(Shared::get(cx).settings.theme, window);
-        let title = self.tabs.active_tab().path.display().to_string();
-        window.set_window_title(&format!("{title} – filemar"));
+        self.sync_chrome(window, cx);
+        let settings = &Shared::get(cx).settings;
+        let p = theme::palette(settings.theme, window);
+        let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);
+        let bars = !self.chrome.tab_only;
         let content: AnyElement = match self.active_list() {
             Some(list) => list.into_any_element(),
             None => div().into_any_element(),
         };
-        div()
+        let mut root = div()
             .id("root")
             .track_focus(&self.focus)
             .key_context("Window")
             .on_key_down(cx.listener(Self::key_down))
+            .capture_key_down(cx.listener(|root, e: &KeyDownEvent, _, cx| {
+                if e.keystroke.key == "escape" && root.cancel_drag(cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .relative()
             .size_full()
             .flex()
             .flex_col()
             .bg(p.window)
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
-            .when_some(self.font.clone(), |d, font| d.font_family(font))
-            .child(self.tab_strip(p, cx))
-            .child(self.nav_strip(&title, p))
-            .child(div().flex_1().min_h_0().bg(p.content).child(content))
-            .child(self.status_bar(p, cx))
-            .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
+            .when_some(self.font.clone(), |d, font| d.font_family(font));
+        if bars {
+            root = root
+                .child(self.title_bar(p, window, cx))
+                .children(self.menu_bar_slot(window, cx))
+                .child(self.nav_bar(p, window, cx))
+                .children(self.command_bar_slot(window, cx));
+        }
+        let mut row = div().flex().flex_row().flex_1().min_h_0();
+        if bars && show_sidebar {
+            row = row.child(self.sidebar_pane(p, window, cx));
+        }
+        row = row.child(div().flex_1().min_w_0().h_full().bg(p.content).child(content));
+        if bars {
+            row = row.children(self.preview_slot(window, cx));
+        }
+        root = root.child(row);
+        if bars && show_status {
+            root = root.child(self.status_bar(p, window, cx));
+        }
+        root.children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
+            .children(self.drag_ghost(p, cx))
+            .children(self.overlay(p, cx))
+            .children(self.window_border(p, window, cx))
+            .children(self.resize_edges(window))
+            .children(self.pointer_tracker(cx))
     }
 }
 
 impl Root {
-    fn tab_strip(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut strip = div().flex().flex_none().items_end().h(px(m::TITLE_BAR_HEIGHT)).px(px(8.0)).gap(px(2.0));
-        for (i, tab) in self.tabs.tabs.iter().enumerate() {
-            let active = i == self.tabs.active;
-            strip = strip.child(
-                div()
-                    .id(("tab", tab.id))
-                    .flex()
-                    .items_center()
-                    .h(px(m::TITLE_BAR_HEIGHT - 6.0))
-                    .px(px(12.0))
-                    .max_w(px(220.0))
-                    .rounded_t(px(m::RADIUS_OVERLAY as f32))
-                    .whitespace_nowrap()
-                    .overflow_hidden()
-                    .when(active, |d| d.bg(p.layer))
-                    .when(!active, |d| d.hover(|s| s.bg(mix(p.window, p.text, 0.06))))
-                    .on_click(cx.listener(move |root, _, window, cx| root.activate_tab(i, window, cx)))
-                    .child(tab.title().into_owned()),
-            );
-        }
-        strip
+    /// The menu bar below the title bar (ported with the menus; shown with `always_show_menu` or Alt).
+    pub(super) fn menu_bar_slot(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        None
     }
 
-    fn nav_strip(&self, title: &str, p: &Palette) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .h(px(m::NAV_BAR_HEIGHT))
-            .px(px(12.0))
-            .bg(p.layer)
-            .border_b_1()
-            .border_color(p.divider)
-            .child(title.to_owned())
+    /// The command bar below the navigation bar (ported with the toolbar).
+    pub(super) fn command_bar_slot(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        None
     }
 
-    fn status_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The preview pane right of the list (ported with the preview; shown with `show_preview`).
+    pub(super) fn preview_slot(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        None
+    }
+
+    fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut status = String::new();
         if let Some(list) = self.active_list() {
             let list = list.read(cx);
@@ -93,8 +101,9 @@ impl Root {
                 status.push_str(t("Loading …"));
             }
         }
-        div()
+        let bar = div()
             .id("status_bar")
+            .relative()
             .flex()
             .flex_none()
             .items_center()
@@ -106,6 +115,7 @@ impl Root {
             .text_size(px(m::FONT_SMALL))
             .text_color(p.text_secondary)
             .on_mouse_down(MouseButton::Right, cx.listener(|_, _, _, _| {}))
-            .child(status)
+            .child(status);
+        self.move_handle(bar, window, cx).children(self.resize_grip(p, window))
     }
 }
