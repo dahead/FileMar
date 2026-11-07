@@ -43,6 +43,13 @@ impl FileList {
         self.rename.is_some()
     }
 
+    /// Ends a rename whose item is no longer shown (filtered out, deleted).
+    pub(super) fn drop_lost_rename(&mut self) {
+        if self.rename.as_ref().is_some_and(|r| row_of(&self.view, r.item).is_none()) {
+            self.rename = None;
+        }
+    }
+
     /// Creates the text field of a requested rename (called while rendering).
     pub(super) fn ensure_rename_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(r) = &self.rename else { return };
