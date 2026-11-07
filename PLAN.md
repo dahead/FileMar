@@ -27,6 +27,7 @@ newer than this plan go into the phase whose area they belong to.
 | 12 – Updates and packaging | **done** (2026-11-06), update flow checked end to end on Linux (share source, headless); Windows (WinHTTP, ZIP), AppImage, .deb and Codeberg upload not run yet |
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
+| 15 – Bugs, polish, virtual folders | **next** – todo list in phase 15 (user report 2026-11-07) |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -745,6 +746,36 @@ Result (2026-11-06; Linux checked in the headless sway, Windows code clippy clea
 - Open: "This PC" and `\\server` share lists need virtual folders whose items are not `folder + name`
   (the list builds every path that way) – a design decision for the next step. Seen on the side: in the light
   themes the Linux folder icons of a light icon theme are hard to see.
+
+### Phase 15 – Bugs, polish, virtual folders
+Todo list from the user's report (2026-11-07, Linux) plus the leftovers of phase 14. FileMan is the reference
+wherever it does something better – check its current source before each item.
+
+Bugs:
+- [ ] Thumbnails: not every video/image gets one – generation stops part-way through a folder (worker stalls or
+  dies; find out why, make it robust against files that fail or hang).
+- [ ] Mouse back/forward buttons (X1/X2) do nothing – they must go back/forward in the folder history.
+- [ ] Space with nothing selected opens an empty "Nothing selected" quick look window – it must not open then
+  (Space without a selection does nothing).
+- [ ] Second list (dual pane): the command bar and the navigation bar look doubled / misplaced on the right – the
+  window's nav bar and command bar span both panes while the second pane has its own nav bar below them. Rework
+  the layout so each pane's bars belong clearly to it and nothing appears twice.
+- [ ] Moving tab groups (drag & drop): groups fall apart and lose their color – a group must move as one unit and
+  keep its name and color (also across windows).
+
+Changes:
+- [ ] Ctrl+mouse wheel zooms the current view (icon/row size, like FileMan) instead of cycling the view styles.
+- [ ] Dialogs (Properties, rename / batch rename, Settings, …) have no frame or margin and look bad: give them a
+  proper border, padding and layout (filemar-ui skill).
+- [ ] "Add command" list: list at the top, shorter and clearer descriptions; overall cleaner layout.
+- [ ] Tabs: change a tab's color like in FileMan.
+- [ ] Tab groups: rename from the context menu; ask for a name when a group is created; compare the rest of the
+  group handling with FileMan and close the gaps.
+
+Open from phase 14:
+- [ ] "This PC" (drives with their state as a folder of its own) and a server's share list (`\\server`): first the
+  design for virtual folders whose items are not `folder + name`.
+- [ ] Light themes: the Linux folder icons of a light icon theme are hard to see.
 
 ---
 
