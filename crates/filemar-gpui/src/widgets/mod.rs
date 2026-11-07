@@ -1,0 +1,128 @@
+//! Shared controls in the Fluent 2 / Windows 11 look (`filemar-ui` skill): text field, buttons, check box,
+//! tooltips and popup menus ([`menu`]). Every size comes from `theme::metrics`, every color from the palette.
+
+pub mod menu;
+pub mod text_element;
+pub mod text_input;
+
+pub use text_input::{InputEvent, TextInput};
+
+use crate::theme::{Palette, metrics as m, mix};
+use gpui::{
+    AnyView, App, AppContext as _, Context, Div, ElementId, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+
+/// The frame of a text field: outlined box, accent line at the bottom while it has the focus.
+pub fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &App) -> Div {
+    let focused = input.read(cx).is_focused(window);
+    div()
+        .flex()
+        .items_center()
+        .h(px(m::CONTROL_HEIGHT))
+        .px(px(10.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .bg(p.content)
+        .border_1()
+        .border_color(mix(p.divider, p.text, 0.15))
+        .when(focused, |d| d.border_b_2().border_color(p.accent))
+        .child(input.clone())
+}
+
+/// A standard push button (secondary).
+pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .h(px(m::CONTROL_HEIGHT))
+        .min_w(px(96.0))
+        .px(px(12.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .bg(mix(p.layer, p.text, 0.04))
+        .border_1()
+        .border_color(mix(p.divider, p.text, 0.12))
+        .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
+        .active(|s| s.bg(mix(p.layer, p.text, 0.02)))
+        .child(label.into())
+}
+
+/// The dialog's default button (accent fill).
+pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+    let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+    button(id, label, p)
+        .bg(p.accent)
+        .border_color(p.accent)
+        .text_color(on_accent)
+        .font_weight(FontWeight::MEDIUM)
+        .hover(|s| s.bg(mix(p.accent, p.text, 0.1)))
+        .active(|s| s.bg(mix(p.accent, p.content, 0.2)))
+}
+
+/// A flat button for bars (command bar, navigation bar): no frame until hovered.
+pub fn flat_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(6.0))
+        .h(px(m::CONTROL_HEIGHT))
+        .min_w(px(m::CONTROL_HEIGHT))
+        .px(px(8.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(|s| s.bg(mix(p.layer, p.text, 0.07)))
+        .active(|s| s.bg(mix(p.layer, p.text, 0.04)))
+}
+
+/// A check box with its label; the caller adds `on_click`.
+pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+    let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+    let boxed = div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(18.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .border_1()
+        .border_color(if checked { p.accent } else { mix(p.divider, p.text, 0.35) })
+        .when(checked, |d| d.bg(p.accent).text_color(on_accent).child("✓"));
+    div().id(id).flex().items_center().gap(px(8.0)).min_h(px(m::CONTROL_HEIGHT)).child(boxed).child(label.into())
+}
+
+/// A tooltip: short text (name and shortcut), shown by GPUI after hovering.
+pub struct Tooltip {
+    text: SharedString,
+}
+
+impl Tooltip {
+    /// For `.tooltip(widgets::Tooltip::text("New tab  Ctrl+T"))`.
+    pub fn text(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let text = text.into();
+        move |_, cx| cx.new(|_| Tooltip { text: text.clone() }).into()
+    }
+}
+
+impl Render for Tooltip {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
+        let p = crate::theme::palette(theme, window);
+        div()
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .bg(p.popup)
+            .border_1()
+            .border_color(mix(p.divider, p.text, 0.2))
+            .text_color(p.text)
+            .text_size(px(m::FONT_SMALL))
+            .shadow_md()
+            .child(self.text.clone())
+    }
+}
+
+/// `when` for every element, so call sites read like GPUI's own `prelude::FluentBuilder`.
+pub use gpui::prelude::FluentBuilder;

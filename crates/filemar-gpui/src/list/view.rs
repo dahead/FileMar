@@ -21,7 +21,7 @@ const COLUMNS: [(SortKey, &str, f32, bool); 3] = [
 
 impl Render for FileList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(self.theme, window);
+        let p = theme::palette(crate::shared::Shared::get(cx).settings.theme, window);
         self.palette = p;
         let body: AnyElement = if let Some(message) = &self.error {
             centered(message.clone(), p).into_any_element()
@@ -116,6 +116,20 @@ impl FileList {
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |list, e: &MouseDownEvent, window, cx| list.row_pressed(row, e, window, cx)),
+                )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |list, e: &MouseDownEvent, window, cx| {
+                        window.focus(&list.focus, cx);
+                        if let Some(&item) = list.view.get(row)
+                            && !list.sel.is_selected(item)
+                        {
+                            list.sel.select_only(item);
+                        }
+                        cx.emit(super::ListEvent::ContextMenu(e.position));
+                        cx.stop_propagation();
+                        cx.notify();
+                    }),
                 )
                 .child(
                     div()

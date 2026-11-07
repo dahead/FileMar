@@ -1,0 +1,312 @@
+//! A one-line text field (address bar, search box, rename, dialogs, palette): typing through the platform's input
+//! handler (IME, dead keys), selection by mouse and keyboard, clipboard, word moves. Editing keys are handled here
+//! and stop propagating; Enter and Esc are reported as [`InputEvent`]s to the owner. Painting is in
+//! [`super::text_element`].
+
+use gpui::{
+    App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Window,
+};
+use std::ops::Range;
+use unicode_segmentation::UnicodeSegmentation as _;
+
+/// What the field tells its owner.
+#[derive(Clone, Debug)]
+pub enum InputEvent {
+    /// The text changed (every keystroke).
+    Changed,
+    /// Enter.
+    Submit,
+    /// Esc.
+    Cancel,
+    /// The field lost the keyboard focus.
+    Blur,
+    /// Up / Down / Tab while the field has the focus (lists under a field: palette, suggestions).
+    Key(&'static str),
+}
+
+pub struct TextInput {
+    pub(super) focus: FocusHandle,
+    pub(super) content: String,
+    pub(super) placeholder: SharedString,
+    pub(super) selected: Range<usize>,
+    pub(super) reversed: bool,
+    pub(super) marked: Option<Range<usize>>,
+    pub(super) last_layout: Option<ShapedLine>,
+    pub(super) last_bounds: Option<Bounds<Pixels>>,
+    selecting: bool,
+    /// Report Up/Down/Tab instead of ignoring them.
+    pub forward_keys: bool,
+}
+
+impl EventEmitter<InputEvent> for TextInput {}
+
+impl Focusable for TextInput {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl TextInput {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        cx.on_blur(&focus, window, |_, _, cx| cx.emit(InputEvent::Blur)).detach();
+        TextInput {
+            focus,
+            content: String::new(),
+            placeholder: SharedString::default(),
+            selected: 0..0,
+            reversed: false,
+            marked: None,
+            last_layout: None,
+            last_bounds: None,
+            selecting: false,
+            forward_keys: false,
+        }
+    }
+
+    pub fn with_placeholder(mut self, text: impl Into<SharedString>) -> Self {
+        self.placeholder = text.into();
+        self
+    }
+
+    pub fn text(&self) -> &str {
+        &self.content
+    }
+
+    pub fn set_placeholder(&mut self, text: impl Into<SharedString>) {
+        self.placeholder = text.into();
+    }
+
+    /// Replaces the text; the caret goes to the end. Emits no [`InputEvent::Changed`].
+    pub fn set_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
+        self.content = text.into();
+        self.selected = self.content.len()..self.content.len();
+        self.reversed = false;
+        self.marked = None;
+        cx.notify();
+    }
+
+    /// Selects `range` (byte offsets, clamped to character boundaries), e.g. the name without the extension.
+    pub fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
+        let fix = |i: usize| {
+            let mut i = i.min(self.content.len());
+            while !self.content.is_char_boundary(i) {
+                i -= 1;
+            }
+            i
+        };
+        self.selected = fix(range.start)..fix(range.end);
+        self.reversed = false;
+        cx.notify();
+    }
+
+    pub fn select_all(&mut self, cx: &mut Context<Self>) {
+        self.select(0..self.content.len(), cx);
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        window.focus(&self.focus, cx);
+    }
+
+    pub fn is_focused(&self, window: &Window) -> bool {
+        self.focus.is_focused(window)
+    }
+
+    pub(super) fn cursor(&self) -> usize {
+        if self.reversed { self.selected.start } else { self.selected.end }
+    }
+
+    fn move_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+        self.selected = offset..offset;
+        self.reversed = false;
+        cx.notify();
+    }
+
+    fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+        if self.reversed {
+            self.selected.start = offset;
+        } else {
+            self.selected.end = offset;
+        }
+        if self.selected.end < self.selected.start {
+            self.reversed = !self.reversed;
+            self.selected = self.selected.end..self.selected.start;
+        }
+        cx.notify();
+    }
+
+    fn previous_boundary(&self, offset: usize) -> usize {
+        self.content.grapheme_indices(true).rev().find_map(|(i, _)| (i < offset).then_some(i)).unwrap_or(0)
+    }
+
+    fn next_boundary(&self, offset: usize) -> usize {
+        self.content.grapheme_indices(true).find_map(|(i, _)| (i > offset).then_some(i)).unwrap_or(self.content.len())
+    }
+
+    /// Start of the word before `offset` (Ctrl+Left, Ctrl+Backspace).
+    fn word_start(&self, offset: usize) -> usize {
+        let before = &self.content[..offset];
+        let trimmed = before.trim_end_matches(|c: char| !c.is_alphanumeric());
+        trimmed
+            .rfind(|c: char| !c.is_alphanumeric())
+            .map_or(0, |i| i + trimmed[i..].chars().next().map_or(1, char::len_utf8))
+    }
+
+    /// End of the word after `offset` (Ctrl+Right, Ctrl+Delete).
+    fn word_end(&self, offset: usize) -> usize {
+        let after = &self.content[offset..];
+        let skip = after.len() - after.trim_start_matches(|c: char| !c.is_alphanumeric()).len();
+        let rest = &after[skip..];
+        offset + skip + rest.find(|c: char| !c.is_alphanumeric()).unwrap_or(rest.len())
+    }
+
+    /// Replaces the selection with `text` and reports the change.
+    pub(super) fn replace(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+        self.content.replace_range(range.clone(), text);
+        let end = range.start + text.len();
+        self.selected = end..end;
+        self.reversed = false;
+        self.marked = None;
+        cx.emit(InputEvent::Changed);
+        cx.notify();
+    }
+
+    fn delete_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+        if self.selected.is_empty() {
+            let c = self.cursor();
+            let range = if offset < c { offset..c } else { c..offset };
+            if range.is_empty() {
+                return;
+            }
+            self.replace(range, "", cx);
+        } else {
+            self.replace(self.selected.clone(), "", cx);
+        }
+    }
+
+    pub(super) fn key_down(&mut self, e: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        let m = e.keystroke.modifiers;
+        let word = m.control || m.alt;
+        let c = self.cursor();
+        match e.keystroke.key.as_str() {
+            "left" => {
+                let to = if word { self.word_start(c) } else { self.previous_boundary(c) };
+                let to = if !m.shift && !word && !self.selected.is_empty() { self.selected.start } else { to };
+                if m.shift { self.select_to(to, cx) } else { self.move_to(to, cx) }
+            }
+            "right" => {
+                let to = if word { self.word_end(c) } else { self.next_boundary(c) };
+                let to = if !m.shift && !word && !self.selected.is_empty() { self.selected.end } else { to };
+                if m.shift { self.select_to(to, cx) } else { self.move_to(to, cx) }
+            }
+            "home" => {
+                if m.shift {
+                    self.select_to(0, cx)
+                } else {
+                    self.move_to(0, cx)
+                }
+            }
+            "end" => {
+                let end = self.content.len();
+                if m.shift { self.select_to(end, cx) } else { self.move_to(end, cx) }
+            }
+            "backspace" => self.delete_to(if word { self.word_start(c) } else { self.previous_boundary(c) }, cx),
+            "delete" => self.delete_to(if word { self.word_end(c) } else { self.next_boundary(c) }, cx),
+            "a" if m.control => self.select_all(cx),
+            "c" | "insert" if m.control => self.copy(cx),
+            "x" if m.control => {
+                self.copy(cx);
+                self.delete_to(c, cx);
+            }
+            "v" if m.control => self.paste(cx),
+            "insert" if m.shift => self.paste(cx),
+            "enter" => cx.emit(InputEvent::Submit),
+            "escape" => cx.emit(InputEvent::Cancel),
+            key @ ("up" | "down" | "tab" | "pageup" | "pagedown") if self.forward_keys => {
+                cx.emit(InputEvent::Key(match key {
+                    "up" => "up",
+                    "down" => "down",
+                    "tab" => "tab",
+                    "pageup" => "pageup",
+                    _ => "pagedown",
+                }));
+            }
+            // Everything else: typed text arrives through the input handler; commands bubble up.
+            _ => return,
+        }
+        cx.stop_propagation();
+    }
+
+    fn copy(&self, cx: &mut Context<Self>) {
+        if !self.selected.is_empty() {
+            cx.write_to_clipboard(ClipboardItem::new_string(self.content[self.selected.clone()].to_owned()));
+        }
+    }
+
+    fn paste(&mut self, cx: &mut Context<Self>) {
+        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+            let line = text.replace(['\r', '\n'], " ");
+            self.replace(self.selected.clone(), &line, cx);
+        }
+    }
+
+    fn index_at(&self, position: Point<Pixels>) -> usize {
+        let (Some(bounds), Some(line)) = (self.last_bounds.as_ref(), self.last_layout.as_ref()) else { return 0 };
+        if self.content.is_empty() || position.y < bounds.top() {
+            return 0;
+        }
+        if position.y > bounds.bottom() {
+            return self.content.len();
+        }
+        line.closest_index_for_x(position.x - bounds.left())
+    }
+
+    pub(super) fn mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        let at = self.index_at(e.position);
+        if e.click_count >= 2 {
+            let start = self.word_start(self.next_boundary(at).min(self.content.len()));
+            let end = self.word_end(start);
+            self.select(start..end, cx);
+            return;
+        }
+        self.selecting = true;
+        if e.modifiers.shift { self.select_to(at, cx) } else { self.move_to(at, cx) }
+    }
+
+    pub(super) fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
+        self.selecting = false;
+    }
+
+    pub(super) fn mouse_move(&mut self, e: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.selecting && e.pressed_button == Some(MouseButton::Left) {
+            self.select_to(self.index_at(e.position), cx);
+        }
+    }
+
+    pub(super) fn offset_from_utf16(&self, offset: usize) -> usize {
+        let mut utf8 = 0;
+        let mut utf16 = 0;
+        for ch in self.content.chars() {
+            if utf16 >= offset {
+                break;
+            }
+            utf16 += ch.len_utf16();
+            utf8 += ch.len_utf8();
+        }
+        utf8
+    }
+
+    pub(super) fn offset_to_utf16(&self, offset: usize) -> usize {
+        self.content[..offset.min(self.content.len())].chars().map(char::len_utf16).sum()
+    }
+
+    pub(super) fn range_to_utf16(&self, r: &Range<usize>) -> Range<usize> {
+        self.offset_to_utf16(r.start)..self.offset_to_utf16(r.end)
+    }
+
+    pub(super) fn range_from_utf16(&self, r: &Range<usize>) -> Range<usize> {
+        self.offset_from_utf16(r.start)..self.offset_from_utf16(r.end)
+    }
+}
