@@ -27,7 +27,7 @@ newer than this plan go into the phase whose area they belong to.
 | 12 – Updates and packaging | **done** (2026-11-06), update flow checked end to end on Linux (share source, headless); Windows (WinHTTP, ZIP), AppImage, .deb and Codeberg upload not run yet |
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
-| 15 – Bugs, polish, virtual folders | **next** – todo list in phase 15 (user report 2026-11-07) |
+| 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -748,34 +748,43 @@ Result (2026-11-06; Linux checked in the headless sway, Windows code clippy clea
   themes the Linux folder icons of a light icon theme are hard to see.
 
 ### Phase 15 – Bugs, polish, virtual folders
-Todo list from the user's report (2026-11-07, Linux) plus the leftovers of phase 14. FileMan is the reference
-wherever it does something better – check its current source before each item.
+Todo list from the user's report (2026-11-07, Linux) plus the leftovers of phase 14. FileMan (`../fileman`, still at
+6d7ce24 – FEATURES.md unchanged) was the reference.
 
 Bugs:
-- [ ] Thumbnails: not every video/image gets one – generation stops part-way through a folder (worker stalls or
-  dies; find out why, make it robust against files that fail or hang).
-- [ ] Mouse back/forward buttons (X1/X2) do nothing – they must go back/forward in the folder history.
-- [ ] Space with nothing selected opens an empty "Nothing selected" quick look window – it must not open then
-  (Space without a selection does nothing).
-- [ ] Second list (dual pane): the command bar and the navigation bar look doubled / misplaced on the right – the
-  window's nav bar and command bar span both panes while the second pane has its own nav bar below them. Rework
-  the layout so each pane's bars belong clearly to it and nothing appears twice.
-- [ ] Moving tab groups (drag & drop): groups fall apart and lose their color – a group must move as one unit and
-  keep its name and color (also across windows).
+- [x] Thumbnails stopped part-way: thumbnails now have their own queue and worker threads, a panicking request is
+  answered with "no image" (release builds unwind instead of abort). Linux creates missing thumbnails with the
+  desktop's thumbnailers (`*.thumbnailer`: ffmpegthumbnailer, glycin, gsf-office; 15 s limit) and stores them in the
+  shared `~/.cache/thumbnails` with the standard's tags, failures in `fail/filemar-<version>/`; Windows already uses
+  the shell's thumbnail cache.
+- [x] Mouse back/forward buttons (X1/X2) run Back/Forward (after the panels, so a press over the second list acts
+  on it). `tools/vpointer` can press middle/back/forward.
+- [x] Space without a selection does nothing (no empty quick look); quick look closes when the selection goes away.
+- [x] Second list: both navigation bars share one row (each above its list), own id space; the tab's bar acts on
+  the tab's list.
+- [x] Moving tab groups: drops follow the pointer (a wide group can go before the first tab), the drag ghost keeps
+  the group color, moving to another window keeps a group when all its tabs move (also a group's only tab).
+  Tests in `tabs/tests.rs`.
 
 Changes:
-- [ ] Ctrl+mouse wheel zooms the current view (icon/row size, like FileMan) instead of cycling the view styles.
-- [ ] Dialogs (Properties, rename / batch rename, Settings, …) have no frame or margin and look bad: give them a
-  proper border, padding and layout (filemar-ui skill).
-- [ ] "Add command" list: list at the top, shorter and clearer descriptions; overall cleaner layout.
-- [ ] Tabs: change a tab's color like in FileMan.
-- [ ] Tab groups: rename from the context menu; ask for a name when a group is created; compare the rest of the
-  group handling with FileMan and close the gaps.
+- [x] Ctrl+wheel / Ctrl+Plus/Minus zoom the current view (icon size per view in `settings.icon_sizes`: details and
+  list 16–48, tiles 32–128, medium 32–64, large 64–256 px; rows and cells grow along). Deliberately different from
+  FileMan, which cycles the views.
+- [x] Dialogs: `theme::dialog_frame` (outline, shadow, 24 px padding) for every modal.
+- [x] Custom commands page: "Add command" and the list first, compact rows, short help and placeholder chips below.
+- [x] Tab color: tab menu "Folder color" (FileMan does the same: tabs show their folder's color).
+- [x] Tab groups: naming dialog (name + color) when creating and for "Rename group", chip menu "Move group
+  left/right".
 
 Open from phase 14:
-- [ ] "This PC" (drives with their state as a folder of its own) and a server's share list (`\\server`): first the
-  design for virtual folders whose items are not `folder + name`.
-- [ ] Light themes: the Linux folder icons of a light icon theme are hard to see.
+- [x] "This PC" (`::ThisPC`) and `\\server` share lists: core `virtual_folder`; the platform's DirReader lists them
+  with items named so that `folder.join(name)` is the real path (absolute drive root / share below the server).
+  Read-only, not watched; Up from a drive root leads to This PC, from a share to its server; breadcrumbs start at
+  This PC, which also leads the Drives section. Share lists are Windows only (NetShareEnum).
+- [x] Light themes: folder icons checked headless with the user's icon theme – clearly visible, nothing to change.
+
+Still open: the move to *another* window from the chip menu (FileMan: "move to another window"), drive labels in
+This PC (items show their root path, e.g. `C:\`), Windows runs of shares and shell thumbnails.
 
 ---
 
