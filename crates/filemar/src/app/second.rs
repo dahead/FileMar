@@ -170,7 +170,8 @@ impl App {
     /// The second list's navigation bar, in the same row as the tab's (each list's bar sits above it).
     pub(super) fn second_nav_bar(&mut self, ui: &mut egui::Ui, rect: egui::Rect, shared: &Shared, p: &'static Palette) {
         let Some(second) = self.second.as_mut() else { return };
-        let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        // Own id space: the same navigation bar widgets as the tab's bar in the same row.
+        let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("second_nav_bar"));
         // A divider in line with the list's splitter below.
         ui.painter().vline(rect.left(), rect.y_range(), egui::Stroke::new(1.0, p.divider));
         if let Some(action) = second_nav(&mut bar_ui, second, shared, p) {
