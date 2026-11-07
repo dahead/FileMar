@@ -81,6 +81,8 @@ pub enum Request {
     ExitNow,
     /// Quit as soon as no file operation runs any more.
     ExitWhenDone,
+    /// Close the window with this session id like its close button (self-test).
+    CloseWindow(String),
 }
 
 pub struct Shared {
