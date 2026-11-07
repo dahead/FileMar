@@ -18,7 +18,7 @@ egui-winit.workspace = true
 egui-wgpu.workspace = true
 winit.workspace = true
 softbuffer.workspace = true
-hdrshot-egui-backend.workspace = true
+filemar-egui-software.workspace = true
 pollster.workspace = true
 memmap2 = "0.9.12"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
