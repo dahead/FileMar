@@ -131,9 +131,16 @@ impl Root {
             .text_size(px(m::FONT_SMALL))
             .text_color(p.text_secondary)
             .on_mouse_down(MouseButton::Right, cx.listener(|_, _, _, _| {}))
-            .child(status)
+            .child(div().flex_none().child(status))
+            .children(message.map(|(text, error)| {
+                div().min_w_0().truncate().when(error, |d| d.text_color(crate::list::ERROR)).child(text)
+            }))
+            .children(self.ops_message(p))
+            .child(div().flex_1())
             .children(self.ops_status(p, window, cx))
-            .children(message.map(|(text, error)| div().when(error, |d| d.text_color(crate::list::ERROR)).child(text)));
+            .children(self.update_status(p, cx))
+            // The renderer, like the egui app's "CPU" / "GPU" entry.
+            .child(div().flex_none().mr(px(m::RESIZE_GRIP - 8.0)).text_color(p.text_tertiary).child("GPUI"));
         self.move_handle(bar, window, cx).children(self.resize_grip(p, window))
     }
 }

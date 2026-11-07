@@ -42,6 +42,7 @@ mod terminal_actions;
 mod title_bar;
 mod toolbar;
 mod update_host;
+mod update_status;
 mod window_ops;
 
 pub use dnd::external_payload;
