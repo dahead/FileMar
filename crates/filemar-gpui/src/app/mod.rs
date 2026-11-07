@@ -5,15 +5,19 @@
 
 mod address;
 mod archive;
+mod chips;
 mod chrome;
 mod clipboard;
 mod command_state;
 mod commands;
+mod compare;
 mod context_menu;
 mod dialog;
 mod dnd;
 mod external;
 mod file_ops;
+mod find_box;
+mod focus;
 mod frame;
 mod keyboard;
 mod layout;
@@ -27,6 +31,7 @@ mod overlay;
 mod palette;
 mod preview;
 mod process;
+mod second;
 mod sidebar;
 mod tab_actions;
 mod tab_bar;
@@ -76,6 +81,13 @@ pub struct Root {
     dialogs: dialog::Dialogs,
     /// Title bar, navigation bar and pane, window state (`chrome.rs`).
     chrome: chrome::Chrome,
+    /// The search box and the quick filter chips (`find_box.rs`, `chips.rs`).
+    find: crate::find::FindUi,
+    /// The second list (dual pane, `second.rs`) and whether it has the focus.
+    second: Option<second::SecondPane>,
+    second_focused: bool,
+    /// Comparing the two lists (`compare.rs`).
+    compare: compare::CompareState,
 }
 
 impl Root {
@@ -84,6 +96,7 @@ impl Root {
         let saved_tabs = session.tabs.clone();
         let bundle =
             crate::windows::TabBundle { tabs: session.tabs, groups: session.groups, active: session.active_tab };
+        let find = Self::new_find(window, cx);
         let mut root = Root {
             id: if session.id.is_empty() { filemar_core::ids::new_id() } else { session.id },
             tabs: Tabs::from_bundle(bundle),
@@ -98,10 +111,18 @@ impl Root {
             previews: preview::Previews::new(window, cx),
             dialogs: Default::default(),
             chrome,
+            find,
+            second: None,
+            second_focused: false,
+            compare: Default::default(),
         };
         root.init_file_ops(window, cx);
         root.restore_terminals(&saved_tabs, window, cx);
         root.ensure_list(window, cx);
+        let dual = &root.chrome.dual_pane;
+        if dual.visible && !dual.path.is_empty() {
+            root.open_second(std::path::PathBuf::from(&dual.path), window, cx);
+        }
         root.init_chrome(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.
@@ -149,7 +170,10 @@ impl Root {
                 tab.path = folder.clone();
                 self.tabs.changed = true;
             }
-            ListEvent::ContextMenu(at) => self.show_list_context_menu(*at, window, cx),
+            ListEvent::ContextMenu(at) => {
+                self.second_focused = false;
+                self.show_list_context_menu(*at, window, cx)
+            }
             _ => {
                 if let Some(list) = tab.list.clone() {
                     self.list_glue_event(list, event, window, cx);
@@ -157,10 +181,6 @@ impl Root {
             }
         }
         cx.notify();
-    }
-
-    pub fn active_list(&self) -> Option<Entity<FileList>> {
-        self.tabs.active_list().cloned()
     }
 
     pub fn focus_list(&self, window: &mut Window, cx: &mut Context<Self>) {

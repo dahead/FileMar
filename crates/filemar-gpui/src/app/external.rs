@@ -291,12 +291,6 @@ impl Root {
         }
         ops::start(kind, paths, Some(target), &self.id, cx);
     }
-
-    /// The folder of the second list (dual pane), the target of Copy / Move to the second list. The dual pane is
-    /// ported elsewhere; until it is connected there is none.
-    pub(super) fn second_list_folder(&self, _cx: &gpui::App) -> Option<PathBuf> {
-        None
-    }
 }
 
 /// The applications for `path`, the default one first.

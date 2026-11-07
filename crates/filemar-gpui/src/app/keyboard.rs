@@ -52,6 +52,25 @@ impl Root {
         if self.context_menu_key(e, window, cx) {
             return;
         }
+        // With the second list shown: Tab switches the lists, F5 / F6 copy / move to the other list (commander
+        // style) – unless a text field has the keyboard.
+        if self.second.is_some() && !typing(window) && !m.control && !m.alt && !m.platform {
+            let cmd = match ks.key.as_str() {
+                "tab" => {
+                    cx.stop_propagation();
+                    self.switch_lists(window, cx);
+                    return;
+                }
+                "f5" if !m.shift => Some(crate::commands::Cmd::CopyToSecondList),
+                "f6" if !m.shift => Some(crate::commands::Cmd::MoveToSecondList),
+                _ => None,
+            };
+            if let Some(cmd) = cmd {
+                cx.stop_propagation();
+                self.run_command(cmd, window, cx);
+                return;
+            }
+        }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         // While typing into a text field, plain keys (Space, letters, Delete …) are text, not commands.
         let m = shortcut.modifiers;

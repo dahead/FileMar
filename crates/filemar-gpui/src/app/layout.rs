@@ -19,8 +19,14 @@ impl Render for Root {
         let settings = &Shared::get(cx).settings;
         let p = theme::palette(settings.theme, window);
         let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);
+        let preview_width = match (settings.show_preview, settings.preview_width) {
+            (false, _) => 0.0,
+            (true, w) if w > 0.0 => w,
+            _ => m::PREVIEW_WIDTH,
+        };
         let bars = !self.chrome.tab_only;
-        let content: AnyElement = match self.active_list() {
+        self.sync_compare(cx);
+        let content: AnyElement = match self.tabs.active_list().cloned() {
             Some(list) => list.into_any_element(),
             None => div().into_any_element(),
         };
@@ -52,14 +58,32 @@ impl Render for Root {
             root = root
                 .child(self.title_bar(p, window, cx))
                 .children(super::menu_bar::slot(self, p, window, cx))
-                .child(self.nav_bar(p, window, cx))
-                .child(self.command_bar(p, window, cx));
+                .child(self.nav_bar(p, window, cx));
+            // A shell tab has no files to act on: no command bar.
+            if !self.tabs.active_tab().terms.shell_tab {
+                root = root.child(self.command_bar(p, window, cx));
+            }
+            root = root.children(self.chips_bar(p, window, cx));
         }
         let mut row = div().flex().flex_row().flex_1().min_h_0();
         if bars && show_sidebar {
             row = row.child(self.sidebar_pane(p, window, cx));
         }
-        row = row.child(div().flex_1().min_w_0().h_full().bg(p.content).child(content));
+        let main = div()
+            .id("main_list")
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .bg(p.content)
+            .capture_any_mouse_down(cx.listener(|root, _, _, cx| root.set_second_focused(false, cx)))
+            .child(content)
+            .children(self.main_list_marker(p));
+        row = row.child(main);
+        let sidebar_width = if bars && show_sidebar { self.chrome.sidebar_width } else { 0.0 };
+        let row_width =
+            f32::from(window.viewport_size().width) - sidebar_width - if bars { preview_width } else { 0.0 };
+        row = row.children(self.second_pane(row_width, p, cx));
         if bars {
             row = row.children(self.preview_pane_element());
         }
@@ -84,7 +108,7 @@ impl Root {
     fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut status = String::new();
         let mut message = None;
-        if let Some(list) = self.active_list() {
+        if let Some(list) = self.tabs.active_list() {
             let text = list.read(cx).status_text();
             status = text.main;
             message = text.message;

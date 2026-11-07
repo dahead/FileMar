@@ -16,7 +16,7 @@ const MENU_FOLDERS: usize = 15;
 impl Root {
     /// Shows `path` in the active tab (recorded in its history).
     pub fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if let Some(list) = self.active_list() {
+        if let Some(list) = self.tabs.active_list().cloned() {
             list.update(cx, |l, cx| l.navigate(path, cx));
         }
     }
@@ -56,6 +56,12 @@ impl Root {
     }
 
     pub(super) fn nav_action(&mut self, action: NavAction, window: &mut Window, cx: &mut Context<Self>) {
+        if self.second_has_focus() {
+            self.second_nav(action, cx);
+            self.focus_list(window, cx);
+            cx.notify();
+            return;
+        }
         match action {
             NavAction::Back => self.history_jump(true, 1, cx),
             NavAction::Forward => self.history_jump(false, 1, cx),
@@ -129,7 +135,10 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let history = &self.tabs.active_tab().history;
+        let history = match &self.second {
+            Some(s) if self.second_focused => &s.history,
+            _ => &self.tabs.active_tab().history,
+        };
         let list = if back { &history.back } else { &history.forward };
         let weak = cx.weak_entity();
         let entries: Vec<MenuEntry> = list
