@@ -31,6 +31,28 @@ pub fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &
 
 /// A standard push button (secondary).
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+    button_frame(id, label)
+        .bg(mix(p.layer, p.text, 0.04))
+        .border_color(mix(p.divider, p.text, 0.12))
+        .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
+        .active(|s| s.bg(mix(p.layer, p.text, 0.02)))
+}
+
+/// The dialog's default button (accent fill).
+pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+    let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+    // GPUI allows one hover and one active style per element: the frame has none of its own.
+    button_frame(id, label)
+        .bg(p.accent)
+        .border_color(p.accent)
+        .text_color(on_accent)
+        .font_weight(FontWeight::MEDIUM)
+        .hover(|s| s.bg(mix(p.accent, p.text, 0.1)))
+        .active(|s| s.bg(mix(p.accent, p.content, 0.2)))
+}
+
+/// Size, shape and label of a push button, without colors.
+fn button_frame(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -41,24 +63,8 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pale
         .min_w(px(96.0))
         .px(px(12.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .bg(mix(p.layer, p.text, 0.04))
         .border_1()
-        .border_color(mix(p.divider, p.text, 0.12))
-        .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
-        .active(|s| s.bg(mix(p.layer, p.text, 0.02)))
         .child(label.into())
-}
-
-/// The dialog's default button (accent fill).
-pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
-    let on_accent = if p.dark { gpui::black() } else { gpui::white() };
-    button(id, label, p)
-        .bg(p.accent)
-        .border_color(p.accent)
-        .text_color(on_accent)
-        .font_weight(FontWeight::MEDIUM)
-        .hover(|s| s.bg(mix(p.accent, p.text, 0.1)))
-        .active(|s| s.bg(mix(p.accent, p.content, 0.2)))
 }
 
 /// A flat button for bars (command bar, navigation bar): no frame until hovered.

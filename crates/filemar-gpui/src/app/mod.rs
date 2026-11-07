@@ -164,9 +164,13 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let menu = PopupMenu::open(entries, window, cx);
-        let sub = cx.subscribe_in(&menu, window, |root, _, _: &MenuEvent, window, cx| {
+        let sub = cx.subscribe_in(&menu, window, |root, menu, _: &MenuEvent, window, cx| {
+            // The chosen entry may have given the focus elsewhere (address bar, a dialog): it keeps it.
+            let menu_focus = gpui::Focusable::focus_handle(menu.read(cx), cx);
+            if menu_focus.contains_focused(window, cx) || window.focused(cx).is_none() {
+                root.focus_list(window, cx);
+            }
             root.menu = None;
-            root.focus_list(window, cx);
             cx.notify();
         });
         self.menu = Some((menu, at, sub));
