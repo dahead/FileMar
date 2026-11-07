@@ -219,7 +219,8 @@ impl Root {
                 }),
             )
             .children(close);
-        if !dragging {
+        // No preview card over a drag or an open menu.
+        if !dragging && self.menu.is_none() {
             el = el.tooltip(hover::card(&self.tabs, tab, cx));
         }
         el.into_any_element()
