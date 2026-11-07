@@ -185,6 +185,20 @@ pub fn begin_frame() {
     HOVER.with_borrow_mut(|(found, shown)| *shown = found.take());
 }
 
+/// A drag over a target whose folder is found by the target itself (the file list): the badge shows the effect.
+/// Called from an event handler (not while painting), so it asks for a new frame with `refresh`.
+pub fn hover_folder(drag: &Drag, folder: &Path, window: &mut Window) {
+    let target = Target { folder: folder.to_path_buf(), effect: drag.effect_into(folder, keys(window)) };
+    let changed = HOVER.with_borrow_mut(|(found, shown)| {
+        let changed = shown.as_ref() != Some(&target);
+        *found = Some(target);
+        changed
+    });
+    if changed {
+        window.refresh();
+    }
+}
+
 fn hover(target: Target, window: &Window) {
     HOVER.with_borrow_mut(|(found, shown)| {
         if shown.as_ref() != Some(&target) {

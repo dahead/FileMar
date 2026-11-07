@@ -25,6 +25,7 @@ pub use process::install_update;
 mod toolbar;
 
 pub use dnd::external_payload;
+mod list_glue;
 mod preview;
 mod terminal;
 mod terminal_actions;
@@ -131,6 +132,11 @@ impl Root {
                 self.tabs.changed = true;
             }
             ListEvent::ContextMenu(at) => self.show_list_context_menu(*at, window, cx),
+            _ => {
+                if let Some(list) = tab.list.clone() {
+                    self.list_glue_event(list, event, window, cx);
+                }
+            }
         }
         cx.notify();
     }

@@ -32,53 +32,10 @@ impl Root {
                 self.activate_tab(index.min(self.tabs.tabs.len() - 1), window, cx);
             }
             Cmd::Back | Cmd::Forward => self.history_step(cmd == Cmd::Back, cx),
-            Cmd::ParentFolder => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.go_up(cx));
-                }
-            }
-            Cmd::Refresh => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.refresh(cx));
-                }
-            }
-            Cmd::HiddenItems => {
-                let show = cx.update_global::<Shared, _>(|s, _| {
-                    s.settings.show_hidden = !s.settings.show_hidden;
-                    s.save_settings();
-                    s.settings.show_hidden
-                });
-                for list in self.tabs.tabs.iter().filter_map(|t| t.list.clone()) {
-                    list.update(cx, |l, cx| l.set_show_hidden(show, cx));
-                }
-            }
             Cmd::Theme(theme) => cx.update_global::<Shared, _>(|s, _| {
                 s.settings.theme = theme;
                 s.save_settings();
             }),
-            Cmd::SortBy(key) => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| {
-                        let order = filemar_core::listing::sort::SortOrder { key, descending: key.starts_descending() };
-                        l.set_sort(order, cx)
-                    });
-                }
-            }
-            Cmd::SelectAll => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.select_all(cx));
-                }
-            }
-            Cmd::InvertSelection => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.invert_selection(cx));
-                }
-            }
-            Cmd::Open => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.open_cursor(cx));
-                }
-            }
             Cmd::CommandPalette => self.toggle_palette(super::palette::PaletteMode::Commands, window, cx),
             Cmd::QuickJump => self.toggle_palette(super::palette::PaletteMode::Jump, window, cx),
             Cmd::RecentFiles => self.toggle_palette(super::palette::PaletteMode::Files, window, cx),
@@ -153,11 +110,16 @@ impl Root {
                     self.open_disk_usage(folder, window, cx);
                 }
             }
-            // INTEGRATION: `list.rename_sources()` (the selection); until the list has it, all items of the folder.
-            Cmd::RenameMultiple => self.batch_rename_shown_folder(window, cx),
+            Cmd::RenameMultiple => {
+                if let Some(list) = list {
+                    if let Some((folder, sources, existing)) = list.read(cx).rename_sources() {
+                        self.open_batch_rename(folder, sources, existing, window, cx);
+                    }
+                }
+            }
             Cmd::CloseWindow => window.remove_window(),
             Cmd::Exit => cx.quit(),
-            _ => {}
+            _ => self.run_list_command(cmd, window, cx),
         }
         cx.notify();
     }

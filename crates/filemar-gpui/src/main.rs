@@ -13,6 +13,7 @@ mod archive;
 mod commands;
 mod dialogs;
 mod drop;
+mod icons;
 mod list;
 mod network;
 mod ops;
@@ -26,6 +27,7 @@ mod theme;
 mod toolbar;
 mod trace;
 mod update;
+mod watch;
 mod widgets;
 
 use filemar_core::machine::MachineCache;
