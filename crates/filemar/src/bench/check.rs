@@ -34,11 +34,12 @@ pub struct Env<'a> {
     pub frame_ms: f64,
     /// Folder of the log file: screenshots go there.
     pub log_dir: &'a Path,
+    log: &'a Path,
     out: &'a mut String,
     tally: &'a mut Tally,
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct Tally {
     ok: usize,
     failed: usize,
@@ -64,6 +65,15 @@ impl Env<'_> {
     /// A line in the log that is neither passed nor failed.
     pub fn note(&mut self, text: impl AsRef<str>) {
         let _ = writeln!(self.out, "--     {}", text.as_ref());
+    }
+
+    /// filemar is about to exit on its own: writes the log so far and arms the check that it really exits
+    /// (`label`, logged by the runner once it has, or as failed after a time limit).
+    pub fn expect_exit(&mut self, label: &str) {
+        let Tally { ok, failed } = self.tally;
+        let _ = writeln!(self.out, "-- before the exit: {ok} passed, {failed} failed");
+        super::log::append_log(self.log, &std::mem::take(self.out));
+        super::log::expect_exit(self.log, label.to_owned());
     }
 
     /// Waits while `busy` holds, up to `limit`; afterwards the step goes on (and should check the result).
@@ -201,7 +211,6 @@ pub fn sleep<S>(time: Duration) -> StepFn<S> {
 
 /// One self-test as the bench driver sees it.
 pub trait Check {
-    fn label(&self) -> &str;
     /// Runs the current step after a frame; true when the script has ended.
     fn frame(&mut self, env: Frame) -> bool;
 }
@@ -214,6 +223,7 @@ pub struct Frame<'a> {
     pub renderer: &'a mut dyn Renderer,
     pub input: &'a mut Vec<egui::Event>,
     pub log_dir: &'a Path,
+    pub log: &'a Path,
     pub out: &'a mut String,
     pub frame_ms: f64,
 }
@@ -243,10 +253,6 @@ impl<S: 'static> Script<S> {
 }
 
 impl<S> Check for Script<S> {
-    fn label(&self) -> &str {
-        self.label
-    }
-
     fn frame(&mut self, f: Frame) -> bool {
         if self.index == 0 && self.step_started.is_none() {
             let _ = writeln!(f.out, "--- {}", self.label);
@@ -268,6 +274,7 @@ impl<S> Check for Script<S> {
             waited: started.elapsed(),
             frame_ms: f.frame_ms,
             log_dir: f.log_dir,
+            log: f.log,
             out: f.out,
             tally: &mut self.tally,
         };

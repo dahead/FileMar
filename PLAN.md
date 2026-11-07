@@ -839,8 +839,13 @@ Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, uncha
   egui's fixed 40 points ≈ 1.4 rows). Touchpads keep scrolling by their own distance.
 - [x] Zoom goes further: details/list up to 96 px, tiles 256, medium icons 128, large icons 512 px. The thumbnail
   cache counts in 256 × 256 px units, so large thumbnails cannot take several hundred MB.
-- Later (user, 2026-11-07): self-test scenarios FileMan has and filemar lacks (`FILEMAR_BENCH_ONLY`): exit, shell,
-  show, windows, fileops, groups, sessions, rename, zip, typeahead, network – once every feature is in, to check them.
+- [x] Self-test scenarios FileMan has (user, 2026-11-07, done the same day): `FILEMAR_BENCH_ONLY=fileops, groups,
+  sessions, rename, zip, typeahead, network, shell, show, windows, exit` – functional checks with `OK` / `FAILED`
+  lines (`bench/check.rs`, `bench/checks/`, `docs/bench-mode.md`). All pass on Linux (headless sway, debug and
+  release). They found and fixed: a loaded tab session showed its first tab instead of the saved active one,
+  Shift+F10 toggled the menu bar instead of opening the context menu, Esc did not end a type-ahead input,
+  systemd-homed's fallback shell was offered as a shell. The network offline checks need a network drive or mount
+  (none on the test machine); Windows: clippy clean, not run.
 
 Done before the phase started (user report of 2026-11-07): View → Status bar (hide it), section cards and aligned
 help texts in the settings, a visible resize grip, 40 px free title bar left of the tabs, shell tabs without command
