@@ -197,8 +197,9 @@ impl DiskUsage {
                 this.pointer = Some(e.position);
                 cx.notify();
             }))
-            .on_hover(cx.listener(|this, over: &bool, _, cx| {
-                if !over {
+            .on_hover(cx.listener(|this, over: &bool, window, cx| {
+                // Hover flickers while the map re-renders: only a pointer really outside clears it.
+                if !over && !this.layout.borrow().bounds.contains(&window.mouse_position()) {
                     this.pointer = None;
                     cx.notify();
                 }
@@ -214,13 +215,16 @@ impl DiskUsage {
             )
             .child(
                 canvas(
-                    move |bounds, _, _| {
+                    move |bounds, window, _| {
                         let mut l = layout.borrow_mut();
                         l.bounds = bounds;
                         treemap::layout(&tree, current, &mut l, p);
-                        layout.clone()
+                        // The text style of the window (UI font) is known while laying out, not while painting.
+                        (layout.clone(), window.text_style().font())
                     },
-                    move |_, layout, window, cx| treemap::paint(&layout.borrow(), &paint_tree, pointer, p, window, cx),
+                    move |_, (layout, font), window, cx| {
+                        treemap::paint(&layout.borrow(), &paint_tree, pointer, font, p, window, cx)
+                    },
                 )
                 .size_full(),
             )
@@ -245,7 +249,7 @@ fn tooltip_box(text: String, at: Point<Pixels>, p: &Palette) -> Div {
         .border_color(p.divider)
         .shadow_md()
         .text_size(px(m::FONT_SMALL))
-        .child(div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(first))
+        .child(div().child(first))
         .child(div().text_color(p.text_secondary).child(second))
 }
 

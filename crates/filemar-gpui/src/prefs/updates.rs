@@ -262,8 +262,11 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
     };
     out = out.child(line);
     let check = button("check-now", t("Check now"), p);
-    let check =
-        if can_check { check.on_click(act(|h, cx| h.check_now(cx))) } else { check.text_color(p.text_tertiary) };
+    let check = if can_check {
+        check.on_click(act(|h, cx| h.check_now(cx)))
+    } else {
+        crate::widgets::controls::disabled_button("check-now", t("Check now"), p)
+    };
     let mut row = div().flex().items_center().gap(px(12.0)).pt(px(4.0)).child(check);
     if let Some(at) = checked_at {
         row = row.child(help_text(tf!("Last checked at {}", at), p));

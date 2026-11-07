@@ -167,6 +167,7 @@ impl BatchRename {
                 };
                 div()
                     .flex()
+                    .w_full()
                     .items_center()
                     .gap(px(12.0))
                     .h(px(m::LIST_ITEM_HEIGHT))
@@ -189,8 +190,7 @@ impl BatchRename {
         let rename = if changes > 0 {
             primary_button("rename", label, p).on_click(cx.listener(|this, _, _, cx| this.start(cx))).into_any_element()
         } else {
-            button("rename", label, p)
-                .text_color(p.text_tertiary)
+            crate::widgets::controls::disabled_button("rename", label, p)
                 .font_weight(FontWeight::MEDIUM)
                 .tooltip(Tooltip::text(t("No name changes yet")))
                 .into_any_element()

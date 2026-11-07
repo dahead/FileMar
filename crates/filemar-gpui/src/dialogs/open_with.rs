@@ -126,7 +126,7 @@ impl Render for OpenWith {
         let open = if ready {
             primary_button("open", t("Open"), p).on_click(cx.listener(|this, _, _, cx| this.open(this.selected, cx)))
         } else {
-            button("open", t("Open"), p).text_color(p.text_tertiary)
+            crate::widgets::controls::disabled_button("open", t("Open"), p)
         };
         modal::dialog_frame(m::DIALOG_WIDTH, p)
             .id("open-with")
