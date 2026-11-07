@@ -77,6 +77,11 @@ impl Env<'_> {
         self.app.bench_tabs().active_list().map(|l| l.bench_names()).unwrap_or_default()
     }
 
+    /// The active list's status bar message and load error.
+    pub fn list_messages(&self) -> (Option<String>, Option<String>) {
+        self.app.bench_tabs().active_list().map(|l| l.bench_messages()).unwrap_or_default()
+    }
+
     /// Selects exactly the items named `names` in the active list.
     pub fn select(&mut self, names: &[&str]) {
         if let Some(list) = self.app.bench_tabs_mut().active_list_mut() {
