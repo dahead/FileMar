@@ -89,6 +89,16 @@ pub fn start(startup: Startup, cx: &mut App) {
         tray_setting,
         peer_hover: None,
     });
+    // GPUI would quit with the last window, also when it only goes into the tray: filemar decides itself. The
+    // process ends when its last window is gone (merged into another process' window) and none waits in the tray.
+    cx.set_quit_mode(gpui::QuitMode::Explicit);
+    cx.on_window_closed(|cx, _| {
+        let hidden = Runner::try_get(cx).is_some_and(|r| !r.hidden.is_empty());
+        if cx.windows().is_empty() && !hidden {
+            exit::quit(cx);
+        }
+    })
+    .detach();
     if startup.visible {
         for window in startup.windows {
             crate::windows::open_window(window, cx);
