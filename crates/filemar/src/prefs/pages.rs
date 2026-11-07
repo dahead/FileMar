@@ -89,14 +89,14 @@ pub fn appearance(r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
 
     r.section(ui, t("Motion and rendering"));
     let motion = [
-        (ReduceMotion::Automatic, t("Automatic (on without a graphics card)")),
+        (ReduceMotion::Automatic, t("Automatic (fewer frames without a graphics card)")),
         (ReduceMotion::On, t("On")),
         (ReduceMotion::Off, t("Off")),
     ];
     changed |= r.choice(
         ui,
         t("Reduce motion"),
-        t("Skips animations such as tabs sliding aside and groups collapsing."),
+        t("On skips animations such as tabs sliding aside and groups collapsing. Automatic keeps them without a graphics card, at 20 frames per second, and turns off menu effects."),
         &mut s.reduce_motion,
         &motion,
     );
@@ -255,6 +255,7 @@ pub fn files(r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
     r.section(ui, t("Panes"));
     changed |= r.toggle(ui, Command::get(Cmd::Sidebar).text(), "", &mut s.show_sidebar);
     changed |= r.toggle(ui, Command::get(Cmd::PreviewPane).text(), "", &mut s.show_preview);
+    changed |= r.toggle(ui, Command::get(Cmd::StatusBar).text(), "", &mut s.show_status_bar);
     changed
 }
 

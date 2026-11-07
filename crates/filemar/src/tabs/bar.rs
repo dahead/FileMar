@@ -41,6 +41,8 @@ pub struct BarEnv<'a> {
     pub palette: &'static Palette,
     pub settings: &'a Settings,
     pub reduced_motion: bool,
+    /// Animate at [`m::LOW_FRAME_RATE_INTERVAL`] (software rendering without a GPU).
+    pub low_frame_rate: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -223,7 +225,12 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
         menu::apply(tabs, cmd, out);
     }
     let moving = tabs.bar.slots.values().any(|s| s.x.is_moving(now, dur) || s.w.is_moving(now, dur));
-    if moving || tabs.bar.drag.is_some() {
+    if tabs.bar.drag.is_some() {
+        ctx.request_repaint();
+    } else if moving && env.low_frame_rate {
+        // Time-based animation: fewer frames only make it coarser, never slower.
+        ctx.request_repaint_after(m::LOW_FRAME_RATE_INTERVAL);
+    } else if moving {
         ctx.request_repaint();
     }
 }

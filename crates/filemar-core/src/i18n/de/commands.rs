@@ -66,6 +66,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Hidden items", "Ausgeblendete Elemente"),
     ("Show thumbnails", "Miniaturansichten anzeigen"),
     ("Navigation pane", "Navigationsbereich"),
+    ("Status bar", "Statusleiste"),
     ("Preview pane", "Vorschaufenster"),
     ("Second list", "Zweite Liste"),
     ("Always show menu bar", "Menüleiste immer anzeigen"),

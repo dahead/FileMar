@@ -46,6 +46,7 @@ const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::ShowThumbnails),
     None,
     Some(Cmd::Sidebar),
+    Some(Cmd::StatusBar),
     Some(Cmd::PreviewPane),
     Some(Cmd::SecondList),
     Some(Cmd::CompareLists),

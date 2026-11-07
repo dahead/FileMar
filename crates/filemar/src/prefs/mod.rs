@@ -135,7 +135,16 @@ impl SettingsDialog {
         ui.scope_builder(UiBuilder::new().max_rect(content), |ui| {
             egui::ScrollArea::vertical().id_salt(("settings_page", self.page as u8)).auto_shrink(false).show(ui, |ui| {
                 ui.set_width(ui.available_width() - 12.0);
-                self.pages_ui(ui, shared, &mut win, p);
+                // Room for the section cards, which reach this far beyond the rows.
+                let pad = m::SETTINGS_CARD_PAD as i8;
+                egui::Frame::NONE.inner_margin(egui::Margin { left: pad, right: pad, top: 0, bottom: pad }).show(
+                    ui,
+                    |ui| {
+                        // Unchecked boxes need an outline to be seen on the cards.
+                        ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::new(1.0, p.text_tertiary);
+                        self.pages_ui(ui, shared, &mut win, p);
+                    },
+                );
             })
         });
         let footer_rect = Rect::from_min_max(rect.left_bottom() - vec2(-divider_x + rect.left(), footer), rect.max);
@@ -191,6 +200,8 @@ impl SettingsDialog {
             ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, page.title(), font, color);
             if resp.clicked() {
                 self.show_page(page);
+                // The list above was drawn with the old page selected.
+                ui.ctx().request_repaint();
             }
         }
     }
@@ -210,6 +221,7 @@ impl SettingsDialog {
         } else {
             self.page_ui(self.page, &mut rows, ui, shared, win);
         }
+        rows.finish(ui);
     }
 
     fn page_ui(&mut self, page: Page, r: &mut Rows, ui: &mut Ui, shared: &mut Shared, win: &mut WindowParts) {

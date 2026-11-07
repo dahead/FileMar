@@ -9,7 +9,7 @@ pub const TITLE_BAR_HEIGHT: f32 = 40.0;
 /// Width of one caption button (minimize, maximize, close) – Windows 11 uses 46.
 pub const CAPTION_BUTTON_WIDTH: f32 = 46.0;
 /// Free space left of the tabs: room to grab the window and to drop tabs (`filemar-ui` §3).
-pub const TITLE_BAR_LEFT_GAP: f32 = 8.0;
+pub const TITLE_BAR_LEFT_GAP: f32 = 40.0;
 /// Minimum free space between the last tab and the caption buttons.
 pub const TITLE_BAR_RIGHT_GAP: f32 = 48.0;
 
@@ -45,6 +45,8 @@ pub const MOTION_FAST: f32 = 0.083;
 pub const MOTION_MOVE: f32 = 0.15;
 /// Collapse/expand (tab groups).
 pub const MOTION_COLLAPSE: f32 = 0.2;
+/// Frame interval of animations on software rendering without a GPU (20 frames/s, like FileMan).
+pub const LOW_FRAME_RATE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
 
 // ---- File list (phase 5)
 /// Row of the details view (Windows 11 Explorer: 28–32).
@@ -190,6 +192,8 @@ pub const SETTINGS_NAV_WIDTH: f32 = 210.0;
 pub const SETTINGS_SECTION_GAP: f32 = 22.0;
 /// Help text below a check box starts under its label.
 pub const SETTINGS_HELP_INDENT: f32 = 26.0;
+/// Padding inside a settings section card.
+pub const SETTINGS_CARD_PAD: f32 = 14.0;
 /// Label column left of drop-downs and shortcut buttons.
 pub const SETTINGS_LABEL_WIDTH: f32 = 240.0;
 pub const SETTINGS_CHOICE_WIDTH: f32 = 260.0;

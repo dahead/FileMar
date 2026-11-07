@@ -78,6 +78,7 @@ pub enum Cmd {
     CompareLists,
     PreviewPane,
     Sidebar,
+    StatusBar,
     AlwaysShowMenuBar,
     Theme(Theme),
     FullScreen,
