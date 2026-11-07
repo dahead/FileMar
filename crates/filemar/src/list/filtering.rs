@@ -135,6 +135,11 @@ impl FileList {
         (shown, self.sel.cursor.map(name), selected)
     }
 
+    /// The status bar message and the load error, if any (self-test).
+    pub fn bench_messages(&self) -> (Option<String>, Option<String>) {
+        (self.message.as_ref().map(|(m, _)| m.clone()), self.error.clone())
+    }
+
     /// Selects exactly the items named `names`, the first one gets the cursor (self-test).
     pub fn bench_select(&mut self, names: &[&str]) {
         self.sel.clear();
