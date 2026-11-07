@@ -47,6 +47,11 @@ impl App {
         self.go_location(path, shared);
     }
 
+    /// Opens shell `shell` (id) below the list or as a shell tab, like the Shell menu.
+    pub fn bench_open_shell(&mut self, ctx: &egui::Context, shell: &str, as_tab: bool, shared: &Shared) {
+        self.open_shell(ctx, Some(shell), as_tab, shared);
+    }
+
     pub fn bench_renderer(&self) -> String {
         self.renderer.as_ref().map(|r| r.name.clone()).unwrap_or_default()
     }

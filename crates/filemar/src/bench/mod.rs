@@ -310,6 +310,7 @@ impl Bench {
                     input: &mut self.input,
                     log_dir: &log_dir,
                     out: &mut self.out,
+                    frame_ms,
                 };
                 if script.frame(frame) {
                     self.flush();
