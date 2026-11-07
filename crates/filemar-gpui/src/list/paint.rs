@@ -10,7 +10,7 @@ use filemar_core::listing::{ATTR_PINNED, FileItem};
 use gpui::Rgba;
 
 /// Error text (Fluent's critical red; the palettes have no error color yet).
-pub(super) const ERROR: Rgba = Rgba { r: 0.77, g: 0.17, b: 0.11, a: 1.0 };
+pub const ERROR: Rgba = Rgba { r: 0.77, g: 0.17, b: 0.11, a: 1.0 };
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct ItemState {

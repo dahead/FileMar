@@ -1,0 +1,161 @@
+//! Dragging tabs and groups in the tab bar. While a tab (or a group by its chip) is dragged, the other tabs slide
+//! aside to show where it lands; dragging it more than [`m::TAB_DETACH_DISTANCE`] above or below the bar detaches
+//! it: on release it moves to the window under the pointer or into a new window. On release in the bar it glides
+//! into its slot. Esc cancels. Coordinates are window points.
+
+use super::Tabs;
+use super::bar::Strip;
+use crate::theme::metrics as m;
+use gpui::Point;
+
+/// Pointer travel (points) before a press on a tab becomes a drag.
+pub const DRAG_THRESHOLD: f32 = 5.0;
+
+/// A press on a tab or chip that may become a drag.
+#[derive(Clone, Debug)]
+pub struct Pending {
+    pub ids: Vec<u64>,
+    pub group: Option<String>,
+    pub origin: Point<f32>,
+    /// Pointer position relative to the pressed item's left/top edge.
+    pub grab: Point<f32>,
+    pub width: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Drag {
+    /// Dragged tabs, in order (one tab, or all members of a group).
+    pub ids: Vec<u64>,
+    /// The group, when it is dragged by its chip.
+    pub group: Option<String>,
+    /// Pointer position relative to the ghost's left edge.
+    pub grab: Point<f32>,
+    pub pointer: Point<f32>,
+    pub detached: bool,
+    /// Width of the dragged tabs (and chip) in the bar.
+    pub width: f32,
+}
+
+impl Drag {
+    pub fn start(p: Pending, pointer: Point<f32>) -> Self {
+        Drag { ids: p.ids, group: p.group, grab: p.grab, pointer, detached: false, width: p.width }
+    }
+
+    /// Where the drop lands: the pointer (in the bar). The pointer, not the middle of the dragged tabs, so a wide
+    /// group can go before the first tab and needs no extra distance to pass a neighbor.
+    pub fn probe(&self, strip: Strip) -> f32 {
+        self.pointer.x.clamp(strip.left, strip.right)
+    }
+
+    /// Left edge of the dragged tabs while they are in the bar.
+    pub fn ghost_x(&self, strip: Strip) -> f32 {
+        (self.pointer.x - self.grab.x).clamp(strip.left, (strip.right - self.width).max(strip.left))
+    }
+
+    /// Follows the pointer; `window` is the window's size (points). Detaches beyond the bar's reach.
+    pub fn moved(&mut self, pointer: Point<f32>, strip: Strip, window: (f32, f32)) {
+        self.pointer = pointer;
+        let inside = pointer.x >= 0.0 && pointer.y >= 0.0 && pointer.x < window.0 && pointer.y < window.1;
+        self.detached = pointer.y < strip.top - m::TAB_DETACH_DISTANCE
+            || pointer.y > strip.bottom + m::TAB_DETACH_DISTANCE
+            || !inside;
+    }
+}
+
+/// A unit the dragged tabs can be dropped before or after: a tab, a chip, or a whole group (a collapsed group, or
+/// any other group while a group is dragged).
+#[derive(Clone, Copy, Debug)]
+pub struct Unit {
+    /// Index of its first tab among the tabs that are not dragged.
+    pub first_tab: usize,
+    /// Index into `Tabs::groups`.
+    pub group: Option<usize>,
+    /// A group chip (or a whole group).
+    pub chip: bool,
+    pub x0: f32,
+    pub x1: f32,
+}
+
+/// Index of the gap the dragged tabs would land in, for the drop point `center`.
+pub fn insertion(units: &[Unit], center: f32) -> usize {
+    units.iter().position(|u| center < (u.x0 + u.x1) / 2.0).unwrap_or(units.len())
+}
+
+/// How a released drag ends.
+pub enum DragEnd {
+    /// Dropped in the bar (already applied).
+    InBar,
+    /// Released outside the bar: the tabs move to the window under the pointer, or into a new window.
+    Detach { ids: Vec<u64>, pointer: Point<f32> },
+    /// Every tab was dragged out: the window joins the one under the pointer.
+    MergeWindow(Point<f32>),
+}
+
+impl Tabs {
+    /// Ends the drag at release.
+    pub fn release_drag(&mut self) -> Option<DragEnd> {
+        let drag = self.bar.drag.take()?;
+        if drag.detached {
+            if drag.ids.len() >= self.tabs.len() {
+                return Some(DragEnd::MergeWindow(drag.pointer));
+            }
+            return Some(DragEnd::Detach { ids: drag.ids, pointer: drag.pointer });
+        }
+        drop_in_bar(self, &drag);
+        Some(DragEnd::InBar)
+    }
+
+    /// Tabs from another window hover at window x `x` (`count` tabs): the bar opens a gap there. `None` ends it.
+    pub fn set_incoming(&mut self, hover: Option<(f32, usize)>) {
+        self.bar.incoming = hover;
+    }
+
+    /// Pointer and number of tabs of a drag outside the bar.
+    pub fn detached_drag(&self) -> Option<(Point<f32>, usize)> {
+        self.bar.drag.as_ref().filter(|d| d.detached).map(|d| (d.pointer, d.ids.len()))
+    }
+}
+
+/// Moves the dragged tabs to the gap under the pointer; a single tab joins or leaves groups by where it lands.
+fn drop_in_bar(tabs: &mut Tabs, drag: &Drag) {
+    let units = std::mem::take(&mut tabs.bar.units);
+    let k = insertion(&units, drag.probe(tabs.bar.strip));
+    let remaining = tabs.tabs.len() - drag.ids.len();
+    let to = units.get(k).map_or(remaining, |u| u.first_tab);
+    let group = if drag.group.is_some() { None } else { target_group(tabs, drag.ids[0], &units, k).map(str::to_owned) };
+    tabs.bar.units = units;
+    tabs.move_tabs(&drag.ids, to);
+    if drag.group.is_none()
+        && let Some(i) = tabs.position_of(drag.ids[0])
+    {
+        tabs.tabs[i].group = group;
+    }
+    tabs.normalize();
+    if drag.group.is_none()
+        && let Some(i) = tabs.position_of(drag.ids[0])
+    {
+        tabs.activate(i);
+    }
+}
+
+/// The group a single dragged tab `id` belongs to when dropped into gap `k`: dropped between members or right
+/// behind an open group's chip it joins that group; anywhere else – also right behind its own group – it leaves
+/// its group (the only tab of a group takes the group along). So a group never holds a foreign tab, and a tab lands
+/// either inside a group as a member or before / after it, like in Chrome.
+pub fn target_group<'a>(tabs: &'a Tabs, id: u64, units: &[Unit], k: usize) -> Option<&'a str> {
+    let own = tabs.position_of(id).and_then(|i| tabs.tabs[i].group.as_deref());
+    let alone = own.is_some_and(|g| tabs.group_span(g).len() == 1);
+    let left = k.checked_sub(1).and_then(|i| units.get(i));
+    let right = units.get(k);
+    let id_of = |g: Option<usize>| g.and_then(|g| tabs.groups.get(g)).map(|g| g.id.as_str());
+    match (left, right) {
+        (_, Some(r)) if !r.chip && r.group.is_some() => id_of(r.group),
+        (Some(l), _) if l.chip && l.group.is_some() && !is_collapsed(tabs, l.group) => id_of(l.group),
+        _ if alone => own,
+        _ => None,
+    }
+}
+
+fn is_collapsed(tabs: &Tabs, group: Option<usize>) -> bool {
+    group.and_then(|g| tabs.groups.get(g)).is_some_and(|g| g.collapsed)
+}

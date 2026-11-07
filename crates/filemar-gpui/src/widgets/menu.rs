@@ -5,7 +5,7 @@
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _,
-    IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Render, SharedString,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Render, Rgba, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
@@ -21,6 +21,10 @@ pub enum MenuEntry {
         checked: Option<bool>,
         enabled: bool,
         action: MenuAction,
+        /// A colored dot before the label (group and folder colors).
+        dot: Option<Rgba>,
+        /// Middle click (the "List all tabs" menu closes a tab with it).
+        middle: Option<MenuAction>,
     },
     Submenu {
         label: SharedString,
@@ -31,7 +35,32 @@ pub enum MenuEntry {
 
 impl MenuEntry {
     pub fn item(label: impl Into<SharedString>, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        MenuEntry::Item { label: label.into(), shortcut: None, checked: None, enabled: true, action: Rc::new(action) }
+        let action: MenuAction = Rc::new(action);
+        MenuEntry::Item {
+            label: label.into(),
+            shortcut: None,
+            checked: None,
+            enabled: true,
+            action,
+            dot: None,
+            middle: None,
+        }
+    }
+
+    /// Shows a dot in `color` before the label.
+    pub fn dot(mut self, color: Rgba) -> Self {
+        if let MenuEntry::Item { dot, .. } = &mut self {
+            *dot = Some(color);
+        }
+        self
+    }
+
+    /// What a middle click on the entry does (the menu closes).
+    pub fn on_middle(mut self, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        if let MenuEntry::Item { middle, .. } = &mut self {
+            *middle = Some(Rc::new(action));
+        }
+        self
     }
 
     pub fn shortcut(mut self, text: Option<String>) -> Self {
@@ -77,6 +106,8 @@ pub struct PopupMenu {
     sub: Option<(usize, Entity<PopupMenu>)>,
     /// Width of the label column (menus are at least `MENU_MIN_WIDTH` wide).
     min_width: Pixels,
+    /// Long menus (subfolder picker, list of tabs) scroll beyond this height.
+    max_height: Option<Pixels>,
 }
 
 impl EventEmitter<MenuEvent> for PopupMenu {}
@@ -95,7 +126,19 @@ impl PopupMenu {
             hovered: None,
             sub: None,
             min_width: px(m::MENU_MIN_WIDTH),
+            max_height: None,
         }
+    }
+
+    /// Scrolls beyond `height`; at least `width` wide.
+    pub fn set_size(&mut self, width: Pixels, height: Option<Pixels>) {
+        self.min_width = width;
+        self.max_height = height;
+    }
+
+    /// Highlights entry `index` (the current item of a picker).
+    pub fn highlight(&mut self, index: usize) {
+        self.hovered = Some(index);
     }
 
     /// Creates the menu and gives it the keyboard focus.
@@ -181,12 +224,14 @@ impl PopupMenu {
 /// A copy of an entry that shares its action.
 fn shallow_copy(e: &MenuEntry) -> MenuEntry {
     match e {
-        MenuEntry::Item { label, shortcut, checked, enabled, action } => MenuEntry::Item {
+        MenuEntry::Item { label, shortcut, checked, enabled, action, dot, middle } => MenuEntry::Item {
             label: label.clone(),
             shortcut: shortcut.clone(),
             checked: *checked,
             enabled: *enabled,
             action: action.clone(),
+            dot: *dot,
+            middle: middle.clone(),
         },
         MenuEntry::Submenu { label, entries } => {
             MenuEntry::Submenu { label: label.clone(), entries: entries.iter().map(shallow_copy).collect() }
@@ -221,7 +266,8 @@ impl Render for PopupMenu {
             .border_color(mix(p.divider, p.text, 0.2))
             .shadow_lg()
             .text_color(p.text)
-            .text_size(px(m::FONT_BODY));
+            .text_size(px(m::FONT_BODY))
+            .when_some(self.max_height, |d, h| d.max_h(h).overflow_y_scroll());
         let entries = Rc::clone(&self.entries);
         for (i, entry) in entries.iter().enumerate() {
             list = list.child(self.entry(i, entry, checks, p, cx));
@@ -233,7 +279,11 @@ impl Render for PopupMenu {
 impl PopupMenu {
     fn entry(&self, i: usize, entry: &MenuEntry, checks: bool, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let hovered = self.hovered == Some(i);
-        let row = |label: SharedString, right: Option<SharedString>, check: Option<bool>, enabled: bool| {
+        let row = |label: SharedString,
+                   right: Option<SharedString>,
+                   check: Option<bool>,
+                   enabled: bool,
+                   dot: Option<Rgba>| {
             div()
                 .id(i)
                 .flex()
@@ -245,13 +295,15 @@ impl PopupMenu {
                 .when(hovered && enabled, |d| d.bg(mix(p.popup, p.text, 0.08)))
                 .when(!enabled, |d| d.text_color(p.text_tertiary))
                 .when(checks, |d| d.child(div().w(px(14.0)).child(if check == Some(true) { "✓" } else { "" })))
+                .when_some(dot, |d, c| d.child(div().flex_none().size(px(10.0)).rounded_full().bg(c)))
                 .child(div().flex_1().whitespace_nowrap().child(label))
                 .children(right.map(|r| div().pl(px(24.0)).text_color(p.text_secondary).child(r)))
         };
         match entry {
             MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
-            MenuEntry::Item { label, shortcut, checked, enabled, .. } => {
-                row(label.clone(), shortcut.clone(), *checked, *enabled)
+            MenuEntry::Item { label, shortcut, checked, enabled, dot, middle, .. } => {
+                let middle = middle.clone();
+                row(label.clone(), shortcut.clone(), *checked, *enabled, *dot)
                     .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                         if *over {
                             this.hovered = Some(i);
@@ -260,11 +312,20 @@ impl PopupMenu {
                         }
                     }))
                     .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
+                    .when_some(middle, |d, middle| {
+                        d.on_mouse_up(
+                            MouseButton::Middle,
+                            cx.listener(move |_, _, window, cx| {
+                                cx.emit(MenuEvent::Dismissed);
+                                middle(window, cx);
+                            }),
+                        )
+                    })
                     .into_any_element()
             }
             MenuEntry::Submenu { label, .. } => {
                 let sub = self.sub.as_ref().filter(|(s, _)| *s == i).map(|(_, menu)| menu.clone());
-                row(label.clone(), Some("›".into()), None, true)
+                row(label.clone(), Some("›".into()), None, true, None)
                     .relative()
                     .on_hover(cx.listener(move |this, over: &bool, window, cx| {
                         if *over {

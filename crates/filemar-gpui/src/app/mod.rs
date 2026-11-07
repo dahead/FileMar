@@ -3,7 +3,9 @@
 //! command does is in [`commands`]. State shared by all windows lives in the [`Shared`](crate::shared::Shared)
 //! global.
 
+mod address;
 mod archive;
+mod chrome;
 mod clipboard;
 mod command_state;
 mod commands;
@@ -12,34 +14,43 @@ mod dialog;
 mod dnd;
 mod external;
 mod file_ops;
+mod frame;
 mod keyboard;
 mod layout;
+mod list_glue;
 mod menu_bar;
+mod nav_bar;
+mod navigation;
 mod ops_commands;
 mod ops_view;
+mod overlay;
 mod palette;
-mod process;
-mod update_host;
-
-pub use process::install_update;
-mod toolbar;
-
-pub use dnd::external_payload;
-mod list_glue;
 mod preview;
+mod process;
+mod sidebar;
+mod tab_actions;
+mod tab_bar;
+mod tab_drag;
+pub mod tab_sessions;
 mod terminal;
 mod terminal_actions;
+mod title_bar;
+mod toolbar;
+mod update_host;
+mod window_ops;
+
+pub use dnd::external_payload;
+pub use process::install_update;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
-use crate::tabs::{Tab, Tabs};
+use crate::tabs::Tabs;
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::session::WindowSession;
 use gpui::{
     AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Pixels, Point, SharedString, Subscription,
     Window,
 };
-use std::path::PathBuf;
 
 pub struct Root {
     /// Session id of the window.
@@ -63,14 +74,19 @@ pub struct Root {
     previews: preview::Previews,
     /// The open modal dialog (`dialog.rs`).
     dialogs: dialog::Dialogs,
+    /// Title bar, navigation bar and pane, window state (`chrome.rs`).
+    chrome: chrome::Chrome,
 }
 
 impl Root {
     pub fn new(session: WindowSession, font: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let tabs = session.tabs.iter().map(|t| Tab::new(PathBuf::from(&t.path))).collect();
+        let chrome = chrome::Chrome::new(&session, cx);
+        let saved_tabs = session.tabs.clone();
+        let bundle =
+            crate::windows::TabBundle { tabs: session.tabs, groups: session.groups, active: session.active_tab };
         let mut root = Root {
             id: if session.id.is_empty() { filemar_core::ids::new_id() } else { session.id },
-            tabs: Tabs::new(tabs, session.active_tab),
+            tabs: Tabs::from_bundle(bundle),
             menu: None,
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
@@ -81,10 +97,12 @@ impl Root {
             fops: file_ops::FileOpsState::new(cx),
             previews: preview::Previews::new(window, cx),
             dialogs: Default::default(),
+            chrome,
         };
         root.init_file_ops(window, cx);
-        root.restore_terminals(&session.tabs, window, cx);
+        root.restore_terminals(&saved_tabs, window, cx);
         root.ensure_list(window, cx);
+        root.init_chrome(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.
         cx.observe_global::<Shared>(|_, cx| cx.notify()).detach();
@@ -169,9 +187,13 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let menu = PopupMenu::open(entries, window, cx);
-        let sub = cx.subscribe_in(&menu, window, |root, _, _: &MenuEvent, window, cx| {
+        let sub = cx.subscribe_in(&menu, window, |root, menu, _: &MenuEvent, window, cx| {
+            // The chosen entry may have given the focus elsewhere (address bar, a dialog): it keeps it.
+            let menu_focus = gpui::Focusable::focus_handle(menu.read(cx), cx);
+            if menu_focus.contains_focused(window, cx) || window.focused(cx).is_none() {
+                root.focus_list(window, cx);
+            }
             root.menu = None;
-            root.focus_list(window, cx);
             cx.notify();
         });
         self.menu = Some((menu, at, sub));

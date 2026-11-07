@@ -22,6 +22,8 @@ impl Root {
             Cmd::Back => !tab.history.back.is_empty(),
             Cmd::Forward => !tab.history.forward.is_empty(),
             Cmd::ParentFolder => filemar_core::virtual_folder::parent(&tab.path, true).is_some(),
+            Cmd::ReopenClosedTab => self.tabs.can_reopen(),
+            Cmd::RemoveTabFromGroup => tab.group.is_some(),
             Cmd::ReopenClosedWindow => !Shared::get(cx).session.closed_windows.is_empty(),
             Cmd::MoveTabToNewWindow | Cmd::CloseOtherTabs => n > 1,
             Cmd::CloseTabsToRight => self.tabs.active + 1 < n,
@@ -44,6 +46,8 @@ impl Root {
         match cmd {
             Cmd::AlwaysShowMenuBar => Some(s.always_show_menu),
             Cmd::FullScreen => Some(window.is_fullscreen()),
+            Cmd::FullScreenCycle => Some(self.chrome.tab_only),
+            Cmd::PinTab => Some(self.tabs.active_tab().pinned),
             Cmd::Theme(theme) => Some(s.theme == theme),
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),

@@ -29,6 +29,7 @@ pub enum OpenMode {
 }
 
 /// What the dialog asks the window to do.
+#[derive(Clone, Debug)]
 pub enum SessionAction {
     /// Save the window's tabs under this name (a session with the same name is replaced).
     Save(String),

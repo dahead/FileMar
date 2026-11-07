@@ -1,0 +1,136 @@
+//! Small line glyphs of the window frame (caption buttons, tab close, navigation arrows, chevrons) and a folder
+//! icon, drawn as paths so they stay sharp at every scale. Sizes are in points around the element's center.
+
+use gpui::{
+    AnyElement, Bounds, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Rgba, Styled as _, Window, canvas,
+    div, point, px,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Glyph {
+    Close,
+    Plus,
+    Minimize,
+    Maximize,
+    Restore,
+    Back,
+    Forward,
+    Up,
+    Refresh,
+    /// "⌄": a drop-down.
+    Down,
+    /// "›": a closed chevron.
+    Right,
+    /// The window's resize grip (three diagonal lines).
+    Grip,
+}
+
+/// `glyph` in `color`, centered in a `size`×`size` box.
+pub fn glyph(g: Glyph, size: f32, color: Rgba) -> AnyElement {
+    if g == Glyph::Minimize {
+        // A path with a flat bounding box is not drawn: the bar is a box instead.
+        let bar = div().w(px(10.0)).h(px(1.0)).bg(color);
+        return div().flex().flex_none().items_center().justify_center().size(px(size)).child(bar).into_any_element();
+    }
+    canvas(|_, _, _| {}, move |bounds, _, window, _| paint(g, bounds, color, window))
+        .size(px(size))
+        .flex_none()
+        .into_any_element()
+}
+
+/// A folder icon (16×16 design) filled with `color`.
+pub fn folder(size: f32, color: Rgba) -> impl IntoElement {
+    canvas(|_, _, _| {}, move |bounds, _, window, _| paint_folder(bounds, color, window)).size(px(size)).flex_none()
+}
+
+fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
+    let c = bounds.center();
+    let at = |x: f32, y: f32| -> Point<Pixels> { point(c.x + px(x), c.y + px(y)) };
+    let width = match g {
+        Glyph::Minimize | Glyph::Maximize | Glyph::Restore | Glyph::Close => 1.0,
+        Glyph::Grip => 1.5,
+        _ => 1.4,
+    };
+    let mut b = PathBuilder::stroke(px(width));
+    let line = |b: &mut PathBuilder, points: &[(f32, f32)]| {
+        b.move_to(at(points[0].0, points[0].1));
+        for p in &points[1..] {
+            b.line_to(at(p.0, p.1));
+        }
+    };
+    match g {
+        Glyph::Close => {
+            line(&mut b, &[(-5.0, -5.0), (5.0, 5.0)]);
+            line(&mut b, &[(-5.0, 5.0), (5.0, -5.0)]);
+        }
+        Glyph::Plus => {
+            line(&mut b, &[(-6.0, 0.0), (6.0, 0.0)]);
+            line(&mut b, &[(0.0, -6.0), (0.0, 6.0)]);
+        }
+        Glyph::Minimize => {}
+        Glyph::Maximize => line(&mut b, &[(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0), (-5.0, -5.0)]),
+        Glyph::Restore => {
+            line(&mut b, &[(-5.0, -3.0), (3.0, -3.0), (3.0, 5.0), (-5.0, 5.0), (-5.0, -3.0)]);
+            line(&mut b, &[(-3.0, -5.0), (5.0, -5.0), (5.0, 3.0)]);
+        }
+        Glyph::Back | Glyph::Forward => {
+            let d = if g == Glyph::Back { -1.0 } else { 1.0 };
+            line(&mut b, &[(-6.0 * d, 0.0), (6.0 * d, 0.0)]);
+            line(&mut b, &[(1.5 * d, -4.5), (6.0 * d, 0.0), (1.5 * d, 4.5)]);
+        }
+        Glyph::Up => {
+            line(&mut b, &[(0.0, 6.0), (0.0, -6.0)]);
+            line(&mut b, &[(-4.5, -1.5), (0.0, -6.0), (4.5, -1.5)]);
+        }
+        Glyph::Down => line(&mut b, &[(-4.0, -2.0), (0.0, 2.0), (4.0, -2.0)]),
+        Glyph::Right => line(&mut b, &[(-1.5, -3.5), (2.0, 0.0), (-1.5, 3.5)]),
+        Glyph::Refresh => {
+            let r = 5.5;
+            let points: Vec<(f32, f32)> = (0..=20)
+                .map(|i| {
+                    let a = -0.6 + i as f32 / 20.0 * 5.0;
+                    (a.cos() * r, a.sin() * r)
+                })
+                .collect();
+            line(&mut b, &points);
+            let a = -0.6 + 5.0_f32;
+            let end = points[20];
+            let (t, n) = ((-a.sin(), a.cos()), (a.cos(), a.sin()));
+            line(&mut b, &[(end.0 - t.0 * 4.0 + n.0 * 2.5, end.1 - t.1 * 4.0 + n.1 * 2.5), end]);
+            line(&mut b, &[(end.0 - t.0 * 4.0 - n.0 * 2.5, end.1 - t.1 * 4.0 - n.1 * 2.5), end]);
+        }
+        Glyph::Grip => {
+            for len in [4.0, 8.0, 12.0] {
+                line(&mut b, &[(5.0 - len, 5.0), (5.0, 5.0 - len)]);
+            }
+        }
+    }
+    if let Ok(path) = b.build() {
+        window.paint_path(path, color);
+    }
+}
+
+fn paint_folder(bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
+    let s = f32::from(bounds.size.width) / 16.0;
+    let o = bounds.origin;
+    let at = |x: f32, y: f32| point(o.x + px(x * s), o.y + px(y * s));
+    let mut back = PathBuilder::fill();
+    back.add_polygon(&[at(1.0, 3.0), at(6.0, 3.0), at(7.5, 4.5), at(15.0, 4.5), at(15.0, 13.0), at(1.0, 13.0)], true);
+    if let Ok(path) = back.build() {
+        window.paint_path(path, darker(color));
+    }
+    let mut front = PathBuilder::fill();
+    front.add_polygon(&[at(1.0, 6.0), at(15.0, 6.0), at(15.0, 13.0), at(1.0, 13.0)], true);
+    if let Ok(path) = front.build() {
+        window.paint_path(path, color);
+    }
+}
+
+fn darker(c: Rgba) -> Rgba {
+    Rgba { r: c.r * 0.8, g: c.g * 0.8, b: c.b * 0.8, a: c.a }
+}
+
+/// The default folder color (Explorer's manila yellow).
+pub fn folder_color() -> Rgba {
+    gpui::rgb(0xE8B84A)
+}

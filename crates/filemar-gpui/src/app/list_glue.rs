@@ -25,7 +25,7 @@ impl Root {
             }
             ListEvent::OpenInNewTab(path) => {
                 // Like a browser's middle click: the new tab opens behind the current one.
-                self.tabs.open(path.clone(), None, false);
+                self.tabs.open(path.clone(), None, None, false);
             }
             ListEvent::Opened(files) => {
                 cx.update_global::<Shared, _>(|s, _| {

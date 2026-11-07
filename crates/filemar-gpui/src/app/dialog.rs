@@ -9,14 +9,13 @@ use crate::dialogs::confirm::{Chosen, Confirm};
 use crate::dialogs::disk_usage::{DiskUsage, UsageAction};
 use crate::dialogs::group_name::{GroupName, GroupNameAnswer};
 use crate::dialogs::open_with::OpenWith;
-use crate::dialogs::tab_sessions::{OpenMode, SessionAction, TabSessions};
+use crate::dialogs::tab_sessions::{SessionAction, TabSessions};
 use crate::dialogs::{DialogEvent, Properties};
 use crate::prefs::{Page, SettingsDialog, SettingsEvent};
 use crate::shared::Shared;
 use crate::theme::Palette;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::rename::{RenameOptions, RenameResult, RenameSource};
-use filemar_core::session::{SavedTabSession, TabState, WindowSession};
 use gpui::{
     AnyView, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Subscription,
     Window,
@@ -232,7 +231,7 @@ impl Root {
             dialog,
             kind,
             true,
-            |root, e: &SessionAction, window, cx| root.tab_session_action(e, window, cx),
+            |root, e: &SessionAction, window, cx| root.tab_session_answer(e, window, cx),
             window,
             cx,
         );
@@ -278,126 +277,23 @@ impl Root {
         );
     }
 
-    /// Carries out an answer of the tab sessions dialog. INTEGRATION: saving and opening carry only the tabs'
-    /// folders here; the tabs port replaces `saved_tabs` / `open_saved` with the full bundles (groups, views,
-    /// history, shells) like the egui app's `app/tab_sessions.rs`.
-    fn tab_session_action(&mut self, action: &SessionAction, window: &mut Window, cx: &mut Context<Self>) {
-        use gpui::BorrowAppContext as _;
-        let saved = match action {
-            SessionAction::Save(name) => Some(self.saved_tabs(name.clone())),
-            SessionAction::Update(i) => {
-                let name = Shared::get(cx).session.tab_sessions.get(*i).map(|s| s.name.clone());
-                name.map(|name| self.saved_tabs(name))
-            }
+    /// An answer of the tab sessions dialog: carried out by the tabs (`tab_sessions.rs`); a deleted session can be
+    /// brought back from the dialog until it closes.
+    fn tab_session_answer(&mut self, action: &SessionAction, window: &mut Window, cx: &mut Context<Self>) {
+        let deleted = match action {
+            SessionAction::Delete(i) => Shared::get(cx).session.tab_sessions.get(*i).cloned(),
             _ => None,
         };
-        let mut open = None;
-        let deleted = cx.update_global::<Shared, _>(|shared, _| {
-            let sessions = &mut shared.session.tab_sessions;
-            let mut deleted = None;
-            match action {
-                SessionAction::Save(_) | SessionAction::Update(_) => {
-                    if let Some(saved) = saved {
-                        shared.session.save_tab_session(saved);
-                    }
-                }
-                SessionAction::Rename(i, name) => {
-                    if let Some(s) = sessions.get_mut(*i) {
-                        s.name = name.clone();
-                    }
-                }
-                SessionAction::Delete(i) if *i < sessions.len() => deleted = Some(sessions.remove(*i)),
-                SessionAction::Restore(session) => shared.session.save_tab_session(session.clone()),
-                SessionAction::Open(i, mode) => open = sessions.get(*i).map(|s| (s.clone(), *mode)),
-                _ => return None,
-            }
-            shared.save_session();
-            deleted
-        });
-        match action {
-            SessionAction::Close => self.close_dialog(window, cx),
-            SessionAction::Open(..) => {
-                self.close_dialog(window, cx);
-                if let Some((saved, mode)) = open {
-                    self.open_saved(&saved, mode, window, cx);
-                }
-            }
-            SessionAction::Delete(_) => {
-                if let Some(Slot { kind: Kind::TabSessions(d), .. }) = &self.dialogs.slot {
-                    d.update(cx, |d, cx| {
-                        d.set_deleted(deleted);
-                        cx.notify();
-                    });
-                }
-            }
-            _ => {}
+        if self.tab_session_action(action.clone(), window, cx) {
+            self.close_dialog(window, cx);
+        } else if let Some(deleted) = deleted
+            && let Some(Slot { kind: Kind::TabSessions(d), .. }) = &self.dialogs.slot
+        {
+            d.update(cx, |d, cx| {
+                d.set_deleted(Some(deleted));
+                cx.notify();
+            });
         }
         cx.notify();
-    }
-
-    /// The window's tabs as a saved session named `name` (folders only, see `tab_session_action`).
-    fn saved_tabs(&self, name: String) -> SavedTabSession {
-        let tabs = self
-            .tabs
-            .tabs
-            .iter()
-            .map(|t| TabState { path: t.path.to_string_lossy().into_owned(), ..Default::default() })
-            .collect();
-        let saved =
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        SavedTabSession { name, tabs, groups: Vec::new(), active_tab: self.tabs.active, saved }
-    }
-
-    /// Opens a saved session in a new window, after this window's tabs, or in place of them.
-    fn open_saved(&mut self, saved: &SavedTabSession, mode: OpenMode, window: &mut Window, cx: &mut Context<Self>) {
-        let (tabs, _groups, active) = saved.instantiate(&mut filemar_core::ids::new_id);
-        if mode == OpenMode::NewWindow {
-            let session = WindowSession { tabs, active_tab: active, ..Default::default() };
-            crate::open_window(session, self.font.as_ref().map(|f| f.to_string()), cx);
-            return;
-        }
-        let old = self.tabs.tabs.len();
-        let first = old;
-        for tab in &tabs {
-            self.tabs.open(PathBuf::from(&tab.path), Some(self.tabs.tabs.len()), false);
-        }
-        if mode == OpenMode::Replace {
-            for _ in 0..old {
-                self.tabs.close(0);
-            }
-        }
-        let base = if mode == OpenMode::Replace { 0 } else { first };
-        let index = (base + active).min(self.tabs.tabs.len().saturating_sub(1));
-        self.activate_tab(index, window, cx);
-    }
-
-    /// Stand-in until the list port offers `rename_sources()`: reads the shown folder on a worker and opens batch
-    /// rename for all its items.
-    pub(super) fn batch_rename_shown_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
-        let folder = list.read(cx).folder().to_path_buf();
-        let platform = Shared::get(cx).platform;
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let dir = folder.clone();
-        crate::dialogs::spawn_worker("rename-sources", move || {
-            let case = platform.path_case();
-            let (mut sources, mut existing) = (Vec::new(), HashSet::new());
-            let _ = platform.dir_reader().read_dir(&dir, &mut |name, meta| {
-                let name = name.to_string_lossy().into_owned();
-                existing.insert(case.key(&name).into_owned());
-                let is_dir = meta.attrs & filemar_core::listing::ATTR_DIRECTORY != 0;
-                sources.push(RenameSource { name, is_dir, modified: meta.modified });
-            });
-            sources.sort_by(|a, b| filemar_core::listing::sort::natural_cmp(&a.name, &b.name));
-            let _ = tx.send((sources, existing));
-        });
-        let window_handle = window.window_handle();
-        cx.spawn(async move |root, cx| {
-            let Ok((sources, existing)) = rx.await else { return };
-            let _ = window_handle.update(cx, |_, window, cx| {
-                let _ = root.update(cx, |root, cx| root.open_batch_rename(folder, sources, existing, window, cx));
-            });
-        })
-        .detach();
     }
 }

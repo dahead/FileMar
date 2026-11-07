@@ -241,7 +241,7 @@ impl Root {
         if let Some(i) = left.or_else(|| (active + 1..tabs.len()).find(|&i| is_folder_tab(i))) {
             return i;
         }
-        self.tabs.open(folder.to_path_buf(), Some(active + 1), false)
+        self.tabs.open(folder.to_path_buf(), Some(active + 1), None, false)
     }
 
     /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).
