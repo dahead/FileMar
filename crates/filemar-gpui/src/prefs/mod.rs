@@ -1,0 +1,200 @@
+//! The settings window (Tools → Settings, Ctrl+,): pages on the left, a search box across all pages, changes take
+//! effect at once (no OK/Cancel – every setting shows its state and can be switched back). F1 opens it on the
+//! keyboard shortcuts page, Help → About on the about page. A modal dialog of the window like in the egui app;
+//! changes go through the [`Shared`] global, so every window (theme, language, keymap) follows at once.
+
+mod about;
+mod autostart;
+mod backup;
+mod custom;
+mod files;
+pub mod groups;
+mod pages;
+mod pinned;
+mod rows;
+mod shortcuts;
+mod theme_card;
+pub mod updates;
+mod view;
+
+use crate::shared::Shared;
+use crate::widgets::dropdown::DropdownSlot;
+use crate::widgets::{InputEvent, TextInput};
+use filemar_core::i18n::t;
+use gpui::{
+    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollHandle, Subscription, Task,
+    Window,
+};
+use std::rc::Rc;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    General,
+    Appearance,
+    Files,
+    Shell,
+    Windows,
+    Shortcuts,
+    Groups,
+    Commands,
+    Updates,
+    About,
+}
+
+impl Page {
+    const ALL: [Page; 10] = [
+        Page::General,
+        Page::Appearance,
+        Page::Files,
+        Page::Groups,
+        Page::Commands,
+        Page::Shell,
+        Page::Windows,
+        Page::Shortcuts,
+        Page::Updates,
+        Page::About,
+    ];
+
+    fn title(self) -> &'static str {
+        t(match self {
+            Page::General => "General",
+            Page::Appearance => "Appearance",
+            Page::Files => "Files and folders",
+            Page::Shell => "Shell",
+            Page::Windows => "Windows and tray",
+            Page::Groups => "Tab groups",
+            Page::Commands => "Custom commands",
+            Page::Shortcuts => "Keyboard shortcuts",
+            Page::Updates => "Updates",
+            Page::About => "About filemar",
+        })
+    }
+}
+
+pub enum SettingsEvent {
+    Close,
+}
+
+/// Results of the settings window's workers.
+pub enum Msg {
+    Autostart(Result<bool, String>),
+    DefaultFm(Result<bool, String>),
+    Backup(backup::Done),
+    Pinned(Vec<std::path::PathBuf>),
+}
+
+pub struct SettingsDialog {
+    page: Page,
+    search: Entity<TextInput>,
+    focus: FocusHandle,
+    menus: DropdownSlot,
+    scroll: ScrollHandle,
+    shortcuts: shortcuts::Editor,
+    groups: groups::GroupsPage,
+    custom: custom::CustomPage,
+    backup: backup::Backup,
+    pinned: pinned::PinnedPage,
+    autostart: autostart::OsSwitch,
+    default_fm: autostart::OsSwitch,
+    /// Size of large icons and scroll speed (created when first shown).
+    sliders: Option<files::Sliders>,
+    /// The update sources field (created when first shown).
+    update_url: Option<(Entity<TextInput>, Subscription)>,
+    /// Name of the window's renderer (about page).
+    renderer: String,
+    group_host: Rc<dyn groups::GroupHost>,
+    update_host: Rc<dyn updates::UpdateHost>,
+    tx: futures::channel::mpsc::UnboundedSender<Msg>,
+    _pump: Task<()>,
+    _subs: Vec<Subscription>,
+}
+
+impl EventEmitter<SettingsEvent> for SettingsDialog {}
+
+/// Opens with the search box focused (on the shortcuts page the window itself, so keys can be recorded at once).
+impl Focusable for SettingsDialog {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        if self.page == Page::Shortcuts { self.focus.clone() } else { self.search.read(cx).focus_handle(cx) }
+    }
+}
+
+impl SettingsDialog {
+    /// The settings on `page`. `group_host` gives the tab groups of all windows, `update_host` the update state.
+    pub fn new(
+        page: Page,
+        renderer: String,
+        group_host: Rc<dyn groups::GroupHost>,
+        update_host: Rc<dyn updates::UpdateHost>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let (tx, task) = crate::dialogs::pump(cx, Self::apply);
+        let search = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("Find in settings")));
+        let sub = cx.subscribe(&search, |this, search, e: &InputEvent, cx| match e {
+            InputEvent::Cancel => {
+                if search.read(cx).text().is_empty() {
+                    cx.emit(SettingsEvent::Close);
+                } else {
+                    search.update(cx, |s, cx| s.set_text("", cx));
+                }
+                cx.notify();
+            }
+            InputEvent::Changed => {
+                this.scroll.set_offset(gpui::Point::default());
+                cx.notify();
+            }
+            _ => {}
+        });
+        // Settings changed elsewhere (menus, another window, an import) show at once.
+        let observe = cx.observe_global::<Shared>(|_, cx| cx.notify());
+        let platform = Shared::get(cx).platform;
+        SettingsDialog {
+            page,
+            search,
+            focus: cx.focus_handle(),
+            menus: DropdownSlot::default(),
+            scroll: ScrollHandle::new(),
+            shortcuts: Default::default(),
+            groups: Default::default(),
+            custom: Default::default(),
+            backup: Default::default(),
+            pinned: Default::default(),
+            autostart: autostart::OsSwitch::autostart(platform, tx.clone()),
+            default_fm: autostart::OsSwitch::default_file_manager(platform, tx.clone()),
+            sliders: None,
+            update_url: None,
+            renderer,
+            group_host,
+            update_host,
+            tx,
+            _pump: task,
+            _subs: vec![sub, observe],
+        }
+    }
+
+    fn apply(&mut self, msg: Msg, cx: &mut Context<Self>) {
+        match msg {
+            Msg::Autostart(result) => self.autostart.answer(result),
+            Msg::DefaultFm(result) => self.default_fm.answer(result),
+            Msg::Backup(done) => self.backup.done(done, cx),
+            Msg::Pinned(found) => self.pinned.found(found, cx),
+        }
+        cx.notify();
+    }
+
+    /// Shows `page` (the window is already open).
+    pub fn show_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.page = page;
+        self.search.update(cx, |s, cx| s.set_text("", cx));
+        self.scroll.set_offset(gpui::Point::default());
+        if page == Page::Shortcuts {
+            window.focus(&self.focus, cx);
+        }
+        cx.notify();
+    }
+
+    /// True while a shortcut is being recorded: keys and clicks belong to the recorder then, not to the window.
+    pub fn captures_keys(&self) -> bool {
+        self.shortcuts.recording()
+    }
+}

@@ -1,9 +1,17 @@
 //! Shared controls in the Fluent 2 / Windows 11 look (`filemar-ui` skill): text field, buttons, check box,
-//! tooltips and popup menus ([`menu`]). Every size comes from `theme::metrics`, every color from the palette.
+//! tooltips and popup menus ([`menu`]); drop-downs ([`dropdown`]), sliders ([`slider`]), number fields
+//! ([`number_field`]), toggles/radios/cards ([`controls`]), scroll areas ([`scroll`]) and modal dialogs ([`modal`]).
+//! Every size comes from `theme::metrics`, every color from the palette.
 
+pub mod controls;
 pub mod drag;
+pub mod dropdown;
 pub mod menu;
+pub mod modal;
+pub mod number_field;
 pub mod pen;
+pub mod scroll;
+pub mod slider;
 pub mod text_element;
 pub mod text_input;
 
@@ -33,29 +41,25 @@ pub fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &
 
 /// A standard push button (secondary).
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
-    let bg = mix(p.layer, p.text, 0.04);
-    push_button(id, label, bg, mix(p.layer, p.text, 0.08), mix(p.layer, p.text, 0.02))
-        .border_color(mix(p.divider, p.text, 0.12))
+    let (fill, hover, pressed) = (mix(p.layer, p.text, 0.04), mix(p.layer, p.text, 0.08), mix(p.layer, p.text, 0.02));
+    button_base(id, label, p).bg(fill).hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed))
 }
 
 /// The dialog's default button (accent fill).
 pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
     let on_accent = if p.dark { gpui::black() } else { gpui::white() };
-    push_button(id, label, p.accent, mix(p.accent, p.text, 0.1), mix(p.accent, p.content, 0.2))
+    let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.content, 0.2));
+    button_base(id, label, p)
+        .bg(p.accent)
         .border_color(p.accent)
         .text_color(on_accent)
         .font_weight(FontWeight::MEDIUM)
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed))
 }
 
-/// The frame of a push button with its fill for the normal, hovered and pressed state (GPUI allows one hover
-/// and one active style per element).
-fn push_button(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    bg: gpui::Rgba,
-    hover: gpui::Rgba,
-    active: gpui::Rgba,
-) -> Stateful<Div> {
+/// Shape and frame shared by the push buttons (GPUI allows one hover and one active style per element).
+fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -66,10 +70,8 @@ fn push_button(
         .min_w(px(96.0))
         .px(px(12.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .bg(bg)
         .border_1()
-        .hover(move |s| s.bg(hover))
-        .active(move |s| s.bg(active))
+        .border_color(mix(p.divider, p.text, 0.12))
         .child(label.into())
 }
 
