@@ -4,13 +4,13 @@
 use crate::settings::ViewMode;
 
 /// Icon sizes of the details and list views, one zoom step apart.
-pub const SMALL_SIZES: [u32; 5] = [16, 20, 24, 32, 48];
+pub const SMALL_SIZES: [u32; 7] = [16, 20, 24, 32, 48, 64, 96];
 /// Icon sizes of the tiles view.
-pub const TILE_SIZES: [u32; 5] = [32, 48, 64, 96, 128];
+pub const TILE_SIZES: [u32; 8] = [32, 48, 64, 96, 128, 160, 192, 256];
 /// Icon sizes of the medium icons view.
-pub const MEDIUM_SIZES: [u32; 5] = [32, 40, 48, 56, 64];
+pub const MEDIUM_SIZES: [u32; 7] = [32, 40, 48, 56, 64, 96, 128];
 /// Icon sizes of the large icons view.
-pub const LARGE_SIZES: [u32; 7] = [64, 80, 96, 128, 160, 192, 256];
+pub const LARGE_SIZES: [u32; 10] = [64, 80, 96, 128, 160, 192, 256, 320, 384, 512];
 
 /// The zoom steps of `view`.
 pub fn sizes(view: ViewMode) -> &'static [u32] {
@@ -65,7 +65,7 @@ mod tests {
 
     #[test]
     fn stops_at_the_largest_size() {
-        assert_eq!(step(LargeIcons, 256, true), None);
+        assert_eq!(step(LargeIcons, 512, true), None);
     }
 
     #[test]
@@ -80,11 +80,11 @@ mod tests {
 
     #[test]
     fn size_above_the_range_shrinks_to_the_largest_step() {
-        assert_eq!(step(MediumIcons, 200, false), Some(64));
+        assert_eq!(step(MediumIcons, 200, false), Some(128));
     }
 
     #[test]
     fn clamp_limits_to_the_view_range() {
-        assert_eq!(clamp(Details, 300), 48);
+        assert_eq!(clamp(Details, 300), 96);
     }
 }

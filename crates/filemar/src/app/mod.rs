@@ -175,6 +175,7 @@ impl App {
         theme::apply(ctx, shared.settings.theme);
         // Ctrl+Plus / Ctrl+Minus are the list's zoom (views, icon sizes), not egui's scaling of the whole UI.
         ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        apply_scroll_speed(ctx, &shared.settings);
         self.settings_version = shared.settings_version;
         self.icons = Some(Icons::new(ctx.clone(), shared.platform));
         self.watch = Some(FolderWatch::new(ctx.clone()));
@@ -251,6 +252,7 @@ impl App {
         if self.settings_version != shared.settings_version {
             self.settings_version = shared.settings_version;
             theme::apply(&ctx, shared.settings.theme);
+            apply_scroll_speed(&ctx, &shared.settings);
             self.shortcuts = crate::commands::shortcuts_by_specificity();
             if let Some(info) = self.renderer.clone() {
                 self.set_renderer(&ctx, info, shared);
@@ -518,4 +520,10 @@ impl App {
         });
         self.resize_grip(ui, palette);
     }
+}
+
+/// A mouse wheel notch scrolls `scroll_lines` list rows (touchpads scroll by their own distance).
+fn apply_scroll_speed(ctx: &egui::Context, settings: &filemar_core::settings::Settings) {
+    let speed = settings.scroll_lines as f32 * m::LIST_ROW_HEIGHT;
+    ctx.options_mut(|o| o.input_options.line_scroll_speed = speed);
 }

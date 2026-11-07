@@ -22,14 +22,24 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use worker::{Done, Job, Output, Queue, Request};
 
-/// Thumbnail textures kept at most; the least recently shown go first.
+/// Thumbnail textures kept at most, counted in units of up to 256 × 256 pixels (a 512 px thumbnail counts four);
+/// the least recently shown go first.
 const MAX_THUMBNAILS: usize = 400;
+/// Pixels of one unit of [`MAX_THUMBNAILS`].
+const THUMBNAIL_UNIT: usize = 256 * 256;
 const MAX_ITEM_ICONS: usize = 2000;
 
 enum Slot {
     Pending,
     Missing,
-    Ready { texture: TextureHandle, last_used: u64, per_folder: bool, thumbnail: bool },
+    /// `cost`: units of the thumbnail budget (1 for icons).
+    Ready {
+        texture: TextureHandle,
+        last_used: u64,
+        per_folder: bool,
+        thumbnail: bool,
+        cost: usize,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -97,20 +107,24 @@ impl Icons {
                     self.slots.insert(done.key, Slot::Missing);
                 }
                 Output::Image(Some(image)) => {
-                    let color =
-                        ColorImage::from_rgba_unmultiplied([image.width as usize, image.height as usize], &image.rgba);
+                    let (w, h) = (image.width as usize, image.height as usize);
+                    let color = ColorImage::from_rgba_unmultiplied([w, h], &image.rgba);
                     let texture = self.ctx.load_texture("icon", color, TextureOptions::LINEAR);
                     let thumbnail = done.key & 0xF == KIND_THUMB;
                     let per_folder = done.generation != 0;
-                    self.thumbnails += thumbnail as usize;
+                    let cost = if thumbnail { (w * h).div_ceil(THUMBNAIL_UNIT).max(1) } else { 1 };
+                    if thumbnail {
+                        self.thumbnails += cost;
+                    }
                     self.item_icons += (per_folder && !thumbnail) as usize;
-                    let slot = Slot::Ready { texture, last_used: self.frame, per_folder, thumbnail };
+                    let slot = Slot::Ready { texture, last_used: self.frame, per_folder, thumbnail, cost };
                     self.slots.insert(done.key, slot);
                 }
             }
         }
         if self.thumbnails > MAX_THUMBNAILS {
-            self.thumbnails -= self.evict(true, self.thumbnails - MAX_THUMBNAILS * 3 / 4);
+            self.thumbnails =
+                self.thumbnails.saturating_sub(self.evict(true, self.thumbnails - MAX_THUMBNAILS * 3 / 4));
         }
         if self.item_icons > MAX_ITEM_ICONS {
             self.item_icons -= self.evict(false, self.item_icons - MAX_ITEM_ICONS * 3 / 4);
@@ -181,24 +195,28 @@ impl Icons {
 
     /// Drops up to `excess` per-folder textures (thumbnails or item icons) not drawn this frame, least recently used
     /// first; returns how many went.
+    /// Drops the least recently used thumbnails (or item icons) until `excess` units are free; returns the units.
     fn evict(&mut self, thumbnails: bool, excess: usize) -> usize {
-        let mut ages: Vec<(u64, u64)> = self
+        let mut ages: Vec<(u64, u64, usize)> = self
             .slots
             .iter()
             .filter_map(|(k, s)| match s {
-                Slot::Ready { thumbnail, per_folder: true, last_used, .. }
+                Slot::Ready { thumbnail, per_folder: true, last_used, cost, .. }
                     if *thumbnail == thumbnails && *last_used < self.frame =>
                 {
-                    Some((*last_used, *k))
+                    Some((*last_used, *k, *cost))
                 }
                 _ => None,
             })
             .collect();
         ages.sort_unstable();
         let mut removed = 0;
-        for (_, key) in ages.into_iter().take(excess) {
+        for (_, key, cost) in ages {
+            if removed >= excess {
+                break;
+            }
             self.slots.remove(&key);
-            removed += 1;
+            removed += cost;
         }
         removed
     }
