@@ -1,0 +1,123 @@
+//! Own title bar (client-side decorations) with the tabs: free space moves the window, a double click on it
+//! maximizes; caption buttons on the right (Windows 11 layout on every platform). On Windows the system handles the
+//! marked areas itself (moving, snap layouts on the maximize button); elsewhere the window asks the compositor.
+
+use super::Root;
+use crate::glyphs::{self, Glyph};
+use crate::tabs::bar::Strip;
+use crate::theme::{Palette, metrics as m, mix};
+use crate::widgets::Tooltip;
+use filemar_core::i18n::t;
+use gpui::{
+    ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Rgba,
+    StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div, px,
+};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Caption {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+impl Root {
+    pub(super) fn title_bar(
+        &mut self,
+        p: &'static Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let fullscreen = window.is_fullscreen();
+        let width = f32::from(window.viewport_size().width);
+        let captions = if fullscreen { 0.0 } else { 3.0 * m::CAPTION_BUTTON_WIDTH };
+        let area = Strip {
+            left: m::TITLE_BAR_LEFT_GAP,
+            right: (width - captions - m::TITLE_BAR_RIGHT_GAP).max(m::TITLE_BAR_LEFT_GAP + 2.0 * m::NEW_TAB_BUTTON),
+            top: 0.0,
+            bottom: m::TITLE_BAR_HEIGHT,
+        };
+        let tabs = self.tab_bar(area, p, window, cx);
+        let maximized = window.is_maximized();
+        let mut bar = div()
+            .id("title_bar")
+            .relative()
+            .flex()
+            .flex_none()
+            .justify_end()
+            .w_full()
+            .h(px(m::TITLE_BAR_HEIGHT))
+            .bg(p.window)
+            .window_control_area(WindowControlArea::Drag)
+            .on_mouse_down(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = true))
+            .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = false))
+            .on_mouse_move(cx.listener(|root, _, window, _| {
+                if std::mem::take(&mut root.chrome.title_move) {
+                    window.start_window_move();
+                }
+            }))
+            .on_click(|e: &ClickEvent, window, _| {
+                if e.click_count() == 2 {
+                    window.zoom_window();
+                }
+            })
+            .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position))
+            .child(tabs);
+        if !fullscreen {
+            for caption in [Caption::Minimize, Caption::Maximize, Caption::Close] {
+                bar = bar.child(self.caption_button(caption, maximized, p, cx));
+            }
+        }
+        bar
+    }
+
+    fn caption_button(
+        &self,
+        caption: Caption,
+        maximized: bool,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let close = caption == Caption::Close;
+        let hovered = self.chrome.caption_hover == Some(caption);
+        let red: Rgba = gpui::rgb(0xC42B1C);
+        // Windows 11: neutral overlay on hover, red for close; pressed is a little dimmer.
+        let (hover_fill, press_fill) = if close {
+            (red, Rgba { a: 0.85, ..red })
+        } else {
+            (mix(p.window, p.text, 0.10), mix(p.window, p.text, 0.06))
+        };
+        let glyph_color = if close && hovered { gpui::white().into() } else { p.text };
+        let (glyph, area, tip) = match caption {
+            Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("Minimize")),
+            Caption::Maximize if maximized => (Glyph::Restore, WindowControlArea::Max, t("Restore down")),
+            Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("Maximize")),
+            Caption::Close => (Glyph::Close, WindowControlArea::Close, t("Close  Alt+F4")),
+        };
+        div()
+            .id(("caption", caption as usize))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .w(px(m::CAPTION_BUTTON_WIDTH))
+            .h_full()
+            .window_control_area(area)
+            .hover(|s| s.bg(hover_fill))
+            .active(|s| s.bg(press_fill))
+            .tooltip(Tooltip::text(tip))
+            .on_hover(cx.listener(move |root, over: &bool, _, cx| {
+                let now = if *over { Some(caption) } else { None };
+                if root.chrome.caption_hover != now {
+                    root.chrome.caption_hover = now;
+                    cx.notify();
+                }
+            }))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |root, _, window, cx| match caption {
+                Caption::Minimize => window.minimize_window(),
+                Caption::Maximize => window.zoom_window(),
+                Caption::Close => root.close_window(window, cx),
+            }))
+            .child(glyphs::glyph(glyph, 12.0, glyph_color))
+    }
+}

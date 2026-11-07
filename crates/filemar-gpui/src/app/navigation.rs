@@ -1,0 +1,186 @@
+//! Navigation of the active tab: back, forward (one step or several from the history menus), up, go to a folder,
+//! open in a new tab or window, and the actions of the navigation bar and pane.
+
+use super::Root;
+use crate::nav::NavAction;
+use crate::shared::Shared;
+use crate::sidebar::SideAction;
+use crate::widgets::menu::MenuEntry;
+use filemar_core::history::FolderList;
+use gpui::{BorrowAppContext as _, Context, Pixels, Point, Window};
+use std::path::PathBuf;
+
+/// Entries shown in the history and recent folders menus.
+const MENU_FOLDERS: usize = 15;
+
+impl Root {
+    /// Shows `path` in the active tab (recorded in its history).
+    pub fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if let Some(list) = self.active_list() {
+            list.update(cx, |l, cx| l.navigate(path, cx));
+        }
+    }
+
+    pub fn go_up(&mut self, cx: &mut Context<Self>) {
+        if let Some(list) = self.active_list() {
+            list.update(cx, |l, cx| l.go_up(cx));
+        }
+    }
+
+    /// `steps` steps back (`true`) or forward in the active tab's history.
+    pub fn history_jump(&mut self, back: bool, steps: usize, cx: &mut Context<Self>) {
+        let tab = self.tabs.active_tab_mut();
+        let mut current = tab.path.to_string_lossy().into_owned();
+        let mut target = None;
+        for _ in 0..steps.max(1) {
+            let next = if back { tab.history.go_back(&current) } else { tab.history.go_forward(&current) };
+            let Some(next) = next else { break };
+            current = next.clone();
+            target = Some(next);
+        }
+        let Some(target) = target else { return };
+        tab.path = PathBuf::from(target);
+        let (path, list) = (tab.path.clone(), tab.list.clone());
+        if let Some(list) = list {
+            list.update(cx, |l, cx| l.show_folder(path, cx));
+        }
+        self.tabs.changed = true;
+        cx.notify();
+    }
+
+    /// Opens `path` in a new tab right of the active one (in its group), in the background.
+    pub fn open_in_new_tab(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let group = self.tabs.active_tab().group.clone();
+        self.tabs.open(path, None, group, false);
+        cx.notify();
+    }
+
+    pub(super) fn nav_action(&mut self, action: NavAction, window: &mut Window, cx: &mut Context<Self>) {
+        match action {
+            NavAction::Back => self.history_jump(true, 1, cx),
+            NavAction::Forward => self.history_jump(false, 1, cx),
+            NavAction::HistoryJump(back, steps) => self.history_jump(back, steps, cx),
+            NavAction::Up => self.go_up(cx),
+            NavAction::Refresh => {
+                if let Some(list) = self.active_list() {
+                    list.update(cx, |l, cx| l.refresh(cx));
+                }
+            }
+            NavAction::Go(path) => self.go(path, cx),
+            NavAction::GoNewTab(path) => self.open_in_new_tab(path, cx),
+        }
+        self.focus_list(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn side_action(&mut self, action: SideAction, window: &mut Window, cx: &mut Context<Self>) {
+        let case = Shared::get(cx).platform.path_case();
+        let settings = |cx: &mut Context<Self>, f: &dyn Fn(&mut filemar_core::settings::Settings)| {
+            cx.update_global::<Shared, _>(|s, _| {
+                f(&mut s.settings);
+                s.save_settings();
+            });
+        };
+        match action {
+            SideAction::Go(path) => {
+                self.go(path, cx);
+                self.focus_list(window, cx);
+            }
+            SideAction::GoNewTab(path) => self.open_in_new_tab(path, cx),
+            SideAction::NewWindow(path) => self.open_new_window(&path, cx),
+            SideAction::Pin(path) => settings(cx, &|s| {
+                s.pinned_folders.add_folder(&path.to_string_lossy(), case);
+            }),
+            SideAction::Unpin(path) => settings(cx, &|s| {
+                s.pinned_folders.remove_folder(&path.to_string_lossy(), case);
+            }),
+            SideAction::RemoveFavorite(path) => settings(cx, &|s| {
+                s.favorites.remove_folder(&path.to_string_lossy(), case);
+            }),
+            SideAction::Reconnect(path, remote) => {
+                let platform = Shared::get(cx).platform;
+                cx.background_executor()
+                    .spawn(async move {
+                        if let Err(e) = platform.reconnect_network(&path, &remote, true) {
+                            eprintln!("cannot reconnect {}: {e}", path.display());
+                        }
+                    })
+                    .detach();
+            }
+            SideAction::Disconnect(path) => {
+                let platform = Shared::get(cx).platform;
+                cx.background_executor()
+                    .spawn(async move {
+                        if let Err(e) = platform.disconnect_network(&path) {
+                            eprintln!("cannot disconnect {}: {e}", path.display());
+                        }
+                    })
+                    .detach();
+            }
+        }
+        cx.notify();
+    }
+
+    /// The history menu of the back (`true`) or forward button: the nearest folder first.
+    pub(super) fn open_history_menu(
+        &mut self,
+        back: bool,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let history = &self.tabs.active_tab().history;
+        let list = if back { &history.back } else { &history.forward };
+        let weak = cx.weak_entity();
+        let entries: Vec<MenuEntry> = list
+            .iter()
+            .rev()
+            .take(MENU_FOLDERS)
+            .enumerate()
+            .map(|(k, path)| {
+                let weak = weak.clone();
+                let label = crate::tabs::folder_title(std::path::Path::new(path)).into_owned();
+                MenuEntry::item(label, move |window, cx| {
+                    let _ =
+                        weak.update(cx, |root, cx| root.nav_action(NavAction::HistoryJump(back, k + 1), window, cx));
+                })
+                .shortcut(Some(path.clone()))
+            })
+            .collect();
+        if !entries.is_empty() {
+            self.open_menu(entries, at, window, cx);
+        }
+    }
+
+    /// The recent folders drop-down at the right end of the address bar (Alt+Down).
+    pub(super) fn open_recent_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let shared = Shared::get(cx);
+        let case = shared.platform.path_case();
+        let current = self.tabs.active_tab().path.to_string_lossy().into_owned();
+        let recent: Vec<String> =
+            shared.session.recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
+        let weak = cx.weak_entity();
+        let mut entries = vec![MenuEntry::item(filemar_core::i18n::t("Recent folders"), |_, _| {}).enabled(false)];
+        if recent.is_empty() {
+            entries
+                .push(MenuEntry::item(filemar_core::i18n::t("No other folders visited yet"), |_, _| {}).enabled(false));
+        }
+        entries.push(MenuEntry::Separator);
+        for path in recent {
+            let (go, new_tab) = (weak.clone(), weak.clone());
+            let (a, b) = (PathBuf::from(&path), PathBuf::from(&path));
+            entries.push(
+                MenuEntry::item(path, move |window, cx| {
+                    let _ = go.update(cx, |root, cx| root.nav_action(NavAction::Go(a.clone()), window, cx));
+                })
+                .on_middle(move |window, cx| {
+                    let _ = new_tab.update(cx, |root, cx| root.nav_action(NavAction::GoNewTab(b.clone()), window, cx));
+                }),
+            );
+        }
+        self.open_menu(entries, at, window, cx);
+        if let Some((menu, _, _)) = &self.menu {
+            menu.update(cx, |menu, _| menu.set_size(gpui::px(320.0), Some(gpui::px(480.0))));
+        }
+    }
+}

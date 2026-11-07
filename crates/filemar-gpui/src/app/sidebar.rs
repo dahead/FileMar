@@ -1,0 +1,262 @@
+//! The navigation pane of the window (state and rows in `crate::sidebar`): section headers that collapse with a
+//! click, one row per location (the shown folder highlighted, click opens, middle click opens in a new tab, right
+//! click for the menu), keyboard navigation while it has the focus (F6, arrows, Enter, Esc), and the splitter on its
+//! right edge that resizes it.
+
+use super::Root;
+use crate::glyphs::{self, Glyph};
+use crate::shared::Shared;
+use crate::sidebar::{Entry, Row, Section, SideAction};
+use crate::theme::{Palette, metrics as m, mix};
+use crate::widgets::Tooltip;
+use crate::widgets::menu::MenuEntry;
+use filemar_core::i18n::t;
+use gpui::{
+    AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+};
+
+impl Root {
+    pub(super) fn sidebar_pane(
+        &mut self,
+        p: &'static Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let shared = Shared::get(cx);
+        let locations = shared.locations.get().map(Vec::as_slice);
+        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, locations);
+        if locations.is_none() && !self.chrome.sidebar.waiting {
+            // The locations are read in the background: look again shortly.
+            self.chrome.sidebar.waiting = true;
+            cx.spawn(async move |root, cx| {
+                cx.background_executor().timer(std::time::Duration::from_millis(100)).await;
+                let _ = root.update(cx, |root, cx| {
+                    root.chrome.sidebar.waiting = false;
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        let case = shared.platform.path_case();
+        let current = self.tabs.active_tab().path.to_string_lossy().into_owned();
+        let focused = self.chrome.sidebar_focus.is_focused(window);
+        let mut list = div().id("sidebar_rows").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().pt(px(6.0));
+        let mut visible = 0usize;
+        for (index, entry) in self.chrome.sidebar.entries.iter().enumerate() {
+            match entry {
+                Entry::Header(section) => {
+                    list = list.child(self.section_header(*section, index, p, cx));
+                }
+                Entry::Row(row) if !self.chrome.sidebar.collapsed.contains(&row.section) => {
+                    let is_current = case.eq(&row.path.to_string_lossy(), &current);
+                    let has_focus = focused && self.chrome.sidebar.focus == Some(visible);
+                    list = list.child(self.side_row(row, index, is_current, has_focus, p, cx));
+                    visible += 1;
+                }
+                Entry::Row(_) => {}
+            }
+        }
+        let splitter = div()
+            .id("sidebar_splitter")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right(px(-3.0))
+            .w(px(6.0))
+            .cursor(CursorStyle::ResizeLeftRight)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|root, _, _, cx| {
+                    cx.stop_propagation();
+                    root.chrome.sidebar.resizing = true;
+                    cx.notify();
+                }),
+            );
+        div()
+            .id("sidebar")
+            .track_focus(&self.chrome.sidebar_focus)
+            .key_context("Sidebar")
+            .on_key_down(cx.listener(Self::sidebar_key))
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(self.chrome.sidebar_width))
+            .h_full()
+            .bg(p.content)
+            .border_r_1()
+            .border_color(p.divider)
+            .text_size(px(m::FONT_BODY))
+            .child(list)
+            .child(splitter)
+            .into_any_element()
+    }
+
+    fn section_header(&self, section: Section, index: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let collapsed = self.chrome.sidebar.collapsed.contains(&section);
+        div()
+            .id(("side_header", index))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(6.0))
+            .h(px(m::SIDEBAR_ROW_HEIGHT - 4.0))
+            .pl(px(8.0))
+            .mt(px(if index == 0 { 0.0 } else { 6.0 }))
+            .text_size(px(m::FONT_SMALL))
+            .text_color(p.text_secondary)
+            .hover(|s| s.text_color(p.text))
+            .on_click(cx.listener(move |root, _, _, cx| {
+                root.chrome.sidebar.toggle(section);
+                cx.notify();
+            }))
+            .child(glyphs::glyph(if collapsed { Glyph::Right } else { Glyph::Down }, 10.0, p.text_secondary))
+            .child(section.title())
+            .into_any_element()
+    }
+
+    fn side_row(
+        &self,
+        row: &Row,
+        index: usize,
+        current: bool,
+        focused: bool,
+        p: &'static Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let settings = &Shared::get(cx).settings;
+        let folder = settings.folder_colors.get(&row.path).map(crate::tabs::menu::rgb);
+        let mut icon_color = folder.unwrap_or_else(glyphs::folder_color);
+        if row.dim {
+            icon_color.a = 0.45;
+        }
+        let mut tip = row.path.to_string_lossy().into_owned();
+        if let Some((connected, remote)) = &row.network {
+            if let Some(remote) = remote {
+                tip.push('\n');
+                tip.push_str(remote);
+            }
+            if !connected {
+                tip.push('\n');
+                tip.push_str(t("Disconnected"));
+            }
+        }
+        let (go, tab, menu_row) = (row.path.clone(), row.path.clone(), row.clone());
+        let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
+        div()
+            .id(("side_row", index))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(m::ICON_GAP))
+            .h(px(m::SIDEBAR_ROW_HEIGHT - 2.0))
+            .mx(px(4.0))
+            .my(px(1.0))
+            .pl(px(12.0 + row.indent as f32 * m::SIDEBAR_INDENT))
+            .pr(px(6.0))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .when_some(fill, |d, f| d.bg(f))
+            .when(!current, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.08))))
+            .when(focused, |d| d.border_1().border_color(p.accent))
+            .tooltip(Tooltip::text(tip))
+            .when(!current, |d| {
+                d.on_click(
+                    cx.listener(move |root, _, window, cx| root.side_action(SideAction::Go(go.clone()), window, cx)),
+                )
+            })
+            .on_mouse_up(
+                MouseButton::Middle,
+                cx.listener(move |root, _, window, cx| root.side_action(SideAction::GoNewTab(tab.clone()), window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                    let entries = root.side_menu(&menu_row, cx);
+                    root.open_menu(entries, e.position, window, cx);
+                }),
+            )
+            .child(glyphs::folder(m::ICON_SMALL, icon_color))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(if row.dim { p.text_tertiary } else { p.text })
+                    .child(row.name.clone()),
+            )
+            .into_any_element()
+    }
+
+    fn side_menu(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let weak = cx.weak_entity();
+        let item = |label: &'static str, action: SideAction| {
+            let weak = weak.clone();
+            MenuEntry::item(t(label), move |window, cx| {
+                let _ = weak.update(cx, |root, cx| root.side_action(action.clone(), window, cx));
+            })
+        };
+        let path = row.path.clone();
+        let case = Shared::get(cx).platform.path_case();
+        let pinned = Shared::get(cx).settings.pinned_folders.iter().any(|x| case.eq(x, &path.to_string_lossy()));
+        let mut entries = vec![
+            item("Open", SideAction::Go(path.clone())),
+            item("Open in new tab", SideAction::GoNewTab(path.clone())),
+            item("Open in new window", SideAction::NewWindow(path.clone())),
+            MenuEntry::Separator,
+            match row.section {
+                Section::Favorites => item("Remove from favorites", SideAction::RemoveFavorite(path.clone())),
+                _ if pinned => item("Unpin from navigation pane", SideAction::Unpin(path.clone())),
+                _ => item("Pin to navigation pane", SideAction::Pin(path.clone())),
+            },
+        ];
+        match &row.network {
+            Some((false, Some(remote))) => {
+                entries.push(MenuEntry::Separator);
+                entries.push(item("Reconnect", SideAction::Reconnect(path, remote.clone())));
+            }
+            Some((true, _)) => {
+                entries.push(MenuEntry::Separator);
+                entries.push(item("Disconnect", SideAction::Disconnect(path)));
+            }
+            _ => {}
+        }
+        entries
+    }
+
+    /// Gives the keyboard to the pane, starting at its first row (F6).
+    pub fn focus_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !Shared::get(cx).settings.show_sidebar || self.chrome.tab_only {
+            return;
+        }
+        self.chrome.sidebar.focus = Some(0);
+        window.focus(&self.chrome.sidebar_focus, cx);
+        cx.notify();
+    }
+
+    fn sidebar_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let side = &mut self.chrome.sidebar;
+        match e.keystroke.key.as_str() {
+            "down" => side.move_focus(Some(1), false),
+            "up" => side.move_focus(Some(-1), false),
+            "pagedown" => side.move_focus(Some(10), false),
+            "pageup" => side.move_focus(Some(-10), false),
+            "home" => side.move_focus(None, false),
+            "end" => side.move_focus(None, true),
+            "enter" | "space" => {
+                if let Some(path) = side.focused_path().map(|p| p.to_path_buf()) {
+                    self.side_action(SideAction::Go(path), window, cx);
+                }
+            }
+            "escape" => {
+                side.focus = None;
+                self.focus_list(window, cx);
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+}

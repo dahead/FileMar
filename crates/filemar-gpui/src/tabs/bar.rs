@@ -1,0 +1,308 @@
+//! Layout of the tab bar: target positions and widths of every chip and tab, animated towards them (keyed by tab
+//! id, so tabs slide instead of jumping), the gap for dragged tabs, scrolling of tabs that do not fit, and the
+//! dragged ghost. After closing a tab with the pointer, the tabs keep their width until the pointer leaves the bar,
+//! so the next close button lands under the pointer (`filemar-ui` §3). The layout is computed once per frame into
+//! reusable buffers; the elements are built from it in [`super::view`].
+
+use super::Tabs;
+use super::drag::{self, Drag, Pending, Unit};
+use crate::anim::Anim;
+use crate::theme::metrics as m;
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
+
+/// The tab strip in window points.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Strip {
+    pub left: f32,
+    pub right: f32,
+    pub top: f32,
+    pub bottom: f32,
+}
+
+impl Strip {
+    pub fn width(&self) -> f32 {
+        self.right - self.left
+    }
+
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Kind {
+    /// Group index.
+    Chip(usize),
+    /// Tab index.
+    Tab(usize),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Item {
+    pub kind: Kind,
+    pub key: u64,
+    pub unit: usize,
+    pub x: f32,
+    pub w: f32,
+}
+
+struct Slot {
+    x: Anim,
+    w: Anim,
+    frame: u64,
+}
+
+/// One dragged item painted under the pointer.
+#[derive(Clone, Copy, Debug)]
+pub struct GhostItem {
+    pub kind: Kind,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+}
+
+#[derive(Default)]
+pub struct BarState {
+    slots: HashMap<u64, Slot>,
+    pub items: Vec<Item>,
+    pub units: Vec<Unit>,
+    pub chip_widths: Vec<f32>,
+    /// Tab width kept after closing a tab with the pointer, until the pointer leaves the bar.
+    pub frozen_width: Option<f32>,
+    pub pending: Option<Pending>,
+    pub drag: Option<Drag>,
+    initialized: bool,
+    frame: u64,
+    pub tab_width: f32,
+    /// Tabs that do not fit are scrolled by this much (points).
+    pub scroll: f32,
+    /// The tab the bar last scrolled into view (it follows the active tab only when that changes).
+    scrolled_to: Option<u64>,
+    /// Tabs from another window hovering at this x, and how many (a gap opens there).
+    pub incoming: Option<(f32, usize)>,
+    /// The tab strip of the last frame.
+    pub strip: Strip,
+    /// Some slot is still moving: the window asks for another frame.
+    pub animating: bool,
+    /// Ghost items of the drag (reused buffer).
+    pub ghost: Vec<GhostItem>,
+    /// The tab or chip under the pointer (its close button shows).
+    pub hovered: Option<u64>,
+    /// The pointer is over the tab strip (tabs keep their width after a close until it leaves).
+    pub pointer_in: bool,
+    /// A drag just ended on a chip: its click does not toggle the group.
+    pub suppress_click: bool,
+}
+
+impl BarState {
+    /// Index of the gap at window x `x` (dropping tabs from another window), in tab indices.
+    pub fn tab_index_at(&self, tabs_len: usize, x: f32) -> usize {
+        self.units.iter().find(|u| x < (u.x0 + u.x1) / 2.0).map_or(tabs_len, |u| u.first_tab)
+    }
+
+    /// Keeps the current tab width until the pointer leaves the bar (a tab was closed with the pointer).
+    pub fn freeze_width(&mut self) {
+        self.frozen_width = Some(self.tab_width);
+    }
+}
+
+pub fn chip_key(group_id: &str) -> u64 {
+    let mut h = DefaultHasher::new();
+    group_id.hash(&mut h);
+    h.finish() | 1 << 63
+}
+
+/// Computes the target position of every chip and tab (with a gap where dragged tabs would land) and animates
+/// towards it. `chip_width` measures a group's chip (with its margins) for its member count.
+pub fn layout(
+    tabs: &mut Tabs,
+    strip: Strip,
+    now: f64,
+    dur: f32,
+    chip_width: &mut dyn FnMut(&super::Group, usize) -> f32,
+) {
+    tabs.bar.strip = strip;
+    let mut items = std::mem::take(&mut tabs.bar.items);
+    let mut units = std::mem::take(&mut tabs.bar.units);
+    let mut chip_widths = std::mem::take(&mut tabs.bar.chip_widths);
+    items.clear();
+    units.clear();
+    chip_widths.clear();
+    for group in &tabs.groups {
+        chip_widths.push(chip_width(group, tabs.group_span(&group.id).len()));
+    }
+    let collapsed = |i: usize| tabs.group_of(i).is_some_and(|g| g.collapsed);
+    let pinned = tabs.pinned_count();
+    let visible = (pinned..tabs.tabs.len()).filter(|&i| !collapsed(i)).count().max(1);
+    let chips: f32 = chip_widths.iter().sum();
+    let avail = strip.width() - chips - m::NEW_TAB_BUTTON - 8.0 - pinned as f32 * m::TAB_PINNED_WIDTH;
+    let natural = (avail / visible as f32).clamp(m::TAB_MIN_WIDTH, m::TAB_MAX_WIDTH);
+    let tab_w = tabs.bar.frozen_width.filter(|f| f * visible as f32 <= avail).unwrap_or(natural);
+    tabs.bar.tab_width = tab_w;
+
+    let drag = tabs.bar.drag.as_ref();
+    let dragged = |id: u64| drag.is_some_and(|d| d.ids.contains(&id));
+    let group_drag = drag.is_some_and(|d| d.group.is_some());
+    let mut x = strip.left;
+    let mut rest = 0usize;
+    let mut prev_group: Option<&str> = None;
+    for (i, tab) in tabs.tabs.iter().enumerate() {
+        if dragged(tab.id) {
+            continue;
+        }
+        let gi = tab.group.as_deref().and_then(|g| tabs.groups.iter().position(|x| x.id == g));
+        let starts_group = tab.group.is_some() && tab.group.as_deref() != prev_group;
+        prev_group = tab.group.as_deref();
+        let is_collapsed = gi.is_some_and(|g| tabs.groups[g].collapsed);
+        if let (true, Some(g)) = (starts_group, gi) {
+            let w = chip_widths[g];
+            units.push(Unit { first_tab: rest, group: Some(g), chip: true, x0: x, x1: x + w });
+            items.push(Item { kind: Kind::Chip(g), key: chip_key(&tabs.groups[g].id), unit: units.len() - 1, x, w });
+            x += w;
+        }
+        let w = if is_collapsed {
+            0.0
+        } else if tab.pinned {
+            m::TAB_PINNED_WIDTH
+        } else {
+            tab_w
+        };
+        let joins_chip_unit = gi.is_some() && (is_collapsed || group_drag);
+        if joins_chip_unit {
+            if let Some(u) = units.last_mut() {
+                u.x1 = x + w;
+            }
+        } else {
+            units.push(Unit { first_tab: rest, group: gi, chip: false, x0: x, x1: x + w });
+        }
+        items.push(Item { kind: Kind::Tab(i), key: tab.id, unit: units.len() - 1, x, w });
+        x += w;
+        rest += 1;
+    }
+    let active = tabs.tabs[tabs.active].id;
+    scroll_into_view(&mut tabs.bar.scroll, &mut tabs.bar.scrolled_to, active, &mut items, &mut units, strip);
+    // The gap for dragged tabs.
+    if let Some(d) = drag.filter(|d| !d.detached) {
+        let k = drag::insertion(&units, d.probe(strip));
+        open_gap(&mut items, k, d.width);
+    }
+    // The gap for tabs from another window hovering here.
+    if let Some((x, count)) = tabs.bar.incoming {
+        let k = drag::insertion(&units, x);
+        open_gap(&mut items, k, tab_w * count.clamp(1, 3) as f32);
+    }
+    tabs.bar.frame += 1;
+    let frame = tabs.bar.frame;
+    let first = !tabs.bar.initialized;
+    tabs.bar.initialized = true;
+    let mut moving = false;
+    for item in &mut items {
+        let slot = tabs.bar.slots.entry(item.key).or_insert_with(|| Slot {
+            x: Anim::new(item.x),
+            w: Anim::new(if first { item.w } else { 0.0 }),
+            frame,
+        });
+        slot.frame = frame;
+        slot.x.set(item.x, now, dur);
+        slot.w.set(item.w, now, dur);
+        item.x = slot.x.get(now, dur);
+        item.w = slot.w.get(now, dur);
+        moving |= slot.x.is_moving(now, dur) || slot.w.is_moving(now, dur);
+    }
+    let keep = |key: &u64| drag.is_some_and(|d| d.ids.contains(key));
+    tabs.bar.slots.retain(|key, s| s.frame == frame || keep(key));
+    tabs.bar.animating = moving;
+    tabs.bar.items = items;
+    tabs.bar.units = units;
+    tabs.bar.chip_widths = chip_widths;
+    ghost(tabs, strip);
+}
+
+fn open_gap(items: &mut [Item], k: usize, width: f32) {
+    for item in items {
+        if item.unit >= k {
+            item.x += width;
+        }
+    }
+}
+
+/// Scrolls tabs that do not fit, so that a newly activated tab is visible; shifts items and units by the scroll.
+fn scroll_into_view(
+    scroll: &mut f32,
+    scrolled_to: &mut Option<u64>,
+    active: u64,
+    items: &mut [Item],
+    units: &mut [Unit],
+    strip: Strip,
+) {
+    let right = strip.right - m::NEW_TAB_BUTTON - 8.0;
+    let end = items.iter().map(|i| i.x + i.w).fold(strip.left, f32::max);
+    let mut s = scroll.clamp(0.0, (end - right).max(0.0));
+    if *scrolled_to != Some(active) {
+        *scrolled_to = Some(active);
+        if let Some(a) = items.iter().find(|i| i.key == active) {
+            if a.x - s < strip.left {
+                s = a.x - strip.left;
+            } else if a.x + a.w - s > right {
+                s = (a.x + a.w - right).max(0.0);
+            }
+        }
+    }
+    *scroll = s;
+    for item in items {
+        item.x -= s;
+    }
+    for unit in units {
+        unit.x0 -= s;
+        unit.x1 -= s;
+    }
+}
+
+/// The dragged tabs: in the bar at the pointer, or – detached – floating under the pointer. Their slots follow the
+/// ghost, so on release they glide from where they were dropped into their place.
+fn ghost(tabs: &mut Tabs, strip: Strip) {
+    let mut ghost = std::mem::take(&mut tabs.bar.ghost);
+    ghost.clear();
+    if let Some(drag) = tabs.bar.drag.as_ref() {
+        let top = strip.top + m::TAB_TOP_GAP;
+        let (mut x, y) = if drag.detached {
+            (drag.pointer.x - drag.grab.x, drag.pointer.y - drag.grab.y)
+        } else {
+            (drag.ghost_x(strip), top)
+        };
+        let tab_w = tabs.bar.tab_width;
+        let mut tabs_follow = true;
+        if let Some(gid) = &drag.group
+            && let Some(g) = tabs.groups.iter().position(|x| &x.id == gid)
+        {
+            let w = tabs.bar.chip_widths.get(g).copied().unwrap_or(m::GROUP_CHIP_DOT);
+            ghost.push(GhostItem { kind: Kind::Chip(g), x, y, w });
+            if let Some(slot) = tabs.bar.slots.get_mut(&chip_key(gid)) {
+                slot.x.snap(x);
+            }
+            x += w;
+            tabs_follow = !tabs.groups[g].collapsed;
+        }
+        if tabs_follow {
+            for &id in &drag.ids {
+                let Some(i) = tabs.position_of(id) else { continue };
+                let w = if tabs.tabs[i].pinned { m::TAB_PINNED_WIDTH } else { tab_w };
+                ghost.push(GhostItem { kind: Kind::Tab(i), x, y, w });
+                if let Some(slot) = tabs.bar.slots.get_mut(&id) {
+                    slot.x.snap(x);
+                    slot.w.snap(w);
+                }
+                x += w;
+            }
+        }
+    }
+    tabs.bar.ghost = ghost;
+}
+
+/// The group a single tab dragged in the bar would land in (its color is shown on the ghost before the drop).
+pub fn ghost_target_group(tabs: &Tabs) -> Option<Option<&super::Group>> {
+    let drag = tabs.bar.drag.as_ref().filter(|d| d.group.is_none() && !d.detached)?;
+    let k = drag::insertion(&tabs.bar.units, drag.probe(tabs.bar.strip));
+    Some(drag::target_group(tabs, drag.ids[0], &tabs.bar.units, k).and_then(|g| tabs.group(g)))
+}
