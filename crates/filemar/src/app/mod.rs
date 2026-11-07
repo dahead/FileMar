@@ -422,6 +422,10 @@ impl App {
     fn quick_look_ui(&mut self, ctx: &egui::Context, shared: &mut Shared, p: &'static theme::Palette) {
         let target = self.list().and_then(|l| l.current_item());
         let Some(q) = self.quick_look.as_mut() else { return };
+        // The selection went away (folder changed, Esc in the list): nothing left to show.
+        if q.open && target.is_none() {
+            q.open = false;
+        }
         match q.show(ctx, target, p, self.reduced_motion) {
             Some(crate::preview::quick_look::QuickLookAction::Close) => q.open = false,
             Some(crate::preview::quick_look::QuickLookAction::Open) => {
