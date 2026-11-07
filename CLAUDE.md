@@ -78,8 +78,8 @@ over again (instructions in the file header). Before implementing a feature, che
   with `cargo clippy --target x86_64-pc-windows-msvc -p filemar --no-default-features` (no mimalloc: needs a C compiler).
 - `crates/filemar`: the binary. No eframe – `runner/` is an own winit event loop (egui-winit input, repaint via an
   `EventLoopProxy` user event, drops all window state in `exiting` to avoid the Linux exit crash) with the automatic
-  renderer switch (`renderer_switch.rs`). `render/` holds the `Renderer` trait with `cpu.rs` (egui_software_backend +
-  softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through the `egui_wgpu::wgpu` re-export so versions cannot
+  renderer switch (`renderer_switch.rs`). `render/` holds the `Renderer` trait with `cpu.rs` (crate
+  `filemar-egui-software`: the egui_software_backend rasterizer, vendored and parallelized + softbuffer) and `gpu.rs` (egui-wgpu; wgpu is used through the `egui_wgpu::wgpu` re-export so versions cannot
   diverge); renderers take ownership of each `TexturesDelta` (egui debug-asserts that none is dropped unapplied).
   The runner opens any number of windows, each with its own egui context, renderer and `App` (all GPU renderers
   share one wgpu device, `runner/renderer_switch.rs`); `app::Shared` holds

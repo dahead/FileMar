@@ -82,6 +82,7 @@ use alloc::{borrow::Cow, vec, vec::Vec};
 
 use ahash::HashMap;
 use egui::{Color32, Mesh, Pos2, Vec2, vec2};
+use rayon::prelude::*;
 
 use crate::{
     color::{AvailableImpl, SelectedImpl, swizzle_rgba_bgra},
@@ -122,6 +123,20 @@ pub(crate) fn neon() -> bool {
 }
 
 const TILE_SIZE: usize = 64;
+
+/// The rasterizer's own thread pool: frames never wait behind long jobs on rayon's global pool (sorting, folder
+/// reading). At most 8 threads – a frame has a few dozen bands of tiles.
+pub(crate) fn pool() -> &'static rayon::ThreadPool {
+    static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
+    POOL.get_or_init(|| {
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .thread_name(|i| alloc::format!("raster-{i}"))
+            .build()
+            .unwrap_or_else(|_| rayon::ThreadPoolBuilder::new().num_threads(1).build().expect("one thread"))
+    })
+}
 
 /// Used to define the color swizzle order. Some backends require Rgba and others require Bgra. The renderer swizzles
 /// textures as they are loaded so they can later be rasterized directly onto the frame buffer.
@@ -255,7 +270,7 @@ impl EguiSoftwareRender {
 
         self.set_textures(textures_delta);
 
-        self.render_prims_to_cache(paint_jobs, pixels_per_point);
+        pool().install(|| self.render_prims_to_cache(paint_jobs, pixels_per_point));
 
         self.update_dirty_tiles();
         self.clear_unused_cached_prims();
@@ -293,25 +308,32 @@ impl EguiSoftwareRender {
         assert_eq!(buffer.data.len(), width * height);
 
         let tiles_x = self.tiles_dim[0];
-
-        {
-            for (tile_idx, &mask) in self.dirty_tiles.iter().enumerate() {
-                if mask & Self::OCCUPIED_TILE_MASK == 0 {
-                    continue;
+        let this = &*self;
+        // One band of tile rows per task: the bands are disjoint slices of the frame buffer.
+        let bands = buffer.data.par_chunks_mut(TILE_SIZE * width).enumerate();
+        pool().install(|| {
+            bands.for_each(|(tile_y, band)| {
+                let band_height = band.len() / width;
+                let mut band = BufferMutRef::new(band, width, band_height);
+                for tile_x in 0..tiles_x {
+                    if this.dirty_tiles[tile_y * tiles_x + tile_x] & Self::OCCUPIED_TILE_MASK == 0 {
+                        continue;
+                    }
+                    let x_start = tile_x * TILE_SIZE;
+                    let x_end = (x_start + TILE_SIZE).min(width);
+                    // Rows relative to the band; the canvas row is `y + tile_y * TILE_SIZE`.
+                    dispatch_simd_impl!(this.simd_impl, |simd_impl| this.blit_tile(
+                        simd_impl,
+                        &mut band,
+                        x_start,
+                        0,
+                        x_end,
+                        band_height,
+                        tile_y * TILE_SIZE
+                    ));
                 }
-
-                let tile_x = tile_idx % tiles_x;
-                let tile_y = tile_idx / tiles_x;
-
-                let x_start = tile_x * TILE_SIZE;
-                let y_start = tile_y * TILE_SIZE;
-                let x_end = (x_start + TILE_SIZE).min(width);
-                let y_end = (y_start + TILE_SIZE).min(height);
-
-                dispatch_simd_impl!(self.simd_impl, |simd_impl| self
-                    .blit_tile(simd_impl, buffer, x_start, y_start, x_end, y_end, 0));
-            }
-        }
+            });
+        });
     }
 
     #[allow(clippy::too_many_arguments)]

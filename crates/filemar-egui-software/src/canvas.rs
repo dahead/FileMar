@@ -9,22 +9,22 @@ impl EguiSoftwareRender {
         let mut sorted_prim_cache = self.cached_primitives.values().collect::<Vec<_>>();
         sorted_prim_cache.sort_unstable_by_key(|prim| prim.z_order);
 
-        let mut canvas = BufferMutRef::new(&mut self.canvas.data, self.canvas.width, self.canvas.height);
-
-        {
-            for tile_idx in self
-                .dirty_tiles
-                .iter()
-                .enumerate()
-                .filter(|(_, mask)| **mask & Self::DIRTY_TILE_MASK != 0)
-                .map(|(idx, _)| idx)
-            {
-                let tile_x = tile_idx % self.tiles_dim[0];
-                let tile_y = tile_idx / self.tiles_dim[0];
-                let full_height = canvas.height;
-                update_canvas_tile(simd_impl, &sorted_prim_cache, &mut canvas, tile_x, tile_y, full_height, 0);
-            }
-        }
+        // One band of tile rows per task: the bands are disjoint slices of the canvas.
+        let (width, height, tiles_x) = (self.canvas.width, self.canvas.height, self.tiles_dim[0]);
+        let dirty = &self.dirty_tiles;
+        let prims = &sorted_prim_cache;
+        let bands = self.canvas.data.par_chunks_mut(TILE_SIZE * width).enumerate();
+        crate::pool().install(|| {
+            bands.for_each(|(tile_y, band)| {
+                let band_height = band.len() / width;
+                let mut canvas = BufferMutRef::new(band, width, band_height);
+                for tile_x in 0..tiles_x {
+                    if dirty[tile_y * tiles_x + tile_x] & Self::DIRTY_TILE_MASK != 0 {
+                        update_canvas_tile(simd_impl, prims, &mut canvas, tile_x, tile_y, height, tile_y * TILE_SIZE);
+                    }
+                }
+            });
+        });
     }
 
     pub(crate) fn clear_unused_cached_prims(&mut self) {
@@ -238,7 +238,11 @@ impl CachedPrimitive {
             z_order,
             seen_this_frame: true,
             rendered_this_frame: true,
-            occupied_tiles: Vec::with_capacity(64),
+            // Room for every tile it spans: `update_occupied_tiles` runs on a pool thread and must not grow it.
+            occupied_tiles: Vec::with_capacity(
+                ((min_x + width - 1) / TILE_SIZE - min_x / TILE_SIZE + 1)
+                    * ((min_y + height - 1) / TILE_SIZE - min_y / TILE_SIZE + 1),
+            ),
         }
     }
 

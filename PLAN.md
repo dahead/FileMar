@@ -110,7 +110,7 @@ Setting "Rendering: Automatic / GPU / CPU" to override. `FILEMAR_RENDERER=cpu|gp
 | Crate | Use |
 |---|---|
 | `egui`, `egui_extras`, `egui-winit`, `winit` | UI and own runner |
-| `softbuffer`, `egui_software_backend` (currently via `hdrshot-egui-backend`, egui 0.37 port) | CPU renderer |
+| `softbuffer`, `egui_software_backend` (vendored as `crates/filemar-egui-software`, egui 0.37, parallel) | CPU renderer |
 | `egui-wgpu`, `wgpu` | GPU renderer (used only when a real GPU is found) |
 | `egui_term` | embedded terminals |
 | `serde`, `toml`, `serde_json` | settings (`settings.toml`), session (`session.json`) |
@@ -847,6 +847,12 @@ Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, uncha
   systemd-homed's fallback shell was offered as a shell. The network offline checks need a network drive or mount
   (none on the test machine); Windows: clippy clean, not run.
 
+Open items done after the phase (2026-11-07): the shared GPU device is released when no window renders with it
+(phase 13 entry), the self-test scenarios above, and the CPU rasterizer vendored as `crates/filemar-egui-software`
+and parallelized on an own rayon pool (headless sway, release, CPU renderer, 2560 × 1600: details frame 4.2 → 2.1 ms,
+toggling panes 9.8 → 5.0 ms, settings window 11.4 → 7.3 ms; 1600 × 1000: 1.5 → 0.8 ms; identical pixels; memory
+at the end of the bench within its spread, 302–352 → 340–348 MB). Benchmarks on the user's hardware pending.
+
 Done before the phase started (user report of 2026-11-07): View → Status bar (hide it), section cards and aligned
 help texts in the settings, a visible resize grip, 40 px free title bar left of the tabs, shell tabs without command
 bar, shell strip (single shell) and search box (address bar full width), "Reduce motion: Automatic" keeps the
@@ -858,9 +864,9 @@ functional animations on software rendering (tab bar at 20 frames/s; egui's menu
 
 | Risk | Countermeasure |
 |---|---|
-| egui rendering without a GPU (RDP/VM) | Solved in phase 0: CPU renderer (135 fps vs. 3.5 fps with wgpu/WARP). Risk left: the CPU backend is young (v0.0.3, egui 0.37 port by a third party) – vendor it into the repo if needed. |
+| egui rendering without a GPU (RDP/VM) | Solved in phase 0: CPU renderer (135 fps vs. 3.5 fps with wgpu/WARP). The CPU backend (v0.0.3, egui 0.37 port by a third party) is vendored as `crates/filemar-egui-software` since 2026-11-07. |
 | Switching CPU → GPU renderer at runtime is not a standard egui feature | Own runner owns both; prototype it at the start of phase 4; fallback: choose the renderer once at startup from the cached probe result. |
-| CPU renderer slower on high-DPI screens (18 ms/frame on Linux) | GPU renderer takes over where a real GPU exists; later: tile-parallel rasterizing with rayon. |
+| CPU renderer slower on high-DPI screens (18 ms/frame on Linux) | GPU renderer takes over where a real GPU exists; the CPU rasterizer runs in parallel since 2026-11-07 (frames at 2560 × 1600: 4.2 → 2.1 ms, settings window 11.4 → 7.3 ms). |
 | Performance targets missed as features grow | Benchmarks with baseline in every phase (§1.4); > 10 % regression blocks the release. |
 | Linux `statx` for 100k files is slower than Windows' single-call listing | Names first (sort by name needs no stat), `statx` in parallel chunks, columns fill progressively. |
 | egui looks less "native" than WPF Fluent | Own theme tokens and spacing, custom widgets for tabs/menus where needed. |

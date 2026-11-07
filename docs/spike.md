@@ -73,7 +73,8 @@ Findings:
 - With a fast GPU, wgpu renders frames with much less CPU, but needs ~270 ms to start; the CPU renderer starts
   in 4 ms and still reaches ~55 fps while repainting the whole table every frame. The CPU renderer is slower per
   frame here than on the Windows VM (7.4 ms), most likely because of more pixels (display scale) – it is
-  single-threaded; tile-parallel rasterizing with rayon is a possible later optimization.
+  single-threaded; tile-parallel rasterizing with rayon is a possible later optimization (done after phase 16:
+  `crates/filemar-egui-software`, about half the frame time).
 - Bug found: `list_ui` with the CPU renderer crashed (segfault) when closing on Linux – window and softbuffer
   surface were dropped after the X11/Wayland connection was closed. Fixed by releasing them in `exiting()`.
 

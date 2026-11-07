@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Primitives one rayon task takes at least (most are small: a label, an icon).
+const PRIMS_PER_TASK: usize = 16;
+
 impl EguiSoftwareRender {
     /// Render directly into buffer without cache. This is much slower and mainly intended for testing.
     pub(crate) fn render_direct(
@@ -120,15 +123,24 @@ impl EguiSoftwareRender {
             hash: u32,
         }
 
+        /// A primitive to rasterize into a new cache entry.
+        struct NewPrim {
+            hash: u32,
+            prim_idx: usize,
+            min: [usize; 2],
+            size: [usize; 2],
+            clip_rect: egui::Rect,
+            offset: Vec2,
+        }
+
         enum CacheUpdate {
             CacheReuse(CacheReuse),
-            New(u32, CachedPrimitive),
+            New(NewPrim),
             None,
         }
 
-        // Render paint jobs in parallel
-
-        let iter = paint_jobs.iter().enumerate();
+        // Render paint jobs in parallel (hashing every mesh is a large part of a frame even when nothing changed).
+        let iter = paint_jobs.par_iter().enumerate().with_min_len(PRIMS_PER_TASK);
 
         let updates: Vec<CacheUpdate> = iter
             .map(|(prim_idx, egui::ClippedPrimitive { clip_rect, primitive })| {
@@ -146,10 +158,15 @@ impl EguiSoftwareRender {
                 let clip_rect =
                     egui::Rect { min: clip_rect.min * pixels_per_point, max: clip_rect.max * pixels_per_point };
 
+                // Bounds and hash straight from egui's mesh: the pixel copy (`prepare_px_mesh`) is only made for
+                // primitives that are not cached yet, not for every primitive of every frame.
                 let mut mesh_min = egui::Vec2::splat(f32::MAX);
                 let mut mesh_max = egui::Vec2::splat(-f32::MAX);
-
-                let px_mesh = self.prepare_px_mesh(pixels_per_point, input_mesh, &mut mesh_min, &mut mesh_max);
+                for v in &input_mesh.vertices {
+                    let pos = (v.pos * pixels_per_point).to_vec2();
+                    mesh_min = mesh_min.min(pos);
+                    mesh_max = mesh_max.max(pos);
+                }
 
                 let cropped_min = mesh_min.max(clip_rect.min.to_vec2());
                 let cropped_max = mesh_max.min(clip_rect.max.to_vec2());
@@ -163,12 +180,13 @@ impl EguiSoftwareRender {
                     hasher.hash_wrap(clip_rect.min.y.to_bits());
                     hasher.hash_wrap(clip_rect.max.x.to_bits());
                     hasher.hash_wrap(clip_rect.max.y.to_bits());
-                    hasher.hash_wrap(match px_mesh.texture_id {
+                    hasher.hash_wrap(match input_mesh.texture_id {
                         egui::TextureId::Managed(id) => id as u32,
                         egui::TextureId::User(id) => id as u32 + 9358476,
                     });
-                    for ind in &px_mesh.indices {
-                        let v = px_mesh.vertices[*ind as usize];
+                    for ind in &input_mesh.indices {
+                        let mut v = input_mesh.vertices[*ind as usize];
+                        v.pos = v.pos * pixels_per_point;
 
                         // Tried to do this to avoid full redraws when moving a window but it was resulting in some
                         // meshes to be matches incorrectly in the ui gradient portion of the egui color test:
@@ -182,7 +200,7 @@ impl EguiSoftwareRender {
                         hasher.hash(u32::from_le_bytes(v.color.to_array()));
                         hasher.fnv_wrap();
                     }
-                    hasher.hash_wrap(px_mesh.indices.len() as u32);
+                    hasher.hash_wrap(input_mesh.indices.len() as u32);
                     hasher.finalize()
                 };
 
@@ -210,64 +228,85 @@ impl EguiSoftwareRender {
                         return CacheUpdate::None;
                     }
 
-                    let render_in_low_precision = width > 4096 || height > 4096;
-
-                    let mut prim = CachedPrimitive::new(min_x, min_y, width, height, prim_idx);
-                    let mut buffer_ref = BufferMutRef {
-                        data: &mut prim.buffer,
-                        width,
-                        height,
-                        width_extent: width - 1,
-                        height_extent: height - 1,
-                    };
-
                     let offset = -vec2(cropped_min.x.floor(), cropped_min.y.floor());
-
-                    if render_in_low_precision {
-                        // Seems to not be an issue in direct draw? Seems like a bug.
-                        draw_egui_mesh::<2>(
-                            self.simd_impl,
-                            &self.textures,
-                            &mut buffer_ref,
-                            &clip_rect,
-                            &px_mesh,
-                            offset,
-                            self.allow_raster_opt,
-                            self.convert_tris_to_rects,
-                        );
-                    } else {
-                        draw_egui_mesh::<8>(
-                            self.simd_impl,
-                            &self.textures,
-                            &mut buffer_ref,
-                            &clip_rect,
-                            &px_mesh,
-                            offset,
-                            self.allow_raster_opt,
-                            self.convert_tris_to_rects,
-                        );
-                    }
-                    prim.update_occupied_tiles(self.tiles_dim[0], self.tiles_dim[1]);
-                    CacheUpdate::New(hash, prim)
+                    CacheUpdate::New(NewPrim {
+                        hash,
+                        prim_idx,
+                        min: [min_x, min_y],
+                        size: [width, height],
+                        clip_rect,
+                        offset,
+                    })
                 }
             })
             .collect::<Vec<_>>();
 
-        updates.into_iter().for_each(|update| match update {
-            CacheUpdate::CacheReuse(cache_reuse) => {
-                if let Some(cached_primitive) = self.cached_primitives.get_mut(&cache_reuse.hash) {
-                    cached_primitive.seen_this_frame = cache_reuse.seen_this_frame;
-                    cached_primitive.z_order = cache_reuse.z_order;
-                    cached_primitive.min_x = cache_reuse.min_x;
-                    cached_primitive.min_y = cache_reuse.min_y;
-                    cached_primitive.rendered_this_frame = cache_reuse.rendered_this_frame;
+        // Everything the pool works with is allocated here, on the calling thread, and freed here as well: the pool
+        // threads only fill buffers. Memory a pool thread allocates stays with its allocator heap while the thread
+        // is idle (between frames, i.e. most of the time) – several MB per thread.
+        let mut new_prims = Vec::new();
+        for update in updates {
+            match update {
+                CacheUpdate::CacheReuse(cache_reuse) => {
+                    if let Some(cached_primitive) = self.cached_primitives.get_mut(&cache_reuse.hash) {
+                        cached_primitive.seen_this_frame = cache_reuse.seen_this_frame;
+                        cached_primitive.z_order = cache_reuse.z_order;
+                        cached_primitive.min_x = cache_reuse.min_x;
+                        cached_primitive.min_y = cache_reuse.min_y;
+                        cached_primitive.rendered_this_frame = cache_reuse.rendered_this_frame;
+                    }
                 }
+                CacheUpdate::New(new) => {
+                    let [x, y] = new.min;
+                    let [w, h] = new.size;
+                    let prim = CachedPrimitive::new(x, y, w, h, new.prim_idx);
+                    let egui::epaint::Primitive::Mesh(mesh) = &paint_jobs[new.prim_idx].primitive else { continue };
+                    let (mut min, mut max) = (Vec2::ZERO, Vec2::ZERO);
+                    let px_mesh = self.prepare_px_mesh(pixels_per_point, mesh, &mut min, &mut max);
+                    new_prims.push((new, prim, px_mesh));
+                }
+                CacheUpdate::None => (),
             }
-            CacheUpdate::New(hash, prim) => {
-                self.prims_updated_this_frame += 1;
-                self.cached_primitives.insert(hash, prim);
+        }
+        let this = &*self;
+        new_prims.par_iter_mut().for_each(|(new, prim, px_mesh)| {
+            let [width, height] = new.size;
+            let mut buffer_ref = BufferMutRef {
+                data: &mut prim.buffer,
+                width,
+                height,
+                width_extent: width - 1,
+                height_extent: height - 1,
+            };
+            if width > 4096 || height > 4096 {
+                // Seems to not be an issue in direct draw? Seems like a bug.
+                draw_egui_mesh::<2>(
+                    this.simd_impl,
+                    &this.textures,
+                    &mut buffer_ref,
+                    &new.clip_rect,
+                    px_mesh,
+                    new.offset,
+                    this.allow_raster_opt,
+                    this.convert_tris_to_rects,
+                );
+            } else {
+                draw_egui_mesh::<8>(
+                    this.simd_impl,
+                    &this.textures,
+                    &mut buffer_ref,
+                    &new.clip_rect,
+                    px_mesh,
+                    new.offset,
+                    this.allow_raster_opt,
+                    this.convert_tris_to_rects,
+                );
             }
-            CacheUpdate::None => (),
+            prim.update_occupied_tiles(this.tiles_dim[0], this.tiles_dim[1]);
         });
+        self.prims_updated_this_frame += new_prims.len();
+        for (new, prim, _) in new_prims {
+            self.cached_primitives.insert(new.hash, prim);
+        }
     }
 }
