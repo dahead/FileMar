@@ -228,13 +228,25 @@ impl App {
                 let path = self.tabs.active_tab().path.clone();
                 self.nav.begin_edit(&path);
             }
-            BarAction::MoveToNewWindow { ids, keep_group } => {
-                let bundle = take(&mut self.tabs, &ids, keep_group);
+            BarAction::MoveToNewWindow { ids } => {
+                let bundle = self.tabs.take_bundle(&ids);
                 shared.requests.push(Request::NewWindow(bundle));
             }
-            BarAction::Detach { ids, keep_group, pointer } => {
-                let bundle = take(&mut self.tabs, &ids, keep_group);
+            BarAction::Detach { ids, pointer } => {
+                let bundle = self.tabs.take_bundle(&ids);
                 shared.requests.push(Request::DropTabs { bundle, pointer });
+            }
+            BarAction::NameGroup { group, new } => {
+                // The settings window names groups in place (its own field); it stays open.
+                let settings_open = matches!(self.dialog, Some(crate::dialogs::Dialog::Settings(_)));
+                if !settings_open && let Some(g) = self.tabs.group(&group) {
+                    let dialog = crate::dialogs::group_name::GroupName::new(group, g.name.clone(), g.color, new);
+                    self.dialog = Some(crate::dialogs::Dialog::GroupName(dialog));
+                }
+            }
+            BarAction::FolderColor { path, color } => {
+                shared.settings.folder_colors.set(&path, color);
+                shared.save_settings();
             }
             BarAction::MergeWindow(pointer) => shared.requests.push(Request::MergeWindow(pointer)),
             BarAction::LeftWindow => {
@@ -298,18 +310,6 @@ impl App {
     pub fn take_all_tabs(&mut self) -> TabBundle {
         self.tabs.take_all()
     }
-}
-
-/// Takes tabs out of `tabs`; a single tab dragged out of a group leaves the group.
-pub(super) fn take(tabs: &mut crate::tabs::Tabs, ids: &[u64], keep_group: bool) -> TabBundle {
-    let mut bundle = tabs.take_bundle(ids);
-    if !keep_group {
-        bundle.groups.clear();
-        for tab in &mut bundle.tabs {
-            tab.group_id = None;
-        }
-    }
-    bundle
 }
 
 impl App {

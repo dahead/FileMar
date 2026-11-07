@@ -13,6 +13,8 @@ mod list_menu;
 pub mod menu;
 mod paint;
 pub mod session;
+#[cfg(test)]
+mod tests;
 
 use crate::list::FileList;
 use crate::terminal::TermSession;

@@ -22,16 +22,14 @@ pub enum BarAction {
     CloseWindow,
     /// A new tab was opened with Ctrl+T or "+": the address bar takes the focus.
     FocusAddress,
-    MoveToNewWindow {
-        ids: Vec<u64>,
-        keep_group: bool,
-    },
+    /// Tabs moving to a new window; groups all of whose tabs move go along (see `Tabs::take_bundle`).
+    MoveToNewWindow { ids: Vec<u64> },
     /// Tabs dragged out of the bar and released at `pointer` (window coordinates).
-    Detach {
-        ids: Vec<u64>,
-        keep_group: bool,
-        pointer: Pos2,
-    },
+    Detach { ids: Vec<u64>, pointer: Pos2 },
+    /// Ask for a group's name and color (`new`: it was just created).
+    NameGroup { group: String, new: bool },
+    /// Folder color of a tab's folder (the tab shows it).
+    FolderColor { path: std::path::PathBuf, color: Option<filemar_core::folder_colors::Rgb> },
     /// Every tab was dragged out: the window joins the one under the pointer.
     MergeWindow(Pos2),
     /// A tab drag left the window (the system may take it over).
@@ -68,12 +66,6 @@ struct Slot {
     frame: u64,
 }
 
-pub(super) struct Renaming {
-    pub group: String,
-    pub text: String,
-    pub focused: bool,
-}
-
 #[derive(Default)]
 pub struct BarState {
     slots: HashMap<u64, Slot>,
@@ -82,7 +74,6 @@ pub struct BarState {
     chip_widths: Vec<f32>,
     frozen_width: Option<f32>,
     pub(super) drag: Option<Drag>,
-    pub(super) renaming: Option<Renaming>,
     initialized: bool,
     frame: u64,
     tab_width: f32,
@@ -224,7 +215,6 @@ pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &m
         cmds.push(TabCmd::NewTab);
     }
     tabs.bar.items = items;
-    rename_popup(tabs, ui, &mut cmds);
 
     if ctx.pointer_hover_pos().is_none_or(|p| !strip.contains(p)) {
         tabs.bar.frozen_width = None;
@@ -444,6 +434,7 @@ fn paint_ghost(tabs: &mut Tabs, ui: &Ui, strip: Rect, env: &mut BarEnv) {
     };
     let tab_w = tabs.bar.tab_width;
     let height = strip.bottom() - top;
+    let ghost_left = x;
     if let Some(gid) = &drag.group
         && let Some(g) = tabs.groups.iter().position(|x| &x.id == gid)
     {
@@ -462,52 +453,18 @@ fn paint_ghost(tabs: &mut Tabs, ui: &Ui, strip: Rect, env: &mut BarEnv) {
         let Some(i) = tabs.position_of(id) else { continue };
         let tab_w = if tabs.tabs[i].pinned { m::TAB_PINNED_WIDTH } else { tab_w };
         let rect = Rect::from_min_size(pos2(x, y), vec2(tab_w, height));
-        let look =
-            TabLook { active: i == tabs.active, hovered: false, close: None, group: None, separator: false, opacity };
+        // The dragged tabs keep their group's color (and line) while they move.
+        let group = tabs.tabs[i].group.as_deref().and_then(|g| tabs.group(g)).map(|g| menu::rgb(g.color));
+        let active = i == tabs.active;
+        let look = TabLook { active, hovered: false, close: None, group, separator: false, opacity };
         paint::tab(ui, rect, &tabs.tabs[i], &look, env.icons, env.palette, env.settings);
+        if let Some(color) = group {
+            paint::group_line(ui, ghost_left, x + tab_w, rect.bottom(), color.gamma_multiply(opacity));
+        }
         if let Some(slot) = tabs.bar.slots.get_mut(&id) {
             slot.x.snap(x);
             slot.w.snap(tab_w);
         }
         x += tab_w;
-    }
-}
-
-/// Inline editor for a group name, below its chip.
-fn rename_popup(tabs: &mut Tabs, ui: &Ui, cmds: &mut Vec<TabCmd>) {
-    let Some(renaming) = &mut tabs.bar.renaming else { return };
-    let Some(g) = tabs.groups.iter().position(|x| x.id == renaming.group) else {
-        tabs.bar.renaming = None;
-        return;
-    };
-    let anchor = tabs.bar.items.iter().find(|i| matches!(i.kind, Kind::Chip(c) if c == g));
-    let pos = anchor.map_or(Pos2::ZERO, |i| pos2(i.x, ui.max_rect().bottom() + 2.0));
-    let mut finish = None;
-    egui::Area::new(ui.scope_id().with("group_rename")).fixed_pos(pos).order(egui::Order::Foreground).show(
-        ui.ctx(),
-        |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.label(filemar_core::i18n::t("Group name"));
-                let edit = egui::TextEdit::singleline(&mut renaming.text)
-                    .hint_text(filemar_core::i18n::t("e.g. Work"))
-                    .desired_width(200.0);
-                let resp = ui.add(edit);
-                if !renaming.focused {
-                    resp.request_focus();
-                    renaming.focused = true;
-                }
-                if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                    finish = Some(None);
-                } else if resp.lost_focus() {
-                    finish = Some(Some(renaming.text.clone()));
-                }
-            });
-        },
-    );
-    if let Some(result) = finish {
-        if let Some(name) = result {
-            cmds.push(TabCmd::Rename(tabs.groups[g].id.clone(), name));
-        }
-        tabs.bar.renaming = None;
     }
 }

@@ -122,6 +122,29 @@ impl Tabs {
         }
     }
 
+    /// Moves group `id` past the neighboring unit on the right (`right`) or left: a tab, or a whole group.
+    pub fn move_group(&mut self, id: &str, right: bool) {
+        let span = self.group_span(id);
+        if span.is_empty() {
+            return;
+        }
+        let ids = self.group_tab_ids(id);
+        let to = if right {
+            let Some(next) = self.tabs.get(span.end) else { return };
+            let len = next.group.as_deref().map_or(1, |g| self.group_span(g).len());
+            span.start + len
+        } else {
+            if span.start <= self.pinned_count() {
+                return;
+            }
+            let prev = &self.tabs[span.start - 1];
+            let len = prev.group.as_deref().map_or(1, |g| self.group_span(g).len());
+            span.start - len
+        };
+        self.move_tabs(&ids, to);
+        self.normalize();
+    }
+
     /// Opens a new tab for `path` at the end of group `id` and shows it.
     pub fn new_tab_in_group(&mut self, id: &str, path: std::path::PathBuf) {
         let at = self.group_span(id).end;

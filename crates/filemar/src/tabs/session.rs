@@ -67,20 +67,27 @@ impl Tabs {
         }
     }
 
-    /// Removes the tabs `ids` and returns them as a bundle with their groups (moving them to another window).
+    /// Removes the tabs `ids` and returns them as a bundle (moving them to another window). A group goes along
+    /// with its name and color when all its tabs move – a dragged group, or a tab that is its group's only member;
+    /// a tab leaving a group that keeps other tabs leaves the group.
     pub fn take_bundle(&mut self, ids: &[u64]) -> TabBundle {
-        let mut groups: Vec<TabGroup> = Vec::new();
-        for &id in ids {
-            if let Some(i) = self.position_of(id)
-                && let Some(gid) = &self.tabs[i].group
-                && !groups.iter().any(|g| &g.id == gid)
-                && let Some(group) = self.group(gid)
-            {
-                groups.push(group.into());
+        let groups: Vec<TabGroup> = self
+            .groups
+            .iter()
+            .filter(|g| {
+                let span = self.group_span(&g.id);
+                !span.is_empty() && self.tabs[span].iter().all(|t| ids.contains(&t.id))
+            })
+            .map(TabGroup::from)
+            .collect();
+        let mut taken = self.take_tabs(ids);
+        let mut tabs: Vec<TabState> = taken.iter_mut().map(moving_state).collect();
+        for tab in &mut tabs {
+            if tab.group_id.as_ref().is_some_and(|gid| !groups.iter().any(|g| &g.id == gid)) {
+                tab.group_id = None;
             }
         }
-        let mut taken = self.take_tabs(ids);
-        TabBundle { tabs: taken.iter_mut().map(moving_state).collect(), groups, active: 0 }
+        TabBundle { tabs, groups, active: 0 }
     }
 
     /// Inserts the tabs of `bundle` at `at` and shows the first one. Groups keep their id when this window has no
