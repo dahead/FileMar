@@ -1,5 +1,9 @@
 //! Worker threads that ask the platform for icons, thumbnails and type names. Requests wait in a stack: the newest
 //! (what just scrolled into view) is served first. Requests of a folder that was left are skipped.
+//!
+//! Thumbnails have their own queue and threads: a system thumbnailer may take seconds (a long video, a network
+//! drive) and must never hold up the icons. A request that panics (a broken file in a decoder) is answered with
+//! "no image" and the thread goes on, so thumbnails never stop part-way through a folder.
 
 use filemar_core::folder_colors::Rgb;
 use filemar_platform::{Image, Platform};
@@ -8,7 +12,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
 
-const WORKERS: usize = 3;
+/// Threads serving icons and type names.
+pub const ICON_WORKERS: usize = 2;
+/// Threads serving thumbnails.
+pub const THUMB_WORKERS: usize = 3;
 
 pub enum Job {
     Type { ext: String, dir: bool, px: u32 },
@@ -66,20 +73,23 @@ impl Queue {
     }
 }
 
+/// Starts `count` threads named `name-<n>` serving `queue`.
 pub fn spawn(
+    name: &str,
+    count: usize,
     platform: &'static dyn Platform,
     queue: Arc<Queue>,
     current: Arc<AtomicU64>,
     tx: Sender<Done>,
     ctx: egui::Context,
 ) {
-    for n in 0..WORKERS {
+    for n in 0..count {
         let (queue, current, tx, ctx) = (queue.clone(), current.clone(), tx.clone(), ctx.clone());
-        let spawned = std::thread::Builder::new().name(format!("icons-{n}")).spawn(move || {
+        let spawned = std::thread::Builder::new().name(format!("{name}-{n}")).spawn(move || {
             loop {
                 let request = queue.pop();
                 let stale = request.generation != 0 && request.generation != current.load(Ordering::Relaxed);
-                let out = if stale { Output::Skipped } else { run(platform, request.job) };
+                let out = if stale { Output::Skipped } else { run_guarded(platform, request.job) };
                 if tx.send(Done { key: request.key, generation: request.generation, out }).is_err() {
                     return;
                 }
@@ -90,6 +100,16 @@ pub fn spawn(
             eprintln!("cannot start icon worker: {e}");
         }
     }
+}
+
+/// [`run`], turning a panic into "nothing found" so the thread survives it.
+fn run_guarded(platform: &dyn Platform, job: Job) -> Output {
+    let name = matches!(job, Job::TypeName { .. });
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(platform, job))).unwrap_or(if name {
+        Output::Name(None)
+    } else {
+        Output::Image(None)
+    })
 }
 
 fn run(platform: &dyn Platform, job: Job) -> Output {

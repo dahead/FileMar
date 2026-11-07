@@ -15,6 +15,7 @@ mod mime;
 mod pty;
 mod shell;
 mod terminal;
+mod thumbnailers;
 mod thumbnails;
 mod tray;
 mod update;

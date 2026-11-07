@@ -1,5 +1,6 @@
-//! Thumbnails from the freedesktop thumbnail cache (`~/.cache/thumbnails/<size>/<md5 of URI>.png`, filled by the
-//! desktop's thumbnailers), with the own image decoder as fallback.
+//! Thumbnails from the freedesktop thumbnail cache (`~/.cache/thumbnails/<size>/<md5 of URI>.png`). A missing one is
+//! created with the desktop's thumbnailer and stored there ([`super::thumbnailers`]); the own image decoder is the
+//! last fallback (no thumbnailer installed for the type).
 
 use super::xdg;
 use crate::Image;
@@ -38,6 +39,11 @@ fn find_cached(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
 pub fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     let root = xdg::cache_home().join("thumbnails");
     if let Some(thumb) = find_cached(&root, path, size)
+        && let Some(img) = std::fs::read(&thumb).ok().and_then(|data| decode(&data, size))
+    {
+        return Some(img);
+    }
+    if let Some(thumb) = super::thumbnailers::create(&root, path, size)
         && let Some(img) = std::fs::read(&thumb).ok().and_then(|data| decode(&data, size))
     {
         return Some(img);
