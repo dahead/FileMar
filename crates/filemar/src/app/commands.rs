@@ -280,7 +280,7 @@ impl App {
         match cmd {
             Cmd::Back => !tab.history.back.is_empty(),
             Cmd::Forward => !tab.history.forward.is_empty(),
-            Cmd::ParentFolder => tab.path.parent().is_some(),
+            Cmd::ParentFolder => filemar_core::virtual_folder::parent(&tab.path, true).is_some(),
             Cmd::ReopenClosedTab => self.tabs.can_reopen(),
             Cmd::ReopenClosedWindow => !shared.session.closed_windows.is_empty(),
             Cmd::MoveTabToNewWindow | Cmd::CloseOtherTabs => n > 1,

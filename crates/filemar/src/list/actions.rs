@@ -33,7 +33,7 @@ impl FileList {
 
     /// Items inside a ZIP file cannot be changed.
     pub fn is_read_only(&self) -> bool {
-        crate::archive::in_zip(&self.folder)
+        crate::archive::in_zip(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)
     }
 
     /// Number of selected folders (folder colors apply to folders only).
@@ -196,8 +196,14 @@ impl FileList {
 
     /// Shows the parent folder with the folder we came from selected.
     pub fn go_up(&mut self, settings: &Settings) {
-        let Some(parent) = self.folder.parent().map(|p| p.to_path_buf()) else { return };
-        let child = self.folder.file_name().map(|n| n.to_string_lossy().into_owned());
+        let Some(parent) = filemar_core::virtual_folder::parent(&self.folder, true) else { return };
+        // In "This PC" a drive's item is named by its whole root path.
+        let child = match self.folder.file_name() {
+            Some(name) if !filemar_core::virtual_folder::is_this_pc(&parent) => {
+                Some(name.to_string_lossy().into_owned())
+            }
+            _ => Some(self.folder.to_string_lossy().into_owned()),
+        };
         self.navigate(parent, settings);
         self.reselect = child.map(|c| vec![c]);
     }

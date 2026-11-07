@@ -166,10 +166,18 @@ impl Sidebar {
             ] {
                 // Network locations come from the monitor once it has checked them (drives mapped later included).
                 let source = if group == LocationGroup::Network && net.ready { &net.locations[..] } else { locations };
-                let rows: Vec<Row> = source
-                    .iter()
-                    .filter(|l| l.group == group)
-                    .map(|l| {
+                // "This PC" leads the drives: all drives and mounted volumes as one folder.
+                let this_pc = (group == LocationGroup::Drives).then(|| Row {
+                    name: t("This PC").into(),
+                    path: Path::new(filemar_core::virtual_folder::THIS_PC),
+                    indent: 0,
+                    dim: false,
+                    unreachable: false,
+                    network: None,
+                });
+                let rows: Vec<Row> = this_pc
+                    .into_iter()
+                    .chain(source.iter().filter(|l| l.group == group).map(|l| {
                         let state = net.states.get(&l.path);
                         let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
                         let connected = state.map_or(!remembered, |s| s.connected);
@@ -182,7 +190,7 @@ impl Sidebar {
                             unreachable,
                             network: (group == LocationGroup::Network).then_some((connected, l.remote.as_deref())),
                         }
-                    })
+                    }))
                     .collect();
                 self.section(ui, env, Section::Group(group), rows, &mut action);
             }

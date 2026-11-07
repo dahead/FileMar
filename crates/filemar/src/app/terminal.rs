@@ -165,6 +165,9 @@ impl App {
     /// Folder for a new shell: the tab's folder (outside a ZIP file).
     fn shell_folder(&self) -> PathBuf {
         let mut dir = self.tabs.active_tab().path.clone();
+        if filemar_core::virtual_folder::is_virtual(&dir) {
+            return std::env::home_dir().unwrap_or(dir);
+        }
         while crate::archive::in_zip(&dir) {
             if !dir.pop() {
                 break;

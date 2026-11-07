@@ -12,6 +12,7 @@ pub mod pty;
 pub mod thumbnail;
 pub mod trash;
 mod types;
+mod virtual_folders;
 
 #[cfg(target_os = "linux")]
 mod linux;

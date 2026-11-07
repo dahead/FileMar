@@ -5,6 +5,7 @@ use super::picker::{Picker, Subfolders};
 use super::{NavAction, NavEnv};
 use crate::theme::{self, metrics as m};
 use egui::{Color32, Rect, Sense, Stroke, TextStyle, Ui, pos2, vec2};
+use filemar_core::virtual_folder;
 use filemar_platform::dnd::DropEffect;
 use std::path::{Component, Path, PathBuf};
 
@@ -32,6 +33,13 @@ impl Crumbs {
         self.of = folder.to_path_buf();
         self.list.clear();
         let font = TextStyle::Body.resolve(ui.style());
+        // Like Explorer, every path starts at "This PC" (its chevron lists the drives).
+        let this_pc = filemar_core::i18n::t("This PC").to_owned();
+        let width = ui.ctx().fonts_mut(|f| f.layout_no_wrap(this_pc.clone(), font.clone(), Color32::WHITE).size().x);
+        self.list.push(Crumb { path: PathBuf::from(virtual_folder::THIS_PC), label: this_pc, width });
+        if virtual_folder::is_this_pc(folder) {
+            return;
+        }
         let mut acc = PathBuf::new();
         let mut prefix: Option<String> = None;
         for comp in folder.components() {

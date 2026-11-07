@@ -1,0 +1,100 @@
+//! Folders that are not folders on disk: "This PC" (the drives, `::ThisPC`) and a server's share list
+//! (`\\server`). The platform's [`crate::dir_reader::DirReader`] lists them; their items are named so that
+//! `folder.join(name)` is the item's real path (a drive root is absolute, so it replaces `::ThisPC`; a share
+//! name below `\\server` gives `\\server\share`). Nothing can be created, renamed or pasted in them.
+
+use std::path::Path;
+
+/// The path of "This PC".
+pub const THIS_PC: &str = "::ThisPC";
+
+/// Whether `path` is "This PC".
+pub fn is_this_pc(path: &Path) -> bool {
+    path.as_os_str() == THIS_PC
+}
+
+/// The server of a share list path (`\\server` or `\\server\`, also with forward slashes), else `None`.
+pub fn server_root(path: &Path) -> Option<&str> {
+    let s = path.to_str()?;
+    let rest = s.strip_prefix(r"\\").or_else(|| s.strip_prefix("//"))?;
+    let server = rest.trim_end_matches(['\\', '/']);
+    let valid = !server.is_empty() && !server.contains(['\\', '/']) && !server.starts_with(['?', '.']);
+    valid.then_some(server)
+}
+
+/// Whether `path` is a virtual folder (read-only, not watched, no git status or folder sizes).
+pub fn is_virtual(path: &Path) -> bool {
+    is_this_pc(path) || server_root(path).is_some()
+}
+
+/// The folder "Up" leads to: the parent folder; from a share its server's share list; from a drive root or the
+/// file system root "This PC" (with `drives_in_this_pc`); none from "This PC" itself or a share list.
+pub fn parent(path: &Path, drives_in_this_pc: bool) -> Option<std::path::PathBuf> {
+    if is_virtual(path) {
+        return None;
+    }
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => Some(parent.to_path_buf()),
+        // `\\server\share` has no parent in std: its server lists the shares.
+        _ if share_server(path).is_some() => share_server(path).map(|s| std::path::PathBuf::from(format!(r"\\{s}"))),
+        _ if drives_in_this_pc => Some(THIS_PC.into()),
+        _ => None,
+    }
+}
+
+/// The server of a share root (`\\server\share`).
+fn share_server(path: &Path) -> Option<&str> {
+    let s = path.to_str()?;
+    let rest = s.strip_prefix(r"\\").or_else(|| s.strip_prefix("//"))?;
+    let mut parts = rest.trim_end_matches(['\\', '/']).split(['\\', '/']);
+    let (server, share) = (parts.next()?, parts.next()?);
+    (parts.next().is_none() && !server.is_empty() && !share.is_empty() && !server.starts_with(['?', '.']))
+        .then_some(server)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn this_pc_is_recognized() {
+        assert!(is_this_pc(Path::new("::ThisPC")));
+    }
+
+    #[test]
+    fn a_drive_root_joined_to_this_pc_is_the_drive() {
+        let root = if cfg!(windows) { r"C:\" } else { "/mnt/data" };
+        assert_eq!(Path::new(THIS_PC).join(root), PathBuf::from(root));
+    }
+
+    #[test]
+    fn server_roots_are_recognized() {
+        assert_eq!(server_root(Path::new(r"\\nas\")), Some("nas"));
+    }
+
+    #[test]
+    fn a_share_is_no_server_root() {
+        assert_eq!(server_root(Path::new(r"\\nas\data")), None);
+    }
+
+    #[test]
+    fn long_path_prefixes_are_no_server_root() {
+        assert_eq!(server_root(Path::new(r"\\?\C:")), None);
+    }
+
+    #[test]
+    fn a_share_goes_up_to_its_server() {
+        assert_eq!(parent(Path::new(r"\\nas\data"), true), Some(PathBuf::from(r"\\nas")));
+    }
+
+    #[test]
+    fn this_pc_has_no_parent() {
+        assert_eq!(parent(Path::new(THIS_PC), true), None);
+    }
+
+    #[test]
+    fn a_root_goes_up_to_this_pc_when_drives_live_there() {
+        assert_eq!(parent(Path::new("/"), true), Some(PathBuf::from(THIS_PC)));
+    }
+}

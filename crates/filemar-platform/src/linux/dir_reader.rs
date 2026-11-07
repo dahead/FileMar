@@ -35,6 +35,10 @@ struct Chunk {
 
 impl DirReader for LinuxDirReader {
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
+        if filemar_core::virtual_folder::is_this_pc(dir) {
+            crate::virtual_folders::list_drives(&super::locations::mounts(), visit);
+            return Ok(());
+        }
         let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
         let mut buf = vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES];
         let mut raw = RawDir::new(fd.as_fd(), &mut buf);
