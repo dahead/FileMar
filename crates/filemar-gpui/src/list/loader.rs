@@ -1,0 +1,157 @@
+//! Reads a folder on a worker thread. A first load streams the items in batches (a small first batch so the first
+//! rows appear within milliseconds, then large batches). A reload of a shown folder (refresh, watcher, cached
+//! folder) collects everything and sorts it on the worker, so the UI thread only swaps the result in.
+//! Dropping the [`Loader`] cancels the read.
+
+use filemar_core::dir_reader::DirReader;
+use filemar_core::i18n::t;
+use filemar_core::listing::Listing;
+use filemar_core::listing::sort::{self, SortOrder};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+/// Wakes the UI when messages are waiting (called from the worker thread).
+pub type Wake = Arc<dyn Fn() + Send + Sync>;
+
+const FIRST_BATCH: usize = 512;
+const BATCH: usize = 16 * 1024;
+
+pub enum Msg {
+    Batch(Listing),
+    /// A reload finished: the whole listing with its order (sorted by the given order).
+    Complete {
+        listing: Listing,
+        order: Vec<u32>,
+        sort: SortOrder,
+    },
+    /// Display names of the items of a virtual folder by item name (drive labels in This PC).
+    Labels(Vec<(String, String)>),
+    /// The read finished; `Err` holds a message for the user.
+    Done(Result<(), String>),
+}
+
+pub struct Loader {
+    rx: Receiver<Msg>,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Loader {
+    /// Starts reading `folder`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
+    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<SortOrder>) -> Loader {
+        let (tx, rx) = channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let stop = cancel.clone();
+        let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
+            if crate::archive::in_zip(&folder)
+                && let Some((archive, inner)) = crate::archive::resolve_nested(&folder)
+                    .ok()
+                    .and_then(|real| filemar_core::zip_archive::split_zip_path(&real))
+            {
+                read_zip(&archive, &inner, sorted, &tx);
+                wake();
+                return;
+            }
+            let streamed = sorted.is_none();
+            let mut batch = Listing::with_capacity(FIRST_BATCH);
+            let mut limit = FIRST_BATCH;
+            let mut visit = |name: &std::ffi::OsStr, meta| {
+                if stop.load(Ordering::Relaxed) {
+                    return;
+                }
+                batch.push_os(name, meta);
+                if streamed && batch.len() >= limit {
+                    limit = BATCH;
+                    let full = std::mem::replace(&mut batch, Listing::with_capacity(BATCH));
+                    if tx.send(Msg::Batch(full)).is_ok() {
+                        wake();
+                    }
+                }
+            };
+            let result = if filemar_core::virtual_folder::is_this_pc(&folder) {
+                let mut labels = Vec::new();
+                let mut label = |name: &std::ffi::OsStr, text: &str| {
+                    labels.push((name.to_string_lossy().into_owned(), text.to_owned()));
+                };
+                let result = reader.read_dir_labeled(&folder, &mut visit, &mut label);
+                let _ = tx.send(Msg::Labels(labels));
+                result
+            } else {
+                reader.read_dir(&folder, &mut visit)
+            };
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            match sorted {
+                Some(order_by) if result.is_ok() => {
+                    let mut order: Vec<u32> = (0..batch.len() as u32).collect();
+                    sort::sort_indices(&batch, &mut order, order_by);
+                    let _ = tx.send(Msg::Complete { listing: batch, order, sort: order_by });
+                }
+                _ if !batch.is_empty() => {
+                    let _ = tx.send(Msg::Batch(batch));
+                }
+                _ => {}
+            }
+            let _ = tx.send(Msg::Done(result.map_err(|e| describe(&e))));
+            wake();
+        });
+        if let Err(e) = spawned {
+            let (tx, rx2) = channel();
+            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("Cannot start reading the folder: {}", e))));
+            return Loader { rx: rx2, cancel };
+        }
+        Loader { rx, cancel }
+    }
+
+    /// The next message, `None` if nothing is waiting.
+    pub fn poll(&self) -> Option<Msg> {
+        match self.rx.try_recv() {
+            Ok(msg) => Some(msg),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => {
+                Some(Msg::Done(Err(t("Reading the folder stopped unexpectedly").into())))
+            }
+        }
+    }
+}
+
+impl Drop for Loader {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Lists a folder inside a ZIP archive (the table of contents is small; no streaming).
+fn read_zip(archive: &std::path::Path, inner: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+    let result = filemar_core::zip_archive::ZipIndex::open(archive).and_then(|index| index.listing(inner));
+    match result {
+        Ok(listing) => {
+            match sorted {
+                Some(order_by) => {
+                    let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+                    sort::sort_indices(&listing, &mut order, order_by);
+                    let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+                }
+                None if !listing.is_empty() => {
+                    let _ = tx.send(Msg::Batch(listing));
+                }
+                None => {}
+            }
+            let _ = tx.send(Msg::Done(Ok(())));
+        }
+        Err(e) => {
+            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("The ZIP file cannot be read: {}", e))));
+        }
+    }
+}
+
+/// A user-facing message for a failed folder read: what happened, in plain words.
+fn describe(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => t("This folder does not exist (any more).").into(),
+        std::io::ErrorKind::PermissionDenied => t("You do not have permission to open this folder.").into(),
+        _ => filemar_core::tf!("The folder cannot be read: {}", e),
+    }
+}

@@ -29,7 +29,7 @@ newer than this plan go into the phase whose area they belong to.
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
 | 16 – Remaining FileMan features | **done** (2026-11-07): close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes, scroll speed, larger zoom; Linux checked headless, Windows parts clippy clean, not run |
-| 17 – GPUI and 100 MB memory limit | **next** (todo, user 2026-11-07): UI from egui to GPUI (Zed), at most 100 MB RAM per instance with minimal settings |
+| 17 – GPUI and 100 MB memory limit | **in progress** (started 2026-11-07): UI from egui to GPUI (Zed) in `crates/filemar-gpui`, then at most 100 MB RAM per instance with minimal settings |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -50,6 +50,10 @@ These rules are also recorded in `CLAUDE.md`.
 ## 1. Key decisions
 
 ### 1.1 GUI toolkit: egui – fixed (own runner with CPU rendering, see phase 0)
+
+> **Superseded (2026-11-07, phase 17):** the UI moves from egui to **GPUI** (Zed's UI framework), pinned to one Zed
+> commit like the user's Widow project. The text below records the original egui decision; it stays valid for the
+> egui app until the GPUI port (`crates/filemar-gpui`) replaces it.
 
 The UI is built with **egui** – this is decided and not revisited. Linux support rules out a Win32/Direct2D design;
 the comparison below documents why egui was chosen over the other cross-platform candidates:
@@ -860,8 +864,44 @@ bar, shell strip (single shell) and search box (address bar full width), "Reduce
 functional animations on software rendering (tab bar at 20 frames/s; egui's menu/collapse effects off).
 
 
-### Phase 17 – GPUI and a 100 MB memory limit (next)
-User decision of 2026-11-07. Starts when the user starts it; nothing is done yet.
+### Phase 17 – GPUI and a 100 MB memory limit (in progress)
+User decision of 2026-11-07; the GPUI part was started by the user on 2026-11-07 (memory work afterwards).
+
+**Port strategy:** the GPUI UI grows in a new crate `crates/filemar-gpui` (binary `filemar-gpui` while the port runs)
+next to the egui app, which stays the shipped product until the GPUI app reaches parity. egui-free modules of
+`crates/filemar` are moved over (an `egui::Context` used only to wake the UI becomes a repaint callback). At the
+switch the crate is renamed to `filemar`, and `crates/filemar` (egui), `crates/filemar-egui-software`, the runner and
+the renderers are deleted, together with the egui/wgpu/winit/softbuffer dependencies. Stages, one at a time:
+
+1. [x] Foundation (2026-11-07): GPUI builds on Linux (own workspace, see below); window, theme palettes as GPUI
+   colors (System follows the window appearance), UI font by family name (`FontFace::family`, cached in
+   `machine.toml`), i18n, settings and session loading. Open: system accent color, Windows build on the VM.
+2. [ ] File list of one folder: loader on a worker, listing/sort/filter, details view virtualized
+   (`uniform_list`), selection, keyboard and pointer, the other views, inline rename, icons.
+   Done: loader (wakes the UI through a channel and a foreground task), streamed batches, sort by header click,
+   details view, Explorer click/keyboard selection, type-ahead, Enter/double click opens, Backspace goes up.
+   Open: other views, rubber band, rename, icons, watcher, per-tab folder cache, column widths/choice.
+3. [ ] Command registry and keymap on GPUI actions; menu bar, command palette, context menus.
+4. [ ] Tabs and groups (animated tab bar, drag & drop), navigation bar, sidebar, several windows, session restore.
+5. [ ] File operations panel, clipboard, native drag & drop, undo.
+6. [ ] Search and quick filter, preview pane and quick look, properties, batch rename and the other dialogs,
+   settings window.
+7. [ ] Embedded terminals, self-update, tray, single instance, self-test (`FILEMAR_BENCH`).
+8. [ ] Switch: rename the crate, delete the egui code, update scripts, `CLAUDE.md`, `README.md` and docs.
+
+**Own workspace:** `crates/filemar-gpui` is excluded from the main workspace and has its own `Cargo.lock` and
+`target/`: `gpui_web` pins `unicode-properties = "=0.1.3"` (still on Zed main of 2026-11-07), egui 0.37 needs
+`^0.1.4`. Build it inside the crate folder (`cargo build`, `cargo clippy`); the main workspace's `cargo test` still
+checks its line limit. It joins the main workspace when the egui app is deleted. GPUI cannot be cross-checked for
+Windows from Linux (its build script embeds the Windows manifest with a resource compiler): build it on the VM.
+
+**First numbers (Linux, debug build, headless sway on the Radeon GPU, 2026-11-07):** 100k-file folder shown and
+scrolled to the end; RSS 352 MB of which `RssAnon` 107 MB and `RssFile` 233 MB (mostly the mapped Mesa/Vulkan
+driver libraries). Not yet comparable with the egui self-test; the memory budget check comes with the memory work.
+
+**GPUs:** GPUI always renders through a GPU API (Linux Vulkan, Windows DirectX 11) and has no CPU renderer of its
+own; on machines without a GPU it runs on the system's software driver (Windows WARP, Linux lavapipe). Speed and
+memory there are checked during stage 1 on the Windows VM.
 
 - [ ] **UI toolkit: from egui to GPUI** (Zed's UI framework), following the user's Widow project
   (`~/RustroverProjects/widow`): `gpui` + `gpui_platform` pinned to one Zed git commit (GPUI has no stable API;
@@ -883,10 +923,6 @@ User decision of 2026-11-07. Starts when the user starts it; nothing is done yet
   - [ ] Cut it: limits for the folder caches of background tabs (drop or shrink listings of inactive tabs),
     smaller caches, no GPU driver where it is not needed, give memory back after big folders.
   - [ ] Keep the performance targets of §1.4 (no regression > 10 %).
-- Open questions for the start of the phase:
-  - GPUI always needs a GPU API (Linux Vulkan, Windows DirectX): on machines without a GPU (the Windows dev VM over
-    RDP, Linux without a GPU) it runs on WARP / lavapipe – check speed and memory there; the CPU renderer is gone.
-  - Order: memory work in core/platform first (stays with any UI), then the GPUI port – or both together.
 
 ---
 
