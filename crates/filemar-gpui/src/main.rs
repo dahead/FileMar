@@ -14,6 +14,7 @@ mod archive;
 mod commands;
 mod dialogs;
 mod drop;
+mod find;
 mod glyphs;
 mod icons;
 mod list;

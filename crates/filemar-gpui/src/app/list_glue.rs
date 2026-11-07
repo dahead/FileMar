@@ -3,7 +3,7 @@
 
 use super::Root;
 use crate::commands::{Cmd, NO_FOLDER_COLOR};
-use crate::list::{FileList, ListEvent, Scope};
+use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
@@ -100,6 +100,8 @@ impl Root {
             Cmd::SortBy(key) => Some(s.sort.key == key),
             Cmd::SortDescending(descending) => Some(s.sort.descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
+            Cmd::SecondList => Some(self.second.is_some()),
+            Cmd::CompareLists => Some(self.compare.on && self.second.is_some()),
             _ => None,
         }
     }
@@ -142,10 +144,6 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
             l.set_folder_color(color, cx);
         }
         Cmd::ParentFolder => l.go_up(cx),
-        // The search box (ported with the find UI) reads `take_find_focus` and the scope from `find()`.
-        Cmd::Filter => l.focus_find(Scope::Folder, cx),
-        Cmd::SearchSubfolders => l.focus_find(Scope::Subfolders, cx),
-        Cmd::SearchContents => l.focus_find(Scope::Contents, cx),
         _ => return,
     }
     cx.notify();

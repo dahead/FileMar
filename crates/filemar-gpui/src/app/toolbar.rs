@@ -103,7 +103,11 @@ impl Root {
         }
 
         let mut right = div().flex().flex_none().items_center().gap(px(2.0));
-        let quick = Item::icon("quick_filters", Glyph::Filter).dropdown().tooltip(t("Quick filters: size, date, type"));
+        let filtered = self.tabs.active_list().is_some_and(|l| !l.read(cx).find().quick.is_empty());
+        let quick = Item::icon("quick_filters", Glyph::Filter)
+            .dropdown()
+            .checked(self.find.bar_pinned || filtered)
+            .tooltip(t("Quick filters: size, date, type"));
         right = right.child(toolbar::button(quick, p).on_click(cx.listener(|root, _, window, cx| {
             root.toggle_quick_filters(window, cx);
         })));
@@ -206,10 +210,5 @@ impl Root {
             cx.notify();
         });
         self.tool_menu = Some((id, popup, sub));
-    }
-
-    /// The quick filter chips bar shown or hidden (ported with the search box).
-    pub(super) fn toggle_quick_filters(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        cx.notify();
     }
 }

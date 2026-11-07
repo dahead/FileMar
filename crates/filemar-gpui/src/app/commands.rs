@@ -3,6 +3,7 @@
 
 use super::Root;
 use crate::commands::Cmd;
+use crate::nav::NavAction;
 use crate::prefs::Page;
 use crate::shared::Shared;
 use crate::tabs::menu::TabCmd;
@@ -22,9 +23,24 @@ impl Root {
         }
         let list = self.active_list();
         match cmd {
+            Cmd::Back | Cmd::Forward | Cmd::ParentFolder if self.second_has_focus() => {
+                let action = match cmd {
+                    Cmd::Back => NavAction::Back,
+                    Cmd::Forward => NavAction::Forward,
+                    _ => NavAction::Up,
+                };
+                self.second_nav(action, cx);
+            }
             Cmd::Back => self.history_jump(true, 1, cx),
             Cmd::Forward => self.history_jump(false, 1, cx),
             Cmd::ParentFolder => self.go_up(cx),
+            Cmd::Filter | Cmd::SearchSubfolders | Cmd::SearchContents => {
+                if let Some(scope) = crate::find::command_scope(cmd) {
+                    self.focus_search(scope, window, cx);
+                }
+            }
+            Cmd::SecondList => self.toggle_second_list(window, cx),
+            Cmd::CompareLists => self.toggle_compare(window, cx),
             Cmd::EnterAddress => self.begin_address_edit(window, cx),
             Cmd::RecentFolders => {
                 let x = f32::from(window.viewport_size().width) - 340.0;
@@ -45,14 +61,8 @@ impl Root {
             Cmd::CloseWindow => self.close_window(window, cx),
             Cmd::FullScreen => self.toggle_full_screen(window),
             Cmd::FullScreenCycle => self.cycle_full_screen(window),
-            Cmd::FocusNextPane | Cmd::FocusPreviousPane => {
-                if self.chrome.sidebar_focus.is_focused(window) {
-                    self.chrome.sidebar.focus = None;
-                    self.focus_list(window, cx);
-                } else {
-                    self.focus_sidebar(window, cx);
-                }
-            }
+            Cmd::FocusNextPane => self.cycle_focus(true, window, cx),
+            Cmd::FocusPreviousPane => self.cycle_focus(false, window, cx),
             Cmd::Sidebar => toggle(cx, |s| &mut s.show_sidebar),
             Cmd::StatusBar => toggle(cx, |s| &mut s.show_status_bar),
             Cmd::ToggleFavorite => {
