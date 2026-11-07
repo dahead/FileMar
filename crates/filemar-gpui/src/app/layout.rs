@@ -36,6 +36,7 @@ impl Render for Root {
             .child(self.nav_strip(&title, p))
             .child(div().flex_1().min_h_0().bg(p.content).child(content))
             .child(self.status_bar(p, cx))
+            .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
     }
 }

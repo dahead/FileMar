@@ -6,6 +6,7 @@
 mod commands;
 mod keyboard;
 mod layout;
+mod palette;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
@@ -27,6 +28,8 @@ pub struct Root {
     focus: FocusHandle,
     /// UI font family (from the machine cache).
     font: Option<SharedString>,
+    /// The open command palette / quick jump.
+    palette: Option<(Entity<palette::CommandPalette>, Subscription)>,
     /// Subscriptions to the tabs' lists, by tab id.
     list_subs: Vec<(u64, Subscription)>,
 }
@@ -41,6 +44,7 @@ impl Root {
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
+            palette: None,
         };
         root.ensure_list(window, cx);
         root.focus_list(window, cx);
