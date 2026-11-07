@@ -9,3 +9,6 @@ target/
 .idea/
 *.swp
 .DS_Store
+
+# agent worktrees (Claude Code)
+.claude/worktrees/

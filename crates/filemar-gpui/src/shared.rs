@@ -11,6 +11,9 @@ use gpui::{App, Global};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
+/// Repaints every window; callable from any thread (workers call it after publishing new state).
+pub type Repaint = Arc<dyn Fn() + Send + Sync>;
+
 pub struct Shared {
     pub platform: &'static dyn Platform,
     pub settings: Settings,
@@ -34,12 +37,24 @@ pub struct Shared {
     pub system_language: String,
     /// Folder of the settings and session files.
     pub config_dir: PathBuf,
+    /// Wakes every window from a worker thread.
+    pub repaint: Repaint,
+    /// Update checks and downloads (all windows show their state).
+    pub update: crate::update::Updater,
+    /// Network drives and mounts: reachability, reconnecting.
+    pub network: crate::network::NetworkMonitor,
 }
 
 impl Global for Shared {}
 
 impl Shared {
-    pub fn new(platform: &'static dyn Platform, settings: Settings, session: Session, config_dir: PathBuf) -> Self {
+    pub fn new(
+        platform: &'static dyn Platform,
+        settings: Settings,
+        session: Session,
+        config_dir: PathBuf,
+        repaint: Repaint,
+    ) -> Self {
         let locations = Arc::new(OnceLock::new());
         let cell = locations.clone();
         let _ = std::thread::Builder::new().name("locations".into()).spawn(move || {
@@ -53,6 +68,7 @@ impl Shared {
         crate::commands::set_platform(platform);
         let system_language = platform.ui_language();
         apply_global(&settings, &system_language);
+        let update = crate::update::Updater::new(platform, &settings);
         Self {
             platform,
             settings,
@@ -67,6 +83,9 @@ impl Shared {
             tray: false,
             system_language,
             config_dir,
+            update,
+            network: crate::network::NetworkMonitor::start(platform, repaint.clone()),
+            repaint,
         }
     }
 
@@ -77,6 +96,7 @@ impl Shared {
     /// Saves the settings in the background; call `cx.refresh_windows()` afterwards so every window follows.
     pub fn save_settings(&mut self) {
         apply_global(&self.settings, &self.system_language);
+        self.update.configure(&self.settings);
         self.settings_saver.send(self.settings.clone());
         self.settings_version += 1;
     }
@@ -111,6 +131,23 @@ impl Shared {
         let case = self.platform.path_case();
         self.session.recent_folders.visit(&folder.to_string_lossy(), case);
     }
+}
+
+/// A [`Repaint`] for workers: wakes a foreground task that refreshes every window (several wake-ups that pile up
+/// are merged into one refresh).
+pub fn repaint_waker(cx: &mut App) -> Repaint {
+    use futures::StreamExt as _;
+    let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
+    cx.spawn(async move |cx| {
+        while rx.next().await.is_some() {
+            while rx.try_recv().is_ok() {}
+            cx.update(|cx| cx.refresh_windows());
+        }
+    })
+    .detach();
+    Arc::new(move || {
+        let _ = tx.unbounded_send(());
+    })
 }
 
 /// Settings that live in process-wide state: the UI language and the keymap.
