@@ -24,6 +24,21 @@ impl App {
         &mut self.tabs
     }
 
+    /// Opens the settings window on `page`.
+    pub fn bench_open_settings(&mut self, ctx: &egui::Context, page: crate::prefs::Page, shared: &Shared) {
+        self.open_settings(ctx, page, shared);
+    }
+
+    /// The dialog that is open, if any (its type name, e.g. "Settings").
+    pub fn bench_dialog(&self) -> Option<&crate::dialogs::Dialog> {
+        self.dialog.as_ref()
+    }
+
+    /// Carries out a tab sessions dialog action (save, open, update, delete).
+    pub fn bench_tab_session(&mut self, action: crate::dialogs::tab_sessions::SessionAction, shared: &mut Shared) {
+        self.tab_session_action(action, shared);
+    }
+
     pub fn bench_renderer(&self) -> String {
         self.renderer.as_ref().map(|r| r.name.clone()).unwrap_or_default()
     }

@@ -261,6 +261,11 @@ impl Runner {
                     }
                 }
                 Request::Hide => self.hide_window(source),
+                Request::CloseWindow(window) => {
+                    if let Some(id) = self.window_by_session(&window) {
+                        self.close_window(event_loop, id);
+                    }
+                }
                 Request::ReleasePointer => {
                     if let Some(state) = self.windows.get_mut(&source) {
                         let events = &mut state.input.egui_input_mut().events;

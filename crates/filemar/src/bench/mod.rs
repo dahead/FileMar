@@ -130,7 +130,13 @@ impl Bench {
             Some(Group::Render) => Step::Frames { left: FRAMES },
             Some(Group::Scenario(index)) => Step::Scenario { index, action: 0, issued: false },
             Some(Group::Search) => Step::Search { t0: None },
-            Some(Group::Check(index)) => Step::Check(index, (checks::ALL[index])(self.ends_process(index))),
+            Some(Group::Check(index)) => match checks::ALL.get(index) {
+                Some(make) => Step::Check(index, make(self.ends_process(index))),
+                None => {
+                    let _ = writeln!(self.out, "FAILED self-test {index} is not implemented");
+                    self.next_group(Some(Group::Check(index)), shared)
+                }
+            },
             None => {
                 self.memory(shared, "Memory at the end");
                 self.finish()
