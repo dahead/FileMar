@@ -105,8 +105,10 @@ impl TextInput {
         self.select(0..self.content.len(), cx);
     }
 
-    pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        window.focus(&self.focus, cx);
+    /// Gives `input` the keyboard focus.
+    pub fn focus(input: &gpui::Entity<TextInput>, window: &mut Window, cx: &mut App) {
+        let focus = input.read(cx).focus.clone();
+        window.focus(&focus, cx);
     }
 
     pub fn is_focused(&self, window: &Window) -> bool {
