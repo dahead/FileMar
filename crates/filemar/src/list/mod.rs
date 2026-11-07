@@ -108,6 +108,8 @@ pub struct FileList {
     listing: Listing,
     /// All items, sorted.
     order: Vec<u32>,
+    /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
+    labels: Vec<(String, String)>,
     /// Shown items in order (hidden items removed unless shown).
     view: Vec<u32>,
     sel: Selection,
@@ -204,6 +206,7 @@ impl FileList {
             mode: settings.default_view,
             listing: Listing::default(),
             order: Vec::new(),
+            labels: Vec::new(),
             view: Vec::new(),
             sel: Selection::default(),
             sort: settings.sort,
@@ -259,6 +262,15 @@ impl FileList {
 
     pub fn folder(&self) -> &Path {
         &self.folder
+    }
+
+    /// The name shown for `item`: a drive's label in This PC, else its name.
+    pub fn display_name(&self, item: usize) -> &str {
+        let name = self.listing.name(item);
+        if self.labels.is_empty() || !filemar_core::virtual_folder::is_this_pc(&self.folder) {
+            return name;
+        }
+        self.labels.iter().find(|(n, _)| n == name).map_or(name, |(_, label)| label)
     }
 
     pub fn mode(&self) -> ViewMode {
@@ -347,6 +359,7 @@ impl FileList {
                     }
                     self.rebuild_view();
                 }
+                Msg::Labels(labels) => self.labels = labels,
                 Msg::Done(result) => {
                     done = Some(result);
                     break;

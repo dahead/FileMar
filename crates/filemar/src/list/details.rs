@@ -46,7 +46,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
                     paint::icon(list, env.icons, ui, icon, item, icon_size, thumbnails);
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
-                    let name = list.listing.name(item as usize);
+                    let name = list.display_name(item as usize);
                     let (galley, short) = paint::name_galley(ui, name, &font, p.text.gamma_multiply(fade), max);
                     let pos = pos2(x0, cell.center().y - galley.size().y / 2.0);
                     if short && st.hovered {
@@ -90,7 +90,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
         ui.interact(rect, ui.scope_id().with("git_tip"), Sense::hover()).on_hover_text(tip);
     }
     if let Some((rect, item)) = tooltip {
-        let name = list.listing.name(item as usize).to_owned();
+        let name = list.display_name(item as usize).to_owned();
         ui.interact(rect, ui.scope_id().with("name_tip"), Sense::hover()).on_hover_text(name);
     }
 }

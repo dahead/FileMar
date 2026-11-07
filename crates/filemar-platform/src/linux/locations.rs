@@ -118,6 +118,8 @@ pub fn parse_mountinfo(text: &str) -> Vec<Location> {
         };
         if network {
             loc.remote = Some(source);
+        } else if source.starts_with("/dev/") {
+            loc.device = Some(source);
         }
         result.push(loc);
     }
@@ -126,8 +128,48 @@ pub fn parse_mountinfo(text: &str) -> Vec<Location> {
 
 pub fn mounts() -> Vec<Location> {
     let mut result = parse_mountinfo(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default());
+    name_by_label(&mut result);
     result.extend(gvfs_mounts());
     result
+}
+
+/// Volumes with a file system label are named by it (`/dev/disk/by-label/<label>` links to the device).
+fn name_by_label(locations: &mut [Location]) {
+    if locations.iter().all(|l| l.device.is_none()) {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir("/dev/disk/by-label") else { return };
+    let labels: Vec<(PathBuf, String)> = entries
+        .flatten()
+        .filter_map(|e| Some((std::fs::canonicalize(e.path()).ok()?, unescape_udev(&e.file_name().to_string_lossy()))))
+        .collect();
+    for loc in locations {
+        let Some(device) = loc.device.as_deref().and_then(|d| std::fs::canonicalize(d).ok()) else { continue };
+        if let Some((_, label)) = labels.iter().find(|(d, _)| *d == device) {
+            loc.name.clone_from(label);
+        }
+    }
+}
+
+/// udev link names escape unsafe bytes as `\x20`.
+fn unescape_udev(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes.get(i + 2..i + 4).filter(|_| bytes[i] == b'\\' && bytes.get(i + 1) == Some(&b'x'));
+        match hex.and_then(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok()) {
+            Some(b) => {
+                out.push(b);
+                i += 4;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Shares mounted through the file manager (`$XDG_RUNTIME_DIR/gvfs/smb-share:server=srv,share=data`).
@@ -193,6 +235,17 @@ mod tests {
         assert_eq!(m[1].kind, LocationKind::RemovableDrive);
         assert_eq!(m[2].remote.as_deref(), Some("nas:/export"));
         assert_eq!(m[3].group, LocationGroup::Network);
+    }
+
+    #[test]
+    fn mountinfo_keeps_the_device_of_local_volumes() {
+        let m = parse_mountinfo("24 22 8:17 / /run/media/u/Stick rw - vfat /dev/sdb1 rw");
+        assert_eq!(m[0].device.as_deref(), Some("/dev/sdb1"));
+    }
+
+    #[test]
+    fn udev_escapes_are_decoded() {
+        assert_eq!(unescape_udev(r"My\x20Disk"), "My Disk");
     }
 
     #[test]

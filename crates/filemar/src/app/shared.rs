@@ -18,11 +18,42 @@ pub struct TabBundle {
     pub active: usize,
 }
 
+/// A group as other windows see it (group menus, the settings page).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroupInfo {
+    pub id: String,
+    pub name: String,
+    pub color: filemar_core::folder_colors::Rgb,
+    pub tabs: usize,
+}
+
+/// An open window as the other windows see it: its session id, active tab title and groups in tab bar order.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WindowInfo {
+    pub id: String,
+    pub title: String,
+    /// Number of tabs.
+    pub tabs: usize,
+    pub groups: Vec<GroupInfo>,
+}
+
 /// What a window asks the runner to do after its frame.
 pub enum Request {
     /// A new window with these tabs (empty: one tab with the home folder).
     NewWindow(TabBundle),
     ReopenClosedWindow,
+    /// Tabs moving to the window with session id `window` (a new window if it is gone).
+    GiveTabs {
+        bundle: TabBundle,
+        window: String,
+    },
+    /// Every tab of this window moves to the window with this session id; this window closes.
+    MergeInto(String),
+    /// A tab command for another window (the settings page manages the groups of all windows).
+    TabCmd {
+        window: String,
+        cmd: crate::tabs::menu::TabCmd,
+    },
     /// Tabs dragged out of the window and released at `pointer` (window coordinates, points): they move to the
     /// window under the pointer, or to a new window there.
     DropTabs {
@@ -68,6 +99,8 @@ pub struct Shared {
     /// Installed shells (default first), detected once in the background.
     pub shells: Arc<OnceLock<Vec<ShellInfo>>>,
     pub requests: Vec<Request>,
+    /// Open windows in the order they were opened ("Window 2"); each window keeps its own entry up to date.
+    pub windows: Vec<WindowInfo>,
     /// A tray icon exists (minimize to tray, keep running in the tray).
     pub tray: bool,
     /// File operations of all windows.
@@ -111,6 +144,7 @@ impl Shared {
             locations,
             shells,
             requests: Vec::new(),
+            windows: Vec::new(),
             tray: false,
             ops: crate::ops::Operations::new(platform),
             cut: None,

@@ -125,11 +125,14 @@ pub struct Tabs {
     pub bar: bar::BarState,
     /// The tabs changed (open, close, move, group): the session should be saved.
     pub changed: bool,
+    /// Ask before closing many tabs at once (the setting, kept in sync by the window).
+    pub confirm_close: bool,
 }
 
 impl Tabs {
     pub fn new(tabs: Vec<Tab>, groups: Vec<Group>, active: usize) -> Self {
-        let mut t = Self { tabs, groups, active, closed: Vec::new(), bar: Default::default(), changed: false };
+        let bar = Default::default();
+        let mut t = Self { tabs, groups, active, closed: Vec::new(), bar, changed: false, confirm_close: false };
         if t.tabs.is_empty() {
             t.tabs.push(Tab::new(std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"))));
         }

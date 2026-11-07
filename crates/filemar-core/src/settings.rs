@@ -165,6 +165,8 @@ pub struct Settings {
     pub minimize_to_tray: bool,
     pub start_minimized: bool,
     pub keep_running_in_tray: bool,
+    /// Ask before closing three or more tabs at once (close other tabs, tabs to the right, close group).
+    pub confirm_close_tabs: bool,
 
     // Terminal
     /// Shell id as detected by the platform layer ("" = platform default).
@@ -218,6 +220,7 @@ impl Default for Settings {
             minimize_to_tray: false,
             start_minimized: false,
             keep_running_in_tray: false,
+            confirm_close_tabs: false,
             default_shell: String::new(),
             terminal_below: true,
             terminal_follows_folder: false,

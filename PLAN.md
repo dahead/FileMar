@@ -790,14 +790,17 @@ This PC (items show their root path, e.g. `C:\`), Windows runs of shares and she
 
 ### Phase 16 – Remaining FileMan features
 Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, unchanged) against the code. Missing:
-- [ ] Confirmation before closing many tabs at once (FileMan: from 3 tabs on – close other tabs, tabs to the right,
-  close group).
-- [ ] Group chip menu: move the group to *another* window (only "new window" exists).
-- [ ] Settings → Tab groups: the groups of *all* windows in tab bar order, with "move to another / new window".
-- [ ] Tabs show the folder color as a tinted background as well (filemar tints only the icon).
-- [ ] Self-test scenarios FileMan has and filemar lacks (`FILEMAR_BENCH_ONLY`): exit, shell, show, windows,
-  fileops, groups, sessions, rename, zip, typeahead, network.
-- [ ] Drive labels in This PC (items show only their root path, e.g. `C:\`).
+- [x] Confirmation before closing many tabs at once (from 3 tabs on – close other tabs, tabs to the right, close
+  group): Settings → Windows and tray → Tabs, **off by default** (user, 2026-11-07).
+- [x] Group chip menu: "Move group to window" – a new window or another open window ("Window 2", active tab title);
+  a group holding every tab of its window merges the window into the target.
+- [x] Settings → Tab groups: the groups of *all* windows in tab bar order (rename, recolor, reorder, move to another /
+  new window, ungroup, close); other windows' groups change through `Request::TabCmd`.
+- [x] Tabs show the folder color as a tinted background as well (inactive tabs outside groups).
+- [x] Drive labels in This PC: Windows "System (C:)", Linux "label (/dev/sda1)" (file system label from
+  `/dev/disk/by-label`, else the mount folder name).
+- Later (user, 2026-11-07): self-test scenarios FileMan has and filemar lacks (`FILEMAR_BENCH_ONLY`): exit, shell,
+  show, windows, fileops, groups, sessions, rename, zip, typeahead, network – once every feature is in, to check them.
 - Not now (user, 2026-11-07): quick look with Windows preview handlers.
 
 Done before the phase started (user report of 2026-11-07): View → Status bar (hide it), section cards and aligned

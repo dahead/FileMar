@@ -29,7 +29,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
         let it = *list.listing.item(item as usize);
         let fade = list.fade(item, &it);
         let text = p.text.gamma_multiply(fade);
-        let name = list.listing.name(item as usize);
+        let name = list.display_name(item as usize);
         match mode {
             ViewMode::List | ViewMode::Details => {
                 let icon = Rect::from_center_size(
@@ -99,7 +99,7 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
         }
     }
     if let Some((rect, item)) = tooltip {
-        let name = list.listing.name(item as usize).to_owned();
+        let name = list.display_name(item as usize).to_owned();
         ui.interact(rect, ui.scope_id().with("name_tip"), Sense::hover()).on_hover_text(name);
     }
 }

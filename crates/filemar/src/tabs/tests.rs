@@ -115,3 +115,47 @@ fn a_tab_dropped_before_a_chip_stays_outside() {
     let a3 = tabs.tabs[2].id;
     assert_eq!(super::drag::target_group(&tabs, a3, &units_without_a3(), 0), None);
 }
+
+#[test]
+fn a_group_moves_down_past_the_next_group() {
+    let mut tabs = sample();
+    tabs.reorder_group("a", false);
+    assert_eq!(tabs.group_order(), ["b", "a"]);
+}
+
+#[test]
+fn group_infos_count_the_members_in_bar_order() {
+    let tabs = sample();
+    let infos: Vec<(String, usize)> = tabs.group_infos().into_iter().map(|g| (g.id, g.tabs)).collect();
+    assert_eq!(infos, [("a".to_owned(), 2), ("b".to_owned(), 1)]);
+}
+
+fn close_others_of(tabs: &mut Tabs) -> Vec<super::bar::BarAction> {
+    let mut out = Vec::new();
+    super::menu::apply(tabs, super::menu::TabCmd::CloseOthers(3), &mut out);
+    out
+}
+
+#[test]
+fn closing_many_tabs_asks_when_the_setting_is_on() {
+    let mut tabs = sample();
+    tabs.confirm_close = true;
+    let out = close_others_of(&mut tabs);
+    assert!(matches!(out.as_slice(), [super::bar::BarAction::ConfirmClose(ids)] if ids.len() == 3));
+}
+
+#[test]
+fn closing_many_tabs_closes_at_once_when_the_setting_is_off() {
+    let mut tabs = sample();
+    close_others_of(&mut tabs);
+    assert_eq!(tabs.tabs.len(), 1);
+}
+
+#[test]
+fn closing_every_tab_closes_the_window() {
+    let mut tabs = sample();
+    let ids: Vec<u64> = tabs.tabs.iter().map(|t| t.id).collect();
+    let mut out = Vec::new();
+    super::menu::close_now(&mut tabs, &ids, &mut out);
+    assert!(matches!(out.as_slice(), [super::bar::BarAction::CloseWindow]));
+}

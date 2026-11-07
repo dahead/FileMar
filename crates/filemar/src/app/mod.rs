@@ -26,9 +26,10 @@ mod terminal;
 mod title_bar;
 mod toolbar;
 mod update_status;
+mod window_info;
 
 pub use archive::ExtractTo;
-pub use shared::{Request, Shared, TabBundle};
+pub use shared::{GroupInfo, Request, Shared, TabBundle, WindowInfo};
 
 use crate::icons::Icons;
 use crate::list::{Env, FileList};
@@ -229,6 +230,7 @@ impl App {
                 self.set_renderer(&ctx, info, shared);
             }
         }
+        self.tabs.confirm_close = shared.settings.confirm_close_tabs;
         self.ensure_list(&ctx, shared);
         if let Some(icons) = &mut self.icons {
             icons.begin_frame();

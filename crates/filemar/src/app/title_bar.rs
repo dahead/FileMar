@@ -42,6 +42,7 @@ impl App {
                 settings: &shared.settings,
                 reduced_motion: self.reduced_motion,
                 low_frame_rate: self.low_frame_rate,
+                windows: crate::tabs::menu::Windows { all: &shared.windows, own: &self.id },
             };
             bar::show(&mut self.tabs, ui, strip, &mut env, &mut self.bar_actions);
         }

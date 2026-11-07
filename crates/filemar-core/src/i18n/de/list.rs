@@ -129,7 +129,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Expand group", "Gruppe erweitern"),
     ("Collapse group", "Gruppe reduzieren"),
     ("New tab in group", "Neuer Tab in der Gruppe"),
-    ("Move group to new window", "Gruppe in neues Fenster verschieben"),
+    ("Move group to window", "Gruppe in Fenster verschieben"),
     ("Ungroup", "Gruppierung aufheben"),
     ("Close group", "Gruppe schließen"),
     ("Unnamed group", "Gruppe ohne Namen"),

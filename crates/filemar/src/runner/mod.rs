@@ -6,6 +6,7 @@ mod outside;
 mod renderer_switch;
 mod tab_drag;
 mod theme_shots;
+mod transfer;
 mod windows;
 
 pub use renderer_switch::RendererInfo;
