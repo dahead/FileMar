@@ -3,6 +3,7 @@
 
 use super::Root;
 use super::file_ops::OpsDialog;
+use crate::widgets::InputEvent;
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
 use filemar_core::tf;
@@ -91,7 +92,13 @@ impl Root {
             input.select_all(cx);
             input
         });
-        self.open_ops_dialog(OpsDialog::ExtractTo(archives, input), window, cx);
+        // The field takes Enter and Esc itself and reports them.
+        let sub = cx.subscribe_in(&input, window, |root, _, event: &InputEvent, window, cx| match event {
+            InputEvent::Submit => root.ops_dialog_accept(window, cx),
+            InputEvent::Cancel => root.close_ops_dialog(window, cx),
+            _ => {}
+        });
+        self.open_ops_dialog(OpsDialog::ExtractTo(archives, input, sub), window, cx);
     }
 
     pub(super) fn extract_to(&mut self, archives: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
@@ -148,9 +155,15 @@ impl Root {
     }
 
     fn archive_done(&mut self, done: ArchiveDone, cx: &mut Context<Self>) {
+        if let Some(list) = self.active_list() {
+            // The shown folder reloads with the created item in it (or the folder holding it) selected.
+            let folder = list.read(cx).folder().to_path_buf();
+            let first = done.created.first();
+            let select = first.and_then(|p| p.ancestors().find(|a| a.parent() == Some(folder.as_path())));
+            let select = select.and_then(Path::file_name).map(|n| n.to_os_string());
+            list.update(cx, |l, cx| l.refresh_selecting(select, cx));
+        }
         if !done.created.is_empty() {
-            let created: Vec<&Path> = done.created.iter().map(PathBuf::as_path).collect();
-            self.reload_selecting(&created, cx);
             self.record_undo(UndoEntry::Created { paths: done.created.clone() }, cx);
         }
         self.show_message(done.message, done.error, cx);

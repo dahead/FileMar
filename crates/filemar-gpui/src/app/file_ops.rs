@@ -23,8 +23,8 @@ const MESSAGE_TIME: Duration = Duration::from_secs(8);
 pub enum OpsDialog {
     /// "Delete permanently" for these paths.
     ConfirmDelete(Vec<PathBuf>),
-    /// "Extract to": the archives and the target folder field.
-    ExtractTo(Vec<PathBuf>, Entity<crate::widgets::TextInput>),
+    /// "Extract to": the archives, the target folder field and the subscription to its Enter / Esc.
+    ExtractTo(Vec<PathBuf>, Entity<crate::widgets::TextInput>, gpui::Subscription),
 }
 
 pub struct FileOpsState {
@@ -170,12 +170,19 @@ impl Root {
 
     /// Shows a modal dialog of the file operations with the keyboard focus.
     pub(super) fn open_ops_dialog(&mut self, dialog: OpsDialog, window: &mut Window, cx: &mut Context<Self>) {
-        match &dialog {
-            OpsDialog::ExtractTo(_, input) => input.update(cx, |input, cx| input.focus(window, cx)),
-            OpsDialog::ConfirmDelete(_) => window.focus(&self.fops.dialog_focus, cx),
-        }
         self.fops.dialog = Some(dialog);
+        self.focus_ops_dialog(window, cx);
+        // Opened from a menu: the menu gives the focus back to the list when it closes, after this.
+        cx.defer_in(window, |root, window, cx| root.focus_ops_dialog(window, cx));
         cx.notify();
+    }
+
+    fn focus_ops_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match &self.fops.dialog {
+            Some(OpsDialog::ExtractTo(_, input, _)) => input.update(cx, |input, cx| input.focus(window, cx)),
+            Some(OpsDialog::ConfirmDelete(_)) => window.focus(&self.fops.dialog_focus, cx),
+            None => {}
+        }
     }
 
     pub(super) fn close_ops_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {

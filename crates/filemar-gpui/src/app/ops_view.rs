@@ -108,7 +108,7 @@ impl Root {
                     .child(div().text_color(p.text_secondary).child(t("This cannot be undone.")));
                 (t("Delete permanently"), body.into_any_element(), t("Delete"), t("Cancel"))
             }
-            OpsDialog::ExtractTo(_, input) => {
+            OpsDialog::ExtractTo(_, input, _) => {
                 let body = div()
                     .flex()
                     .flex_col()
@@ -168,7 +168,7 @@ impl Root {
     pub(super) fn ops_dialog_accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.fops.dialog {
             Some(OpsDialog::ConfirmDelete(_)) => self.confirm_delete(window, cx),
-            Some(OpsDialog::ExtractTo(archives, input)) => {
+            Some(OpsDialog::ExtractTo(archives, input, _)) => {
                 let target = input.read(cx).text().trim().to_owned();
                 if target.is_empty() {
                     return;

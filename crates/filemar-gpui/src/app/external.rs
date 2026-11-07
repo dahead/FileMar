@@ -66,7 +66,8 @@ impl Root {
         let at = at.unwrap_or_else(|| window.mouse_position());
         if let Some(apps) = self.fops.open_with.get(&extension(&path)) {
             let entries = app_entries(&path, apps, platform, cx.entity());
-            self.open_menu(entries, at, window, cx);
+            // Deferred: chosen from a menu, that menu closes after this (and would take the new one with it).
+            cx.defer_in(window, move |root, window, cx| root.open_menu(entries, at, window, cx));
             return;
         }
         let (tx, rx) = futures::channel::oneshot::channel();
