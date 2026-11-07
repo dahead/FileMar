@@ -9,7 +9,11 @@ use gpui::{App, Window};
 
 impl Root {
     pub fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
-        if let Some(on) = self.shell_command_enabled(cmd).or_else(|| self.preview_command_enabled(cmd, cx)) {
+        if let Some(on) = self
+            .shell_command_enabled(cmd)
+            .or_else(|| self.preview_command_enabled(cmd, cx))
+            .or_else(|| self.list_command_enabled(cmd, cx))
+        {
             return on;
         }
         let tab = self.tabs.active_tab();
@@ -29,7 +33,11 @@ impl Root {
 
     /// `Some(state)` for toggles and choices, shown as a check mark.
     pub fn command_checked(&self, cmd: Cmd, window: &Window, cx: &App) -> Option<bool> {
-        if let Some(on) = self.shell_command_checked(cmd, cx).or_else(|| self.preview_command_checked(cmd, cx)) {
+        if let Some(on) = self
+            .shell_command_checked(cmd, cx)
+            .or_else(|| self.preview_command_checked(cmd, cx))
+            .or_else(|| self.list_command_checked(cmd, cx))
+        {
             return Some(on);
         }
         let s = &Shared::get(cx).settings;
