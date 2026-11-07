@@ -30,7 +30,10 @@ const PLACEHOLDERS: [(&str, &str); 6] = [
 type Fields = (usize, Vec<Entity<TextInput>>, Vec<Subscription>);
 
 /// Label, placeholder and the field of [`CustomCommand`] of each text field.
-const FIELDS: [(&str, &str, fn(&mut CustomCommand) -> &mut String); 5] = [
+/// The text of one field of a command.
+type FieldAccess = fn(&mut CustomCommand) -> &mut String;
+
+const FIELDS: [(&str, &str, FieldAccess); 5] = [
     ("Name", "e.g. Open in VS Code", |c| &mut c.name),
     ("Program", "e.g. code, or the full path of a program or script", |c| &mut c.program),
     ("Arguments", "{paths}", |c| &mut c.arguments),
