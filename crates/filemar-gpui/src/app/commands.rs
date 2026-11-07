@@ -3,6 +3,7 @@
 
 use super::Root;
 use crate::commands::Cmd;
+use crate::prefs::Page;
 use crate::shared::Shared;
 use gpui::{BorrowAppContext as _, Context, Window};
 
@@ -78,6 +79,29 @@ impl Root {
                     list.update(cx, |l, cx| l.open_cursor(cx));
                 }
             }
+            Cmd::Settings => self.open_settings(Page::General, window, cx),
+            Cmd::EditCustomCommands => self.open_settings(Page::Commands, window, cx),
+            Cmd::KeyboardShortcuts => self.open_settings(Page::Shortcuts, window, cx),
+            Cmd::About => self.open_settings(Page::About, window, cx),
+            // INTEGRATION: start an update check here (`shared.update.check_now()` in the egui app).
+            Cmd::CheckForUpdates => self.open_settings(Page::Updates, window, cx),
+            Cmd::TabSessions => self.open_tab_sessions(window, cx),
+            // INTEGRATION: the selected items (`selected_paths()`), the shown folder only while nothing is selected.
+            Cmd::Properties => {
+                if let Some(list) = list {
+                    let folder = list.read(cx).folder().to_path_buf();
+                    self.open_properties(vec![folder], None, window, cx);
+                }
+            }
+            // INTEGRATION: a single selected folder takes the place of the shown one.
+            Cmd::DiskUsage => {
+                if let Some(list) = list {
+                    let folder = list.read(cx).folder().to_path_buf();
+                    self.open_disk_usage(folder, window, cx);
+                }
+            }
+            // INTEGRATION: `list.rename_sources()` (the selection); until the list has it, all items of the folder.
+            Cmd::RenameMultiple => self.batch_rename_shown_folder(window, cx),
             Cmd::CloseWindow => window.remove_window(),
             Cmd::Exit => cx.quit(),
             _ => {}

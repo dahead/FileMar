@@ -4,6 +4,7 @@
 //! global.
 
 mod commands;
+mod dialog;
 mod keyboard;
 mod layout;
 
@@ -29,6 +30,8 @@ pub struct Root {
     font: Option<SharedString>,
     /// Subscriptions to the tabs' lists, by tab id.
     list_subs: Vec<(u64, Subscription)>,
+    /// The open modal dialog (`dialog.rs`).
+    dialogs: dialog::Dialogs,
 }
 
 impl Root {
@@ -41,6 +44,7 @@ impl Root {
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
+            dialogs: Default::default(),
         };
         root.ensure_list(window, cx);
         root.focus_list(window, cx);

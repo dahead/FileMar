@@ -1,0 +1,179 @@
+//! The General, Appearance and Windows pages. Labels of choices that are also commands (themes, menu bar) come from
+//! the command registry, so menus and settings always use the same words.
+
+use super::SettingsDialog;
+use super::autostart::OsSwitch;
+use super::rows::{Rows, update_settings};
+use super::theme_card::theme_card;
+use crate::commands::{Cmd, Command};
+use crate::shared::Shared;
+use crate::widgets::checkbox;
+use filemar_core::i18n::{Language, t};
+use filemar_core::settings::{ReduceMotion, RendererChoice, Settings, Theme};
+use gpui::{
+    Context, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    prelude::FluentBuilder as _, px,
+};
+
+pub const THEMES: [Theme; 11] = [
+    Theme::System,
+    Theme::Light,
+    Theme::Dark,
+    Theme::Graphite,
+    Theme::Midnight,
+    Theme::Slate,
+    Theme::Sand,
+    Theme::Sage,
+    Theme::Cyberpunk,
+    Theme::Neon,
+    Theme::Miami,
+];
+
+pub fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+    r.section(t("Startup"));
+    r.toggle(t("Restore open windows and tabs"), "", s.restore_tabs, |s, v| s.restore_tabs = v);
+    let label = t("Start filemar when you sign in");
+    os_switch(r, &d.autostart, label, "", t("Could not change the autostart entry: {}"), |d| &mut d.autostart, cx);
+    let label = t("Open folders with filemar");
+    let help = t("Folders and drives open in filemar instead of the system's file manager. Can be undone at any time.");
+    os_switch(
+        r,
+        &d.default_fm,
+        label,
+        help,
+        t("Could not change the folder association: {}"),
+        |d| &mut d.default_fm,
+        cx,
+    );
+
+    r.section(t("Language"));
+    let system = Language::from_code(&Shared::get(cx).system_language).native_name();
+    let follow = filemar_core::tf!("Use system setting ({})", system);
+    let code: &'static str = match s.language.as_str() {
+        "en" => "en",
+        "de" => "de",
+        _ => "",
+    };
+    let options =
+        [("", follow.as_str()), ("en", Language::English.native_name()), ("de", Language::German.native_name())];
+    r.choice(t("Language of filemar"), "", code, &options, |s, code| s.language = code.to_owned(), cx);
+}
+
+pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+    r.section(t("Theme"));
+    let names: Vec<&str> = THEMES.iter().map(|&th| Command::get(Cmd::Theme(th)).text()).collect();
+    let mut texts = names.clone();
+    texts.extend([t("Theme"), t("Colors")]);
+    if r.visible(&texts) {
+        let p = r.p;
+        let mut cards = div().flex().flex_wrap().gap(px(12.0));
+        for (&th, name) in THEMES.iter().zip(&names) {
+            cards = cards.child(theme_card(th, name, s.theme == th, p).on_click(move |_, _, cx| {
+                update_settings(cx, |s| s.theme = th);
+            }));
+        }
+        r.add(cards);
+    }
+
+    r.section(t("Menu bar"));
+    r.toggle(
+        Command::get(Cmd::AlwaysShowMenuBar).text(),
+        t("Otherwise Alt or F10 shows it. Every function of filemar is in the menu bar."),
+        s.always_show_menu,
+        |s, v| s.always_show_menu = v,
+    );
+
+    r.section(t("Motion and rendering"));
+    let motion = [
+        (ReduceMotion::Automatic, t("Automatic (fewer frames without a graphics card)")),
+        (ReduceMotion::On, t("On")),
+        (ReduceMotion::Off, t("Off")),
+    ];
+    r.choice(
+        t("Reduce motion"),
+        t("On skips animations such as tabs sliding aside and groups collapsing. Automatic keeps them without a graphics card, at 20 frames per second, and turns off menu effects."),
+        s.reduce_motion,
+        &motion,
+        |s, v| s.reduce_motion = v,
+        cx,
+    );
+    let renderers = [
+        (RendererChoice::Automatic, t("Automatic")),
+        (RendererChoice::Cpu, t("Processor (CPU)")),
+        (RendererChoice::Gpu, t("Graphics card (GPU)")),
+    ];
+    r.choice(
+        t("Renderer"),
+        t("Automatic starts on the processor and switches to a real graphics card when there is one. Takes effect after restarting filemar."),
+        s.renderer,
+        &renderers,
+        |s, v| s.renderer = v,
+        cx,
+    );
+}
+
+/// A check box for a setting kept by the OS, disabled until its state is known.
+fn os_switch(
+    r: &mut Rows,
+    switch: &OsSwitch,
+    label: &str,
+    help: &str,
+    error: &'static str,
+    field: fn(&mut SettingsDialog) -> &mut OsSwitch,
+    cx: &mut Context<SettingsDialog>,
+) {
+    if !r.visible(&[label, help, "autostart"]) {
+        return;
+    }
+    let on = switch.enabled.unwrap_or(false);
+    let known = switch.enabled.is_some();
+    let p = r.p;
+    let id = SharedString::from(format!("os-{label}"));
+    let box_ = checkbox(id, on, label.to_owned(), p).when(!known, |d| d.text_color(p.text_tertiary)).when(known, |d| {
+        d.on_click(cx.listener(move |this, _, _, cx| {
+            field(this).set(!on);
+            cx.notify();
+        }))
+    });
+    r.add(box_);
+    match &switch.error {
+        Some(e) => r.help(&error.replacen("{}", e, 1)),
+        None if known => r.help(help),
+        None => r.help(t("Checking …")),
+    }
+}
+
+pub fn windows(r: &mut Rows, s: &Settings) {
+    r.section(t("Notification area (tray)"));
+    r.toggle(t("Show an icon in the notification area"), "", s.show_tray_icon, |s, v| s.show_tray_icon = v);
+    let tray = s.show_tray_icon;
+    r.toggle_enabled(t("Minimize to the notification area"), "", s.minimize_to_tray, tray, |s, v| {
+        s.minimize_to_tray = v
+    });
+    r.toggle_enabled(
+        t("Keep running in the notification area when the last window closes"),
+        t("Folders opened from outside then appear at once."),
+        s.keep_running_in_tray,
+        tray,
+        |s, v| s.keep_running_in_tray = v,
+    );
+    r.toggle_enabled(t("Start minimized when started at sign-in"), "", s.start_minimized, tray, |s, v| {
+        s.start_minimized = v
+    });
+
+    r.section(t("Tabs"));
+    r.toggle(
+        t("Ask before closing three or more tabs at once"),
+        t("Close other tabs, close tabs to the right and close group."),
+        s.confirm_close_tabs,
+        |s, v| s.confirm_close_tabs = v,
+    );
+
+    r.section(t("Instances"));
+    r.toggle(
+        t("Single instance – further starts open in the running filemar"),
+        t("Otherwise every start runs its own filemar. Takes effect after restarting filemar."),
+        s.single_instance,
+        |s, v| s.single_instance = v,
+    );
+}

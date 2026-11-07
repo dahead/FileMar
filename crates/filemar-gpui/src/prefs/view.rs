@@ -1,0 +1,155 @@
+//! Drawing of the settings window: search box and page list on the left, the page (or the search results over
+//! all pages) on the right in a scroll area, "Close" at the bottom. Keys: Esc clears the search or closes, Tab
+//! moves between the search box and the page, a recorded shortcut takes every key first.
+
+use super::rows::Rows;
+use super::{Page, SettingsDialog, SettingsEvent, about, custom, files, pages, shortcuts, updates};
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m};
+use crate::widgets::controls::{help_text, nav_item};
+use crate::widgets::{button, modal, scroll, text_field};
+use filemar_core::i18n::t;
+use gpui::{
+    AnyElement, Context, Div, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
+    Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+
+impl Render for SettingsDialog {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        // The language may have changed since the field was made.
+        self.search.update(cx, |s, _| s.set_placeholder(t("Find in settings")));
+        let screen = window.viewport_size();
+        let width = m::SETTINGS_WIDTH.min(f32::from(screen.width) - 96.0);
+        let height = m::SETTINGS_HEIGHT.min(f32::from(screen.height) - 96.0);
+        let column = self.pages(p, window, cx);
+        let content = scroll::scroll_area(
+            "settings-page",
+            &self.scroll,
+            div().flex().flex_col().gap(px(4.0)).pr(px(16.0)).pb(px(m::SETTINGS_CARD_PAD)).children(column),
+            p,
+        );
+        modal::dialog_frame(width, p)
+            .id("settings")
+            .h(px(height))
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(8.0))
+                    .child(self.nav(p, window, cx))
+                    .child(div().w(px(1.0)).h_full().bg(p.divider).mx(px(8.0)))
+                    .child(div().flex().flex_col().flex_1().min_w_0().child(content).child(self.footer(p, cx))),
+            )
+    }
+}
+
+impl SettingsDialog {
+    fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.shortcuts.recording() {
+            cx.stop_propagation();
+            if shortcuts::capture(&mut self.shortcuts, &e.keystroke, cx) {
+                cx.notify();
+            }
+            cx.notify();
+            return;
+        }
+        match e.keystroke.key.as_str() {
+            "escape" => {
+                if self.search.read(cx).text().is_empty() {
+                    cx.emit(SettingsEvent::Close);
+                } else {
+                    self.search.update(cx, |s, cx| s.set_text("", cx));
+                }
+            }
+            "tab" => {
+                let search = self.search.read(cx).focus_handle(cx);
+                let target = if search.is_focused(window) { self.focus.clone() } else { search };
+                window.focus(&target, cx);
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn nav(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let searching = !self.search.read(cx).text().trim().is_empty();
+        let mut nav = div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(m::SETTINGS_NAV_WIDTH))
+            .gap(px(2.0))
+            .child(text_field(&self.search, p, window, cx).mb(px(8.0)));
+        for page in Page::ALL {
+            let selected = !searching && page == self.page;
+            nav = nav.child(
+                nav_item(("page", page as usize), page.title(), selected, p)
+                    .on_click(cx.listener(move |this, _, window, cx| this.show_page(page, window, cx))),
+            );
+        }
+        nav
+    }
+
+    fn footer(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_end()
+            .gap(px(12.0))
+            .pt(px(12.0))
+            .child(help_text(t("Changes take effect immediately."), p))
+            .child(button("close", t("Close"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))))
+    }
+
+    /// The shown page, or every page through the search filter.
+    fn pages(&mut self, p: &'static Palette, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let search = self.search.read(cx).text().trim().to_owned();
+        let filter = search.to_lowercase();
+        let mut rows = Rows::new(&filter, p, self.menus.view());
+        if rows.searching() {
+            for page in Page::ALL {
+                self.page_rows(page, &mut rows, window, cx);
+            }
+            if rows.shown == 0 {
+                let text = filemar_core::tf!("No settings match “{}”.", search);
+                rows.add(div().pt(px(24.0)).text_color(p.text_secondary).child(text));
+            }
+        } else {
+            self.page_rows(self.page, &mut rows, window, cx);
+        }
+        rows.finish()
+    }
+
+    fn page_rows(&mut self, page: Page, r: &mut Rows, window: &mut Window, cx: &mut Context<Self>) {
+        r.page(page.title());
+        let settings = Shared::get(cx).settings.clone();
+        match page {
+            Page::General => pages::general(r, &settings, self, cx),
+            Page::Appearance => pages::appearance(r, &settings, cx),
+            Page::Files => {
+                files::files(r, &settings, self, window, cx);
+                self.pinned.rows(r, &settings, self.tx.clone(), cx);
+            }
+            Page::Shell => files::shell(r, &settings, cx),
+            Page::Windows => pages::windows(r, &settings),
+            Page::Shortcuts => shortcuts::rows(self, r, &settings, window, cx),
+            Page::Updates => updates::rows(r, &settings, self.update_host.clone(), self, window, cx),
+            Page::Commands => custom::rows(self, r, &settings, window, cx),
+            Page::Groups => {
+                let host = self.group_host.clone();
+                self.groups.rows(r, host, window, cx);
+            }
+            Page::About => {
+                about::rows(r, &self.renderer, cx);
+                let tx = self.tx.clone();
+                self.backup.rows(r, &settings, tx, window, cx);
+            }
+        }
+    }
+}

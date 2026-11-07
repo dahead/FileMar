@@ -11,8 +11,10 @@
 mod app;
 mod archive;
 mod commands;
+mod dialogs;
 mod list;
 mod persist;
+mod prefs;
 mod shared;
 mod tabs;
 mod theme;
