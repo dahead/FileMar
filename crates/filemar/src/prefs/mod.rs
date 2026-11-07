@@ -123,7 +123,7 @@ impl SettingsDialog {
         let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
         self.hold_esc = esc && (self.shortcuts.recording() || !self.search.is_empty());
         let screen = ui.ctx().content_rect();
-        let size = vec2(m::SETTINGS_WIDTH.min(screen.width() - 48.0), m::SETTINGS_HEIGHT.min(screen.height() - 48.0));
+        let size = vec2(m::SETTINGS_WIDTH.min(screen.width() - 96.0), m::SETTINGS_HEIGHT.min(screen.height() - 96.0));
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let footer = m::CONTROL_HEIGHT + 12.0;
         let nav = Rect::from_min_size(rect.min, vec2(m::SETTINGS_NAV_WIDTH, rect.height()));

@@ -152,7 +152,9 @@ impl App {
             _ => tf!("Permanently delete {} items?", paths.len()),
         };
         let mut answer = None;
-        let modal = egui::Modal::new(egui::Id::unique("confirm_delete")).show(ctx, |ui| {
+        let palette = crate::theme::palette_ctx(shared.settings.theme, ctx);
+        let frame = crate::theme::dialog_frame(ctx, palette);
+        let modal = egui::Modal::new(egui::Id::unique("confirm_delete")).frame(frame).show(ctx, |ui| {
             ui.set_width(m::DIALOG_WIDTH);
             ui.label(RichText::new(t("Delete permanently")).size(m::FONT_HEADING).strong());
             ui.add_space(8.0);
