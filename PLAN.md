@@ -873,8 +873,10 @@ User decision of 2026-11-07. Starts when the user starts it; nothing is done yet
   Today's self-test ends at 300–350 MB (7 tabs with 100k folders) and starts at ~105 MB (CPU renderer) /
   ~215 MB (GPU probe loads the driver libraries). Steps:
   - [ ] Define the measurement first: scenario (start, a few folders, a 100k folder, tabs; thumbnails off, reduce
-    motion on) and the number (Windows: private working set; Linux: RSS and the private part, `RssAnon`/USS –
-    GPU driver libraries are file-backed and shared); add it to the self-test as a budget check that fails > 100 MB.
+    motion on). **The limit is the application's own memory, not the GPU driver** (user, 2026-11-07): the driver's
+    libraries and its allocations do not count. Number: the process' private memory (Linux `RssAnon`, Windows
+    private working set) without the driver's share, cross-checked with the allocator's bytes in use; add it to the
+    self-test as a budget check that fails > 100 MB (and log the full RSS next to it).
   - [ ] Find where the memory goes: listings and the per-tab folder cache (several 100k snapshots per tab),
     search results, icon/thumbnail caches, fonts and glyph atlases, GPU driver and textures, allocator retention
     (mimalloc), thread stacks.
@@ -884,8 +886,6 @@ User decision of 2026-11-07. Starts when the user starts it; nothing is done yet
 - Open questions for the start of the phase:
   - GPUI always needs a GPU API (Linux Vulkan, Windows DirectX): on machines without a GPU (the Windows dev VM over
     RDP, Linux without a GPU) it runs on WARP / lavapipe – check speed and memory there; the CPU renderer is gone.
-  - Does 100 MB hold with GPUI's GPU driver loaded (Mesa RADV pulls in `libLLVM`, ~80 MB file-backed RSS)? This
-    decides which number counts.
   - Order: memory work in core/platform first (stays with any UI), then the GPUI port – or both together.
 
 ---
