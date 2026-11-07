@@ -20,19 +20,7 @@ impl Root {
             Cmd::CloseTabsToRight => self.tabs.active + 1 < n,
             Cmd::NextTab | Cmd::PreviousTab => n > 1,
             Cmd::SwitchTab(k) => k == 9 || (k as usize) <= n,
-            _ => {
-                let Some(list) = self.active_list() else { return true };
-                let list = list.read(cx);
-                let selected = list.selected_count();
-                match cmd {
-                    Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::Copy | Cmd::Open => {
-                        selected > 0
-                    }
-                    Cmd::RenameMultiple => selected > 1,
-                    Cmd::CompressToZip | Cmd::CreateShortcut => selected > 0,
-                    _ => true,
-                }
-            }
+            _ => self.ops_command_enabled(cmd, cx),
         }
     }
 

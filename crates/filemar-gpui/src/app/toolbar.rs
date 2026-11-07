@@ -97,8 +97,8 @@ impl Root {
             let mut item = Item::icon(("custom", i), Glyph::New).tooltip(command.name.clone());
             item.glyph = None;
             item.label = Some(command.name.clone().into());
-            left = left.child(toolbar::button(item, p).on_click(cx.listener(move |root, _, window, cx| {
-                root.run_custom_command(i, window, cx);
+            left = left.child(toolbar::button(item, p).on_click(cx.listener(move |root, _, _, cx| {
+                root.run_custom_command(i, cx);
             })));
         }
 

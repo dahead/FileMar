@@ -16,6 +16,7 @@ impl Render for Root {
         let p = theme::palette(Shared::get(cx).settings.theme, window);
         let title = self.tabs.active_tab().path.display().to_string();
         window.set_window_title(&format!("{title} – filemar"));
+        crate::drop::begin_frame();
         let content: AnyElement = match self.active_list() {
             Some(list) => list.into_any_element(),
             None => div().into_any_element(),
@@ -26,6 +27,7 @@ impl Render for Root {
             .key_context("Window")
             .on_key_down(cx.listener(Self::key_down))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
+            .on_drag_move(cx.listener(Self::file_drag_moved))
             .size_full()
             .flex()
             .flex_col()
@@ -38,8 +40,9 @@ impl Render for Root {
             .child(self.nav_strip(&title, p))
             .child(self.command_bar(p, window, cx))
             .child(div().flex_1().min_h_0().bg(p.content).child(content))
-            .child(self.status_bar(p, cx))
             .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
+            .child(self.status_bar(p, window, cx))
+            .children(self.ops_layers(p, window, cx))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
     }
 }
@@ -82,7 +85,7 @@ impl Root {
             .child(title.to_owned())
     }
 
-    fn status_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut status = String::new();
         if let Some(list) = self.active_list() {
             let list = list.read(cx);
@@ -110,6 +113,8 @@ impl Root {
             .text_size(px(m::FONT_SMALL))
             .text_color(p.text_secondary)
             .on_mouse_down(MouseButton::Right, cx.listener(|_, _, _, _| {}))
+            .gap(px(16.0))
             .child(status)
+            .children(self.ops_status(p, window, cx))
     }
 }

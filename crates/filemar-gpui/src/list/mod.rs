@@ -4,6 +4,7 @@
 pub mod format;
 mod keys;
 mod loader;
+mod ops_api;
 mod selection;
 mod view;
 
@@ -61,6 +62,8 @@ pub struct FileList {
     palette: &'static Palette,
     /// Reused text buffer for formatting cells.
     buf: String,
+    /// The drag of this list's rows (filled with the selection when a drag starts).
+    file_drag: crate::drop::FileDrag,
 }
 
 impl FileList {
@@ -97,6 +100,7 @@ impl FileList {
             reselect: None,
             palette: crate::theme::palettes::light(),
             buf: String::new(),
+            file_drag: crate::drop::FileDrag::new(),
         }
     }
 
@@ -206,6 +210,8 @@ impl FileList {
                         sort::sort_indices(&self.listing, &mut self.order, self.sort);
                     }
                     self.rebuild_view();
+                    // The listing may have arrived in this drain (`Complete`): the selection must cover it.
+                    self.sel.resize(self.listing.len());
                     // Going up: the folder we came from gets the cursor.
                     if let Some(name) = self.reselect.take()
                         && let Some(item) = self.listing.find(&name)

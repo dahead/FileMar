@@ -34,7 +34,8 @@ impl Render for FileList {
                 .px(px(m::LIST_MARGIN))
                 .into_any_element()
         };
-        div()
+        let drop_bg = mix(p.content, p.accent, 0.08);
+        let list = div()
             .key_context("FileList")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
@@ -45,7 +46,8 @@ impl Render for FileList {
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .child(self.header(p, cx))
-            .child(body)
+            .child(body);
+        self.ops_background(list, drop_bg)
     }
 }
 
@@ -96,12 +98,15 @@ impl FileList {
         let p = self.palette;
         let selected_bg = mix(p.content, p.accent, 0.20);
         let hover_bg = mix(p.content, p.text, 0.06);
+        let drop_bg = mix(p.content, p.accent, 0.30);
+        let cut = self.cut_names(cx).cloned();
         let mut out = Vec::with_capacity(range.len());
         for row in range {
             let item = self.view[row];
             let it = *self.listing.item(item as usize);
             let selected = self.sel.is_selected(item);
             let focused = self.sel.cursor == Some(item);
+            let faded = it.is_hidden() || cut.as_ref().is_some_and(|c| c.contains(self.listing.name(item as usize)));
             let mut el = div()
                 .id(row)
                 .flex()
@@ -111,6 +116,7 @@ impl FileList {
                 .rounded(px(m::RADIUS_CONTROL as f32))
                 .when(selected, |d| d.bg(selected_bg))
                 .when(!selected, |d| d.hover(|s| s.bg(hover_bg)))
+                .when(faded, |d| d.opacity(m::HIDDEN_OPACITY))
                 .border_1()
                 .border_color(if focused { p.accent } else { gpui::transparent_black().into() })
                 .on_mouse_down(
@@ -162,7 +168,7 @@ impl FileList {
                         .child(SharedString::from(buf.clone())),
                 );
             }
-            out.push(el.into_any_element());
+            out.push(self.ops_row(el, item, drop_bg, cx).into_any_element());
         }
         out
     }

@@ -118,6 +118,17 @@ pub trait Platform: Send + Sync {
     /// (events through `events`) and can drag files out ([`dnd::DndWindow::start_drag`]). Call once per window,
     /// on the UI thread, after the window was created. `None` where native drag & drop is unavailable.
     fn attach_dnd(&self, window: dnd::NativeWindow, events: dnd::DndCallback) -> Option<Box<dyn dnd::DndWindow>>;
+    /// Drags `paths` out of the app while the primary pointer button is down, without making any window a drop
+    /// target (for UI toolkits that are drop targets themselves). Returns at once; `ended` gets
+    /// [`dnd::DndEvent::DragEnded`]. `Unsupported` where the platform cannot do it.
+    fn start_file_drag(
+        &self,
+        _paths: &[PathBuf],
+        _allowed: dnd::DropEffects,
+        _ended: dnd::DndCallback,
+    ) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
     /// Shows the system's own context menu for `paths` (all in one folder) at screen position `at` (physical
     /// pixels) and runs the chosen entry ([`Capabilities::native_menu`]). Returns at once; the menu runs on its
     /// own thread.

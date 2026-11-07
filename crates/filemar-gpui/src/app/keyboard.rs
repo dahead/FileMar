@@ -38,6 +38,9 @@ impl Root {
             self.run_command(zoom_in, window, cx);
             return;
         }
+        if self.context_menu_key(e, window, cx) {
+            return;
+        }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         // While typing into a text field, plain keys (Space, letters, Delete …) are text, not commands.
         let m = shortcut.modifiers;
