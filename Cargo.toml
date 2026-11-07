@@ -16,8 +16,8 @@ egui-winit = "0.37"
 egui-wgpu = "0.37"
 winit = "0.30"
 softbuffer = "0.4"
-# egui_software_backend, egui 0.37 port (imported as `egui_software_backend`)
-hdrshot-egui-backend = "0.2"
+# CPU rasterizer (egui_software_backend, vendored and parallelized)
+filemar-egui-software = { path = "crates/filemar-egui-software" }
 pollster = "1"
 mimalloc = "0.1"
 

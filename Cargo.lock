@@ -1192,8 +1192,8 @@ dependencies = [
  "egui-wgpu",
  "egui-winit",
  "filemar-core",
+ "filemar-egui-software",
  "filemar-platform",
- "hdrshot-egui-backend",
  "memmap2",
  "mimalloc",
  "notify",
@@ -1227,6 +1227,17 @@ dependencies = [
  "unicode-width",
  "vtparse",
  "zip",
+]
+
+[[package]]
+name = "filemar-egui-software"
+version = "0.1.0"
+dependencies = [
+ "ahash",
+ "constify",
+ "egui",
+ "rayon",
+ "strength_reduce",
 ]
 
 [[package]]
@@ -1619,18 +1630,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
  "foldhash 0.2.0",
-]
-
-[[package]]
-name = "hdrshot-egui-backend"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "088cf499827bfe1ffd6d6c860d1e3c31f52543a7fcc0f1f1734e8d92e79b9319"
-dependencies = [
- "ahash",
- "constify",
- "egui",
- "strength_reduce",
 ]
 
 [[package]]

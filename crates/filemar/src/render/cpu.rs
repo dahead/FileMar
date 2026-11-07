@@ -2,7 +2,7 @@
 //! (GDI on Windows, X11 / Wayland shared memory on Linux). No GPU, no DirectX / OpenGL / Vulkan.
 
 use super::Renderer;
-use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
+use filemar_egui_software::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use std::num::NonZeroU32;
 use std::sync::Arc;
 use winit::window::Window;
