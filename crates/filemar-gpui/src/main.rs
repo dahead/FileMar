@@ -17,6 +17,7 @@ mod persist;
 mod shared;
 mod tabs;
 mod theme;
+mod toolbar;
 mod trace;
 mod update;
 mod widgets;
