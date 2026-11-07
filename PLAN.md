@@ -28,7 +28,7 @@ newer than this plan go into the phase whose area they belong to.
 | 13 – Further features | **done** (2026-11-06), Linux checked headless; Windows-only parts (signature, version, ACL, network dialogs) clippy clean, not run |
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
-| 16 – Remaining FileMan features | **next** – list in phase 16 (audit of 2026-11-07) |
+| 16 – Remaining FileMan features | **in progress** – done: close confirmation, groups across windows, folder-tinted tabs, drive labels; open: Explorer command line, This PC in "Open folders with filemar" (list in phase 16) |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -799,6 +799,22 @@ Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, uncha
 - [x] Tabs show the folder color as a tinted background as well (inactive tabs outside groups).
 - [x] Drive labels in This PC: Windows "System (C:)", Linux "label (/dev/sda1)" (file system label from
   `/dev/disk/by-label`, else the mount folder name).
+- [ ] Explorer-style command line (FileMan `Shell/ExplorerArgs.cs`), parsed in core, used for the first start and for
+  arguments handed to the running instance. Today only a plain path works (`main.rs` `resolve_arg`):
+  - [ ] `/select,<file>` (also `/select <file>`): open its folder and select the file ("Show in folder" of other
+    programs).
+  - [ ] `/e,`, `/root,`, `/n`, `/separate`, `/idlist` are accepted and ignored (today a switch is taken as a path).
+  - [ ] `shell:` folders (`shell:Downloads`, `shell:Desktop`, …) resolved to their path.
+  - [ ] `::{CLSID}`: `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}` opens This PC.
+  - [ ] `file:///…` URLs (percent-decoded).
+  - [ ] Windows: what filemar cannot show (Control Panel, Recycle Bin, other CLSIDs) is handed to explorer.exe with
+    the unchanged arguments.
+  - [ ] Commas and quotes split like Explorer does.
+- [ ] "Open folders with filemar" (`windows/default_fm.rs`) also registers `CLSID\{20D04FE0-…}` (This PC, e.g. the
+  desktop icon) with `"::{20D04FE0-…}"` as argument, like FileMan (needs the `::{CLSID}` argument above).
+- [ ] Decide: tabs between two separate filemar processes (single instance off). Today tabs only move between
+  windows of one process (`TabBundle` + `Request`, `Shared::windows`); the single-instance pipe/socket only takes a
+  command line and is no API. FileMan has no API either – noted as an open question, not a FileMan feature.
 - Later (user, 2026-11-07): self-test scenarios FileMan has and filemar lacks (`FILEMAR_BENCH_ONLY`): exit, shell,
   show, windows, fileops, groups, sessions, rename, zip, typeahead, network – once every feature is in, to check them.
 - Not now (user, 2026-11-07): quick look with Windows preview handlers.
