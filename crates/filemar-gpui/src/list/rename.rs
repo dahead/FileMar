@@ -8,7 +8,7 @@ use super::receive::Async;
 use super::selection::row_of;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
-use crate::widgets::text_input::{InputEvent, TextInput};
+use crate::widgets::{InputEvent, TextInput};
 use filemar_core::naming::split_name;
 use filemar_core::settings::{Column, ViewMode};
 use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
@@ -20,6 +20,8 @@ pub(super) struct Rename {
     pub input: Option<(Entity<TextInput>, Subscription)>,
     /// Why the current text is not a valid name.
     pub problem: Option<&'static str>,
+    /// The field got the keyboard (a blur before that is not the user leaving it).
+    focused: bool,
 }
 
 impl FileList {
@@ -32,7 +34,7 @@ impl FileList {
             self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next());
         let Some(item) = item else { return };
         let name = self.listing.name(item as usize).to_owned();
-        self.rename = Some(Rename { item, original: name, input: None, problem: None });
+        self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false });
         self.scroll.to_item = Some(item);
         cx.notify();
     }
@@ -58,16 +60,27 @@ impl FileList {
         let sub = cx.subscribe_in(&input, window, |list, _, event: &InputEvent, window, cx| match event {
             InputEvent::Submit => list.finish_rename(true, window, cx),
             InputEvent::Cancel => list.finish_rename(false, window, cx),
+            // Switching to another window keeps the rename open (like Explorer); the field has the keyboard
+            // again when the window comes back.
             InputEvent::Blur => {
-                if list.rename.is_some() {
+                if list.rename.as_ref().is_some_and(|r| r.focused) && window.is_window_active() {
                     list.finish_rename(true, window, cx);
                 }
             }
             InputEvent::Changed => list.check_rename(cx),
             InputEvent::Key(_) => {}
         });
+        // Focused once the field is part of the drawn frame.
         let focus = input.read(cx).focus_handle(cx);
-        window.focus(&focus, cx);
+        let list = cx.entity().downgrade();
+        window.on_next_frame(move |window, cx| {
+            window.focus(&focus, cx);
+            let _ = list.update(cx, |l, _| {
+                if let Some(r) = &mut l.rename {
+                    r.focused = true;
+                }
+            });
+        });
         if let Some(r) = &mut self.rename {
             r.input = Some((input, sub));
         }

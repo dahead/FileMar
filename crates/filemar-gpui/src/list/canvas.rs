@@ -44,12 +44,8 @@ pub(super) fn icon_cell(icon: f32) -> V2 {
 
 /// The canvas element painting `list`.
 pub(super) fn element(list: Entity<FileList>) -> impl IntoElement {
-    let pre = list.clone();
     canvas(
-        move |bounds, window, _cx| {
-            let _ = &pre;
-            window.insert_hitbox(bounds, HitboxBehavior::Normal)
-        },
+        move |bounds, window, _cx| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |bounds, hitbox, window, cx| list.update(cx, |l, cx| l.paint(bounds, hitbox, window, cx)),
     )
     .size_full()
