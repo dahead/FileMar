@@ -1,0 +1,183 @@
+//! What the file operations draw in the window: the status bar entry (summary and overall progress, a click opens
+//! the panel; short messages), and the layers above the content – the "File operations" panel and the modal
+//! dialogs (permanent delete, extract to).
+
+use super::Root;
+use super::file_ops::OpsDialog;
+use crate::ops::{Operations, card, panel, progress};
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m, mix};
+use crate::widgets::{Tooltip, button, primary_button, text_field};
+use filemar_core::i18n::t;
+use filemar_core::settings::ReduceMotion;
+use filemar_core::tf;
+use gpui::{
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+
+impl Root {
+    fn reduced_motion(cx: &gpui::App) -> bool {
+        Shared::get(cx).settings.reduce_motion == ReduceMotion::On
+    }
+
+    /// Status bar items of the file operations: the message, and while operations run (or finished with errors)
+    /// their summary and overall progress.
+    pub(super) fn ops_status(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut items = Vec::new();
+        if let Some((text, error)) = &self.fops.message {
+            let color = if *error { card::error(p) } else { p.text_secondary };
+            items.push(div().min_w_0().truncate().text_color(color).child(text.clone()).into_any_element());
+        }
+        let ops = Operations::get(cx);
+        let active = ops.active_count();
+        if active == 0 && ops.error_count() == 0 {
+            return items;
+        }
+        let color = if ops.any_conflict() {
+            card::warn(p)
+        } else if active == 0 {
+            card::error(p)
+        } else {
+            p.text_secondary
+        };
+        let summary = div()
+            .id("ops-status")
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .max_w(px(m::OPS_STATUS_MAX_WIDTH + m::OPS_STATUS_BAR_WIDTH))
+            .cursor_pointer()
+            .tooltip(Tooltip::text(t("Show file operations")))
+            .on_click(cx.listener(|root, _, _, cx| {
+                root.fops.panel_open = true;
+                cx.notify();
+            }))
+            .child(div().min_w_0().truncate().text_color(color).child(ops.summary()));
+        let summary = if active > 0 {
+            let bar = progress::bar(&ops.total_glide, ops.is_indeterminate(), 4.0, p, Self::reduced_motion(cx), window);
+            summary.child(div().flex_none().w(px(m::OPS_STATUS_BAR_WIDTH)).child(bar))
+        } else {
+            summary
+        };
+        items.push(div().flex_1().into_any_element());
+        items.push(summary.into_any_element());
+        items
+    }
+
+    /// The panel and the modal dialog, drawn above the window's content.
+    pub(super) fn ops_layers(
+        &self,
+        p: &'static Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let mut layers = Vec::new();
+        if self.fops.panel_open {
+            let entity = cx.entity();
+            let close = move |window: &mut Window, cx: &mut gpui::App| {
+                entity.update(cx, |root, cx| {
+                    root.fops.panel_open = false;
+                    root.focus_list(window, cx);
+                    cx.notify();
+                })
+            };
+            layers.push(panel::panel(p, Self::reduced_motion(cx), close, window, cx));
+        }
+        if let Some(dialog) = &self.fops.dialog {
+            layers.push(self.ops_dialog(dialog, p, window, cx));
+        }
+        layers
+    }
+
+    fn ops_dialog(&self, dialog: &OpsDialog, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let (title, body, primary, cancel_label) = match dialog {
+            OpsDialog::ConfirmDelete(paths) => {
+                let question = match &paths[..] {
+                    [one] => {
+                        let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        tf!("Permanently delete “{}”?", name)
+                    }
+                    _ => tf!("Permanently delete {} items?", paths.len()),
+                };
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(question)
+                    .child(div().text_color(p.text_secondary).child(t("This cannot be undone.")));
+                (t("Delete permanently"), body.into_any_element(), t("Delete"), t("Cancel"))
+            }
+            OpsDialog::ExtractTo(_, input) => {
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .child(t("Target folder (created if needed; existing files are kept):"))
+                    .child(text_field(input, p, window, cx));
+                (t("Extract to"), body.into_any_element(), t("Extract"), t("Cancel"))
+            }
+        };
+        let primary = primary_button("ops-dialog-ok", primary, p)
+            .on_click(cx.listener(|root, _, window, cx| root.ops_dialog_accept(window, cx)));
+        let cancel = button("ops-dialog-cancel", cancel_label, p)
+            .on_click(cx.listener(|root, _, window, cx| root.close_ops_dialog(window, cx)));
+        let card = div()
+            .id("ops-dialog")
+            .occlude()
+            .w(px(if matches!(dialog, OpsDialog::ExtractTo(..)) { m::DIALOG_WIDTH + 120.0 } else { m::DIALOG_WIDTH }))
+            .flex()
+            .flex_col()
+            .gap(px(16.0))
+            .p(px(m::DIALOG_PADDING as f32))
+            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .bg(p.popup)
+            .border_1()
+            .border_color(mix(p.divider, p.text, 0.2))
+            .shadow_lg()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(body)
+            .child(div().flex().justify_end().gap(px(8.0)).child(primary).child(cancel));
+        div()
+            .id("ops-dialog-backdrop")
+            .track_focus(&self.fops.dialog_focus)
+            .key_context("Dialog")
+            .on_key_down(cx.listener(Self::ops_dialog_key))
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui::Rgba { a: 0.3, ..gpui::black().into() })
+            .on_mouse_down(MouseButton::Left, cx.listener(|root, _, window, cx| root.close_ops_dialog(window, cx)))
+            .child(card)
+            .into_any_element()
+    }
+
+    /// Keys of the modal dialog: Enter runs the default button, Esc cancels; no key reaches anything behind it.
+    fn ops_dialog_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match e.keystroke.key.as_str() {
+            "enter" => self.ops_dialog_accept(window, cx),
+            "escape" => self.close_ops_dialog(window, cx),
+            _ => {}
+        }
+        cx.stop_propagation();
+    }
+
+    pub(super) fn ops_dialog_accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match &self.fops.dialog {
+            Some(OpsDialog::ConfirmDelete(_)) => self.confirm_delete(window, cx),
+            Some(OpsDialog::ExtractTo(archives, input)) => {
+                let target = input.read(cx).text().trim().to_owned();
+                if target.is_empty() {
+                    return;
+                }
+                let archives = archives.clone();
+                self.close_ops_dialog(window, cx);
+                self.extract_to(archives, target.into(), cx);
+            }
+            None => {}
+        }
+    }
+}

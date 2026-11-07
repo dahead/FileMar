@@ -3,9 +3,19 @@
 //! command does is in [`commands`]. State shared by all windows lives in the [`Shared`](crate::shared::Shared)
 //! global.
 
+mod archive;
+mod clipboard;
 mod commands;
+mod context_menu;
+mod dnd;
+mod external;
+mod file_ops;
 mod keyboard;
 mod layout;
+mod ops_commands;
+mod ops_view;
+
+pub use dnd::external_payload;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
@@ -29,6 +39,8 @@ pub struct Root {
     font: Option<SharedString>,
     /// Subscriptions to the tabs' lists, by tab id.
     list_subs: Vec<(u64, Subscription)>,
+    /// File operations of this window: panel, dialogs, undo stack, status message.
+    pub(crate) fops: file_ops::FileOpsState,
 }
 
 impl Root {
@@ -41,7 +53,9 @@ impl Root {
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
+            fops: file_ops::FileOpsState::new(cx),
         };
+        root.init_file_ops(window, cx);
         root.ensure_list(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.
@@ -87,10 +101,7 @@ impl Root {
                 tab.path = folder.clone();
                 self.tabs.changed = true;
             }
-            ListEvent::ContextMenu(at) => {
-                let entries = self.list_menu_entries(cx);
-                self.open_menu(entries, *at, window, cx);
-            }
+            ListEvent::ContextMenu(at) => self.show_list_context_menu(*at, window, cx),
         }
         cx.notify();
     }
@@ -112,29 +123,6 @@ impl Root {
         self.ensure_list(window, cx);
         self.focus_list(window, cx);
         cx.notify();
-    }
-
-    /// Entries of the file list's context menu: commands from the registry.
-    fn list_menu_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
-        use crate::commands::{Cmd, Command};
-        let entity = cx.entity();
-        let item = |cmd: Cmd| {
-            let entity = entity.clone();
-            let command = Command::get(cmd);
-            MenuEntry::item(command.text(), move |window, cx| {
-                entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
-            })
-            .shortcut(command.shortcut_label())
-        };
-        vec![
-            item(Cmd::Open),
-            item(Cmd::OpenInNewTab),
-            MenuEntry::Separator,
-            item(Cmd::SelectAll),
-            item(Cmd::InvertSelection),
-            MenuEntry::Separator,
-            item(Cmd::Refresh),
-        ]
     }
 
     /// Opens a popup menu at window position `at`; it closes itself when an entry is chosen or on a click outside.

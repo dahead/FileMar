@@ -4,6 +4,7 @@
 pub mod format;
 mod keys;
 mod loader;
+mod ops_api;
 mod selection;
 mod view;
 
@@ -61,6 +62,8 @@ pub struct FileList {
     palette: &'static Palette,
     /// Reused text buffer for formatting cells.
     buf: String,
+    /// The drag of this list's rows (filled with the selection when a drag starts).
+    file_drag: crate::drop::FileDrag,
 }
 
 impl FileList {
@@ -97,6 +100,7 @@ impl FileList {
             reselect: None,
             palette: crate::theme::palettes::light(),
             buf: String::new(),
+            file_drag: crate::drop::FileDrag::new(),
         }
     }
 

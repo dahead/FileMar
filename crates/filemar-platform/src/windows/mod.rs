@@ -174,6 +174,15 @@ impl Platform for WindowsPlatform {
         dnd::attach(window, events)
     }
 
+    fn start_file_drag(
+        &self,
+        paths: &[PathBuf],
+        allowed: crate::dnd::DropEffects,
+        ended: DndCallback,
+    ) -> io::Result<()> {
+        dnd::start_file_drag(paths, allowed, ended)
+    }
+
     fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
         context_menu::show(paths, parent, at)
     }
