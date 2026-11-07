@@ -5,7 +5,6 @@ use super::Root;
 use crate::shared::Shared;
 use crate::theme::{self, Palette, metrics as m, mix};
 use crate::widgets::menu;
-use filemar_core::i18n::t;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -80,18 +79,11 @@ impl Root {
 
     fn status_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let mut status = String::new();
+        let mut message = None;
         if let Some(list) = self.active_list() {
-            let list = list.read(cx);
-            status = filemar_core::tf!("{} items", list.shown_count());
-            if list.selected_count() > 0 {
-                status.push_str("  |  ");
-                status.push_str(&list.selected_count().to_string());
-                status.push_str(t(" selected"));
-            }
-            if list.is_loading() {
-                status.push_str("  |  ");
-                status.push_str(t("Loading …"));
-            }
+            let text = list.read(cx).status_text();
+            status = text.main;
+            message = text.message;
         }
         div()
             .id("status_bar")
@@ -106,6 +98,8 @@ impl Root {
             .text_size(px(m::FONT_SMALL))
             .text_color(p.text_secondary)
             .on_mouse_down(MouseButton::Right, cx.listener(|_, _, _, _| {}))
+            .gap(px(16.0))
             .child(status)
+            .children(message.map(|(text, error)| div().when(error, |d| d.text_color(gpui::rgb(0xC42B1C))).child(text)))
     }
 }

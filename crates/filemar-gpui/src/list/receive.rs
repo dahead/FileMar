@@ -1,0 +1,151 @@
+//! Results of the list's background work: streamed folder batches from the [`Loader`], search hits, and the small
+//! jobs (opening files, renaming, disk space, watcher changes, folder sizes, Git status). Every worker sends its
+//! result and calls the list's wake function; the list's foreground task then calls [`FileList::receive`].
+
+use super::loader::{Loader, Msg};
+use super::{FileList, ListEvent, SORT_EACH_BATCH};
+use filemar_core::listing::changes::Change;
+use filemar_core::listing::sort;
+use filemar_core::undo::UndoEntry;
+use filemar_platform::DiskSpace;
+use gpui::{ClipboardItem, Context};
+use std::path::PathBuf;
+
+/// Results of background work started by the list.
+pub(super) enum Async {
+    Error(String),
+    /// Text for the clipboard (hashes), with the message for the status bar.
+    Copy(String, String),
+    Renamed {
+        folder: PathBuf,
+        old: String,
+        new: String,
+    },
+    /// A new folder or file was created (it is selected and renamed next).
+    Created(String),
+    Disk(PathBuf, Option<DiskSpace>),
+    /// Watcher changes of the folder, with the entries' metadata read on a worker.
+    Changes(PathBuf, Vec<Change>),
+    /// Search hits (of this load generation) that no longer exist.
+    ResultsGone(u64, Vec<u32>),
+    /// Total size of folder item (load generation, item, bytes).
+    FolderSize(u64, u32, u64),
+    /// Git status of a folder (None: not in a repository).
+    Git(PathBuf, Option<filemar_core::git::FolderStatus>),
+}
+
+impl FileList {
+    /// Sends `result` to the list from a worker thread.
+    pub(super) fn sender(&self) -> impl Fn(Async) + Send + 'static {
+        let (tx, wake) = (self.async_tx.clone(), self.wake.clone());
+        move |result| {
+            if tx.send(result).is_ok() {
+                wake();
+            }
+        }
+    }
+
+    /// Takes everything the workers delivered.
+    pub(super) fn receive(&mut self, cx: &mut Context<Self>) {
+        let mut changed = false;
+        while let Ok(msg) = self.async_rx.try_recv() {
+            changed = true;
+            self.receive_async(msg, cx);
+        }
+        changed |= self.receive_search();
+        changed |= self.receive_listing(cx);
+        if changed {
+            cx.notify();
+        }
+    }
+
+    fn receive_async(&mut self, msg: Async, cx: &mut Context<Self>) {
+        match msg {
+            Async::Error(e) => self.message = Some((e, true)),
+            Async::Copy(text, message) => {
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                self.message = Some((message, false));
+            }
+            Async::Renamed { folder, old, new } => {
+                if !self.rename_in_results(&folder, &old, &new) {
+                    self.refresh(cx);
+                    self.reselect = Some(vec![new.clone()]);
+                }
+                cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old, new)] }));
+            }
+            Async::Created(name) => {
+                self.refresh(cx);
+                let path = self.folder.join(&name);
+                self.reselect = Some(vec![name]);
+                self.rename_after_reselect = true;
+                cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
+            }
+            Async::Disk(folder, space) if folder == self.folder => self.disk = space,
+            Async::Disk(..) => {}
+            Async::Changes(folder, changes) if folder == self.folder => {
+                self.apply_changes(&changes, cx);
+                self.fetch_git();
+            }
+            Async::Changes(..) => {}
+            Async::Git(folder, status) => self.receive_git(folder, status),
+            Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
+            Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),
+        }
+    }
+
+    /// Takes streamed batches of the folder read; returns whether anything changed.
+    fn receive_listing(&mut self, cx: &mut Context<Self>) -> bool {
+        let mut changed = false;
+        let mut done = None;
+        while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
+            match msg {
+                Msg::Batch(batch) => {
+                    let start = self.listing.len() as u32;
+                    self.listing.append(batch);
+                    self.reset_names();
+                    self.order.extend(start..self.listing.len() as u32);
+                    self.sel.resize(self.listing.len());
+                    changed = true;
+                }
+                Msg::Complete { listing, order, sort } => {
+                    self.listing = listing;
+                    self.reset_names();
+                    self.order = order;
+                    self.sel.reset(self.listing.len());
+                    if sort != self.sort {
+                        sort::sort_indices(&self.listing, &mut self.order, self.sort);
+                    }
+                    self.rebuild_view();
+                    changed = true;
+                }
+                Msg::Labels(labels) => self.labels = labels,
+                Msg::Done(result) => {
+                    done = Some(result);
+                    break;
+                }
+            }
+        }
+        if let Some(result) = done {
+            self.loader = None;
+            self.error = result.err();
+            if !std::mem::take(&mut self.reloading) || self.error.is_some() {
+                self.resort();
+            }
+            self.update_colors(cx);
+            self.apply_reselect(cx);
+            if std::mem::take(&mut self.stale) {
+                // Changes arrived during the read: read once more (keeps the items on screen).
+                self.refresh(cx);
+            }
+            return true;
+        }
+        if changed {
+            if self.listing.len() <= SORT_EACH_BATCH {
+                self.resort();
+            } else {
+                self.rebuild_view();
+            }
+        }
+        changed
+    }
+}

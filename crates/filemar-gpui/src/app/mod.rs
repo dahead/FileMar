@@ -6,6 +6,7 @@
 mod commands;
 mod keyboard;
 mod layout;
+mod list_glue;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
@@ -90,6 +91,11 @@ impl Root {
             ListEvent::ContextMenu(at) => {
                 let entries = self.list_menu_entries(cx);
                 self.open_menu(entries, *at, window, cx);
+            }
+            _ => {
+                if let Some(list) = tab.list.clone() {
+                    self.list_glue_event(list, event, window, cx);
+                }
             }
         }
         cx.notify();
