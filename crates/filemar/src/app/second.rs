@@ -6,7 +6,7 @@ use super::{App, Shared};
 use crate::icons::Icons;
 use crate::list::{Env, FileList};
 use crate::nav::{NavAction, NavBar, NavEnv};
-use crate::theme::{Palette, metrics as m};
+use crate::theme::Palette;
 use egui::Frame;
 use filemar_core::file_ops::OpKind;
 use filemar_core::history::History;
@@ -120,17 +120,9 @@ impl App {
                 if ui.rect_contains_pointer(ui.max_rect()) && ui.input(|i| i.pointer.any_pressed()) {
                     clicked = true;
                 }
-                let bar =
-                    egui::Rect::from_min_size(ui.max_rect().min, egui::vec2(ui.max_rect().width(), m::NAV_BAR_HEIGHT));
-                let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(bar));
-                bar_ui.painter().rect_filled(bar, 0, p.layer);
-                let action = second_nav(&mut bar_ui, second, shared, p);
                 if focused {
-                    ui.painter().hline(bar.x_range(), bar.top() + 1.0, egui::Stroke::new(2.0, p.accent));
-                }
-                ui.advance_cursor_after_rect(bar);
-                if let Some(action) = action {
-                    apply_nav(second, action, shared);
+                    let top = ui.max_rect();
+                    ui.painter().hline(top.x_range(), top.top() + 1.0, egui::Stroke::new(2.0, p.accent));
                 }
                 let (Some(icons), cut) = (self.icons.as_mut(), shared.cut.as_ref()) else { return None };
                 let settings = &mut shared.settings;
@@ -142,6 +134,8 @@ impl App {
                 }
                 Some(response)
             });
+        // The navigation bar row above is split here next frame (see `second_nav_bar`).
+        self.second_split = Some(panel.response.rect.left());
         let new_width = panel.response.rect.width();
         if (new_width - second.width).abs() > 0.5 && !ui.input(|i| i.pointer.any_down()) {
             second.width = new_width;
@@ -160,6 +154,28 @@ impl App {
         if let Some(response) = panel.inner {
             let ctx = ui.ctx().clone();
             self.list_context_menu(&ctx, &response, shared);
+        }
+    }
+}
+
+impl App {
+    /// Where the navigation bar row splits between the tab's list and the second list (x of the second list's
+    /// left edge), while the second list is shown.
+    pub(super) fn second_split(&self, row: egui::Rect) -> Option<f32> {
+        let second = self.second.as_ref()?;
+        let width = if second.width > 0.0 { second.width } else { row.width() / 2.0 };
+        Some(self.second_split.unwrap_or(row.right() - width).clamp(row.left() + 240.0, row.right() - 240.0))
+    }
+
+    /// The second list's navigation bar, in the same row as the tab's (each list's bar sits above it).
+    pub(super) fn second_nav_bar(&mut self, ui: &mut egui::Ui, rect: egui::Rect, shared: &Shared, p: &'static Palette) {
+        let Some(second) = self.second.as_mut() else { return };
+        let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        // A divider in line with the list's splitter below.
+        ui.painter().vline(rect.left(), rect.y_range(), egui::Stroke::new(1.0, p.divider));
+        if let Some(action) = second_nav(&mut bar_ui, second, shared, p) {
+            self.second_focused = true;
+            apply_nav(second, action, shared);
         }
     }
 }
