@@ -65,7 +65,7 @@ pub fn steps() -> Vec<StepFn<State>> {
         loaded(),
         act(|_, e| {
             e.select(&SELECTED);
-            e.run(Cmd::RenameMultiple);
+            e.run(Cmd::Rename); // F2 itself, not Edit → Rename multiple
             let open = e.read(|r, _| r.bench_rename_dialog()).is_some();
             e.check("F2 with several items opens batch rename", open, format!("{:?}", e.list_names().2));
         }),

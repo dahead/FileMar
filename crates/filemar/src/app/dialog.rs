@@ -153,6 +153,20 @@ impl Root {
         );
     }
 
+    /// F2 with several items, or Edit → Rename multiple: batch rename of the active list's selection.
+    pub(super) fn batch_rename_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(list) = self.active_list() else { return };
+        if list.read(cx).is_read_only() {
+            return;
+        }
+        let Some((folder, sources, existing)) = list.read(cx).rename_sources() else {
+            let text = filemar_core::i18n::t("Items from several folders cannot be renamed together.").to_string();
+            list.update(cx, |l, cx| l.show_message(text, true, cx));
+            return;
+        };
+        self.open_batch_rename(folder, sources, existing, window, cx);
+    }
+
     /// Batch rename of `sources` in `folder`; `existing` holds the name keys of every item of the folder.
     pub fn open_batch_rename(
         &mut self,
