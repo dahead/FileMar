@@ -1036,6 +1036,16 @@ not run.
   processes or WASM (stable, sandboxed, slower), what a plugin may do (preview pane content, list columns /
   overlays, commands in the registry), how plugins are found, enabled and updated on Windows and Linux, and the
   performance and memory budget a plugin must not break (§1.4, the 100 MB limit).
+- [ ] Date and time display setting, plus the missing date columns. Today every date is the fixed local format
+  "2026-11-06 14:33" (`list/format.rs` `date`), and only Modified and Created exist (columns, sorting, Properties).
+  - Setting (Settings → Files or View) for how dates are shown: presets (ISO "2026-11-06 14:33", the system or
+    language locale's short/long format, relative "5 min ago" / "Yesterday 14:33") and optionally a custom pattern;
+    seconds on/off. Applies to the list columns, Properties, tooltips and batch rename (`dialogs/batch_rename.rs`
+    has its own `date`). Formatting stays allocation-free per row (reuse the buffer, precompute the pattern).
+  - Missing columns/infos: "Accessed" (last access) and "Changed" (metadata change: Linux `st_ctime`, Windows
+    `ChangeTime` from `FILE_BASIC_INFO`, absent from `FindFirstFile` data – read it only when the column is shown,
+    on a worker, like Dimensions). Show all four times in Properties; sortable and groupable like Modified.
+    Check that Created is filled on Linux (`statx` birth time, missing on some file systems → empty, not 1970).
 
 ---
 
