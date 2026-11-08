@@ -1,8 +1,9 @@
 //! Network comfort: a background monitor that re-reads the network drives / mounts and checks every one in
 //! parallel with a time limit, so an unreachable server never blocks anything. It runs at start, every 90 seconds,
-//! when the network changes (`Platform::watch_network`) and on request (after mapping or disconnecting a drive);
-//! remembered drives whose server answers again are reconnected. The sidebar and This PC show unreachable entries
-//! grayed out with a red mark.
+//! when the network changes (`Platform::watch_network`), when volumes come or go (`Platform::watch_volumes`) and
+//! on request (after mapping, disconnecting, mounting or ejecting); remembered drives whose server answers again
+//! are reconnected. The sidebar and This PC show unreachable entries grayed out with a red mark. Each round also
+//! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar.
 
 use filemar_platform::{Location, LocationGroup, LocationKind, Platform};
 use std::collections::{HashMap, HashSet};
@@ -31,6 +32,10 @@ pub struct NetSnapshot {
     pub ready: bool,
     pub locations: Vec<Location>,
     pub states: HashMap<PathBuf, NetState>,
+    /// The local drives and volumes, as last read.
+    pub drives: Vec<Location>,
+    /// Volumes that are present but not mounted (Linux).
+    pub volumes: Vec<filemar_platform::Volume>,
 }
 
 pub struct NetworkMonitor {
@@ -53,6 +58,10 @@ impl NetworkMonitor {
         platform.watch_network(Box::new(move || {
             std::thread::sleep(SETTLE);
             let _ = changed.send(());
+        }));
+        let volumes = wake.clone();
+        platform.watch_volumes(Box::new(move || {
+            let _ = volumes.send(());
         }));
         let (shared, ctxs, off) = (snapshot.clone(), repaint.clone(), offline.clone());
         let _ = std::thread::Builder::new()
@@ -138,8 +147,12 @@ fn run(
     // Probes that did not answer in time keep running; a location is not probed again until its probe returns.
     let in_flight: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
     loop {
-        let locations: Vec<Location> =
-            platform.locations().into_iter().filter(|l| l.group == LocationGroup::Network).collect();
+        let (locations, drives): (Vec<Location>, Vec<Location>) = platform
+            .locations()
+            .into_iter()
+            .filter(|l| matches!(l.group, LocationGroup::Network | LocationGroup::Drives))
+            .partition(|l| l.group == LocationGroup::Network);
+        let volumes = platform.mountable_volumes();
         let mut states = probe_all(platform, &locations, &in_flight);
         for path in lock(offline).iter() {
             if let Some(state) = states.get_mut(path) {
@@ -148,8 +161,11 @@ fn run(
         }
         let changed = {
             let mut current = lock(snapshot);
-            let changed = current.states != states || current.locations != locations;
-            *current = Arc::new(NetSnapshot { ready: true, locations, states });
+            let changed = current.states != states
+                || current.locations != locations
+                || current.drives != drives
+                || current.volumes != volumes;
+            *current = Arc::new(NetSnapshot { ready: true, locations, states, drives, volumes });
             changed
         };
         if changed {

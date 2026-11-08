@@ -165,8 +165,13 @@ impl Sidebar {
                 network: None,
                 file: false,
             });
-            // Network locations come from the monitor once it has checked them (drives mapped later included).
-            let source = if group == LocationGroup::Network && net.ready { &net.locations[..] } else { locations };
+            // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in
+            // later included).
+            let source = match group {
+                LocationGroup::Network if net.ready => &net.locations[..],
+                LocationGroup::Drives if net.ready => &net.drives[..],
+                _ => locations,
+            };
             let rows = this_pc.into_iter().chain(trash).chain(source.iter().filter(|l| l.group == group).map(|l| {
                 let state = net.states.get(&l.path);
                 let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
@@ -183,7 +188,20 @@ impl Sidebar {
                     file: false,
                 }
             }));
-            let rows: Vec<Row> = rows.collect();
+            let mut rows: Vec<Row> = rows.collect();
+            // Volumes that are not mounted follow the drives, grayed; a click mounts them.
+            if group == LocationGroup::Drives {
+                rows.extend(net.volumes.iter().map(|v| Row {
+                    section,
+                    name: v.name.clone().into(),
+                    path: PathBuf::from(format!("{}{}", filemar_core::virtual_folder::MOUNT_PREFIX, v.device)),
+                    indent: 0,
+                    dim: true,
+                    unreachable: false,
+                    network: None,
+                    file: false,
+                }));
+            }
             self.push_section(section, rows);
         }
     }

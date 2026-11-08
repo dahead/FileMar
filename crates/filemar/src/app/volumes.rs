@@ -1,0 +1,104 @@
+//! Drives and volumes in the window: mounting a volume from the navigation pane (then showing it), unmounting
+//! and ejecting drives from the navigation pane and This PC. The platform does the work on a worker; afterwards
+//! the network monitor reads the drives again, a list showing an ejected drive goes to This PC, and the status
+//! bar says what happened.
+
+use super::Root;
+use crate::shared::Shared;
+use crate::widgets::menu::MenuEntry;
+use filemar_core::i18n::t;
+use filemar_core::tf;
+use filemar_platform::LocationKind;
+use gpui::{App, Context, WeakEntity};
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug)]
+pub enum VolumeOp {
+    /// Mount the device and show it.
+    Mount(String),
+    /// Unmount the volume at this folder.
+    Unmount(PathBuf),
+    /// Unmount and eject / power off the drive at this folder.
+    Eject(PathBuf),
+}
+
+impl Root {
+    pub(super) fn volume_op(&mut self, op: VolumeOp, cx: &mut Context<Self>) {
+        let platform = Shared::get(cx).platform;
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let job = op.clone();
+        let _ = std::thread::Builder::new().name("volume".into()).spawn(move || {
+            let result = match &job {
+                VolumeOp::Mount(device) => platform.mount(device).map(Some),
+                VolumeOp::Unmount(path) => platform.unmount(path).map(|()| None),
+                VolumeOp::Eject(path) => platform.eject(path).map(|()| None),
+            };
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |root, cx| {
+            let Ok(result) = rx.await else { return };
+            let _ = root.update(cx, |root, cx| root.volume_done(op, result, cx));
+        })
+        .detach();
+    }
+
+    fn volume_done(&mut self, op: VolumeOp, result: std::io::Result<Option<PathBuf>>, cx: &mut Context<Self>) {
+        Shared::get(cx).network.check_now();
+        let message = match (&op, result) {
+            (VolumeOp::Mount(_), Ok(Some(folder))) => {
+                self.go(folder, cx);
+                return;
+            }
+            (VolumeOp::Mount(device), Err(e)) => (tf!("Cannot mount {}: {}", device, e), true),
+            (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Ok(_)) => {
+                self.leave_volume(path, cx);
+                let name = path.to_string_lossy().into_owned();
+                match op {
+                    VolumeOp::Eject(_) => (tf!("{} can be removed safely now.", name), false),
+                    _ => (tf!("{} was unmounted.", name), false),
+                }
+            }
+            (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Err(e)) => {
+                (tf!("Cannot remove {}: {}", path.to_string_lossy(), e), true)
+            }
+            (VolumeOp::Mount(_), Ok(None)) => return,
+        };
+        self.show_message(message.0, message.1, cx);
+    }
+
+    /// The active list showed the removed volume: it goes to This PC.
+    fn leave_volume(&mut self, volume: &Path, cx: &mut Context<Self>) {
+        let case = Shared::get(cx).platform.path_case();
+        if case.is_under(&self.tabs.active_tab().path, volume) {
+            self.go(PathBuf::from(filemar_core::virtual_folder::THIS_PC), cx);
+        }
+    }
+
+    /// "Eject" and "Unmount" for the drive at `path` (navigation pane, This PC), as far as they apply; "Mount" for
+    /// a volume that is not mounted.
+    pub(super) fn volume_entries(path: &Path, root: &WeakEntity<Root>, cx: &App) -> Vec<MenuEntry> {
+        let shared = Shared::get(cx);
+        let snapshot = shared.network.snapshot();
+        let mut entries = Vec::new();
+        if let Some(device) = filemar_core::virtual_folder::mount_device(path) {
+            entries.push(volume_entry("Mount", VolumeOp::Mount(device.to_owned()), root));
+            return entries;
+        }
+        let Some(loc) = snapshot.drives.iter().find(|l| l.path == path) else { return entries };
+        if matches!(loc.kind, LocationKind::RemovableDrive | LocationKind::OpticalDrive) {
+            entries.push(volume_entry("Eject", VolumeOp::Eject(path.to_path_buf()), root));
+        }
+        // The system's root cannot be unmounted; other volumes can (Linux).
+        if shared.platform.capabilities().mount_volumes && path != Path::new("/") {
+            entries.push(volume_entry("Unmount", VolumeOp::Unmount(path.to_path_buf()), root));
+        }
+        entries
+    }
+}
+
+fn volume_entry(label: &'static str, op: VolumeOp, root: &WeakEntity<Root>) -> MenuEntry {
+    let weak = root.clone();
+    MenuEntry::item(t(label), move |_, cx| {
+        let _ = weak.update(cx, |root, cx| root.volume_op(op.clone(), cx));
+    })
+}

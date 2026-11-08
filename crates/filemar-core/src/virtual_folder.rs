@@ -18,6 +18,14 @@ pub fn is_trash(path: &Path) -> bool {
     path.as_os_str() == TRASH
 }
 
+/// Prefix of a volume that is not mounted (`::Mount:/dev/sdb1`): a navigation pane entry that mounts it.
+pub const MOUNT_PREFIX: &str = "::Mount:";
+
+/// The device of a not mounted volume's entry ([`MOUNT_PREFIX`]).
+pub fn mount_device(path: &Path) -> Option<&str> {
+    path.to_str()?.strip_prefix(MOUNT_PREFIX)
+}
+
 /// Whether `path` is "This PC".
 pub fn is_this_pc(path: &Path) -> bool {
     path.as_os_str() == THIS_PC
@@ -34,7 +42,7 @@ pub fn server_root(path: &Path) -> Option<&str> {
 
 /// Whether `path` is a virtual folder (read-only, not watched, no git status or folder sizes).
 pub fn is_virtual(path: &Path) -> bool {
-    is_this_pc(path) || is_trash(path) || server_root(path).is_some()
+    is_this_pc(path) || is_trash(path) || mount_device(path).is_some() || server_root(path).is_some()
 }
 
 /// The folder "Up" leads to: the parent folder; from a share its server's share list; from a drive root or the
@@ -96,6 +104,11 @@ mod tests {
     #[test]
     fn a_share_goes_up_to_its_server() {
         assert_eq!(parent(Path::new(r"\\nas\data"), true), Some(PathBuf::from(r"\\nas")));
+    }
+
+    #[test]
+    fn a_volume_entry_names_its_device() {
+        assert_eq!(mount_device(Path::new("::Mount:/dev/sdb1")), Some("/dev/sdb1"));
     }
 
     #[test]

@@ -138,6 +138,25 @@ pub fn disk_space(path: &Path) -> Option<DiskSpace> {
     Some(DiskSpace { total, free })
 }
 
+/// Calls `changed` when drive letters come or go (a stick plugged in or ejected): the letter mask is cheap to
+/// read, so a thread compares it every two seconds.
+pub fn watch(changed: Box<dyn Fn() + Send>) {
+    let spawned = std::thread::Builder::new().name("volume-watch".into()).spawn(move || {
+        let mut last = unsafe { GetLogicalDrives() };
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let now = unsafe { GetLogicalDrives() };
+            if now != last {
+                last = now;
+                changed();
+            }
+        }
+    });
+    if let Err(e) = spawned {
+        eprintln!("filemar: cannot watch the drives: {e}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
