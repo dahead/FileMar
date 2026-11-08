@@ -244,8 +244,11 @@ impl FileList {
         }
         if let Some((c, ..)) = h.press.take() {
             if let Some(key) = sort_key(c) {
+                // This list sorts; new tabs start with the same order (like FileMan).
+                let sort = self.sort.clicked(key);
+                self.set_sort(sort, cx);
                 cx.update_global::<Shared, _>(|s, _| {
-                    s.settings.sort = s.settings.sort.clicked(key);
+                    s.settings.sort = sort;
                     s.save_settings();
                 });
             }

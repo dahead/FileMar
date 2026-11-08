@@ -69,8 +69,8 @@ impl Root {
                 let case = Shared::get(cx).platform.path_case();
                 Some(s.favorites.iter().any(|f| case.eq(f, &path)))
             }
-            Cmd::SortBy(key) => Some(s.sort.key == key),
-            Cmd::SortDescending(descending) => Some(s.sort.descending == descending),
+            Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
+            Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::SwitchTab(k) => Some(if k == 9 {
                 self.tabs.active + 1 == self.tabs.tabs.len()
             } else {

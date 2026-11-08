@@ -79,6 +79,11 @@ impl Root {
             }
             let mut saved = std::mem::take(&mut tab.saved);
             tab.terms.park(&mut saved, cx);
+            // The list's current view and sort order go along.
+            if let Some(list) = &tab.list {
+                let list = list.read(cx);
+                (tab.view, saved.sort) = (Some(list.mode()), Some(list.sort()));
+            }
             tab.saved = saved;
         }
     }

@@ -16,13 +16,13 @@ impl Root {
         match action {
             SessionAction::Close => return true,
             SessionAction::Save(name) => {
-                let saved = self.saved_tabs(name);
+                let saved = self.saved_tabs(name, cx);
                 cx.update_global::<Shared, _>(|s, _| s.session.save_tab_session(saved));
             }
             SessionAction::Update(i) => {
                 let name = Shared::get(cx).session.tab_sessions.get(i).map(|s| s.name.clone());
                 let Some(name) = name else { return false };
-                let saved = self.saved_tabs(name);
+                let saved = self.saved_tabs(name, cx);
                 cx.update_global::<Shared, _>(|s, _| s.session.tab_sessions[i] = saved);
             }
             SessionAction::Rename(i, name) => cx.update_global::<Shared, _>(|s, _| {
@@ -68,8 +68,8 @@ impl Root {
     }
 
     /// The window's tabs as a saved session named `name`.
-    fn saved_tabs(&self, name: String) -> SavedTabSession {
-        let bundle = self.tabs.bundle();
+    fn saved_tabs(&self, name: String, cx: &gpui::App) -> SavedTabSession {
+        let bundle = self.live_bundle(cx);
         let saved =
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         SavedTabSession { name, tabs: bundle.tabs, groups: bundle.groups, active_tab: bundle.active, saved }

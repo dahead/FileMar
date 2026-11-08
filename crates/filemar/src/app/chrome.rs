@@ -129,14 +129,7 @@ impl Root {
 
     /// The window's state for the session file.
     pub fn window_session(&self, cx: &gpui::App) -> WindowSession {
-        let mut bundle = self.tabs.bundle();
-        // Shells are saved with their tab (`bundle()` has no access to the terminal entities).
-        for (state, tab) in bundle.tabs.iter_mut().zip(&self.tabs.tabs) {
-            tab.terms.save(state, cx);
-            if let Some(list) = &tab.list {
-                state.view = Some(list.read(cx).mode());
-            }
-        }
+        let bundle = self.live_bundle(cx);
         WindowSession {
             id: self.id.clone(),
             tabs: bundle.tabs,
@@ -147,6 +140,20 @@ impl Root {
             dual_pane: self.dual_pane_session(cx),
             closed_at: None,
         }
+    }
+
+    /// The window's tabs as saved (session, tab sessions): with their shells and their lists' current view and
+    /// sort order (`Tabs::bundle` has no access to the entities).
+    pub(super) fn live_bundle(&self, cx: &gpui::App) -> crate::windows::TabBundle {
+        let mut bundle = self.tabs.bundle();
+        for (state, tab) in bundle.tabs.iter_mut().zip(&self.tabs.tabs) {
+            tab.terms.save(state, cx);
+            if let Some(list) = &tab.list {
+                let list = list.read(cx);
+                (state.view, state.sort) = (Some(list.mode()), Some(list.sort()));
+            }
+        }
+        bundle
     }
 
     /// Bookkeeping before drawing: the active tab's list, the session, the registry and the window title.

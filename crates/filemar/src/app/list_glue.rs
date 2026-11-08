@@ -7,6 +7,7 @@ use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
+use filemar_core::listing::sort::SortOrder;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
 
 impl Root {
@@ -62,22 +63,37 @@ impl Root {
         match cmd {
             Cmd::HiddenItems => toggle(cx, |s| &mut s.show_hidden),
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
-            Cmd::SortBy(key) => cx.update_global::<Shared, _>(|s, _| {
-                let sort = &mut s.settings.sort;
-                if sort.key != key {
-                    sort.key = key;
-                    sort.descending = key.starts_descending();
+            Cmd::SortBy(_) | Cmd::SortDescending(_) => {
+                let mut sort = self.active_sort(cx);
+                match cmd {
+                    Cmd::SortBy(key) if sort.key != key => {
+                        sort.key = key;
+                        sort.descending = key.starts_descending();
+                    }
+                    Cmd::SortDescending(descending) => sort.descending = descending,
+                    _ => {}
                 }
-                s.save_settings();
-            }),
-            Cmd::SortDescending(descending) => cx.update_global::<Shared, _>(|s, _| {
-                s.settings.sort.descending = descending;
-                s.save_settings();
-            }),
+                // The active tab sorts; new tabs start with the same order (like FileMan).
+                if let Some(list) = self.active_list() {
+                    list.update(cx, |l, cx| l.set_sort(sort, cx));
+                }
+                cx.update_global::<Shared, _>(|s, _| {
+                    s.settings.sort = sort;
+                    s.save_settings();
+                });
+            }
             _ => {
                 let Some(list) = self.active_list() else { return };
                 list.update(cx, |l, cx| list_command(l, cmd, cx));
             }
+        }
+    }
+
+    /// The sort order of the active tab's list (the default for new tabs while it has none).
+    pub fn active_sort(&self, cx: &gpui::App) -> SortOrder {
+        match self.active_list() {
+            Some(list) => list.read(cx).sort(),
+            None => Shared::get(cx).settings.sort,
         }
     }
 
@@ -110,8 +126,8 @@ impl Root {
         match cmd {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
-            Cmd::SortBy(key) => Some(s.sort.key == key),
-            Cmd::SortDescending(descending) => Some(s.sort.descending == descending),
+            Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
+            Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
             Cmd::SecondList => Some(self.second.is_some()),
             Cmd::CompareLists => Some(self.compare.on && self.second.is_some()),
