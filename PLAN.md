@@ -936,7 +936,7 @@ A. Lost in the GPUI port (the egui app had it):
 - [x] Settings → Scroll speed (`settings.scroll_lines`) is applied again (`list/canvas.rs` hard-codes 3 lines).
 - [x] "Reduce motion: Automatic": detect a software adapter (WARP / llvmpipe), tab bar animations at 20 frames/s
   (`theme::metrics::LOW_FRAME_RATE_INTERVAL`, unused), no menu/transition effects – as the help text promises.
-- [ ] Open in new window opens the *selected* folders (now the shown folder, `app/commands.rs` comment).
+- [x] Open in new window opens the *selected* folders (now the shown folder, `app/commands.rs` comment).
 - [ ] Custom command buttons in the command bar: program icon, disabled when the command does not apply to the
   selection (egui `custom_applies`).
 - [ ] Selectable values in Properties (location, sizes, dates, owner) and in operation errors.

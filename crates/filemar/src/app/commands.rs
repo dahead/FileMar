@@ -53,9 +53,14 @@ impl Root {
                 self.open_new_window(&path, cx);
             }
             Cmd::OpenInNewWindow => {
-                // The selected folders come with the file list port; until then the shown folder.
-                let path = self.tabs.active_tab().path.clone();
-                self.open_new_window(&path, cx);
+                // The selected folders each in a new window, else the shown folder.
+                let mut folders = list.map(|l| l.read(cx).selected_folder_paths()).unwrap_or_default();
+                if folders.is_empty() {
+                    folders.push(std::path::PathBuf::from(&self.tabs.active_tab().path));
+                }
+                for folder in folders {
+                    self.open_new_window(&folder, cx);
+                }
             }
             Cmd::ReopenClosedWindow => cx.defer(windows::reopen_closed),
             Cmd::CloseWindow => self.close_window(window, cx),
