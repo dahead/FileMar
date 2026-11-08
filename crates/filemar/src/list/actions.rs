@@ -24,13 +24,12 @@ impl FileList {
         self.sel.count()
     }
 
-    /// Number of selected ZIP files (Extract).
+    /// Number of selected archives that can be extracted.
     pub fn selected_archives(&self) -> usize {
         self.sel
             .in_order(&self.view)
             .filter(|&i| {
-                !self.listing.item(i as usize).is_dir()
-                    && crate::archive::is_archive_name(self.listing.name(i as usize))
+                !self.listing.item(i as usize).is_dir() && crate::archive::is_extractable(self.listing.name(i as usize))
             })
             .count()
     }
@@ -92,7 +91,7 @@ impl FileList {
         let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
             let files = match crate::archive::materialize(&files) {
                 Ok(files) => files,
-                Err(e) => return send(Async::Error(filemar_core::tf!("Cannot extract from the ZIP file: {}", e))),
+                Err(e) => return send(Async::Error(filemar_core::tf!("Cannot extract from the archive: {}", e))),
             };
             let single = files.len() == 1;
             for path in files {

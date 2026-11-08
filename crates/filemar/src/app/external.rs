@@ -262,12 +262,12 @@ impl Root {
                     let Ok(result) = rx.await else { return };
                     let _ = root.update(cx, |root, cx| match result {
                         Ok(paths) => ops::start(OpKind::Copy, paths, Some(target), &root.id, cx),
-                        Err(e) => root.show_message(tf!("Cannot extract from the ZIP file: {}", e), true, cx),
+                        Err(e) => root.show_message(tf!("Cannot extract from the archive: {}", e), true, cx),
                     });
                 })
                 .detach();
             } else {
-                self.show_message(t("Items in a ZIP file: copy them (Ctrl+C) or use Extract.").into(), false, cx);
+                self.show_message(t("Items in an archive: copy them (Ctrl+C) or use Extract.").into(), false, cx);
             }
             return;
         }
