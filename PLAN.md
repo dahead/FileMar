@@ -34,7 +34,7 @@ newer than this plan go into the phase whose area they belong to.
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
-| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; the reference plugins Git (moved out of the app) and Blu-ray as separate packages (`plugins/`, `scripts/plugins.py`), Linux checked headless; API 0.4 (sort, group and filter by plugin columns, several marks per item, navigation pane sections, virtual folders), Linux checked headless; next: the File tags plugin |
+| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; the reference plugins Git (moved out of the app) and Blu-ray as separate packages (`plugins/`, `scripts/plugins.py`), Linux checked headless; API 0.4 (sort, group and filter by plugin columns, several marks per item, navigation pane sections, virtual folders) and the File tags plugin (`plugins/tags`), Linux checked headless; Windows not run |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1187,7 +1187,20 @@ Steps:
   folder and a real folder, the virtual folder with its marks and "Folder" column, refresh when a new folder was shown,
   "Open file location", entry and header menus, hiding and showing the section, the plugin sort restored from the
   session). Windows not run.
-- [ ] The File tags plugin (needs API 0.4).
+- [x] The File tags plugin (2026-11-08), `plugins/tags` (package like Git and Blu-ray): tags stored in the files
+  (Linux `user.xdg.tags` through `libc`, Windows an NTFS stream `user.xdg.tags` keeping the modification time),
+  "Tags …" in the item menu (a choice of every tag with ✓ / – for all / some of the selection, toggling the picked
+  one, or "New tag …" with name and color), the "Tags" column (sort, group, quick filter) and a dot overlay in the
+  first tag's color, the navigation pane section "Tags" ("All tagged items" and each tag as virtual folders with the
+  "Folder" column; their menu: new, rename, recolor, delete – rename / delete rewrite the files the index knows, with
+  a progress card from 200 files), the index (`index.tsv`, a cache that learns from every shown folder and every
+  change; listed items are read again and dropped when they lost their tags or are gone), tags found in files added
+  in gray, the eight color tags on the first start, and a status bar message for file systems that cannot hold tags.
+  Tested: parsing, the store (definitions, index, folder reconciliation, rename, delete), the attribute round trip;
+  checked headless on Linux (a tag set by another tool shown, toggling one and several items incl. a folder, the
+  "–" / "✓" states, a new tag with its color, "All tagged items" and a tag's view, removing a tag in its view,
+  renaming and deleting a tag from the navigation pane, `plugins.py build tags`). Windows (the NTFS stream) clippy
+  clean, not run; FAT / exFAT not tried.
 
 Decided (user, 2026-11-08):
 
@@ -1274,7 +1287,7 @@ folder. A disabled plugin leaves no trace in the UI.
     buttons are not shown); export works, import pins each folder.
   - Bookmarks (Linux): the GTK bookmarks file (`~/.config/gtk-3.0/bookmarks`), edited in place so Nautilus and the
     GTK file dialog see the same list; show/hide is filemar's own (the file has no such flag).
-- [ ] Plugin "File tags" (the example plugin): tag (label) files and folders from the context menu (assign, remove,
+- [x] (Phase 22, 2026-11-08) Plugin "File tags" (the example plugin): tag (label) files and folders from the context menu (assign, remove,
   new tag with name and color); a view of all tagged files and folders (virtual folder, also a sidebar entry per tag),
   in which they can be opened, shown in their folder and untagged; filter by tag and sort by tag in the normal command
   bar (Sort ▾, quick filters) while the plugin is installed and enabled; tags shown as colored marks in the lists.
@@ -1283,7 +1296,7 @@ folder. A disabled plugin leaves no trace in the UI.
   with other tools), Windows: an NTFS alternate data stream. File systems without attributes (FAT/exFAT, some network
   shares) cannot hold tags; the plugin says so instead of failing silently. The view of all tagged items needs an
   index (attributes cannot be searched): the plugin keeps one in its storage folder as a cache, the attributes stay
-  the truth. Reading and writing attributes is a host function behind a permission.
+  the truth. (Superseded: plugins have full rights and read and write the attributes themselves.)
 - [x] (Phase 22, 2026-11-08) Git as a plugin: move the Git status (core `git`, `list/git.rs`, the Git column, the branch in the status bar)
   out of the app into a plugin. Inside a repository the items are colored / marked by their state (modified, new,
   ignored, …; folders by the most important state below them). The plugin API needs item marks and colors for this,

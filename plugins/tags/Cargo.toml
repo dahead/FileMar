@@ -1,0 +1,23 @@
+# filemar's File tags plugin: tags stored in the files themselves (Linux: the extended attribute user.xdg.tags,
+# Windows: an NTFS stream of that name), shown as colored marks, sorted, grouped and filtered by, and listed in
+# virtual folders. A separate package (plugin.toml, scripts/plugins.py); its version is the one in plugin.toml.
+[package]
+name = "filemar-tags-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_tags"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
