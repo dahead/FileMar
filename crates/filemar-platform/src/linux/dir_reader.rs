@@ -2,7 +2,7 @@
 //! from `statx`, run in parallel for each chunk. The first chunk is small so the first rows appear early.
 
 use filemar_core::dir_reader::DirReader;
-use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx};
@@ -65,7 +65,7 @@ impl DirReader for LinuxDirReader {
             }
             let mut attrs = match entry.file_type() {
                 FileType::Directory => ATTR_DIRECTORY,
-                FileType::Symlink => ATTR_REPARSE,
+                FileType::Symlink => ATTR_REPARSE | ATTR_LINK,
                 _ => 0,
             };
             if bytes.first() == Some(&b'.') {
@@ -134,7 +134,7 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
     if file_type == FileType::Directory {
         meta.attrs |= ATTR_DIRECTORY;
     } else if file_type == FileType::Symlink {
-        meta.attrs |= ATTR_REPARSE;
+        meta.attrs |= ATTR_REPARSE | ATTR_LINK;
         // A link to a folder counts as a folder (not followed by recursive walks, see `DirReader`).
         let follows = statx(dir.as_fd(), name, AtFlags::STATX_DONT_SYNC, StatxFlags::TYPE);
         if follows.is_ok_and(|t| FileType::from_raw_mode(t.stx_mode as _) == FileType::Directory) {

@@ -80,6 +80,9 @@ impl Properties {
         }
         let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         grid = grid.child(row(t("Location"), sel("location", location), p));
+        if let Some(target) = &self.link_target {
+            grid = grid.child(row(t("Link target"), sel("link_target", target.to_string_lossy().into_owned()), p));
+        }
         let Some(metas) = &self.metas else {
             return grid.child(row(t("Size"), "…", p));
         };

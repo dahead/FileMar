@@ -14,6 +14,8 @@ use std::path::PathBuf;
 /// Results of background work started by the list.
 pub(super) enum Async {
     Error(String),
+    /// Show `folder` with the item `name` selected (a link's target).
+    ShowItem(PathBuf, String),
     /// An opened shortcut points to this folder: show it (`true`: in a new tab, several files were opened).
     OpenFolder(PathBuf, bool),
     /// Text for the clipboard (hashes), with the message for the status bar.
@@ -66,6 +68,10 @@ impl FileList {
             Async::Error(e) => self.message = Some((e, true)),
             Async::OpenFolder(folder, true) => cx.emit(ListEvent::OpenInNewTab(folder)),
             Async::OpenFolder(folder, false) => self.navigate(folder, cx),
+            Async::ShowItem(folder, name) => {
+                self.navigate(folder, cx);
+                self.reselect = Some(vec![name]);
+            }
             Async::Copy(text, message) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
                 self.message = Some((message, false));

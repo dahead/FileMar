@@ -197,6 +197,9 @@ impl MenuBuilder<'_> {
             _ => self.entry(0, Cmd::OpenWith),
         }
         self.entry(0, Cmd::QuickLook);
+        if list.selected_link() {
+            self.entry(0, Cmd::OpenLinkTarget);
+        }
         self.entry(1, Cmd::Cut);
         self.entry(1, Cmd::Copy);
         if self.root.selected_single_folder(self.cx).is_some() {

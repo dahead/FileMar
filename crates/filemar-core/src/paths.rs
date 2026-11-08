@@ -47,9 +47,38 @@ pub fn trim_trailing_separator(path: &Path) -> PathBuf {
     path.components().collect()
 }
 
+/// Resolves `.` and `..` without touching the disk (a link target relative to the link's folder): `/a/b/../c`
+/// -> `/a/c`. `..` above the root is dropped.
+pub fn normalize(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !matches!(out.components().next_back(), None | Some(Component::RootDir | Component::Prefix(_))) {
+                    out.pop();
+                }
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalize_resolves_dots() {
+        assert_eq!(normalize(Path::new("/a/b/./../c")), PathBuf::from("/a/c"));
+    }
+
+    #[test]
+    fn normalize_stops_at_the_root() {
+        assert_eq!(normalize(Path::new("/../x")), PathBuf::from("/x"));
+    }
 
     #[test]
     fn keys_and_equality() {

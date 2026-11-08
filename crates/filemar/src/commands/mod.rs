@@ -27,6 +27,8 @@ pub enum Cmd {
     OpenInNewWindow,
     /// A search result's folder with the item selected.
     OpenFileLocation,
+    /// The selected symbolic link's target, shown selected in its folder.
+    OpenLinkTarget,
     /// The system's terminal in the selected folder or the shown one.
     OpenInTerminal,
     /// Shortcuts (Windows `.lnk`) or symbolic links to the selected items, in the shown folder.

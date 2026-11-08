@@ -1,4 +1,5 @@
-//! "Open file location" (search results), "Create shortcut" and "Open in terminal" of the list.
+//! "Open file location" (search results), "Open link target", "Create shortcut" and "Open in terminal" of the
+//! list.
 
 use super::FileList;
 use super::receive::Async;
@@ -34,6 +35,36 @@ impl FileList {
         if let Some(name) = select {
             self.reselect = Some(vec![name]);
         }
+    }
+
+    /// Exactly one item is selected and it is a symbolic link or junction.
+    pub fn selected_link(&self) -> bool {
+        let mut selected = self.sel.in_order(&self.view);
+        matches!((selected.next(), selected.next()), (Some(i), None) if self.listing.item(i as usize).is_link())
+    }
+
+    /// Shows the selected link's target in its folder, selected (resolved on a worker; a relative target is
+    /// relative to the link's folder).
+    pub fn open_link_target(&self) {
+        let Some(i) = self.sel.in_order(&self.view).next() else { return };
+        let (link, send) = (self.item_path(i as usize), self.sender());
+        let _ = std::thread::Builder::new().name("link-target".into()).spawn(move || {
+            let target = match std::fs::read_link(&link) {
+                Ok(target) => {
+                    filemar_core::paths::normalize(&link.parent().map_or(target.clone(), |d| d.join(&target)))
+                }
+                Err(e) => return send(Async::Error(e.to_string())),
+            };
+            let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
+                // A link to a root: show the root itself.
+                return send(Async::OpenFolder(target, false));
+            };
+            if std::fs::symlink_metadata(&target).is_err() {
+                let shown = target.to_string_lossy().into_owned();
+                return send(Async::Error(filemar_core::tf!("The link target “{}” does not exist.", shown)));
+            }
+            send(Async::ShowItem(folder.to_path_buf(), name.to_string_lossy().into_owned()));
+        });
     }
 
     /// Creates a shortcut to each selected item in the shown folder (Windows: "name - Shortcut.lnk"; elsewhere a
