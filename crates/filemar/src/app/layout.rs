@@ -4,12 +4,13 @@
 //! top. Full screen with the current tab only (Shift+F11) shows the content row alone.
 
 use super::Root;
+use crate::commands::Cmd;
 use crate::shared::Shared;
 use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render,
-    Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, NavigationDirection,
+    ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 impl Render for Root {
@@ -44,6 +45,16 @@ impl Render for Root {
             .on_key_down(cx.listener(Self::key_down))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_drag_move(cx.listener(Self::file_drag_moved))
+            // Mouse back / forward buttons; a press over the second list focuses it first (its capture handler),
+            // so Back / Forward act on that list.
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|root, _, window, cx| root.run_command(Cmd::Back, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|root, _, window, cx| root.run_command(Cmd::Forward, window, cx)),
+            )
             .capture_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| {
                 if e.keystroke.key == "escape" && root.cancel_drag(cx) {
                     cx.stop_propagation();
