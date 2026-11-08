@@ -9,6 +9,7 @@ mod details;
 mod dir_reader;
 mod dnd;
 mod drives;
+mod eject;
 mod explorer_args;
 mod fonts;
 mod gdi;
@@ -61,6 +62,7 @@ impl Platform for WindowsPlatform {
             network_dialogs: true,
             shell_links: true,
             system_border: true,
+            mount_volumes: false,
         }
     }
 
@@ -182,6 +184,14 @@ impl Platform for WindowsPlatform {
 
     fn create_link(&self, target: &Path, link: &Path) -> io::Result<()> {
         links::create_shortcut(target, link)
+    }
+
+    fn eject(&self, path: &Path) -> io::Result<()> {
+        eject::eject(path)
+    }
+
+    fn watch_volumes(&self, changed: Box<dyn Fn() + Send>) {
+        drives::watch(changed);
     }
 
     fn create_symlink(&self, target: &Path, link: &Path) -> io::Result<()> {

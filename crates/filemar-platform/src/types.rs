@@ -45,6 +45,17 @@ pub struct Capabilities {
     /// The system draws a thin border around the window whose color can be set (Windows 11,
     /// [`crate::Platform::set_window_border_color`]); otherwise the app paints its own.
     pub system_border: bool,
+    /// Volumes can be mounted and unmounted by the user ([`crate::Platform::mount`], Linux UDisks2).
+    pub mount_volumes: bool,
+}
+
+/// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Volume {
+    /// Device path, e.g. `/dev/sdb1` (what [`crate::Platform::mount`] takes).
+    pub device: String,
+    /// The file system label, else a size like "16 GB volume".
+    pub name: String,
 }
 
 /// An application that can open a file (Linux desktop entry).

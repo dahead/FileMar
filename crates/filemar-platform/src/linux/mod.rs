@@ -21,6 +21,7 @@ mod terminal;
 mod thumbnailers;
 mod thumbnails;
 mod tray;
+mod udisks;
 mod update;
 mod xdg;
 
@@ -57,6 +58,7 @@ impl Platform for LinuxPlatform {
             network_dialogs: false,
             shell_links: false,
             system_border: false,
+            mount_volumes: true,
         }
     }
 
@@ -141,6 +143,26 @@ impl Platform for LinuxPlatform {
 
     fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
         netwatch::watch(changed);
+    }
+
+    fn eject(&self, path: &Path) -> io::Result<()> {
+        udisks::unmount(path, true)
+    }
+
+    fn unmount(&self, path: &Path) -> io::Result<()> {
+        udisks::unmount(path, false)
+    }
+
+    fn mountable_volumes(&self) -> Vec<crate::Volume> {
+        udisks::mountable()
+    }
+
+    fn mount(&self, device: &str) -> io::Result<PathBuf> {
+        udisks::mount(device)
+    }
+
+    fn watch_volumes(&self, changed: Box<dyn Fn() + Send>) {
+        udisks::watch(changed);
     }
 
     fn disconnect_network(&self, path: &Path) -> io::Result<()> {

@@ -300,6 +300,10 @@ impl Root {
                 item("Remove from favorites", SideAction::RemoveFavoriteFile(path)),
             ];
         }
+        let volume = Root::volume_entries(&path, &cx.weak_entity(), cx);
+        if filemar_core::virtual_folder::mount_device(&path).is_some() {
+            return volume;
+        }
         let case = Shared::get(cx).platform.path_case();
         let pinned = Shared::get(cx).settings.pinned_folders.iter().any(|x| case.eq(x, &path.to_string_lossy()));
         let mut entries = vec![
@@ -323,6 +327,10 @@ impl Root {
                 entries.push(item("Disconnect", SideAction::Disconnect(path)));
             }
             _ => {}
+        }
+        if !volume.is_empty() {
+            entries.push(MenuEntry::Separator);
+            entries.extend(volume);
         }
         entries
     }

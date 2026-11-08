@@ -92,6 +92,11 @@ impl Root {
             });
         };
         match action {
+            // A volume that is not mounted is mounted, then shown.
+            SideAction::Go(path) if filemar_core::virtual_folder::mount_device(&path).is_some() => {
+                let device = filemar_core::virtual_folder::mount_device(&path).unwrap_or_default().to_owned();
+                self.volume_op(super::volumes::VolumeOp::Mount(device), cx);
+            }
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
             SideAction::Go(path) if Shared::get(cx).network.unreachable(&path) => {
                 let name = path.to_string_lossy().into_owned();

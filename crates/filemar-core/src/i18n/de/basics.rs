@@ -77,4 +77,17 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Large (128 MB – 1 GB)", "Groß (128 MB – 1 GB)"),
     ("Huge (1 – 4 GB)", "Sehr groß (1 – 4 GB)"),
     ("Gigantic (> 4 GB)", "Riesig (> 4 GB)"),
+    ("Mount", "Einhängen"),
+    ("Unmount", "Aushängen"),
+    ("Eject", "Auswerfen"),
+    ("Cannot mount {}: {}", "{} kann nicht eingehängt werden: {}"),
+    ("{} can be removed safely now.", "{} kann jetzt sicher entfernt werden."),
+    ("{} was unmounted.", "{} wurde ausgehängt."),
+    ("Cannot remove {}: {}", "{} kann nicht entfernt werden: {}"),
+    ("{} GB volume", "{}-GB-Datenträger"),
+    ("{} MB volume", "{}-MB-Datenträger"),
+    (
+        "The drive is in use – close the files on it first",
+        "Das Laufwerk wird benutzt – zuerst die Dateien darauf schließen",
+    ),
 ];

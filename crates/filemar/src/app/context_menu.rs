@@ -263,6 +263,11 @@ impl MenuBuilder<'_> {
             return;
         }
         let [(path, _)] = &list.selected_items()[..] else { return };
+        let path = path.clone();
+        for entry in Root::volume_entries(&path, &self.entity.downgrade(), self.cx) {
+            self.push(group, entry);
+        }
+        let path = &path;
         let shared = Shared::get(self.cx);
         let snapshot = shared.network.snapshot();
         let Some(loc) = snapshot.locations.iter().find(|l| l.path == *path) else { return };

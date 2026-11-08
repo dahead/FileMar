@@ -95,6 +95,25 @@ pub trait Platform: Send + Sync {
     fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()>;
     /// Disconnects a network drive or unmounts a network mount (blocking: workers only).
     fn disconnect_network(&self, path: &Path) -> io::Result<()>;
+    /// Ejects the removable or optical drive at `path` ("Safely remove": Linux unmounts it and powers the
+    /// drive off or ejects the medium). Blocking: workers only.
+    fn eject(&self, _path: &Path) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    /// Unmounts the volume mounted at `path` ([`Capabilities::mount_volumes`]). Blocking: workers only.
+    fn unmount(&self, _path: &Path) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    /// Volumes that are present but not mounted ([`Capabilities::mount_volumes`]). Blocking: workers only.
+    fn mountable_volumes(&self) -> Vec<Volume> {
+        Vec::new()
+    }
+    /// Mounts the volume `device` and returns where. Blocking: workers only.
+    fn mount(&self, _device: &str) -> io::Result<PathBuf> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    /// Calls `changed` (from a background thread) when volumes come or go: a stick plugged in, a volume mounted.
+    fn watch_volumes(&self, _changed: Box<dyn Fn() + Send>) {}
     /// Asks the system to start filemar again with its windows after a system restart ("Restart apps after
     /// signing in", Windows; the new process gets [`RESTART_SWITCH`]). Nothing where the system has no such thing.
     fn register_restart(&self) {}

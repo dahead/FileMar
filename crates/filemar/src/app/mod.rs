@@ -47,6 +47,7 @@ mod toolbar;
 mod trash;
 mod update_host;
 mod update_status;
+mod volumes;
 mod window_ops;
 
 pub use dnd::external_payload;
