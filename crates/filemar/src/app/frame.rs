@@ -54,17 +54,29 @@ impl Root {
         Some(layer.into_any_element())
     }
 
-    /// The border around the window in the active tab's folder color (the divider color without one).
-    pub(super) fn window_border(&self, p: &Palette, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
-        if !framed(window) {
-            return None;
-        }
-        let settings = &Shared::get(cx).settings;
+    /// The border around the window in the active tab's folder color (the divider color without one). Where the
+    /// system draws the border (Windows 11) it gets the color instead (the system's own without a folder color).
+    pub(super) fn window_border(&mut self, p: &Palette, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
+        let shared = Shared::get(cx);
+        let settings = &shared.settings;
         let color = if settings.folder_colors.is_empty() {
             None
         } else {
             settings.folder_colors.inherited(&self.tabs.active_tab().path)
         };
+        if shared.platform.capabilities().system_border {
+            let wanted = if window.is_fullscreen() { None } else { color.map(|c| [c.0, c.1, c.2]) };
+            if self.chrome.border_sent != Some(wanted)
+                && let Some(native) = native_window(window)
+            {
+                self.chrome.border_sent = Some(wanted);
+                shared.platform.set_window_border_color(native, wanted);
+            }
+            return None;
+        }
+        if !framed(window) {
+            return None;
+        }
         let color = color.map_or(p.divider, crate::tabs::menu::rgb);
         Some(div().absolute().inset_0().border_1().border_color(color).into_any_element())
     }
@@ -117,4 +129,12 @@ impl Root {
 
 fn corner(d: Stateful<gpui::Div>) -> Stateful<gpui::Div> {
     d.size(px(m::RESIZE_BORDER * 2.0))
+}
+
+/// The native handles of `window` for platform calls that need them (border color, drop target).
+pub(super) fn native_window(window: &Window) -> Option<filemar_platform::dnd::NativeWindow> {
+    use raw_window_handle::HasDisplayHandle as _;
+    let handle = raw_window_handle::HasWindowHandle::window_handle(window).ok()?.as_raw();
+    let display = window.display_handle().ok()?.as_raw();
+    Some(filemar_platform::dnd::NativeWindow { window: handle, display })
 }

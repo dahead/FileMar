@@ -42,6 +42,8 @@ pub struct Chrome {
     pub dual_pane: DualPane,
     /// The window under a detached tab drag, which shows a gap for the tabs.
     pub hover_target: Option<gpui::WindowHandle<Root>>,
+    /// The border color last given to the system (Windows 11 draws the border; `None` = nothing sent yet).
+    pub border_sent: Option<Option<[u8; 3]>>,
     _observers: Vec<Subscription>,
 }
 
@@ -61,6 +63,7 @@ impl Chrome {
             title: String::new(),
             dual_pane: session.dual_pane.clone(),
             hover_target: None,
+            border_sent: None,
             _observers: Vec::new(),
         }
     }
@@ -84,6 +87,11 @@ impl Root {
             }
         });
         self.chrome._observers = vec![bounds, activation];
+        // Windows: GPUI's drop target takes file paths only; virtual files (Outlook attachments) come through
+        // the platform's wrapper in front of it.
+        if let Some(native) = super::frame::native_window(window) {
+            Shared::get(cx).platform.accept_virtual_files(native);
+        }
         self.track_geometry(window);
         self.publish(window, cx);
     }

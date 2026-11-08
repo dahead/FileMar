@@ -55,6 +55,7 @@ impl Platform for LinuxPlatform {
             native_menu: false,
             network_dialogs: false,
             shell_links: false,
+            system_border: false,
         }
     }
 
