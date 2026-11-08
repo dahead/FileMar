@@ -1067,33 +1067,60 @@ list repaints.
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
   (Windows COM/handles, PTYs), `unwrap`/`expect` reachable from user input, and races between workers and the UI.
   Long-running check: the self-test (`FILEMAR_BENCH`) in a loop, own memory must stay flat; dhat heap profile.
-- [ ] Plugin API: let plugins add preview formats (e.g. Markdown) and move optional features out of the core app,
-  e.g. the Git status column (core `git`). Decided (user, 2026-11-08):
-  - Plugins are written by third parties; filemar publishes a documented, versioned API, and the example plugins
-    (below) are built only against that public API, with no access to filemar's internals.
-  - Plugins are WebAssembly modules (WASM, e.g. wasmtime with the component model / WIT for the API): one `.wasm`
-    for Windows and Linux, sandboxed – a plugin can only do what the API grants (read the items filemar hands it,
-    its own storage folder, starting a program through a host function the user can see in the plugin's details).
-    An SDK crate makes plugins in Rust easy; any language that compiles to WASM works.
-  - One plugin host process (`filemar-plugin-host`) for all plugins, talking to filemar over IPC (pipe / Unix
-    socket). Each plugin runs in its own WASM instance with memory and time limits (fuel / epoch interruption):
-    **a crashing or hanging plugin never takes down the host**, and **the host never takes down filemar** – every
-    request has a timeout, filemar carries on without the plugin's data, restarts the host if it dies anyway, and
-    disables a plugin that keeps trapping (with a message naming it). filemar never waits for a plugin on the UI
-    thread.
+- [ ] Plugin API: third-party plugins extend filemar; optional features move out of the app (Git, see below).
+  Decided (user, 2026-11-08):
+  - filemar publishes a documented, versioned API; the example plugins (below) use only that public API, with no
+    access to filemar's internals.
+  - A plugin is a native `.dll` (Windows) / `.so` (Linux) with a C ABI (Rust has no stable ABI). A Rust SDK crate wraps
+    it; any language with a C ABI works. Plugins have full rights – everything the user can do, including the OS APIs
+    (files, permissions, registry, processes, network). No permission system; the install dialog warns once that a
+    plugin runs with the user's rights and shows its author and URL.
+  - One plugin host process (`filemar-plugin-host`) loads all plugins and handles the API and the exchange with
+    filemar over IPC (pipe / Unix socket). Each plugin gets its own thread in the host; every request from filemar
+    has a timeout and filemar never waits for a plugin on the UI thread. **A plugin crash never crashes filemar**: a
+    native crash cannot be caught inside the host, so the host dies and filemar restarts it at once. Before every
+    call the host records which plugin is running, so after a crash (or a hang that forces a restart) the culprit is
+    known: that plugin is disabled, the user sees a message naming it and decides what to do (Settings → Plugins),
+    and everything it added to filemar (buttons, toolbars, columns, menu entries, marks, views …) is removed. The
+    other plugins come back with the restarted host. Later option: run a single plugin in a process of its own.
+  - Registration model (like VS Code): when loaded, a plugin registers what it contributes (`register_*` calls) and
+    subscribes to the events it needs; it can add and remove contributions at run time. filemar only asks a plugin
+    about what it registered, so a plugin costs nothing where it contributes nothing. New abilities come as new
+    `register_*` functions in a new minor API version.
   - The API works per folder / per request, never per row: filemar asks once (e.g. "marks for these names in this
-    folder"), caches the answer and paints from the cache, so the frame and listing targets (§1.4) hold and IPC and
-    WASM costs do not matter. The host's memory is outside filemar's own 100 MB but must stay small.
+    folder"), caches the answer and paints from the cache, so the frame and listing targets (§1.4) hold. The host's
+    memory is outside filemar's own 100 MB but must stay small.
+  - API versioning: the plugin API is semver'd (minor = additions, old plugins keep working; major = breaking, the
+    host keeps the previous major for a while); the manifest names the API version a plugin needs, and a plugin
+    that needs a newer filemar is not loaded ("needs filemar ≥ x.y"). The IPC between filemar and the host is
+    internal (both ship together; a handshake checks they are the same build), e.g. length-prefixed postcard.
   - Managing plugins: Settings → Plugins. Installed plugins live in filemar's plugin folder (in the config folder;
-    one subfolder per plugin with the `.wasm` and a manifest: id, name, version, author, description, URL, update
-    URL, API version, the permissions it asks for). The page lists every plugin with version, author, description and
-    URL (link), and lets the user add one (from a file), delete, enable and disable it; an update check per plugin
-    shows the newest version from its update URL and installs it on request (like filemar's own update: verified
-    download, then swap; the host reloads the plugin without a filemar restart).
-  - Plugin updates (user, 2026-11-08): a setting "Check for plugin updates at start" (optional, off by default),
-    and on Settings → Plugins the buttons "Check all" and "Check" (the selected plugin).
-  Open: the IPC format and API versioning (old plugins on a newer filemar); which permissions exist and how the user
-  grants them.
+    one subfolder per plugin with the library and a manifest: id, name, version, author, description, URL, update
+    URL, API version, platforms). The page lists every plugin with version, author, description and URL (link), and
+    lets the user add one (from a file), delete, enable and disable it. Updates: a setting "Check for plugin updates
+    at start" (optional, off by default) and the buttons "Check all" and "Check" (selected plugin); an update shows
+    the newest version and installs it on request (verified download, then swap; the host reloads the plugin
+    without a filemar restart).
+  - What the API offers (user, 2026-11-08): buttons in the command bar, toolbars of their own with buttons, list
+    columns, icons (own icons for buttons and entries; icons / overlays for items), context menu entries (items,
+    folder background, drives, sidebar), and information about the selected files and folders and the current path.
+    Proposed additions, to confirm with the user:
+    - UI: commands in the command registry (shortcuts, command palette, menu bar – every button is a command, as in
+      the app), menu bar entries, sidebar sections and entries, status bar items (e.g. the Git branch), row marks /
+      colors in every view, a preview pane / quick look provider per file type (e.g. Markdown), a tab in the
+      Properties dialog, sort keys, group-by and quick filters (e.g. by tag), thumbnail / icon providers per file
+      type, virtual folders (a view of the plugin's own items, e.g. all tagged files; later: file systems such as
+      FTP), a settings page per plugin, and simple dialogs (message, question, text input, choice list) – all
+      declarative, since plugins cannot draw GPUI themselves.
+    - Information: all items of the shown folder (name, size, times, attributes), the focused item, the open tabs
+      and windows, the second list, filemar's language and theme (colors) so plugins fit in.
+    - Actions: navigate (path, new tab, new window), select items, refresh, open files, the clipboard, file
+      operations through filemar's engine (copy / move / delete / rename with progress, conflicts and undo), status
+      messages, notifications, progress with cancel for long work.
+    - Events: folder loaded / changed, selection changed, files changed (watcher), tab switched, theme or language
+      changed, app start and exit.
+    - Infrastructure: per-plugin storage and settings, translations (plugins ship their own; filemar tells the
+      language), logging (shown in the plugin's details), API version query.
   The three plugins below are the reference cases; the API must cover what they need: context menu entries for
   items and drives, item marks / row colors in every view (painted from data the plugin hands over, no per-row
   calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
