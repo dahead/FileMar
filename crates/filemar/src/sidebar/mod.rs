@@ -1,8 +1,13 @@
 //! The navigation pane on the left: pinned folders, favorites and the platform's locations (user folders, cloud
 //! folders, bookmarks, drives, network), grouped under headers that collapse with a click. The shown folder is
-//! highlighted; click opens, middle click opens in a new tab, the context menu has the rest. Its width is
+//! highlighted; click opens, middle click opens in a new tab, the context menu has the rest; folders expand into a
+//! tree of their subfolders (`tree.rs`). Its width is
 //! resizable and saved with the window's session. The rows are built once per change (settings, locations), the
 //! window draws them (`app/sidebar.rs`).
+
+mod tree;
+
+pub use tree::{Tree, read_subfolders};
 
 use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
@@ -78,14 +83,16 @@ pub struct Sidebar {
     pub collapsed: HashSet<Section>,
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     pub focus: Option<usize>,
-    /// What the entries were built from: settings version, whether the locations were known and the network
-    /// monitor's snapshot.
-    built: Option<(u64, bool, usize)>,
+    /// What the entries were built from: settings version, whether the locations were known, the network
+    /// monitor's snapshot and the tree's version.
+    built: Option<(u64, bool, usize, u64)>,
     pub entries: Vec<Entry>,
     /// The pane's width is being dragged.
     pub resizing: bool,
     /// Waiting for the locations (read in the background).
     pub waiting: bool,
+    /// Expanded folders and their subfolders.
+    pub tree: Tree,
 }
 
 impl Sidebar {
@@ -97,7 +104,7 @@ impl Sidebar {
         locations: Option<&[Location]>,
         net: &std::sync::Arc<crate::network::NetSnapshot>,
     ) {
-        let key = (version, locations.is_some(), std::sync::Arc::as_ptr(net) as usize);
+        let key = (version, locations.is_some(), std::sync::Arc::as_ptr(net) as usize, self.tree.version);
         if self.built == Some(key) {
             return;
         }
@@ -186,7 +193,11 @@ impl Sidebar {
             return;
         }
         self.entries.push(Entry::Header(section));
-        self.entries.extend(rows.into_iter().map(Entry::Row));
+        let mut all = Vec::with_capacity(rows.len());
+        for row in rows {
+            self.push_tree(row, &mut all);
+        }
+        self.entries.extend(all.into_iter().map(Entry::Row));
     }
 
     /// Collapses or expands `section`.
@@ -239,10 +250,10 @@ mod tests {
         settings.favorites.add_folder("/b", case);
         let mut side = Sidebar::default();
         side.sync(&settings, 0, Some(&[]), &Default::default());
-        // Two favorites and "This PC" leading the drives.
-        assert_eq!(side.visible_rows().count(), 3);
+        // Two favorites, and "This PC" and the trash leading the drives.
+        assert_eq!(side.visible_rows().count(), 4);
         side.toggle(Section::Favorites);
-        assert_eq!(side.visible_rows().count(), 1);
+        assert_eq!(side.visible_rows().count(), 2);
     }
 
     #[test]
@@ -255,7 +266,7 @@ mod tests {
         let mut side = Sidebar::default();
         side.sync(&settings, 0, Some(&[]), &Default::default());
         side.move_focus(Some(5), false);
-        assert_eq!(side.focus, Some(1));
+        assert_eq!(side.focus, Some(2));
         side.move_focus(Some(-5), false);
         assert_eq!(side.focus, Some(0));
         assert_eq!(side.focused_row().map(|r| r.path.as_path()), Some(std::path::Path::new("/a")));
