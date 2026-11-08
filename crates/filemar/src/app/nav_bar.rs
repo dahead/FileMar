@@ -7,6 +7,7 @@ use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::nav::crumbs::{CRUMB_PAD, OVERFLOW_WIDTH};
 use crate::nav::{NavAction, tooltip};
+use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, menu::MenuEntry};
 use filemar_core::i18n::t;
@@ -18,6 +19,8 @@ use gpui::{
 
 /// Width of the recent folders drop-down at the right end of the address bar.
 const RECENT_WIDTH: f32 = 26.0;
+/// The folder icon at the start of the address bar (with its left padding).
+const ADDRESS_ICON: f32 = 22.0;
 
 impl Root {
     /// The navigation bar row; with the second list shown, each list has its bar above it and the row splits
@@ -151,7 +154,18 @@ impl Root {
         self.nav_of(second)
             .crumbs
             .rebuild(folder, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
-        let area = width - 4.0 - if second { 0.0 } else { RECENT_WIDTH + 4.0 };
+        let area = width - 4.0 - ADDRESS_ICON - if second { 0.0 } else { RECENT_WIDTH + 4.0 };
+        // The folder's icon in its folder color (inherited from a colored parent), like FileMan's address bar.
+        let color = {
+            let colors = &Shared::get(cx).settings.folder_colors;
+            if colors.is_empty() { None } else { colors.inherited(folder) }
+        };
+        let icon = match super::sidebar::cached_folder_icon(color, window, cx) {
+            Some(icon) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
+            None => glyphs::folder(m::ICON_SMALL, color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb))
+                .into_any_element(),
+        };
+        let icon = div().flex_none().flex().items_center().justify_center().w(px(ADDRESS_ICON)).pl(px(6.0)).child(icon);
         let recent = div()
             .id("nav_recent")
             .flex()
@@ -172,6 +186,7 @@ impl Root {
         frame
             .cursor(CursorStyle::IBeam)
             .on_click(cx.listener(move |root, _, window, cx| root.begin_address_edit_on(second, window, cx)))
+            .child(icon)
             .child(
                 div()
                     .flex()
