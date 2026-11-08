@@ -79,6 +79,7 @@ impl Root {
             }
             Cmd::Sidebar => toggle(cx, |s| &mut s.show_sidebar),
             Cmd::StatusBar => toggle(cx, |s| &mut s.show_status_bar),
+            Cmd::CommandBar => toggle(cx, |s| &mut s.show_command_bar),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => self.favorite_selection(cmd == Cmd::AddToFavorites, cx),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy().into_owned();
@@ -159,7 +160,7 @@ impl Root {
                     if paths.is_empty() {
                         paths.push(list.folder().to_path_buf());
                     }
-                    self.open_properties(paths, None, window, cx);
+                    self.open_properties(paths, window, cx);
                 }
             }
             // A single selected folder, else the shown one.

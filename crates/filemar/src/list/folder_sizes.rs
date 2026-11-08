@@ -59,8 +59,7 @@ impl FileList {
         if self.sized.generation != generation {
             self.sized = SizedDirs { generation, items: HashSet::new(), job: self.sized.job.take() };
         }
-        let it = *self.listing.item(item as usize);
-        let meta = ItemMeta { attrs: it.attrs, size: bytes, modified: it.modified, created: it.created };
+        let meta = ItemMeta { size: bytes, ..self.listing.meta(item as usize) };
         self.listing.set_meta(item as usize, meta);
         self.sized.items.insert(item);
         if self.sort.key == filemar_core::listing::sort::SortKey::Size {

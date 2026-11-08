@@ -91,6 +91,7 @@ pub enum Cmd {
     PreviewPane,
     Sidebar,
     StatusBar,
+    CommandBar,
     AlwaysShowMenuBar,
     Theme(Theme),
     FullScreen,

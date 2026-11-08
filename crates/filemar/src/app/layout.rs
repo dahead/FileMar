@@ -83,7 +83,7 @@ impl Render for Root {
                 .children(super::menu_bar::slot(self, p, window, cx))
                 .child(self.nav_bar(p, window, cx));
             // A shell tab has no files to act on: no command bar.
-            if !self.tabs.active_tab().terms.shell_tab {
+            if !self.tabs.active_tab().terms.shell_tab && Shared::get(cx).settings.show_command_bar {
                 root = root.child(self.command_bar(p, window, cx));
             }
             root = root.children(self.chips_bar(p, window, cx));

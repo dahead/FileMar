@@ -49,6 +49,9 @@ pub struct Capabilities {
     pub mount_volumes: bool,
     /// Servers can be connected by address ([`crate::Platform::connect_server`], Linux GVFS).
     pub connect_server: bool,
+    /// The navigation pane's Pinned section shows the system's pinned folders (Explorer's Quick access) and
+    /// pinning changes them ([`crate::Platform::set_system_pinned`]); otherwise it is filemar's own list.
+    pub system_pins: bool,
 }
 
 /// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.

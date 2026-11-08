@@ -26,6 +26,10 @@ pub enum Column {
     Type,
     Size,
     Created,
+    /// Last access.
+    Accessed,
+    /// Last metadata change (Linux `ctime`, Windows `ChangeTime`).
+    Changed,
     Attributes,
     /// Cloud sync state (OneDrive); shown only in cloud folders.
     Status,
@@ -42,12 +46,14 @@ pub enum Column {
 }
 
 impl Column {
-    pub const ALL: [Column; 10] = [
+    pub const ALL: [Column; 12] = [
         Column::Name,
         Column::Modified,
         Column::Type,
         Column::Size,
         Column::Created,
+        Column::Accessed,
+        Column::Changed,
         Column::Attributes,
         Column::Dimensions,
         Column::Duration,
@@ -65,6 +71,8 @@ impl Column {
             Column::Type => "type",
             Column::Size => "size",
             Column::Created => "created",
+            Column::Accessed => "accessed",
+            Column::Changed => "changed",
             Column::Attributes => "attributes",
             Column::Status => "status",
             Column::Folder => "folder",
@@ -140,6 +148,8 @@ pub struct Settings {
     pub show_thumbnails: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
+    /// How dates and times are shown.
+    pub dates: crate::datetime::DateSettings,
     pub large_icon_size: u32,
     /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
     pub icon_sizes: IconSizes,
@@ -167,10 +177,13 @@ pub struct Settings {
     // Sidebar
     pub show_sidebar: bool,
     pub show_status_bar: bool,
+    pub show_command_bar: bool,
     pub favorites: Vec<String>,
     /// Files among the favorites (the navigation pane shows them after the favorite folders; a click opens them).
     pub favorite_files: Vec<String>,
     pub pinned_folders: Vec<String>,
+    /// Order and visibility of the navigation pane's sections.
+    pub sidebar_sections: crate::sidebar::SectionLayout,
 
     // Startup and windows
     pub restore_tabs: bool,
@@ -212,6 +225,7 @@ impl Default for Settings {
             show_hidden: false,
             show_thumbnails: false,
             hash_algorithm: Default::default(),
+            dates: Default::default(),
             large_icon_size: 96,
             scroll_lines: 3,
             icon_sizes: IconSizes::default(),
@@ -229,9 +243,11 @@ impl Default for Settings {
             preview_width: 0.0,
             show_sidebar: true,
             show_status_bar: true,
+            show_command_bar: true,
             favorites: Vec::new(),
             favorite_files: Vec::new(),
             pinned_folders: Vec::new(),
+            sidebar_sections: Default::default(),
             restore_tabs: true,
             single_instance: true,
             show_tray_icon: false,

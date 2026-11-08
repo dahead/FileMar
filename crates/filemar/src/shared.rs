@@ -41,6 +41,8 @@ pub struct Shared {
     pub update: crate::update::Updater,
     /// Network drives and mounts: reachability, reconnecting.
     pub network: crate::network::NetworkMonitor,
+    /// The system's pinned folders (Windows: Explorer's Quick access) for the navigation pane.
+    pub pins: crate::sidebar::SystemPins,
 }
 
 impl Global for Shared {}
@@ -83,6 +85,7 @@ impl Shared {
             config_dir,
             update,
             network: crate::network::NetworkMonitor::start(platform, repaint.clone()),
+            pins: crate::sidebar::SystemPins::start(platform, repaint),
         }
     }
 
@@ -150,6 +153,8 @@ pub fn repaint_waker(cx: &mut App) -> Repaint {
 /// Settings that live in process-wide state: the UI language and the keymap.
 fn apply_global(settings: &Settings, system_language: &str) {
     use filemar_core::i18n::{self, Language};
-    i18n::set_language(Language::resolve(&settings.language, system_language));
+    let language = Language::resolve(&settings.language, system_language);
+    i18n::set_language(language);
+    filemar_core::datetime::set_format(filemar_core::datetime::DateFormat::new(&settings.dates, language));
     crate::commands::keymap::apply(&settings.shortcuts);
 }

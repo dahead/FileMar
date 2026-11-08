@@ -1,7 +1,6 @@
 //! Text formatting for the file list: sizes, dates, attributes and names shortened in the middle. Everything
 //! writes into a caller-provided buffer, so formatting the visible rows does not allocate per frame.
 
-use chrono::{Local, TimeZone};
 use filemar_core::i18n::{Language, language, t};
 use filemar_core::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, FileItem};
 use std::fmt::Write;
@@ -63,15 +62,13 @@ pub fn size_human(bytes: u64, out: &mut String) {
     out.push_str(UNITS[unit]);
 }
 
-/// Local date and time ("2026-11-06 14:33"); empty for unknown times.
+/// Local date and time in the format chosen in the settings (core `datetime`); empty for unknown times.
 pub fn date(unix_secs: i64, out: &mut String) {
-    out.clear();
     if unix_secs == 0 {
+        out.clear();
         return;
     }
-    if let Some(t) = Local.timestamp_opt(unix_secs, 0).single() {
-        let _ = write!(out, "{}", t.format("%Y-%m-%d %H:%M"));
-    }
+    filemar_core::datetime::current().write(unix_secs, filemar_core::datetime::now(), out);
 }
 
 /// Attribute letters like Explorer's column: R(ead-only) H(idden) S(ystem) A(rchive) L(ink).

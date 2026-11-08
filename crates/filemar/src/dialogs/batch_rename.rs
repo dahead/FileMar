@@ -6,7 +6,7 @@
 use super::{cycle_focus, spawn_worker};
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
-use chrono::{Local, TimeZone};
+
 use filemar_core::i18n::t;
 use filemar_core::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource};
 use filemar_platform::Platform;
@@ -33,7 +33,7 @@ pub struct BatchRename {
     pub options: RenameOptions,
     computed: Option<RenameOptions>,
     pub(super) previews: Vec<RenamePreview>,
-    pub(super) running: bool,
+    pub(crate) running: bool,
     _task: Option<Task<()>>,
     pub(super) search: Entity<TextInput>,
     pub(super) replace: Entity<TextInput>,
@@ -53,8 +53,11 @@ impl Focusable for BatchRename {
     }
 }
 
+/// `{date}` / `{today}`: the date part of the date format chosen in the settings.
 fn date(unix: i64) -> String {
-    Local.timestamp_opt(unix, 0).single().map(|t| t.format("%Y-%m-%d").to_string()).unwrap_or_default()
+    let mut out = String::new();
+    filemar_core::datetime::current().write_date(unix, &mut out);
+    out
 }
 
 /// Which text field an input belongs to.
@@ -153,7 +156,7 @@ impl BatchRename {
             case,
             exists: &exists,
             date: &date,
-            today: Local::now().format("%Y-%m-%d").to_string(),
+            today: date(filemar_core::datetime::now()),
         };
         self.previews = rename::preview(&self.sources, &self.options, &ctx);
         self.computed = Some(self.options.clone());

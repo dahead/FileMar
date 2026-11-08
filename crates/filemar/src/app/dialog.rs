@@ -18,11 +18,12 @@ use crate::theme::Palette;
 use filemar_core::listing::filter::NamePatterns;
 use filemar_core::rename::{RenameOptions, RenameResult, RenameSource};
 use gpui::{
-    AnyView, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Subscription,
-    Window,
+    AnyView, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render,
+    Subscription, Window,
 };
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 /// The window's dialog state.
 #[derive(Default)]
@@ -36,12 +37,17 @@ pub struct Dialogs {
     server: String,
 }
 
+/// What the close button (X) of the open dialog does.
+type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
+
 struct Slot {
     view: AnyView,
     focus: FocusHandle,
     kind: Kind,
     /// A click on the backdrop closes the dialog (not where typed input could be lost).
     closes_outside: bool,
+    /// The close button (X): the dialog's Esc.
+    dismiss: Dismiss,
     _sub: Subscription,
 }
 
@@ -57,11 +63,14 @@ impl Root {
     }
 
     /// Shows `dialog` (replacing an open one) and gives it the keyboard focus; `on_event` handles its answers.
+    /// `cancel` is the answer of the close button (X), the same as Esc (`None`: not now, e.g. while it works).
+    #[expect(clippy::too_many_arguments, reason = "one generic entry point for every dialog")]
     fn show_dialog<V, E>(
         &mut self,
         dialog: Entity<V>,
         kind: Kind,
         closes_outside: bool,
+        cancel: fn(&V) -> Option<E>,
         on_event: impl Fn(&mut Root, &E, &mut Window, &mut Context<Root>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -72,7 +81,15 @@ impl Root {
         let sub = cx.subscribe_in(&dialog, window, move |root, _, e: &E, window, cx| on_event(root, e, window, cx));
         let focus = dialog.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
-        self.dialogs.slot = Some(Slot { view: dialog.into(), focus, kind, closes_outside, _sub: sub });
+        let weak = dialog.downgrade();
+        let dismiss: Dismiss = Rc::new(move |_, cx| {
+            let _ = weak.update(cx, |v, cx| {
+                if let Some(e) = cancel(v) {
+                    cx.emit(e);
+                }
+            });
+        });
+        self.dialogs.slot = Some(Slot { view: dialog.into(), focus, kind, closes_outside, dismiss, _sub: sub });
         cx.notify();
     }
 
@@ -92,9 +109,15 @@ impl Root {
     pub(super) fn dialog_overlay(&self, p: &Palette, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let slot = self.dialogs.slot.as_ref()?;
         let root = cx.entity().downgrade();
-        Some(crate::widgets::modal::overlay(slot.view.clone(), p, move |window, cx| {
-            let _ = root.update(cx, |root, cx| root.backdrop_click(window, cx));
-        }))
+        let dismiss = Rc::clone(&slot.dismiss);
+        Some(crate::widgets::modal::overlay(
+            slot.view.clone(),
+            p,
+            move |window, cx| {
+                let _ = root.update(cx, |root, cx| root.backdrop_click(window, cx));
+            },
+            move |window, cx| dismiss(window, cx),
+        ))
     }
 
     fn backdrop_click(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -129,31 +152,26 @@ impl Root {
             dialog,
             kind,
             true,
+            |_| Some(SettingsEvent::Close),
             |root, _: &SettingsEvent, window, cx| root.close_dialog(window, cx),
             window,
             cx,
         );
     }
 
-    /// Properties of `paths` (the selected items, or the shown folder when nothing is selected); `type_name` is the
-    /// type of a single item from the icon cache.
-    pub fn open_properties(
-        &mut self,
-        paths: Vec<PathBuf>,
-        type_name: Option<String>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// Properties of `paths` (the selected items, or the shown folder when nothing is selected).
+    pub fn open_properties(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         if paths.is_empty() {
             return;
         }
         let shared = Shared::get(cx);
         let (platform, algorithm) = (shared.platform, shared.settings.hash_algorithm);
-        let dialog = cx.new(|cx| Properties::new(platform, paths, type_name, algorithm, cx));
+        let dialog = cx.new(|cx| Properties::new(platform, paths, algorithm, cx));
         self.show_dialog(
             dialog,
             Kind::Other,
             true,
+            |_| Some(DialogEvent::Close),
             |root, _: &DialogEvent, window, cx| root.close_dialog(window, cx),
             window,
             cx,
@@ -190,6 +208,7 @@ impl Root {
             dialog,
             Kind::Other,
             false,
+            |d: &BatchRename| (!d.running).then_some(RenameOutcome::Cancelled),
             |root, e: &RenameOutcome, window, cx| {
                 if let RenameOutcome::Done { folder, result, options } = e {
                     root.dialogs.rename_options = options.clone();
@@ -230,6 +249,7 @@ impl Root {
             dialog,
             Kind::Other,
             true,
+            |_| Some(UsageAction::Close),
             |root, e: &UsageAction, window, cx| {
                 if let (UsageAction::Go(path), Some(list)) = (e, root.active_list()) {
                     list.update(cx, |l, cx| l.navigate(path.clone(), cx));
@@ -249,6 +269,7 @@ impl Root {
             dialog,
             Kind::Other,
             true,
+            |_| Some(DialogEvent::Close),
             |root, _: &DialogEvent, window, cx| root.close_dialog(window, cx),
             window,
             cx,
@@ -264,6 +285,7 @@ impl Root {
             dialog,
             Kind::Other,
             true,
+            |_| Some(PatternEvent::Cancel),
             |root, e: &PatternEvent, window, cx| {
                 root.close_dialog(window, cx);
                 let PatternEvent::Apply { pattern, select } = e else { return };
@@ -286,6 +308,7 @@ impl Root {
             dialog,
             Kind::Other,
             false,
+            |_| Some(ConnectEvent::Cancel),
             move |root, e: &ConnectEvent, window, cx| {
                 root.dialogs.server = entity.read(cx).address(cx);
                 if let ConnectEvent::Connected(folder) = e {
@@ -308,6 +331,7 @@ impl Root {
             dialog,
             kind,
             true,
+            |_| Some(SessionAction::Close),
             |root, e: &SessionAction, window, cx| root.tab_session_answer(e, window, cx),
             window,
             cx,
@@ -327,6 +351,7 @@ impl Root {
             confirm,
             Kind::Other,
             false,
+            |c: &Confirm| Some(Chosen(c.cancel_index())),
             move |root, Chosen(i): &Chosen, window, cx| {
                 root.close_dialog(window, cx);
                 on_answer(root, *i, window, cx);

@@ -23,10 +23,10 @@ pub(super) fn view(
     on_mode: impl Fn(u32, &mut App) + 'static,
 ) -> Div {
     let sel = |id: SharedString, text: String| selectable::label(selection, id, text, p, cx);
-    let mut out = div().flex().flex_col().gap(px(6.0));
+    let mut out = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
     let has_rows = details.owner.is_some() || !details.version.is_empty() || details.signature.is_some();
     if has_rows {
-        out = out.child(controls::separator(p));
+        out = out.child(controls::separator(p).my(px(4.0)));
         if let Some(owner) = &details.owner {
             out = out.child(row(t("Owner"), sel("owner".into(), owner.clone()), p));
         }
@@ -50,14 +50,13 @@ pub(super) fn view(
         }
     }
     if let Some(mode) = details.mode {
-        out = out.child(div().mt(px(6.0)).text_color(p.text_secondary).child(t("Permissions")));
-        out = out.child(permissions(mode, p, Rc::new(on_mode)));
+        out = out.child(row(t("Permissions"), permissions(mode, p, Rc::new(on_mode)), p).mt(px(4.0)));
         if let Some(e) = error {
             out = out.child(div().text_color(error_color(p)).child(e.to_owned()));
         }
     }
     if !details.access.is_empty() {
-        out = out.child(div().mt(px(6.0)).text_color(p.text_secondary).child(t("Access")));
+        out = out.child(div().mt(px(4.0)).text_color(p.text_secondary).child(t("Access")));
         let mut list = div().id("access").flex().flex_col().gap(px(4.0)).max_h(px(140.0)).overflow_y_scroll();
         for (i, entry) in details.access.iter().enumerate() {
             let rights = div().w(px(130.0)).flex_none().child(t(entry.rights));
@@ -98,14 +97,15 @@ pub(super) fn view(
 type OnMode = Rc<dyn Fn(u32, &mut App)>;
 
 fn permissions(mode: u32, p: &Palette, on_mode: OnMode) -> Div {
-    let cell = |d: Div| d.w(px(70.0)).flex_none();
-    let mut head = div().flex().child(cell(div()));
+    // A compact grid beside the "Permissions" label: one narrow column for the class, one per right.
+    let cell = |d: Div| d.w(px(m::PERMISSION_CELL)).flex_none();
+    let mut head = div().flex().text_size(px(m::FONT_SMALL)).child(cell(div()));
     for title in [t("Read"), t("Write"), t("Execute")] {
-        head = head.child(cell(div()).text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(title));
+        head = head.child(cell(div()).text_color(p.text_secondary).child(title));
     }
     let mut grid = div().flex().flex_col().child(head);
     for (who, shift) in [(t("Owner"), 6u32), (t("Group"), 3), (t("Others"), 0)] {
-        let mut line = div().flex().items_center().child(cell(div()).child(who));
+        let mut line = div().flex().items_center().h(px(m::PROPERTIES_ROW + 2.0)).child(cell(div()).child(who));
         for bit in [4u32, 2, 1] {
             let mask = bit << shift;
             let on = mode & mask != 0;

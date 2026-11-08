@@ -269,7 +269,9 @@ impl Render for PopupMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
         let p = crate::theme::palette(theme, window);
+        // Check mark and dot columns are reserved for every row once one row uses them, so all labels start flush.
         let checks = self.entries.iter().any(|e| matches!(e, MenuEntry::Item { checked: Some(_), .. }));
+        let dots = self.entries.iter().any(|e| matches!(e, MenuEntry::Item { dot: Some(_), .. }));
         let mut list = div()
             .id("menu")
             .track_focus(&self.focus)
@@ -295,14 +297,21 @@ impl Render for PopupMenu {
             .when_some(self.max_height, |d, h| d.max_h(h).overflow_y_scroll());
         let entries = Rc::clone(&self.entries);
         for (i, entry) in entries.iter().enumerate() {
-            list = list.child(self.entry(i, entry, checks, p, cx));
+            list = list.child(self.entry(i, entry, (checks, dots), p, cx));
         }
         list
     }
 }
 
 impl PopupMenu {
-    fn entry(&self, i: usize, entry: &MenuEntry, checks: bool, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+    fn entry(
+        &self,
+        i: usize,
+        entry: &MenuEntry,
+        (checks, dots): (bool, bool),
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let hovered = self.hovered == Some(i);
         let row = |label: SharedString,
                    right: Option<SharedString>,
@@ -320,8 +329,10 @@ impl PopupMenu {
                 .rounded(px(m::RADIUS_CONTROL as f32))
                 .when(hovered && enabled, |d| d.bg(mix(p.popup, p.text, 0.08)))
                 .when(!enabled, |d| d.text_color(p.text_tertiary))
-                .when(checks, |d| d.child(div().w(px(14.0)).child(if check == Some(true) { "✓" } else { "" })))
-                .when_some(dot, |d, c| d.child(div().flex_none().size(px(10.0)).rounded_full().bg(c)))
+                .when(checks, |d| {
+                    d.child(div().flex_none().w(px(14.0)).child(if check == Some(true) { "✓" } else { "" }))
+                })
+                .when(dots, |d| d.child(div().flex_none().size(px(10.0)).rounded_full().when_some(dot, |d, c| d.bg(c))))
                 .child(div().flex_1().whitespace_nowrap().when(bold, |d| d.font_weight(FontWeight::BOLD)).child(label))
                 .children(right.map(|r| div().pl(px(24.0)).text_color(p.text_secondary).child(r)))
         };

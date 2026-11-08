@@ -1,7 +1,9 @@
-//! Properties dialog (Alt+Enter): type, location, size (folders counted on a worker), dates and attributes of the
-//! selected items; for a single item its link target, owner, permissions (changeable), access list, version and signature where the
-//! platform has them; for a single file the hash on click (algorithm from the settings), with a field to compare
-//! it against a pasted hash. Everything is read on workers; the drawing is in `props_view`.
+//! Properties dialog (Alt+Enter). One item: its type, full path, link target, size (folders counted on a worker),
+//! the four times, attributes, owner, permissions (changeable), access list, version and signature where the
+//! platform has them, and for a file the hash on click (algorithm from the settings) with a field to compare it
+//! against a pasted hash. Several items: a summary page (location, total size, contents) first, then one page per
+//! item with everything above – Previous / Next or PgUp / PgDn page through them. Everything is read on workers;
+//! the drawing is in `props_view`.
 
 use super::{DialogEvent, pump, spawn_worker};
 use crate::widgets::{InputEvent, TextInput};
@@ -13,19 +15,27 @@ use filemar_platform::{FileDetails, Platform};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window};
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 pub(super) enum Msg {
     Meta(Vec<Option<ItemMeta>>),
-    /// Running or final totals of the selected folders' contents.
+    /// Running or final totals of the selected folders' contents (summary page).
+    Total(FolderSize, bool),
+    /// News for the page with this generation (older pages' news is dropped).
+    Page(u64, PageMsg),
+}
+
+pub(super) enum PageMsg {
+    /// Running or final size of the shown folder's contents.
     Contents(FolderSize, bool),
     HashProgress(u64),
     Hash(Result<String, String>),
-    /// Owner, permissions, version and signature of a single item.
+    /// Owner, permissions, version and signature.
     Details(FileDetails),
-    /// Where a single symbolic link or junction points.
+    /// Where a symbolic link or junction points.
     LinkTarget(PathBuf),
+    TypeName(String),
     /// The permission bits were changed (new bits) or could not be.
     Mode(Result<u32, String>),
 }
@@ -38,25 +48,45 @@ pub(super) enum Hash {
     Failed(String),
 }
 
+/// What is known about the item on the shown page.
+pub(super) struct Page {
+    /// Index into `paths`.
+    pub index: usize,
+    pub type_name: Option<String>,
+    pub details: Option<FileDetails>,
+    pub link_target: Option<PathBuf>,
+    pub mode_error: Option<String>,
+    pub contents: Option<(FolderSize, bool)>,
+    pub hash: Hash,
+    pub compare: Option<(Entity<TextInput>, Subscription)>,
+    /// Cancels the page's workers when another page is shown.
+    control: Control,
+}
+
+impl Drop for Page {
+    fn drop(&mut self) {
+        self.control.cancel();
+        if let Hash::Running(_, control) = &self.hash {
+            control.cancel();
+        }
+    }
+}
+
 pub struct Properties {
     pub(super) platform: &'static dyn Platform,
     pub(super) paths: Vec<PathBuf>,
-    pub(super) details: Option<FileDetails>,
-    pub(super) link_target: Option<PathBuf>,
-    pub(super) mode_error: Option<String>,
     pub(super) metas: Option<Vec<Option<ItemMeta>>>,
-    pub(super) contents: Option<(FolderSize, bool)>,
-    pub(super) hash: Hash,
-    pub(super) compare: Option<Entity<TextInput>>,
+    /// Totals of the summary page (several items).
+    pub(super) total: Option<(FolderSize, bool)>,
+    /// The shown item; `None` is the summary of several items.
+    pub(super) page: Option<Page>,
+    generation: u64,
     control: Control,
     tx: UnboundedSender<Msg>,
     _pump: Task<()>,
-    _subs: Vec<Subscription>,
     pub(super) focus: FocusHandle,
-    /// Selection of the values (they can be selected and copied).
+    /// Selection of the values (they can be selected and copied); new for every page.
     pub(super) selection: Entity<crate::widgets::selectable::Selectable>,
-    /// Type name of a single item (looked up by the window's icon cache).
-    pub(super) type_name: Option<String>,
     /// Algorithm of the hash on click (setting).
     pub(super) hash_algorithm: HashAlgorithm,
 }
@@ -72,18 +102,14 @@ impl Focusable for Properties {
 impl Drop for Properties {
     fn drop(&mut self) {
         self.control.cancel();
-        if let Hash::Running(_, control) = &self.hash {
-            control.cancel();
-        }
     }
 }
 
 impl Properties {
-    /// Properties of `paths` (at least one); `type_name` is the type of a single item ("Text document").
+    /// Properties of `paths` (at least one).
     pub fn new(
         platform: &'static dyn Platform,
         paths: Vec<PathBuf>,
-        type_name: Option<String>,
         hash_algorithm: HashAlgorithm,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -91,79 +117,141 @@ impl Properties {
         let control = Control::new();
         let (worker_tx, worker_paths, worker_control) = (tx.clone(), paths.clone(), control.clone());
         spawn_worker("properties", move || read_all(platform, worker_paths, worker_control, worker_tx));
-        Properties {
+        let single = paths.len() == 1;
+        let mut this = Properties {
             platform,
             paths,
-            details: None,
-            link_target: None,
-            mode_error: None,
             metas: None,
-            contents: None,
-            hash: Hash::Idle,
-            compare: None,
+            total: None,
+            page: None,
+            generation: 0,
             control,
             tx,
             _pump: task,
-            _subs: Vec::new(),
             focus: cx.focus_handle(),
             selection: cx.new(crate::widgets::selectable::Selectable::new),
-            type_name,
             hash_algorithm,
+        };
+        if single {
+            this.show(Some(0), cx);
         }
+        this
     }
 
     fn apply(&mut self, msg: Msg, cx: &mut Context<Self>) {
         match msg {
             Msg::Meta(metas) => self.metas = Some(metas),
-            Msg::Contents(size, done) => self.contents = Some((size, done)),
-            Msg::HashProgress(done) => {
-                if let Hash::Running(progress, _) = &mut self.hash {
-                    *progress = done;
+            Msg::Total(size, done) => self.total = Some((size, done)),
+            Msg::Page(generation, msg) => {
+                let Some(page) = self.page.as_mut().filter(|_| generation == self.generation) else { return };
+                match msg {
+                    PageMsg::Contents(size, done) => page.contents = Some((size, done)),
+                    PageMsg::HashProgress(done) => {
+                        if let Hash::Running(progress, _) = &mut page.hash {
+                            *progress = done;
+                        }
+                    }
+                    PageMsg::Hash(Ok(hex)) => page.hash = Hash::Done(hex),
+                    PageMsg::Hash(Err(e)) if e.is_empty() => page.hash = Hash::Idle,
+                    PageMsg::Hash(Err(e)) => page.hash = Hash::Failed(e),
+                    PageMsg::Details(details) => page.details = Some(details),
+                    PageMsg::LinkTarget(target) => page.link_target = Some(target),
+                    PageMsg::TypeName(name) => page.type_name = Some(name),
+                    PageMsg::Mode(Ok(mode)) => {
+                        page.mode_error = None;
+                        if let Some(d) = &mut page.details {
+                            d.mode = Some(mode);
+                        }
+                    }
+                    PageMsg::Mode(Err(e)) => page.mode_error = Some(e),
                 }
             }
-            Msg::Hash(Ok(hex)) => self.hash = Hash::Done(hex),
-            Msg::Hash(Err(e)) if e.is_empty() => self.hash = Hash::Idle,
-            Msg::Hash(Err(e)) => self.hash = Hash::Failed(e),
-            Msg::Details(details) => self.details = Some(details),
-            Msg::LinkTarget(target) => self.link_target = Some(target),
-            Msg::Mode(Ok(mode)) => {
-                self.mode_error = None;
-                if let Some(d) = &mut self.details {
-                    d.mode = Some(mode);
-                }
-            }
-            Msg::Mode(Err(e)) => self.mode_error = Some(e),
         }
         cx.notify();
     }
 
-    /// True when the single selected item is a file (the hash section is shown).
-    pub(super) fn is_single_file(&self) -> bool {
-        matches!(self.metas.as_deref(), Some([Some(m)]) if m.attrs & ATTR_DIRECTORY == 0)
+    /// Several items: the summary and one page per item.
+    pub(super) fn paged(&self) -> bool {
+        self.paths.len() > 1
+    }
+
+    /// Shows item `index` (`None`: the summary) and starts reading what its page shows.
+    pub(super) fn show(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
+        self.generation += 1;
+        self.selection = cx.new(crate::widgets::selectable::Selectable::new);
+        self.page = index.map(|index| {
+            let control = Control::new();
+            let (platform, tx, path, worker_control) =
+                (self.platform, self.tx.clone(), self.paths[index].clone(), control.clone());
+            let generation = self.generation;
+            spawn_worker("properties-item", move || read_page(platform, &path, generation, &worker_control, &tx));
+            Page {
+                index,
+                type_name: None,
+                details: None,
+                link_target: None,
+                mode_error: None,
+                contents: None,
+                hash: Hash::Idle,
+                compare: None,
+                control,
+            }
+        });
+        cx.notify();
+    }
+
+    /// Previous (`-1`) or next (`1`) page; the summary comes before the first item.
+    pub(super) fn step(&mut self, delta: isize, cx: &mut Context<Self>) {
+        if !self.paged() {
+            return;
+        }
+        // Positions: 0 = summary, 1.. = items.
+        let at = self.page.as_ref().map_or(0, |p| p.index + 1) as isize;
+        let to = (at + delta).clamp(0, self.paths.len() as isize);
+        if to != at {
+            self.show((to > 0).then(|| to as usize - 1), cx);
+        }
+    }
+
+    /// The metadata of item `index`, once read.
+    pub(super) fn meta(&self, index: usize) -> Option<ItemMeta> {
+        self.metas.as_ref().and_then(|m| m.get(index).copied().flatten())
+    }
+
+    /// True when the shown page is a file (the hash section is shown).
+    pub(super) fn page_is_file(&self) -> bool {
+        self.page.as_ref().and_then(|p| self.meta(p.index)).is_some_and(|m| m.attrs & ATTR_DIRECTORY == 0)
     }
 
     /// Changes the permission bits on a worker (the check boxes follow when it is done).
     pub(super) fn set_mode(&mut self, mode: u32) {
-        let (platform, tx, path) = (self.platform, self.tx.clone(), self.paths[0].clone());
+        let Some(page) = &self.page else { return };
+        let (platform, tx, path, generation) =
+            (self.platform, self.tx.clone(), self.paths[page.index].clone(), self.generation);
         spawn_worker("chmod", move || {
             let result = platform
                 .set_permissions(&path, mode)
                 .map(|()| mode)
                 .map_err(|e| filemar_core::tf!("Cannot change the permissions: {}", e));
-            let _ = tx.unbounded_send(Msg::Mode(result));
+            let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));
         });
     }
 
     pub(super) fn start_hash(&mut self, cx: &mut Context<Self>) {
+        let Some(page) = &mut self.page else { return };
         let control = Control::new();
-        self.hash = Hash::Running(0, control.clone());
-        let (tx, path, algorithm) = (self.tx.clone(), self.paths[0].clone(), self.hash_algorithm);
+        page.hash = Hash::Running(0, control.clone());
+        let (tx, path, algorithm, generation) =
+            (self.tx.clone(), self.paths[page.index].clone(), self.hash_algorithm, self.generation);
         spawn_worker("file-hash", move || {
             let mut last = Instant::now();
+            let send = |msg| {
+                let _ = tx.unbounded_send(Msg::Page(generation, msg));
+            };
             let result = filemar_core::hash::file_hash(&path, algorithm, &control, &mut |done| {
                 if last.elapsed() >= Duration::from_millis(100) {
                     last = Instant::now();
-                    let _ = tx.unbounded_send(Msg::HashProgress(done));
+                    send(PageMsg::HashProgress(done));
                 }
             })
             .map_err(|e| {
@@ -173,15 +261,23 @@ impl Properties {
                     filemar_core::tf!("Cannot read the file: {}", e)
                 }
             });
-            let _ = tx.unbounded_send(Msg::Hash(result));
+            send(PageMsg::Hash(result));
         });
         cx.notify();
     }
 
+    pub(super) fn cancel_hash(&mut self, cx: &mut Context<Self>) {
+        if let Some(Page { hash: Hash::Running(_, control), .. }) = &self.page {
+            control.cancel();
+        }
+        cx.notify();
+    }
+
     /// The compare field below a finished hash (created when first shown).
-    pub(super) fn compare_field(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextInput> {
-        if let Some(field) = &self.compare {
-            return field.clone();
+    pub(super) fn compare_field(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<TextInput>> {
+        let page = self.page.as_mut()?;
+        if let Some((field, _)) = &page.compare {
+            return Some(field.clone());
         }
         let placeholder = filemar_core::i18n::t("Paste a hash to compare");
         let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
@@ -189,54 +285,81 @@ impl Properties {
             InputEvent::Cancel | InputEvent::Submit => cx.emit(DialogEvent::Close),
             _ => cx.notify(),
         });
-        self._subs.push(sub);
-        self.compare = Some(field.clone());
-        field
+        page.compare = Some((field.clone(), sub));
+        Some(field)
     }
 }
 
-/// The worker: metadata of every item, details of a single one, then the folders' contents.
+/// Metadata of one item (`None`: it does not exist).
+fn stat(platform: &'static dyn Platform, path: &Path) -> Option<ItemMeta> {
+    let (dir, name) = (path.parent()?, path.file_name()?);
+    let mut meta = None;
+    platform.dir_reader().stat_names(dir, &[OsString::from(name)], &mut |_, m| meta = m);
+    meta
+}
+
+/// The first worker: metadata of every item; with several items the totals of the folders among them.
 fn read_all(platform: &'static dyn Platform, paths: Vec<PathBuf>, control: Control, tx: UnboundedSender<Msg>) {
-    let reader = platform.dir_reader();
-    let mut metas = Vec::with_capacity(paths.len());
-    for path in &paths {
-        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-            metas.push(None);
-            continue;
-        };
-        let mut meta = None;
-        reader.stat_names(dir, &[OsString::from(name)], &mut |_, m| meta = m);
-        metas.push(meta);
-    }
+    let metas: Vec<Option<ItemMeta>> = paths.iter().map(|p| stat(platform, p)).collect();
     let dirs: Vec<PathBuf> = paths
         .iter()
         .zip(&metas)
         .filter(|(_, m)| m.is_some_and(|m| m.attrs & ATTR_DIRECTORY != 0))
         .map(|(p, _)| p.clone())
         .collect();
-    let link = matches!(&metas[..], [Some(m)] if m.attrs & ATTR_LINK != 0);
     let _ = tx.unbounded_send(Msg::Meta(metas));
-    if let ([one], true) = (&paths[..], link)
-        && let Ok(target) = std::fs::read_link(one)
-    {
-        let _ = tx.unbounded_send(Msg::LinkTarget(target));
-    }
-    if let [one] = &paths[..] {
-        let _ = tx.unbounded_send(Msg::Details(platform.file_details(one)));
-    }
-    if dirs.is_empty() {
+    if paths.len() == 1 || dirs.is_empty() {
         return;
     }
+    let reader = platform.dir_reader();
     let mut total = FolderSize::default();
     for dir in dirs {
         let base = total;
         let result = folder_sizes::compute(&dir, reader.as_ref(), &control, &mut |s| {
-            let _ = tx.unbounded_send(Msg::Contents(add(base, s), false));
+            let _ = tx.unbounded_send(Msg::Total(add(base, s), false));
         });
         let Ok(size) = result else { return };
         total = add(base, size);
     }
-    let _ = tx.unbounded_send(Msg::Contents(total, true));
+    let _ = tx.unbounded_send(Msg::Total(total, true));
+}
+
+/// The worker of one page: type name, link target, details, then the folder's contents.
+fn read_page(
+    platform: &'static dyn Platform,
+    path: &Path,
+    generation: u64,
+    control: &Control,
+    tx: &UnboundedSender<Msg>,
+) {
+    let send = |msg| {
+        let _ = tx.unbounded_send(Msg::Page(generation, msg));
+    };
+    let Some(meta) = stat(platform, path) else { return };
+    let is_dir = meta.attrs & ATTR_DIRECTORY != 0;
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if let Some(name) = platform.type_name(if is_dir { "" } else { &ext }, is_dir) {
+        send(PageMsg::TypeName(name));
+    }
+    if meta.attrs & ATTR_LINK != 0
+        && let Ok(target) = std::fs::read_link(path)
+    {
+        send(PageMsg::LinkTarget(target));
+    }
+    if control.is_cancelled() {
+        return;
+    }
+    send(PageMsg::Details(platform.file_details(path)));
+    if !is_dir {
+        return;
+    }
+    let reader = platform.dir_reader();
+    let result = folder_sizes::compute(path, reader.as_ref(), control, &mut |s| {
+        send(PageMsg::Contents(s, false));
+    });
+    if let Ok(size) = result {
+        send(PageMsg::Contents(size, true));
+    }
 }
 
 fn add(a: FolderSize, b: FolderSize) -> FolderSize {

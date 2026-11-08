@@ -309,7 +309,10 @@ impl super::Root {
         }
         let s = &shared.settings;
         sources.folders.extend(s.favorites.iter().map(|f| (f.clone(), "Favorite")));
-        sources.folders.extend(s.pinned_folders.iter().map(|f| (f.clone(), "Pinned")));
+        match &shared.pins.snapshot().folders {
+            Some(pins) => sources.folders.extend(pins.iter().map(|f| (f.to_string_lossy().into_owned(), "Pinned"))),
+            None => sources.folders.extend(s.pinned_folders.iter().map(|f| (f.clone(), "Pinned"))),
+        }
         let current = self.tabs.active_tab().path.to_string_lossy();
         let case = shared.platform.path_case();
         sources

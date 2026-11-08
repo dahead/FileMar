@@ -102,8 +102,16 @@ pub fn files(
         r.labeled(label, lines);
         r.help_at(t("Rows per mouse wheel notch"), crate::theme::metrics::SETTINGS_LABEL_WIDTH);
     }
-    let keys = [SortKey::Name, SortKey::Modified, SortKey::Type, SortKey::Size, SortKey::Created]
-        .map(|k| (k, Command::get(Cmd::SortBy(k)).text()));
+    let keys = [
+        SortKey::Name,
+        SortKey::Modified,
+        SortKey::Type,
+        SortKey::Size,
+        SortKey::Created,
+        SortKey::Accessed,
+        SortKey::Changed,
+    ]
+    .map(|k| (k, Command::get(Cmd::SortBy(k)).text()));
     r.choice(t("Sort by"), "", s.sort.key, &keys, |s, v| s.sort.key = v, cx);
     let directions = [
         (false, Command::get(Cmd::SortDescending(false)).text()),
@@ -139,6 +147,7 @@ pub fn files(
     r.section(t("Panes"));
     r.toggle(Command::get(Cmd::Sidebar).text(), "", s.show_sidebar, |s, v| s.show_sidebar = v);
     r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.show_preview, |s, v| s.show_preview = v);
+    r.toggle(Command::get(Cmd::CommandBar).text(), "", s.show_command_bar, |s, v| s.show_command_bar = v);
     r.toggle(Command::get(Cmd::StatusBar).text(), "", s.show_status_bar, |s, v| s.show_status_bar = v);
 }
 
@@ -149,6 +158,8 @@ fn column_label(c: Column) -> &'static str {
         Column::Type => "Type",
         Column::Size => "Size",
         Column::Created => "Date created",
+        Column::Accessed => "Date accessed",
+        Column::Changed => "Date changed",
         Column::Attributes => "Attributes",
         Column::Status => "Status",
         Column::Folder => "Folder",

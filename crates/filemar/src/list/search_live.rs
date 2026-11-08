@@ -5,7 +5,6 @@
 
 use super::FileList;
 use super::receive::Async;
-use filemar_core::listing::ItemMeta;
 use std::path::{Path, PathBuf};
 
 impl FileList {
@@ -19,8 +18,7 @@ impl FileList {
             !self.listing.item(i).is_removed() && self.listing.name(i) == old && self.item_folder(i) == folder
         });
         let Some(i) = found else { return true };
-        let item = *self.listing.item(i);
-        let meta = ItemMeta { attrs: item.attrs, size: item.size, modified: item.modified, created: item.created };
+        let meta = self.listing.meta(i);
         self.listing.mark_removed(i);
         self.listing.push_str(new, meta);
         let new_i = (self.listing.len() - 1) as u32;

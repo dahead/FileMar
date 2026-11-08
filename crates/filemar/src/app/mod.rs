@@ -36,6 +36,7 @@ mod palette;
 mod preview;
 mod second;
 mod sidebar;
+mod sidebar_menu;
 mod tab_actions;
 mod tab_bar;
 mod tab_drag;

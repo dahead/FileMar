@@ -223,6 +223,9 @@ pub trait Platform: Send + Sync {
     /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux), for
     /// "Import pinned folders". Blocking: call it from a worker.
     fn system_pinned_folders(&self) -> Vec<PathBuf>;
+    /// Pins `path` in the system's file manager or unpins it (only with `Capabilities::system_pins`). Blocking:
+    /// call it from a worker.
+    fn set_system_pinned(&self, path: &Path, pin: bool) -> io::Result<()>;
     /// Size and free space of the volume holding `path`. May block on network paths.
     fn disk_space(&self, path: &Path) -> Option<DiskSpace>;
 
