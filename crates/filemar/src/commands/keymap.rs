@@ -42,7 +42,7 @@ pub fn command_for(shortcut: KeyboardShortcut) -> Option<&'static Command> {
     COMMANDS.iter().filter(|c| c.shown()).find(|c| self::shortcut(c.id) == Some(shortcut))
 }
 
-/// Shortcut text for the settings file: "Ctrl+Alt+Shift+Key" with egui's key names.
+/// Shortcut text for the settings file: "Ctrl+Alt+Shift+Key" with [`Key::name`]s.
 pub fn format(s: KeyboardShortcut) -> String {
     let mut out = String::new();
     for (on, name) in [(s.modifiers.command, "Ctrl"), (s.modifiers.alt, "Alt")] {

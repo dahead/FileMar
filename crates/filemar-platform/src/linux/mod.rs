@@ -8,7 +8,6 @@ mod default_fm;
 mod desktop_entry;
 mod details;
 mod dir_reader;
-mod dnd;
 mod fonts;
 mod icons;
 mod locations;
@@ -26,7 +25,6 @@ mod udisks;
 mod update;
 mod xdg;
 
-use crate::dnd::{DndCallback, DndWindow, NativeWindow};
 use crate::trash::SystemTrash;
 use crate::{
     AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, ParentWindow, Platform, TrayCallback,
@@ -224,10 +222,6 @@ impl Platform for LinuxPlatform {
         clipboard::set_files(paths, cut)
     }
 
-    fn attach_dnd(&self, window: NativeWindow, events: DndCallback) -> Option<Box<dyn DndWindow>> {
-        dnd::attach(window, events)
-    }
-
     fn show_native_menu(&self, _paths: &[PathBuf], _parent: ParentWindow, _at: (i32, i32)) -> io::Result<()> {
         Err(io::ErrorKind::Unsupported.into())
     }
@@ -314,8 +308,8 @@ impl Platform for LinuxPlatform {
 
     fn attach_preview_host(
         &self,
-        _window: crate::dnd::NativeWindow,
-        _repaint: crate::chrome::Repaint,
+        _window: crate::NativeWindow,
+        _repaint: crate::Repaint,
     ) -> Option<Box<dyn crate::preview_host::PreviewHost>> {
         None
     }
@@ -326,14 +320,6 @@ impl Platform for LinuxPlatform {
 
     fn accent_colors(&self) -> Option<crate::AccentColors> {
         accent::accent_colors()
-    }
-
-    fn attach_chrome(
-        &self,
-        _window: NativeWindow,
-        _repaint: crate::chrome::Repaint,
-    ) -> Option<Box<dyn crate::chrome::WindowChrome>> {
-        None
     }
 
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {

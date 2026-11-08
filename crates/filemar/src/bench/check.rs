@@ -53,7 +53,7 @@ pub fn frames<S>(frames: usize) -> StepFn<S> {
 
 /// A step that waits until the active list has read its folder.
 pub fn loaded<S>() -> StepFn<S> {
-    // One frame first, like the egui version (a navigation shows in the next frame).
+    // One frame first: a navigation shows in the next frame.
     let mut seen_frame = false;
     Box::new(move |_, e| {
         if !seen_frame {

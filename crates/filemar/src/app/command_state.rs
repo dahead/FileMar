@@ -1,6 +1,5 @@
 //! State of commands for menus, the command bar and the palette: whether a command can run now
 //! ([`Root::command_enabled`]) and whether a toggle or choice is on ([`Root::command_checked`], a check mark).
-//! Port of the egui `command_enabled` / `command_checked`; areas ported later add their arms here.
 
 use super::Root;
 use crate::commands::Cmd;

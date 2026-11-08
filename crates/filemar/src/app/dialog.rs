@@ -1,4 +1,4 @@
-//! Hosting the window's modal dialog (the GPUI port of `crates/filemar/src/app/dialog.rs`): at most one dialog at
+//! Hosting the window's modal dialog: at most one dialog at
 //! a time, drawn over a dimmed backdrop (`widgets::modal::overlay`). While it is open the window ignores shortcuts
 //! (`keyboard.rs`) and the dialog has the keyboard focus; closing it gives the focus back to the file list.
 //! The `open_*` functions are the entry points for commands, menus and the list.
@@ -28,7 +28,7 @@ use std::path::PathBuf;
 #[derive(Default)]
 pub struct Dialogs {
     slot: Option<Slot>,
-    /// Batch rename starts with the options used last (per window, like the egui app).
+    /// Batch rename starts with the options used last (per window).
     rename_options: RenameOptions,
     /// The pattern of the last "Select by pattern" (per window).
     pattern: String,

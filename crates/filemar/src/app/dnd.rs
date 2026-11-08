@@ -1,12 +1,12 @@
 //! Dragging files out of the window. GPUI hands a drag that leaves the window to the system itself where its
 //! backend can (Wayland, through `external_drag_payload` on the list rows, see [`external_payload`]); elsewhere
 //! (Windows) the window watches the drag and passes it to `Platform::start_file_drag` when the pointer leaves.
-//! X11 cannot drag files out (as in the egui app). Drops into filemar are GPUI's (`crate::drop`).
+//! X11 cannot drag files out yet. Drops into filemar are GPUI's (`crate::drop`).
 
 use super::Root;
 use crate::drop::FileDrag;
 use crate::shared::Shared;
-use filemar_platform::dnd::{DndEvent, DropEffect, DropEffects};
+use filemar_platform::dnd::{DropEffect, DropEffects};
 use gpui::{App, Bounds, Context, DragMoveEvent, ExternalDragPayload, FileDragPaths, Point, Window};
 use std::sync::{Arc, Mutex};
 
@@ -34,10 +34,8 @@ impl Root {
         self.fops.drag_out_tried = key;
         let (tx, rx) = futures::channel::oneshot::channel();
         let tx = Mutex::new(Some(tx));
-        let ended = Arc::new(move |event: DndEvent| {
-            if let DndEvent::DragEnded(effect) = event
-                && let Some(tx) = tx.lock().unwrap_or_else(|e| e.into_inner()).take()
-            {
+        let ended = Arc::new(move |effect: DropEffect| {
+            if let Some(tx) = tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
                 let _ = tx.send(effect);
             }
         });

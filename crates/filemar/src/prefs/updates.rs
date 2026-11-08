@@ -19,7 +19,7 @@ use gpui::{
 };
 use std::rc::Rc;
 
-/// Where the update stands (the egui app's `update::Phase`).
+/// Where the update stands.
 #[derive(Clone, Debug, Default)]
 pub enum UpdatePhase {
     #[default]

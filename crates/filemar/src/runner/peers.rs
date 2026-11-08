@@ -25,9 +25,6 @@ pub enum PeerRequest {
     Hover { at: Option<(f32, f32)>, count: usize },
     /// Tabs for the window under screen point `at`, or for window `window` (a menu); a new window if there is none.
     Give { bundle: TabBundle, window: Option<String>, at: Option<(f32, f32)> },
-    /// The tabs of a drag the system carried out of the asking process (the egui app on Wayland). The GPUI port
-    /// has no system-carried tab drags yet: it never has such tabs and answers `Taken(None)`.
-    TakeDragged,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -35,7 +32,6 @@ pub enum PeerAnswer {
     #[default]
     Done,
     Windows(Vec<PeerWindow>),
-    Taken(Option<TabBundle>),
 }
 
 /// A window of another process.

@@ -1,4 +1,4 @@
-//! Small f32 geometry for the list's own painting (the egui code it is ported from used `Pos2`/`Rect`): positions
+//! Small f32 geometry for the list's own painting: positions
 //! and sizes in logical pixels, converted to GPUI's `Bounds<Pixels>` only when painting.
 
 use gpui::{Bounds, Pixels, Point, point, px, size};

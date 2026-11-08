@@ -7,7 +7,7 @@
 
 use super::virtual_files::{self, Virtual};
 use super::{data, hdrop_global};
-use crate::dnd::NativeWindow;
+use crate::NativeWindow;
 use raw_window_handle::RawWindowHandle;
 use std::cell::RefCell;
 use windows::Win32::Foundation::{DV_E_FORMATETC, HWND, POINTL, S_OK};

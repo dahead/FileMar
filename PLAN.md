@@ -531,7 +531,7 @@ Result (2026-11-06, builds and clippy clean for Linux and Windows; nothing teste
   drop copied or moved is selected in the lists showing the target folder; Windows virtual files (Outlook
   attachments and mails, RDP; `windows/dnd/virtual_files.rs`): `FileGroupDescriptorW` + `FileContents` as memory
   block, stream or storage (.msg) are written to `%TEMP%\filemar-virtual\…` on drop or paste and copied from there
-  (builds and passes clippy, not run). Still open: X11 drag out (needs winit, see `linux/dnd/mod.rs`), the manual
+  (builds and passes clippy, not run). Still open: X11 drag out (GPUI's X11 backend has no drag source), the manual
   Windows tests and Nautilus/Dolphin on Hyprland; between filemar windows was checked headless.
 
 ### Phase 9 – Feature tier
@@ -892,9 +892,12 @@ User decision of 2026-11-07; the GPUI part was started by the user on 2026-11-07
   - Differences from the egui app: windows hidden to the tray are closed and reopened with their state (GPUI cannot
     hide a window); no theme screenshot mode (`FILEMAR_THEME_SHOTS`: GPUI cannot capture its frames) and no
     screenshots in the self-test; window geometry in the session is in logical pixels.
-  - Platform leftovers from the egui runner that the GPUI app no longer uses: `Platform::attach_dnd` (Wayland data
-    device on winit's connection, Windows OLE drop target) and the Windows window chrome subclass (snap layouts:
-    GPUI's `WindowControlArea` does it). Remove them once the Windows build confirms GPUI covers both.
+  - Platform leftovers from the egui runner removed (2026-11-08, before the Windows build): `Platform::attach_dnd`
+    with the Linux `linux/dnd/` module (Wayland data device on winit's connection, X11 stub) and the Windows OLE
+    drop target, `Platform::attach_chrome` with the Windows window subclass (snap layouts: GPUI's
+    `WindowControlArea::Max` does it; the DWM border color stays in `windows/border.rs`), the peer request
+    `TakeDragged` and the status bar's renderer label. `start_file_drag` reports the end through
+    `dnd::DragEnded`. To check on Windows: snap layouts on the maximize button, drops from Explorer and Outlook.
   - First release self-test numbers (headless sway on llvmpipe, indicative only): first frame 91 ms, 100k folder
     first rows 46 ms (new tab 20 ms, tab cache 2.2 ms), sort 1.9 ms, filter 2.8 ms, details frame 1.4 ms.
 - [x] **Memory: at most 100 MB RAM per instance with minimal settings** (no thumbnails, no effects / animations).

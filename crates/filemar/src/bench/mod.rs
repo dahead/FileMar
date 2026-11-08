@@ -4,7 +4,7 @@
 //! `FILEMAR_BENCH_DIR` or `<temp>/filemar-bench-100k` (created once, not timed). `FILEMAR_BENCH_ONLY=sort,zoom,…`
 //! runs only those groups ([`scenarios::NAMES`]), functional self-tests only when named. See `docs/bench-mode.md`.
 //!
-//! The GPUI port drives the app from a foreground task: it awaits each painted frame of the measured window
+//! The self-test drives the app from a foreground task: it awaits each painted frame of the measured window
 //! ([`frame`]), runs the next step ([`measure`]) with the window's `Root` and the globals, and asks for the next
 //! frame. Actions are timed as their own run time plus the work of the frame that shows the result.
 

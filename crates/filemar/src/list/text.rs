@@ -37,7 +37,7 @@ impl<'a> Painter<'a> {
     pub fn new(window: &'a mut Window, cx: &'a mut App) -> Self {
         let style = window.text_style();
         let font = style.font();
-        // Tight like the egui list (names under icons get two lines in a fixed cell).
+        // Tight: names under icons get two lines in a fixed cell.
         let line_body = px(crate::theme::metrics::FONT_BODY * 1.25);
         Painter {
             window,

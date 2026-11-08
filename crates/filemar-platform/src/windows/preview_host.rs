@@ -6,9 +6,8 @@
 
 use super::registry;
 use super::util::{ensure_com, wide_path};
-use crate::chrome::Repaint;
-use crate::dnd::NativeWindow;
 use crate::preview_host::{HostState, PixelRect, PreviewHost};
+use crate::{NativeWindow, Repaint};
 use raw_window_handle::RawWindowHandle;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

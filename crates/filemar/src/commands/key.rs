@@ -1,5 +1,5 @@
-//! Keys and shortcuts of the command registry. The names are egui's (`Key::name`), so the shortcuts saved by the
-//! egui app (`settings.shortcuts`, "Ctrl+Shift+T") keep working; [`Key::from_gpui`] maps GPUI's key names.
+//! Keys and shortcuts of the command registry. [`Key::name`] is the name the settings file stores
+//! (`settings.shortcuts`, "Ctrl+Shift+T"); [`Key::from_gpui`] maps GPUI's key names.
 
 use gpui::Keystroke;
 
@@ -11,7 +11,7 @@ macro_rules! keys {
         impl Key {
             pub const ALL: &'static [Key] = &[$(Key::$variant),*];
 
-            /// egui's name, used in the settings file.
+            /// The name used in the settings file.
             pub fn name(self) -> &'static str {
                 match self { $(Key::$variant => $name),* }
             }
@@ -43,7 +43,7 @@ keys! {
 }
 
 impl Key {
-    /// Parses egui's names and their aliases ("ArrowDown", "Esc", "+").
+    /// Parses the settings file's names and their aliases ("ArrowDown", "Esc", "+").
     pub fn from_name(name: &str) -> Option<Key> {
         let alias = match name {
             "ArrowDown" => Some(Key::ArrowDown),

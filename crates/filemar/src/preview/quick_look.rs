@@ -220,9 +220,9 @@ fn attach_host(
     use futures::StreamExt as _;
     use raw_window_handle::{HasDisplayHandle as _, HasWindowHandle as _};
     let (Ok(w), Ok(d)) = (window.window_handle(), window.display_handle()) else { return (None, None) };
-    let native = filemar_platform::dnd::NativeWindow { window: w.as_raw(), display: d.as_raw() };
+    let native = filemar_platform::NativeWindow { window: w.as_raw(), display: d.as_raw() };
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
-    let repaint: filemar_platform::chrome::Repaint = std::sync::Arc::new(move || {
+    let repaint: filemar_platform::Repaint = std::sync::Arc::new(move || {
         let _ = tx.unbounded_send(());
     });
     let host = platform.attach_preview_host(native, repaint);
