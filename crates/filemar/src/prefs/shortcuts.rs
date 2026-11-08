@@ -49,7 +49,7 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
     let Some(shortcut) = KeyboardShortcut::from_keystroke(ks) else { return false };
     editor.recording = None;
     let mods = shortcut.modifiers;
-    if !mods.command && !mods.alt && is_typing_key(shortcut.logical_key) {
+    if !mods.ctrl && !mods.alt && is_typing_key(shortcut.key) {
         editor.refused = Some((cmd, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.")));
         return true;
     }

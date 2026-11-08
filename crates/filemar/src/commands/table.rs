@@ -217,13 +217,13 @@ const fn k(modifiers: Modifiers, key: Key) -> KeyboardShortcut {
 /// its default shortcut (see `shortcuts_by_specificity`).
 #[rustfmt::skip]
 pub static ALIASES: &[(Cmd, KeyboardShortcut)] = &[
-    (Cmd::CloseTab, k(Modifiers::COMMAND, Key::F4)),
-    (Cmd::Filter, k(Modifiers::COMMAND, Key::E)),
+    (Cmd::CloseTab, k(Modifiers::CTRL, Key::F4)),
+    (Cmd::Filter, k(Modifiers::CTRL, Key::E)),
     (Cmd::Filter, k(Modifiers::NONE, Key::F3)),
-    (Cmd::QuickJump, k(Modifiers::COMMAND, Key::K)),
+    (Cmd::QuickJump, k(Modifiers::CTRL, Key::K)),
     (Cmd::EnterAddress, k(Modifiers::ALT, Key::D)),
     (Cmd::EnterAddress, k(Modifiers::NONE, Key::F4)),
-    (Cmd::Refresh, k(Modifiers::COMMAND, Key::R)),
-    (Cmd::NextTab, k(Modifiers::COMMAND, Key::PageDown)),
-    (Cmd::PreviousTab, k(Modifiers::COMMAND, Key::PageUp)),
+    (Cmd::Refresh, k(Modifiers::CTRL, Key::R)),
+    (Cmd::NextTab, k(Modifiers::CTRL, Key::PageDown)),
+    (Cmd::PreviousTab, k(Modifiers::CTRL, Key::PageUp)),
 ];

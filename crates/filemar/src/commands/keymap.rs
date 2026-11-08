@@ -42,42 +42,40 @@ pub fn command_for(shortcut: KeyboardShortcut) -> Option<&'static Command> {
     COMMANDS.iter().filter(|c| c.shown()).find(|c| self::shortcut(c.id) == Some(shortcut))
 }
 
-/// Shortcut text for the settings file: "Ctrl+Alt+Shift+Key" with [`Key::name`]s.
+/// Shortcut text for the settings file in GPUI's keystroke notation: "ctrl-alt-shift-<key>" with [`Key::name`]s
+/// ("ctrl-shift-t", "alt-left", "ctrl--" for Ctrl+Minus).
 pub fn format(s: KeyboardShortcut) -> String {
     let mut out = String::new();
-    for (on, name) in [(s.modifiers.command, "Ctrl"), (s.modifiers.alt, "Alt")] {
+    for (on, name) in [(s.modifiers.ctrl, "ctrl-"), (s.modifiers.alt, "alt-"), (s.modifiers.shift, "shift-")] {
         if on {
             out.push_str(name);
-            out.push('+');
         }
     }
-    if s.modifiers.shift {
-        out.push_str("Shift+");
-    }
-    out.push_str(s.logical_key.name());
+    out.push_str(s.key.name());
     out
 }
 
 /// Parses [`format`]'s text; `None` for "" or anything unknown.
 pub fn parse(text: &str) -> Option<KeyboardShortcut> {
-    let (mods, key) = text.rsplit_once('+').unwrap_or(("", text));
     let mut modifiers = Modifiers::NONE;
-    for m in mods.split('+').filter(|m| !m.is_empty()) {
-        match m {
-            "Ctrl" => modifiers = modifiers.plus(Modifiers::COMMAND),
-            "Alt" => modifiers = modifiers.plus(Modifiers::ALT),
-            "Shift" => modifiers = modifiers.plus(Modifiers::SHIFT),
-            _ => return None,
-        }
+    let mut rest = text;
+    // The key is what is left once no modifier prefix matches, so "-" and "+" need no escaping.
+    const PREFIXES: [(&str, Modifiers); 3] =
+        [("ctrl-", Modifiers::CTRL), ("alt-", Modifiers::ALT), ("shift-", Modifiers::SHIFT)];
+    while let Some((m, tail)) =
+        PREFIXES.iter().find_map(|&(prefix, m)| rest.strip_prefix(prefix).filter(|t| !t.is_empty()).map(|t| (m, t)))
+    {
+        modifiers = modifiers.plus(m);
+        rest = tail;
     }
-    Key::from_name(key).map(|k| KeyboardShortcut::new(modifiers, k))
+    Key::from_name(rest).map(|k| KeyboardShortcut::new(modifiers, k))
 }
 
 /// The shortcut as the user reads it, in the UI language ("Strg+Umschalt+T" in German).
 pub fn label(s: KeyboardShortcut) -> String {
     use filemar_core::i18n::t;
     let mut out = String::new();
-    if s.modifiers.command {
+    if s.modifiers.ctrl {
         out.push_str(t("Ctrl"));
         out.push('+');
     }
@@ -89,33 +87,16 @@ pub fn label(s: KeyboardShortcut) -> String {
         out.push_str(t("Shift"));
         out.push('+');
     }
-    out.push_str(key_label(s.logical_key));
+    out.push_str(key_label(s.key));
     out
 }
 
-/// A key's name for people: symbols for punctuation, words for the rest.
+/// A key's name for people: symbols for punctuation and arrows, words for the rest.
 pub fn key_label(key: Key) -> &'static str {
     use filemar_core::i18n::t;
     match key {
-        Key::Backtick => "`",
-        Key::Comma => ",",
-        Key::Period => ".",
-        Key::Minus => "-",
-        Key::Plus => "+",
-        Key::Equals => "=",
-        Key::Slash => "/",
-        Key::Backslash => "\\",
-        Key::Semicolon => ";",
-        Key::OpenBracket => "[",
-        Key::CloseBracket => "]",
-        Key::Quote => "'",
-        Key::ArrowLeft => "←",
-        Key::ArrowRight => "→",
-        Key::ArrowUp => "↑",
-        Key::ArrowDown => "↓",
         Key::Delete => t("Del"),
         Key::Insert => t("Ins"),
-        Key::Escape => "Esc",
         Key::Space => t("Space"),
         Key::Enter => t("Enter"),
         Key::Backspace => t("Backspace"),
@@ -123,16 +104,33 @@ pub fn key_label(key: Key) -> &'static str {
         Key::PageDown => t("Page Down"),
         Key::Home => t("Home"),
         Key::End => t("End"),
-        Key::Num0 => "0",
-        Key::Num1 => "1",
-        Key::Num2 => "2",
-        Key::Num3 => "3",
-        Key::Num4 => "4",
-        Key::Num5 => "5",
-        Key::Num6 => "6",
-        Key::Num7 => "7",
-        Key::Num8 => "8",
-        Key::Num9 => "9",
-        other => other.name(),
+        other => other.label(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn format_writes_gpui_keystroke_notation() {
+        let s = KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::SHIFT), Key::T);
+        assert_eq!(format(s), "ctrl-shift-t");
+    }
+
+    #[test]
+    fn parse_reads_what_format_writes_for_every_key() {
+        let mods = Modifiers::CTRL.plus(Modifiers::ALT).plus(Modifiers::SHIFT);
+        for &key in Key::ALL {
+            for m in [Modifiers::NONE, Modifiers::CTRL, Modifiers::ALT, mods] {
+                let s = KeyboardShortcut::new(m, key);
+                assert_eq!(parse(&format(s)), Some(s), "{}", format(s));
+            }
+        }
+    }
+
+    #[test]
+    fn parse_refuses_unknown_text() {
+        assert_eq!(parse("Ctrl+Shift+T").or(parse("ctrl-")).or(parse("hyper-t")).or(parse("")), None);
     }
 }
