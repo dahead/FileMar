@@ -1104,7 +1104,7 @@ list repaints.
   - What the API offers (user, 2026-11-08): buttons in the command bar, toolbars of their own with buttons, list
     columns, icons (own icons for buttons and entries; icons / overlays for items), context menu entries (items,
     folder background, drives, sidebar), and information about the selected files and folders and the current path.
-    Proposed additions, to confirm with the user:
+    Also decided (user, 2026-11-08: "everything must be in"):
     - UI: commands in the command registry (shortcuts, command palette, menu bar – every button is a command, as in
       the app), menu bar entries, sidebar sections and entries, status bar items (e.g. the Git branch), row marks /
       colors in every view, a preview pane / quick look provider per file type (e.g. Markdown), a tab in the
@@ -1126,6 +1126,15 @@ list repaints.
   calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
   bar's Sort / quick filter menus while the plugin is installed and enabled, sidebar entries (locations), starting
   external programs, and per-plugin storage in the config folder. A disabled plugin leaves no trace in the UI.
+- [ ] File operations panel (`ops/panel.rs`, `ops/card.rs`):
+  - It closes by itself when all operations are done – after a short delay so the result can be seen (~2 s, like
+    Explorer's copy dialog); not while an operation ended with errors or a conflict is open, and not while the
+    pointer is over it. A setting can keep it open.
+  - It can be minimized: a minimize button in its title shrinks it to a compact bar (overall progress, "3
+    operations, 2 min left") that expands again on click; the state is kept while operations run.
+  - With several operations, each card can be collapsed to one line (title, progress bar, percent) and expanded
+    again; finished cards collapse by themselves, running ones and those with errors or conflicts stay open. Collapse
+    and expand animate the height (`filemar-ui` §4).
 - [ ] Plugin "File tags" (the example plugin): tag (label) files and folders from the context menu (assign, remove,
   new tag with name and color); a view of all tagged files and folders (virtual folder, also a sidebar entry per tag),
   in which they can be opened, shown in their folder and untagged; filter by tag and sort by tag in the normal command
