@@ -36,3 +36,14 @@ pub fn load_system_accent(platform: &'static dyn filemar_platform::Platform, cx:
     })
     .detach();
 }
+
+/// The UI font family (from the machine cache, set once at start); `None` = GPUI's default.
+static UI_FONT: std::sync::OnceLock<Option<gpui::SharedString>> = std::sync::OnceLock::new();
+
+pub fn set_ui_font(family: Option<String>) {
+    let _ = UI_FONT.set(family.map(gpui::SharedString::from));
+}
+
+pub fn ui_font() -> Option<gpui::SharedString> {
+    UI_FONT.get().cloned().flatten()
+}

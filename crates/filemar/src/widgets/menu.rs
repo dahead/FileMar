@@ -28,6 +28,8 @@ pub enum MenuEntry {
         middle: Option<MenuAction>,
         /// The default action (what a double click does), in bold like Explorer's.
         bold: bool,
+        /// Shown on hover (the tab list shows each tab's folder).
+        tooltip: Option<SharedString>,
     },
     Submenu {
         label: SharedString,
@@ -48,7 +50,16 @@ impl MenuEntry {
             dot: None,
             middle: None,
             bold: false,
+            tooltip: None,
         }
+    }
+
+    /// A tooltip shown on hover.
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        if let MenuEntry::Item { tooltip, .. } = &mut self {
+            *tooltip = Some(text.into());
+        }
+        self
     }
 
     /// Shows the entry in bold (the default action).
@@ -236,7 +247,7 @@ impl PopupMenu {
 /// A copy of an entry that shares its action.
 fn shallow_copy(e: &MenuEntry) -> MenuEntry {
     match e {
-        MenuEntry::Item { label, shortcut, checked, enabled, action, dot, middle, bold } => MenuEntry::Item {
+        MenuEntry::Item { label, shortcut, checked, enabled, action, dot, middle, bold, tooltip } => MenuEntry::Item {
             label: label.clone(),
             shortcut: shortcut.clone(),
             checked: *checked,
@@ -245,6 +256,7 @@ fn shallow_copy(e: &MenuEntry) -> MenuEntry {
             dot: *dot,
             middle: middle.clone(),
             bold: *bold,
+            tooltip: tooltip.clone(),
         },
         MenuEntry::Submenu { label, entries } => {
             MenuEntry::Submenu { label: label.clone(), entries: entries.iter().map(shallow_copy).collect() }
@@ -315,8 +327,8 @@ impl PopupMenu {
         };
         match entry {
             MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
-            MenuEntry::Item { label, shortcut, checked, enabled, dot, middle, bold, .. } => {
-                let middle = middle.clone();
+            MenuEntry::Item { label, shortcut, checked, enabled, dot, middle, bold, tooltip, .. } => {
+                let (middle, tooltip) = (middle.clone(), tooltip.clone());
                 row(label.clone(), shortcut.clone(), *checked, *enabled, *dot, *bold)
                     .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                         if *over {
@@ -326,6 +338,7 @@ impl PopupMenu {
                         }
                     }))
                     .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
+                    .when_some(tooltip, |d, tip| d.tooltip(super::Tooltip::text(tip)))
                     .when_some(middle, |d, middle| {
                         d.on_mouse_up(
                             MouseButton::Middle,

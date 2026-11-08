@@ -111,18 +111,57 @@ pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<Shared
 /// A tooltip: short text (name and shortcut), shown by GPUI after hovering.
 pub struct Tooltip {
     text: SharedString,
+    /// Draws nothing (a label whose text fits needs no tooltip).
+    hidden: bool,
 }
 
 impl Tooltip {
     /// For `.tooltip(widgets::Tooltip::text("New tab  Ctrl+T"))`.
     pub fn text(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let text = text.into();
-        move |_, cx| cx.new(|_| Tooltip { text: text.clone() }).into()
+        move |_, cx| cx.new(|_| Tooltip { text: text.clone(), hidden: false }).into()
     }
+
+    /// The full text of a label cut off with "…": shown only when `text` at `size` px is wider than `width`
+    /// (measured when the tooltip is about to appear, so drawing the label costs nothing).
+    pub fn if_truncated(
+        text: impl Into<SharedString>,
+        width: f32,
+        size: f32,
+    ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let text = text.into();
+        move |window, cx| {
+            let hidden = text_width(window, &text, size) <= width;
+            cx.new(|_| Tooltip { text: text.clone(), hidden }).into()
+        }
+    }
+}
+
+/// Width of `text` at `size` px in the UI font.
+pub fn text_width(window: &Window, text: &str, size: f32) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    let mut font = window.text_style().font();
+    if let Some(family) = crate::theme::ui_font() {
+        font.family = family;
+    }
+    let run = gpui::TextRun {
+        len: text.len(),
+        font,
+        color: gpui::black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    f32::from(window.text_system().shape_line(text.to_owned().into(), px(size), &[run], None).width)
 }
 
 impl Render for Tooltip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.hidden {
+            return div();
+        }
         let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
         let p = crate::theme::palette(theme, window);
         div()
@@ -134,6 +173,7 @@ impl Render for Tooltip {
             .border_color(mix(p.divider, p.text, 0.2))
             .text_color(p.text)
             .text_size(px(m::FONT_SMALL))
+            .when_some(crate::theme::ui_font(), |d, font| d.font_family(font))
             .shadow_md()
             .child(self.text.clone())
     }

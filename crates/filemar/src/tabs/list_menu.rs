@@ -17,6 +17,7 @@ pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
                 activate(TabCmd::Activate(i), window, cx)
             })
             .checked(i == tabs.active)
+            .tooltip(tab.path.to_string_lossy().into_owned())
             .on_middle(move |window, cx| close(TabCmd::Close(i), window, cx));
             if let Some(group) = tabs.group_of(i) {
                 entry = entry.dot(rgb(group.color));
