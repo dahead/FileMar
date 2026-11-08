@@ -156,12 +156,9 @@ impl Root {
                     self.open_disk_usage(folder, window, cx);
                 }
             }
-            Cmd::RenameMultiple => {
-                if let Some(list) = list
-                    && let Some((folder, sources, existing)) = list.read(cx).rename_sources()
-                {
-                    self.open_batch_rename(folder, sources, existing, window, cx);
-                }
+            Cmd::RenameMultiple => self.batch_rename_selected(window, cx),
+            Cmd::Rename if list.is_some_and(|l| l.read(cx).selected_count() > 1) => {
+                self.batch_rename_selected(window, cx);
             }
             Cmd::Exit => self.request_exit(window, cx),
             _ => self.run_list_command(cmd, window, cx),

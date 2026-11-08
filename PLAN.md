@@ -931,7 +931,7 @@ numbers stay open as well.
 A. Lost in the GPUI port (the egui app had it):
 - [x] Mouse back/forward buttons (X1/X2) run Back/Forward (egui `app/keyboard.rs` `side_buttons`; after the panels,
   so a press over the second list acts on it).
-- [ ] F2 / Rename with several items opens batch rename (`app/list_glue.rs` only handles one item; context menu and
+- [x] F2 / Rename with several items opens batch rename (`app/list_glue.rs` only handles one item; context menu and
   command bar hit the same path). Add a self-test that goes through `Cmd::Rename`.
 - [ ] Settings → Scroll speed (`settings.scroll_lines`) is applied again (`list/canvas.rs` hard-codes 3 lines).
 - [ ] "Reduce motion: Automatic": detect a software adapter (WARP / llvmpipe), tab bar animations at 20 frames/s
@@ -944,7 +944,7 @@ A. Lost in the GPUI port (the egui app had it):
 - [ ] Windows: DWM border in the folder color (`WindowChrome::set_border_color`), dropping virtual files (RDP,
   Outlook attachments) – both depended on `attach_dnd` / `attach_chrome`.
 - [ ] File operations panel movable and resizable (egui window), not pinned bottom right.
-- [ ] "Items from several folders cannot be renamed together." when batch rename gets search results from
+- [x] "Items from several folders cannot be renamed together." when batch rename gets search results from
   several folders (now silently nothing).
 
 B. FileMan features missing or partial:
