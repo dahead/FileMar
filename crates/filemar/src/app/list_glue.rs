@@ -7,6 +7,7 @@ use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
+use filemar_core::history::FolderList as _;
 use filemar_core::listing::sort::SortOrder;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
 
@@ -97,6 +98,39 @@ impl Root {
         }
     }
 
+    /// How many items are selected in the active list and how many of them are favorites.
+    pub fn selected_favorites(&self, cx: &gpui::App) -> (usize, usize) {
+        let Some(list) = self.active_list() else { return (0, 0) };
+        let items = list.read(cx).selected_items();
+        let shared = Shared::get(cx);
+        let (s, case) = (&shared.settings, shared.platform.path_case());
+        let favorite = |(path, dir): &(std::path::PathBuf, bool)| {
+            let list = if *dir { &s.favorites } else { &s.favorite_files };
+            let path = path.to_string_lossy();
+            list.iter().any(|f| case.eq(f, &path))
+        };
+        (items.len(), items.iter().filter(|i| favorite(i)).count())
+    }
+
+    /// Adds the selected files and folders to the favorites (`add`) or removes them (FileMan's item menu).
+    pub(super) fn favorite_selection(&mut self, add: bool, cx: &mut Context<Self>) {
+        let Some(list) = self.active_list() else { return };
+        let items = list.read(cx).selected_items();
+        cx.update_global::<Shared, _>(|s, _| {
+            let case = s.platform.path_case();
+            for (path, dir) in &items {
+                let list = if *dir { &mut s.settings.favorites } else { &mut s.settings.favorite_files };
+                let path = path.to_string_lossy();
+                if add {
+                    list.add_folder(&path, case);
+                } else {
+                    list.remove_folder(&path, case);
+                }
+            }
+            s.save_settings();
+        });
+    }
+
     /// Whether a list command can run now (`None`: not a list command).
     pub fn list_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         let list = self.active_list()?;
@@ -116,6 +150,10 @@ impl Root {
             Cmd::CopyHash => l.selected_files() > 0 && !ro,
             Cmd::OpenInNewTab => l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),
+            Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {
+                let (selected, favorites) = self.selected_favorites(cx);
+                if cmd == Cmd::AddToFavorites { selected > favorites && !ro } else { favorites > 0 }
+            }
             _ => return None,
         })
     }

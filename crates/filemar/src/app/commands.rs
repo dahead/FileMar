@@ -74,6 +74,7 @@ impl Root {
             }
             Cmd::Sidebar => toggle(cx, |s| &mut s.show_sidebar),
             Cmd::StatusBar => toggle(cx, |s| &mut s.show_status_bar),
+            Cmd::AddToFavorites | Cmd::RemoveFromFavorites => self.favorite_selection(cmd == Cmd::AddToFavorites, cx),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy().into_owned();
                 cx.update_global::<Shared, _>(|s, _| {

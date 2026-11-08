@@ -114,6 +114,26 @@ impl Root {
             SideAction::RemoveFavorite(path) => settings(cx, &|s| {
                 s.favorites.remove_folder(&path.to_string_lossy(), case);
             }),
+            SideAction::RemoveFavoriteFile(path) => settings(cx, &|s| {
+                s.favorite_files.remove_folder(&path.to_string_lossy(), case);
+            }),
+            // Opened like a double click in a list (on a worker; errors in the status bar).
+            SideAction::OpenFile(path) => {
+                if let Some(list) = self.active_list() {
+                    list.read(cx).open_files(vec![path]);
+                }
+            }
+            SideAction::ShowInFolder(path) => {
+                if let (Some(folder), Some(name)) = (path.parent(), path.file_name()) {
+                    self.second_focused = false;
+                    self.go(folder.to_path_buf(), cx);
+                    if let Some(list) = self.active_list() {
+                        let name = name.to_string_lossy().into_owned();
+                        list.update(cx, |l, _| l.reselect_names(vec![name]));
+                    }
+                    self.focus_list(window, cx);
+                }
+            }
             // On a worker, then the monitor checks again; an error goes to the status bar.
             SideAction::Reconnect(path, remote) => {
                 let shared = Shared::get(cx);
