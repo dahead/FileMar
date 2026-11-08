@@ -38,6 +38,23 @@ impl TextFilter {
     }
 }
 
+/// Several name patterns separated by `;` (`*.jpg; *.png`), for "Select by pattern": an item matches if any of
+/// them does. Each one follows [`TextFilter`] (wildcards match the whole name, plain text is a substring).
+pub struct NamePatterns(Vec<TextFilter>);
+
+impl NamePatterns {
+    /// `None` when `text` holds no pattern.
+    pub fn new(text: &str) -> Option<Self> {
+        let parts: Vec<TextFilter> = text.split(';').filter_map(TextFilter::new).collect();
+        (!parts.is_empty()).then_some(NamePatterns(parts))
+    }
+
+    /// `name_lower` must be lowercase (see [`Listing::lower`]).
+    pub fn matches(&self, name_lower: &str) -> bool {
+        self.0.iter().any(|p| p.matches(name_lower))
+    }
+}
+
 /// Length of the UTF-8 character starting with byte `b`.
 fn char_len(b: u8) -> usize {
     match b {

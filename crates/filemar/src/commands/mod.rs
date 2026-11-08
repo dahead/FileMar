@@ -59,6 +59,9 @@ pub enum Cmd {
     ShowFileOperations,
     SelectAll,
     InvertSelection,
+    /// Select / deselect the items matching a name pattern (`*.jpg`).
+    SelectByPattern,
+    DeselectByPattern,
     /// Select what differs from the other list (while comparing).
     SelectDifferences,
     CopyPath,
