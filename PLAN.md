@@ -1071,19 +1071,27 @@ list repaints.
   e.g. the Git status column (core `git`). Decided (user, 2026-11-08):
   - Plugins are written by third parties; filemar publishes a documented, versioned API, and the example plugins
     (below) are built only against that public API, with no access to filemar's internals.
-  - A plugin is a `.dll` (Windows) / `.so` (Linux) with a C ABI (Rust has no stable ABI; an SDK crate wraps it so
-    plugins can be written in Rust, other languages use the C header).
-  - Plugins never run inside filemar: a separate plugin host process (`filemar-plugin-host`) loads them and talks to
-    filemar over IPC (pipe / Unix socket). **A plugin crash must never crash filemar**: if the host dies or hangs
-    (every request has a timeout), filemar carries on without the plugin's data, restarts the host, and disables a
-    plugin that keeps crashing (with a message naming it). filemar never waits for a plugin on the UI thread.
+  - Plugins are WebAssembly modules (WASM, e.g. wasmtime with the component model / WIT for the API): one `.wasm`
+    for Windows and Linux, sandboxed – a plugin can only do what the API grants (read the items filemar hands it,
+    its own storage folder, starting a program through a host function the user can see in the plugin's details).
+    An SDK crate makes plugins in Rust easy; any language that compiles to WASM works.
+  - One plugin host process (`filemar-plugin-host`) for all plugins, talking to filemar over IPC (pipe / Unix
+    socket). Each plugin runs in its own WASM instance with memory and time limits (fuel / epoch interruption):
+    **a crashing or hanging plugin never takes down the host**, and **the host never takes down filemar** – every
+    request has a timeout, filemar carries on without the plugin's data, restarts the host if it dies anyway, and
+    disables a plugin that keeps trapping (with a message naming it). filemar never waits for a plugin on the UI
+    thread.
   - The API works per folder / per request, never per row: filemar asks once (e.g. "marks for these names in this
-    folder"), caches the answer and paints from the cache, so the frame and listing targets (§1.4) hold and IPC cost
-    does not matter. The host's memory is outside filemar's own 100 MB but must stay small.
-  Open: one host for all plugins or one per plugin (a crash takes down only that plugin; costs a few MB each);
-  what a native third-party plugin may do (it runs with the user's rights – a sandbox would need WASM in the host
-  instead of native libraries); how plugins are found, installed, enabled and updated on Windows and Linux; the
-  IPC format and API versioning.
+    folder"), caches the answer and paints from the cache, so the frame and listing targets (§1.4) hold and IPC and
+    WASM costs do not matter. The host's memory is outside filemar's own 100 MB but must stay small.
+  - Managing plugins: Settings → Plugins. Installed plugins live in filemar's plugin folder (in the config folder;
+    one subfolder per plugin with the `.wasm` and a manifest: id, name, version, author, description, URL, update
+    URL, API version, the permissions it asks for). The page lists every plugin with version, author, description and
+    URL (link), and lets the user add one (from a file), delete, enable and disable it; an update check per plugin
+    shows the newest version from its update URL and installs it on request (like filemar's own update: verified
+    download, then swap; the host reloads the plugin without a filemar restart).
+  Open: the IPC format and API versioning (old plugins on a newer filemar); which permissions exist and how the user
+  grants them; whether plugin updates are checked automatically or only on request.
   The three plugins below are the reference cases; the API must cover what they need: context menu entries for
   items and drives, item marks / row colors in every view (painted from data the plugin hands over, no per-row
   calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
@@ -1098,7 +1106,9 @@ list repaints.
   done inside filemar.
 - [ ] Git as a plugin: move the Git status (core `git`, `list/git.rs`, the Git column, the branch in the status bar)
   out of the app into a plugin. Inside a repository the items are colored / marked by their state (modified, new,
-  ignored, …; folders by the most important state below them). The plugin API needs item marks and colors for this.
+  ignored, …; folders by the most important state below them). The plugin API needs item marks and colors for this,
+  and – since WASM cannot start `git` itself – a host function "run a program and return its output" behind a
+  permission the user grants.
 - [ ] Plugin "Blu-ray" (small helper): shows Blu-ray / optical drives with a disc icon (drives of kind
   `LocationKind::OpticalDrive`, sidebar and This PC) and offers "Play with mpv" / "Play with VLC" in their context
   menu, which starts the program on the drive (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`); only
