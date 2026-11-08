@@ -137,6 +137,17 @@ pub trait Platform: Send + Sync {
     /// own thread.
     fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()>;
 
+    /// Color of the thin border the system draws around `window` (Windows 11; the active tab's folder color);
+    /// `None` = the system's default. Nothing where the system draws no such border.
+    fn set_window_border_color(&self, _window: dnd::NativeWindow, _rgb: Option<[u8; 3]>) {}
+
+    /// Lets a UI toolkit's own drop target take virtual files (Outlook attachments, remote desktop files) as if
+    /// they were files: they are written to a temporary folder on the drop (Windows). Call once per window on its
+    /// UI thread after the toolkit registered its drop target; returns whether it worked.
+    fn accept_virtual_files(&self, _window: dnd::NativeWindow) -> bool {
+        false
+    }
+
     /// System decorations of `window`'s own title bar: Windows 11 snap layouts on the maximize button. Call once
     /// per window, on the UI thread, after it was created; `repaint` is called when the button's state changes.
     /// `None` where the system adds nothing.

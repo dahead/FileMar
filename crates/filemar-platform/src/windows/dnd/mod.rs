@@ -7,6 +7,9 @@ mod data;
 mod source;
 mod target;
 pub(super) mod virtual_files;
+mod wrap;
+
+pub use wrap::accept_virtual_files;
 
 use crate::dnd::{DndCallback, DndWindow, DropEffect, DropEffects, NativeWindow};
 use raw_window_handle::RawWindowHandle;
@@ -118,4 +121,9 @@ fn choose(answer: u32, allowed: DROPEFFECT) -> DROPEFFECT {
         return DROPEFFECT(answer & allowed.0);
     }
     [DROPEFFECT_COPY, DROPEFFECT_MOVE].into_iter().find(|e| e.0 & allowed.0 != 0).unwrap_or(DROPEFFECT_NONE)
+}
+
+/// A `CF_HDROP` memory block listing `paths` (the caller or the receiver of the medium frees it).
+fn hdrop_global(paths: &[PathBuf]) -> io::Result<windows::Win32::Foundation::HGLOBAL> {
+    super::clipboard::global_from(&super::clipboard::hdrop_bytes(paths))
 }

@@ -114,7 +114,7 @@ fn set_data(format: u32, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// `DROPFILES` header followed by the NUL-separated wide paths and a final NUL.
-fn hdrop_bytes(paths: &[PathBuf]) -> Vec<u8> {
+pub(super) fn hdrop_bytes(paths: &[PathBuf]) -> Vec<u8> {
     let header = DROPFILES { pFiles: size_of::<DROPFILES>() as u32, fWide: true.into(), ..Default::default() };
     let mut bytes =
         unsafe { std::slice::from_raw_parts((&raw const header).cast::<u8>(), size_of::<DROPFILES>()).to_vec() };

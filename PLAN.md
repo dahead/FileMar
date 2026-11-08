@@ -941,8 +941,10 @@ A. Lost in the GPUI port (the egui app had it):
   selection (egui `custom_applies`).
 - [x] Selectable values in Properties (location, sizes, dates, owner) and in operation errors.
 - [x] Tooltips: full text of truncated settings labels, path of each tab in "List all tabs".
-- [ ] Windows: DWM border in the folder color (`WindowChrome::set_border_color`), dropping virtual files (RDP,
-  Outlook attachments) – both depended on `attach_dnd` / `attach_chrome`.
+- [x] Windows: DWM border in the folder color (`Platform::set_window_border_color`, `Capabilities::system_border`),
+  dropping virtual files (RDP, Outlook attachments: `Platform::accept_virtual_files` puts a target in front of
+  GPUI's, which offers them as `CF_HDROP` paths in a temporary folder and writes them on the drop). Windows: clippy
+  clean, not run.
 - [ ] File operations panel movable and resizable (egui window), not pinned bottom right.
 - [x] "Items from several folders cannot be renamed together." when batch rename gets search results from
   several folders (now silently nothing).

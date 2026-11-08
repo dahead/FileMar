@@ -59,6 +59,7 @@ impl Platform for WindowsPlatform {
             native_menu: true,
             network_dialogs: true,
             shell_links: true,
+            system_border: true,
         }
     }
 
@@ -294,6 +295,14 @@ impl Platform for WindowsPlatform {
         repaint: crate::chrome::Repaint,
     ) -> Option<Box<dyn crate::chrome::WindowChrome>> {
         chrome::attach(window, repaint)
+    }
+
+    fn set_window_border_color(&self, window: NativeWindow, rgb: Option<[u8; 3]>) {
+        chrome::set_window_border_color(window, rgb);
+    }
+
+    fn accept_virtual_files(&self, window: NativeWindow) -> bool {
+        dnd::accept_virtual_files(window)
     }
 
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {

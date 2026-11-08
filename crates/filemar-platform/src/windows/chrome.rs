@@ -89,13 +89,24 @@ impl WindowChrome for Chrome {
     }
 
     fn set_border_color(&self, rgb: Option<[u8; 3]>) {
-        // COLORREF 0x00BBGGRR; DWMWA_COLOR_DEFAULT restores the system's border. Windows 10 ignores the attribute.
-        let color: u32 = rgb.map_or(DWMWA_COLOR_DEFAULT, |[r, g, b]| r as u32 | (g as u32) << 8 | (b as u32) << 16);
-        // SAFETY: `hwnd` is the live window this chrome belongs to; the value is a 4-byte COLORREF.
-        let _ = unsafe {
-            DwmSetWindowAttribute(self.hwnd, DWMWA_BORDER_COLOR, (&color as *const u32).cast(), size_of::<u32>() as u32)
-        };
+        set_border_color(self.hwnd, rgb);
     }
+}
+
+/// The color of the thin border Windows 11 draws around `window`; `None` = the system's default.
+pub fn set_window_border_color(window: NativeWindow, rgb: Option<[u8; 3]>) {
+    if let RawWindowHandle::Win32(handle) = window.window {
+        set_border_color(HWND(handle.hwnd.get() as *mut _), rgb);
+    }
+}
+
+fn set_border_color(hwnd: HWND, rgb: Option<[u8; 3]>) {
+    // COLORREF 0x00BBGGRR; DWMWA_COLOR_DEFAULT restores the system's border. Windows 10 ignores the attribute.
+    let color: u32 = rgb.map_or(DWMWA_COLOR_DEFAULT, |[r, g, b]| r as u32 | (g as u32) << 8 | (b as u32) << 16);
+    // SAFETY: `hwnd` is a live window of this process; the value is a 4-byte COLORREF.
+    let _ = unsafe {
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, (&color as *const u32).cast(), size_of::<u32>() as u32)
+    };
 }
 
 const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;

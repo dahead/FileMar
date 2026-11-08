@@ -42,6 +42,9 @@ pub struct Capabilities {
     pub network_dialogs: bool,
     /// "Create shortcut" writes shell links (`.lnk`, Windows); otherwise symbolic links.
     pub shell_links: bool,
+    /// The system draws a thin border around the window whose color can be set (Windows 11,
+    /// [`crate::Platform::set_window_border_color`]); otherwise the app paints its own.
+    pub system_border: bool,
 }
 
 /// An application that can open a file (Linux desktop entry).
