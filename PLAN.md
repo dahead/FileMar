@@ -1061,9 +1061,11 @@ not run.
   folders the user picked: Pinned (`settings.pinned_folders`, filemar's own, reorderable, importable from
   Explorer's Quick access / GTK bookmarks), Favorites (`settings.favorites` + `favorite_files`, Ctrl+D, also files)
   and Bookmarks (Linux only, read live from `~/.config/gtk-3.0/bookmarks`, the list Nautilus and the GTK file
-  dialog show). One list of the user's own folders should be enough – which one stays and what happens to the
-  others is still to decide with the user. "Quick access" (Home, Desktop, Documents, Downloads … – the system's
-  user folders) stays.
+  dialog show). Decided (user, 2026-11-08): all three stay, each can be shown or hidden (setting, sidebar context
+  menu). Favorites are filemar's own list. Pinned means the system's pinned folders: on Windows the folders pinned
+  in Explorer's Quick access, on Linux the equivalent of the file manager. Open: on Linux that equivalent is the GTK
+  bookmarks, which the Bookmarks section already shows – clarify with the user how Pinned and Bookmarks differ
+  there. "Quick access" (Home, Desktop, Documents, Downloads … – the system's user folders) stays.
 - [ ] Every dialog gets a close button (X) at the top right (mouse), in addition to Esc and the footer buttons.
 - [ ] Tab titles optionally show the full path instead of the folder name (setting; long paths shortened in the
   middle, the folder name stays visible).
