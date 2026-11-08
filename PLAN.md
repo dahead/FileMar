@@ -30,7 +30,8 @@ newer than this plan go into the phase whose area they belong to.
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
 | 16 – Remaining FileMan features | **done** (2026-11-07): close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes, scroll speed, larger zoom; Linux checked headless, Windows parts clippy clean, not run |
 | 17 – GPUI and 100 MB memory limit | GPUI part **done** (2026-11-08): the UI is GPUI, egui and the own runner/renderers are deleted; Linux checked headless, Windows not built yet. Memory part **done on Linux** (2026-11-08): own memory 12 MB after start, 30 MB at the end of the self-test (was 258 MB private); Windows numbers pending |
-| 18 – Port losses, FileMan gaps, missing file manager basics | **open** (audit of 2026-11-08), next phase |
+| 18 – Port losses and FileMan gaps | **in progress** (audit of 2026-11-08) |
+| 19 – File manager basics | open, after phase 18 |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -921,46 +922,47 @@ User decision of 2026-11-07; the GPUI part was started by the user on 2026-11-07
     benchmarks: the user's hardware.
 
 
-### Phase 18 – Port losses, FileMan gaps, missing file manager basics (open)
+### Phase 18 – Port losses and FileMan gaps (open)
 Audit of 2026-11-08: the GPUI app against the egui app (`3692785`) and `docs/fileman-features.md` (FileMan still at
-6d7ce24, unchanged). Order: A, then B, then C by priority. Phase 17's Windows build and numbers stay open as well.
+6d7ce24, unchanged). Worked through in the order below (user, 2026-11-08). Windows parts follow FileMan's code and
+are tested by the user later; the GPUI crate cannot be built for Windows from Linux. Phase 17's Windows build and
+numbers stay open as well.
 
 A. Lost in the GPUI port (the egui app had it):
 - [ ] Mouse back/forward buttons (X1/X2) run Back/Forward (egui `app/keyboard.rs` `side_buttons`; after the panels,
   so a press over the second list acts on it).
 - [ ] F2 / Rename with several items opens batch rename (`app/list_glue.rs` only handles one item; context menu and
   command bar hit the same path). Add a self-test that goes through `Cmd::Rename`.
-- [ ] "Items from several folders cannot be renamed together." when batch rename gets search results from
-  several folders (now silently nothing).
 - [ ] Settings → Scroll speed (`settings.scroll_lines`) is applied again (`list/canvas.rs` hard-codes 3 lines).
 - [ ] "Reduce motion: Automatic": detect a software adapter (WARP / llvmpipe), tab bar animations at 20 frames/s
   (`theme::metrics::LOW_FRAME_RATE_INTERVAL`, unused), no menu/transition effects – as the help text promises.
 - [ ] Open in new window opens the *selected* folders (now the shown folder, `app/commands.rs` comment).
 - [ ] Custom command buttons in the command bar: program icon, disabled when the command does not apply to the
   selection (egui `custom_applies`).
-- [ ] File operations panel movable and resizable (egui window), not pinned bottom right.
 - [ ] Selectable values in Properties (location, sizes, dates, owner) and in operation errors.
 - [ ] Tooltips: full text of truncated settings labels, path of each tab in "List all tabs".
 - [ ] Windows: DWM border in the folder color (`WindowChrome::set_border_color`), dropping virtual files (RDP,
-  Outlook attachments) – both depended on `attach_dnd` / `attach_chrome`; decide with the Windows build.
+  Outlook attachments) – both depended on `attach_dnd` / `attach_chrome`.
+- [ ] File operations panel movable and resizable (egui window), not pinned bottom right.
+- [ ] "Items from several folders cannot be renamed together." when batch rename gets search results from
+  several folders (now silently nothing).
 
 B. FileMan features missing or partial:
 - [ ] Tab sessions save each tab's shells and its current view (`saved_tabs` uses `Tabs::bundle()` without
   `terms.save`; `tab.view` is not updated after a view change – also affects tabs moved to another window).
-  Sorting per tab or documented as global.
-- [ ] Shortcuts to folders open directly: resolve `.lnk` (Windows, IShellLink) and navigate into the target folder.
-- [ ] Favorites for files as well (Ctrl+D on a selection), shown as file rows in the sidebar.
+  Sorting per tab like FileMan (`TabState.SortKey`, null = the default order from the settings).
 - [ ] Network drives: This PC grays out unreachable drives with the red X and offers Reconnect / Disconnect;
-  re-check on network change (platform notification: Windows `NotifyAddrChange`, Linux netlink), not only every 90 s.
-- [ ] Folder color in the address bar.
-- [ ] Sidebar "Quick access" section (or document that Pinned replaces it).
-- [ ] Focus cycle with Tab as well as F6 (FileMan: Tab/F6).
-- [ ] Windows: restore the session after a Windows restart ("Restart apps after signing in": `RegisterApplicationRestart`,
-  session saved on `WM_ENDSESSION`).
+  re-check on network change (platform notification), not only every 90 s.
+- [ ] Folder color in the address bar; the sidebar's "Folders" section is called "Quick access" like FileMan's.
+- [ ] Focus cycle with Tab as well as F6 (FileMan `MainWindow.Input.cs`: Tab outside the shell and the rename box).
+- [ ] Windows: restore the session after a Windows restart ("Restart apps after signing in").
 - [ ] Document the deliberate differences in `docs/`: zoom changes the icon size instead of cycling the views; no
   separate "System" settings page.
+- [ ] Shortcuts to folders open directly: resolve `.lnk` (Windows, IShellLink) and navigate into the target folder.
+- [ ] Favorites for files as well (Ctrl+D on a selection), shown as file rows in the sidebar (FileMan does).
 
-C. File manager basics filemar lacks (practical, no overkill):
+### Phase 19 – File manager basics filemar lacks (after phase 18)
+Practical, no overkill (audit of 2026-11-08):
 - [ ] Recycle Bin / Trash as a folder: list, restore, delete permanently, empty (Windows shell Recycle Bin, Linux
   freedesktop trash with `.trashinfo`).
 - [ ] More archives: open and extract `.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst` like ZIP; extract `.7z`.
