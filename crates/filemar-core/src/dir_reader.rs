@@ -1,7 +1,7 @@
 //! Reading folders for recursive work (folder sizes, searches, file operations). The platform layer provides
 //! a fast native [`DirReader`] with full attributes; [`StdDirReader`] is the portable fallback.
 
-use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use std::ffi::{OsStr, OsString};
 use std::fs::Metadata;
 use std::io;
@@ -44,7 +44,7 @@ pub fn stat_std(path: &Path) -> Option<ItemMeta> {
     let link_meta = path.symlink_metadata().ok()?;
     let mut meta = meta_from_std(&link_meta);
     if link_meta.file_type().is_symlink() {
-        meta.attrs |= ATTR_REPARSE;
+        meta.attrs |= ATTR_REPARSE | ATTR_LINK;
         if path.metadata().is_ok_and(|m| m.is_dir()) {
             meta.attrs |= ATTR_DIRECTORY;
             meta.size = 0;
@@ -69,7 +69,7 @@ impl DirReader for StdDirReader {
             let Ok(link_meta) = entry.path().symlink_metadata() else { continue };
             let mut meta = meta_from_std(&link_meta);
             if link_meta.file_type().is_symlink() {
-                meta.attrs |= ATTR_REPARSE;
+                meta.attrs |= ATTR_REPARSE | ATTR_LINK;
                 if entry.path().metadata().is_ok_and(|m| m.is_dir()) {
                     meta.attrs |= ATTR_DIRECTORY;
                     meta.size = 0;

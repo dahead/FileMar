@@ -1,5 +1,5 @@
 //! Properties dialog (Alt+Enter): type, location, size (folders counted on a worker), dates and attributes of the
-//! selected items; for a single item owner, permissions (changeable), access list, version and signature where the
+//! selected items; for a single item its link target, owner, permissions (changeable), access list, version and signature where the
 //! platform has them; for a single file the hash on click (algorithm from the settings), with a field to compare
 //! it against a pasted hash. Everything is read on workers; the drawing is in `props_view`.
 
@@ -8,7 +8,7 @@ use crate::widgets::{InputEvent, TextInput};
 use filemar_core::control::Control;
 use filemar_core::folder_sizes::{self, FolderSize};
 use filemar_core::hash::HashAlgorithm;
-use filemar_core::listing::{ATTR_DIRECTORY, ItemMeta};
+use filemar_core::listing::{ATTR_DIRECTORY, ATTR_LINK, ItemMeta};
 use filemar_platform::{FileDetails, Platform};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window};
@@ -24,6 +24,8 @@ pub(super) enum Msg {
     Hash(Result<String, String>),
     /// Owner, permissions, version and signature of a single item.
     Details(FileDetails),
+    /// Where a single symbolic link or junction points.
+    LinkTarget(PathBuf),
     /// The permission bits were changed (new bits) or could not be.
     Mode(Result<u32, String>),
 }
@@ -40,6 +42,7 @@ pub struct Properties {
     pub(super) platform: &'static dyn Platform,
     pub(super) paths: Vec<PathBuf>,
     pub(super) details: Option<FileDetails>,
+    pub(super) link_target: Option<PathBuf>,
     pub(super) mode_error: Option<String>,
     pub(super) metas: Option<Vec<Option<ItemMeta>>>,
     pub(super) contents: Option<(FolderSize, bool)>,
@@ -92,6 +95,7 @@ impl Properties {
             platform,
             paths,
             details: None,
+            link_target: None,
             mode_error: None,
             metas: None,
             contents: None,
@@ -121,6 +125,7 @@ impl Properties {
             Msg::Hash(Err(e)) if e.is_empty() => self.hash = Hash::Idle,
             Msg::Hash(Err(e)) => self.hash = Hash::Failed(e),
             Msg::Details(details) => self.details = Some(details),
+            Msg::LinkTarget(target) => self.link_target = Some(target),
             Msg::Mode(Ok(mode)) => {
                 self.mode_error = None;
                 if let Some(d) = &mut self.details {
@@ -209,7 +214,13 @@ fn read_all(platform: &'static dyn Platform, paths: Vec<PathBuf>, control: Contr
         .filter(|(_, m)| m.is_some_and(|m| m.attrs & ATTR_DIRECTORY != 0))
         .map(|(p, _)| p.clone())
         .collect();
+    let link = matches!(&metas[..], [Some(m)] if m.attrs & ATTR_LINK != 0);
     let _ = tx.unbounded_send(Msg::Meta(metas));
+    if let ([one], true) = (&paths[..], link)
+        && let Ok(target) = std::fs::read_link(one)
+    {
+        let _ = tx.unbounded_send(Msg::LinkTarget(target));
+    }
     if let [one] = &paths[..] {
         let _ = tx.unbounded_send(Msg::Details(platform.file_details(one)));
     }

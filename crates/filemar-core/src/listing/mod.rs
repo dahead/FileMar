@@ -24,6 +24,9 @@ pub const ATTR_PINNED: u32 = 0x8_0000;
 pub const ATTR_RECALL_ON_OPEN: u32 = 0x4_0000;
 /// Cloud placeholder whose content is not on the disk (OneDrive "online only").
 pub const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
+/// filemar's own flag (unused by Windows): a symbolic link or junction (Windows marks cloud placeholders as reparse
+/// points too, so [`ATTR_REPARSE`] alone does not say "link"). Its icon gets the link arrow.
+pub const ATTR_LINK: u32 = 0x4000_0000;
 /// filemar's own flag (unused by Windows): the item was deleted after the listing was read (watcher). Removed items
 /// stay in the arena but leave every index vector.
 pub const ATTR_REMOVED: u32 = 0x8000_0000;
@@ -51,6 +54,11 @@ pub struct FileItem {
 impl FileItem {
     pub fn is_dir(&self) -> bool {
         self.attrs & ATTR_DIRECTORY != 0
+    }
+
+    /// A symbolic link or junction ([`ATTR_LINK`]).
+    pub fn is_link(&self) -> bool {
+        self.attrs & ATTR_LINK != 0
     }
 
     pub fn is_removed(&self) -> bool {

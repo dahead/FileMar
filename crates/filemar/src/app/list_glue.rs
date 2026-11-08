@@ -150,6 +150,7 @@ impl Root {
             Cmd::CopyHash => l.selected_files() > 0 && !ro,
             Cmd::OpenInNewTab => l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),
+            Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {
                 let (selected, favorites) = self.selected_favorites(cx);
                 if cmd == Cmd::AddToFavorites { selected > favorites && !ro } else { favorites > 0 }
@@ -188,6 +189,7 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::Open => l.open_selected(cx),
         Cmd::OpenInNewTab => l.open_selected_in_new_tabs(cx),
         Cmd::OpenFileLocation => l.open_file_location(cx),
+        Cmd::OpenLinkTarget => l.open_link_target(),
         Cmd::OpenInTerminal => l.open_terminal(),
         Cmd::CreateShortcut => l.create_shortcuts(),
         Cmd::Refresh => l.refresh(cx),

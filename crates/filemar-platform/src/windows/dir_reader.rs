@@ -3,7 +3,7 @@
 
 use super::util::{OwnedHandle, wide_path};
 use filemar_core::dir_reader::DirReader;
-use filemar_core::listing::ItemMeta;
+use filemar_core::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::OsStringExt;
@@ -29,6 +29,8 @@ const LAST_WRITE_TIME: usize = 24;
 const END_OF_FILE: usize = 40;
 const FILE_ATTRIBUTES: usize = 56;
 const FILE_NAME_LENGTH: usize = 60;
+/// `EaSize`: holds the reparse tag for reparse points.
+const EA_SIZE: usize = 64;
 const FILE_NAME: usize = 68;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -119,7 +121,10 @@ impl DirReader for WindowsDirReader {
                         .map(|c| u16::from_le_bytes([c[0], c[1]])),
                 );
                 if !matches!(wide_name.as_slice(), [0x2E] | [0x2E, 0x2E]) {
-                    let attrs = read_u32(buf, at + FILE_ATTRIBUTES);
+                    let mut attrs = read_u32(buf, at + FILE_ATTRIBUTES);
+                    if attrs & ATTR_REPARSE != 0 && is_link_tag(read_u32(buf, at + EA_SIZE)) {
+                        attrs |= ATTR_LINK;
+                    }
                     let is_dir = attrs & filemar_core::listing::ATTR_DIRECTORY != 0;
                     let meta = ItemMeta {
                         attrs,
@@ -147,7 +152,10 @@ impl DirReader for WindowsDirReader {
         use std::os::windows::fs::MetadataExt;
         for name in names {
             let meta = dir.join(name).symlink_metadata().ok().map(|m| {
-                let attrs = m.file_attributes();
+                let mut attrs = m.file_attributes();
+                if attrs & ATTR_REPARSE != 0 && reparse_tag(&dir.join(name)).is_some_and(is_link_tag) {
+                    attrs |= ATTR_LINK;
+                }
                 let is_dir = attrs & filemar_core::listing::ATTR_DIRECTORY != 0;
                 ItemMeta {
                     attrs,
@@ -165,6 +173,11 @@ impl DirReader for WindowsDirReader {
     fn enter_link(&self, path: &Path) -> bool {
         reparse_tag(path).is_some_and(is_cloud_tag)
     }
+}
+
+/// `IO_REPARSE_TAG_SYMLINK` and `IO_REPARSE_TAG_MOUNT_POINT` (junctions): items shown with the link arrow.
+fn is_link_tag(tag: u32) -> bool {
+    matches!(tag, 0xA000_000C | 0xA000_0003)
 }
 
 /// `IO_REPARSE_TAG_CLOUD` and its variants `IO_REPARSE_TAG_CLOUD_1` .. `_F` (0x9000_x01A).

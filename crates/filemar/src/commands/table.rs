@@ -48,6 +48,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::OpenInNewTab, File, 1, "Open in new tab", ctrl(Key::Enter), true),
     c(Cmd::OpenInNewWindow, File, 1, "Open in new window", None, true),
     c(Cmd::OpenFileLocation, File, 1, "Open file location", None, true),
+    c(Cmd::OpenLinkTarget, File, 1, "Open link target", None, true),
     c(Cmd::OpenWith, File, 1, "Open with …", None, true),
     c(Cmd::RunAsAdmin, File, 1, "Run as administrator", None, true),
     c(Cmd::QuickLook, File, 1, "Quick look", key(Key::Space), true),

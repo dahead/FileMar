@@ -1,5 +1,5 @@
 //! Drawing pieces shared by all views: item background with its states, item icons (thumbnail, own icon, colored
-//! folder, type icon, drawn fallback while loading) and the cloud status glyph.
+//! folder, type icon, drawn fallback while loading, link arrow) and the cloud status glyph.
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
@@ -115,15 +115,36 @@ pub(super) fn icon(
             if list.is_unreachable(item) {
                 super::unreachable::mark(painter, target);
             }
+            if it.is_link() {
+                link_mark(painter, target, c.palette);
+            }
         }
         None => {
             let folder = color.map(|c| gpui::rgb(u32::from_be_bytes([0, c.0, c.1, c.2])));
             fallback(painter, rect, size, it.is_dir(), folder, c.palette.text_tertiary, opacity);
+            let target = Rect::from_center_size(rect.center(), v2(size, size));
             if list.is_unreachable(item) {
-                super::unreachable::mark(painter, Rect::from_center_size(rect.center(), v2(size, size)));
+                super::unreachable::mark(painter, target);
+            }
+            if it.is_link() {
+                link_mark(painter, target, c.palette);
             }
         }
     }
+}
+
+/// The link arrow at the lower left corner of the icon in `icon` (symbolic links and junctions, like Explorer's
+/// shortcut overlay): a small light square with an arrow bending up to the right.
+fn link_mark(painter: &mut Painter, icon: Rect, p: &Palette) {
+    let s = (icon.width() * 0.38).clamp(8.0, 16.0);
+    let r = Rect::from_min_size(V2 { x: icon.min.x, y: icon.max.y - s }, v2(s, s));
+    painter.rect(r, 2.0, gpui::white().into());
+    painter.stroke(r, 2.0, 1.0, mix(p.text_tertiary, gpui::white().into(), 0.3));
+    let arrow = gpui::rgb(0x0F6CBD);
+    let width = (s / 8.0).max(1.2);
+    let (a, b) = (r.min + v2(s * 0.28, s * 0.78), r.min + v2(s * 0.72, s * 0.3));
+    painter.polyline(&[a, r.min + v2(s * 0.28, s * 0.45), r.min + v2(s * 0.45, s * 0.3), b], width, arrow);
+    painter.polyline(&[b - v2(s * 0.24, s * 0.16), b, b - v2(s * 0.12, -s * 0.24)], width, arrow);
 }
 
 /// Simple vector icon while the real one loads: a folder or a page.

@@ -15,4 +15,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("No item in this folder matches.", "Kein Element in diesem Ordner passt."),
     ("1 item matches.", "1 Element passt."),
     ("{} items match.", "{} Elemente passen."),
+    ("Link target", "Linkziel"),
+    ("Open link target", "Linkziel öffnen"),
+    ("The link target “{}” does not exist.", "Das Linkziel „{}“ existiert nicht."),
 ];
