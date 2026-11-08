@@ -15,11 +15,26 @@ use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
+use std::rc::Rc;
 
 impl Root {
     /// The UI font family (popups drawn outside the window's element tree, like the drag badge, set it themselves).
     pub fn ui_font(&self) -> Option<gpui::SharedString> {
         self.font.clone()
+    }
+
+    /// The pointer moved while the operations panel is being moved or resized.
+    pub(super) fn ops_panel_drag(&mut self, e: &gpui::MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(drag) = self.fops.panel_drag else { return };
+        if e.pressed_button != Some(gpui::MouseButton::Left) {
+            self.fops.panel_drag = None;
+            return;
+        }
+        let place = drag.place(e.position, window.viewport_size());
+        if place != self.fops.panel_place {
+            self.fops.panel_place = place;
+            cx.notify();
+        }
     }
 
     fn reduced_motion(cx: &gpui::App) -> bool {
@@ -79,15 +94,25 @@ impl Root {
     ) -> Vec<AnyElement> {
         let mut layers = Vec::new();
         if self.fops.panel_open {
-            let entity = cx.entity();
-            let close = move |window: &mut Window, cx: &mut gpui::App| {
-                entity.update(cx, |root, cx| {
-                    root.fops.panel_open = false;
-                    root.focus_list(window, cx);
-                    cx.notify();
-                })
+            let (e1, e2, e3) = (cx.entity(), cx.entity(), cx.entity());
+            let actions = panel::Actions {
+                close: Rc::new(move |window, cx| {
+                    e1.update(cx, |root, cx| {
+                        root.fops.panel_open = false;
+                        root.focus_list(window, cx);
+                        cx.notify();
+                    })
+                }),
+                grab: Rc::new(move |grab, at, cx| {
+                    e2.update(cx, |root, _| {
+                        let from = root.fops.panel_place;
+                        root.fops.panel_drag = Some(panel::PanelDrag { grab, start: at, from });
+                    })
+                }),
+                moved: Rc::new(move |e, window, cx| e3.update(cx, |root, cx| root.ops_panel_drag(e, window, cx))),
             };
-            layers.push(panel::panel(p, Self::reduced_motion(cx), &self.fops.selection, close, window, cx));
+            let (reduced, place) = (Self::reduced_motion(cx), self.fops.panel_place);
+            layers.push(panel::panel(p, reduced, &self.fops.selection, place, actions, window, cx));
         }
         if let Some(dialog) = &self.fops.dialog {
             layers.push(self.ops_dialog(dialog, p, window, cx));

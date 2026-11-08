@@ -1,4 +1,4 @@
-//! The "File operations" panel: a floating card inside the app window (above the file list, at the bottom right)
+//! The "File operations" panel: a floating card inside the app window (at the bottom right until the user moves it)
 //! with the overall progress at the top and one card per operation below, newest first. Closing it never stops
 //! anything; it opens again from the status bar, Edit → Show file operations, by itself after 1.5 s, or for a
 //! conflict. The window owns the open state ([`panel`] gets a close callback).
@@ -9,24 +9,101 @@ use crate::widgets::selectable::Selectable;
 use crate::widgets::{Tooltip, button, flat_button};
 use filemar_core::i18n::t;
 use gpui::{
-    AnyElement, App, BorrowAppContext as _, ClipboardItem, Entity, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, BorrowAppContext as _, ClipboardItem, CursorStyle, Entity, FontWeight, InteractiveElement as _,
+    IntoElement, MouseButton, MouseMoveEvent, ParentElement as _, Pixels, Point, Size, StatefulInteractiveElement as _,
+    Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
+use std::rc::Rc;
 
-/// The panel for one window; `close` hides it there.
+/// Where the panel is in its window: distances from the right and bottom edges and its size (`height: None`: as
+/// tall as its cards need). It starts at the bottom right; the title moves it, the top left corner resizes it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub right: f32,
+    pub bottom: f32,
+    pub width: f32,
+    pub height: Option<f32>,
+}
+
+impl Default for Place {
+    fn default() -> Self {
+        Place { right: 16.0, bottom: m::STATUS_BAR_HEIGHT + 12.0, width: m::OPS_PANEL_WIDTH, height: None }
+    }
+}
+
+/// What the pointer holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Grab {
+    /// The title: the panel moves.
+    Move,
+    /// The top left corner: it follows the pointer.
+    Resize,
+}
+
+/// A move or resize in progress: where it started.
+#[derive(Clone, Copy, Debug)]
+pub struct PanelDrag {
+    pub grab: Grab,
+    pub start: Point<Pixels>,
+    pub from: Place,
+}
+
+/// The smallest height the corner can make.
+const MIN_HEIGHT: f32 = 160.0;
+
+impl PanelDrag {
+    /// The place with the pointer at `now`, kept inside a window of `size` (below the title bar).
+    pub fn place(&self, now: Point<Pixels>, size: Size<Pixels>) -> Place {
+        let (w, h) = (f32::from(size.width), f32::from(size.height));
+        let (x, y) = (f32::from(now.x), f32::from(now.y));
+        let mut place = self.from;
+        match self.grab {
+            Grab::Move => {
+                let (dx, dy) = (x - f32::from(self.start.x), y - f32::from(self.start.y));
+                place.right = (self.from.right - dx).clamp(0.0, (w - place.width).max(0.0));
+                place.bottom = (self.from.bottom - dy).clamp(0.0, (h - m::TITLE_BAR_HEIGHT - MIN_HEIGHT).max(0.0));
+            }
+            Grab::Resize => {
+                let max_w = (w - place.right).max(m::OPS_PANEL_MIN_WIDTH);
+                place.width = (w - place.right - x).clamp(m::OPS_PANEL_MIN_WIDTH, max_w);
+                let max_h = (h - m::TITLE_BAR_HEIGHT - place.bottom).max(MIN_HEIGHT);
+                place.height = Some((h - place.bottom - y).clamp(MIN_HEIGHT, max_h));
+            }
+        }
+        place
+    }
+}
+
+/// What the window does for its panel.
+pub struct Actions {
+    /// Hides the panel (the operations keep running).
+    pub close: Rc<dyn Fn(&mut Window, &mut App)>,
+    /// Starts moving or resizing it at a pointer position.
+    pub grab: Rc<dyn Fn(Grab, Point<Pixels>, &mut App)>,
+    /// The pointer moved over the panel (a move or resize in progress follows it).
+    pub moved: Rc<dyn Fn(&MouseMoveEvent, &mut Window, &mut App)>,
+}
+
+/// The panel for one window at `place`.
 pub fn panel(
     p: &'static Palette,
     reduced: bool,
     selection: &Entity<Selectable>,
-    close: impl Fn(&mut Window, &mut App) + 'static,
+    place: Place,
+    actions: Actions,
     window: &mut Window,
     cx: &App,
 ) -> AnyElement {
     let ops = Operations::get(cx);
-    // As tall as its cards need, up to the space above the status bar (a conflict shows its buttons at once).
-    let free = f32::from(window.viewport_size().height) - m::TITLE_BAR_HEIGHT - m::STATUS_BAR_HEIGHT - 24.0;
-    let max_height = free.max(160.0);
+    let Actions { close, grab, moved } = actions;
+    // As tall as its cards need (or as set), up to the space above it (a conflict shows its buttons at once).
+    let free = f32::from(window.viewport_size().height) - m::TITLE_BAR_HEIGHT - place.bottom - 12.0;
+    let max_height = free.max(MIN_HEIGHT);
+    let move_grab = grab.clone();
     let title_row = div()
+        .id("ops-title")
+        .cursor(CursorStyle::OpenHand)
+        .on_mouse_down(MouseButton::Left, move |e, _, cx| move_grab(Grab::Move, e.position, cx))
         .flex()
         .items_center()
         .gap(px(8.0))
@@ -50,11 +127,12 @@ pub fn panel(
         .id("ops-panel")
         .occlude()
         .absolute()
-        .right(px(16.0))
-        .bottom(px(m::STATUS_BAR_HEIGHT + 12.0))
-        .w(px(m::OPS_PANEL_WIDTH))
+        .right(px(place.right))
+        .bottom(px(place.bottom))
+        .w(px(place.width))
         .min_w(px(m::OPS_PANEL_MIN_WIDTH))
         .max_h(px(max_height))
+        .when_some(place.height, |d, h| d.h(px(h.min(max_height))))
         .flex()
         .flex_col()
         .rounded(px(m::RADIUS_OVERLAY as f32))
@@ -64,6 +142,7 @@ pub fn panel(
         .shadow_lg()
         .text_color(p.text)
         .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+        .on_mouse_move(move |e, window, cx| moved(e, window, cx))
         .child(
             div()
                 .flex()
@@ -77,6 +156,20 @@ pub fn panel(
                 .child(header(ops, p, reduced)),
         )
         .child(cards)
+        .child(
+            // The resize corner (top left: the panel sits at the bottom right).
+            div()
+                .id("ops-resize")
+                .absolute()
+                .top_0()
+                .left_0()
+                .size(px(m::RESIZE_BORDER * 2.0))
+                .cursor(CursorStyle::ResizeUpLeftDownRight)
+                .on_mouse_down(MouseButton::Left, move |e, _, cx| {
+                    cx.stop_propagation();
+                    grab(Grab::Resize, e.position, cx);
+                }),
+        )
         .into_any_element()
 }
 
