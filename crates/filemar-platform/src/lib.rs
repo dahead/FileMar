@@ -51,6 +51,9 @@ pub trait Platform: Send + Sync {
     fn needs_item_icon(&self, ext: &str, attrs: u32) -> bool;
     /// Icon of one specific item, for types where [`Platform::needs_item_icon`] is true.
     fn item_icon(&self, path: &Path, size: u32) -> Option<Image>;
+    /// Icon of a program given as a custom command's program: an absolute path or a name found on `PATH`
+    /// (Windows: the executable's icon; Linux: the icon theme's icon of the program's name).
+    fn program_icon(&self, program: &str, size: u32) -> Option<Image>;
     /// Display name of a file type, e.g. "Text Document".
     fn type_name(&self, ext: &str, is_dir: bool) -> Option<String>;
     /// Thumbnail at most `size` px on the longer side; `None` if the file has no preview image.

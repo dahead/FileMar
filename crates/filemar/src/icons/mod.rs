@@ -243,6 +243,12 @@ impl Icons {
         self.lookup(key, generation, || Job::Item { path: folder.join(name), px })
     }
 
+    /// The icon of a custom command's program (valid everywhere, like type icons).
+    pub fn program_icon(&mut self, program: &str, px: u32) -> Option<Icon> {
+        let key = hash_key(KIND_TYPE, |h| ("program", program, px).hash(h));
+        self.lookup(key, 0, || Job::Program { program: program.to_owned(), px })
+    }
+
     pub fn thumbnail(&mut self, folder: &Path, name: &OsStr, px: u32, generation: u64) -> Option<Icon> {
         let key = hash_key(KIND_THUMB, |h| (folder, name, px).hash(h));
         self.lookup(key, generation, || Job::Thumb { path: folder.join(name), px })

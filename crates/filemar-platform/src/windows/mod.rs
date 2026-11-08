@@ -91,6 +91,10 @@ impl Platform for WindowsPlatform {
         icons::item_icon(path, size)
     }
 
+    fn program_icon(&self, program: &str, size: u32) -> Option<Image> {
+        icons::program_icon(program, size)
+    }
+
     fn type_name(&self, ext: &str, is_dir: bool) -> Option<String> {
         icons::type_name(ext, is_dir)
     }

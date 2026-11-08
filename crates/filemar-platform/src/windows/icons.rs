@@ -79,6 +79,31 @@ pub fn item_icon(path: &Path, size: u32) -> Option<Image> {
     icon(&wide_path(path), FILE_FLAGS_AND_ATTRIBUTES(0), SHGFI_FLAGS(0), size)
 }
 
+/// A custom command's program: the executable's own icon, found through `PATH` (and `PATHEXT`) when it is not an
+/// absolute path; the generic program icon when it cannot be found.
+pub fn program_icon(program: &str, size: u32) -> Option<Image> {
+    let path = Path::new(program);
+    let found = if path.is_absolute() { Some(path.to_path_buf()) } else { find_on_path(program) };
+    match found {
+        Some(path) => item_icon(&path, size),
+        None => type_icon("exe", false, size),
+    }
+}
+
+/// `program` in the `PATH` folders, with each `PATHEXT` extension when it has none.
+fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
+    let exts = std::env::var("PATHEXT").unwrap_or_else(|_| ".EXE;.CMD;.BAT;.COM".into());
+    let has_ext = Path::new(program).extension().is_some();
+    let dirs = std::env::var_os("PATH")?;
+    std::env::split_paths(&dirs).find_map(|dir| {
+        let plain = dir.join(program);
+        if has_ext && plain.is_file() {
+            return Some(plain);
+        }
+        exts.split(';').filter(|e| !e.is_empty()).map(|e| dir.join(format!("{program}{e}"))).find(|p| p.is_file())
+    })
+}
+
 /// 16 and 32 px come directly from `SHGetFileInfo`; larger sizes from the system image lists (48 / 256 px).
 fn icon(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS, size: u32) -> Option<Image> {
     init_shell_icons();
