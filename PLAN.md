@@ -1141,6 +1141,18 @@ Linux checked headless (two parallel copies: auto-close, collapsed finished card
   calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
   bar's Sort / quick filter menus while the plugin is installed and enabled, sidebar entries (locations), starting
   external programs, and per-plugin storage in the config folder. A disabled plugin leaves no trace in the UI.
+- [ ] "Manage …" in the header menu of the Pinned, Favorites and Bookmarks sections (today: Move up / down, Hide,
+  Sections ▸): opens the settings on that list's page – Settings → Pinned, → Favorites, → Bookmarks (one page or
+  section per list; today only Linux has a Pinned list under Files and folders). Each page lists the entries with
+  show/hide per entry (shown in the navigation pane or not, kept in the list), delete, move up / down (drag to
+  reorder as well), and import / export (a plain text file, one path per line; import adds what is missing and
+  skips duplicates).
+  - Favorites: filemar's own list, folders and files.
+  - Pinned: Linux – filemar's own list (import from the GTK bookmarks stays); Windows – Explorer's Quick access
+    pins: delete = unpin; the order is Explorer's (reordering only if Explorer allows it from outside, else the
+    buttons are not shown); export works, import pins each folder.
+  - Bookmarks (Linux): the GTK bookmarks file (`~/.config/gtk-3.0/bookmarks`), edited in place so Nautilus and the
+    GTK file dialog see the same list; show/hide is filemar's own (the file has no such flag).
 - [ ] Plugin "File tags" (the example plugin): tag (label) files and folders from the context menu (assign, remove,
   new tag with name and color); a view of all tagged files and folders (virtual folder, also a sidebar entry per tag),
   in which they can be opened, shown in their folder and untagged; filter by tag and sort by tag in the normal command
