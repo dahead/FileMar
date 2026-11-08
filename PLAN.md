@@ -1026,6 +1026,16 @@ not run.
   it, byte by byte (core `file_ops::same_content`, stops at the first difference; could also report its offset).
   Runs on a worker with progress and Cancel; different sizes are reported at once without reading. Open
   question: always show the dialog, or compare right away and show only the result (setting or a checkbox).
+- [ ] Review the whole app for errors, bugs and memory leaks: all crates, both platforms. Look especially at
+  growing caches and maps (icons, thumbnails, folder cache, compare marks, closed tabs/windows), GPUI
+  subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
+  (Windows COM/handles, PTYs), `unwrap`/`expect` reachable from user input, and races between workers and the UI.
+  Long-running check: the self-test (`FILEMAR_BENCH`) in a loop, own memory must stay flat; dhat heap profile.
+- [ ] Plugin API: let plugins add preview formats (e.g. Markdown) and move optional features out of the core app,
+  e.g. the Git status column (core `git`). To decide first: in-process (Rust dylib, no stable ABI) vs. separate
+  processes or WASM (stable, sandboxed, slower), what a plugin may do (preview pane content, list columns /
+  overlays, commands in the registry), how plugins are found, enabled and updated on Windows and Linux, and the
+  performance and memory budget a plugin must not break (§1.4, the 100 MB limit).
 
 ---
 
