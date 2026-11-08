@@ -74,14 +74,18 @@ impl PanelDrag {
     }
 }
 
+type Close = Rc<dyn Fn(&mut Window, &mut App)>;
+type GrabAt = Rc<dyn Fn(Grab, Point<Pixels>, &mut App)>;
+type Moved = Rc<dyn Fn(&MouseMoveEvent, &mut Window, &mut App)>;
+
 /// What the window does for its panel.
 pub struct Actions {
     /// Hides the panel (the operations keep running).
-    pub close: Rc<dyn Fn(&mut Window, &mut App)>,
+    pub close: Close,
     /// Starts moving or resizing it at a pointer position.
-    pub grab: Rc<dyn Fn(Grab, Point<Pixels>, &mut App)>,
+    pub grab: GrabAt,
     /// The pointer moved over the panel (a move or resize in progress follows it).
-    pub moved: Rc<dyn Fn(&MouseMoveEvent, &mut Window, &mut App)>,
+    pub moved: Moved,
 }
 
 /// The panel for one window at `place`.

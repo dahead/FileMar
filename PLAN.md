@@ -950,7 +950,7 @@ A. Lost in the GPUI port (the egui app had it):
   several folders (now silently nothing).
 
 B. FileMan features missing or partial:
-- [ ] Tab sessions save each tab's shells and its current view (`saved_tabs` uses `Tabs::bundle()` without
+- [x] Tab sessions save each tab's shells and its current view (`saved_tabs` uses `Tabs::bundle()` without
   `terms.save`; `tab.view` is not updated after a view change – also affects tabs moved to another window).
   Sorting per tab like FileMan (`TabState.SortKey`, null = the default order from the settings).
 - [ ] Network drives: This PC grays out unreachable drives with the red X and offers Reconnect / Disconnect;

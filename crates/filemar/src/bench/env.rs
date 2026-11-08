@@ -165,12 +165,18 @@ impl Env<'_> {
         });
     }
 
-    /// Sorts every list by name, ascending (the copied configuration may sort otherwise; nothing is written).
+    /// Sorts every list of the measured window by name, ascending, and makes it the order of new tabs (the copied
+    /// configuration may sort otherwise).
     pub fn sort_by_name(&mut self) {
+        let name = filemar_core::listing::sort::SortOrder::default();
         self.shared_mut(|s| {
-            s.settings.sort.key = filemar_core::listing::sort::SortKey::Name;
-            s.settings.sort.descending = false;
+            s.settings.sort = name;
             s.save_settings();
+        });
+        self.root(|r, _, cx| {
+            for list in r.tabs.tabs.iter().filter_map(|t| t.list.clone()) {
+                list.update(cx, |l, cx| l.set_sort(name, cx));
+            }
         });
     }
 

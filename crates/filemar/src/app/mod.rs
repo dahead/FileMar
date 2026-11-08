@@ -141,7 +141,7 @@ impl Root {
             return;
         }
         let path = tab.path.clone();
-        let view = tab.view;
+        let (view, sort) = (tab.view, tab.saved.sort);
         let id = tab.id;
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
         let select = tab.pending_select.take();
@@ -152,6 +152,9 @@ impl Root {
             list.show_folder(path, cx);
             if let Some(view) = view {
                 list.restore_view(view, cx);
+            }
+            if let Some(sort) = sort {
+                list.set_sort(sort, cx);
             }
             list.reselect_names(select.into_iter().collect());
             list

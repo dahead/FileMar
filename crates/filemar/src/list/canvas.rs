@@ -62,7 +62,7 @@ impl FileList {
         self.sync_cut(cx);
         let (icon, thumbnails_on, sort_key) = {
             let s = &Shared::get(cx).settings;
-            (s.icon_size(self.mode) as f32, s.show_thumbnails, s.sort.key)
+            (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)
         };
         let area = Rect::from_bounds(bounds);
         let layout = match self.mode {

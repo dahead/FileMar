@@ -313,17 +313,27 @@ impl FileList {
         self.loader.is_some() || self.unloaded.is_some()
     }
 
-    /// Follows settings changed elsewhere (menu, other windows): sort order, hidden items.
+    /// Follows settings changed elsewhere (menu, other windows): hidden items. The sort order is the list's own
+    /// (per tab, like FileMan); the settings only hold the order new tabs start with.
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
-        let s = &Shared::get(cx).settings;
-        let (show_hidden, sort) = (s.show_hidden, s.sort);
+        let show_hidden = Shared::get(cx).settings.show_hidden;
         if self.show_hidden != show_hidden {
             self.show_hidden = show_hidden;
             self.rebuild_view();
         }
+    }
+
+    /// The list's sort order.
+    pub fn sort(&self) -> SortOrder {
+        self.sort
+    }
+
+    /// Sorts the list by `sort` (a restored tab's order, or a sort command).
+    pub fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
         if self.sort != sort {
             self.sort = sort;
             self.resort();
+            cx.notify();
         }
     }
 
