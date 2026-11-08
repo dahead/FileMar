@@ -183,7 +183,7 @@ static TRASH_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new(
 
 /// Hides the commands the platform cannot run (call once at start).
 pub fn set_platform(platform: &dyn filemar_platform::Platform) {
-    let _ = TRASH_NAME.set(platform.trash_name());
+    let _ = TRASH_NAME.set(platform.capabilities().trash_name);
     let caps = platform.capabilities();
     let mut unavailable = Vec::new();
     if !caps.run_as_admin {

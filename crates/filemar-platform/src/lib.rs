@@ -44,10 +44,6 @@ pub trait Platform: Send + Sync {
     /// Fast native folder enumeration with full attributes.
     fn dir_reader(&self) -> Arc<dyn DirReader>;
     fn trash(&self) -> Arc<dyn Trash>;
-    /// The US English name of the trash ("Recycle Bin" on Windows, "Trash" elsewhere).
-    fn trash_name(&self) -> &'static str {
-        "Trash"
-    }
     /// Where the content of the trash item `id` lies (Windows: the id is that path; Linux: `files/` next to the
     /// `info/*.trashinfo` the id names).
     fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf;

@@ -157,7 +157,7 @@ impl Sidebar {
             // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
             let trash = (group == LocationGroup::Drives).then(|| Row {
                 section,
-                name: t(filemar_platform::current().trash_name()).into(),
+                name: t(filemar_platform::current().capabilities().trash_name).into(),
                 path: PathBuf::from(filemar_core::virtual_folder::TRASH),
                 indent: 0,
                 dim: false,
