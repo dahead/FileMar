@@ -37,6 +37,13 @@ impl Crumbs {
         }
         self.of = folder.to_path_buf();
         self.list.clear();
+        // The trash stands alone, like Explorer's Recycle Bin.
+        if virtual_folder::is_trash(folder) {
+            let label = filemar_core::i18n::t(filemar_platform::current().trash_name()).to_owned();
+            let width = measure(&label);
+            self.list.push(Crumb { path: folder.to_path_buf(), label, width });
+            return;
+        }
         // Like Explorer, every path starts at "This PC" (its chevron lists the drives).
         let this_pc = filemar_core::i18n::t("This PC").to_owned();
         let width = measure(&this_pc);

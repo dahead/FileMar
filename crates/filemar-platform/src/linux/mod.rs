@@ -72,6 +72,13 @@ impl Platform for LinuxPlatform {
         Arc::new(LinuxDirReader)
     }
 
+    fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf {
+        // `<trash>/info/<name>.trashinfo` -> `<trash>/files/<name>`.
+        let info = Path::new(id);
+        let name = info.file_stem().unwrap_or_default();
+        info.parent().and_then(Path::parent).map_or_else(|| info.to_path_buf(), |t| t.join("files").join(name))
+    }
+
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Sensitive))).clone()

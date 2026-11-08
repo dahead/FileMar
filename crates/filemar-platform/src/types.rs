@@ -168,6 +168,24 @@ pub struct Installation {
     pub kind: filemar_core::update::PackageKind,
 }
 
+/// One item of the recycle bin / trash.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrashEntry {
+    /// The trash's own id of the item (restore and delete it by this).
+    pub id: std::ffi::OsString,
+    /// Its name before it was deleted.
+    pub name: std::ffi::OsString,
+    /// Where it was (full path).
+    pub original: PathBuf,
+    /// Its content inside the trash (open, preview, copy out).
+    pub real: PathBuf,
+    /// When it was deleted, Unix seconds.
+    pub deleted: i64,
+    /// Bytes of a file (0 for folders).
+    pub size: u64,
+    pub is_dir: bool,
+}
+
 /// Extra facts about one file or folder for the properties dialog (read on a worker).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileDetails {

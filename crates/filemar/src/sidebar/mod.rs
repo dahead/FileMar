@@ -147,9 +147,20 @@ impl Sidebar {
                 network: None,
                 file: false,
             });
+            // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
+            let trash = (group == LocationGroup::Drives).then(|| Row {
+                section,
+                name: t(filemar_platform::current().trash_name()).into(),
+                path: PathBuf::from(filemar_core::virtual_folder::TRASH),
+                indent: 0,
+                dim: false,
+                unreachable: false,
+                network: None,
+                file: false,
+            });
             // Network locations come from the monitor once it has checked them (drives mapped later included).
             let source = if group == LocationGroup::Network && net.ready { &net.locations[..] } else { locations };
-            let rows = this_pc.into_iter().chain(source.iter().filter(|l| l.group == group).map(|l| {
+            let rows = this_pc.into_iter().chain(trash).chain(source.iter().filter(|l| l.group == group).map(|l| {
                 let state = net.states.get(&l.path);
                 let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
                 let connected = state.map_or(!remembered, |s| s.connected);

@@ -76,6 +76,15 @@ impl Platform for WindowsPlatform {
         Arc::new(WindowsDirReader)
     }
 
+    fn trash_name(&self) -> &'static str {
+        "Recycle Bin"
+    }
+
+    fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf {
+        // The id is the item's parsing name: its path inside `$Recycle.Bin`.
+        PathBuf::from(id)
+    }
+
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Insensitive))).clone()

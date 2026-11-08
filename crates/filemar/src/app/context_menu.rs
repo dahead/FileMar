@@ -186,6 +186,14 @@ impl MenuBuilder<'_> {
     fn item_menu(&mut self, open_with: Option<MenuEntry>) {
         let Some(list) = self.root.active_list() else { return };
         let list = list.read(self.cx);
+        if list.in_trash() {
+            self.entry(0, Cmd::RestoreFromTrash);
+            self.entry(0, Cmd::DeletePermanently);
+            self.entry(1, Cmd::Copy);
+            self.entry(1, Cmd::QuickLook);
+            self.entry(2, Cmd::Properties);
+            return;
+        }
         let (folders, count, files, zips) =
             (list.selected_folders(), list.selected_count(), list.selected_files(), list.selected_archives());
         // The double click action, in bold (Explorer).
@@ -275,6 +283,13 @@ impl MenuBuilder<'_> {
     }
 
     fn background_menu(&mut self) {
+        if self.root.active_list().is_some_and(|l| l.read(self.cx).in_trash()) {
+            self.submenu_of(0, "View", |c| matches!(c.id, Cmd::View(_)));
+            self.submenu(0, "Sort by");
+            self.entry(0, Cmd::Refresh);
+            self.entry(1, Cmd::EmptyTrash);
+            return;
+        }
         self.submenu_of(0, "View", |c| matches!(c.id, Cmd::View(_)));
         self.submenu(0, "Sort by");
         self.entry(0, Cmd::Refresh);

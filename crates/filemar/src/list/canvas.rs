@@ -69,7 +69,8 @@ impl FileList {
         let layout = match self.mode {
             ViewMode::Details => {
                 let (search, git, cloud) = (self.search_scope(), self.git_status().is_some(), self.is_cloud());
-                columns::arrange(&mut self.header, &Shared::get(cx).settings, cloud, git, search);
+                let trash = self.in_trash();
+                columns::arrange(&mut self.header, &Shared::get(cx).settings, cloud, git, search, trash);
                 Layout::details(self.header.total_width(), icon)
             }
             ViewMode::List => Layout::list(area.size(), icon),

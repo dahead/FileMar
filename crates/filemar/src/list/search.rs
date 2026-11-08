@@ -199,6 +199,9 @@ impl FileList {
 
     /// Full path of item `i`: search hits lie in subfolders.
     pub(super) fn item_path(&self, i: usize) -> PathBuf {
+        if let Some(entry) = self.trash_entry(i) {
+            return entry.real.clone();
+        }
         match &self.search {
             Some(r) => {
                 let dir = &r.dirs[r.item_dir[i] as usize];
@@ -214,6 +217,9 @@ impl FileList {
 
     /// Folder of item `i`.
     pub(super) fn item_folder(&self, i: usize) -> PathBuf {
+        if let Some(parent) = self.trash_entry(i).and_then(|e| e.real.parent()) {
+            return parent.to_path_buf();
+        }
         match &self.search {
             Some(r) => self.folder.join(&r.dirs[r.item_dir[i] as usize]),
             None => self.folder.clone(),
@@ -223,6 +229,10 @@ impl FileList {
     /// Text of the "Folder" column: the searched folder's name plus the relative folder.
     pub(super) fn result_folder(&self, i: usize, out: &mut String) {
         out.clear();
+        if let Some(parent) = self.trash_entry(i).and_then(|e| e.original.parent()) {
+            out.push_str(&parent.to_string_lossy());
+            return;
+        }
         let Some(r) = &self.search else { return };
         out.push_str(&self.folder.file_name().map_or_else(|| self.folder.to_string_lossy(), |n| n.to_string_lossy()));
         let dir = &r.dirs[r.item_dir[i] as usize];

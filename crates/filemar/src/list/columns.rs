@@ -29,6 +29,8 @@ pub(super) struct HeaderState {
     /// The header bar in window coordinates and the x of the content's left edge (last paint).
     pub bar: Rect,
     left: f32,
+    /// The trash is shown: "Folder" is the original location, "Date modified" the date of deletion.
+    trash: bool,
 }
 
 impl HeaderState {
@@ -59,9 +61,17 @@ impl HeaderState {
 }
 
 /// Lays out the visible columns (the status column only in cloud folders, Git only in repositories; search results
-/// get "Folder" and, for a full-text search, "Match" right after the name).
-pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, cloud: bool, git: bool, search: Option<Scope>) {
+/// get "Folder" and, for a full-text search, "Match" right after the name; the trash gets the original location).
+pub(super) fn arrange(
+    h: &mut HeaderState,
+    settings: &Settings,
+    cloud: bool,
+    git: bool,
+    search: Option<Scope>,
+    trash: bool,
+) {
     h.cols.clear();
+    h.trash = trash;
     let mut x = 0.0;
     let mut push = |c: Column, h: &mut HeaderState| {
         let w = settings.column_widths.get(c.id()).copied().unwrap_or_else(|| default_width(c));
@@ -74,6 +84,9 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, cloud: bool, git
             Column::Git if !git => continue,
             Column::Folder | Column::Match => continue,
             _ => push(c, h),
+        }
+        if c == Column::Name && trash {
+            push(Column::Folder, h);
         }
         if c == Column::Name && search.is_some() {
             if search == Some(Scope::Contents) {
@@ -110,6 +123,15 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Folder => t("Folder"),
         Column::Match => t("Match"),
         Column::Git => t("Git"),
+    }
+}
+
+/// The header of column `c`; in the trash the folder and date columns say what they hold there.
+fn header_label(c: Column, trash: bool) -> &'static str {
+    match c {
+        Column::Folder if trash => t("Original location"),
+        Column::Modified if trash => t("Date deleted"),
+        _ => label(c),
     }
 }
 
@@ -153,7 +175,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left:
                 pt.text(
                     v2(rect.left() + m::CELL_PAD, rect.center().y),
                     Align::Left,
-                    label(c),
+                    header_label(c, h.trash),
                     Size::Body,
                     p.text_secondary,
                 )
@@ -173,7 +195,13 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left:
             let ghost = Rect::from_min_size(v2(pointer.x - grab, bar.top() + 2.0), v2(w, m::LIST_HEADER_HEIGHT - 4.0));
             pt.rect(ghost, m::RADIUS_CONTROL as f32, super::text::faded(p.popup, 0.92));
             pt.stroke(ghost, m::RADIUS_CONTROL as f32, 1.0, p.divider);
-            pt.text(v2(ghost.left() + m::CELL_PAD, ghost.center().y), Align::Left, label(c), Size::Body, p.text);
+            pt.text(
+                v2(ghost.left() + m::CELL_PAD, ghost.center().y),
+                Align::Left,
+                header_label(c, h.trash),
+                Size::Body,
+                p.text,
+            );
         }
     });
 }

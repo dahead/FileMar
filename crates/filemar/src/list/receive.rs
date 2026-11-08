@@ -14,6 +14,8 @@ use std::path::PathBuf;
 /// Results of background work started by the list.
 pub(super) enum Async {
     Error(String),
+    /// Read the folder again (the trash after restoring or deleting items).
+    Reload,
     /// Show `folder` with the item `name` selected (a link's target).
     ShowItem(PathBuf, String),
     /// An opened shortcut points to this folder: show it (`true`: in a new tab, several files were opened).
@@ -66,6 +68,7 @@ impl FileList {
     fn receive_async(&mut self, msg: Async, cx: &mut Context<Self>) {
         match msg {
             Async::Error(e) => self.message = Some((e, true)),
+            Async::Reload => self.refresh(cx),
             Async::OpenFolder(folder, true) => cx.emit(ListEvent::OpenInNewTab(folder)),
             Async::OpenFolder(folder, false) => self.navigate(folder, cx),
             Async::ShowItem(folder, name) => {
@@ -129,6 +132,7 @@ impl FileList {
                     changed = true;
                 }
                 Msg::Labels(labels) => self.labels = labels,
+                Msg::Trash(entries) => self.trash = entries,
                 Msg::Done(result) => {
                     done = Some(result);
                     break;

@@ -61,6 +61,9 @@ pub enum Cmd {
     RenameMultiple,
     Delete,
     DeletePermanently,
+    /// The selected items of the trash go back where they were.
+    RestoreFromTrash,
+    EmptyTrash,
     ShowFileOperations,
     SelectAll,
     InvertSelection,
@@ -105,6 +108,8 @@ pub enum Cmd {
     ParentFolder,
     EnterAddress,
     RecentFolders,
+    /// The recycle bin / trash as a folder.
+    OpenTrash,
     /// Recently opened files (a filtered quick jump).
     RecentFiles,
     QuickJump,
@@ -171,8 +176,12 @@ pub enum Cmd {
 /// Commands this platform (or this process) cannot run, set once at start.
 static UNAVAILABLE: std::sync::OnceLock<Vec<Cmd>> = std::sync::OnceLock::new();
 
+/// The platform's name of the trash ("Recycle Bin" on Windows), set once at start.
+static TRASH_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
 /// Hides the commands the platform cannot run (call once at start).
 pub fn set_platform(platform: &dyn filemar_platform::Platform) {
+    let _ = TRASH_NAME.set(platform.trash_name());
     let caps = platform.capabilities();
     let mut unavailable = Vec::new();
     if !caps.run_as_admin {
@@ -256,9 +265,14 @@ impl Command {
         COMMANDS.iter().find(|c| c.id == id).expect("every Cmd is in the table")
     }
 
-    /// The label in the UI language.
+    /// The label in the UI language (the trash commands use the platform's name of the trash).
     pub fn text(&self) -> &'static str {
-        filemar_core::i18n::t(self.label)
+        let recycle_bin = TRASH_NAME.get() == Some(&"Recycle Bin");
+        filemar_core::i18n::t(match self.id {
+            Cmd::OpenTrash if recycle_bin => "Recycle Bin",
+            Cmd::EmptyTrash if recycle_bin => "Empty Recycle Bin",
+            _ => self.label,
+        })
     }
 
     /// The submenu's name in the UI language.

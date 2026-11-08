@@ -44,6 +44,7 @@ mod terminal;
 mod terminal_actions;
 mod title_bar;
 mod toolbar;
+mod trash;
 mod update_host;
 mod update_status;
 mod window_ops;
