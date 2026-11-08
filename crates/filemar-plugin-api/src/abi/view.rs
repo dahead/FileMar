@@ -2,7 +2,8 @@
 //! text, name color, icon, overlay), icons.
 //!
 //! The API works per folder, never per row: a plugin hands over the marks of a whole folder at once
-//! ([`FmFolderData`]); filemar caches them and paints from the cache.
+//! ([`FmFolderData`]); filemar caches them and paints from the cache. Sorting, grouping and quick filters by a
+//! plugin's column (API 0.4, [`FmColumn::flags`]) work on that data too.
 
 use super::{FmStr, FmStrList};
 
@@ -27,6 +28,20 @@ pub const MARK_COLOR_NAME: u32 = 1 << 0;
 /// All mark flags this API version knows.
 pub const MARK_ALL: u32 = MARK_COLOR_NAME;
 
+/// [`FmColumn::flags`]: "Sort by <title>" in the sort menus, and a click on the column's header sorts by it. The
+/// value of an item is the text of its marks in the column (several: joined with ", "), compared in natural order;
+/// items without one come last. Folders stay before files.
+pub const COLUMN_SORT: u32 = 1 << 0;
+/// "Group by <title>" in View → Group by (details view): a group per mark, named by its label (else its text), in
+/// natural order; an item with several marks in the column joins the group of its first one; items without a mark
+/// form the last group.
+pub const COLUMN_GROUP: u32 = 1 << 1;
+/// A quick filter chip named by the column's title: its menu lists the marks of the column that items of the shown
+/// folder have; picking one shows only the items with that mark.
+pub const COLUMN_FILTER: u32 = 1 << 2;
+/// All column flags this API version knows.
+pub const COLUMN_ALL: u32 = COLUMN_SORT | COLUMN_GROUP | COLUMN_FILTER;
+
 /// Largest width and height of an [`FmIcon`] in pixels.
 pub const ICON_MAX_SIZE: u32 = 256;
 
@@ -47,6 +62,8 @@ pub struct FmColumn {
     pub width: u32,
     /// `ALIGN_*`.
     pub align: u32,
+    /// `COLUMN_*` flags (API 0.4).
+    pub flags: u32,
 }
 
 /// A mark: what folder data assigns to an item. Shown as text in its column (with the label as tooltip), with
@@ -100,7 +117,9 @@ pub struct FmFolderData {
     pub size: usize,
     /// Full path of the folder, as in [`FmEvent::folder`].
     pub folder: FmStr,
-    /// Names of items in the folder (not paths). An item missing here has no mark.
+    /// Names of items in the folder (not paths; in a virtual folder of the plugin the items' full paths). An item
+    /// missing here has no mark; a name listed several times gets every mark listed for it, in that order (the
+    /// column shows their texts, the first mark with a color, icon or overlay gives it).
     pub names: FmStrList,
     /// Id of a registered mark per name; as many as `names`. Unknown ids are ignored.
     pub marks: FmStrList,

@@ -32,7 +32,9 @@ pub trait Plugin: Sized + Send + 'static {
     }
 
     /// Answers one of the plugin's providers ([`Host::register_provider`]): an image, a document or rows; `None`:
-    /// nothing to show (filemar uses its own). Called on the plugin's thread like a command: must return quickly.
+    /// nothing to show (filemar uses its own). Also lists the plugin's virtual folders
+    /// ([`Host::register_virtual_folder`], kind [`crate::ProviderKind::Folder`]) with [`Provided::Items`]. Called on
+    /// the plugin's thread like a command: must return quickly.
     fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
         let _ = request;
         None

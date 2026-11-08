@@ -135,7 +135,13 @@ impl Root {
             last_group = Some(item.group);
             if let Some(submenu) = item.submenu {
                 let end = i + items[i..].iter().take_while(|c| c.submenu == Some(submenu)).count();
-                let entries = items[i..end].iter().map(|c| self.command_entry(c.id, window, cx)).collect();
+                let mut entries: Vec<MenuEntry> =
+                    items[i..end].iter().map(|c| self.command_entry(c.id, window, cx)).collect();
+                let plugins = super::plugin_order_menu::submenu_entries(self, submenu, cx);
+                if !plugins.is_empty() {
+                    entries.push(MenuEntry::Separator);
+                    entries.extend(plugins);
+                }
                 out.push(MenuEntry::Submenu { label: filemar_core::i18n::t(submenu).into(), entries });
                 i = end;
                 continue;

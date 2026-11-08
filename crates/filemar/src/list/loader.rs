@@ -30,6 +30,9 @@ pub enum Msg {
     Labels(Vec<(String, String)>),
     /// The items of the trash, by item index (sent before their listing).
     Trash(Vec<filemar_platform::TrashEntry>),
+    /// A plugin's virtual folder: the items' real paths by item index (sent before their listing) and the plugin's
+    /// status bar text.
+    Real(Vec<PathBuf>, String),
     /// The read finished; `Err` holds a message for the user.
     Done(Result<(), String>),
 }
@@ -57,6 +60,11 @@ impl Loader {
             }
             if filemar_core::virtual_folder::is_trash(&folder) {
                 read_trash(sorted, &tx);
+                wake();
+                return;
+            }
+            if filemar_core::virtual_folder::plugin_folder(&folder).is_some() {
+                read_plugin(&folder, sorted, &tx, &stop);
                 wake();
                 return;
             }
@@ -170,6 +178,11 @@ fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
         listing.push_os(&e.name, meta);
     }
     let _ = tx.send(Msg::Trash(entries));
+    send_whole(listing, sorted, tx);
+}
+
+/// Sends a listing read at once: sorted as one message, else as one batch; then the end of the read.
+fn send_whole(listing: Listing, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
     match sorted {
         Some(order_by) => {
             let mut order: Vec<u32> = (0..listing.len() as u32).collect();
@@ -182,6 +195,42 @@ fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
         None => {}
     }
     let _ = tx.send(Msg::Done(Ok(())));
+}
+
+/// Lists a plugin's virtual folder: the plugin names the items' paths (asked on this thread), their metadata is read
+/// here; paths that do not exist (any more) are left out.
+fn read_plugin(
+    folder: &std::path::Path,
+    sorted: Option<SortOrder>,
+    tx: &std::sync::mpsc::Sender<Msg>,
+    stop: &AtomicBool,
+) {
+    let (paths, status) = match crate::plugins::virtual_folders::list(folder) {
+        Ok(listed) => listed,
+        Err(e) => {
+            let _ = tx.send(Msg::Done(Err(e)));
+            return;
+        }
+    };
+    let mut listing = Listing::with_capacity(paths.len());
+    let mut real = Vec::with_capacity(paths.len());
+    for path in paths.into_iter().map(PathBuf::from) {
+        if stop.load(Ordering::Relaxed) {
+            return;
+        }
+        let (Some(name), Ok(meta)) = (path.file_name(), std::fs::symlink_metadata(&path)) else { continue };
+        let mut item = filemar_core::dir_reader::meta_from_std(&meta);
+        if meta.is_symlink() {
+            item.attrs |= filemar_core::listing::ATTR_LINK;
+            if path.is_dir() {
+                item.attrs |= filemar_core::listing::ATTR_DIRECTORY;
+            }
+        }
+        listing.push_os(name, item);
+        real.push(path);
+    }
+    let _ = tx.send(Msg::Real(real, status));
+    send_whole(listing, sorted, tx);
 }
 
 /// A user-facing message for a failed folder read: what happened, in plain words.

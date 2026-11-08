@@ -2,7 +2,7 @@
 //! runs them (`filemar_plugin_host::client::PluginHost`, started only while a plugin should run) and what they
 //! contributed ([`registry`]: commands and menu entries; [`view`]: columns, marks, icons, event subscriptions;
 //! [`ui`]: buttons, toolbars, menu bar entries, status bar items; [`providers`]; [`settings`]) and their data per
-//! folder ([`folders`]). The host's events are taken in [`apply`]; the UI glue – events to the UI thread, messages
+//! folder ([`folders`]); API 0.4's navigation pane sections ([`places`]) and virtual folders ([`virtual_folders`]). The host's events are taken in [`apply`]; the UI glue – events to the UI thread, messages
 //! – is [`pump`], queries are answered in [`queries`], actions run in [`actions`], events for the plugins are sent
 //! by [`events`]; notifications and progress cards are [`notes`]. Running a command and the menu entries are
 //! `app/plugin_glue.rs`. Installing, replacing and removing plugins is [`manage`] (files: [`package`]), updates
@@ -18,6 +18,7 @@ pub mod folders;
 pub mod manage;
 pub mod notes;
 pub mod package;
+pub mod places;
 pub mod providers;
 pub mod pump;
 pub mod queries;
@@ -26,6 +27,7 @@ pub mod settings;
 pub mod ui;
 pub mod updates;
 pub mod view;
+pub mod virtual_folders;
 
 use filemar_core::settings::{PluginOff, Settings};
 use filemar_plugin_host::client::{
@@ -113,6 +115,8 @@ pub enum Notice {
     Repaint,
     /// The plugin subscribed to folder events: tell it about the folders shown now.
     FolderEvents(String),
+    /// The plugin registered a virtual folder: lists showing one of its virtual folders read it again.
+    VirtualFolder(String),
     /// The plugin asks something ([`queries`]).
     Query { plugin: String, query: QueryId, request: Query },
     /// The plugin asks filemar to do something ([`actions`]).
@@ -149,6 +153,7 @@ pub struct Plugins {
     pub ui: ui::UiContributions,
     pub settings: settings::SettingDefs,
     pub folders: folders::FolderCache,
+    pub places: places::Places,
     pub notes: notes::Notes,
     /// The theme last handed to the plugins.
     pub theme: Theme,
@@ -182,6 +187,7 @@ impl Plugins {
             ui: ui::UiContributions::default(),
             settings: settings::SettingDefs::default(),
             folders: folders::FolderCache::default(),
+            places: places::Places::default(),
             notes: notes::Notes::default(),
             theme: Theme::default(),
             language: filemar_core::i18n::language().code().to_owned(),

@@ -72,6 +72,8 @@ pub struct TabState {
     /// `None` = use the default view / sort order.
     pub view: Option<ViewMode>,
     pub sort: Option<SortOrder>,
+    /// Sorted by a plugin's column (`plugin.<plugin id>.<column id>`) while it exists; `sort` gives the direction.
+    pub sort_plugin: Option<String>,
     pub recursive: bool,
     pub history: History,
     /// The tab shows shells only (no file list).
@@ -93,6 +95,7 @@ impl Default for TabState {
             pinned: false,
             view: None,
             sort: None,
+            sort_plugin: None,
             recursive: false,
             history: History::default(),
             shell_tab: false,

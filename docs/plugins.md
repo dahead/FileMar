@@ -4,7 +4,7 @@ filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a 
 process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
 restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
 
-Status: phase 22 (see `PLAN.md`). API version **0.3** – unstable while the major is 0: the host loads only
+Status: phase 22 (see `PLAN.md`). API version **0.4** – unstable while the major is 0: the host loads only
 plugins built for exactly its version (no compatibility code for older minors). Done: the ABI, the Rust SDK, the host
 process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette, Tools → Plugins,
 shortcuts and the context menus, the message when a plugin is turned off, shipping the host, Settings → Plugins
@@ -13,14 +13,16 @@ per-folder data, icons for drive kinds, context menu entries for drive kinds. AP
 toolbars of their own, menu bar entries, status bar items, icons and overlays of items, icon / thumbnail / preview /
 Properties providers, a settings page per plugin, dialogs, information (lists, windows and tabs, theme, clipboard),
 actions (navigate, select, refresh, open, clipboard, file operations through filemar's engine, notifications,
-progress with Cancel), events (selection, tab, theme, language, start, exit), translations, filemar's version. filemar's
-own plugins Git and Blu-ray (below) are done. Next: File tags' needs (sort keys, group-by, quick filters, virtual
-folders, sidebar entries) as API 0.4, then the File tags plugin.
+progress with Cancel), events (selection, tab, theme, language, start, exit), translations, filemar's version. API 0.4:
+sorting, grouping and quick filters by a plugin's column, several marks per item, navigation pane sections with entries,
+virtual folders, context menu entries for the plugin's own navigation pane entries, the plugin's id. filemar's own
+plugins Git and Blu-ray (below) are done. Next: the File tags plugin.
 
 | Version | Adds |
 |---|---|
 | 0.1 | commands, context menu entries, log, storage folder, language |
 | 0.2 | `show_status`, `subscribe` + `FmPluginApi::event` (folder events), `register_column`, `register_mark`, `set_folder_data` / `clear_folder_data`, `register_icon` (drive icons), `FmMenuItem::drive_kinds` |
+| 0.4 | `FmColumn::flags` (`COLUMN_SORT`, `COLUMN_GROUP`, `COLUMN_FILTER`), several marks per item in `FmFolderData`, `register_sidebar_section` / `set_sidebar_entries`, `register_virtual_folder` + `PROVIDER_FOLDER` / `DATA_ITEMS` (`FmProvideRequest::argument`, `FmProvided::items`), `MENU_OWN_ENTRIES`, `plugin_id` |
 | 0.3 | `register_button` / `register_toolbar`, `register_menu_bar_item`, `register_status_item` / `set_status_item`, `FmMark::icon` / `overlay`, `register_provider` + `FmPluginApi::provide`, `register_setting` / `get_setting` / `set_setting`, `show_dialog`, `get_list` / `get_windows` / `get_theme` / `get_clipboard`, `set_clipboard`, `navigate`, `select`, `refresh`, `open`, `file_operation`, `notify`, `progress_*`, `translate`, `app_version`; events `EVENT_SELECTION`, `EVENT_TAB`, `EVENT_THEME`, `EVENT_LANGUAGE`, `EVENT_APP` and the answers `EVENT_DIALOG`, `EVENT_OPERATION`, `EVENT_PROGRESS`, `EVENT_SETTING` |
 
 ## Crates
@@ -140,6 +142,46 @@ folders, sidebar entries) as API 0.4, then the File tags plugin.
   translates what the plugin registers (titles, labels, descriptions, tooltips, choices) and sends it again when the
   language changes; `translate` translates any text.
 
+- **Sorting, grouping and quick filters (0.4)** work on a column's marks (`FmColumn::flags`), from the folder data –
+  nothing is asked per row. `COLUMN_SORT`: "Sort by <title>" in the command bar's Sort ▾ and View → Sort by (shown in
+  folders where the plugin has data, and while the list is sorted by it), and a click on the column's header sorts
+  (again: the other direction). The value is the item's mark texts in the column joined with ", ", compared in natural
+  order, case-insensitively; items without a mark come last in both directions; folders stay first. The sort belongs
+  to the tab like the built-in one (session: `sort_plugin`); a built-in sort key ends it. `COLUMN_GROUP`: "Group by
+  <title>" in View → Group by (setting `group_by_plugin`, details view only like the built-in groups): one group per
+  mark – the item's first mark in the column – named by its label (else its text), in natural order, then
+  "Unspecified" for items without one. `COLUMN_FILTER`: a chip named by the column's title after the built-in quick
+  filter chips (in folders where the plugin has data); its menu lists the column's marks the shown items have, with
+  their counts and colors, and picking one shows only the items with that mark ("Tags: Red"); reset with the other
+  chips when the folder changes.
+- **Several marks per item (0.4):** a name listed several times in `FmFolderData` gets every mark listed for it, in
+  that order (a repeated mark once). The column shows their texts one after the other in their colors (", " between
+  them; the labels as tooltip); the name color, icon and overlay come from the first mark that has one.
+- **Navigation pane sections (0.4):** `register_sidebar_section` adds a section; `set_sidebar_entries` sets its
+  entries at any time (none: the section is not shown). The plugins' sections follow filemar's own as one block
+  ("Plugins" in Settings → Pinned's section list and in "Move up" / "Move down": the block moves as a whole); each
+  has its own header that collapses with a click and whose menu hides it (setting `hidden_plugin_sections`, key
+  `plugin.<plugin id>.<section id>`; Sections ▸ lists every plugin section to show it again). An entry shows its icon
+  (a registered icon), else a dot in its color, else a folder icon; its tooltip, else its path. A click shows its path
+  (a folder or a virtual folder), a middle click in a new tab; its context menu has Open, Open in new tab / window and
+  the plugin's menu items for `MENU_OWN_ENTRIES` (invoked with the entry's path as the selection; a real folder also
+  gets the folder entries and other plugins' `MENU_SIDEBAR` items).
+- **Virtual folders (0.4):** `register_virtual_folder` names a folder `::Plugin:<plugin id>/<folder id>`, optionally
+  followed by `/` and an argument of the plugin's choice (`::Plugin:tags/tag/Red`; `Host::virtual_path` builds it).
+  Showing or refreshing it asks the plugin on the list's worker (`FmPluginApi::provide`, kind `PROVIDER_FOLDER`,
+  `provider` = the folder's id, `path` = the whole path, `argument`); it answers with `DATA_ITEMS`: the items' full
+  paths and a status bar text (an empty list for an empty folder – no answer means an error message in the list).
+  filemar reads the items' metadata itself and leaves out paths that do not exist; the items keep their real paths,
+  so opening, Quick look, Copy, Copy path, the Properties, "Open file location" (the item's folder with it selected)
+  and plugin commands work on the real files. Nothing can be created, pasted, renamed, deleted or dropped in a
+  virtual folder (like the trash). The tab and window title show the argument's last part (else the folder's
+  title), the address bar "<title> › <argument>", tab and address bar use the folder's icon; `VIRTUAL_FOLDER_COLUMN`
+  adds the "Folder" column. Folder data for a virtual folder names its items by their full paths. A virtual folder
+  is not cached (it is read each time it is shown) and gets no folder events; the plugin refreshes it with
+  `refresh(<its path>)` – a path without an argument refreshes it with every argument, in every window. While the
+  plugin does not run, the list says so; when it registers the folder, lists showing one of its virtual folders read
+  it again.
+
 ## A plugin's folder
 
 ```
@@ -159,7 +201,7 @@ author = "…"                # optional
 description = "…"           # optional
 url = "https://…"           # optional, home page
 update_url = "https://…"    # optional
-api = "0.3"                 # plugin API the plugin is built for (major.minor)
+api = "0.4"                 # plugin API the plugin is built for (major.minor)
 library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
 ```
@@ -203,7 +245,7 @@ Settings → Plugins, and they update themselves through their `update_url` (the
 
 | Plugin | What it does |
 |---|---|
-| `git` (Git) | In a repository: the column "Git" with the item's state (`M` modified, `A` added, `U` untracked, `R` renamed, `D` deleted, `C` conflict, `!` ignored), the item's name in the state's color in every view (a folder takes the most important state below it), and "Git: <branch> (ahead 1)" in the status bar. `git status --porcelain=v1 -z -b --ignored -- .` runs on the plugin's thread for every folder event (requests that pile up meanwhile run once; `GIT_OPTIONAL_LOCKS=0`; stopped after 30 s or when the plugin unloads; no console window on Windows). Needs `git` in `PATH`. Was built into filemar until phase 22. |
+| `git` (Git) | In a repository: the column "Git" (sortable, groupable – "Modified", "Untracked", … – and a quick filter chip) with the item's state (`M` modified, `A` added, `U` untracked, `R` renamed, `D` deleted, `C` conflict, `!` ignored), the item's name in the state's color in every view (a folder takes the most important state below it), and "Git: <branch> (ahead 1)" in the status bar. `git status --porcelain=v1 -z -b --ignored -- .` runs on the plugin's thread for every folder event (requests that pile up meanwhile run once; `GIT_OPTIONAL_LOCKS=0`; stopped after 30 s or when the plugin unloads; no console window on Windows). Needs `git` in `PATH`. Was built into filemar until phase 22. |
 | `bluray` (Blu-ray) | A disc icon for optical drives (navigation pane and This PC) and "Play with mpv" / "Play with VLC" in their context menu – only for the players found when it loads (`PATH` incl. the Flatpak exports `io.mpv.Mpv` / `org.videolan.VLC`; on Windows also `Program Files\mpv`, `Program Files\VideoLAN\VLC` and the user's `Programs`). A Blu-ray (`BDMV`) starts as `mpv bd:// --bluray-device=<drive>` / `vlc bluray:///<drive>`, a video DVD (`VIDEO_TS`) as `dvd://`; another disc gets a message. |
 
 Building and publishing (`scripts/plugins.py`, Windows and Linux; the version is the one in `plugin.toml`, its
@@ -347,6 +389,41 @@ impl Plugin for Notes {
 filemar_plugin_api::export_plugin!(Notes);
 ```
 
+A sortable, filterable column, a navigation pane section and a virtual folder (API 0.4), in the way of a tag plugin:
+
+```rust
+use filemar_plugin_api::{
+    Color, Column, Host, Plugin, ProvideRequest, Provided, ProviderKind, SidebarEntry, SidebarSection, VirtualFolder,
+};
+
+struct Tags { host: Host }
+
+impl Plugin for Tags {
+    fn load(host: Host) -> Result<Self, String> {
+        let e = |e: filemar_plugin_api::Error| e.to_string();
+        let column = Column { id: "tags", title: "Tags", sort: true, group: true, filter: true, ..Column::default() };
+        host.register_column(&column).map_err(e)?;
+        host.register_virtual_folder(&VirtualFolder { id: "tag", title: "Tags", ..VirtualFolder::default() })
+            .map_err(e)?;
+        host.register_sidebar_section(&SidebarSection { id: "tag-list", title: "Tags" }).map_err(e)?;
+        let red = host.virtual_path("tag", "Red");
+        let entry = SidebarEntry { label: "Red", path: &red, color: Color::rgb(0xE5484D), ..SidebarEntry::default() };
+        host.set_sidebar_entries("tag-list", &[entry]).map_err(e)?;
+        Ok(Tags { host })
+    }
+
+    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
+        (request.kind == ProviderKind::Folder).then(|| {
+            // Look the tag up in an index kept in memory: the call must return quickly.
+            let paths = vec![format!("/home/me/{}.txt", request.argument)];
+            Provided::Items { status: format!("{} files", paths.len()), paths }
+        })
+    }
+}
+
+filemar_plugin_api::export_plugin!(Tags);
+```
+
 `crates/filemar-plugin-host/tests/fault-plugin` is a complete (test) plugin that uses the whole API: commands `ok`
 (with a status message and a status bar item that counts its runs), `fail`, `crash` and `hang`, context menu
 entries for `ok` (files and folders, optical drives) and `fail` (background); a column "Fault" with a mark for
@@ -356,9 +433,13 @@ entries (Go, Help → Fault notification), a status bar item following the selec
 (icon, thumbnail, preview) and `.txt` files (a Properties section), four settings, a dialog chain (question → text
 field → choice → message), a cancellable progress card, a query of the list, windows, clipboard and theme shown in
 the status bar, "Fault navigate" (its storage folder in a new tab), "Fault copy names" (clipboard), "Fault copy to
-storage" (a copy through filemar's engine, its result in the status bar) and German texts in `i18n/de.toml`. To try
+storage" (a copy through filemar's engine, its result in the status bar) and German texts in `i18n/de.toml`. API 0.4: the
+"Fault" column sorts, groups and filters, `.txt` files whose name has an "e" get a second mark ("E"), and a navigation
+pane section "Fault places" holds the virtual folder "Text files" (every `.txt` file of the folders shown so far, with
+the "Folder" column and the marks; refreshed when a new folder is shown) and the plugin's storage folder (a dot);
+`ok` is in the menu of those entries. To try
 it in filemar, build it (`cargo build --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml`) and
-put `libfilemar_fault_plugin.so`, `i18n/` and a `plugin.toml` (`api = "0.3"`, `library = "filemar_fault_plugin"`)
+put `libfilemar_fault_plugin.so`, `i18n/` and a `plugin.toml` (`api = "0.4"`, `library = "filemar_fault_plugin"`)
 into a folder below `<config>/plugins/`.
 
 ## Writing a plugin in another language

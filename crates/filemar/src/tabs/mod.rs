@@ -89,6 +89,7 @@ impl Tab {
             && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings.tab_title_full_path)
             && !filemar_core::virtual_folder::is_this_pc(&self.path)
             && !filemar_core::virtual_folder::is_trash(&self.path)
+            && filemar_core::virtual_folder::plugin_folder(&self.path).is_none()
     }
 
     /// The title next to the full path (hover card, command palette): [`Self::title`] but the folder name where
@@ -114,6 +115,9 @@ pub fn folder_title(path: &Path) -> Cow<'_, str> {
     }
     if filemar_core::virtual_folder::is_trash(path) {
         return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name));
+    }
+    if let Some(name) = crate::plugins::virtual_folders::name(path) {
+        return Cow::Owned(name);
     }
     match path.file_name() {
         Some(name) => name.to_string_lossy(),

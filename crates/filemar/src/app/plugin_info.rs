@@ -109,6 +109,15 @@ impl Root {
         }
     }
 
+    /// Reads the lists of this window showing a folder `wanted` accepts again (plugins' virtual folders).
+    pub fn refresh_lists_where(&mut self, wanted: &dyn Fn(&std::path::Path) -> bool, cx: &mut Context<Self>) {
+        for list in self.all_lists() {
+            if wanted(list.read(cx).folder()) {
+                list.update(cx, |l, cx| l.refresh(cx));
+            }
+        }
+    }
+
     /// Opens `path` for a plugin: a folder in the list commands act on, a file with its application.
     pub fn plugin_open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;

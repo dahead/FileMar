@@ -93,7 +93,8 @@ fn columns_marks_icons_and_folder_data_reach_filemar() {
         .iter()
         .filter_map(|m| if let FromHost::Contribute { contribution, .. } = m { Some(contribution) } else { None })
         .collect();
-    let column = Column { id: "state".into(), title: "State".into(), description: "".into(), width: 40, align: 1 };
+    let column =
+        Column { id: "state".into(), title: "State".into(), description: "".into(), width: 40, align: 1, flags: 0 };
     let mark = Mark {
         id: "new".into(),
         column: "state".into(),

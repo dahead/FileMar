@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 3;
+pub const PROTOCOL_REVISION: u32 = 4;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -133,6 +133,12 @@ pub enum FromHost {
     ClearFolder {
         plugin: PluginKey,
         folder: String,
+    },
+    /// The entries of one of the plugin's navigation pane sections, replacing the previous ones.
+    SidebarEntries {
+        plugin: PluginKey,
+        section: String,
+        entries: Vec<SidebarEntry>,
     },
     /// Answer to [`ToHost::Invoke`] and [`ToHost::Event`]; an error was logged by the plugin.
     Done {

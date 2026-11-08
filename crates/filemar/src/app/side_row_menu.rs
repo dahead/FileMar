@@ -74,6 +74,17 @@ impl Root {
         for entry in volume {
             m.push(6, entry);
         }
+        // An entry of a plugin's section: that plugin's entries for its own entries.
+        if let Some(entry) = &row.plugin {
+            let on = super::plugin_glue::Target {
+                folder: row.path.parent().map_or_else(|| row.path.clone(), Path::to_path_buf),
+                selection: vec![row.path.clone()],
+            };
+            let target = crate::plugins::registry::MenuTarget::OwnEntry(&entry.plugin);
+            for entry in super::plugin_glue::menu_entries(&m.root, target, Some(on), cx) {
+                m.push(5, entry);
+            }
+        }
         if !virtual_folder::is_virtual(&row.path) && !row.dim {
             use crate::plugins::registry::MenuTarget;
             let drive = !row.sub && (row.section == Section::Drives || row.network.is_some());

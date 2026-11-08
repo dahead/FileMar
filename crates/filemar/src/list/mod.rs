@@ -29,6 +29,7 @@ mod nav;
 mod ops_api;
 mod paint;
 pub use paint::ERROR;
+mod plugin_order;
 mod plugin_view;
 mod pointer;
 mod receive;
@@ -112,6 +113,15 @@ pub struct FileList {
     labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
     trash: Vec<filemar_platform::TrashEntry>,
+    /// In a plugin's virtual folder: each item's real path by item index, and the plugin's status bar text.
+    real: Vec<PathBuf>,
+    virtual_status: String,
+    /// The real paths of a running read, until its listing arrives.
+    real_next: Option<(Vec<PathBuf>, String)>,
+    /// Sorted by this plugin column (settings key) while it exists; `sort` gives the direction.
+    plugin_sort: Option<String>,
+    /// "Group by" a plugin column (from the settings).
+    group_by_plugin: String,
     /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by").
     view: Vec<u32>,
     /// "Group by" (from the settings) and the groups of the view with their first rows.
@@ -252,6 +262,11 @@ impl FileList {
             order: Vec::new(),
             labels: Vec::new(),
             trash: Vec::new(),
+            real: Vec::new(),
+            virtual_status: String::new(),
+            real_next: None,
+            plugin_sort: None,
+            group_by_plugin: settings.group_by_plugin.clone(),
             view: Vec::new(),
             sel: Selection::default(),
             sort: settings.sort,
@@ -342,6 +357,10 @@ impl FileList {
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
         let s = &Shared::get(cx).settings;
         let (show_hidden, group_by) = (s.show_hidden, s.group_by);
+        if self.group_by_plugin != s.group_by_plugin {
+            self.group_by_plugin.clone_from(&s.group_by_plugin);
+            self.plugins.order.dirty = true;
+        }
         if self.show_hidden != show_hidden || self.group_by != group_by {
             self.show_hidden = show_hidden;
             self.group_by = group_by;
@@ -364,7 +383,9 @@ impl FileList {
     }
 
     fn resort(&mut self) {
-        filemar_core::listing::sort::sort_indices(&self.listing, &mut self.order, self.sort);
+        if !self.sort_by_plugin() {
+            filemar_core::listing::sort::sort_indices(&self.listing, &mut self.order, self.sort);
+        }
         self.rebuild_view();
     }
 
@@ -381,6 +402,7 @@ impl FileList {
                 self.view.extend(self.order.iter().copied().filter(|i| visible(i) && f.matches(listing, *i as usize)))
             }
         }
+        self.apply_plugin_filters();
         self.apply_groups();
     }
 

@@ -6,7 +6,8 @@ use super::registry::COMMAND_PREFIX;
 use crate::icons::Icon;
 use filemar_platform::LocationKind;
 use filemar_plugin_api::abi::{
-    ALIGN_CENTER, ALIGN_RIGHT, DRIVE_FIXED, DRIVE_NETWORK, DRIVE_OPTICAL, DRIVE_REMOVABLE, MARK_COLOR_NAME,
+    ALIGN_CENTER, ALIGN_RIGHT, COLUMN_FILTER, COLUMN_GROUP, COLUMN_SORT, DRIVE_FIXED, DRIVE_NETWORK, DRIVE_OPTICAL,
+    DRIVE_REMOVABLE, MARK_COLOR_NAME,
 };
 use filemar_plugin_host::client::{Column, Icon as IconData, Mark};
 use gpui::{Rgba, SharedString};
@@ -35,6 +36,10 @@ pub struct PluginColumn {
     /// Default width in points; 0: filemar's default.
     pub width: f32,
     pub align: CellAlign,
+    /// "Sort by", "Group by" and a quick filter chip (API 0.4).
+    pub sort: bool,
+    pub group: bool,
+    pub filter: bool,
 }
 
 /// A mark of a running plugin.
@@ -57,6 +62,11 @@ pub struct PluginMark {
 }
 
 impl PluginMark {
+    /// What groups and filter chips call the mark: its label, else its text, else its id.
+    pub fn sort_label(&self) -> SharedString {
+        [&self.label, &self.text].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_else(|| self.id.clone().into())
+    }
+
     /// The mark's color in a light or dark theme; `None`: the theme's text color.
     pub fn color(&self, dark: bool) -> Option<Rgba> {
         if dark { self.color_dark.or(self.color) } else { self.color }
@@ -87,7 +97,7 @@ pub struct ViewContributions {
 }
 
 /// `0xAARRGGBB` as a color; alpha 0: none.
-fn argb(value: u32) -> Option<Rgba> {
+pub fn argb(value: u32) -> Option<Rgba> {
     let [a, r, g, b] = value.to_be_bytes();
     (a != 0).then(|| Rgba {
         r: f32::from(r) / 255.0,
@@ -127,6 +137,9 @@ impl ViewContributions {
             description: c.description,
             width: c.width as f32,
             align,
+            sort: c.flags & COLUMN_SORT != 0,
+            group: c.flags & COLUMN_GROUP != 0,
+            filter: c.flags & COLUMN_FILTER != 0,
         });
         self.columns = columns.into();
         self.generation += 1;
@@ -201,6 +214,11 @@ impl ViewContributions {
     /// Every column, in the order the plugins registered them.
     pub fn columns(&self) -> &Arc<[PluginColumn]> {
         &self.columns
+    }
+
+    /// The column with settings key `key` (`plugin.<plugin id>.<column id>`).
+    pub fn column(&self, key: &str) -> Option<&PluginColumn> {
+        self.columns.iter().find(|c| c.key == key)
     }
 
     /// `plugin`'s mark with id `id`.

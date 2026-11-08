@@ -159,6 +159,19 @@ pub struct QuickFilter {
     pub kind: Kind,
     /// Lowercase extension without the dot; folders have none.
     pub extension: Option<String>,
+    /// Chips of plugins' columns: only items with these marks (one per column). The UI applies them – [`Filter`]
+    /// knows no marks.
+    pub marks: Vec<MarkFilter>,
+}
+
+/// A plugin column's chip: the column's settings key, its plugin, the chosen mark's id and its label (the chip's
+/// text).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarkFilter {
+    pub column: String,
+    pub plugin: String,
+    pub mark: String,
+    pub label: String,
 }
 
 impl QuickFilter {

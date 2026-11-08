@@ -25,7 +25,20 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
         Action::Select { folder, names, focus } => on_window(cx, move |root, _, cx| {
             root.plugin_select(&folder, names, focus, cx);
         }),
-        Action::Refresh(folder) => on_window(cx, move |root, _, cx| root.plugin_refresh(&folder, cx)),
+        Action::Refresh(folder) => match filemar_core::virtual_folder::plugin_folder(std::path::Path::new(&folder)) {
+            // A plugin's virtual folder is refreshed in every window; without an argument with every argument.
+            Some(parts) => {
+                let all = parts.argument.is_empty();
+                let wanted = move |p: &std::path::Path| {
+                    p == std::path::Path::new(&folder)
+                        || (all
+                            && p.to_str()
+                                .is_some_and(|s| s.strip_prefix(folder.as_str()).is_some_and(|r| r.starts_with('/'))))
+                };
+                super::pump::refresh_everywhere(&wanted, cx);
+            }
+            None => on_window(cx, move |root, _, cx| root.plugin_refresh(&folder, cx)),
+        },
         Action::Open(path) => on_window(cx, move |root, _, cx| root.plugin_open(PathBuf::from(path), cx)),
         Action::SetClipboard(clipboard) => set_clipboard(clipboard, cx),
         Action::FileOperation { id, kind, sources, target } => file_operation(plugin, id, kind, sources, target, cx),

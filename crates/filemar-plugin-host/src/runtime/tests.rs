@@ -59,6 +59,7 @@ pub(super) fn test_loader() -> Loader {
         } else {
             super::view_tests::linked(path)
                 .or_else(|| super::api_tests::linked(path))
+                .or_else(|| super::places_tests::linked(path))
                 .ok_or_else(|| "no such library".into())
         }
     })

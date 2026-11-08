@@ -162,7 +162,8 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
-        let icon = super::sidebar::cached_folder_icon(folder, window, cx);
+        let plugin_icon = crate::plugins::virtual_folders::icon(&self.tabs.tabs[i].path, cx);
+        let icon = plugin_icon.or_else(|| super::sidebar::cached_folder_icon(folder, window, cx));
         let tab = &self.tabs.tabs[i];
         let id = tab.id;
         let active = i == self.tabs.active;

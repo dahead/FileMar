@@ -106,6 +106,13 @@ impl FileList {
         }
     }
 
+    /// The real paths of a plugin's virtual folder that came with the listing being taken.
+    fn take_real_next(&mut self) {
+        if let Some((real, status)) = self.real_next.take() {
+            (self.real, self.virtual_status) = (real, status);
+        }
+    }
+
     /// Takes streamed batches of the folder read; returns whether anything changed.
     fn receive_listing(&mut self, cx: &mut Context<Self>) -> bool {
         let mut changed = false;
@@ -113,6 +120,7 @@ impl FileList {
         while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
             match msg {
                 Msg::Batch(batch) => {
+                    self.take_real_next();
                     let start = self.listing.len() as u32;
                     self.listing.append(batch);
                     self.reset_names();
@@ -121,6 +129,7 @@ impl FileList {
                     changed = true;
                 }
                 Msg::Complete { listing, order, sort } => {
+                    self.take_real_next();
                     self.listing = listing;
                     self.reset_names();
                     self.order = order;
@@ -133,6 +142,8 @@ impl FileList {
                 }
                 Msg::Labels(labels) => self.labels = labels,
                 Msg::Trash(entries) => self.trash = entries,
+                // Applied together with the listing it belongs to (a reload keeps the old items until then).
+                Msg::Real(real, status) => self.real_next = Some((real, status)),
                 Msg::Done(result) => {
                     done = Some(result);
                     break;
@@ -140,6 +151,7 @@ impl FileList {
             }
         }
         if let Some(result) = done {
+            self.take_real_next();
             self.loader = None;
             super::budget::check(cx);
             self.error = result.err();

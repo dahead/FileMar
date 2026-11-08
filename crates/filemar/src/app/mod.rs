@@ -33,8 +33,10 @@ mod ops_view;
 mod outside;
 mod overlay;
 mod palette;
+mod plugin_chips;
 pub mod plugin_glue;
 mod plugin_info;
+mod plugin_order_menu;
 mod plugin_ui;
 mod preview;
 mod second;
@@ -151,7 +153,7 @@ impl Root {
             return;
         }
         let path = tab.path.clone();
-        let (view, sort) = (tab.view, tab.saved.sort);
+        let (view, sort, sort_plugin) = (tab.view, tab.saved.sort, tab.saved.sort_plugin.clone());
         let id = tab.id;
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
         let select = tab.pending_select.take();
@@ -165,6 +167,9 @@ impl Root {
             }
             if let Some(sort) = sort {
                 list.set_sort(sort, cx);
+            }
+            if let Some(key) = sort_plugin {
+                list.set_plugin_sort(Some(key), sort.is_some_and(|s| s.descending), cx);
             }
             list.reselect_names(select.into_iter().collect());
             list

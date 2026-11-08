@@ -17,6 +17,8 @@ pub enum Contribution {
     StatusItem(StatusItem),
     Provider(Provider),
     Setting(Setting),
+    SidebarSection { id: String, title: String },
+    VirtualFolder(VirtualFolder),
 }
 
 impl Contribution {
@@ -25,7 +27,8 @@ impl Contribution {
             Contribution::Command { id, .. }
             | Contribution::MenuItem { id, .. }
             | Contribution::Toolbar { id, .. }
-            | Contribution::MenuBarItem { id, .. } => id,
+            | Contribution::MenuBarItem { id, .. }
+            | Contribution::SidebarSection { id, .. } => id,
             Contribution::Column(c) => &c.id,
             Contribution::Mark(m) => &m.id,
             Contribution::Icon(i) => &i.id,
@@ -33,6 +36,7 @@ impl Contribution {
             Contribution::StatusItem(s) => &s.id,
             Contribution::Provider(p) => &p.id,
             Contribution::Setting(s) => &s.id,
+            Contribution::VirtualFolder(v) => &v.id,
         }
     }
 }
@@ -45,6 +49,8 @@ pub struct Column {
     pub description: String,
     pub width: u32,
     pub align: u32,
+    /// `COLUMN_*`.
+    pub flags: u32,
 }
 
 /// See `filemar_plugin_api::abi::FmMark`.
@@ -130,11 +136,34 @@ pub struct Setting {
 
 impl Eq for Setting {}
 
+/// See `filemar_plugin_api::abi::FmVirtualFolder`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VirtualFolder {
+    pub id: String,
+    pub title: String,
+    /// Icon id; empty: none.
+    pub icon: String,
+    /// `VIRTUAL_*`.
+    pub flags: u32,
+}
+
+/// See `filemar_plugin_api::abi::FmSidebarEntry`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SidebarEntry {
+    pub label: String,
+    pub path: String,
+    pub tooltip: String,
+    /// Icon id; empty: none.
+    pub icon: String,
+    /// `0xAARRGGBB`; alpha 0: none.
+    pub color: u32,
+}
+
 /// See `filemar_plugin_api::abi::FmFolderData`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct FolderData {
     pub folder: String,
-    /// (item name, mark id).
+    /// (item name, mark id); a name may come several times (several marks, in order).
     pub marks: Vec<(String, String)>,
     pub status: String,
 }
@@ -374,6 +403,8 @@ pub struct ProvideRequest {
     pub extension: String,
     pub pixels: u32,
     pub paths: Vec<String>,
+    /// `PROVIDER_FOLDER`: the virtual folder's argument.
+    pub argument: String,
 }
 
 /// A line of a provided document: style, level and runs (text, `SPAN_*`).
@@ -388,9 +419,22 @@ pub struct DocLine {
 /// A provider's answer; see `filemar_plugin_api::abi::FmProvided`.
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Provided {
-    Image { width: u32, height: u32, rgba: Vec<u8> },
-    Document { lines: Vec<DocLine>, wrap: bool, caption: String },
+    Image {
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    },
+    Document {
+        lines: Vec<DocLine>,
+        wrap: bool,
+        caption: String,
+    },
     Rows(Vec<(String, String)>),
+    /// A virtual folder's items (full paths) and its status bar text.
+    Items {
+        paths: Vec<String>,
+        status: String,
+    },
 }
 
 impl std::fmt::Debug for Provided {
@@ -399,6 +443,7 @@ impl std::fmt::Debug for Provided {
             Provided::Image { width, height, .. } => write!(f, "Image({width}x{height})"),
             Provided::Document { lines, .. } => write!(f, "Document({} lines)", lines.len()),
             Provided::Rows(rows) => write!(f, "Rows({rows:?})"),
+            Provided::Items { paths, .. } => write!(f, "Items({} paths)", paths.len()),
         }
     }
 }

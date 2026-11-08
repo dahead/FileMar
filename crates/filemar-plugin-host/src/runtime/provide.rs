@@ -13,6 +13,8 @@ use std::ffi::c_void;
 const MAX_LINES: usize = 20_000;
 /// Most rows of a Properties section.
 const MAX_ROWS: usize = 200;
+/// Most items of a virtual folder.
+const MAX_ITEMS: usize = 1_000_000;
 
 /// Runs the provider; `None` when it handed over nothing, failed or broke the limits (logged).
 pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provided> {
@@ -26,6 +28,7 @@ pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provide
         extension: FmStr::new(&request.extension),
         pixels: request.pixels,
         paths: FmStrList::new(&paths),
+        argument: FmStr::new(&request.argument),
     };
     let mut out: Result<Option<Provided>, String> = Ok(None);
     // SAFETY: a live plugin table; `raw` and its strings live for the call; `out` is what `sink` writes to and
@@ -87,6 +90,15 @@ unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
             let rows = unsafe { slice(d.rows, d.row_count.min(MAX_ROWS)) };
             let rows = rows.iter().map(|r| Ok((text(r.label)?, text(r.value)?))).collect::<Result<_, String>>()?;
             Ok(Some(Provided::Rows(rows)))
+        }
+        abi::DATA_ITEMS => {
+            if d.items.len > MAX_ITEMS {
+                return Err(format!("more than {MAX_ITEMS} items"));
+            }
+            // SAFETY: `len` strings (ABI contract).
+            let items = unsafe { d.items.as_slice() };
+            let paths = items.iter().map(|&p| text(p)).collect::<Result<_, String>>()?;
+            Ok(Some(Provided::Items { paths, status: text(d.caption)? }))
         }
         abi::DATA_NONE => Ok(None),
         other => Err(format!("unknown kind {other}")),

@@ -110,4 +110,13 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Enter a number from {} to {}.", "Geben Sie eine Zahl von {} bis {} ein."),
     ("All plugins", "Alle Plugins"),
     ("This plugin has no settings (it is not running).", "Dieses Plugin hat keine Einstellungen (es läuft nicht)."),
+    // API 0.4: sorting, grouping and filtering by plugin columns, virtual folders
+    ("Unspecified", "Nicht angegeben"),
+    ("None here", "Keine hier"),
+    ("Remove the {} filter", "Filter „{}“ entfernen"),
+    (
+        "This folder belongs to the plugin “{}”, which is not running.",
+        "Dieser Ordner gehört zum Plugin „{}“, das nicht läuft.",
+    ),
+    ("The plugin “{}” did not list this folder.", "Das Plugin „{}“ hat diesen Ordner nicht aufgelistet."),
 ];

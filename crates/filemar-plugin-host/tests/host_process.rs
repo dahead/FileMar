@@ -174,7 +174,17 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
     let menu_items = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::MenuItem { .. }, .. }));
-    assert_eq!(menu_items.count(), 3);
+    assert_eq!(menu_items.count(), 4);
+    let places = events.iter().filter(|e| {
+        matches!(
+            e,
+            HostEvent::Contributed {
+                contribution: Contribution::SidebarSection { .. } | Contribution::VirtualFolder(_),
+                ..
+            } | HostEvent::SidebarEntries { .. }
+        )
+    });
+    assert_eq!(places.count(), 3, "section, virtual folder and its entries");
 
     let call = h.invoke("faults", "ok");
     let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));

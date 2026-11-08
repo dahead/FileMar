@@ -15,7 +15,8 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
     let e = |e: filemar_plugin_api::Error| e.to_string();
     match command {
         "dialogs" => {
-            let question = Dialog::Question { title: "Fault dialogs", text: "Show the next dialog?", buttons: &["Next", "Stop"] };
+            let question =
+                Dialog::Question { title: "Fault dialogs", text: "Show the next dialog?", buttons: &["Next", "Stop"] };
             host.show_dialog(&question).map_err(e)?;
             STEP.store(1, Ordering::Relaxed);
         }
@@ -87,7 +88,8 @@ fn mark_text_files(host: Host, folder: String) {
             .filter_map(|e| e.file_name().into_string().ok())
             .filter(|n| n.ends_with(".txt"))
             .collect();
-        let marks: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "txt")).collect();
+        let marks: Vec<(&str, &str)> =
+            names.iter().flat_map(|n| crate::places::marks_of(n).iter().map(move |m| (n.as_str(), *m))).collect();
         let status = format!("Fault plugin: {} text files", names.len());
         let _ = host.set_folder_data(&FolderData { folder: &folder, marks: &marks, status: &status });
     });
@@ -95,7 +97,10 @@ fn mark_text_files(host: Host, folder: String) {
 
 pub fn event(host: Host, event: &Event<'_>) {
     match event {
-        Event::Folder { folder, .. } => mark_text_files(host, (*folder).to_owned()),
+        Event::Folder { folder, .. } => {
+            crate::places::seen(host, folder);
+            mark_text_files(host, (*folder).to_owned());
+        }
         Event::Selection { paths, .. } => {
             let _ = host.set_status_item("state", &format!("Fault: {} selected", paths.len()), "");
         }
@@ -151,7 +156,7 @@ fn answer(host: Host, button: Option<usize>, text: &str, choice: Option<usize>) 
     }
 }
 
-pub fn provide(request: &ProvideRequest<'_>) -> Option<Provided> {
+pub fn provide(host: Host, request: &ProvideRequest<'_>) -> Option<Provided> {
     match request.kind {
         ProviderKind::Icon | ProviderKind::Thumbnail => {
             let size = request.pixels.clamp(16, 256);
@@ -177,5 +182,6 @@ pub fn provide(request: &ProvideRequest<'_>) -> Option<Provided> {
             ];
             Some(Provided::Rows(rows))
         }
+        ProviderKind::Folder => Some(crate::places::list(host, request.path)),
     }
 }

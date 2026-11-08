@@ -1,6 +1,7 @@
-//! The plugins' data per folder (API 0.2): which mark each item has and a status bar text. A plugin hands it over
-//! for a whole folder at once; it is kept here and the lists paint from it – nothing is asked per row. The data of
-//! a folder is shared with the lists showing it ([`Arc`]); a change replaces only the changed plugin's part.
+//! The plugins' data per folder (API 0.2): which marks each item has (several since API 0.4) and a status bar
+//! text. A plugin hands it over for a whole folder at once; it is kept here and the lists paint, sort, group and
+//! filter from it – nothing is asked per row. The data of a folder is shared with the lists showing it ([`Arc`]); a
+//! change replaces only the changed plugin's part. In a plugin's virtual folder the items are named by their paths.
 
 use super::view::{PluginMark, ViewContributions};
 use filemar_plugin_host::client::FolderData;
@@ -12,12 +13,37 @@ use std::sync::Arc;
 /// Folders kept at most; the least recently set go first.
 const MAX_FOLDERS: usize = 256;
 
+/// The marks of one item: one (no allocation of its own) or several, in the plugin's order.
+#[derive(Debug)]
+enum Marks {
+    One(Arc<PluginMark>),
+    Many(Box<[Arc<PluginMark>]>),
+}
+
+impl Marks {
+    fn all(&self) -> &[Arc<PluginMark>] {
+        match self {
+            Marks::One(m) => std::slice::from_ref(m),
+            Marks::Many(m) => m,
+        }
+    }
+
+    fn push(&mut self, mark: Arc<PluginMark>) {
+        if self.all().iter().any(|m| Arc::ptr_eq(m, &mark)) {
+            return;
+        }
+        let mut all = self.all().to_vec();
+        all.push(mark);
+        *self = Marks::Many(all.into());
+    }
+}
+
 /// One plugin's data of one folder.
 #[derive(Debug)]
 pub struct PluginFolder {
     pub plugin: String,
-    /// Item name → its mark.
-    items: HashMap<String, Arc<PluginMark>>,
+    /// Item name → its marks.
+    items: HashMap<String, Marks>,
     pub status: String,
     /// Some mark has an icon or an overlay.
     icons: bool,
@@ -35,23 +61,49 @@ impl FolderMarks {
         self.plugins.iter().any(|p| p.plugin == plugin)
     }
 
-    /// The mark of item `name` that `plugin` shows in its column `column`.
-    pub fn mark(&self, plugin: &str, column: &str, name: &str) -> Option<&PluginMark> {
-        let data = self.plugins.iter().find(|p| p.plugin == plugin)?;
-        data.items.get(name).map(|m| &**m).filter(|m| m.column == column)
+    /// The marks of item `name` that `plugin` shows in its column `column`, in the plugin's order.
+    pub fn marks<'a>(&'a self, plugin: &str, column: &'a str, name: &str) -> impl Iterator<Item = &'a PluginMark> {
+        let data = self.plugins.iter().find(|p| p.plugin == plugin);
+        let marks = data.and_then(|d| d.items.get(name)).map_or(&[][..], Marks::all);
+        marks.iter().map(|m| &**m).filter(move |m| m.column == column)
     }
 
-    /// The color of item `name`'s name: from the first plugin whose mark asks for it.
+    /// Whether item `name` has `plugin`'s mark `mark`.
+    pub fn has_mark(&self, plugin: &str, mark: &str, name: &str) -> bool {
+        let data = self.plugins.iter().find(|p| p.plugin == plugin);
+        data.and_then(|d| d.items.get(name)).is_some_and(|m| m.all().iter().any(|m| m.id == mark))
+    }
+
+    /// The distinct marks of `plugin`'s column `column` in the folder with the number of items having each, in the
+    /// order of their labels.
+    pub fn column_marks(&self, plugin: &str, column: &str) -> Vec<(Arc<PluginMark>, usize)> {
+        let Some(data) = self.plugins.iter().find(|p| p.plugin == plugin) else { return Vec::new() };
+        let mut out: Vec<(Arc<PluginMark>, usize)> = Vec::new();
+        for mark in data.items.values().flat_map(Marks::all).filter(|m| m.column == column) {
+            match out.iter_mut().find(|(m, _)| Arc::ptr_eq(m, mark)) {
+                Some((_, n)) => *n += 1,
+                None => out.push((mark.clone(), 1)),
+            }
+        }
+        out.sort_by(|a, b| filemar_core::listing::sort::natural_cmp(&a.0.sort_label(), &b.0.sort_label()));
+        out
+    }
+
+    /// The color of item `name`'s name: from the first mark (of the first plugin) that asks for it.
     pub fn name_color(&self, name: &str, dark: bool) -> Option<Rgba> {
-        self.plugins.iter().find_map(|p| p.items.get(name).filter(|m| m.color_name).and_then(|m| m.color(dark)))
+        self.item_marks(name).find(|m| m.color_name).and_then(|m| m.color(dark))
     }
 
-    /// The icon and the overlay plugins give item `name` (the first plugin with one wins).
-    pub fn icons(&self, name: &str) -> (Option<&crate::icons::Icon>, Option<&crate::icons::Icon>) {
-        let mut marks = self.plugins.iter().filter_map(|p| p.items.get(name));
-        let icon = marks.clone().find_map(|m| m.icon.as_ref());
-        let overlay = marks.find_map(|m| m.overlay.as_ref());
+    /// The icon and the overlay plugins give item `name` (the first mark with one wins).
+    pub fn icons<'a>(&'a self, name: &str) -> (Option<&'a crate::icons::Icon>, Option<&'a crate::icons::Icon>) {
+        let icon = self.item_marks(name).find_map(|m| m.icon.as_ref());
+        let overlay = self.item_marks(name).find_map(|m| m.overlay.as_ref());
         (icon, overlay)
+    }
+
+    /// Every plugin's marks of item `name`.
+    fn item_marks<'a, 'n>(&'a self, name: &'n str) -> impl Iterator<Item = &'a PluginMark> + use<'a, 'n> {
+        self.plugins.iter().filter_map(move |p| p.items.get(name)).flat_map(Marks::all).map(|m| &**m)
     }
 
     /// Whether any plugin gives an item an icon or an overlay here (the lists skip the lookups otherwise).
@@ -82,9 +134,17 @@ impl FolderCache {
     /// Takes `plugin`'s data of a folder, replacing its previous data there. Marks the plugin did not register are
     /// left out.
     pub fn set(&mut self, plugin: &str, data: FolderData, view: &ViewContributions) {
-        let items: HashMap<String, Arc<PluginMark>> =
-            data.marks.into_iter().filter_map(|(name, mark)| Some((name, view.mark(plugin, &mark)?.clone()))).collect();
-        let icons = items.values().any(|m| m.icon.is_some() || m.overlay.is_some());
+        let mut items: HashMap<String, Marks> = HashMap::with_capacity(data.marks.len());
+        for (name, mark) in data.marks {
+            let Some(mark) = view.mark(plugin, &mark).cloned() else { continue };
+            match items.entry(name) {
+                std::collections::hash_map::Entry::Occupied(mut e) => e.get_mut().push(mark),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    e.insert(Marks::One(mark));
+                }
+            }
+        }
+        let icons = items.values().flat_map(Marks::all).any(|m| m.icon.is_some() || m.overlay.is_some());
         let part = Arc::new(PluginFolder { plugin: plugin.to_owned(), items, status: data.status, icons });
         self.generation += 1;
         let generation = self.generation;
@@ -175,11 +235,25 @@ mod tests {
         cache.set("git", data("/w", &[("a.rs", "m"), ("b.rs", "unknown")], "Git: main"), &view);
         cache.set("tags", data("/w", &[("b.rs", "red")], ""), &view);
         let marks = cache.get(Path::new("/w")).unwrap();
-        assert_eq!(marks.mark("git", "c", "a.rs").map(|m| m.text.as_ref()), Some("M"));
-        assert!(marks.mark("git", "c", "b.rs").is_none(), "an unknown mark is left out");
-        assert!(marks.mark("git", "other", "a.rs").is_none(), "another column");
+        assert_eq!(marks.marks("git", "c", "a.rs").next().map(|m| m.text.as_ref()), Some("M"));
+        assert!(marks.marks("git", "c", "b.rs").next().is_none(), "an unknown mark is left out");
+        assert!(marks.marks("git", "other", "a.rs").next().is_none(), "another column");
         assert_eq!(marks.name_color("b.rs", false), Some(gpui::rgb(0xFF0000)));
         assert_eq!(marks.statuses().collect::<Vec<_>>(), ["Git: main"]);
+    }
+
+    #[test]
+    fn an_item_can_have_several_marks() {
+        let (mut view, mut cache) = (view(), FolderCache::default());
+        view.add_mark("tags", Mark { id: "blue".into(), column: "c".into(), text: "B".into(), ..Mark::default() });
+        cache.set("tags", data("/w", &[("a", "red"), ("a", "blue"), ("b", "blue"), ("a", "red")], ""), &view);
+        let marks = cache.get(Path::new("/w")).unwrap();
+        let texts: Vec<&str> = marks.marks("tags", "c", "a").map(|m| m.text.as_ref()).collect();
+        assert_eq!(texts, ["M", "B"], "in order, a repeated mark once");
+        assert!(marks.has_mark("tags", "blue", "b") && !marks.has_mark("tags", "red", "b"));
+        let counts: Vec<(String, usize)> =
+            marks.column_marks("tags", "c").into_iter().map(|(m, n)| (m.id.clone(), n)).collect();
+        assert_eq!(counts, [("blue".to_owned(), 2), ("red".to_owned(), 1)]);
     }
 
     #[test]
@@ -189,7 +263,7 @@ mod tests {
         cache.set("tags", data("/w", &[("b.rs", "red")], ""), &view);
         cache.set("git", data("/w", &[], "Git: dev"), &view);
         let marks = cache.get(Path::new("/w")).unwrap();
-        assert!(marks.has("git") && marks.mark("git", "c", "a.rs").is_none());
+        assert!(marks.has("git") && marks.marks("git", "c", "a.rs").next().is_none());
         assert!(marks.name_color("b.rs", true).is_some());
     }
 

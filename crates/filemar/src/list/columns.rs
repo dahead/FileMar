@@ -10,7 +10,7 @@ use crate::plugins::view::PluginColumn;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use filemar_core::i18n::t;
-use filemar_core::listing::sort::SortKey;
+use filemar_core::listing::sort::{SortKey, SortOrder};
 use filemar_core::settings::{Column, Settings};
 use gpui::{BorrowAppContext as _, Context};
 use std::sync::Arc;
@@ -96,6 +96,8 @@ pub(super) struct Shown<'a> {
     pub cloud: bool,
     pub search: Option<Scope>,
     pub trash: bool,
+    /// A plugin's virtual folder that shows each item's folder.
+    pub folder_column: bool,
     /// The plugins' data of the folder: a plugin's columns show where it has data.
     pub marks: Option<&'a FolderMarks>,
 }
@@ -127,7 +129,7 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
             Column::Folder | Column::Match => continue,
             _ => push(Col::Std(c), h),
         }
-        if c == Column::Name && trash {
+        if c == Column::Name && (trash || shown.folder_column) {
             push(Col::Std(Column::Folder), h);
         }
         if c == Column::Name && search.is_some() {
@@ -215,6 +217,7 @@ fn sort_key(c: Col) -> Option<SortKey> {
 /// Draws the sticky header above the body: `bar` in window coordinates, `left` = x of the content's left edge.
 pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left: f32, pointer: V2, sort: SortKey) {
     let p: &Palette = list.palette;
+    let plugin_sorted = list.plugin_sort.as_deref();
     let h = &mut list.header;
     h.bar = bar;
     h.left = left;
@@ -246,7 +249,13 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left:
                     p.text_secondary,
                 )
             });
-            if sort_key(c) == Some(sort) {
+            let sorted = match c {
+                Col::Plugin(serial) => {
+                    plugin_sorted.is_some() && h.plugin(serial).map(|c| c.key.as_str()) == plugin_sorted
+                }
+                Col::Std(_) => plugin_sorted.is_none() && sort_key(c) == Some(sort),
+            };
+            if sorted {
                 sort_arrow(pt, v2(rect.center().x, rect.top() + 6.0), descending, p);
             }
             let line =
@@ -332,10 +341,27 @@ impl FileList {
             return true;
         }
         if let Some((c, ..)) = h.press.take() {
+            if let Col::Plugin(serial) = c
+                && let Some(column) = h.plugin(serial).filter(|c| c.sort)
+            {
+                let key = column.key.clone();
+                self.click_plugin_sort(&key, cx);
+                return true;
+            }
             if let Some(key) = sort_key(c) {
                 // This list sorts; new tabs start with the same order (like FileMan).
-                let sort = self.sort.clicked(key);
-                self.set_sort(sort, cx);
+                let sort = if self.plugin_sort().is_some() {
+                    // From a plugin column back to a built-in one: it starts in its own direction.
+                    self.end_plugin_sort();
+                    self.sort = SortOrder { key, descending: key.starts_descending() };
+                    self.resort();
+                    cx.notify();
+                    self.sort
+                } else {
+                    let sort = self.sort.clicked(key);
+                    self.set_sort(sort, cx);
+                    sort
+                };
                 cx.update_global::<Shared, _>(|s, _| {
                     s.settings.sort = sort;
                     s.save_settings();

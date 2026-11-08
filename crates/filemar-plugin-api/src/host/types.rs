@@ -36,6 +36,8 @@ impl MenuTargets {
     pub const BACKGROUND: MenuTargets = MenuTargets(abi::MENU_BACKGROUND);
     pub const DRIVES: MenuTargets = MenuTargets(abi::MENU_DRIVES);
     pub const SIDEBAR: MenuTargets = MenuTargets(abi::MENU_SIDEBAR);
+    /// The plugin's own navigation pane entries ([`crate::SidebarEntry`]).
+    pub const OWN_ENTRIES: MenuTargets = MenuTargets(abi::MENU_OWN_ENTRIES);
     /// Files and folders.
     pub const ITEMS: MenuTargets = MenuTargets(abi::MENU_FILES | abi::MENU_FOLDERS);
 
@@ -99,6 +101,12 @@ pub struct Column<'a> {
     /// Default width in points; 0: filemar's default.
     pub width: u32,
     pub align: Align,
+    /// "Sort by" this column (API 0.4, [`crate::abi::COLUMN_SORT`]).
+    pub sort: bool,
+    /// "Group by" this column ([`crate::abi::COLUMN_GROUP`]).
+    pub group: bool,
+    /// A quick filter chip for this column's marks ([`crate::abi::COLUMN_FILTER`]).
+    pub filter: bool,
 }
 
 /// Where a column's text sits in its cell.
@@ -171,7 +179,8 @@ pub struct Icon<'a> {
 pub struct FolderData<'a> {
     /// Full path of the folder.
     pub folder: &'a str,
-    /// (item name, mark id) pairs.
+    /// (item name, mark id) pairs; a name may come several times (several marks). In a virtual folder of the
+    /// plugin the names are the items' full paths.
     pub marks: &'a [(&'a str, &'a str)],
     /// Status bar text while the folder is shown; may be empty.
     pub status: &'a str,

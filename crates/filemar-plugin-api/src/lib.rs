@@ -42,8 +42,8 @@ pub use export::{Invocation, Plugin};
 pub use host::{
     Align, Button, Clipboard, Color, Column, Command, Dialog, DialogId, DriveKinds, Error, Events, FileOperation,
     FolderData, Host, Icon, Item, Level, ListInfo, LogLevel, Mark, MenuBarItem, MenuBarMenu, MenuItem, MenuTargets,
-    NavTarget, OperationId, ProgressId, Provider, ProviderKind, Setting, SettingKind, StatusItem, TabInfo, Theme,
-    Toolbar, Which, WindowInfo,
+    NavTarget, OperationId, ProgressId, Provider, ProviderKind, Setting, SettingKind, SidebarEntry, SidebarSection,
+    StatusItem, TabInfo, Theme, Toolbar, VirtualFolder, Which, WindowInfo,
 };
 pub use provide::{DocLine, Document, LineStyle, ProvideRequest, Provided, SpanStyle};
 

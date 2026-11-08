@@ -72,6 +72,8 @@ pub enum ProviderKind {
     Preview = abi::PROVIDER_PREVIEW,
     /// A section of the Properties dialog.
     Properties = abi::PROVIDER_PROPERTIES,
+    /// The items of a virtual folder (API 0.4): only in [`crate::ProvideRequest::kind`], never registered.
+    Folder = abi::PROVIDER_FOLDER,
 }
 
 /// A provider; see [`crate::abi::FmProvider`]. [`crate::Plugin::provide`] answers it.
@@ -137,3 +139,35 @@ pub struct OperationId(pub u64);
 /// Id of a progress card started with [`crate::Host::progress_start`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ProgressId(pub u64);
+
+/// A navigation pane section of the plugin's own; see [`crate::abi::FmSidebarSection`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SidebarSection<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+}
+
+/// An entry of a navigation pane section; see [`crate::abi::FmSidebarEntry`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SidebarEntry<'a> {
+    pub label: &'a str,
+    /// A folder, or a virtual folder of the plugin ([`crate::Host::virtual_path`]).
+    pub path: &'a str,
+    pub tooltip: &'a str,
+    /// Id of one of the plugin's icons; empty: a dot in `color`, or a folder icon.
+    pub icon: &'a str,
+    /// A dot before the label ([`crate::Color::TEXT`]: none).
+    pub color: crate::Color,
+}
+
+/// A virtual folder of the plugin's own; see [`crate::abi::FmVirtualFolder`]. [`crate::Plugin::provide`] lists it
+/// (a request of kind [`ProviderKind::Folder`]).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct VirtualFolder<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+    /// Id of one of the plugin's icons; empty: a folder icon.
+    pub icon: &'a str,
+    /// Show the "Folder" column (each item's folder).
+    pub folder_column: bool,
+}

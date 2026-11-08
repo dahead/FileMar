@@ -2,6 +2,7 @@
 //! are small fixed-size structs and extensions are interned. No heap allocation per item.
 
 pub mod changes;
+pub mod custom;
 mod extensions;
 pub mod filter;
 pub mod group;

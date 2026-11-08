@@ -47,7 +47,7 @@ pub use filemar_core::sidebar::SidebarSection as Section;
 /// The platform's location group listed in `section` (`None` for the pinned folders and favorites).
 fn location_group(section: Section) -> Option<LocationGroup> {
     Some(match section {
-        Section::Pinned | Section::Favorites => return None,
+        Section::Pinned | Section::Favorites | Section::Plugins => return None,
         Section::QuickAccess => LocationGroup::User,
         Section::Cloud => LocationGroup::Cloud,
         Section::Bookmarks => LocationGroup::Bookmarks,
@@ -74,23 +74,40 @@ pub struct Row {
     pub sub: bool,
     /// What the platform reports the location as (drives, network drives); `None` for other rows.
     pub kind: Option<LocationKind>,
+    /// An entry of a plugin's section.
+    pub plugin: Option<std::sync::Arc<PluginRow>>,
+}
+
+/// What an entry of a plugin's section brings along.
+#[derive(Debug)]
+pub struct PluginRow {
+    /// The section's serial ([`crate::plugins::places::PluginSection::serial`]).
+    pub section: u32,
+    pub plugin: String,
+    pub tooltip: SharedString,
+    pub icon: Option<crate::icons::Icon>,
+    pub color: Option<gpui::Rgba>,
 }
 
 /// A header or a row of the pane.
 #[derive(Clone, Debug)]
 pub enum Entry {
     Header(Section),
+    /// The header of a plugin's section: serial, title and settings key.
+    PluginHeader(u32, SharedString, String),
     Row(Row),
 }
 
 #[derive(Default)]
 pub struct Sidebar {
     pub collapsed: HashSet<Section>,
+    /// Collapsed plugin sections, by serial.
+    pub collapsed_plugins: HashSet<u32>,
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     pub focus: Option<usize>,
     /// What the entries were built from: settings version, whether the locations were known, the network
-    /// monitor's snapshot, the tree's version and the system pins' version.
-    built: Option<(u64, bool, usize, u64, u64)>,
+    /// monitor's snapshot, the tree's version, the system pins' version and the plugins' sections' version.
+    built: Option<(u64, bool, usize, u64, u64, u64)>,
     pub entries: Vec<Entry>,
     /// This window asked to pin or unpin a folder: it shows the error if that fails.
     pub pin_pending: bool,
@@ -113,8 +130,10 @@ impl Sidebar {
         locations: Option<&[Location]>,
         net: &std::sync::Arc<crate::network::NetSnapshot>,
         pins: &PinState,
+        places: &crate::plugins::places::Places,
     ) {
-        let key = (version, locations.is_some(), std::sync::Arc::as_ptr(net) as usize, self.tree.version, pins.version);
+        let net_key = std::sync::Arc::as_ptr(net) as usize;
+        let key = (version, locations.is_some(), net_key, self.tree.version, pins.version, places.generation);
         if self.built == Some(key) {
             return;
         }
@@ -123,6 +142,10 @@ impl Sidebar {
         let layout = &settings.sidebar_sections;
         for section in layout.ordered() {
             if layout.is_hidden(section) {
+                continue;
+            }
+            if section == Section::Plugins {
+                self.push_plugin_sections(settings, places);
                 continue;
             }
             let rows = match section {
@@ -152,9 +175,37 @@ impl Sidebar {
         self.entries.extend(all.into_iter().map(Entry::Row));
     }
 
+    /// The plugins' sections with entries that the user did not hide.
+    fn push_plugin_sections(&mut self, settings: &Settings, places: &crate::plugins::places::Places) {
+        for section in places.sections() {
+            if section.entries.is_empty() || settings.hidden_plugin_sections.contains(&section.key) {
+                continue;
+            }
+            self.entries.push(Entry::PluginHeader(section.serial, section.title.clone(), section.key.clone()));
+            for e in section.entries.iter() {
+                let plugin = PluginRow {
+                    section: section.serial,
+                    plugin: section.plugin.clone(),
+                    tooltip: e.tooltip.clone(),
+                    icon: e.icon.clone(),
+                    color: e.color,
+                };
+                let row = Row {
+                    plugin: Some(std::sync::Arc::new(plugin)),
+                    ..plain_row(Section::Plugins, e.label.clone(), e.path.clone())
+                };
+                self.entries.push(Entry::Row(row));
+            }
+        }
+    }
+
     /// Whether `section` is in the pane (shown and not empty).
     pub fn has_section(&self, section: Section) -> bool {
-        self.entries.iter().any(|e| matches!(e, Entry::Header(s) if *s == section))
+        self.entries.iter().any(|e| match e {
+            Entry::Header(s) => *s == section,
+            Entry::PluginHeader(..) => section == Section::Plugins,
+            Entry::Row(_) => false,
+        })
     }
 
     /// Collapses or expands `section`.
@@ -164,10 +215,25 @@ impl Sidebar {
         }
     }
 
+    /// Collapses or expands the plugin section with serial `serial`.
+    pub fn toggle_plugin(&mut self, serial: u32) {
+        if !self.collapsed_plugins.remove(&serial) {
+            self.collapsed_plugins.insert(serial);
+        }
+    }
+
+    /// Whether `row` is visible (its section is not collapsed).
+    pub fn row_visible(&self, row: &Row) -> bool {
+        match &row.plugin {
+            Some(p) => !self.collapsed_plugins.contains(&p.section),
+            None => !self.collapsed.contains(&row.section),
+        }
+    }
+
     /// The rows that are visible (not in a collapsed section), in order.
     pub fn visible_rows(&self) -> impl Iterator<Item = &Row> {
         self.entries.iter().filter_map(|e| match e {
-            Entry::Row(r) if !self.collapsed.contains(&r.section) => Some(r),
+            Entry::Row(r) if self.row_visible(r) => Some(r),
             _ => None,
         })
     }
@@ -203,6 +269,7 @@ fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
         file: false,
         sub: false,
         kind: None,
+        plugin: None,
     }
 }
 
@@ -260,6 +327,7 @@ fn location_rows(
             file: false,
             sub: false,
             kind: Some(l.kind),
+            plugin: None,
         }
     }));
     let mut rows: Vec<Row> = rows.collect();
@@ -288,7 +356,7 @@ mod tests {
         settings.favorites.add_folder("/a", case);
         settings.favorites.add_folder("/b", case);
         let mut side = Sidebar::default();
-        side.sync(&settings, 0, Some(&[]), &Default::default(), &Default::default());
+        side.sync(&settings, 0, Some(&[]), &Default::default(), &Default::default(), &Default::default());
         // Two favorites, and "This PC" and the trash leading the drives.
         assert_eq!(side.visible_rows().count(), 4);
         side.toggle(Section::Favorites);
@@ -303,7 +371,7 @@ mod tests {
         let case = filemar_core::paths::PathCase::Sensitive;
         settings.favorites.add_folder("/a", case);
         let mut side = Sidebar::default();
-        side.sync(&settings, 0, Some(&[]), &Default::default(), &Default::default());
+        side.sync(&settings, 0, Some(&[]), &Default::default(), &Default::default(), &Default::default());
         side.move_focus(Some(5), false);
         assert_eq!(side.focus, Some(2));
         side.move_focus(Some(-5), false);

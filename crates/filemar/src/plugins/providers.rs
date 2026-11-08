@@ -34,6 +34,11 @@ pub fn set_client(client: Option<ProviderClient>) {
     write(|t| t.client = client);
 }
 
+/// The handle to ask plugins with, while the host runs.
+pub fn client() -> Option<ProviderClient> {
+    read(|t| t.client.clone())
+}
+
 /// Adds a provider; true when it changes icons or thumbnails (cached images must be made again).
 pub fn add(plugin: &str, provider: Provider) -> bool {
     let images = matches!(provider.kind, PROVIDER_ICON | PROVIDER_THUMBNAIL);
@@ -102,7 +107,7 @@ pub fn ask(kind: u32, path: &Path, ext: &str, dir: bool, pixels: u32) -> Option<
         path: path.to_string_lossy().into_owned(),
         extension: ext.to_owned(),
         pixels,
-        paths: Vec::new(),
+        ..ProvideRequest::default()
     };
     client.provide(&plugin, request)
 }
@@ -138,6 +143,7 @@ pub fn properties(path: &Path, dir: bool, paths: &[PathBuf]) -> Vec<(String, Vec
                 extension: ext.clone(),
                 pixels: 0,
                 paths: paths.clone(),
+                ..ProvideRequest::default()
             };
             match client.provide(&plugin, request)? {
                 Provided::Rows(rows) if !rows.is_empty() => Some((provider.title, rows)),

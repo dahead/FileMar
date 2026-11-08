@@ -34,7 +34,7 @@ newer than this plan go into the phase whose area they belong to.
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
-| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; the reference plugins Git (moved out of the app) and Blu-ray as separate packages (`plugins/`, `scripts/plugins.py`), Linux checked headless; next: API 0.4 for File tags, then the File tags plugin |
+| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; the reference plugins Git (moved out of the app) and Blu-ray as separate packages (`plugins/`, `scripts/plugins.py`), Linux checked headless; API 0.4 (sort, group and filter by plugin columns, several marks per item, navigation pane sections, virtual folders), Linux checked headless; next: the File tags plugin |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1167,7 +1167,26 @@ Steps:
     found (PATH, Flatpak exports, Windows install folders); `BDMV` → `bd://` / `bluray://`, `VIDEO_TS` → `dvd://`.
   Linux checked headless (states, colors, status bar text, the disc icon and menu entry on a real Blu-ray drive;
   playing not started in the test); Windows: clippy clean, not run.
-- [ ] API 0.4 for File tags: sort keys, group-by and quick filters, sidebar sections and entries, virtual folders.
+- [x] API 0.4 for File tags (2026-11-08): sorting, grouping and quick filters by a plugin's column (`FmColumn::flags`:
+  "Sort by" in Sort ▾ / View → Sort by and a header click, per tab and in the session; "Group by" in View → Group by,
+  setting `group_by_plugin`, a group per mark plus "Unspecified"; a quick filter chip per column listing the marks the
+  shown items have) – all from the folder data, nothing asked per row (core `listing::custom`, `group::group_with`,
+  `QuickFilter::marks`; `list/plugin_order.rs`); several marks per item (a name listed several times; the column shows
+  every text in its color); navigation pane sections with entries the plugin sets at any time (`register_sidebar_section`,
+  `set_sidebar_entries`; after filemar's sections as one movable block "Plugins", each collapsible and hideable:
+  `hidden_plugin_sections`; icon or color dot, tooltip, click / middle click, `MENU_OWN_ENTRIES` in their menu);
+  virtual folders `::Plugin:<plugin>/<folder>[/<argument>]` (`register_virtual_folder`; the list's loader asks the
+  plugin on its worker – `PROVIDER_FOLDER`, answer `DATA_ITEMS` with full paths and a status text – and reads the
+  metadata itself; items keep their real paths: open, Quick look, copy, Properties, "Open file location" – now also in
+  the item menu of search results – and plugin commands; read-only like the trash; title, address bar, icon and
+  "Folder" column; refreshed by `refresh(<path>)` in every window, a path without argument for every argument, and when
+  the plugin registers the folder); `plugin_id` and `Host::virtual_path`. The Git and Blu-ray plugins moved to API 0.4
+  (1.1.0; the Git column sorts, groups and filters). Tested: core, the runtime with an SDK plugin, the real host process
+  with the fault plugin, filemar's folder data and virtual folder table; checked headless on Linux with the fault
+  plugin (two marks per item, sort by its column and back, quick filter chip, group by it, the section with a virtual
+  folder and a real folder, the virtual folder with its marks and "Folder" column, refresh when a new folder was shown,
+  "Open file location", entry and header menus, hiding and showing the section, the plugin sort restored from the
+  session). Windows not run.
 - [ ] The File tags plugin (needs API 0.4).
 
 Decided (user, 2026-11-08):

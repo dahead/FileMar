@@ -29,18 +29,59 @@ impl Root {
             MenuEntry::Separator,
             MenuEntry::item(filemar_core::tf!("Hide “{}”", title), run(SideAction::HideSection(section, true))),
         ];
-        // Every section with a check mark: the way back for hidden ones.
-        let sections = layout
-            .ordered()
-            .into_iter()
-            .filter(|&s| s != Section::Bookmarks || !Shared::get(cx).platform.capabilities().system_pins)
-            .map(|s| {
-                let hidden = layout.is_hidden(s);
-                MenuEntry::item(t(s.title()), run(SideAction::HideSection(s, !hidden))).checked(!hidden)
-            })
-            .collect();
         entries.push(MenuEntry::Separator);
-        entries.push(MenuEntry::Submenu { label: t("Sections").into(), entries: sections });
+        entries.push(self.sections_submenu(cx));
         entries
     }
+
+    /// Sections ▸: every section with a check mark – the way back for hidden ones; the plugins' sections each.
+    fn sections_submenu(&self, cx: &mut Context<Self>) -> MenuEntry {
+        let weak = cx.weak_entity();
+        let shared = Shared::get(cx);
+        let layout = &shared.settings.sidebar_sections;
+        let mut sections: Vec<MenuEntry> = layout
+            .ordered()
+            .into_iter()
+            .filter(|&s| s != Section::Bookmarks || !shared.platform.capabilities().system_pins)
+            .filter(|&s| s != Section::Plugins)
+            .map(|s| {
+                let hidden = layout.is_hidden(s);
+                let weak = weak.clone();
+                MenuEntry::item(t(s.title()), move |window, cx| {
+                    let _ =
+                        weak.update(cx, |root, cx| root.side_action(SideAction::HideSection(s, !hidden), window, cx));
+                })
+                .checked(!hidden)
+            })
+            .collect();
+        for section in shared.plugins.places.sections() {
+            let hidden = shared.settings.hidden_plugin_sections.contains(&section.key);
+            sections
+                .push(plugin_section_toggle(section.title.to_string(), section.key.clone(), hidden).checked(!hidden));
+        }
+        MenuEntry::Submenu { label: t("Sections").into(), entries: sections }
+    }
+
+    /// The menu of a plugin section's header: move the plugins' sections, hide this one, Sections ▸.
+    pub(super) fn plugin_section_menu(&self, key: &str, title: &str, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let mut entries = self.section_menu(Section::Plugins, cx);
+        // "Hide" hides this section only (the fourth entry of the built-in header's menu).
+        if let Some(hide) = entries.get_mut(3) {
+            *hide = plugin_section_toggle(filemar_core::tf!("Hide “{}”", title), key.to_owned(), false);
+        }
+        entries
+    }
+}
+
+/// Shows (`hidden`) or hides a plugin's section.
+fn plugin_section_toggle(label: String, key: String, hidden: bool) -> MenuEntry {
+    MenuEntry::item(label, move |_, cx| {
+        crate::prefs::rows::update_settings(cx, |s| {
+            if hidden {
+                s.hidden_plugin_sections.remove(&key);
+            } else {
+                s.hidden_plugin_sections.insert(key.clone());
+            }
+        });
+    })
 }

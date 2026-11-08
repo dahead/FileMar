@@ -22,6 +22,8 @@ pub struct FmProvideRequest {
     pub pixels: u32,
     /// `PROVIDER_PROPERTIES`: every item the dialog shows (`path` is the one on the shown page).
     pub paths: FmStrList,
+    /// `PROVIDER_FOLDER`: the argument of the virtual folder's path (after its id and `/`); may be empty.
+    pub argument: FmStr,
 }
 
 /// [`FmProvided::kind`]: nothing to show (filemar uses its own).
@@ -32,6 +34,9 @@ pub const DATA_IMAGE: u32 = 1;
 pub const DATA_DOCUMENT: u32 = 2;
 /// Label / value rows: `rows`.
 pub const DATA_ROWS: u32 = 3;
+/// The items of a virtual folder: `items` (full paths; paths that do not exist are left out) and `caption` (shown in
+/// the status bar while the folder is shown).
+pub const DATA_ITEMS: u32 = 4;
 
 /// Largest width and height of a provided image in pixels.
 pub const IMAGE_MAX_SIZE: u32 = 4096;
@@ -108,8 +113,11 @@ pub struct FmProvided {
     pub wrap: u32,
     pub rows: *const FmRow,
     pub row_count: usize,
-    /// Shown under the item's name in the preview (e.g. `"12 pages"`); may be empty.
+    /// Shown under the item's name in the preview (e.g. `"12 pages"`), or in the status bar for `DATA_ITEMS`; may be
+    /// empty.
     pub caption: FmStr,
+    /// `DATA_ITEMS`: full paths.
+    pub items: FmStrList,
 }
 
 /// Receives a provider's answer.

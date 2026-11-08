@@ -34,7 +34,8 @@ impl Root {
         let shared = Shared::get(cx);
         let locations = shared.locations.get().map(Vec::as_slice);
         let net = shared.network.snapshot();
-        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, locations, &net, &pins);
+        let (settings, version, places) = (&shared.settings, shared.settings_version, &shared.plugins.places);
+        self.chrome.sidebar.sync(settings, version, locations, &net, &pins, places);
         if locations.is_none() && !self.chrome.sidebar.waiting {
             // The locations are read in the background: look again shortly.
             self.chrome.sidebar.waiting = true;
@@ -58,7 +59,11 @@ impl Root {
                 Entry::Header(section) => {
                     list = list.child(self.section_header(*section, index, p, cx));
                 }
-                Entry::Row(row) if !self.chrome.sidebar.collapsed.contains(&row.section) => {
+                Entry::PluginHeader(serial, title, key) => {
+                    let (title, key) = (title.clone(), key.clone());
+                    list = list.child(self.plugin_section_header(*serial, title, key, index, p, cx));
+                }
+                Entry::Row(row) if self.chrome.sidebar.row_visible(row) => {
                     let is_current = case.eq(&row.path.to_string_lossy(), &current);
                     let has_focus = focused && self.chrome.sidebar.focus == Some(visible);
                     let row = row.clone();
@@ -106,18 +111,7 @@ impl Root {
 
     fn section_header(&self, section: Section, index: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let collapsed = self.chrome.sidebar.collapsed.contains(&section);
-        div()
-            .id(("side_header", index))
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(6.0))
-            .h(px(m::SIDEBAR_ROW_HEIGHT - 4.0))
-            .pl(px(8.0))
-            .mt(px(if index == 0 { 0.0 } else { 6.0 }))
-            .text_size(px(m::FONT_SMALL))
-            .text_color(p.text_secondary)
-            .hover(|s| s.text_color(p.text))
+        header_frame(index, p)
             .on_click(cx.listener(move |root, _, _, cx| {
                 root.chrome.sidebar.toggle(section);
                 cx.notify();
@@ -129,6 +123,36 @@ impl Root {
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
                     let entries = root.section_menu(section, cx);
+                    root.open_menu(entries, e.position, window, cx);
+                }),
+            )
+            .into_any_element()
+    }
+
+    /// The header of a plugin's section: collapses with a click; its menu moves the plugins' sections and hides it.
+    fn plugin_section_header(
+        &self,
+        serial: u32,
+        title: gpui::SharedString,
+        key: String,
+        index: usize,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let collapsed = self.chrome.sidebar.collapsed_plugins.contains(&serial);
+        let menu_title = title.clone();
+        header_frame(index, p)
+            .on_click(cx.listener(move |root, _, _, cx| {
+                root.chrome.sidebar.toggle_plugin(serial);
+                cx.notify();
+            }))
+            .child(glyphs::glyph(if collapsed { Glyph::Right } else { Glyph::Down }, 10.0, p.text_secondary))
+            .child(title)
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    let entries = root.plugin_section_menu(&key, &menu_title, cx);
                     root.open_menu(entries, e.position, window, cx);
                 }),
             )
@@ -147,9 +171,12 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let color = if row.file { None } else { Shared::get(cx).settings.folder_colors.get(&row.path) };
-        // A plugin's icon for drives of this kind (e.g. a disc for optical drives).
-        let plugin_icon =
-            row.kind.filter(|_| !row.sub).and_then(|k| Shared::get(cx).plugins.view.drive_icon(k).cloned());
+        // A plugin's icon for drives of this kind (e.g. a disc for optical drives), or of a plugin's entry.
+        let plugin_icon = match &row.plugin {
+            Some(entry) => entry.icon.clone(),
+            None => row.kind.filter(|_| !row.sub).and_then(|k| Shared::get(cx).plugins.view.drive_icon(k).cloned()),
+        };
+        let dot = row.plugin.as_ref().filter(|e| e.icon.is_none()).and_then(|e| e.color);
         let cached = match plugin_icon {
             Some(icon) => Some(icon),
             None if row.file => cached_file_icon(&row.path, window, cx),
@@ -165,6 +192,7 @@ impl Root {
         let icon = match cached {
             _ if trash => crate::toolbar::glyphs::icon(crate::toolbar::glyphs::Glyph::Delete, p.text_secondary, false)
                 .into_any_element(),
+            _ if dot.is_some() => color_dot(dot.unwrap_or(p.accent)).into_any_element(),
             Some(icon) => gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element(),
             None if row.file => div().size(px(m::ICON_SMALL)).into_any_element(),
             None => glyphs::folder(m::ICON_SMALL, icon_color).into_any_element(),
@@ -177,7 +205,9 @@ impl Root {
             .when(row.unreachable, |d| d.child(unreachable_mark()));
         let expander = self.expander(row, index, p, cx);
         // Virtual folders have no path worth showing: their name says it.
-        let mut tip = if filemar_core::virtual_folder::is_virtual(&row.path) {
+        let mut tip = if let Some(text) = row.plugin.as_ref().map(|e| &e.tooltip).filter(|t| !t.is_empty()) {
+            text.to_string()
+        } else if filemar_core::virtual_folder::is_virtual(&row.path) {
             row.name.to_string()
         } else {
             row.path.to_string_lossy().into_owned()
@@ -255,6 +285,7 @@ impl Root {
     /// Whether `row` can expand into its subfolders (real folders not known to have none).
     pub(super) fn expandable(&self, row: &Row) -> bool {
         !row.file
+            && row.plugin.is_none()
             && !row.dim
             && !row.unreachable
             && !filemar_core::virtual_folder::is_virtual(&row.path)
@@ -387,6 +418,33 @@ fn cached_file_icon(path: &std::path::Path, window: &Window, cx: &mut Context<Ro
         }
         icon
     })
+}
+
+/// The frame of a section header.
+fn header_frame(index: usize, p: &Palette) -> gpui::Stateful<gpui::Div> {
+    let hover = p.text;
+    div()
+        .id(("side_header", index))
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(6.0))
+        .h(px(m::SIDEBAR_ROW_HEIGHT - 4.0))
+        .pl(px(8.0))
+        .mt(px(if index == 0 { 0.0 } else { 6.0 }))
+        .text_size(px(m::FONT_SMALL))
+        .text_color(p.text_secondary)
+        .hover(move |s| s.text_color(hover))
+}
+
+/// A dot in a plugin entry's color, in place of an icon.
+fn color_dot(color: gpui::Rgba) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(m::ICON_SMALL))
+        .child(div().size(px(10.0)).rounded_full().bg(color))
 }
 
 /// A small red cross at the icon's corner (an unreachable network location, like Explorer's disconnected drives).

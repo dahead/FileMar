@@ -1873,7 +1873,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-bluray-plugin"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "filemar-plugin-api",
 ]
@@ -1909,7 +1909,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-git-plugin"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "filemar-plugin-api",
 ]

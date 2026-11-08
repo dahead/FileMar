@@ -1,16 +1,28 @@
 //! The list showing the recycle bin / trash (`::Trash`): which items are selected there, and restoring or
-//! deleting them for good on a worker; the list reads the trash again afterwards.
+//! deleting them for good on a worker; the list reads the trash again afterwards. Also the real paths of the items
+//! of a plugin's virtual folder.
 
 use super::FileList;
 use super::receive::Async;
 use filemar_platform::TrashEntry;
 use gpui::Context;
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 impl FileList {
     /// The list shows the trash.
     pub fn in_trash(&self) -> bool {
         filemar_core::virtual_folder::is_trash(&self.folder)
+    }
+
+    /// The list shows a plugin's virtual folder.
+    pub fn in_plugin_folder(&self) -> bool {
+        filemar_core::virtual_folder::plugin_folder(&self.folder).is_some()
+    }
+
+    /// The real path of item `i` (only while a plugin's virtual folder is shown).
+    pub(super) fn real_path(&self, i: usize) -> Option<&std::path::Path> {
+        if self.real.is_empty() || !self.in_plugin_folder() { None } else { self.real.get(i).map(PathBuf::as_path) }
     }
 
     /// The trash entry of item `i` (only while the trash is shown).

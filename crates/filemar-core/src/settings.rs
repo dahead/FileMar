@@ -174,6 +174,9 @@ pub struct Settings {
     pub sort: SortOrder,
     /// "Group by" of the details view.
     pub group_by: crate::listing::group::GroupBy,
+    /// "Group by" a plugin's column (`plugin.<plugin id>.<column id>`; empty: none). Wins over `group_by` while
+    /// the column exists.
+    pub group_by_plugin: String,
     pub column_widths: BTreeMap<String, f32>,
     /// Visible columns of the details view, in display order (Name is always among them). Unknown names are
     /// skipped, so a column filemar no longer has does not cost the other settings.
@@ -243,6 +246,8 @@ pub struct Settings {
     pub plugin_settings: BTreeMap<String, BTreeMap<String, String>>,
     /// Plugin toolbars (`plugin.<plugin id>.<toolbar id>`) the user hid (View → Toolbars).
     pub hidden_plugin_toolbars: BTreeSet<String>,
+    /// Plugins' navigation pane sections (`plugin.<plugin id>.<section id>`) the user hid.
+    pub hidden_plugin_sections: BTreeSet<String>,
 
     // Updates
     pub check_for_updates: bool,
@@ -269,6 +274,7 @@ impl Default for Settings {
             default_view: ViewMode::Details,
             sort: SortOrder::default(),
             group_by: Default::default(),
+            group_by_plugin: String::new(),
             column_widths: BTreeMap::new(),
             columns: Column::DEFAULT.to_vec(),
             folder_views: BTreeMap::new(),
@@ -301,6 +307,7 @@ impl Default for Settings {
             check_plugin_updates: false,
             plugin_settings: BTreeMap::new(),
             hidden_plugin_toolbars: BTreeSet::new(),
+            hidden_plugin_sections: BTreeSet::new(),
             hidden_plugin_columns: BTreeSet::new(),
             plugin_column_after: BTreeMap::new(),
             check_for_updates: true,

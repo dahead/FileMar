@@ -11,10 +11,10 @@ use std::path::PathBuf;
 impl FileList {
     /// One search result is selected: its folder can be shown with it selected.
     pub fn can_open_location(&self) -> bool {
-        self.search_scope().is_some() && self.selected_count() == 1
+        (self.search_scope().is_some() || self.in_plugin_folder()) && self.selected_count() == 1
     }
 
-    /// Shows the folder of the selected search result with the item selected.
+    /// Shows the folder of the selected search result (or item of a plugin's virtual folder) with the item selected.
     pub fn open_file_location(&mut self, cx: &mut Context<Self>) {
         let Some(i) = self.sel.in_order(&self.view).next() else { return };
         let (folder, name) = (self.item_folder(i as usize), self.listing.name(i as usize).to_owned());

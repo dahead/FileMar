@@ -37,6 +37,21 @@ impl Crumbs {
         }
         self.of = folder.to_path_buf();
         self.list.clear();
+        // A plugin's virtual folder: its title, then its argument (built again each time: the plugin may start later).
+        if let Some(parts) = virtual_folder::plugin_folder(folder) {
+            let info = crate::plugins::virtual_folders::info(folder);
+            let title = info.map_or_else(|| parts.folder.to_owned(), |i| i.title);
+            let base = format!("{}{}/{}", virtual_folder::PLUGIN_PREFIX, parts.plugin, parts.folder);
+            let width = measure(&title);
+            self.list.push(Crumb { path: PathBuf::from(&base), label: title, width });
+            if !parts.argument.is_empty() {
+                let label = parts.argument.to_owned();
+                let width = measure(&label);
+                self.list.push(Crumb { path: folder.to_path_buf(), label, width });
+            }
+            self.of = PathBuf::new();
+            return;
+        }
         // The trash stands alone, like Explorer's Recycle Bin.
         if virtual_folder::is_trash(folder) {
             let label = filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).to_owned();

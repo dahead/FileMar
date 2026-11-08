@@ -231,6 +231,9 @@ impl MenuBuilder<'_> {
             _ => self.entry(0, Cmd::OpenWith),
         }
         self.entry(0, Cmd::QuickLook);
+        if list.can_open_location() {
+            self.entry(0, Cmd::OpenFileLocation);
+        }
         if list.selected_link() {
             self.entry(0, Cmd::OpenLinkTarget);
         }

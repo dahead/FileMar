@@ -1,0 +1,59 @@
+//! Places of a plugin's own (API 0.4): sections of the navigation pane with entries the plugin sets at any time, and
+//! virtual folders – lists of items the plugin names (files and folders anywhere, e.g. every file with a tag).
+//!
+//! A virtual folder's path is [`VIRTUAL_PREFIX`], the plugin's id, `/`, the folder's id and optionally `/` and an
+//! argument of the plugin's choice: `::Plugin:tags/tag/Red`. filemar asks the plugin for its items through
+//! [`super::FmPluginApi::provide`] (`PROVIDER_FOLDER`) whenever a list shows or refreshes it; the items keep their
+//! real paths, so opening, copying, the Properties and the plugin's context menu entries work on the real files.
+
+use super::FmStr;
+
+/// Start of the path of a plugin's virtual folder.
+pub const VIRTUAL_PREFIX: &str = "::Plugin:";
+
+/// A section of the navigation pane, shown after filemar's sections while it has entries
+/// ([`super::FmHostApi::set_sidebar_entries`]). The user can collapse and hide it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmSidebarSection {
+    pub size: usize,
+    pub id: FmStr,
+    /// The section's header, in filemar's language.
+    pub title: FmStr,
+}
+
+/// An entry of a plugin's navigation pane section: a click shows `path` (a folder, or a virtual folder of the
+/// plugin), a middle click shows it in a new tab. Its context menu holds the plugin's menu items for
+/// `MENU_OWN_ENTRIES` (invoked with `path` as the selection).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmSidebarEntry {
+    pub label: FmStr,
+    pub path: FmStr,
+    /// Shown on hover; may be empty.
+    pub tooltip: FmStr,
+    /// Id of a registered icon; empty: a dot in `color`, or a folder icon when `color` is 0 too.
+    pub icon: FmStr,
+    /// `0xAARRGGBB`; alpha 0: none.
+    pub color: u32,
+}
+
+/// [`FmVirtualFolder::flags`]: the list shows the "Folder" column (each item's folder), like search results.
+pub const VIRTUAL_FOLDER_COLUMN: u32 = 1 << 0;
+/// All virtual folder flags this API version knows.
+pub const VIRTUAL_ALL: u32 = VIRTUAL_FOLDER_COLUMN;
+
+/// A virtual folder of the plugin; see the module docs. Nothing can be created, pasted or renamed in it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmVirtualFolder {
+    pub size: usize,
+    pub id: FmStr,
+    /// Its name (address bar, tab, window title); with an argument the argument is shown after it
+    /// (`Tags › Red`) and names the tab.
+    pub title: FmStr,
+    /// Id of a registered icon (tab, address bar); empty: a folder icon.
+    pub icon: FmStr,
+    /// `VIRTUAL_*` flags.
+    pub flags: u32,
+}

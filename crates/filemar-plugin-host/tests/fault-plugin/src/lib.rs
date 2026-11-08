@@ -9,7 +9,11 @@
 //! The rest of the API ([`ui`] registers it, [`work`] runs it): a toolbar, buttons, menu bar entries, a status bar
 //! item, providers for `.fault` files (icon, thumbnail, preview) and `.txt` files (Properties), settings, dialogs,
 //! notifications, progress, queries and actions. `i18n/de.toml` translates its texts.
+//!
+//! API 0.4 ([`places`]): the column sorts, groups and filters; names with an "e" get a second mark; a navigation
+//! pane section with a virtual folder of every text file shown so far.
 
+mod places;
 mod ui;
 mod work;
 
@@ -60,7 +64,7 @@ impl Plugin for Faults {
     }
 
     fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
-        work::provide(request)
+        work::provide(self.host, request)
     }
 }
 

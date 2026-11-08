@@ -202,6 +202,9 @@ impl FileList {
         if let Some(entry) = self.trash_entry(i) {
             return entry.real.clone();
         }
+        if let Some(real) = self.real_path(i) {
+            return real.to_path_buf();
+        }
         match &self.search {
             Some(r) => {
                 let dir = &r.dirs[r.item_dir[i] as usize];
@@ -220,6 +223,9 @@ impl FileList {
         if let Some(parent) = self.trash_entry(i).and_then(|e| e.real.parent()) {
             return parent.to_path_buf();
         }
+        if let Some(parent) = self.real_path(i).and_then(std::path::Path::parent) {
+            return parent.to_path_buf();
+        }
         match &self.search {
             Some(r) => self.folder.join(&r.dirs[r.item_dir[i] as usize]),
             None => self.folder.clone(),
@@ -230,6 +236,10 @@ impl FileList {
     pub(super) fn result_folder(&self, i: usize, out: &mut String) {
         out.clear();
         if let Some(parent) = self.trash_entry(i).and_then(|e| e.original.parent()) {
+            out.push_str(&parent.to_string_lossy());
+            return;
+        }
+        if let Some(parent) = self.real_path(i).and_then(std::path::Path::parent) {
             out.push_str(&parent.to_string_lossy());
             return;
         }

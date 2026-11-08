@@ -418,6 +418,11 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     self.emit(HostEvent::FolderCleared { plugin, folder });
                 }
             }
+            FromHost::SidebarEntries { plugin, section, entries } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::SidebarEntries { plugin, section, entries });
+                }
+            }
             FromHost::Done { call, ok } => {
                 live.pending.remove(&Pending::Call(call));
                 self.emit(HostEvent::CallDone { call, ok });

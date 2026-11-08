@@ -50,6 +50,7 @@ impl Root {
         for chip in CHIPS {
             row = row.child(self.chip(chip, &quick, &list, p, cx));
         }
+        row = row.children(self.plugin_chips(&list, p, cx));
         let mut summary = String::new();
         find::summary(list.read(cx), &mut summary);
         row = row.child(
@@ -218,7 +219,7 @@ impl Root {
 }
 
 /// The rounded frame of a chip (and of the Stop button).
-fn chip_frame(id: impl Into<gpui::ElementId>, active: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
+pub(super) fn chip_frame(id: impl Into<gpui::ElementId>, active: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
     let base = if active { mix(p.layer, p.accent, 0.14) } else { p.layer };
     let (hover, pressed) = (mix(base, p.text, 0.06), mix(base, p.text, 0.12));
     div()

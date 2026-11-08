@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 impl FileList {
     fn wants_groups(&self) -> bool {
-        self.group_by != GroupBy::None && self.mode == ViewMode::Details
+        (self.group_by != GroupBy::None || self.plugins.order.group.is_some()) && self.mode == ViewMode::Details
     }
 
     /// The view changed to or from details: group or ungroup it.
@@ -32,8 +32,10 @@ impl FileList {
         self.groups.clear();
         self.grouped = self.wants_groups();
         if self.grouped {
-            let today = chrono::Local::now().date_naive();
-            self.groups = group::group(&self.listing, &mut self.view, self.group_by, today);
+            self.groups = match self.plugin_groups() {
+                Some(groups) => groups,
+                None => group::group(&self.listing, &mut self.view, self.group_by, chrono::Local::now().date_naive()),
+            };
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }
@@ -59,6 +61,7 @@ impl FileList {
             text.clear();
             match head.label {
                 GroupLabel::Text(label) => text.push_str(t(label)),
+                GroupLabel::Custom(i) => text.push_str(self.plugin_group_label(i)),
                 GroupLabel::Extension(id) => {
                     let ext = self.listing.extensions().name(id);
                     match icons.type_name(ext, false) {

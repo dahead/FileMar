@@ -11,8 +11,8 @@ mod supervisor;
 
 pub use crate::protocol::{
     Action, Button, CallId, Clipboard, Column, Contribution, Dialog, DocLine, Event, FolderData, Icon, Invocation,
-    Item, ListInfo, LogLevel, Mark, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Setting, StatusItem,
-    TabInfo, Theme, WindowInfo,
+    Item, ListInfo, LogLevel, Mark, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Setting, SidebarEntry,
+    StatusItem, TabInfo, Theme, VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;
@@ -153,6 +153,12 @@ pub enum HostEvent {
     FolderCleared {
         plugin: String,
         folder: String,
+    },
+    /// The entries of one of the plugin's navigation pane sections, replacing the previous ones.
+    SidebarEntries {
+        plugin: String,
+        section: String,
+        entries: Vec<SidebarEntry>,
     },
     /// Answer to [`PluginHost::invoke`] and [`PluginHost::send_event`]; on failure the plugin logged why.
     CallDone {

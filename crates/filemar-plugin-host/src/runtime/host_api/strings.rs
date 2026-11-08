@@ -81,6 +81,8 @@ impl Strings {
             Contribution::Toolbar { title, .. } => *title = t(title),
             Contribution::StatusItem(s) => (s.text, s.tooltip) = (t(&s.text), t(&s.tooltip)),
             Contribution::Provider(p) => p.title = t(&p.title),
+            Contribution::SidebarSection { title, .. } => *title = t(title),
+            Contribution::VirtualFolder(v) => v.title = t(&v.title),
             Contribution::Setting(s) => {
                 (s.title, s.description) = (t(&s.title), t(&s.description));
                 for (_, label) in &mut s.choices {

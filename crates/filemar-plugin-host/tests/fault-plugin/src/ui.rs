@@ -70,6 +70,9 @@ pub fn register(host: &Host) -> Result<(), Error> {
         title: "Fault",
         width: 60,
         align: Align::Center,
+        sort: true,
+        group: true,
+        filter: true,
         ..Column::default()
     })?;
     let pixels = disc(48);
@@ -87,7 +90,11 @@ pub fn register(host: &Host) -> Result<(), Error> {
         overlay: "dot",
     };
     host.register_mark(&txt)?;
+    let e =
+        Mark { id: "e", column: "fault", text: "E", label: "Has an e", color: Color::rgb(0xC06000), ..Mark::default() };
+    host.register_mark(&e)?;
     register_ui(host)?;
+    crate::places::register(host)?;
     host.subscribe(Events::FOLDER | Events::SELECTION | Events::TAB | Events::THEME | Events::LANGUAGE | Events::APP)
 }
 
@@ -115,7 +122,13 @@ fn register_ui(host: &Host) -> Result<(), Error> {
         host.register_provider(&Provider { id, kind, title, extensions, folders: false })?;
     }
     let settings = [
-        Setting { id: "greet", kind: SettingKind::Bool, title: "Greet in notifications", default: "true", ..Setting::default() },
+        Setting {
+            id: "greet",
+            kind: SettingKind::Bool,
+            title: "Greet in notifications",
+            default: "true",
+            ..Setting::default()
+        },
         Setting {
             id: "name",
             kind: SettingKind::Text,
@@ -123,7 +136,13 @@ fn register_ui(host: &Host) -> Result<(), Error> {
             description: "Who the notification greets.",
             default: "World",
         },
-        Setting { id: "count", kind: SettingKind::Number { min: 1.0, max: 10.0 }, title: "Seconds of progress", default: "3", ..Setting::default() },
+        Setting {
+            id: "count",
+            kind: SettingKind::Number { min: 1.0, max: 10.0 },
+            title: "Seconds of progress",
+            default: "3",
+            ..Setting::default()
+        },
         Setting {
             id: "mode",
             kind: SettingKind::Choice(&[("calm", "Calm"), ("loud", "Loud")]),

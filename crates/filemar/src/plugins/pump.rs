@@ -124,6 +124,12 @@ pub fn show(notice: Notice, cx: &mut App) {
             }
         }
         Notice::RunChanges => super::manage::run(cx),
+        Notice::VirtualFolder(plugin) => {
+            let of_plugin = move |p: &std::path::Path| {
+                filemar_core::virtual_folder::plugin_folder(p).is_some_and(|f| f.plugin == plugin)
+            };
+            refresh_everywhere(&of_plugin, cx);
+        }
         Notice::Repaint => {}
         Notice::Query { plugin: _, query, request } => super::queries::answer(query, request, cx),
         Notice::Action { plugin, action } => super::actions::run(plugin, action, cx),
@@ -140,5 +146,13 @@ pub fn show(notice: Notice, cx: &mut App) {
                 plugins.folder_event_to(&plugin, &folder, filemar_plugin_api::abi::FOLDER_SHOWN);
             }
         }
+    }
+}
+
+/// Reads the lists of every window showing a folder `wanted` accepts again.
+pub fn refresh_everywhere(wanted: &dyn Fn(&std::path::Path) -> bool, cx: &mut App) {
+    let handles: Vec<_> = Windows::get(cx).list.iter().map(|w| w.handle).collect();
+    for handle in handles {
+        let _ = handle.update(cx, |root, _, cx| root.refresh_lists_where(wanted, cx));
     }
 }

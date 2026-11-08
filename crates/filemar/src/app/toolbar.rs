@@ -242,6 +242,14 @@ impl Root {
                 })
                 .collect(),
         };
+        // The plugins' sortable columns follow the built-in sort keys.
+        if id == "sort" {
+            let plugins = super::plugin_order_menu::sort_entries(self, cx);
+            let at = entries.iter().position(|e| matches!(e, MenuEntry::Separator)).unwrap_or(entries.len());
+            if !plugins.is_empty() {
+                entries.splice(at..at, std::iter::once(MenuEntry::Separator).chain(plugins));
+            }
+        }
         // The plugins' toolbars sit below the command bar: View ▾ shows and hides them too.
         if id == "view"
             && let Some(toolbars) = super::plugin_ui::toolbars_menu(cx)

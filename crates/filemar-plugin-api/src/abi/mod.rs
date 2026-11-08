@@ -30,7 +30,7 @@
 //!   comes later as an event (`EVENT_DIALOG`, `EVENT_OPERATION`, `EVENT_PROGRESS`), without subscribing.
 //! - Never unwind (C++ exceptions, Rust panics) across these functions: the host process would abort.
 //! - Ids of contributions (commands, menu items, columns, marks, icons, buttons, toolbars, status items, providers,
-//!   settings) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
+//!   settings, navigation pane sections, virtual folders) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
 //!   bytes.
 //! - Texts a plugin registers (titles, labels, descriptions) are translated by the host when the plugin ships a
 //!   translation for filemar's language (`i18n/<language>.toml` next to its library: `"English" = "Deutsch"`).
@@ -47,10 +47,14 @@
 //!   ([`ui`]); information about lists, windows, the theme and the clipboard ([`info`]); actions – navigate,
 //!   select, refresh, open, clipboard, file operations, notifications, progress ([`actions`]); events for the
 //!   selection, tabs, theme, language, start and exit ([`events`]); translations; the filemar version.
+//! - 0.4: sorting, grouping and quick filters by a plugin's column ([`FmColumn::flags`]) and several marks per item
+//!   ([`FmFolderData`]); navigation pane sections and entries, virtual folders ([`places`]); context menu entries
+//!   for the plugin's own navigation pane entries ([`MENU_OWN_ENTRIES`]); the plugin's id.
 
 mod actions;
 mod events;
 mod info;
+mod places;
 mod provide;
 mod ui;
 mod view;
@@ -58,6 +62,7 @@ mod view;
 pub use actions::*;
 pub use events::*;
 pub use info::*;
+pub use places::*;
 pub use provide::*;
 pub use ui::*;
 pub use view::*;
@@ -68,7 +73,7 @@ use std::str::Utf8Error;
 /// Major API version: changes break plugins built for another major.
 pub const API_MAJOR: u16 = 0;
 /// Minor API version. While the major is 0 every minor version is incompatible with the others.
-pub const API_MINOR: u16 = 3;
+pub const API_MINOR: u16 = 4;
 /// [`API_MAJOR`] and [`API_MINOR`] packed as `major << 16 | minor`.
 pub const API_VERSION: u32 = pack_version(API_MAJOR, API_MINOR);
 
@@ -187,8 +192,10 @@ pub const MENU_BACKGROUND: u32 = 1 << 2;
 pub const MENU_DRIVES: u32 = 1 << 3;
 /// [`FmMenuItem::targets`]: the context menu of other navigation pane entries.
 pub const MENU_SIDEBAR: u32 = 1 << 4;
+/// [`FmMenuItem::targets`]: the context menu of the plugin's own navigation pane entries ([`FmSidebarEntry`]).
+pub const MENU_OWN_ENTRIES: u32 = 1 << 5;
 /// All targets this API version knows.
-pub const MENU_ALL: u32 = MENU_FILES | MENU_FOLDERS | MENU_BACKGROUND | MENU_DRIVES | MENU_SIDEBAR;
+pub const MENU_ALL: u32 = MENU_FILES | MENU_FOLDERS | MENU_BACKGROUND | MENU_DRIVES | MENU_SIDEBAR | MENU_OWN_ENTRIES;
 
 /// A command: shows up in the command palette, can get a shortcut and is what buttons and menu entries run.
 #[repr(C)]
@@ -319,7 +326,8 @@ pub struct FmHostApi {
     pub navigate: unsafe extern "C" fn(host: *mut c_void, navigate: *const FmNavigate) -> FmStatus,
     /// Selects items of a list; see [`FmSelect`].
     pub select: unsafe extern "C" fn(host: *mut c_void, select: *const FmSelect) -> FmStatus,
-    /// Reads the lists showing `folder` again (empty: the active list of the window the user works in).
+    /// Reads the lists showing `folder` again (empty: the active list of the window the user works in). A virtual
+    /// folder of the plugin without an argument refreshes it with every argument.
     pub refresh: unsafe extern "C" fn(host: *mut c_void, folder: FmStr) -> FmStatus,
     /// Opens a file with its default application, or shows a folder in the active list.
     pub open: unsafe extern "C" fn(host: *mut c_void, path: FmStr) -> FmStatus,
@@ -337,6 +345,21 @@ pub struct FmHostApi {
     pub progress_end: unsafe extern "C" fn(host: *mut c_void, id: u64),
     /// 1 when the user cancelled the progress, else 0. Does not block: poll it in a loop.
     pub progress_cancelled: unsafe extern "C" fn(host: *mut c_void, id: u64) -> u32,
+    // ---- Places ([`places`], API 0.4) ----
+    /// The plugin's id (from its manifest), e.g. for the paths of its virtual folders. Lives until `shutdown`.
+    pub plugin_id: unsafe extern "C" fn(host: *mut c_void) -> FmStr,
+    /// A section of the navigation pane; see [`FmSidebarSection`].
+    pub register_sidebar_section: unsafe extern "C" fn(host: *mut c_void, section: *const FmSidebarSection) -> FmStatus,
+    /// Sets the entries of one of the plugin's navigation pane sections, replacing the previous ones (none: the
+    /// section is not shown). Callable at any time from any thread.
+    pub set_sidebar_entries: unsafe extern "C" fn(
+        host: *mut c_void,
+        section: FmStr,
+        entries: *const FmSidebarEntry,
+        count: usize,
+    ) -> FmStatus,
+    /// A virtual folder; see [`FmVirtualFolder`].
+    pub register_virtual_folder: unsafe extern "C" fn(host: *mut c_void, folder: *const FmVirtualFolder) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.
@@ -353,8 +376,9 @@ pub struct FmPluginApi {
     /// An event the plugin subscribed to ([`FmHostApi::subscribe`]) or the answer to a dialog, file operation,
     /// progress or setting; may be null. Must return quickly.
     pub event: Option<unsafe extern "C" fn(plugin: *mut c_void, event: *const FmEvent)>,
-    /// Asks one of the plugin's providers ([`FmProvider`]) for data: it hands the result to `sink` before it returns
-    /// (or returns without calling it: nothing to show). May be null when the plugin registers no provider.
+    /// Asks one of the plugin's providers ([`FmProvider`]) or virtual folders ([`FmVirtualFolder`]) for data: it hands
+    /// the result to `sink` before it returns (or returns without calling it: nothing to show). May be null when the
+    /// plugin registers neither.
     pub provide: Option<
         unsafe extern "C" fn(
             plugin: *mut c_void,

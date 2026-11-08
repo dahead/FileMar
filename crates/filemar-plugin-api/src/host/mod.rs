@@ -4,6 +4,7 @@
 mod actions;
 mod info;
 mod info_types;
+mod places;
 mod types;
 mod ui;
 mod ui_types;
@@ -129,6 +130,9 @@ impl Host {
             description: FmStr::new(column.description),
             width: column.width,
             align: column.align as u32,
+            flags: (if column.sort { crate::abi::COLUMN_SORT } else { 0 })
+                | (if column.group { crate::abi::COLUMN_GROUP } else { 0 })
+                | (if column.filter { crate::abi::COLUMN_FILTER } else { 0 }),
         };
         // SAFETY: valid table; `raw` and its strings live for the call.
         check(unsafe { (self.api.register_column)(self.api.host, &raw) })

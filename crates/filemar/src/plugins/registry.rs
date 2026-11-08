@@ -3,7 +3,7 @@
 
 use crate::commands::key::KeyboardShortcut;
 use crate::commands::{alias_command, keymap};
-use filemar_plugin_api::abi::{MENU_BACKGROUND, MENU_DRIVES, MENU_FILES, MENU_FOLDERS, MENU_SIDEBAR};
+use filemar_plugin_api::abi::{MENU_BACKGROUND, MENU_DRIVES, MENU_FILES, MENU_FOLDERS, MENU_OWN_ENTRIES, MENU_SIDEBAR};
 use filemar_plugin_host::client::Contribution;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -52,6 +52,8 @@ pub enum MenuTarget<'a> {
     Drive(u32),
     /// Another navigation pane entry.
     Sidebar,
+    /// An entry of this plugin's own navigation pane section.
+    OwnEntry(&'a str),
 }
 
 /// The commands and menu items of every running plugin.
@@ -165,6 +167,7 @@ impl PluginMenuItem {
                 self.targets & MENU_DRIVES != 0 && (self.drive_kinds == 0 || self.drive_kinds & kind != 0)
             }
             MenuTarget::Sidebar => self.targets & MENU_SIDEBAR != 0,
+            MenuTarget::OwnEntry(plugin) => self.targets & MENU_OWN_ENTRIES != 0 && self.plugin == plugin,
         }
     }
 

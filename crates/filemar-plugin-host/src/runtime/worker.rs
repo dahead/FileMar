@@ -94,6 +94,7 @@ fn start(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, shared: Arc<Ho
     let storage_dir = spec.storage_dir.to_str().ok_or("the storage folder's path is not UTF-8")?.to_owned();
     let context_spec = ContextSpec {
         plugin: spec.plugin,
+        id: spec.id.clone(),
         storage_dir,
         plugin_dir: spec.library.parent().map(std::path::Path::to_path_buf).unwrap_or_default(),
         language: spec.language,

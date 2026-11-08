@@ -33,6 +33,8 @@ pub enum GroupLabel {
     Text(&'static str),
     /// The interned extension id of the group's files.
     Extension(u16),
+    /// A label the caller of [`group_with`] keeps (plugins' groups), by its number.
+    Custom(u32),
 }
 
 /// Date group names, newest first.
@@ -109,7 +111,16 @@ pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Ve
             }
         }
     };
-    if by == GroupBy::None || view.is_empty() {
+    if by == GroupBy::None {
+        return Vec::new();
+    }
+    group_with(view, key)
+}
+
+/// Reorders `view` into the groups `key` names for each item (its rank – smaller first – and label; stable, so the
+/// order inside a group holds) and returns the groups in display order.
+pub fn group_with(view: &mut [u32], key: impl Fn(u32) -> (u32, GroupLabel)) -> Vec<GroupHead> {
+    if view.is_empty() {
         return Vec::new();
     }
     view.sort_by_cached_key(|&i| key(i).0);

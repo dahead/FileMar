@@ -39,6 +39,10 @@ fn register(host: &Host) -> Result<(), Error> {
         description: "Git state of the item (in repositories)",
         width: 44,
         align: Align::Center,
+        // Sort, group ("Modified", "Untracked", …) and filter by the state.
+        sort: true,
+        group: true,
+        filter: true,
     })?;
     for state in GitState::ALL {
         host.register_mark(&Mark {

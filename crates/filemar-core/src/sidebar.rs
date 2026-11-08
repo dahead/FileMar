@@ -17,10 +17,12 @@ pub enum SidebarSection {
     Bookmarks,
     Drives,
     Network,
+    /// The sections of plugins (each with its own header; moved as one block).
+    Plugins,
 }
 
 impl SidebarSection {
-    pub const ALL: [SidebarSection; 7] = [
+    pub const ALL: [SidebarSection; 8] = [
         SidebarSection::Pinned,
         SidebarSection::Favorites,
         SidebarSection::QuickAccess,
@@ -28,6 +30,7 @@ impl SidebarSection {
         SidebarSection::Bookmarks,
         SidebarSection::Drives,
         SidebarSection::Network,
+        SidebarSection::Plugins,
     ];
 
     /// The header text (US English key).
@@ -40,6 +43,7 @@ impl SidebarSection {
             SidebarSection::Bookmarks => "Bookmarks",
             SidebarSection::Drives => "Drives",
             SidebarSection::Network => "Network",
+            SidebarSection::Plugins => "Plugins",
         }
     }
 }
@@ -139,7 +143,7 @@ mod tests {
     #[test]
     fn missing_sections_are_appended() {
         let layout = SectionLayout { order: vec![Drives, Pinned], hidden: Vec::new() };
-        assert_eq!(layout.ordered(), vec![Drives, Pinned, Favorites, QuickAccess, Cloud, Bookmarks, Network]);
+        assert_eq!(layout.ordered(), vec![Drives, Pinned, Favorites, QuickAccess, Cloud, Bookmarks, Network, Plugins]);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Providers in the Rust SDK: what filemar asks ([`ProvideRequest`]) and what a plugin hands back ([`Provided`]).
 
 use crate::ProviderKind;
-use crate::abi::{self, FmDocLine, FmDocSpan, FmProvideRequest, FmProvideSink, FmProvided, FmRow, FmStr};
+use crate::abi::{self, FmDocLine, FmDocSpan, FmProvideRequest, FmProvideSink, FmProvided, FmRow, FmStr, FmStrList};
 use std::ffi::c_void;
 
 /// What filemar asks one of the plugin's providers for.
@@ -18,6 +18,9 @@ pub struct ProvideRequest<'a> {
     pub pixels: u32,
     /// Properties: every item the dialog shows.
     pub paths: Vec<&'a str>,
+    /// A virtual folder ([`ProviderKind::Folder`]): the argument of its path; may be empty. `provider` is the
+    /// folder's id, `path` its whole path.
+    pub argument: &'a str,
 }
 
 impl<'a> ProvideRequest<'a> {
@@ -35,6 +38,7 @@ impl<'a> ProvideRequest<'a> {
                 abi::PROVIDER_THUMBNAIL => ProviderKind::Thumbnail,
                 abi::PROVIDER_PREVIEW => ProviderKind::Preview,
                 abi::PROVIDER_PROPERTIES => ProviderKind::Properties,
+                abi::PROVIDER_FOLDER => ProviderKind::Folder,
                 _ => return None,
             };
             Some(ProvideRequest {
@@ -44,6 +48,7 @@ impl<'a> ProvideRequest<'a> {
                 extension: r.extension.as_str().ok()?,
                 pixels: r.pixels,
                 paths: r.paths.as_slice().iter().filter_map(|p| p.as_str().ok()).collect(),
+                argument: r.argument.as_str().ok()?,
             })
         }
     }
@@ -109,6 +114,8 @@ pub enum Provided {
     Document { document: Document, caption: String },
     /// Label / value rows of a Properties section.
     Rows(Vec<(String, String)>),
+    /// The items of a virtual folder: full paths (missing ones are left out) and a status bar text.
+    Items { paths: Vec<String>, status: String },
 }
 
 /// Hands `data` to the host's sink.
@@ -128,9 +135,11 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
         rows: std::ptr::null(),
         row_count: 0,
         caption: FmStr::EMPTY,
+        items: FmStrList::EMPTY,
     };
     // Kept alive until the sink returned.
     let (mut spans, mut lines, mut rows): (Vec<Vec<FmDocSpan>>, Vec<FmDocLine>, Vec<FmRow>) = Default::default();
+    let mut items: Vec<FmStr> = Vec::new();
     match data {
         Provided::Image { width, height, rgba } => {
             if (*width as usize) * (*height as usize) * 4 != rgba.len() {
@@ -152,10 +161,14 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
             rows = r.iter().map(|(l, v)| FmRow { label: FmStr::new(l), value: FmStr::new(v) }).collect();
             (raw.kind, raw.rows, raw.row_count) = (abi::DATA_ROWS, rows.as_ptr(), rows.len());
         }
+        Provided::Items { paths, status } => {
+            items = paths.iter().map(|p| FmStr::new(p)).collect();
+            (raw.kind, raw.items, raw.caption) = (abi::DATA_ITEMS, FmStrList::new(&items), FmStr::new(status));
+        }
     }
     // SAFETY: guaranteed by the caller; `raw` and everything it points to live until the sink returns.
     unsafe { sink(user, &raw) };
-    drop((spans, lines, rows));
+    drop((spans, lines, rows, items));
 }
 
 fn doc_line(style: LineStyle, spans: &[FmDocSpan]) -> FmDocLine {

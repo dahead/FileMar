@@ -86,7 +86,8 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
     list.request_media(rows);
 }
 
-/// The cell of a plugin column: the text of the item's mark in the mark's color, its label as tooltip.
+/// The cell of a plugin column: the texts of the item's marks in their colors (", " between them), their labels as
+/// tooltip.
 fn plugin_cell(
     list: &mut FileList,
     painter: &mut Painter,
@@ -97,17 +98,44 @@ fn plugin_cell(
     p: &crate::theme::Palette,
 ) {
     let (Some(marks), Some(column)) = (list.plugins.marks.as_ref(), list.header.plugin(serial)) else { return };
-    let Some(mark) = marks.mark(&column.plugin, &column.id, list.listing.name(item as usize)) else { return };
-    let color = mark.color(p.dark).unwrap_or(p.text_secondary);
+    let in_plugin = list.in_plugin_folder();
+    let key = super::plugin_order::key_of(&list.listing, &list.real, in_plugin, item);
+    let mut shown = marks.marks(&column.plugin, &column.id, &key).peekable();
+    let Some(first) = shown.next() else { return };
     let cy = cell.center().y;
-    let (pos, align) = match column.align {
-        CellAlign::Left => (v2(cell.left() + m::CELL_PAD, cy), Align::Left),
-        CellAlign::Center => (cell.center(), Align::Center),
-        CellAlign::Right => (v2(cell.right() - m::CELL_PAD, cy), Align::Right),
+    let color = |m: &crate::plugins::view::PluginMark| m.color(p.dark).unwrap_or(p.text_secondary);
+    let several = shown.peek().is_some();
+    if several {
+        // Several marks: one after the other from the left, each in its color.
+        let mut x = cell.left() + m::CELL_PAD;
+        painter.clipped(clip, |pt| {
+            x += pt.text(v2(x, cy), Align::Left, &first.text, Size::Body, color(first));
+            for mark in shown {
+                x += pt.text(v2(x, cy), Align::Left, ", ", Size::Body, p.text_secondary);
+                x += pt.text(v2(x, cy), Align::Left, &mark.text, Size::Body, color(mark));
+            }
+        });
+    } else {
+        let (pos, align) = match column.align {
+            CellAlign::Left => (v2(cell.left() + m::CELL_PAD, cy), Align::Left),
+            CellAlign::Center => (cell.center(), Align::Center),
+            CellAlign::Right => (v2(cell.right() - m::CELL_PAD, cy), Align::Right),
+        };
+        painter.clipped(clip, |pt| pt.text(pos, align, &first.text, Size::Body, color(first)));
+    }
+    if !hovered || !cell.contains(list.pointer.pos) {
+        return;
+    }
+    // The tooltip: the marks' labels (built only for the cell under the pointer).
+    let tip: gpui::SharedString = if several {
+        let labels: Vec<&str> =
+            marks.marks(&column.plugin, &column.id, &key).map(|m| m.label.as_ref()).filter(|l| !l.is_empty()).collect();
+        labels.join(", ").into()
+    } else {
+        first.label.clone()
     };
-    painter.clipped(clip, |pt| pt.text(pos, align, &mark.text, Size::Body, color));
-    if hovered && !mark.label.is_empty() && cell.contains(list.pointer.pos) {
-        list.pointer.cell_tip = Some((cell, mark.label.clone()));
+    if !tip.is_empty() {
+        list.pointer.cell_tip = Some((cell, tip));
     }
 }
 

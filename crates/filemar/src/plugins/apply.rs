@@ -1,7 +1,7 @@
 //! Taking the plugin host's events: plugin states, contributions, logs, folder data, call results, crashes. What
 //! needs the UI (messages, queries, actions) comes back as a [`Notice`] for [`super::pump`].
 
-use super::{Notice, Plugins, State, providers};
+use super::{Notice, Plugins, State, providers, virtual_folders};
 use filemar_core::settings::PluginOff;
 use filemar_plugin_api::abi::{APP_STARTED, EVENT_APP, EVENT_FOLDER};
 use filemar_plugin_host::client::{Contribution, Event, HostEvent, LossCause};
@@ -23,6 +23,8 @@ impl Plugins {
                 self.view.withdraw(&plugin, &ids);
                 self.ui.withdraw(&plugin, &ids);
                 self.settings.withdraw(&plugin, &ids);
+                self.places.withdraw(&plugin, &ids);
+                virtual_folders::remove(&plugin, Some(&ids));
                 self.images_changed |= providers::remove(&plugin, Some(&ids));
                 return Some(Notice::Repaint);
             }
@@ -50,6 +52,10 @@ impl Plugins {
             }
             HostEvent::FolderCleared { plugin, folder } => {
                 self.folders.clear(&plugin, &folder);
+                return Some(Notice::Repaint);
+            }
+            HostEvent::SidebarEntries { plugin, section, entries } => {
+                self.places.set_entries(&plugin, &section, entries, &self.view);
                 return Some(Notice::Repaint);
             }
             HostEvent::CallDone { call, ok } => {
@@ -101,6 +107,8 @@ impl Plugins {
         self.ui.remove_plugin(plugin);
         self.settings.remove_plugin(plugin);
         self.folders.remove_plugin(plugin);
+        self.places.remove_plugin(plugin);
+        virtual_folders::remove(plugin, None);
         self.notes.remove_plugin(plugin);
         self.images_changed |= providers::remove(plugin, None);
     }
@@ -112,6 +120,8 @@ impl Plugins {
         self.ui.clear();
         self.settings.clear();
         self.folders.clear_all();
+        self.places.clear();
+        virtual_folders::clear();
         self.notes.progress.clear();
         self.images_changed |= providers::clear();
     }
@@ -126,6 +136,11 @@ impl Plugins {
             Contribution::Icon(i) => self.view.add_icon(plugin, i),
             Contribution::Provider(p) => self.images_changed |= providers::add(plugin, p),
             Contribution::Setting(s) => self.settings.add(plugin, s),
+            Contribution::SidebarSection { id, title } => self.places.add_section(plugin, id, title),
+            Contribution::VirtualFolder(v) => {
+                virtual_folders::add(plugin, v);
+                return Some(Notice::VirtualFolder(plugin.to_owned()));
+            }
             other => {
                 self.contributions.add(plugin, other);
                 return None;

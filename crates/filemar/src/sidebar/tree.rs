@@ -99,6 +99,7 @@ impl Sidebar {
                 file: false,
                 sub: true,
                 kind: None,
+                plugin: None,
             };
             self.push_tree(child, out);
         }
@@ -115,6 +116,7 @@ impl Sidebar {
                 file: false,
                 sub: true,
                 kind: None,
+                plugin: None,
             };
             out.push(row);
         }

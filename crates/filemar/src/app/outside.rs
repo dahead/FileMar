@@ -83,6 +83,7 @@ impl Root {
             if let Some(list) = &tab.list {
                 let list = list.read(cx);
                 (tab.view, saved.sort) = (Some(list.mode()), Some(list.sort()));
+                saved.sort_plugin = list.plugin_sort().map(str::to_owned);
             }
             tab.saved = saved;
         }

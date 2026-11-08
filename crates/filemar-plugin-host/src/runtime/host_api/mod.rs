@@ -1,10 +1,12 @@
 //! The host's side of the plugin ABI: the functions behind `FmHostApi`, one [`HostContext`] per plugin.
 //! Registering contributions is [`register`] and [`ui`] (ids in [`registry`]), events and folder data [`folders`],
-//! translations [`strings`], information [`info`], actions [`actions`].
+//! translations [`strings`], information [`info`], actions [`actions`], navigation pane sections and virtual folders
+//! [`places`].
 
 mod actions;
 mod folders;
 mod info;
+mod places;
 mod register;
 mod registry;
 mod strings;
@@ -55,6 +57,8 @@ impl HostShared {
 /// What the host knows about one loaded plugin; `FmHostApi::host` points to it.
 pub struct HostContext {
     plugin: PluginKey,
+    /// The manifest's id.
+    id: String,
     storage_dir: String,
     app_version: String,
     out: Sender<FromHost>,
@@ -71,6 +75,8 @@ pub struct HostContext {
 /// What [`HostContext::new`] needs.
 pub struct ContextSpec {
     pub plugin: PluginKey,
+    /// The manifest's id.
+    pub id: String,
     pub storage_dir: String,
     /// The plugin's folder (translations in `i18n/`).
     pub plugin_dir: std::path::PathBuf,
@@ -88,6 +94,7 @@ impl HostContext {
     pub fn new(spec: ContextSpec, out: Sender<FromHost>, shared: std::sync::Arc<HostShared>) -> HostContext {
         HostContext {
             plugin: spec.plugin,
+            id: spec.id,
             storage_dir: spec.storage_dir,
             app_version: spec.app_version,
             out,
@@ -147,6 +154,10 @@ impl HostContext {
             progress_update: actions::progress_update,
             progress_end: actions::progress_end,
             progress_cancelled: actions::progress_cancelled,
+            plugin_id: places::plugin_id,
+            register_sidebar_section: places::register_sidebar_section,
+            set_sidebar_entries: places::set_sidebar_entries,
+            register_virtual_folder: places::register_virtual_folder,
         }
     }
 

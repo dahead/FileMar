@@ -108,7 +108,12 @@ impl FileList {
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).
     pub(super) fn stash(&mut self) {
-        if self.folder.as_os_str().is_empty() || self.loader.is_some() || self.error.is_some() {
+        // A plugin's virtual folders are read again each time (their items' paths are not part of the snapshot).
+        if self.folder.as_os_str().is_empty()
+            || self.loader.is_some()
+            || self.error.is_some()
+            || self.in_plugin_folder()
+        {
             return;
         }
         if self.cache.len() == CACHED_FOLDERS {

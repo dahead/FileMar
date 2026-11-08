@@ -76,7 +76,15 @@ impl Root {
                 }
                 // The active tab sorts; new tabs start with the same order (like FileMan).
                 if let Some(list) = self.active_list() {
-                    list.update(cx, |l, cx| l.set_sort(sort, cx));
+                    list.update(cx, |l, cx| {
+                        if l.plugin_sort().is_some() {
+                            // A built-in key ends sorting by a plugin column; the direction applies to either.
+                            let key =
+                                if matches!(cmd, Cmd::SortBy(_)) { None } else { l.plugin_sort().map(str::to_owned) };
+                            l.set_plugin_sort(key, sort.descending, cx);
+                        }
+                        l.set_sort(sort, cx);
+                    });
                 }
                 cx.update_global::<Shared, _>(|s, _| {
                     s.settings.sort = sort;
@@ -174,7 +182,11 @@ impl Root {
         match cmd {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
-            Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
+            Cmd::SortBy(key) => {
+                // Sorted by a plugin column: none of the built-in keys is checked.
+                let plugin = self.active_list().is_some_and(|l| l.read(cx).plugin_sort().is_some());
+                Some(!plugin && self.active_sort(cx).key == key)
+            }
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
             Cmd::SecondList => Some(self.second.is_some()),

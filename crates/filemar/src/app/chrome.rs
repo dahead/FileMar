@@ -151,6 +151,7 @@ impl Root {
             if let Some(list) = &tab.list {
                 let list = list.read(cx);
                 (state.view, state.sort) = (Some(list.mode()), Some(list.sort()));
+                state.sort_plugin = list.plugin_sort().map(str::to_owned);
             }
         }
         bundle

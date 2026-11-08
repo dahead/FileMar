@@ -71,7 +71,8 @@ fn losing_the_host_clears_every_contribution() {
 fn a_disabled_plugin_leaves_no_columns_marks_or_folder_data() {
     use filemar_plugin_host::client::{Column, FolderData, Mark};
     let mut p = plugins(&["git"]);
-    let column = Column { id: "state".into(), title: "Git".into(), description: String::new(), width: 0, align: 1 };
+    let column =
+        Column { id: "state".into(), title: "Git".into(), description: String::new(), width: 0, align: 1, flags: 0 };
     let mark = Mark {
         id: "m".into(),
         column: "state".into(),
@@ -89,7 +90,7 @@ fn a_disabled_plugin_leaves_no_columns_marks_or_folder_data() {
     let data = FolderData { folder: "/w".into(), marks: vec![("a.rs".into(), "m".into())], status: "Git: main".into() };
     p.apply(HostEvent::FolderData { plugin: "git".into(), data });
     let marks = p.folders.get(Path::new("/w")).expect("folder data");
-    assert_eq!(marks.mark("git", "state", "a.rs").map(|m| m.label.as_ref()), Some("Modified"));
+    assert_eq!(marks.marks("git", "state", "a.rs").next().map(|m| m.label.as_ref()), Some("Modified"));
     assert_eq!(p.view.subscribers(filemar_plugin_api::abi::EVENT_FOLDER).collect::<Vec<_>>(), ["git"]);
     p.apply(HostEvent::Disabled { plugin: "git".into(), cause: LossCause::Crash });
     assert!(p.view.columns().is_empty() && p.view.mark("git", "m").is_none());

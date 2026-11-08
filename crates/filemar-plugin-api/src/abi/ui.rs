@@ -77,6 +77,9 @@ pub const PROVIDER_THUMBNAIL: u32 = 2;
 pub const PROVIDER_PREVIEW: u32 = 3;
 /// A section of the Properties dialog – label / value rows (`DATA_ROWS`).
 pub const PROVIDER_PROPERTIES: u32 = 4;
+/// The items of one of the plugin's virtual folders (API 0.4; `FmProvideRequest::provider` is the folder's id) –
+/// their full paths (`DATA_ITEMS`). Not registered as a provider: every virtual folder is asked this way.
+pub const PROVIDER_FOLDER: u32 = 5;
 
 /// [`FmProvider::flags`]: also for folders (previews, properties).
 pub const PROVIDE_FOLDERS: u32 = 1 << 0;

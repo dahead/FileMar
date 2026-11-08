@@ -3,8 +3,8 @@
 use super::{context, id, optional_id, read, status, text, texts};
 use crate::protocol::{Column, Contribution, Icon, Mark};
 use filemar_plugin_api::abi::{
-    ALIGN_RIGHT, DRIVE_ALL, FmColumn, FmCommand, FmIcon, FmMark, FmMenuItem, FmStatus, ICON_MAX_SIZE, MARK_ALL,
-    MENU_ALL,
+    ALIGN_RIGHT, COLUMN_ALL, DRIVE_ALL, FmColumn, FmCommand, FmIcon, FmMark, FmMenuItem, FmStatus, ICON_MAX_SIZE,
+    MARK_ALL, MENU_ALL,
 };
 use std::ffi::c_void;
 
@@ -56,7 +56,7 @@ pub(super) unsafe extern "C" fn register_column(host: *mut c_void, column: *cons
     status(unsafe {
         (|| {
             let c = read(column)?;
-            if c.align > ALIGN_RIGHT {
+            if c.align > ALIGN_RIGHT || c.flags & !COLUMN_ALL != 0 {
                 return Err(FmStatus::UNSUPPORTED);
             }
             let column = Column {
@@ -65,6 +65,7 @@ pub(super) unsafe extern "C" fn register_column(host: *mut c_void, column: *cons
                 description: text(c.description)?.to_owned(),
                 width: c.width.min(2000),
                 align: c.align,
+                flags: c.flags,
             };
             context(host).contribute(&[], Contribution::Column(column))
         })()

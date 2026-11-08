@@ -114,6 +114,9 @@ mod tests {
             description: String::new(),
             width: 40.0,
             align: crate::plugins::view::CellAlign::Center,
+            sort: false,
+            group: false,
+            filter: false,
         }
     }
 
