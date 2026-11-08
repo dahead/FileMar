@@ -31,7 +31,7 @@ newer than this plan go into the phase whose area they belong to.
 | 16 – Remaining FileMan features | **done** (2026-11-07): close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes, scroll speed, larger zoom; Linux checked headless, Windows parts clippy clean, not run |
 | 17 – GPUI and 100 MB memory limit | GPUI part **done** (2026-11-08): the UI is GPUI, egui and the own runner/renderers are deleted; Linux checked headless, Windows not built yet. Memory part **done on Linux** (2026-11-08): own memory 12 MB after start, 30 MB at the end of the self-test (was 258 MB private); Windows numbers pending |
 | 18 – Port losses and FileMan gaps | **done** (2026-11-08), Linux checked headless; Windows parts (DWM border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`) clippy clean, not run; network drives in This PC not checked with a real drive |
-| 19 – File manager basics | open, next phase |
+| 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -209,7 +209,7 @@ filemar/
 ├─ CLAUDE.md                  project rules (600 lines, English)
 ├─ crates/
 │  ├─ filemar-core/           pure logic, no UI, no platform code – fully unit-tested
-│  │   settings, session, file_item, sort, filter, quick_filter, batch_rename, zip_archive,
+│  │   settings, session, file_item, sort, filter, quick_filter, batch_rename, archive,
 │  │   fulltext, folder_sizes, file_ops (engine), undo, update_manifest, i18n
 │  ├─ filemar-platform/       trait `Platform` + windows/ + linux/ implementations
 │  │   icons, thumbnails, trash, open/open_with, clipboard (file lists), drag_out, locations (sidebar),
@@ -307,7 +307,7 @@ Result (2026-11-06), behavior checked against FileMan 0.19.2:
   type 4.7 ms, date/size 2.5 ms, filter 0.6–1.4 ms, incremental insert position 0.2 µs.
 - `settings` (`settings.toml`), `session` (`session.json`: windows, closed windows, tab sessions, recent folders),
   `history`, `folder_colors`, `store` (atomic writes, `FILEMAR_CONFIG_DIR` override), `ids`.
-- `rename` (preview with problems, execution with swaps and case-only changes), `zip_archive` (browse, extract
+- `rename` (preview with problems, execution with swaps and case-only changes), `zip_archive` (`archive` since phase 19; browse, extract
   with zip-slip guard and no overwrite, compress), `search` (name and full-text), `folder_sizes`, `file_ops`
   (engine with conflicts through a channel), `undo`.
 - Platform hooks the platform layer must provide in phase 3: `dir_reader::DirReader` (fast enumeration with
@@ -982,19 +982,38 @@ B. FileMan features missing or partial:
   file, its menu has Open, Open file location, Remove from favorites.
 
 ### Phase 19 – File manager basics filemar lacks (after phase 18)
-Practical, no overkill (audit of 2026-11-08):
-- [ ] Recycle Bin / Trash as a folder: list, restore, delete permanently, empty (Windows shell Recycle Bin, Linux
-  freedesktop trash with `.trashinfo`).
-- [ ] More archives: open and extract `.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst` like ZIP; extract `.7z`.
-- [ ] Folder tree in the navigation pane (expandable, like Explorer's).
-- [ ] Removable drives: eject / safely remove; Linux: mount and unmount volumes (UDisks2).
-- [ ] Select by pattern (`*.jpg`) and deselect by pattern.
-- [ ] Paste as link (symbolic / hard link), Alt-drag creates a link.
-- [ ] Symbolic links visible: overlay arrow, link target in Properties, "Open link target".
-- [ ] Group by (type, date, size) in Details, like Explorer.
-- [ ] Paste clipboard content as a file (image → `.png`, text → `.txt`).
-- [ ] Linux: connect to a server (SMB / SFTP via `gio mount`).
-- [ ] Optional: columns for image dimensions and media duration.
+Practical, no overkill (audit of 2026-11-08). Done 2026-11-08; Linux checked headless, Windows parts clippy clean,
+not run.
+- [x] Recycle Bin / Trash as a folder: list, restore, delete permanently, empty (Windows shell Recycle Bin, Linux
+  freedesktop trash with `.trashinfo`). `::Trash` (core `virtual_folder`), items from `Platform::trash_items`
+  (the `trash` crate) named as they were and carrying the path of their content in the trash (open, preview, copy
+  out work); columns "Original location" and "Date deleted"; Restore, Delete permanently (asked), Empty; in the
+  navigation pane after This PC and in the Go menu. Linux checked with an isolated `XDG_DATA_HOME`; Windows not run.
+- [x] More archives: open and extract `.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst` like ZIP; extract `.7z`. Pure Rust
+  readers (`tar`, `flate2`, `lzma-rust2`, `ruzstd`, `sevenz-rust2`); the archive index is cached per archive (size,
+  mtime), so moving between folders of a compressed tar does not read it again. The ZIP module is core `archive`.
+- [x] Folder tree in the navigation pane (expandable, like Explorer's): a chevron per folder row, Right / Left on
+  the keyboard; subfolders read on a worker and cached, re-read when hidden items are switched; at most 500 per
+  folder ("… N more").
+- [x] Removable drives: eject / safely remove; Linux: mount and unmount volumes (UDisks2 over `zbus`: Unmount, then
+  PowerOff or Eject). Windows: lock, dismount, eject (IOCTL sequence). The network monitor also re-reads the drives
+  and the mountable volumes, woken by `Platform::watch_volumes` (Linux `POLLPRI` on mountinfo, Windows drive letter
+  mask); not mounted volumes are gray rows in the pane that mount on click. Not checked with a real stick (none on
+  the test machine); Windows not run.
+- [x] Select by pattern (`*.jpg; *.png`) and deselect by pattern (Edit menu, live match count).
+- [x] Paste as link (symbolic / hard link; Edit → Paste special), Alt or Ctrl+Shift drag creates a symbolic link.
+  Windows symbolic links need Developer Mode or elevation (the error says so).
+- [x] Symbolic links visible: overlay arrow (own `ATTR_LINK`: symlinks and junctions, not cloud placeholders),
+  link target in Properties, "Open link target".
+- [x] Group by (type, date, size) in Details, like Explorer (View → Group by; core `listing::group`, headers in
+  the layout geometry, rows stay items).
+- [x] Paste clipboard content as a file: Ctrl+V without files saves an image ("Pasted image.png", its format's
+  extension) or text ("Pasted text.txt") and starts renaming it.
+- [x] Linux: connect to a server (SMB / SFTP / FTP / WebDAV via `gio mount`; Tools → Connect to server). gio's
+  user / domain / password questions are answered through its pipes (`LC_ALL=C`); host key questions are reported,
+  not accepted. Only the failing login was checked (no test server with a password here).
+- [x] Optional: columns "Dimensions" (images, MP4/MOV video) and "Duration" (MP4/MOV/M4A, WAV, FLAC, MP3), read
+  from the headers of the painted rows only, on a worker.
 
 ---
 
