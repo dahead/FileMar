@@ -1,0 +1,16 @@
+{
+  "build listing 100k": 6534801.6875,
+  "enumerate/first entry 100k": 5731996.810714286,
+  "enumerate/listing 100k": 42723148.921568625,
+  "filter 100k/*.pdf": 851831.0624235007,
+  "filter 100k/no-such-name": 384301.67662528926,
+  "filter 100k/r": 380716.090860215,
+  "filter 100k/rep*_3?_*.txt": 720316.725409836,
+  "filter 100k/report_12": 404204.6077441077,
+  "insert position 100k": 292.8546396027474,
+  "rename preview 1k": 893316.1106557377,
+  "sort 100k/Modified": 1643836.878250591,
+  "sort 100k/Name": 3758987.1428571427,
+  "sort 100k/Size": 1475915.1307123657,
+  "sort 100k/Type": 2895964.666666667
+}
