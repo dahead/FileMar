@@ -103,6 +103,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Pinned", "Angeheftet"),
     ("Favorites", "Favoriten"),
     ("Folders", "Ordner"),
+    ("Quick access", "Schnellzugriff"),
     ("Cloud", "Cloud"),
     ("Bookmarks", "Lesezeichen"),
     ("Drives", "Laufwerke"),

@@ -37,7 +37,7 @@ impl Section {
         match self {
             Section::Pinned => t("Pinned"),
             Section::Favorites => t("Favorites"),
-            Section::Group(LocationGroup::User) => t("Folders"),
+            Section::Group(LocationGroup::User) => t("Quick access"),
             Section::Group(LocationGroup::Cloud) => t("Cloud"),
             Section::Group(LocationGroup::Bookmarks) => t("Bookmarks"),
             Section::Group(LocationGroup::Drives) => t("Drives"),
