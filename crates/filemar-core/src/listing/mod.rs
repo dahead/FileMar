@@ -4,6 +4,7 @@
 pub mod changes;
 mod extensions;
 pub mod filter;
+pub mod group;
 pub mod sort;
 
 pub use extensions::Extensions;

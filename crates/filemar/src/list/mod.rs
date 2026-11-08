@@ -19,6 +19,7 @@ pub mod format;
 mod geom;
 mod git;
 mod grid;
+mod groups;
 mod keys;
 mod layout;
 mod links;
@@ -109,8 +110,14 @@ pub struct FileList {
     labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
     trash: Vec<filemar_platform::TrashEntry>,
-    /// Shown items in order (hidden and filtered items removed).
+    /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by").
     view: Vec<u32>,
+    /// "Group by" (from the settings) and the groups of the view with their first rows.
+    group_by: filemar_core::listing::group::GroupBy,
+    groups: Vec<filemar_core::listing::group::GroupHead>,
+    group_rows: Arc<[u32]>,
+    /// The view was grouped when it was built (follows view changes).
+    grouped: bool,
     sel: Selection,
     sort: SortOrder,
     show_hidden: bool,
@@ -244,6 +251,10 @@ impl FileList {
             sel: Selection::default(),
             sort: settings.sort,
             show_hidden: settings.show_hidden,
+            group_by: settings.group_by,
+            groups: Vec::new(),
+            group_rows: Arc::from(Vec::new()),
+            grouped: false,
             loader: None,
             reloading: false,
             stale: false,
@@ -264,7 +275,7 @@ impl FileList {
             cache: VecDeque::new(),
             unloaded: None,
             shown_at: std::time::Instant::now(),
-            layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL),
+            layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL, Arc::from(Vec::new())),
             origin: V2::ZERO,
             body: geom::Rect::default(),
             scroll: Default::default(),
@@ -323,9 +334,11 @@ impl FileList {
     /// Follows settings changed elsewhere (menu, other windows): hidden items. The sort order is the list's own
     /// (per tab, like FileMan); the settings only hold the order new tabs start with.
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
-        let show_hidden = Shared::get(cx).settings.show_hidden;
-        if self.show_hidden != show_hidden {
+        let s = &Shared::get(cx).settings;
+        let (show_hidden, group_by) = (s.show_hidden, s.group_by);
+        if self.show_hidden != show_hidden || self.group_by != group_by {
             self.show_hidden = show_hidden;
+            self.group_by = group_by;
             self.rebuild_view();
         }
     }
@@ -349,7 +362,7 @@ impl FileList {
         self.rebuild_view();
     }
 
-    fn rebuild_view(&mut self) {
+    pub(super) fn rebuild_view(&mut self) {
         self.view_version += 1;
         self.view.clear();
         let filter = self.compiled_filter();
@@ -362,6 +375,7 @@ impl FileList {
                 self.view.extend(self.order.iter().copied().filter(|i| visible(i) && f.matches(listing, *i as usize)))
             }
         }
+        self.apply_groups();
     }
 
     /// Selects these names once the running reload is done (new items from extract or compress).

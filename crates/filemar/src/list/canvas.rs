@@ -24,7 +24,7 @@ use gpui::{
 const GPUI_LINES_PER_NOTCH: f32 = 3.0;
 
 /// Where the content is on screen in this paint.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct Frame {
     pub layout: Layout,
     /// Window position of the content origin.
@@ -61,6 +61,7 @@ impl FileList {
         self.reload_if_stale(cx);
         self.sync_cut(cx);
         self.sync_unreachable(cx);
+        self.sync_groups();
         let (icon, thumbnails_on, sort_key) = {
             let s = &Shared::get(cx).settings;
             (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)
@@ -71,13 +72,13 @@ impl FileList {
                 let (search, git, cloud) = (self.search_scope(), self.git_status().is_some(), self.is_cloud());
                 let trash = self.in_trash();
                 columns::arrange(&mut self.header, &Shared::get(cx).settings, cloud, git, search, trash);
-                Layout::details(self.header.total_width(), icon)
+                Layout::details(self.header.total_width(), icon, self.group_rows())
             }
             ViewMode::List => Layout::list(area.size(), icon),
             ViewMode::Tiles => Layout::tiles(area.size(), icon),
             ViewMode::MediumIcons | ViewMode::LargeIcons => Layout::grid(icon_cell(icon), area.size()),
         };
-        self.layout = layout;
+        self.layout = layout.clone();
         let details_view = self.mode == ViewMode::Details;
         let top = if details_view { m::LIST_HEADER_HEIGHT } else { 0.0 };
         let before = self.scroll.offset;
@@ -125,7 +126,11 @@ impl FileList {
             let mut ic = IconCtx { icons, scale, thumbnails, palette: self.palette };
             painter.clipped(area, |pt| {
                 pt.clipped(frame.clip, |pt| match self.mode {
-                    ViewMode::Details => details::paint(self, pt, &frame, &mut ic, icon),
+                    ViewMode::Details => {
+                        details::paint(self, pt, &frame, &mut ic, icon);
+                        let palette = ic.palette;
+                        self.paint_group_heads(pt, &frame, ic.icons, palette);
+                    }
                     _ => grid::paint(self, pt, &frame, &mut ic, icon),
                 });
                 self.paint_band(pt, &frame);

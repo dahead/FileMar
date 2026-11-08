@@ -1,0 +1,80 @@
+//! "Group by" in the details view: after each rebuild of the shown items they are put into groups (core
+//! `listing::group`), and a header with the group's name and item count is painted above each group's first row
+//! (the layout leaves room for it). Other views show the items ungrouped.
+
+use super::FileList;
+use super::canvas::Frame;
+use super::geom::{Rect, v2};
+use super::layout::GROUP_HEAD;
+use super::text::{Align, Painter, Size};
+use crate::icons::Icons;
+use crate::theme::{Palette, metrics as m};
+use filemar_core::i18n::t;
+use filemar_core::listing::group::{self, GroupBy, GroupLabel};
+use filemar_core::settings::ViewMode;
+use std::fmt::Write as _;
+use std::sync::Arc;
+
+impl FileList {
+    fn wants_groups(&self) -> bool {
+        self.group_by != GroupBy::None && self.mode == ViewMode::Details
+    }
+
+    /// The view changed to or from details: group or ungroup it.
+    pub(super) fn sync_groups(&mut self) {
+        if self.grouped != self.wants_groups() {
+            self.rebuild_view();
+        }
+    }
+
+    /// Groups the freshly built view (details only).
+    pub(super) fn apply_groups(&mut self) {
+        self.groups.clear();
+        self.grouped = self.wants_groups();
+        if self.grouped {
+            let today = chrono::Local::now().date_naive();
+            self.groups = group::group(&self.listing, &mut self.view, self.group_by, today);
+        }
+        self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
+    }
+
+    /// The first rows of the groups, for the layout (empty: not grouped).
+    pub(super) fn group_rows(&self) -> Arc<[u32]> {
+        self.group_rows.clone()
+    }
+
+    /// Paints the visible group headers: name and count, with a line to the right (Explorer).
+    pub(super) fn paint_group_heads(&mut self, painter: &mut Painter, frame: &Frame, icons: &mut Icons, p: &Palette) {
+        let width = self.header.total_width();
+        let mut text = String::new();
+        for (g, head) in self.groups.iter().enumerate() {
+            let top = frame.layout.group_top(g);
+            let rect = frame.screen_rect(Rect::from_min_size(v2(m::LIST_MARGIN, top), v2(width, GROUP_HEAD)));
+            if rect.bottom() < frame.clip.top() {
+                continue;
+            }
+            if rect.top() > frame.clip.bottom() {
+                break;
+            }
+            text.clear();
+            match head.label {
+                GroupLabel::Text(label) => text.push_str(t(label)),
+                GroupLabel::Extension(id) => {
+                    let ext = self.listing.extensions().name(id);
+                    match icons.type_name(ext, false) {
+                        Some(name) => text.push_str(name),
+                        None => super::details::type_fallback(ext, false, &mut text),
+                    }
+                }
+            }
+            let _ = write!(text, " ({})", head.rows);
+            let y = rect.bottom() - 12.0;
+            let x = rect.left() + m::CELL_PAD;
+            let end = x + painter.text(v2(x, y), Align::Left, &text, Size::Body, p.accent);
+            let line = Rect::from_min_max(v2(end + 8.0, y), v2(rect.right() - m::CELL_PAD, y + 1.0));
+            if line.is_positive() {
+                painter.rect(line, 0.0, p.divider);
+            }
+        }
+    }
+}

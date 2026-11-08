@@ -100,6 +100,8 @@ pub enum Cmd {
     SortBy(SortKey),
     /// Sort direction: `true` = descending.
     SortDescending(bool),
+    /// Groups of the details view.
+    GroupBy(filemar_core::listing::group::GroupBy),
     CalculateFolderSizes,
     Refresh,
     // Go

@@ -89,6 +89,11 @@ impl Root {
                     s.save_settings();
                 });
             }
+            // Every list follows the setting (details views regroup).
+            Cmd::GroupBy(by) => cx.update_global::<Shared, _>(|s, _| {
+                s.settings.group_by = by;
+                s.save_settings();
+            }),
             Cmd::Theme(theme) => cx.update_global::<Shared, _>(|s, _| {
                 s.settings.theme = theme;
                 s.save_settings();
