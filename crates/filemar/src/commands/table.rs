@@ -67,6 +67,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Copy, Edit, 1, "Copy", ctrl(Key::C), true),
     c(Cmd::Paste, Edit, 1, "Paste", ctrl(Key::V), true),
     c(Cmd::PasteIntoFolder, Edit, 1, "Paste into folder", None, true),
+    sub_key(Cmd::PasteAsLink, Edit, 1, "Paste special", "Paste as link", None),
+    sub_key(Cmd::PasteAsHardLink, Edit, 1, "Paste special", "Paste as hard link", None),
     c(Cmd::CopyToSecondList, Edit, 1, "Copy to second list", None, true),
     c(Cmd::MoveToSecondList, Edit, 1, "Move to second list", None, true),
     c(Cmd::Rename, Edit, 2, "Rename", key(Key::F2), true),

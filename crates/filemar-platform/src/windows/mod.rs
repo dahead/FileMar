@@ -179,6 +179,10 @@ impl Platform for WindowsPlatform {
         links::create_shortcut(target, link)
     }
 
+    fn create_symlink(&self, target: &Path, link: &Path) -> io::Result<()> {
+        links::create_symlink(target, link)
+    }
+
     fn shortcut_target(&self, link: &Path) -> Option<PathBuf> {
         let is_lnk = link.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
         if is_lnk { links::shortcut_target(link) } else { None }

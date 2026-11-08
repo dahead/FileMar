@@ -139,7 +139,16 @@ impl Root {
         Some(match cmd {
             Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
             Cmd::RenameMultiple => l.selected_count() > 1 && !ro,
-            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::PasteIntoFolder if ro => false,
+            Cmd::Paste
+            | Cmd::PasteAsLink
+            | Cmd::PasteAsHardLink
+            | Cmd::NewFolder
+            | Cmd::NewTextDocument
+            | Cmd::PasteIntoFolder
+                if ro =>
+            {
+                false
+            }
             Cmd::FolderColor(_) => l.selected_folders() > 0 && !ro,
             Cmd::ExtractHere | Cmd::ExtractTo => l.selected_zips() > 0,
             Cmd::OpenWith | Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,

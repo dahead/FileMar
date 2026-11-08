@@ -50,6 +50,9 @@ pub enum Cmd {
     Cut,
     Copy,
     Paste,
+    /// Symbolic / hard links to the files on the clipboard, in the shown folder.
+    PasteAsLink,
+    PasteAsHardLink,
     /// Paste into the selected folder (context menu of a folder).
     PasteIntoFolder,
     CopyToSecondList,

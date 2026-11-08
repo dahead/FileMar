@@ -6,6 +6,7 @@ use super::Root;
 use crate::commands::{Cmd, NO_FOLDER_COLOR};
 use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
+use filemar_core::file_ops::links::LinkKind;
 use filemar_core::folder_colors::PALETTE;
 use gpui::{BorrowAppContext as _, Context, Window};
 
@@ -21,10 +22,12 @@ impl Root {
             Cmd::ShowFileOperations => self.fops.panel_open = true,
             Cmd::Cut => self.copy_to_clipboard(true, window, cx),
             Cmd::Copy => self.copy_to_clipboard(false, window, cx),
-            Cmd::Paste => self.paste(None, window, cx),
+            Cmd::Paste => self.paste(None, None, window, cx),
+            Cmd::PasteAsLink => self.paste(None, Some(LinkKind::Symbolic), window, cx),
+            Cmd::PasteAsHardLink => self.paste(None, Some(LinkKind::Hard), window, cx),
             Cmd::PasteIntoFolder => {
                 if let Some(folder) = self.selected_single_folder(cx) {
-                    self.paste(Some(folder), window, cx);
+                    self.paste(Some(folder), None, window, cx);
                 }
             }
             Cmd::ExtractHere => self.extract_here(cx),

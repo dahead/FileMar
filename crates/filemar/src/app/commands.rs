@@ -104,6 +104,8 @@ impl Root {
             | Cmd::Copy
             | Cmd::Paste
             | Cmd::PasteIntoFolder
+            | Cmd::PasteAsLink
+            | Cmd::PasteAsHardLink
             | Cmd::ExtractHere
             | Cmd::ExtractTo
             | Cmd::CompressToZip

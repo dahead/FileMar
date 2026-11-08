@@ -101,6 +101,9 @@ pub trait Platform: Send + Sync {
     /// Creates `link` pointing to `target`: a shell link (`.lnk`) where [`Capabilities::shell_links`], else a
     /// symbolic link. Blocking: call it from a worker.
     fn create_link(&self, target: &Path, link: &Path) -> io::Result<()>;
+    /// Creates the symbolic link `link` to `target` ("Paste as link", link drops). Windows allows them only in
+    /// Developer Mode or elevated; the error then says so. Blocking: call it from a worker.
+    fn create_symlink(&self, target: &Path, link: &Path) -> io::Result<()>;
     /// The target of a shortcut file (Windows `.lnk`), so a shortcut to a folder opens that folder in filemar;
     /// `None` for other files (symbolic links are followed by the file system itself). Blocking: workers only.
     fn shortcut_target(&self, _link: &Path) -> Option<PathBuf> {
