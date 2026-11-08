@@ -37,8 +37,6 @@ pub enum Column {
     Folder,
     /// First matching line of a full-text search result; shown only for those results.
     Match,
-    /// Git state of the item; shown only in Git repositories.
-    Git,
     /// Width × height of images (read from their headers).
     Dimensions,
     /// Playing time of audio and video files (read from their headers).
@@ -46,7 +44,7 @@ pub enum Column {
 }
 
 impl Column {
-    pub const ALL: [Column; 12] = [
+    pub const ALL: [Column; 11] = [
         Column::Name,
         Column::Modified,
         Column::Type,
@@ -58,10 +56,8 @@ impl Column {
         Column::Dimensions,
         Column::Duration,
         Column::Status,
-        Column::Git,
     ];
-    pub const DEFAULT: [Column; 6] =
-        [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status, Column::Git];
+    pub const DEFAULT: [Column; 5] = [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
 
     /// Key in [`Settings::column_widths`].
     pub fn id(self) -> &'static str {
@@ -77,7 +73,6 @@ impl Column {
             Column::Status => "status",
             Column::Folder => "folder",
             Column::Match => "match",
-            Column::Git => "git",
             Column::Dimensions => "dimensions",
             Column::Duration => "duration",
         }
@@ -125,6 +120,24 @@ pub enum RendererChoice {
     Gpu,
 }
 
+/// Reads the column list, leaving out names that are no column (any more).
+fn known_columns<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Column>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Entry {
+        Known(Column),
+        Unknown(serde::de::IgnoredAny),
+    }
+    let entries = Vec::<Entry>::deserialize(d)?;
+    Ok(entries
+        .into_iter()
+        .filter_map(|e| match e {
+            Entry::Known(c) => Some(c),
+            Entry::Unknown(_) => None,
+        })
+        .collect())
+}
+
 /// Reduced motion: skip functional animations (tab sliding, collapsing groups) and jump to the end state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReduceMotion {
@@ -162,7 +175,9 @@ pub struct Settings {
     /// "Group by" of the details view.
     pub group_by: crate::listing::group::GroupBy,
     pub column_widths: BTreeMap<String, f32>,
-    /// Visible columns of the details view, in display order (Name is always among them).
+    /// Visible columns of the details view, in display order (Name is always among them). Unknown names are
+    /// skipped, so a column filemar no longer has does not cost the other settings.
+    #[serde(deserialize_with = "known_columns")]
     pub columns: Vec<Column>,
     /// Plugin columns (`plugin.<plugin id>.<column id>`) the user hid; the others show where the plugin has data.
     pub hidden_plugin_columns: BTreeSet<String>,
@@ -417,6 +432,15 @@ mod tests {
         let s = Settings { theme: Theme::Sage, language: "de".into(), ..Default::default() };
         s.export(&file).unwrap();
         assert_eq!(Settings::import(&file, PathCase::Sensitive).unwrap(), s);
+    }
+
+    #[test]
+    fn unknown_columns_are_skipped() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("old.toml");
+        std::fs::write(&file, "show_hidden = true\ncolumns = [\"Name\", \"Gone\", \"Size\"]\n").unwrap();
+        let s = Settings::import(&file, PathCase::Sensitive).unwrap();
+        assert_eq!((s.columns, s.show_hidden), (vec![Column::Name, Column::Size], true));
     }
 
     #[test]

@@ -1,0 +1,179 @@
+//! The plugin's thread: runs `git status` for the folders the lists show and hands the result to filemar as the
+//! folder's data. Requests that pile up while git runs are merged (each folder once, newest last); dropping the
+//! worker stops a running git and joins the thread, as the host table is invalid after the plugin is dropped.
+
+use crate::status::{self, FolderStatus};
+use filemar_plugin_api::{FolderData, Host};
+use std::io::Read;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// A git that runs longer is stopped (the folder then shows no Git state).
+const GIT_TIMEOUT: Duration = Duration::from_secs(30);
+/// How often a running git is checked for the end, the time limit and a stop.
+const POLL: Duration = Duration::from_millis(5);
+const STATUS_ARGS: [&str; 9] =
+    ["-c", "core.quotepath=off", "status", "--porcelain=v1", "-z", "-b", "--ignored", "--", "."];
+
+pub struct Worker {
+    tx: Option<mpsc::Sender<String>>,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Worker {
+    pub fn start(host: Host) -> Result<Worker, String> {
+        let (tx, rx) = mpsc::channel::<String>();
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = stop.clone();
+        let thread = std::thread::Builder::new()
+            .name("git-status".into())
+            .spawn(move || run(host, &rx, &flag))
+            .map_err(|e| e.to_string())?;
+        Ok(Worker { tx: Some(tx), stop, thread: Some(thread) })
+    }
+
+    /// Reads the Git state of `folder` (a full path) soon.
+    pub fn request(&self, folder: &str) {
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(folder.to_owned());
+        }
+    }
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        self.tx = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn run(host: Host, rx: &mpsc::Receiver<String>, stop: &AtomicBool) {
+    let mut queue = Vec::new();
+    while let Ok(folder) = rx.recv() {
+        queue.push(folder);
+        queue.extend(rx.try_iter());
+        dedup_keep_last(&mut queue);
+        for folder in queue.drain(..) {
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            publish(host, &folder, stop);
+        }
+    }
+}
+
+/// Keeps each entry once, at the place of its last occurrence.
+fn dedup_keep_last(queue: &mut Vec<String>) {
+    let mut i = 0;
+    while i < queue.len() {
+        if queue[i + 1..].contains(&queue[i]) {
+            queue.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+}
+
+fn publish(host: Host, folder: &str, stop: &AtomicBool) {
+    let Some(status) = read_status(Path::new(folder), stop) else {
+        // Not (or no longer) in a repository, git missing or stopped: no Git state for the folder.
+        let _ = host.clear_folder_data(Some(folder));
+        return;
+    };
+    let marks: Vec<(&str, &str)> = status.items.iter().map(|(name, state)| (name.as_str(), state.id())).collect();
+    let text = status_text(host, &status);
+    if let Err(e) = host.set_folder_data(&FolderData { folder, marks: &marks, status: &text }) {
+        host.warn(&format!("cannot hand over the Git state of {folder}: {e}"));
+    }
+}
+
+/// "Git: main (ahead 1)" in filemar's language.
+fn status_text(host: Host, status: &FolderStatus) -> String {
+    if status.branch.is_empty() {
+        return host.translate("Git: detached HEAD");
+    }
+    let mut text = host.translate("Git: {}").replacen("{}", &status.branch, 1);
+    if !status.tracking.is_empty() {
+        text.push_str(" (");
+        text.push_str(&status.tracking);
+        text.push(')');
+    }
+    text
+}
+
+fn read_status(folder: &Path, stop: &AtomicBool) -> Option<FolderStatus> {
+    let root = status::find_root(folder, &|p| p.symlink_metadata().is_ok())?;
+    let relative = folder.strip_prefix(&root).ok()?;
+    let mut prefix = String::new();
+    for part in relative.components() {
+        prefix.push_str(&part.as_os_str().to_string_lossy());
+        prefix.push('/');
+    }
+    let output = run_git(folder, &STATUS_ARGS, stop)?;
+    Some(status::parse_status(&output, &prefix))
+}
+
+/// Runs git in `dir` and returns its output, or `None` when it failed, took too long or the worker stops.
+fn run_git(dir: &Path, args: &[&str], stop: &AtomicBool) -> Option<Vec<u8>> {
+    let mut command = Command::new("git");
+    command
+        .args(args)
+        .current_dir(dir)
+        // Reading the state must not lock the index under the user's own git commands.
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    hide_window(&mut command);
+    let mut child = command.spawn().ok()?;
+    let mut stdout = child.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        let mut out = Vec::new();
+        stdout.read_to_end(&mut out).map(|_| out)
+    });
+    let started = Instant::now();
+    let succeeded = loop {
+        match child.try_wait() {
+            Ok(Some(exit)) => break exit.success(),
+            Ok(None) if !stop.load(Ordering::Relaxed) && started.elapsed() < GIT_TIMEOUT => std::thread::sleep(POLL),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break false;
+            }
+        }
+    };
+    let output = reader.join().ok()?.ok()?;
+    succeeded.then_some(output)
+}
+
+/// git is a console program: on Windows it must not open a console window.
+#[cfg(windows)]
+fn hide_window(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW);
+}
+
+#[cfg(not(windows))]
+fn hide_window(_: &mut Command) {}
+
+#[cfg(test)]
+mod tests {
+    use super::dedup_keep_last;
+
+    #[test]
+    fn repeated_requests_run_once_at_their_last_place() {
+        let mut queue: Vec<String> = ["/a", "/b", "/a", "/c", "/b"].map(String::from).to_vec();
+        dedup_keep_last(&mut queue);
+        assert_eq!(queue, ["/a", "/c", "/b"]);
+    }
+}

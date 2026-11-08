@@ -89,7 +89,6 @@ impl FileList {
             self.scroll.reset_to = Some(V2::ZERO);
             self.start_loading(false);
             self.fetch_disk_space();
-            self.fetch_git();
             self.notify_plugins(super::plugin_view::FOLDER_SHOWN, cx);
         }
         self.watch_folder(cx);
@@ -150,7 +149,6 @@ impl FileList {
             self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
         self.reselect = Some(names);
-        self.fetch_git();
         self.notify_plugins(super::plugin_view::FOLDER_REFRESHED, cx);
         cx.notify();
     }

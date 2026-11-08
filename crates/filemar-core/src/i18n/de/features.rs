@@ -114,17 +114,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Used by Copy hash and in Properties.", "Für „Hash kopieren“ und in den Eigenschaften."),
     // ---- Copy hash (errors)
     ("Cannot read “{}”: {}", "„{}“ kann nicht gelesen werden: {}"),
-    // ---- Git status
-    ("Git: {}", "Git: {}"),
-    ("Git (repositories)", "Git (Repositorys)"),
-    ("Shown only in Git repositories (needs git).", "Nur in Git-Repositorys angezeigt (benötigt git)."),
-    ("Ignored", "Ignoriert"),
-    ("Untracked", "Nicht versioniert"),
-    ("Deleted", "Gelöscht"),
-    ("Renamed", "Umbenannt"),
-    ("Added", "Hinzugefügt"),
-    ("Conflict", "Konflikt"),
-    ("Git", "Git"),
     // ---- Compare folders
     ("Compare the two lists", "Die beiden Listen vergleichen"),
     ("Select differences", "Unterschiede auswählen"),

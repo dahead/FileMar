@@ -1,0 +1,16 @@
+# filemar's Blu-ray plugin: a disc icon for optical drives and "Play with mpv / VLC" in their context menu. A separate
+# package (plugin.toml, scripts/plugins.sh); its version is the one in plugin.toml.
+[package]
+name = "filemar-bluray-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_bluray"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }

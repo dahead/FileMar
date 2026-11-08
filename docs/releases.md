@@ -36,6 +36,13 @@ Packages are always written before the manifest, so a client never sees a manife
 | Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs both programs to `/usr/bin`, desktop file and icon under `/usr/share` |
 | all | `filemar-update-<os>-<arch>.json` | the update manifest |
 
+## Plugin packages
+
+filemar's own plugins (`plugins/`) are released apart from filemar: `python scripts/plugins.py build` packs them into
+`dist/plugins/` (`<id>-<version>-<os>-<arch>.zip` and the update file `<id>.json`), `python scripts/plugins.py
+publish --codeberg` uploads them into the Codeberg release `plugins` (one release for all plugin versions; the
+plugins' `update_url` points there). See `docs/plugins.md`.
+
 ## Release ZIPs from git (`scripts/release.sh`)
 
 `./scripts/release.sh [<tag or commit>] [--tag] [--skip-tests] [--src-only]` builds from a clean `git archive`

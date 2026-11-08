@@ -1,5 +1,5 @@
 //! Results of the list's background work: streamed folder batches from the [`Loader`], search hits, and the small
-//! jobs (opening files, renaming, disk space, watcher changes, folder sizes, Git status). Every worker sends its
+//! jobs (opening files, renaming, disk space, watcher changes, folder sizes). Every worker sends its
 //! result and calls the list's wake function; the list's foreground task then calls [`FileList::receive`].
 
 use super::loader::{Loader, Msg};
@@ -38,8 +38,6 @@ pub(super) enum Async {
     Media(u64, Vec<(u32, filemar_core::media::MediaInfo)>),
     /// Total size of folder item (load generation, item, bytes).
     FolderSize(u64, u32, u64),
-    /// Git status of a folder (None: not in a repository).
-    Git(PathBuf, Option<filemar_core::git::FolderStatus>),
 }
 
 impl FileList {
@@ -99,11 +97,9 @@ impl FileList {
             Async::Disk(..) => {}
             Async::Changes(folder, changes) if folder == self.folder => {
                 self.apply_changes(&changes, cx);
-                self.fetch_git();
                 self.notify_plugins(super::plugin_view::FOLDER_CHANGED, cx);
             }
             Async::Changes(..) => {}
-            Async::Git(folder, status) => self.receive_git(folder, status),
             Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
             Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),
             Async::Media(generation, read) => self.set_media(generation, read),

@@ -13,8 +13,9 @@ per-folder data, icons for drive kinds, context menu entries for drive kinds. AP
 toolbars of their own, menu bar entries, status bar items, icons and overlays of items, icon / thumbnail / preview /
 Properties providers, a settings page per plugin, dialogs, information (lists, windows and tabs, theme, clipboard),
 actions (navigate, select, refresh, open, clipboard, file operations through filemar's engine, notifications,
-progress with Cancel), events (selection, tab, theme, language, start, exit), translations, filemar's version. Next:
-the reference plugins; File tags' needs (sort keys, group-by, quick filters, virtual folders, sidebar entries).
+progress with Cancel), events (selection, tab, theme, language, start, exit), translations, filemar's version. filemar's
+own plugins Git and Blu-ray (below) are done. Next: File tags' needs (sort keys, group-by, quick filters, virtual
+folders, sidebar entries) as API 0.4, then the File tags plugin.
 
 | Version | Adds |
 |---|---|
@@ -194,6 +195,28 @@ updates" in a plugin's details, and – with "Check for plugin updates when file
 "Update to x" downloads the ZIP, verifies the checksum and that it is the same plugin id, and installs it like a
 new package (host stopped and started again; filemar keeps running).
 
+## filemar's own plugins (`plugins/`)
+
+Each folder below `plugins/` is a plugin crate of the workspace (`cdylib`, only the public API) with its
+`plugin.toml` and `i18n/de.toml`. They are not part of filemar's packages: users install them as packages from
+Settings → Plugins, and they update themselves through their `update_url` (the Codeberg release `plugins`).
+
+| Plugin | What it does |
+|---|---|
+| `git` (Git) | In a repository: the column "Git" with the item's state (`M` modified, `A` added, `U` untracked, `R` renamed, `D` deleted, `C` conflict, `!` ignored), the item's name in the state's color in every view (a folder takes the most important state below it), and "Git: <branch> (ahead 1)" in the status bar. `git status --porcelain=v1 -z -b --ignored -- .` runs on the plugin's thread for every folder event (requests that pile up meanwhile run once; `GIT_OPTIONAL_LOCKS=0`; stopped after 30 s or when the plugin unloads; no console window on Windows). Needs `git` in `PATH`. Was built into filemar until phase 22. |
+| `bluray` (Blu-ray) | A disc icon for optical drives (navigation pane and This PC) and "Play with mpv" / "Play with VLC" in their context menu – only for the players found when it loads (`PATH` incl. the Flatpak exports `io.mpv.Mpv` / `org.videolan.VLC`; on Windows also `Program Files\mpv`, `Program Files\VideoLAN\VLC` and the user's `Programs`). A Blu-ray (`BDMV`) starts as `mpv bd:// --bluray-device=<drive>` / `vlc bluray:///<drive>`, a video DVD (`VIDEO_TS`) as `dvd://`; another disc gets a message. |
+
+Building and publishing (`scripts/plugins.py`, Windows and Linux; the version is the one in `plugin.toml`, its
+`Cargo.toml` must say the same):
+
+- `python scripts/plugins.py build [--notes TEXT] [--install DIR] [ID …]` – release build, then per plugin
+  `dist/plugins/<id>-<version>-<os>-<arch>.zip` and the update file `dist/plugins/<id>.json` (packages of other
+  targets of the same version stay in it). `--install DIR` unpacks the packages into `DIR/<id>/`, e.g.
+  `/tmp/filemar-headless/config/plugins` for a headless check.
+- `python scripts/plugins.py publish --codeberg | --share DIR [--dry-run]` – packages first, then the update files
+  merged with the published ones (Windows and Linux build on different machines), then packages of older versions
+  are removed. Claude only runs `--dry-run` (same rule as pushing).
+
 ## Writing a plugin in Rust
 
 ```toml
@@ -229,7 +252,7 @@ impl Plugin for Hello {
 filemar_plugin_api::export_plugin!(Hello);
 ```
 
-Marks per folder (API 0.2), as a Git plugin would do it:
+Marks per folder (API 0.2), in the way of the Git plugin (`plugins/git`):
 
 ```rust
 use filemar_plugin_api::{Align, Color, Column, Event, Events, FolderData, Host, Mark, Plugin};

@@ -34,7 +34,7 @@ newer than this plan go into the phase whose area they belong to.
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
-| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; next: the reference plugins Git and Blu-ray, then API 0.4 for File tags |
+| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; the reference plugins Git (moved out of the app) and Blu-ray as separate packages (`plugins/`, `scripts/plugins.py`), Linux checked headless; next: API 0.4 for File tags, then the File tags plugin |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1154,8 +1154,21 @@ Steps:
   preview / Properties providers, settings page with a refused number, the dialog chain, progress with Cancel,
   notification, query, navigate to a new tab, a copy with its result and undo, German texts after switching the
   language, crash and turning it on again). Windows not run.
+- [x] The reference plugins Git and Blu-ray (2026-11-08), crates in `plugins/` (workspace members, public API only,
+  `plugin.toml` + `i18n/de.toml` each), released as separate packages (user's decision: not shipped inside filemar):
+  `scripts/plugins.py build` packs `dist/plugins/<id>-<v>-<target>.zip` + the update file `<id>.json`, `publish`
+  uploads them into the Codeberg release `plugins` (the plugins' `update_url`), merging the other machine's targets.
+  - Git: moved out of the app – core `git`, `list/git.rs`, `Column::Git` and the branch in the status bar are gone
+    (settings skip unknown column names, so an old `"Git"` entry costs nothing else). The plugin: column "Git" with
+    the state letter, names colored by state in every view (folders: the most important state below them), status
+    bar "Git: main (ahead 1)"; `git status` on the plugin's thread per folder event, piled-up requests merged,
+    `GIT_OPTIONAL_LOCKS=0`, stopped after 30 s or on unload, no console window on Windows.
+  - Blu-ray: disc icon for optical drives, "Play with mpv" / "Play with VLC" in their context menu for the players
+    found (PATH, Flatpak exports, Windows install folders); `BDMV` → `bd://` / `bluray://`, `VIDEO_TS` → `dvd://`.
+  Linux checked headless (states, colors, status bar text, the disc icon and menu entry on a real Blu-ray drive;
+  playing not started in the test); Windows: clippy clean, not run.
 - [ ] API 0.4 for File tags: sort keys, group-by and quick filters, sidebar sections and entries, virtual folders.
-- [ ] The reference plugins: Git (moved out of the app), Blu-ray; then File tags (needs API 0.4).
+- [ ] The File tags plugin (needs API 0.4).
 
 Decided (user, 2026-11-08):
 
@@ -1252,12 +1265,12 @@ folder. A disabled plugin leaves no trace in the UI.
   shares) cannot hold tags; the plugin says so instead of failing silently. The view of all tagged items needs an
   index (attributes cannot be searched): the plugin keeps one in its storage folder as a cache, the attributes stay
   the truth. Reading and writing attributes is a host function behind a permission.
-- [ ] Git as a plugin: move the Git status (core `git`, `list/git.rs`, the Git column, the branch in the status bar)
+- [x] (Phase 22, 2026-11-08) Git as a plugin: move the Git status (core `git`, `list/git.rs`, the Git column, the branch in the status bar)
   out of the app into a plugin. Inside a repository the items are colored / marked by their state (modified, new,
   ignored, …; folders by the most important state below them). The plugin API needs item marks and colors for this,
   and – since WASM cannot start `git` itself – a host function "run a program and return its output" behind a
   permission the user grants.
-- [ ] Plugin "Blu-ray" (small helper): shows Blu-ray / optical drives with a disc icon (drives of kind
+- [x] (Phase 22, 2026-11-08) Plugin "Blu-ray" (small helper): shows Blu-ray / optical drives with a disc icon (drives of kind
   `LocationKind::OpticalDrive`, sidebar and This PC) and offers "Play with mpv" / "Play with VLC" in their context
   menu, which starts the program on the drive (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`); only
   the players that are installed are offered.

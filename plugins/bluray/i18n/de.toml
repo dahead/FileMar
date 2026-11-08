@@ -1,0 +1,7 @@
+# German texts of the Blu-ray plugin (filemar's plugin translations: English = German).
+"Play with mpv" = "Mit mpv abspielen"
+"Play with VLC" = "Mit VLC abspielen"
+"Plays the Blu-ray or DVD in the drive." = "Spielt die Blu-ray oder DVD im Laufwerk ab."
+"No drive selected." = "Kein Laufwerk ausgewählt."
+"“{}” holds neither a Blu-ray nor a video DVD." = "„{}“ enthält weder eine Blu-ray noch eine Video-DVD."
+"Cannot start {}: {}" = "{} kann nicht gestartet werden: {}"

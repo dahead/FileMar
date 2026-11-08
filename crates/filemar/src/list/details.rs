@@ -59,17 +59,6 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     }
                     painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
                 }
-                Column::Git => {
-                    if let Some(state) = list.git_state(item) {
-                        let color = super::git::color(state, p, paint::ERROR);
-                        painter.clipped(clip, |pt| {
-                            pt.text(cell.center(), Align::Center, state.letter(), Size::Body, color)
-                        });
-                        if st.hovered && cell.contains(list.pointer.pos) {
-                            list.pointer.cell_tip = Some((cell, filemar_core::i18n::t(state.label()).into()));
-                        }
-                    }
-                }
                 Column::Status => {
                     if cloud {
                         painter.clipped(clip, |pt| paint::cloud_status(pt, cell.center(), &it, p));
@@ -180,7 +169,7 @@ fn cell_text(
             }
             return true;
         }
-        Column::Name | Column::Status | Column::Git => buf.clear(),
+        Column::Name | Column::Status => buf.clear(),
     }
     false
 }

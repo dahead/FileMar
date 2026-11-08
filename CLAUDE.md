@@ -46,6 +46,8 @@ over again (instructions in the file header). Before implementing a feature, che
   `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
   Claude may run `publish.py --dry-run` but never publishes (same rule as pushing).
+  filemar's own plugins (`plugins/`): `python scripts/plugins.py build [--install DIR] [ID ...]` packs them into
+  `dist/plugins/`, `python scripts/plugins.py publish --codeberg --dry-run` (again: never without `--dry-run`).
   Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
 - Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs` and
@@ -84,6 +86,10 @@ over again (instructions in the file header). Before implementing a feature, che
   `docs/plugins.md`. Changing the ABI means bumping `API_MINOR` (additions) or `API_MAJOR`; changing the IPC messages
   means bumping `PROTOCOL_REVISION`. `cargo test -p filemar-plugin-host` builds `tests/fault-plugin` (its own
   workspace) into `target/tmp`.
+- `plugins/<name>/`: filemar's own plugins (`git`, `bluray`), workspace members built as `cdylib` against the public
+  API only, each with `plugin.toml` (its version and API version – raise `api` with every ABI bump) and
+  `i18n/de.toml` (their German texts live there, not in core `i18n`). Released as separate packages, not inside
+  filemar's (`docs/plugins.md`). Git support is only this plugin; filemar itself has no Git code.
 - `crates/filemar`: the binary, a GPUI application (`gpui_platform::application()`). Conventions of the GPUI code are
   in `docs/gpui-port.md` (shared state, palette, texts, widgets, workers waking the UI). `shared.rs` is the
   `Shared` global (settings, session, locations, shells, updater, network monitor); `windows/` the registry of open

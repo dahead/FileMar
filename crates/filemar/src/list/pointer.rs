@@ -33,7 +33,7 @@ pub(super) struct PointerState {
     band_tick: Option<Instant>,
     /// The hovered item's name is shortened: its rectangle (window coordinates) and the item, for the tooltip.
     pub tip: Option<(Rect, u32)>,
-    /// The hovered Git or plugin cell and what its mark means.
+    /// The hovered plugin cell and what its mark means.
     pub cell_tip: Option<(Rect, gpui::SharedString)>,
     /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
     zoom_rest: f32,

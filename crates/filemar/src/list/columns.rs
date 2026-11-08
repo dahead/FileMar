@@ -94,14 +94,13 @@ impl HeaderState {
 /// What decides which columns show besides the settings.
 pub(super) struct Shown<'a> {
     pub cloud: bool,
-    pub git: bool,
     pub search: Option<Scope>,
     pub trash: bool,
     /// The plugins' data of the folder: a plugin's columns show where it has data.
     pub marks: Option<&'a FolderMarks>,
 }
 
-/// Lays out the visible columns (the status column only in cloud folders, Git only in repositories; search results
+/// Lays out the visible columns (the status column only in cloud folders; search results
 /// get "Folder" and, for a full-text search, "Match" right after the name; the trash gets the original location;
 /// plugin columns where their plugin has data, after the built-in column the user put them behind, else at the
 /// end).
@@ -125,7 +124,6 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
     for &c in &settings.columns {
         match c {
             Column::Status if !shown.cloud => continue,
-            Column::Git if !shown.git => continue,
             Column::Folder | Column::Match => continue,
             _ => push(Col::Std(c), h),
         }
@@ -163,7 +161,6 @@ fn default_width(c: Col, h: &HeaderState) -> f32 {
         Column::Status => 64.0,
         Column::Folder => 260.0,
         Column::Match => 360.0,
-        Column::Git => 44.0,
         Column::Dimensions => 110.0,
         Column::Duration => 80.0,
     }
@@ -182,7 +179,6 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Status => t("Status"),
         Column::Folder => t("Folder"),
         Column::Match => t("Match"),
-        Column::Git => t("Git"),
         Column::Dimensions => t("Dimensions"),
         Column::Duration => t("Duration"),
     }
@@ -211,7 +207,6 @@ fn sort_key(c: Col) -> Option<SortKey> {
         | Column::Status
         | Column::Folder
         | Column::Match
-        | Column::Git
         | Column::Dimensions
         | Column::Duration => None,
     }

@@ -130,7 +130,6 @@ pub fn files(
         let on = s.columns.contains(&column);
         let help = match column {
             Column::Status => t("Shown only in cloud folders (OneDrive)."),
-            Column::Git => t("Shown only in Git repositories (needs git)."),
             _ => "",
         };
         let label = column_label(column);
@@ -170,7 +169,6 @@ fn column_label(c: Column) -> &'static str {
         Column::Status => "Status",
         Column::Folder => "Folder",
         Column::Match => "Match",
-        Column::Git => "Git",
         Column::Dimensions => "Dimensions",
         Column::Duration => "Duration",
     })

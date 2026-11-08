@@ -72,7 +72,6 @@ impl FileList {
             ViewMode::Details => {
                 let shown = columns::Shown {
                     cloud: self.is_cloud(),
-                    git: self.git_status().is_some(),
                     search: self.search_scope(),
                     trash: self.in_trash(),
                     marks: self.plugins.marks.as_deref(),

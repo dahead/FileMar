@@ -1,0 +1,16 @@
+# filemar's Git plugin: the Git state of items in a column, item names colored by state, the branch in the status
+# bar. A separate package (plugin.toml, scripts/plugins.sh); its version is the one in plugin.toml.
+[package]
+name = "filemar-git-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_git"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }

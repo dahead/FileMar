@@ -22,7 +22,6 @@ impl FileList {
                 let on = settings.columns.contains(&c);
                 let text = match c {
                     Column::Status => t("Status (cloud folders)"),
-                    Column::Git => t("Git (repositories)"),
                     _ => label(c),
                 };
                 MenuEntry::item(text, move |_, cx| {

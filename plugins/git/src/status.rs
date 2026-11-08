@@ -1,4 +1,4 @@
-//! Git status of a folder's items: parsing `git status --porcelain=v1 -z -b --ignored` (run by the app on a worker)
+//! Git status of a folder's items: parsing `git status --porcelain=v1 -z -b --ignored` (run by [`crate::worker`])
 //! into one state per item of the shown folder; a folder item gets the most important state of anything below it.
 
 use std::collections::HashMap;
@@ -17,6 +17,29 @@ pub enum GitState {
 }
 
 impl GitState {
+    pub const ALL: [GitState; 7] = [
+        GitState::Ignored,
+        GitState::Untracked,
+        GitState::Deleted,
+        GitState::Renamed,
+        GitState::Added,
+        GitState::Modified,
+        GitState::Conflicted,
+    ];
+
+    /// Id of the state's mark.
+    pub fn id(self) -> &'static str {
+        match self {
+            GitState::Ignored => "ignored",
+            GitState::Untracked => "untracked",
+            GitState::Deleted => "deleted",
+            GitState::Renamed => "renamed",
+            GitState::Added => "added",
+            GitState::Modified => "modified",
+            GitState::Conflicted => "conflicted",
+        }
+    }
+
     /// One-letter code shown in the Git column (like the editors: U untracked, A added, M modified …).
     pub fn letter(self) -> &'static str {
         match self {
@@ -30,7 +53,7 @@ impl GitState {
         }
     }
 
-    /// US English name (tooltip).
+    /// US English name (tooltip; the host translates it).
     pub fn label(self) -> &'static str {
         match self {
             GitState::Ignored => "Ignored",
