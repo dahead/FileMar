@@ -46,6 +46,10 @@ impl Render for Root {
             .on_key_down(cx.listener(Self::key_down))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_drag_move(cx.listener(Self::file_drag_moved))
+            // Any click drops a text selection in the operations panel (a click on its text selects anew after).
+            .capture_any_mouse_down(cx.listener(|root, _, _, cx| {
+                root.fops.selection.update(cx, |s, cx| s.clear(cx));
+            }))
             // Mouse back / forward buttons; a press over the second list focuses it first (its capture handler),
             // so Back / Forward act on that list.
             .on_mouse_down(

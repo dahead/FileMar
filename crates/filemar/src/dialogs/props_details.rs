@@ -4,12 +4,13 @@
 use super::props_view::row;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, error_color, good_color};
+use crate::widgets::selectable::{self, Selectable};
 use crate::widgets::{Tooltip, checkbox};
 use filemar_core::i18n::t;
 use filemar_platform::{FileDetails, Signature};
 use gpui::{
-    App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _,
-    Styled as _, div, px,
+    App, Div, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use std::rc::Rc;
 
@@ -17,21 +18,23 @@ use std::rc::Rc;
 pub(super) fn view(
     details: &FileDetails,
     error: Option<&str>,
+    (selection, cx): (&Entity<Selectable>, &App),
     p: &Palette,
     on_mode: impl Fn(u32, &mut App) + 'static,
 ) -> Div {
+    let sel = |id: SharedString, text: String| selectable::label(selection, id, text, p, cx);
     let mut out = div().flex().flex_col().gap(px(6.0));
     let has_rows = details.owner.is_some() || !details.version.is_empty() || details.signature.is_some();
     if has_rows {
         out = out.child(controls::separator(p));
         if let Some(owner) = &details.owner {
-            out = out.child(row(t("Owner"), owner.clone(), p));
+            out = out.child(row(t("Owner"), sel("owner".into(), owner.clone()), p));
         }
         if let Some(group) = &details.group {
-            out = out.child(row(t("Group"), group.clone(), p));
+            out = out.child(row(t("Group"), sel("group".into(), group.clone()), p));
         }
         for (label, value) in &details.version {
-            out = out.child(row(t(label), value.clone(), p));
+            out = out.child(row(t(label), sel(format!("v:{label}").into(), value.clone()), p));
         }
         let signature = match &details.signature {
             Some(Signature::Valid(signer)) if signer.is_empty() => Some((t("Valid").to_owned(), good_color(p))),
@@ -43,7 +46,7 @@ pub(super) fn view(
             None => None,
         };
         if let Some((text, color)) = signature {
-            out = out.child(row(t("Signature"), div().text_color(color).child(text), p));
+            out = out.child(row(t("Signature"), div().text_color(color).child(sel("signature".into(), text)), p));
         }
     }
     if let Some(mode) = details.mode {

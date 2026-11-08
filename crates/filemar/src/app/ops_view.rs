@@ -87,7 +87,7 @@ impl Root {
                     cx.notify();
                 })
             };
-            layers.push(panel::panel(p, Self::reduced_motion(cx), close, window, cx));
+            layers.push(panel::panel(p, Self::reduced_motion(cx), &self.fops.selection, close, window, cx));
         }
         if let Some(dialog) = &self.fops.dialog {
             layers.push(self.ops_dialog(dialog, p, window, cx));

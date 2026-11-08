@@ -13,6 +13,11 @@ impl Root {
         if self.has_dialog() {
             return;
         }
+        // Text selected in the operations panel: Ctrl+C copies it (a click anywhere else drops the selection).
+        if self.fops.panel_open && crate::widgets::selectable::handle_key(&self.fops.selection, e, cx) {
+            cx.stop_propagation();
+            return;
+        }
         if let Some(cmd) = Self::backtick_command(e) {
             cx.stop_propagation();
             return self.run_command(cmd, window, cx);

@@ -5,10 +5,11 @@
 
 use super::{Operations, card, progress};
 use crate::theme::{Palette, metrics as m, mix};
+use crate::widgets::selectable::Selectable;
 use crate::widgets::{Tooltip, button, flat_button};
 use filemar_core::i18n::t;
 use gpui::{
-    AnyElement, App, BorrowAppContext as _, ClipboardItem, FontWeight, InteractiveElement as _, IntoElement,
+    AnyElement, App, BorrowAppContext as _, ClipboardItem, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
@@ -16,6 +17,7 @@ use gpui::{
 pub fn panel(
     p: &'static Palette,
     reduced: bool,
+    selection: &Entity<Selectable>,
     close: impl Fn(&mut Window, &mut App) + 'static,
     window: &mut Window,
     cx: &App,
@@ -42,7 +44,7 @@ pub fn panel(
     }
     // Newest first: what the user just started is at the top.
     for task in ops.tasks.iter().rev() {
-        cards = cards.child(card::card(task, p, reduced));
+        cards = cards.child(card::card(task, p, reduced, selection, cx));
     }
     div()
         .id("ops-panel")

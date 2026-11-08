@@ -11,7 +11,7 @@ use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_core::undo::{self, UndoEntry, UndoStack};
 use filemar_platform::AppInfo;
-use gpui::{BorrowAppContext as _, Context, Entity, FocusHandle, Window};
+use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Window};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -49,6 +49,8 @@ pub struct FileOpsState {
     pub(super) open_with: HashMap<String, Vec<AppInfo>>,
     /// The file drag (its address) that was already handed to the system or refused there.
     pub(super) drag_out_tried: usize,
+    /// Selected error text in the operations panel (Ctrl+C copies it; any click elsewhere drops it).
+    pub selection: Entity<crate::widgets::selectable::Selectable>,
 }
 
 impl FileOpsState {
@@ -65,6 +67,7 @@ impl FileOpsState {
             message_seq: 0,
             open_with: HashMap::new(),
             drag_out_tried: 0,
+            selection: cx.new(crate::widgets::selectable::Selectable::new),
         }
     }
 }
