@@ -1,9 +1,10 @@
 # filemar
 
-A fast, lightweight file manager for **Windows and Linux**, written in Rust with [egui](https://github.com/emilk/egui).
+A fast, lightweight file manager for **Windows and Linux**, written in Rust with [GPUI](https://www.gpui.rs/), the UI
+framework of the Zed editor.
 
-Status: early development (phases 0–3 done: spike, project setup, core logic, platform layer). The app currently
-opens an empty window.
+Status: in development – tabs and tab groups, five views, dual pane, search and quick filters, preview and quick
+look, embedded terminals, background file operations with undo, settings, self-update.
 See [`PLAN.md`](PLAN.md) for scope, performance targets and phases.
 
 ## Building
@@ -52,8 +53,8 @@ Unpack a release (`filemar-<v>-linux-<arch>.zip` or `.tar.gz`) and run `./instal
 updates itself) or `sudo ./install.sh --system` (for all users, `/usr/local`). `./install.sh --uninstall` removes it.
 Release ZIPs are built from a git commit or tag with `./scripts/release.sh [<tag>] [--tag]`.
 
-## Renderers
+## Rendering
 
-filemar draws its UI either on the CPU (works everywhere, including VMs and RDP sessions without a GPU) or on
-the GPU via wgpu (DX12 / Vulkan / Metal). For now the CPU renderer is the default; select one with
-`FILEMAR_RENDERER=cpu` or `FILEMAR_RENDERER=gpu`. Automatic selection follows in a later phase.
+GPUI draws on the GPU: Vulkan on Linux, DirectX 11 on Windows. Machines without a GPU (VMs, RDP sessions) use the
+system's software adapter (WARP on Windows, llvmpipe on Linux). The first build fetches Zed's repository for GPUI
+(pinned to one commit in `Cargo.toml`) and takes a few minutes.

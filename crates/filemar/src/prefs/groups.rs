@@ -1,178 +1,270 @@
 //! Tab groups page: the groups of all windows in tab bar order – name, color, order, move to another or a new
-//! window, ungroup, close – and a new group with a tab of the current folder. Every change shows in the tab bars at
-//! once: this window's groups are changed directly, other windows' groups through `Request::TabCmd`.
+//! window, ungroup, close – and a new group with a tab of the current folder. The page works through a
+//! [`GroupHost`] the window provides (`app/group_host.rs`), so every change
+//! shows in the tab bars at once.
 
-use super::WindowParts;
+use super::SettingsDialog;
 use super::rows::Rows;
-use crate::app::{GroupInfo, Request, Shared};
-use crate::tabs::menu::{self, TabCmd};
 use crate::theme::metrics as m;
-use egui::{RichText, Sense, Stroke, Ui, vec2};
-use filemar_core::folder_colors::PALETTE;
+use crate::widgets::controls::{rgb, small_button, swatch};
+use crate::widgets::dropdown::menu_button;
+use crate::widgets::menu::MenuEntry;
+use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
+use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::i18n::t;
 use filemar_core::tf;
+use gpui::{
+    App, AppContext as _, Context, Entity, FontWeight, ParentElement as _, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Window, div, px,
+};
 use std::collections::HashMap;
+use std::rc::Rc;
 
-/// Names being edited, by group id (the tab bar shows each keystroke).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroupInfo {
+    pub id: String,
+    pub name: String,
+    pub color: Rgb,
+    /// Member tabs.
+    pub tabs: usize,
+}
+
+/// One window of this or another filemar process.
+#[derive(Clone, Debug)]
+pub struct WindowInfo {
+    pub id: String,
+    /// Title of the window (its active tab).
+    pub title: String,
+    pub tabs: usize,
+    /// Groups in tab bar order (empty for windows of other processes: groups can only move there).
+    pub groups: Vec<GroupInfo>,
+    /// The window the settings are open in.
+    pub own: bool,
+}
+
+/// A change of a group.
+#[derive(Clone, Debug)]
+pub enum GroupCmd {
+    Rename(String, String),
+    Recolor(String, Rgb),
+    /// Move the group one place up (`true`) or down in its window.
+    Reorder(String, bool),
+    MoveToNewWindow(String),
+    /// Move the group to the window with this id.
+    MoveToWindow(String, String),
+    /// Dissolve the group; its tabs stay open.
+    Ungroup(String),
+    /// Close the group with its tabs.
+    Close(String),
+    /// A new tab of the current folder in a new group, in the own window.
+    NewGroup,
+}
+
+/// What the groups page needs from the windows. `windows` lists all windows (this one marked `own`); `apply` carries
+/// out a command in window `window` (an id from `windows`).
+pub trait GroupHost {
+    fn windows(&self, cx: &App) -> Vec<WindowInfo>;
+    fn apply(&self, window: &str, cmd: GroupCmd, cx: &mut App);
+}
+
+/// Name fields being edited, by group id (the tab bar shows each keystroke).
 #[derive(Default)]
 pub struct GroupsPage {
-    names: HashMap<String, String>,
+    names: HashMap<String, (Entity<TextInput>, Subscription)>,
 }
-
-/// One window on the page.
-struct Window<'a> {
-    id: &'a str,
-    /// "Window 2" (empty while only one window is open).
-    label: String,
-    title: &'a str,
-    tabs: usize,
-    groups: Vec<GroupInfo>,
-}
-
-/// A group command and the window it is for (`None`: this window).
-type Cmds = Vec<(Option<String>, TabCmd)>;
 
 impl GroupsPage {
-    pub fn ui(&mut self, r: &mut Rows, ui: &mut Ui, shared: &mut Shared, win: &mut WindowParts) {
-        r.section(ui, t("Groups of all windows"));
-        let several = shared.windows.len() + shared.peers.len() > 1;
-        let own_title = win.tabs.active_tab().title().into_owned();
-        let windows: Vec<Window> = shared
-            .windows
-            .iter()
-            .enumerate()
-            .map(|(n, w)| {
-                let own = w.id == win.id;
-                Window {
-                    id: &w.id,
-                    label: if several { tf!("Window {}", n + 1) } else { String::new() },
-                    title: if own { &own_title } else { &w.title },
-                    tabs: if own { win.tabs.tabs.len() } else { w.tabs },
-                    groups: if own { win.tabs.group_infos() } else { w.groups.clone() },
-                }
-            })
-            .chain(shared.peers.iter().enumerate().map(|(n, w)| Window {
-                // Windows of other filemar processes: groups can move there.
-                id: &w.id,
-                label: tf!("Window {}", shared.windows.len() + n + 1),
-                title: &w.title,
-                tabs: 0,
-                groups: Vec::new(),
-            }))
-            .collect();
-        let mut cmds: Cmds = Vec::new();
-        if windows.iter().all(|w| w.groups.is_empty()) && r.visible(ui, &[t("No tab groups yet.")]) {
-            ui.label(RichText::new(t("No tab groups yet.")).color(r.palette.text_secondary));
+    pub fn rows(
+        &mut self,
+        r: &mut Rows,
+        host: Rc<dyn GroupHost>,
+        window: &mut Window,
+        cx: &mut Context<SettingsDialog>,
+    ) {
+        let p = r.p;
+        r.section(t("Groups of all windows"));
+        let windows = host.windows(cx);
+        let several = windows.len() > 1;
+        let label = |n: usize| if several { tf!("Window {}", n + 1) } else { String::new() };
+        if windows.iter().all(|w| w.groups.is_empty()) && r.visible(&[t("No tab groups yet.")]) {
+            r.add(div().text_color(p.text_secondary).child(t("No tab groups yet.")));
         }
-        for w in &windows {
+        for (n, w) in windows.iter().enumerate() {
             if w.groups.is_empty() {
                 continue;
             }
-            if several && r.visible(ui, &[&w.label, w.title]) {
-                let mut head = format!("{}  ·  {}", w.label, w.title);
-                if w.id == win.id {
+            if several && r.visible(&[&label(n), &w.title]) {
+                let mut head = format!("{}  ·  {}", label(n), w.title);
+                if w.own {
                     head.push_str(&format!("  ({})", t("this window")));
                 }
-                ui.add_space(4.0);
-                ui.label(RichText::new(head).strong());
+                r.add(div().pt(px(4.0)).font_weight(FontWeight::SEMIBOLD).child(head));
             }
-            let target = (w.id != win.id).then(|| w.id.to_owned());
             for (k, group) in w.groups.iter().enumerate() {
-                if !r.visible(ui, &[&group.name, t("Group")]) {
+                if !r.visible(&[&group.name, t("Group")]) {
                     continue;
                 }
-                let mut push = |cmd: TabCmd| cmds.push((target.clone(), cmd));
-                let last = k + 1 == w.groups.len();
-                self.group_ui(r, ui, group, &mut push);
-                ui.horizontal(|ui| {
-                    ui.add_space(22.0);
-                    let tabs_text = if group.tabs == 1 { t("1 tab").to_owned() } else { tf!("{} tabs", group.tabs) };
-                    ui.label(RichText::new(tabs_text).small().color(r.palette.text_secondary));
-                    actions_ui(ui, group, (k == 0, last), w, &windows, &mut push);
-                });
-                ui.add_space(6.0);
+                let name = self.name_field(group, &w.id, host.clone(), window, cx);
+                let cmd = |c: GroupCmd| {
+                    let (host, wid) = (host.clone(), w.id.clone());
+                    move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+                        host.apply(&wid, c.clone(), cx);
+                        cx.refresh_windows();
+                    }
+                };
+                let mut colors = div().flex().items_center().gap(px(0.0));
+                for (ci, (color_name, color)) in PALETTE.into_iter().enumerate() {
+                    colors = colors.child(
+                        swatch(
+                            gpui::SharedString::from(format!("{}-c{ci}", group.id)),
+                            rgb(color),
+                            14.0,
+                            group.color == color,
+                            p,
+                        )
+                        .tooltip(Tooltip::text(t(color_name)))
+                        .on_click(cmd(GroupCmd::Recolor(group.id.clone(), color))),
+                    );
+                }
+                r.add(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(div().size(px(12.0)).rounded(px(6.0)).bg(rgb(group.color)))
+                        .child(text_field(&name, p, window, cx).w(px(200.0)))
+                        .child(colors),
+                );
+                let gid = group.id.clone();
+                let tabs_text = if group.tabs == 1 { t("1 tab").to_owned() } else { tf!("{} tabs", group.tabs) };
+                let (first, last) = (k == 0, k + 1 == w.groups.len());
+                let up = small_button(gpui::SharedString::from(format!("{gid}-up")), "↑", !first, p)
+                    .tooltip(Tooltip::text(t("Move up")));
+                let down = small_button(gpui::SharedString::from(format!("{gid}-down")), "↓", !last, p)
+                    .tooltip(Tooltip::text(t("Move down")));
+                let up = if first { up } else { up.on_click(cmd(GroupCmd::Reorder(gid.clone(), true))) };
+                let down = if last { down } else { down.on_click(cmd(GroupCmd::Reorder(gid.clone(), false))) };
+                let move_menu = self.move_menu(r, group, w, &windows, host.clone(), cx);
+                r.add(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .pl(px(20.0))
+                        .pb(px(6.0))
+                        .child(
+                            div()
+                                .text_size(px(m::FONT_SMALL))
+                                .text_color(p.text_secondary)
+                                .pr(px(8.0))
+                                .child(tabs_text),
+                        )
+                        .child(up)
+                        .child(down)
+                        .child(move_menu)
+                        .child(
+                            small_button(gpui::SharedString::from(format!("{gid}-ungroup")), t("Ungroup"), true, p)
+                                .tooltip(Tooltip::text(t("The tabs stay open")))
+                                .on_click(cmd(GroupCmd::Ungroup(gid.clone()))),
+                        )
+                        .child(
+                            small_button(gpui::SharedString::from(format!("{gid}-close")), t("Close group"), true, p)
+                                .tooltip(Tooltip::text(t("Closes its tabs as well")))
+                                .on_click(cmd(GroupCmd::Close(gid.clone()))),
+                        ),
+                );
             }
         }
-        if r.visible(ui, &[t("New group"), t("Tab groups")]) {
-            ui.add_space(4.0);
-            if ui.button(t("New group")).on_hover_text(t("A new tab of the current folder in a new group")).clicked() {
-                let tabs = &mut *win.tabs;
-                let path = tabs.active_tab().path.clone();
-                let at = tabs.open(path, Some(tabs.tabs.len()), None, true);
-                cmds.push((None, TabCmd::AddToNewGroup(at)));
-            }
+        if r.visible(&[t("New group"), t("Tab groups")]) {
+            let own = windows.iter().find(|w| w.own).map(|w| w.id.clone()).unwrap_or_default();
+            let host = host.clone();
+            r.add(
+                div().flex().pt(px(4.0)).child(
+                    button("new-group", t("New group"), p)
+                        .tooltip(Tooltip::text(t("A new tab of the current folder in a new group")))
+                        .on_click(move |_, _, cx| {
+                            host.apply(&own, GroupCmd::NewGroup, cx);
+                            cx.refresh_windows();
+                        }),
+                ),
+            );
         }
-        let known: Vec<String> = windows.iter().flat_map(|w| w.groups.iter().map(|g| g.id.clone())).collect();
-        drop(windows);
-        for (target, cmd) in cmds {
-            match target {
-                None => menu::apply(win.tabs, cmd, win.out),
-                Some(window) => shared.requests.push(Request::TabCmd { window, cmd }),
-            }
-        }
-        self.names.retain(|id, _| known.contains(id));
+        let known: Vec<&String> = windows.iter().flat_map(|w| w.groups.iter().map(|g| &g.id)).collect();
+        self.names.retain(|id, _| known.contains(&id));
     }
 
-    /// Color dot, name field and color swatches of `group`.
-    fn group_ui(&mut self, r: &Rows, ui: &mut Ui, group: &GroupInfo, push: &mut impl FnMut(TabCmd)) {
-        let name = self.names.entry(group.id.clone()).or_insert_with(|| group.name.clone());
-        ui.horizontal(|ui| {
-            let (dot, _) = ui.allocate_exact_size(vec2(14.0, m::CONTROL_HEIGHT), Sense::hover());
-            ui.painter().circle_filled(dot.center(), 6.0, menu::rgb(group.color));
-            let edit = egui::TextEdit::singleline(name).hint_text(t("Name")).desired_width(200.0);
-            if ui.add(edit).changed() {
-                push(TabCmd::Rename(group.id.clone(), name.clone()));
+    /// The name field of `group` (kept while the page is open, so typing is not interrupted).
+    fn name_field(
+        &mut self,
+        group: &GroupInfo,
+        window_id: &str,
+        host: Rc<dyn GroupHost>,
+        window: &mut Window,
+        cx: &mut Context<SettingsDialog>,
+    ) -> Entity<TextInput> {
+        if let Some((field, _)) = self.names.get(&group.id) {
+            return field.clone();
+        }
+        let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("Name")));
+        field.update(cx, |f, cx| f.set_text(group.name.clone(), cx));
+        let (gid, wid) = (group.id.clone(), window_id.to_owned());
+        let sub = cx.subscribe(&field, move |_, field, e: &InputEvent, cx| match e {
+            InputEvent::Changed => {
+                let name = field.read(cx).text().to_owned();
+                host.apply(&wid, GroupCmd::Rename(gid.clone(), name), cx);
+                cx.refresh_windows();
             }
-            for (color_name, color) in PALETTE {
-                let (rect, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
-                ui.painter().circle_filled(rect.center(), 7.0, menu::rgb(color));
-                if group.color == color {
-                    ui.painter().circle_stroke(rect.center(), 9.0, Stroke::new(1.5, r.palette.text));
-                } else if resp.hovered() {
-                    ui.painter().circle_stroke(rect.center(), 9.0, Stroke::new(1.0, r.palette.text_tertiary));
-                }
-                if resp.on_hover_text(t(color_name)).clicked() {
-                    push(TabCmd::Recolor(group.id.clone(), color));
-                }
-            }
+            InputEvent::Cancel => cx.emit(super::SettingsEvent::Close),
+            _ => {}
         });
+        self.names.insert(group.id.clone(), (field.clone(), sub));
+        field
     }
-}
 
-/// Order, move to window, ungroup and close for `group` of window `w`; `ends`: first / last group of the window.
-fn actions_ui(
-    ui: &mut Ui,
-    group: &GroupInfo,
-    (first, last): (bool, bool),
-    w: &Window,
-    windows: &[Window],
-    push: &mut impl FnMut(TabCmd),
-) {
-    let gid = || group.id.clone();
-    if ui.add_enabled(!first, egui::Button::new("↑").small()).on_hover_text(t("Move up")).clicked() {
-        push(TabCmd::ReorderGroup(gid(), true));
-    }
-    if ui.add_enabled(!last, egui::Button::new("↓").small()).on_hover_text(t("Move down")).clicked() {
-        push(TabCmd::ReorderGroup(gid(), false));
-    }
-    ui.menu_button(RichText::new(t("Move to window")).small(), |ui| {
-        let can_new = group.tabs < w.tabs;
-        if ui.add_enabled(can_new, egui::Button::new(t("New window"))).clicked() {
-            push(TabCmd::MoveGroupToNewWindow(gid()));
-            ui.close();
-        }
-        for other in windows.iter().filter(|o| o.id != w.id) {
-            let button = egui::Button::new(other.label.as_str()).shortcut_text(other.title);
-            if ui.add(button).clicked() {
-                push(TabCmd::MoveGroupToWindow(gid(), other.id.to_owned()));
-                ui.close();
-            }
-        }
-    });
-    if ui.small_button(t("Ungroup")).on_hover_text(t("The tabs stay open")).clicked() {
-        push(TabCmd::Ungroup(gid()));
-    }
-    if ui.small_button(t("Close group")).on_hover_text(t("Closes its tabs as well")).clicked() {
-        push(TabCmd::CloseGroup(gid()));
+    /// "Move to window": a new window (when the group is not the whole window) or one of the other windows.
+    fn move_menu(
+        &self,
+        r: &Rows,
+        group: &GroupInfo,
+        w: &WindowInfo,
+        windows: &[WindowInfo],
+        host: Rc<dyn GroupHost>,
+        cx: &mut Context<SettingsDialog>,
+    ) -> gpui::AnyElement {
+        let gid = group.id.clone();
+        let (wid, can_new) = (w.id.clone(), group.tabs < w.tabs);
+        let others: Vec<(String, String, String)> = windows
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| o.id != w.id)
+            .map(|(n, o)| (o.id.clone(), tf!("Window {}", n + 1), o.title.clone()))
+            .collect();
+        menu_button(
+            &r.menus,
+            format!("move-{gid}"),
+            small_button(gpui::SharedString::from(format!("{gid}-move")), t("Move to window"), true, r.p),
+            24.0,
+            |d: &mut SettingsDialog| &mut d.menus,
+            move |_| {
+                let apply = |cmd: GroupCmd| {
+                    let (host, wid) = (host.clone(), wid.clone());
+                    move |_: &mut Window, cx: &mut App| {
+                        host.apply(&wid, cmd.clone(), cx);
+                        cx.refresh_windows();
+                    }
+                };
+                let mut entries = vec![
+                    MenuEntry::item(t("New window"), apply(GroupCmd::MoveToNewWindow(gid.clone()))).enabled(can_new),
+                ];
+                for (id, label, title) in &others {
+                    entries.push(
+                        MenuEntry::item(label.clone(), apply(GroupCmd::MoveToWindow(gid.clone(), id.clone())))
+                            .shortcut(Some(title.clone())),
+                    );
+                }
+                entries
+            },
+            cx,
+        )
     }
 }

@@ -4,11 +4,14 @@
 //! Thumbnails have their own queue and threads: a system thumbnailer may take seconds (a long video, a network
 //! drive) and must never hold up the icons. A request that panics (a broken file in a decoder) is answered with
 //! "no image" and the thread goes on, so thumbnails never stop part-way through a folder.
+//!
+//! Images are converted to GPUI's [`RenderImage`] (BGRA) here, so the UI thread only stores the result.
 
 use filemar_core::folder_colors::Rgb;
 use filemar_platform::{Image, Platform};
+use gpui::RenderImage;
+use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -16,6 +19,12 @@ use std::sync::{Arc, Condvar, Mutex};
 pub const ICON_WORKERS: usize = 2;
 /// Threads serving thumbnails.
 pub const THUMB_WORKERS: usize = 3;
+
+/// Wakes the UI when results are waiting (called from the worker threads).
+pub type Wake = Arc<dyn Fn() + Send + Sync>;
+
+/// Folder generations still shown by some list; requests of other generations are skipped.
+pub type Live = Arc<Mutex<HashSet<u64>>>;
 
 pub enum Job {
     Type { ext: String, dir: bool, px: u32 },
@@ -33,7 +42,8 @@ pub struct Request {
 }
 
 pub enum Output {
-    Image(Option<Image>),
+    /// The image with its size in pixels.
+    Image(Option<(Arc<RenderImage>, u32, u32)>),
     Name(Option<String>),
     /// The folder was left before the request was served.
     Skipped,
@@ -57,9 +67,9 @@ impl Queue {
         self.ready.notify_one();
     }
 
-    /// Drops all waiting requests of other folders than `generation`.
-    pub fn retain_generation(&self, generation: u64) {
-        self.stack.lock().expect("icon queue").retain(|r| r.generation == 0 || r.generation == generation);
+    /// Drops all waiting requests of folder generation `generation` (the folder was left).
+    pub fn drop_generation(&self, generation: u64) {
+        self.stack.lock().expect("icon queue").retain(|r| r.generation != generation);
     }
 
     fn pop(&self) -> Request {
@@ -79,21 +89,22 @@ pub fn spawn(
     count: usize,
     platform: &'static dyn Platform,
     queue: Arc<Queue>,
-    current: Arc<AtomicU64>,
+    live: Live,
     tx: Sender<Done>,
-    ctx: egui::Context,
+    wake: Wake,
 ) {
     for n in 0..count {
-        let (queue, current, tx, ctx) = (queue.clone(), current.clone(), tx.clone(), ctx.clone());
+        let (queue, live, tx, wake) = (queue.clone(), live.clone(), tx.clone(), wake.clone());
         let spawned = std::thread::Builder::new().name(format!("{name}-{n}")).spawn(move || {
             loop {
                 let request = queue.pop();
-                let stale = request.generation != 0 && request.generation != current.load(Ordering::Relaxed);
+                let stale = request.generation != 0
+                    && !live.lock().unwrap_or_else(|e| e.into_inner()).contains(&request.generation);
                 let out = if stale { Output::Skipped } else { run_guarded(platform, request.job) };
                 if tx.send(Done { key: request.key, generation: request.generation, out }).is_err() {
                     return;
                 }
-                ctx.request_repaint();
+                wake();
             }
         });
         if let Err(e) = spawned {
@@ -113,13 +124,28 @@ fn run_guarded(platform: &dyn Platform, job: Job) -> Output {
 }
 
 fn run(platform: &dyn Platform, job: Job) -> Output {
-    match job {
-        Job::Type { ext, dir, px } => Output::Image(platform.type_icon(&ext, dir, px)),
-        Job::Item { path, px } => Output::Image(platform.item_icon(&path, px)),
-        Job::Thumb { path, px } => Output::Image(platform.thumbnail(&path, px)),
-        Job::Folder { color, px } => Output::Image(platform.type_icon("", true, px).map(|i| recolor(i, color))),
-        Job::TypeName { ext, dir } => Output::Name(platform.type_name(&ext, dir)),
+    let image = match job {
+        Job::Type { ext, dir, px } => platform.type_icon(&ext, dir, px),
+        Job::Item { path, px } => platform.item_icon(&path, px),
+        Job::Thumb { path, px } => platform.thumbnail(&path, px),
+        Job::Folder { color, px } => platform.type_icon("", true, px).map(|i| recolor(i, color)),
+        Job::TypeName { ext, dir } => return Output::Name(platform.type_name(&ext, dir)),
+    };
+    Output::Image(image.and_then(render_image))
+}
+
+/// The platform's RGBA image as a GPUI image (BGRA, as the sprite atlas wants it).
+fn render_image(mut image: Image) -> Option<(Arc<RenderImage>, u32, u32)> {
+    let (w, h) = (image.width, image.height);
+    if w == 0 || h == 0 || image.rgba.len() != (w as usize) * (h as usize) * 4 {
+        return None;
     }
+    for p in image.rgba.as_chunks_mut::<4>().0 {
+        p.swap(0, 2);
+    }
+    let buffer = image::RgbaImage::from_raw(w, h, image.rgba)?;
+    let frame = image::Frame::new(buffer);
+    Some((Arc::new(RenderImage::new(smallvec::smallvec![frame])), w, h))
 }
 
 /// Paints a folder icon in `color`, keeping its shading: each pixel gets the color scaled by its brightness

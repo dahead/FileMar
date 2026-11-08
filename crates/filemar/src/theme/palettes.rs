@@ -1,28 +1,33 @@
 //! Color palettes of all themes. Light/Dark follow Windows 11 (Fluent); the named schemes are FileMan's.
 
-use egui::Color32;
 use filemar_core::settings::Theme;
+use gpui::Rgba;
 
 pub struct Palette {
     pub dark: bool,
     /// Title bar / tab strip.
-    pub window: Color32,
+    pub window: Rgba,
     /// Toolbar, sidebar, menu bar, status bar.
-    pub layer: Color32,
+    pub layer: Rgba,
     /// File list, text fields.
-    pub content: Color32,
+    pub content: Rgba,
     /// Menus, drop-downs, tooltips, dialogs.
-    pub popup: Color32,
-    pub text: Color32,
-    pub text_secondary: Color32,
+    pub popup: Rgba,
+    pub text: Rgba,
+    pub text_secondary: Rgba,
     /// Placeholders, disabled text.
-    pub text_tertiary: Color32,
-    pub divider: Color32,
-    pub accent: Color32,
+    pub text_tertiary: Rgba,
+    pub divider: Rgba,
+    pub accent: Rgba,
 }
 
-const fn c(rgb: u32) -> Color32 {
-    Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
+/// `0xRRGGBB` as an opaque GPUI color (const, so the theme table stays a set of constants).
+pub const fn c(rgb: u32) -> Rgba {
+    Rgba { r: channel(rgb, 16), g: channel(rgb, 8), b: channel(rgb, 0), a: 1.0 }
+}
+
+const fn channel(rgb: u32, shift: u32) -> f32 {
+    ((rgb >> shift) & 0xFF) as f32 / 255.0
 }
 
 // One argument per palette field keeps the theme table readable as one row per theme.
@@ -65,7 +70,7 @@ static SYSTEM_ACCENT: std::sync::OnceLock<[Palette; 2]> = std::sync::OnceLock::n
 
 /// Uses the system's accent color (`light` on light backgrounds, `dark` on dark ones) in the System, Light and
 /// Dark themes. Only the first call counts; returns whether it did.
-pub fn set_system_accent(light: Color32, dark: Color32) -> bool {
+pub fn set_system_accent(light: Rgba, dark: Rgba) -> bool {
     SYSTEM_ACCENT.set([Palette { accent: light, ..table::LIGHT }, Palette { accent: dark, ..table::DARK }]).is_ok()
 }
 

@@ -1,173 +1,261 @@
 //! Updates page: automatic checks, the state of the update (check, download with progress, restart) and extra
-//! update sources. The work runs in [`crate::update`]; this page only shows it and starts the next step.
+//! update sources. The work runs in the self-update (`crate::update`); this page shows it through an
+//! [`UpdateHost`] (`app/update_host.rs`) and starts the next step.
 
-use super::rows::Rows;
-use crate::app::{Request, Shared};
+use super::SettingsDialog;
+use super::rows::{Rows, update_settings};
+use crate::shared::Shared;
 use crate::theme::metrics as m;
-use crate::update::Phase;
-use egui::{RichText, Ui, vec2};
+use crate::widgets::controls::{busy_indicator, error_color, help_text, progress_bar};
+use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::i18n::t;
+use filemar_core::settings::Settings;
 use filemar_core::tf;
 use filemar_core::update::{RELEASES_PAGE, Release};
 use filemar_platform::ParentWindow;
+use gpui::{
+    AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, IntoElement as _, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+use std::rc::Rc;
 
-pub fn ui(r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
-    let mut changed = false;
-    r.section(ui, t("New versions"));
-    changed |= r.toggle(
-        ui,
+/// Where the update stands (the egui app's `update::Phase`).
+#[derive(Clone, Debug, Default)]
+pub enum UpdatePhase {
+    #[default]
+    Idle,
+    Checking,
+    UpToDate,
+    Available(Release),
+    Downloading {
+        release: Release,
+        done: u64,
+        total: u64,
+    },
+    Ready {
+        release: Release,
+    },
+    Failed {
+        message: String,
+        release: Option<Release>,
+    },
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct UpdateState {
+    pub phase: UpdatePhase,
+    /// "14:05" of the last check.
+    pub checked_at: Option<String>,
+}
+
+/// What the updates page needs from the self-update. The host refreshes the windows when its state changes
+/// (download progress), so the page follows.
+pub trait UpdateHost {
+    fn state(&self, cx: &App) -> UpdateState;
+    /// Installed by a package manager: filemar only points to the new version.
+    fn managed(&self, cx: &App) -> bool;
+    /// File operations are running (restarting waits for them).
+    fn busy(&self, cx: &App) -> bool;
+    fn check_now(&self, cx: &mut App);
+    fn download(&self, cx: &mut App);
+    fn cancel(&self, cx: &mut App);
+    /// Skip the available version (stored in the settings).
+    fn skip(&self, cx: &mut App);
+    /// Restart into the downloaded version.
+    fn install(&self, cx: &mut App);
+}
+
+pub fn rows(
+    r: &mut Rows,
+    s: &Settings,
+    host: Rc<dyn UpdateHost>,
+    d: &mut SettingsDialog,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
+    let p = r.p;
+    r.section(t("New versions"));
+    r.toggle(
         t("Check for updates automatically"),
         t("20 seconds after the start and every 4 hours. Nothing is downloaded without asking."),
-        &mut shared.settings.check_for_updates,
+        s.check_for_updates,
+        |s, v| s.check_for_updates = v,
     );
-    let texts = [t("Check now"), t("Update now"), t("Version"), t("Skip this version")];
-    if r.visible(ui, &texts) {
-        ui.add_space(6.0);
-        changed |= state_ui(ui, r, shared);
+    if r.visible(&[t("Check now"), t("Update now"), t("Version"), t("Skip this version")]) {
+        r.add(state(&host, p, cx).pt(px(6.0)));
     }
 
-    r.section(ui, t("Update sources"));
+    r.section(t("Update sources"));
     let help = t("filemar looks for new versions on Codeberg. Network folders or web addresses that hold a \
                   filemar-update-….json can be added, separated by semicolons; the newest version of all sources wins.");
-    if r.visible(ui, &[t("Update sources"), help]) {
-        let edit = egui::TextEdit::multiline(&mut shared.settings.update_url)
-            .hint_text("\\\\server\\share\\filemar; https://example.org/filemar/")
-            .desired_rows(2)
-            .desired_width(m::SETTINGS_LABEL_WIDTH + m::SETTINGS_CHOICE_WIDTH);
-        changed |= ui.add(edit).changed();
-        ui.label(RichText::new(help).small().color(r.palette.text_secondary));
+    if r.visible(&[t("Update sources"), help]) {
+        let field = sources_field(d, s, window, cx);
+        r.add(text_field(&field, p, window, cx).w(px(m::SETTINGS_LABEL_WIDTH + m::SETTINGS_CHOICE_WIDTH)));
+        r.add(help_text(help, p));
     }
-    changed
 }
 
-/// The current state with the buttons for the next step; returns true when the settings changed (skip).
-fn state_ui(ui: &mut Ui, r: &Rows, shared: &mut Shared) -> bool {
-    let current = filemar_core::VERSION;
-    let (phase, checked_at) = {
-        let state = shared.update.state();
-        (state.phase.clone(), state.checked_at.clone())
-    };
-    let managed = shared.update.installation().is_none();
-    let secondary = r.palette.text_secondary;
-    let mut changed = false;
-    let mut can_check = true;
-    match &phase {
-        Phase::Idle => {
-            ui.label(tf!("filemar {} – not checked for updates yet.", current));
-        }
-        Phase::Checking => {
-            can_check = false;
-            ui.horizontal(|ui| {
-                ui.add(egui::Spinner::new());
-                ui.label(t("Looking for updates …"));
-            });
-        }
-        Phase::UpToDate => {
-            ui.label(tf!("filemar {} is up to date.", current));
-        }
-        Phase::Available(release) => {
-            release_ui(ui, release, secondary);
-            if managed {
-                managed_ui(ui, shared, secondary);
-            } else {
-                ui.horizontal(|ui| {
-                    let button = primary(r, t("Update now")).min_size(vec2(120.0, m::CONTROL_HEIGHT));
-                    if ui.add(button).clicked() {
-                        shared.update.download();
-                    }
-                    if ui.button(t("Skip this version")).clicked() {
-                        shared.update.skip(&mut shared.settings);
-                        changed = true;
-                    }
-                });
-            }
-        }
-        Phase::Downloading { release, done, total } => {
-            can_check = false;
-            ui.label(tf!("Downloading filemar {} …", release.version));
-            ui.horizontal(|ui| {
-                let fraction = if *total > 0 { (*done as f32 / *total as f32).min(1.0) } else { 0.0 };
-                let text = tf!("{} of {} MB", mb(*done), mb(*total));
-                let bar = egui::ProgressBar::new(fraction).text(text).desired_width(m::SETTINGS_CHOICE_WIDTH * 1.5);
-                ui.add(bar);
-                if ui.button(t("Cancel")).clicked() {
-                    shared.update.cancel();
-                }
-            });
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
-        }
-        Phase::Ready { release, .. } => {
-            can_check = false;
-            ui.label(RichText::new(tf!("filemar {} is ready to be installed.", release.version)).strong());
-            let busy = shared.ops.active_count() > 0;
-            ui.horizontal(|ui| {
-                let button = primary(r, t("Restart filemar now")).min_size(vec2(160.0, m::CONTROL_HEIGHT));
-                if ui.add_enabled(!busy, button).clicked() {
-                    shared.requests.push(Request::InstallUpdate);
-                }
-                let note = if busy {
-                    t("Waiting for the file operations to finish.")
-                } else {
-                    t("Windows and tabs come back after the restart.")
-                };
-                ui.label(RichText::new(note).small().color(secondary));
-            });
-        }
-        Phase::Failed { message, release } => {
-            ui.label(RichText::new(message).color(ui.visuals().error_fg_color));
-            if release.is_some() && !managed && ui.button(t("Try again")).clicked() {
-                shared.update.download();
-            }
-        }
+/// The update sources field (one line; semicolons separate the sources).
+fn sources_field(
+    d: &mut SettingsDialog,
+    s: &Settings,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) -> Entity<TextInput> {
+    if let Some((field, _)) = &d.update_url {
+        return field.clone();
     }
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        if ui.add_enabled(can_check, egui::Button::new(t("Check now"))).clicked() {
-            shared.update.check_now();
-        }
-        if let Some(at) = checked_at {
-            ui.label(RichText::new(tf!("Last checked at {}", at)).small().color(secondary));
-        }
+    let field = cx.new(|cx| {
+        TextInput::new(window, cx).with_placeholder("\\\\server\\share\\filemar; https://example.org/filemar/")
     });
-    changed
+    field.update(cx, |f, cx| f.set_text(s.update_url.clone(), cx));
+    let sub = cx.subscribe(&field, |_, field, e: &InputEvent, cx| match e {
+        InputEvent::Changed => {
+            let text = field.read(cx).text().to_owned();
+            update_settings(cx, |s| s.update_url = text);
+        }
+        InputEvent::Cancel => cx.emit(super::SettingsEvent::Close),
+        _ => {}
+    });
+    d.update_url = Some((field.clone(), sub));
+    field
 }
 
-fn release_ui(ui: &mut Ui, release: &Release, secondary: egui::Color32) {
-    ui.label(RichText::new(tf!("filemar {} is available", release.version)).strong());
+/// The current state with the buttons for the next step.
+fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<SettingsDialog>) -> Div {
+    let current = filemar_core::VERSION;
+    let UpdateState { phase, checked_at } = host.state(cx);
+    let managed = host.managed(cx);
+    let act = |f: fn(&dyn UpdateHost, &mut App)| {
+        let host = host.clone();
+        move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| f(host.as_ref(), cx)
+    };
+    let mut out = div().flex().flex_col().gap(px(6.0));
+    let mut can_check = true;
+    let line: AnyElement = match &phase {
+        UpdatePhase::Idle => div().child(tf!("filemar {} – not checked for updates yet.", current)).into_any_element(),
+        UpdatePhase::Checking => {
+            can_check = false;
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .child(busy_indicator("checking", 80.0, p))
+                .child(t("Looking for updates …"))
+                .into_any_element()
+        }
+        UpdatePhase::UpToDate => div().child(tf!("filemar {} is up to date.", current)).into_any_element(),
+        UpdatePhase::Available(release) => {
+            let mut block = release_view(release, p);
+            if managed {
+                let platform = Shared::get(cx).platform;
+                block = block
+                    .child(help_text(
+                        t("This copy of filemar was installed by a package manager, which also updates it."),
+                        p,
+                    ))
+                    .child(div().flex().child(button("download-page", t("Open download page"), p).on_click(
+                        move |_, _, _| {
+                            crate::dialogs::spawn_worker("open-releases", move || {
+                                if let Err(e) = platform.open(std::path::Path::new(RELEASES_PAGE), ParentWindow(0)) {
+                                    eprintln!("cannot open {RELEASES_PAGE}: {e}");
+                                }
+                            });
+                        },
+                    )));
+            } else {
+                block = block.child(
+                    div()
+                        .flex()
+                        .gap(px(8.0))
+                        .child(primary_button("update-now", t("Update now"), p).on_click(act(|h, cx| h.download(cx))))
+                        .child(button("skip", t("Skip this version"), p).on_click(act(|h, cx| h.skip(cx)))),
+                );
+            }
+            block.into_any_element()
+        }
+        UpdatePhase::Downloading { release, done, total } => {
+            can_check = false;
+            let fraction = if *total > 0 { (*done as f32 / *total as f32).min(1.0) } else { 0.0 };
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .child(tf!("Downloading filemar {} …", release.version))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(12.0))
+                        .child(progress_bar(fraction, m::SETTINGS_CHOICE_WIDTH * 1.5, p))
+                        .child(help_text(tf!("{} of {} MB", mb(*done), mb(*total)), p))
+                        .child(button("cancel-download", t("Cancel"), p).on_click(act(|h, cx| h.cancel(cx)))),
+                )
+                .into_any_element()
+        }
+        UpdatePhase::Ready { release } => {
+            can_check = false;
+            let busy = host.busy(cx);
+            let restart = primary_button("restart", t("Restart filemar now"), p);
+            let restart = if busy { restart.opacity(0.5) } else { restart.on_click(act(|h, cx| h.install(cx))) };
+            let note = if busy {
+                t("Waiting for the file operations to finish.")
+            } else {
+                t("Windows and tabs come back after the restart.")
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(tf!("filemar {} is ready to be installed.", release.version)),
+                )
+                .child(div().flex().items_center().gap(px(12.0)).child(restart).child(help_text(note, p)))
+                .into_any_element()
+        }
+        UpdatePhase::Failed { message, release } => {
+            let mut block =
+                div().flex().flex_col().gap(px(6.0)).child(div().text_color(error_color(p)).child(message.clone()));
+            if release.is_some() && !managed {
+                block = block.child(
+                    div().flex().child(button("retry", t("Try again"), p).on_click(act(|h, cx| h.download(cx)))),
+                );
+            }
+            block.into_any_element()
+        }
+    };
+    out = out.child(line);
+    let check = button("check-now", t("Check now"), p);
+    let check = if can_check {
+        check.on_click(act(|h, cx| h.check_now(cx)))
+    } else {
+        crate::widgets::controls::disabled_button("check-now", t("Check now"), p)
+    };
+    let mut row = div().flex().items_center().gap(px(12.0)).pt(px(4.0)).child(check);
+    if let Some(at) = checked_at {
+        row = row.child(help_text(tf!("Last checked at {}", at), p));
+    }
+    out.child(row)
+}
+
+fn release_view(release: &Release, p: &crate::theme::Palette) -> Div {
     let mut details = tf!("Installed: {}", filemar_core::VERSION);
     if !release.date.is_empty() {
         details.push_str(" · ");
         details.push_str(&tf!("released {}", release.date));
     }
-    ui.label(RichText::new(details).small().color(secondary));
+    let mut block = div()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .child(div().font_weight(FontWeight::SEMIBOLD).child(tf!("filemar {} is available", release.version)))
+        .child(help_text(details, p));
     if !release.notes.trim().is_empty() {
-        ui.add_space(2.0);
-        ui.label(release.notes.trim());
+        block = block.child(div().child(release.notes.trim().to_owned()));
     }
-    ui.add_space(4.0);
-}
-
-/// Installed by a package manager: filemar only points to the new version.
-fn managed_ui(ui: &mut Ui, shared: &Shared, secondary: egui::Color32) {
-    ui.label(
-        RichText::new(t("This copy of filemar was installed by a package manager, which also updates it."))
-            .small()
-            .color(secondary),
-    );
-    if ui.button(t("Open download page")).clicked() {
-        let platform = shared.platform;
-        let _ = std::thread::Builder::new().name("open-releases".into()).spawn(move || {
-            if let Err(e) = platform.open(std::path::Path::new(RELEASES_PAGE), ParentWindow(0)) {
-                eprintln!("cannot open {RELEASES_PAGE}: {e}");
-            }
-        });
-    }
-}
-
-/// The page's main action: an accent-filled button.
-fn primary<'a>(r: &Rows, text: &'a str) -> egui::Button<'a> {
-    let on_accent = if r.palette.dark { egui::Color32::BLACK } else { egui::Color32::WHITE };
-    egui::Button::new(RichText::new(text).color(on_accent)).fill(r.palette.accent)
+    block
 }
 
 fn mb(bytes: u64) -> String {

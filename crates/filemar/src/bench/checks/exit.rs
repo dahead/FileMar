@@ -5,7 +5,6 @@
 
 use super::super::check::{Env, StepFn, act, loaded, sleep};
 use super::fs_util;
-use crate::app::Request;
 use crate::commands::Cmd;
 use filemar_core::settings::ViewMode;
 use std::path::PathBuf;
@@ -46,7 +45,7 @@ fn folder_steps() -> Vec<StepFn<State>> {
     vec![
         act(|s: &mut State, e: &mut Env| {
             if let Some(folder) = s.folders.get(s.next).cloned() {
-                e.app.bench_open_tab(folder);
+                e.open_tab(folder);
             }
         }),
         loaded(),
@@ -77,7 +76,7 @@ pub fn steps() -> Vec<StepFn<State>> {
     })];
     steps.extend(folder_steps());
     steps.extend(vec![
-        act(|s: &mut State, e: &mut Env| e.app.bench_open_tab(s.folders[0].clone())),
+        act(|s: &mut State, e: &mut Env| e.open_tab(s.folders[0].clone())),
         loaded(),
         act(|_, e: &mut Env| {
             e.select(&["picture 00.png"]);
@@ -94,7 +93,7 @@ pub fn steps() -> Vec<StepFn<State>> {
         sleep(Duration::from_millis(2000)),
         act(|s: &mut State, e: &mut Env| {
             e.run(Cmd::View(ViewMode::Details));
-            let tabs = e.app.bench_tabs().tabs.len();
+            let tabs = e.tabs(|t| t.tabs.len());
             let shells = if s.shells { ", 2 shells" } else { "" };
             e.note(format!("used: {} folders in large icons, quick look{shells}, {tabs} tabs", s.folders.len()));
             if !s.ends {
@@ -104,7 +103,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             }
             // The test pictures stay until the next run (the tabs still show them while filemar exits).
             e.expect_exit(&format!("Exit after use ({tabs} tabs) within the time limit"));
-            e.shared.requests.push(Request::Exit);
+            e.run(Cmd::Exit);
         }),
     ]);
     steps

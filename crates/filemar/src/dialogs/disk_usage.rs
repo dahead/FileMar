@@ -1,22 +1,27 @@
-//! Tools → Disk usage: scans the shown folder on a worker and draws it as a squarified treemap, three levels deep.
-//! Clicking a folder zooms into it, the path above goes back up; "Show in list" opens the zoomed folder.
+//! Tools → Disk usage: scans the shown folder on a worker and draws it as a squarified treemap, three levels deep
+//! (`treemap`). Clicking a folder zooms into it, the path above goes back up; "Show in list" opens the zoomed
+//! folder. Esc closes it.
 
+use super::treemap::{self, Cell};
+use super::{pump, spawn_worker};
 use crate::list::format;
-use crate::theme::{Palette, metrics as m, mix};
-use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m};
+use crate::widgets::controls::{self, link};
+use crate::widgets::{button, modal, primary_button};
 use filemar_core::control::Control;
 use filemar_core::disk_usage::{self, NodeKind, ScanProgress, UsageTree};
-use filemar_core::folder_colors::PALETTE;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_platform::Platform;
+use gpui::{
+    App, Bounds, Context, Div, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _,
+    Task, Window, canvas, div, prelude::FluentBuilder as _, px,
+};
+use std::cell::RefCell;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
-
-/// Levels drawn below the zoomed folder.
-const DEPTH: u32 = 3;
-/// Height of a folder's name strip inside the map.
-const LABEL: f32 = 16.0;
+use std::rc::Rc;
 
 enum Msg {
     Progress(ScanProgress),
@@ -29,16 +34,34 @@ pub enum UsageAction {
     Go(PathBuf),
 }
 
+/// The map's layout of the last frame: its bounds and the cells (for hit tests between frames).
+#[derive(Default)]
+pub(super) struct MapLayout {
+    pub bounds: Bounds<Pixels>,
+    pub cells: Vec<Cell>,
+    /// Layout scratch per depth: sizes and rectangles (no allocation per frame once grown).
+    pub scratch: Vec<(Vec<u64>, Vec<disk_usage::Rect>)>,
+}
+
 pub struct DiskUsage {
     root: PathBuf,
     progress: ScanProgress,
-    tree: Option<Box<UsageTree>>,
+    tree: Option<Rc<UsageTree>>,
     /// Node shown (zoomed into).
     current: u32,
     control: Control,
-    rx: Receiver<Msg>,
-    /// Layout scratch per depth: sizes and rectangles.
-    scratch: Vec<(Vec<u64>, Vec<disk_usage::Rect>)>,
+    _pump: Task<()>,
+    focus: FocusHandle,
+    pointer: Option<Point<Pixels>>,
+    layout: Rc<RefCell<MapLayout>>,
+}
+
+impl EventEmitter<UsageAction> for DiskUsage {}
+
+impl Focusable for DiskUsage {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
 }
 
 impl Drop for DiskUsage {
@@ -48,123 +71,110 @@ impl Drop for DiskUsage {
 }
 
 impl DiskUsage {
-    pub fn open(platform: &'static dyn Platform, root: PathBuf, ctx: &egui::Context) -> Self {
-        let (tx, rx) = channel();
+    pub fn new(platform: &'static dyn Platform, root: PathBuf, cx: &mut Context<Self>) -> Self {
+        let (tx, task) = pump(cx, |this: &mut Self, msg, cx| {
+            match msg {
+                Msg::Progress(progress) => this.progress = progress,
+                Msg::Done(tree) => this.tree = Some(Rc::new(*tree)),
+            }
+            cx.notify();
+        });
         let control = Control::new();
-        let (worker_control, worker_root, ctx) = (control.clone(), root.clone(), ctx.clone());
-        let _ = std::thread::Builder::new().name("disk-usage".into()).spawn(move || {
+        let (worker_control, worker_root) = (control.clone(), root.clone());
+        spawn_worker("disk-usage", move || {
             let reader = platform.dir_reader();
             let result = disk_usage::scan(&worker_root, reader.as_ref(), &worker_control, &mut |p| {
-                let _ = tx.send(Msg::Progress(p));
-                ctx.request_repaint();
+                let _ = tx.unbounded_send(Msg::Progress(p));
             });
             if let Ok(tree) = result {
-                let _ = tx.send(Msg::Done(Box::new(tree)));
-                ctx.request_repaint();
+                let _ = tx.unbounded_send(Msg::Done(Box::new(tree)));
             }
         });
-        Self { root, progress: ScanProgress::default(), tree: None, current: 0, control, rx, scratch: Vec::new() }
+        DiskUsage {
+            root,
+            progress: ScanProgress::default(),
+            tree: None,
+            current: 0,
+            control,
+            _pump: task,
+            focus: cx.focus_handle(),
+            pointer: None,
+            layout: Rc::default(),
+        }
     }
 
-    pub fn ui(&mut self, ui: &mut Ui, p: &Palette) -> Option<UsageAction> {
-        while let Ok(msg) = self.rx.try_recv() {
-            match msg {
-                Msg::Progress(progress) => self.progress = progress,
-                Msg::Done(tree) => self.tree = Some(tree),
-            }
-        }
-        let screen = ui.ctx().content_rect();
-        let size = vec2((screen.width() - 80.0).min(1100.0), (screen.height() - 120.0).min(760.0));
-        ui.set_width(size.x);
-        let mut action = None;
-        ui.label(egui::RichText::new(t("Disk usage")).size(m::FONT_HEADING).strong());
-        ui.add_space(4.0);
-        match self.tree.take() {
-            None => {
-                self.scanning_ui(ui, p, &mut action);
-                ui.add_space(size.y - 60.0);
-            }
-            Some(tree) => {
-                self.header_ui(ui, &tree, p, &mut action);
-                let (rect, _) = ui.allocate_exact_size(vec2(size.x, size.y - 90.0), Sense::hover());
-                self.map_ui(ui, rect, &tree, p);
-                self.tree = Some(tree);
-            }
-        }
-        ui.add_space(8.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button(t("Close")).clicked() {
-                action = Some(UsageAction::Close);
-            }
-            if let Some(tree) = &self.tree
-                && ui.button(t("Show in list")).clicked()
-            {
-                action = Some(UsageAction::Go(tree.path(self.current)));
-            }
-        });
-        action
-    }
-
-    fn scanning_ui(&mut self, ui: &mut Ui, p: &Palette, action: &mut Option<UsageAction>) {
-        ui.label(egui::RichText::new(self.root.to_string_lossy()).color(p.text_secondary));
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            ui.spinner();
-            let mut size = String::new();
-            format::size_human(self.progress.bytes, &mut size);
-            let mut files = String::new();
-            format::thousands(self.progress.files, &mut files);
-            ui.label(tf!("Scanning … {} in {} files", size, files));
-            if ui.button(t("Cancel")).clicked() {
-                self.control.cancel();
-                *action = Some(UsageAction::Close);
-            }
-        });
+    fn scanning(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let mut size = String::new();
+        format::size_human(self.progress.bytes, &mut size);
+        let mut files = String::new();
+        format::thousands(self.progress.files, &mut files);
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(div().text_color(p.text_secondary).child(self.root.to_string_lossy().into_owned()))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.0))
+                    .child(controls::busy_indicator("scan", 120.0, p))
+                    .child(tf!("Scanning … {} in {} files", size, files))
+                    .child(button("cancel-scan", t("Cancel"), p).on_click(cx.listener(|this, _, _, cx| {
+                        this.control.cancel();
+                        cx.emit(UsageAction::Close);
+                    }))),
+            )
     }
 
     /// The zoomed folder's path (each part goes back up) and its totals.
-    fn header_ui(&mut self, ui: &mut Ui, tree: &UsageTree, p: &Palette, _action: &mut Option<UsageAction>) {
+    fn header(&self, tree: &UsageTree, p: &Palette, cx: &mut Context<Self>) -> Div {
         let mut chain = vec![self.current];
         while let Some(&last) = chain.last().filter(|&&i| i != 0) {
             chain.push(tree.nodes[last as usize].parent);
         }
         chain.reverse();
-        ui.horizontal_wrapped(|ui| {
-            for (k, &node) in chain.iter().enumerate() {
-                let name = if node == 0 {
-                    tree.root.to_string_lossy().into_owned()
-                } else {
-                    tree.nodes[node as usize].name.clone()
-                };
-                if k + 1 == chain.len() {
-                    ui.label(egui::RichText::new(name).strong());
-                } else {
-                    if ui.link(name).clicked() {
-                        self.current = node;
-                    }
-                    ui.label(egui::RichText::new("›").color(p.text_tertiary));
-                }
+        let mut path = div().flex().flex_wrap().items_center().gap(px(6.0));
+        for (k, &node) in chain.iter().enumerate() {
+            let name = if node == 0 {
+                tree.root.to_string_lossy().into_owned()
+            } else {
+                tree.nodes[node as usize].name.clone()
+            };
+            if k + 1 == chain.len() {
+                path = path.child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(name));
+            } else {
+                path = path
+                    .child(link(("crumb", node as usize), name, p).on_click(cx.listener(move |this, _, _, cx| {
+                        this.current = node;
+                        cx.notify();
+                    })))
+                    .child(div().text_color(p.text_tertiary).child("›"));
             }
-        });
-        let node = &tree.nodes[self.current as usize];
+        }
+        let n = &tree.nodes[self.current as usize];
         let mut size = String::new();
-        format::size_human(node.size, &mut size);
+        format::size_human(n.size, &mut size);
         let mut files = String::new();
-        format::thousands(node.files, &mut files);
-        ui.label(egui::RichText::new(tf!("{} in {} files", size, files)).color(p.text_secondary));
-        ui.add_space(6.0);
+        format::thousands(n.files, &mut files);
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.0))
+            .mb(px(6.0))
+            .child(path)
+            .child(div().text_color(p.text_secondary).child(tf!("{} in {} files", size, files)))
     }
 
-    fn map_ui(&mut self, ui: &mut Ui, rect: Rect, tree: &UsageTree, p: &Palette) {
-        let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, m::RADIUS_CONTROL, p.layer);
-        let resp = ui.interact(rect, ui.scope_id().with("treemap"), Sense::click());
-        let pointer = resp.hover_pos();
-        let mut hit = None;
-        let font = egui::TextStyle::Small.resolve(ui.style());
-        let mut draw = Draw { tree, painter: &painter, p, font, pointer, hit: &mut hit, scratch: &mut self.scratch };
-        draw.node(self.current, rect.shrink(2.0), 0, None);
-        if let Some((node, _)) = hit {
+    fn map(
+        &mut self,
+        tree: Rc<UsageTree>,
+        height: f32,
+        p: &'static Palette,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let hit = treemap::hit(&self.layout.borrow(), self.pointer);
+        let tooltip = hit.zip(self.pointer).map(|((node, _), at)| {
             let n = &tree.nodes[node as usize];
             let mut size = String::new();
             format::size_human(n.size, &mut size);
@@ -172,102 +182,111 @@ impl DiskUsage {
                 NodeKind::SmallerFiles => tf!("{} smaller files", n.files),
                 _ => tree.path(node).to_string_lossy().into_owned(),
             };
-            resp.clone().on_hover_text_at_pointer(format!("{name}\n{size}"));
-        }
-        if resp.clicked()
-            && let Some((_, folder)) = hit
-            && let Some(folder) = folder
-        {
-            self.current = folder;
-        }
+            let origin = self.layout.borrow().bounds.origin;
+            (format!("{name}\n{size}"), at - origin)
+        });
+        let (layout, current, pointer, paint_tree) = (self.layout.clone(), self.current, self.pointer, tree.clone());
+        div()
+            .id("treemap")
+            .relative()
+            .w_full()
+            .h(px(height))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .bg(p.layer)
+            .on_mouse_move(cx.listener(|this, e: &gpui::MouseMoveEvent, _, cx| {
+                this.pointer = Some(e.position);
+                cx.notify();
+            }))
+            .on_hover(cx.listener(|this, over: &bool, window, cx| {
+                // Hover flickers while the map re-renders: only a pointer really outside clears it.
+                if !over && !this.layout.borrow().bounds.contains(&window.mouse_position()) {
+                    this.pointer = None;
+                    cx.notify();
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| {
+                    if let Some((_, Some(folder))) = treemap::hit(&this.layout.borrow(), Some(e.position)) {
+                        this.current = folder;
+                        cx.notify();
+                    }
+                }),
+            )
+            .child(
+                canvas(
+                    move |bounds, window, _| {
+                        let mut l = layout.borrow_mut();
+                        l.bounds = bounds;
+                        treemap::layout(&tree, current, &mut l, p);
+                        // The text style of the window (UI font) is known while laying out, not while painting.
+                        (layout.clone(), window.text_style().font())
+                    },
+                    move |_, (layout, font), window, cx| {
+                        treemap::paint(&layout.borrow(), &paint_tree, pointer, font, p, window, cx)
+                    },
+                )
+                .size_full(),
+            )
+            .when_some(tooltip, |d, (text, at)| d.child(tooltip_box(text, at, p)))
     }
 }
 
-struct Draw<'a> {
-    tree: &'a UsageTree,
-    painter: &'a egui::Painter,
-    p: &'a Palette,
-    font: FontId,
-    pointer: Option<Pos2>,
-    /// Deepest node under the pointer, and the folder a click there zooms into.
-    hit: &'a mut Option<(u32, Option<u32>)>,
-    /// Layout scratch per depth (no allocation per frame once grown).
-    scratch: &'a mut Vec<(Vec<u64>, Vec<disk_usage::Rect>)>,
+/// The hover text of the map, next to the pointer.
+fn tooltip_box(text: String, at: Point<Pixels>, p: &Palette) -> Div {
+    let mut lines = text.lines();
+    let (first, second) = (lines.next().unwrap_or_default().to_owned(), lines.next().unwrap_or_default().to_owned());
+    div()
+        .absolute()
+        .left(at.x + px(14.0))
+        .top(at.y + px(18.0))
+        .max_w(px(420.0))
+        .px(px(8.0))
+        .py(px(4.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .bg(p.popup)
+        .border_1()
+        .border_color(p.divider)
+        .shadow_md()
+        .text_size(px(m::FONT_SMALL))
+        .child(div().child(first))
+        .child(div().text_color(p.text_secondary).child(second))
 }
 
-impl Draw<'_> {
-    fn node(&mut self, index: u32, area: Rect, depth: u32, base: Option<Color32>) {
-        let children = &self.tree.nodes[index as usize].children;
-        if children.is_empty() || area.width() < 2.0 || area.height() < 2.0 {
-            return;
-        }
-        if self.scratch.len() <= depth as usize {
-            self.scratch.resize_with(depth as usize + 1, Default::default);
-        }
-        let (mut sizes, mut rects) = std::mem::take(&mut self.scratch[depth as usize]);
-        sizes.clear();
-        sizes.extend(children.iter().map(|&c| self.tree.nodes[c as usize].size));
-        disk_usage::squarify(&sizes, [area.left(), area.top(), area.width(), area.height()], &mut rects);
-        for (k, (&child, r)) in children.iter().zip(rects.iter()).enumerate() {
-            let rect = Rect::from_min_size(pos2(r[0], r[1]), vec2(r[2], r[3]));
-            if rect.width() < 1.0 || rect.height() < 1.0 {
-                continue;
+impl Render for DiskUsage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let screen = window.viewport_size();
+        let width = (f32::from(screen.width) - 80.0).min(1100.0);
+        let height = (f32::from(screen.height) - 120.0).min(760.0);
+        let mut frame = modal::dialog_frame(width, p)
+            .id("disk-usage")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
+                if e.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    cx.emit(UsageAction::Close);
+                }
+            }))
+            .child(controls::heading(t("Disk usage"), m::FONT_HEADING).mb(px(4.0)));
+        let mut buttons = Vec::new();
+        match self.tree.clone() {
+            None => frame = frame.child(self.scanning(p, cx).h(px(height - 60.0))),
+            Some(tree) => {
+                frame = frame.child(self.header(&tree, p, cx)).child(self.map(tree.clone(), height - 120.0, p, cx));
+                let path = tree.path(self.current);
+                buttons.push(
+                    primary_button("show", t("Show in list"), p)
+                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(UsageAction::Go(path.clone()))))
+                        .into_any_element(),
+                );
             }
-            let base = base.unwrap_or_else(|| {
-                let (_, c) = PALETTE[k % PALETTE.len()];
-                Color32::from_rgb(c.0, c.1, c.2)
-            });
-            self.cell(child, rect, depth, base);
         }
-        self.scratch[depth as usize] = (sizes, rects);
-    }
-
-    fn cell(&mut self, index: u32, rect: Rect, depth: u32, base: Color32) {
-        let node = &self.tree.nodes[index as usize];
-        let fill = match node.kind {
-            NodeKind::SmallerFiles => mix(self.p.layer, self.p.text, 0.18),
-            NodeKind::File => mix(base, self.p.content, 0.35),
-            NodeKind::Folder => mix(base, self.p.content, 0.55 - 0.12 * depth as f32),
-        };
-        let hovered = self.pointer.is_some_and(|pt| rect.contains(pt));
-        let fill = if hovered && node.kind != NodeKind::Folder { mix(fill, Color32::WHITE, 0.15) } else { fill };
-        self.painter.rect_filled(rect, 2.0, fill);
-        self.painter.rect_stroke(rect, 2.0, Stroke::new(1.0, self.p.layer), StrokeKind::Inside);
-        if hovered {
-            let zoom = (node.kind == NodeKind::Folder).then_some(index);
-            let keep_zoom = self.hit.and_then(|(_, z)| z);
-            *self.hit = Some((index, zoom.or(keep_zoom)));
-        }
-        let name = match node.kind {
-            NodeKind::SmallerFiles => tf!("{} smaller files", node.files),
-            _ => node.name.clone(),
-        };
-        let label_fits = rect.width() > 48.0 && rect.height() > LABEL + 2.0;
-        if node.kind == NodeKind::Folder && depth + 1 < DEPTH && rect.width() > 40.0 && rect.height() > LABEL + 24.0 {
-            self.label(
-                rect.left_top() + vec2(4.0, LABEL / 2.0 + 1.0),
-                Align2::LEFT_CENTER,
-                &name,
-                node.size,
-                rect.width() - 8.0,
-            );
-            let inner = Rect::from_min_max(rect.min + vec2(2.0, LABEL + 1.0), rect.max - vec2(2.0, 2.0));
-            self.node(index, inner, depth + 1, Some(base));
-        } else if label_fits {
-            self.label(rect.center(), Align2::CENTER_CENTER, &name, node.size, rect.width() - 8.0);
-        }
-    }
-
-    fn label(&self, at: Pos2, align: Align2, name: &str, size: u64, max_width: f32) {
-        let mut text = String::with_capacity(name.len() + 12);
-        format::size_human(size, &mut text);
-        // `size_human` writes into an empty buffer: the name goes in front afterwards.
-        text.insert_str(0, "  ");
-        text.insert_str(0, name);
-        let mut job = egui::text::LayoutJob::simple_singleline(text, self.font.clone(), self.p.text);
-        job.wrap = egui::text::TextWrapping::truncate_at_width(max_width.max(8.0));
-        let galley = self.painter.layout_job(job);
-        let pos = align.anchor_size(at, galley.size()).min;
-        self.painter.galley(pos, galley, self.p.text);
+        buttons.push(
+            button("close", t("Close"), p)
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(UsageAction::Close)))
+                .into_any_element(),
+        );
+        frame.child(modal::button_row(buttons))
     }
 }

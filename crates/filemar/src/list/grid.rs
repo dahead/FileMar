@@ -1,22 +1,17 @@
 //! Items of the list, tiles and icon views (one cell per item, see [`super::layout::Layout`]).
 
-use super::paint::{self, ItemState};
-use super::show::Frame;
-use super::{Env, FileList, details, format};
+use super::canvas::Frame;
+use super::geom::{Rect, v2};
+use super::paint::{self, IconCtx, ItemState};
+use super::text::{Align, Painter, Size, faded};
+use super::{FileList, details, format};
 use crate::theme::metrics as m;
-use egui::text::{LayoutJob, TextFormat, TextWrapping};
-use egui::{Align, Rect, Sense, Ui, pos2, vec2};
 use filemar_core::settings::ViewMode;
+use gpui::{Rgba, px};
 
-pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut Env) {
-    let p = env.palette;
-    let painter = ui.painter().with_clip_rect(frame.clip);
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let small = egui::TextStyle::Small.resolve(ui.style());
+pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, icon_size: f32) {
+    let p = ic.palette;
     let mode = list.mode;
-    let icon_size = env.settings.icon_size(mode) as f32;
-    let thumbnails = env.settings.show_thumbnails && (mode != ViewMode::List || icon_size >= details::THUMBNAIL_MIN);
-    let mut tooltip = None;
     for row in frame.layout.visible(frame.viewport, list.view.len()) {
         let item = list.view[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
@@ -24,82 +19,114 @@ pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut E
             continue;
         }
         let st: ItemState = list.item_state(item, row);
-        paint::background(&painter, rect, st, p);
-        super::compare::bar(&painter, rect, list.compare_mark(item), p);
+        let under = paint::background(painter, rect, st, p);
+        super::compare::bar(painter, rect, list.compare_mark(item), p);
         let it = *list.listing.item(item as usize);
         let fade = list.fade(item, &it);
-        let text = p.text.gamma_multiply(fade);
-        let name = list.display_name(item as usize);
+        let text = faded(p.text, fade);
+        let cy = rect.center().y;
         match mode {
             ViewMode::List | ViewMode::Details => {
                 let icon = Rect::from_center_size(
-                    pos2(rect.left() + m::CELL_PAD + icon_size / 2.0, rect.center().y),
-                    vec2(icon_size, icon_size),
+                    v2(rect.left() + m::CELL_PAD + icon_size / 2.0, cy),
+                    v2(icon_size, icon_size),
                 );
-                paint::icon(list, env.icons, ui, icon, item, icon_size, thumbnails);
+                paint::icon(list, painter, ic, icon, item, icon_size, under);
                 let x0 = icon.right() + m::ICON_GAP;
-                let (galley, short) = paint::name_galley(ui, name, &font, text, rect.right() - m::CELL_PAD - x0);
-                let pos = pos2(x0, rect.center().y - galley.size().y / 2.0);
+                let name = list.display_name(item as usize);
+                let (line, short) = painter.name_line(name, text, rect.right() - m::CELL_PAD - x0);
                 if short && st.hovered {
-                    tooltip = Some((Rect::from_min_size(pos, galley.size()), item));
+                    list.pointer.tip = Some((rect, item));
                 }
-                painter.galley(pos, galley, text);
+                painter.line(&line, x0, cy, Size::Body);
             }
             ViewMode::Tiles => {
                 let icon = Rect::from_center_size(
-                    pos2(rect.left() + m::CELL_PAD + icon_size / 2.0, rect.center().y),
-                    vec2(icon_size, icon_size),
+                    v2(rect.left() + m::CELL_PAD + icon_size / 2.0, cy),
+                    v2(icon_size, icon_size),
                 );
-                paint::icon(list, env.icons, ui, icon, item, icon_size, thumbnails);
+                paint::icon(list, painter, ic, icon, item, icon_size, under);
                 let x0 = icon.right() + m::ICON_GAP + 2.0;
                 let max = rect.right() - m::CELL_PAD - x0;
-                let (galley, short) = paint::name_galley(ui, name, &font, text, max);
+                let name = list.display_name(item as usize);
+                let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
-                    tooltip = Some((rect, item));
+                    list.pointer.tip = Some((rect, item));
                 }
-                let line = galley.size().y;
-                let mut y = rect.center().y - line * 1.5 + 2.0;
-                painter.galley(pos2(x0, y), galley, text);
-                y += line;
+                let lh = painter.line_height(Size::Body);
+                let small = painter.line_height(Size::Small);
+                let mut y = cy - lh * 1.5 + 2.0 + lh / 2.0;
+                painter.line(&line, x0, y, Size::Body);
+                y += lh / 2.0 + small / 2.0 + 2.0;
                 list.buf.clear();
                 let ext = list.listing.ext(item as usize);
-                match env.icons.type_name(ext, it.is_dir()) {
+                match ic.icons.type_name(ext, it.is_dir()) {
                     Some(t) => list.buf.push_str(t),
                     None => details::type_fallback(ext, it.is_dir(), &mut list.buf),
                 }
-                let secondary = p.text_secondary.gamma_multiply(fade);
-                let clip = painter.with_clip_rect(rect.intersect(frame.clip));
-                clip.text(pos2(x0, y + 2.0), egui::Align2::LEFT_TOP, &list.buf, small.clone(), secondary);
+                let secondary = faded(p.text_secondary, fade);
+                let clip = rect.intersect(frame.clip);
+                let buf = std::mem::take(&mut list.buf);
+                painter.clipped(clip, |pt| pt.text(v2(x0, y), Align::Left, &buf, Size::Small, secondary));
+                list.buf = buf;
                 if !it.is_dir() {
                     format::size_human(it.size, &mut list.buf);
-                    let pos = pos2(x0, y + 2.0 + small.size + 4.0);
-                    clip.text(pos, egui::Align2::LEFT_TOP, &list.buf, small.clone(), secondary);
+                    let buf = std::mem::take(&mut list.buf);
+                    let y = y + small + 2.0;
+                    painter.clipped(clip, |pt| pt.text(v2(x0, y), Align::Left, &buf, Size::Small, secondary));
+                    list.buf = buf;
                 }
             }
             ViewMode::MediumIcons | ViewMode::LargeIcons => {
                 let icon = Rect::from_min_size(
-                    pos2(rect.center().x - icon_size / 2.0, rect.top() + 6.0),
-                    vec2(icon_size, icon_size),
+                    v2(rect.center().x - icon_size / 2.0, rect.top() + 6.0),
+                    v2(icon_size, icon_size),
                 );
-                paint::icon(list, env.icons, ui, icon, item, icon_size, thumbnails);
-                let mut job = LayoutJob::single_section(name.to_owned(), TextFormat::simple(font.clone(), text));
-                job.wrap = TextWrapping {
-                    max_width: rect.width() - 8.0,
-                    max_rows: 2,
-                    break_anywhere: true,
-                    overflow_character: Some('…'),
-                };
-                job.halign = Align::Center;
-                let galley = ui.ctx().fonts_mut(|f| f.layout_job(job));
-                if galley.elided && st.hovered {
-                    tooltip = Some((rect, item));
+                paint::icon(list, painter, ic, icon, item, icon_size, under);
+                let name = list.display_name(item as usize);
+                let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);
+                if elided && st.hovered {
+                    list.pointer.tip = Some((rect, item));
                 }
-                painter.galley(pos2(rect.center().x, icon.bottom() + 4.0), galley, text);
             }
         }
     }
-    if let Some((rect, item)) = tooltip {
-        let name = list.display_name(item as usize).to_owned();
-        ui.interact(rect, ui.scope_id().with("name_tip"), Sense::hover()).on_hover_text(name);
+}
+
+/// Paints `name` centered under an icon in at most two lines (broken anywhere, the rest elided with "…");
+/// returns whether it was shortened.
+fn two_lines(painter: &mut Painter, name: &str, color: Rgba, max: f32, center: f32, top: f32) -> bool {
+    let lh = painter.line_height(Size::Body);
+    let full = painter.shape(name, Size::Body, color);
+    let width = f32::from(full.width());
+    if width <= max {
+        painter.line(&full, center - width / 2.0, top + lh / 2.0, Size::Body);
+        return false;
     }
+    let split = full.index_for_x(px(max)).filter(|&i| i > 0).unwrap_or(name.len().min(1));
+    let split = (0..=split).rev().find(|&i| name.is_char_boundary(i)).unwrap_or(0).max(first_char_len(name));
+    let (first, rest) = name.split_at(split.min(name.len()));
+    let line = painter.shape(first, Size::Body, color);
+    let w = f32::from(line.width());
+    painter.line(&line, center - w / 2.0, top + lh / 2.0, Size::Body);
+    let second = painter.shape(rest, Size::Body, color);
+    let w2 = f32::from(second.width());
+    if w2 <= max {
+        painter.line(&second, center - w2 / 2.0, top + lh * 1.5, Size::Body);
+        return false;
+    }
+    let ellipsis = painter.glyph_width('…', Size::Body);
+    let cut = second.index_for_x(px((max - ellipsis).max(0.0))).unwrap_or(0);
+    let cut = (0..=cut).rev().find(|&i| rest.is_char_boundary(i)).unwrap_or(0);
+    let mut short = String::with_capacity(cut + 3);
+    short.push_str(&rest[..cut]);
+    short.push('…');
+    let line = painter.shape(&short, Size::Body, color);
+    let w3 = f32::from(line.width());
+    painter.line(&line, center - w3 / 2.0, top + lh * 1.5, Size::Body);
+    true
+}
+
+fn first_char_len(s: &str) -> usize {
+    s.chars().next().map_or(0, char::len_utf8)
 }

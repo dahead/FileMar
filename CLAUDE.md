@@ -4,11 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # filemar – project rules
 
-filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI moves from **egui** to **GPUI**
-(Zed's UI framework, phase 17, decided 2026-11-07): the GPUI app grows in `crates/filemar-gpui` (`gpui` +
-`gpui_platform` pinned to one Zed commit in the workspace `Cargo.toml`, like the user's Widow project
-`~/RustroverProjects/widow`); the egui app in `crates/filemar` stays the product until the port reaches parity and is
-then deleted (stages in `PLAN.md` phase 17). New UI work goes into the GPUI crate. See `PLAN.md` for scope and phases.
+filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **GPUI** (Zed's UI framework; phase 17
+replaced egui with it, 2026-11-08): `gpui` + `gpui_platform` are pinned to one Zed commit in the workspace
+`Cargo.toml`, like the user's Widow project `~/RustroverProjects/widow` (GPUI has no stable API: move the pin on both
+at once, `cargo check` lists the breaks). See `PLAN.md` for scope and phases.
 FileMan (`..\fileman`, C#/WPF) is a functional reference only – no compatibility with it is required.
 **filemar implements every feature in `docs/fileman-features.md`** (FileMan's FEATURES.md, copied into this repo), on
 Windows and Linux; the name is always filemar. FileMan is still being developed: when its FEATURES.md changes, copy it
@@ -26,12 +25,12 @@ over again (instructions in the file header). Before implementing a feature, che
 
 - On Windows build with `cargo` from **PowerShell**, not Git Bash: Git Bash's `/usr/bin/link` shadows the MSVC
   linker (`link.exe`). MSVC comes from VS Professional 2026 ("Desktop development with C++").
-- The development machine is a Windows VM used over RDP **without a GPU**: there filemar must run on the CPU
-  renderer (wgpu falls back to WARP with ~3.5 fps). Renderers: CPU + GPU with automatic selection, see
-  `PLAN.md` §1.1 and `docs/spike.md`. The VM is only for building and functional tests.
-- `spike/` is the phase 0 prototype – reference code to port from, not part of the product. It is its own
-  standalone workspace: run cargo inside `spike/` (commands in `docs/spike.md` §6);
-  it uses `FILEMAR_RENDERER=soft|wgpu`, the product `cpu|gpu`.
+- The development machine is a Windows VM used over RDP **without a GPU**: GPUI renders with DirectX 11 and runs on
+  the WARP software adapter there (GPUI has no CPU renderer). The VM is only for building and functional tests.
+  The first build clones Zed's repository and compiles GPUI (minutes, several GB under `target/`). GPUI cannot be
+  cross-checked for Windows from Linux (its build script needs a Windows resource compiler): build it on the VM.
+- `spike/` is the phase 0 prototype (egui) – historical reference, not part of the product. It is its own
+  standalone workspace (commands in `docs/spike.md` §6).
 - Commands (repository root, PowerShell on Windows):
   ```powershell
   cargo build                                      # debug build (console window kept for eprintln! output)
@@ -39,7 +38,7 @@ over again (instructions in the file header). Before implementing a feature, che
   cargo test -p filemar <test_name>                # single test in one crate
   cargo test -p filemar-core --test loc_limit      # line limit only
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
-  $env:FILEMAR_RENDERER="gpu"; cargo run --release # renderer: cpu (default) or gpu
+  cargo run --release                              # release build (no console window)
   .\scripts\build.ps1 [-Patch|-NoBump]             # tests, minor version bump, release build into publish\
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   .\scripts\deploy.ps1 [-Build] -Notes "..."         # dist\: ZIP + update manifest; then python scripts\publish.py
@@ -51,10 +50,6 @@ over again (instructions in the file header). Before implementing a feature, che
   Claude may run `publish.py --dry-run` but never publishes (same rule as pushing).
   Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
-- `crates/filemar-gpui` (GPUI port) is its **own workspace** while egui exists (dependency conflict, `PLAN.md`
-  phase 17): run cargo inside that folder (`cargo build`, `cargo clippy`, `cargo fmt`); the first build clones Zed
-  and takes minutes. It cannot be cross-checked for Windows from Linux – build it on the Windows VM. Headless check:
-  `FILEMAR_HEADLESS_BIN=$PWD/crates/filemar-gpui/target/debug/filemar-gpui scripts/headless.sh run --fresh [folder]`.
 - Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs` and
   `crates/filemar-platform/benches/enumerate.rs`; a single one: `cargo bench -p filemar-core --bench listing`.
   `scripts/bench_compare.py` compares results against the baseline.
@@ -81,44 +76,44 @@ over again (instructions in the file header). Before implementing a feature, che
   COM is initialized single-threaded per thread (`util::ensure_com`, same model as the `trash` crate). All Linux
   dependencies are pure Rust, so Linux code can be checked on Windows:
   `cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform` (`--tests` would also build the
-  dev-dependency `criterion`, which needs a Linux C compiler). The other way round, Windows code is checked on Linux
-  with `cargo clippy --target x86_64-pc-windows-msvc -p filemar --no-default-features` (no mimalloc: needs a C compiler).
-- `crates/filemar`: the binary. No eframe – `runner/` is an own winit event loop (egui-winit input, repaint via an
-  `EventLoopProxy` user event, drops all window state in `exiting` to avoid the Linux exit crash) with the automatic
-  renderer switch (`renderer_switch.rs`). `render/` holds the `Renderer` trait with `cpu.rs` (crate
-  `filemar-egui-software`: the egui_software_backend rasterizer, vendored and parallelized + softbuffer) and
-  `gpu.rs` (egui-wgpu; wgpu is used through the `egui_wgpu::wgpu` re-export so versions cannot diverge); renderers take ownership of each `TexturesDelta` (egui debug-asserts that none is dropped unapplied).
-  The runner opens any number of windows, each with its own egui context, renderer and `App` (all GPU renderers
-  share one wgpu device, `runner/renderer_switch.rs`); `app::Shared` holds
-  what all windows share (settings, session, sidebar locations) and the `Request`s a window makes to the runner.
-  `app/` is the UI of one window (title bar, menu bar, palette, keyboard, navigation glue), `tabs/` the tabs and
-  groups with the animated tab bar and drag & drop, `nav/` the navigation bar (breadcrumbs, subfolder picker),
-  `sidebar.rs` the navigation pane, `ops/` the process-wide background file operations (one thread each, the
-  "File operations" panel, status bar summary, undo handed back to the starting window), `anim.rs` the
-  interruptible ease-out value animation (durations from `theme::metrics`), `network.rs` the network monitor (reachability with a time limit, reconnect), `watch.rs` the folder watcher, `drop.rs` the file drag of a frame and its drop
-  targets (`app/dnd.rs` connects it to the platform's native drag & drop, `Platform::attach_dnd`), `list/` the file
-  list of one tab (loader, `nav.rs` navigation and the per-tab folder cache, selection, `layout.rs` geometry of all
-  views, details/grid painting, pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache with its worker threads, `find/` the search box and quick filter chips,
-  `preview/` preview pane and quick look, `dialogs/` properties and batch rename, `archive.rs` ZIP folders,
-  `toolbar/` the command bar's buttons and line glyphs (`app/toolbar.rs` places them), `trace.rs` start/exit
-  diagnostics (`FILEMAR_TRACE`, exit watchdog, `exit.log`), `update/` the self-update (checking thread, download worker; core `update` holds manifest, unpacking and the
-  program swap, `Platform::download` the HTTP part), `bench/` the self-test mode (`FILEMAR_BENCH`),
-  `terminal/` embedded shells (session + I/O threads, view with row cache, input, the tab's terminal area; the
-  emulator itself is core `terminal`, PTY/ConPTY is `Platform::spawn_shell`), `commands/` the
-  command registry (`Cmd` + table; what a command does is in `app/commands.rs`; `keymap.rs` = shortcuts in effect,
-  user overrides from the settings – read shortcuts through it, never `Command::default_shortcut`), `prefs/` the
-  settings window (pages, search, shortcut editor, about), `theme/` palettes, metrics (all
-  sizes/durations) and the UI font.
-  `machine.toml` (core `machine`) caches the GPU probe and the UI font; no migration code for any file format.
+  dev-dependency `criterion`, which needs a Linux C compiler). The other way round, Windows code of the platform crate
+  is checked on Linux with `cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform` (not `-p filemar`:
+  GPUI's Windows build script needs the Windows SDK).
+- `crates/filemar`: the binary, a GPUI application (`gpui_platform::application()`). Conventions of the GPUI code are
+  in `docs/gpui-port.md` (shared state, palette, texts, widgets, workers waking the UI). `shared.rs` is the
+  `Shared` global (settings, session, locations, shells, updater, network monitor); `windows/` the registry of open
+  windows and the session saving; `runner/` process level (single instance, tray, peers = windows of other filemar
+  processes, exit and restart); `launch.rs` the command line. `app/` is one window (`Root`: layout, title bar, menu
+  bar, palette, command bar, keyboard, dialogs host, navigation glue; what a command does is `app/commands.rs`,
+  enabled/checked state `app/command_state.rs`), `tabs/` the tabs and groups with the animated tab bar and drag &
+  drop, `nav/` the navigation bar (breadcrumbs, subfolder picker, address completion), `sidebar/` the navigation
+  pane, `find/` the search box and quick filter chips, `list/` the file list of one tab (an entity painted on one
+  GPUI canvas: loader, `nav.rs` navigation and the folder cache, selection, `layout.rs` geometry of all views,
+  pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache (GPUI images, worker threads),
+  `watch.rs` the folder watcher, `ops/` the process-wide background file operations (panel, conflicts, undo),
+  `drop.rs` drag & drop (GPUI drags inside filemar, `ExternalPaths` from other apps, `Platform::start_file_drag`
+  for drags out on Windows), `preview/` preview pane and quick look, `terminal/` embedded shells (custom element
+  with a row cache; the emulator is core `terminal`, PTY/ConPTY `Platform::spawn_shell`), `dialogs/` properties,
+  batch rename, disk usage and the other dialogs, `prefs/` the settings window, `widgets/` shared controls (text
+  field, menus, buttons, drop-down, slider, …, `pen.rs` line icons), `toolbar/` the command bar's buttons and
+  glyphs, `commands/` the command registry (`Cmd` + table; `keymap.rs` = shortcuts in effect, user overrides from the
+  settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` maps GPUI keystrokes to the
+  egui-compatible key names the settings store), `anim.rs` the interruptible ease-out animation, `network.rs` the
+  network monitor, `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the private-memory
+  budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `theme/` palettes, metrics (all sizes/durations),
+  monospace font. `machine.toml` (core `machine`) caches the UI font family; no migration code for any file format.
 - UI texts go through core `i18n`: `t("US English text")` or `filemar_core::tf!("{} items", n)`; the English text is
   the key, German lives in `crates/filemar-core/src/i18n/de/*.rs`. Every new visible text needs a German entry.
-- egui needs the `default_fonts` feature explicitly (eframe used to enable it) – without it all text renders as boxes.
+- GPUI: background threads never touch GPUI state – they send a message and wake a foreground task (`cx.spawn`);
+  `window.request_animation_frame()` only while painting (from event handlers use `window.refresh()`); a plain-key
+  shortcut never fires while a text field has the focus (`app/keyboard.rs` `typing`).
 - Windows resources (icon, PerMonitorV2/long-path manifest) are embedded by `crates/filemar/build.rs` via `winresource`
   from `assets/windows/`; Linux `.desktop` file and icon are in `assets/linux/`.
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–16 are done; the
+Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–16 are done, phase 17's
+GPUI part is done and its memory part is next; the
 table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
 when it is done – the user starts each phase explicitly.
 

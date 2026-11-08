@@ -2,19 +2,21 @@
 //! items, order, selection and scroll position; coming back (back, forward, up) shows them at once and re-reads the
 //! folder in the background, replacing the items only when the new listing is complete.
 
+use super::geom::V2;
 use super::loader::Loader;
+use super::receive::Async;
 use super::selection::Selection;
-use super::{Async, FileList, FolderColorMap};
-use crate::watch::Changed;
-use egui::Vec2;
+use super::{FileList, FolderColorMap, ListEvent};
+use crate::shared::Shared;
+use crate::watch::{Changed, FolderWatch};
 use filemar_core::listing::Listing;
 use filemar_core::listing::changes::{self, Change, NameIndex};
 use filemar_core::listing::sort::SortOrder;
-use filemar_core::settings::Settings;
 use filemar_platform::DiskSpace;
+use gpui::Context;
 use std::path::PathBuf;
 
-/// Folders kept per tab.
+/// Folders kept per list.
 const CACHED_FOLDERS: usize = 8;
 
 /// A folder that was shown before.
@@ -24,22 +26,23 @@ pub(super) struct Snapshot {
     order: Vec<u32>,
     sort: SortOrder,
     sel: Selection,
-    scroll: Vec2,
+    scroll: V2,
     disk: Option<DiskSpace>,
 }
 
 impl FileList {
     /// Shows `folder` (from the cache at once, else read in the background) and records the navigation for the
-    /// tab's history.
-    pub fn navigate(&mut self, folder: PathBuf, settings: &Settings) {
-        if !self.folder.as_os_str().is_empty() {
-            self.navigated_from = Some(self.folder.clone());
+    /// tab's history ([`ListEvent::Navigated`]).
+    pub fn navigate(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        let from = self.folder.clone();
+        self.show_folder(folder, cx);
+        if !from.as_os_str().is_empty() {
+            cx.emit(ListEvent::Navigated { from, to: self.folder.clone() });
         }
-        self.show_folder(folder, settings);
     }
 
-    /// Shows `folder` without recording it in the history (back / forward).
-    pub fn show_folder(&mut self, folder: PathBuf, settings: &Settings) {
+    /// Shows `folder` without recording it in the history (back / forward, first show).
+    pub fn show_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         if self.search.take().is_some() {
             // Search results are not cached (the folder's own items already are).
             self.folder = PathBuf::new();
@@ -47,10 +50,11 @@ impl FileList {
         self.reset_find();
         self.stash();
         let case = self.platform.path_case();
-        self.mode = settings.view_for(&folder, case, None);
+        self.mode = Shared::get(cx).settings.view_for(&folder, case, None);
         self.reselect = None;
         self.cloud = None;
         self.stale = false;
+        self.rename = None;
         let cached = self.cache.iter().rposition(|s| case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()));
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
             self.folder = snapshot.folder;
@@ -59,23 +63,36 @@ impl FileList {
             self.order = snapshot.order;
             self.sel = snapshot.sel;
             self.disk = snapshot.disk;
-            self.scroll_reset = Some(snapshot.scroll);
+            self.scroll.reset_to = Some(snapshot.scroll);
             if snapshot.sort != self.sort {
                 self.resort();
             } else {
                 self.rebuild_view();
             }
-            self.update_colors(settings);
+            self.update_colors(cx);
             self.load_generation += 1;
-            self.refresh();
-            return;
+            self.refresh(cx);
+        } else {
+            self.folder = folder;
+            self.disk = None;
+            self.scroll.reset_to = Some(V2::ZERO);
+            self.start_loading(false);
+            self.fetch_disk_space();
+            self.fetch_git();
         }
-        self.folder = folder;
-        self.disk = None;
-        self.scroll_reset = Some(Vec2::ZERO);
-        self.start_loading(false);
-        self.fetch_disk_space();
-        self.fetch_git();
+        self.watch_folder(cx);
+        cx.emit(ListEvent::Shown(self.folder.clone()));
+        cx.notify();
+    }
+
+    /// Registers the shown folder with the folder watcher (ZIP and virtual folders are not watched).
+    pub(super) fn watch_folder(&self, cx: &mut Context<Self>) {
+        let f = &self.folder;
+        let watchable = !f.as_os_str().is_empty()
+            && !crate::archive::in_zip(f)
+            && !filemar_core::virtual_folder::is_virtual(f)
+            && self.search.is_none();
+        FolderWatch::show(cx.entity().downgrade(), watchable.then_some(f.as_path()), cx);
     }
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).
@@ -92,7 +109,7 @@ impl FileList {
             order: std::mem::take(&mut self.order),
             sort: self.sort,
             sel: std::mem::take(&mut self.sel),
-            scroll: self.scroll_offset,
+            scroll: self.scroll.offset,
             disk: self.disk,
         });
         self.view.clear();
@@ -105,10 +122,11 @@ impl FileList {
     }
 
     /// Reads the folder again, keeping the items on screen, the selection and the scroll position.
-    pub fn refresh(&mut self) {
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
         if let Some(r) = &self.search {
             let (scope, query) = (r.scope, r.query.clone());
             self.run_search(scope, &query);
+            cx.notify();
             return;
         }
         let names: Vec<String> =
@@ -116,37 +134,34 @@ impl FileList {
         self.start_loading(true);
         self.reselect = Some(names);
         self.fetch_git();
+        cx.notify();
     }
 
     /// The watcher saw changes in the folder: the changed entries are read on a worker and merged in
-    /// ([`Self::apply_changes`]). A background tab, a folder still loading, or a whole-folder change reloads instead.
-    pub fn folder_changed(&mut self, changed: Changed, visible: bool) {
+    /// ([`Self::apply_changes`]). A folder still loading, or a whole-folder change, reloads instead – a list that is
+    /// not shown reloads when it is shown again.
+    pub fn folder_changed(&mut self, changed: Changed, cx: &mut Context<Self>) {
         if self.search.is_some() {
             return; // the results stay as found
         }
         let names = match changed {
-            Changed::Entries(names) if visible && self.loader.is_none() && self.error.is_none() => names,
+            Changed::Entries(names) if self.loader.is_none() && self.error.is_none() => names,
             _ => {
                 self.stale = true;
-                if visible {
-                    self.reload_if_stale();
-                }
+                cx.notify();
                 return;
             }
         };
-        let (reader, folder, tx, ctx) =
-            (self.platform.dir_reader(), self.folder.clone(), self.async_tx.clone(), self.ctx.clone());
+        let (reader, folder, send) = (self.platform.dir_reader(), self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("watch-stat".into()).spawn(move || {
             let mut changes = Vec::with_capacity(names.len());
             reader.stat_names(&folder, &names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
-            if tx.send(Async::Changes(folder, changes)).is_ok() {
-                ctx.request_repaint();
-            }
+            send(Async::Changes(folder, changes));
         });
     }
 
     /// Merges watcher changes into the shown items: no re-read, no full sort; selection and scroll stay.
-    pub(super) fn apply_changes(&mut self, changes: &[Change], settings: &Settings) {
+    pub(super) fn apply_changes(&mut self, changes: &[Change], cx: &mut Context<Self>) {
         if self.loader.is_some() {
             // A read in progress may or may not contain the changes: read once more afterwards.
             self.stale = true;
@@ -165,19 +180,20 @@ impl FileList {
         }
         self.removed += applied.removed.len();
         self.rebuild_view();
-        if !applied.added.is_empty() && !settings.folder_colors.is_empty() {
-            self.update_colors(settings);
+        if !applied.added.is_empty() && !Shared::get(cx).settings.folder_colors.is_empty() {
+            self.update_colors(cx);
         }
         // Many deleted items waste memory in the arena: compact with a full read.
         if self.removed > 1024 && self.removed > self.listing.len() / 2 {
-            self.refresh();
+            self.refresh(cx);
         }
     }
 
-    /// Called when the tab is shown: reloads a folder that changed while the tab was in the background.
-    pub(super) fn reload_if_stale(&mut self) {
-        if std::mem::take(&mut self.stale) && self.loader.is_none() {
-            self.refresh();
+    /// Called when the list is painted: reloads a folder that changed while it could not be merged.
+    pub(super) fn reload_if_stale(&mut self, cx: &mut Context<Self>) {
+        if self.stale && self.loader.is_none() {
+            self.stale = false;
+            self.refresh(cx);
         }
     }
 
@@ -205,17 +221,15 @@ impl FileList {
         }
         let reader = self.platform.dir_reader();
         let sorted = keep.then_some(self.sort);
-        self.loader = Some(Loader::start(self.folder.clone(), reader, self.ctx.clone(), sorted));
+        self.loader = Some(Loader::start(self.folder.clone(), reader, self.wake.clone(), sorted));
     }
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).
     fn fetch_disk_space(&self) {
-        let (platform, folder, tx, ctx) = (self.platform, self.folder.clone(), self.async_tx.clone(), self.ctx.clone());
+        let (platform, folder, send) = (self.platform, self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("disk-space".into()).spawn(move || {
             let space = platform.disk_space(&folder);
-            if tx.send(Async::Disk(folder, space)).is_ok() {
-                ctx.request_repaint();
-            }
+            send(Async::Disk(folder, space));
         });
     }
 }

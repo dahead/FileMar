@@ -1,26 +1,21 @@
-# GPUI port – conventions
+# GPUI code – conventions
 
-The egui app in `crates/filemar/src/` is ported module by module to GPUI in `crates/filemar-gpui/src/` (`PLAN.md`
-phase 17). The egui code is the functional reference: port **every** behavior of a module, not a simplified version.
-`docs/fileman-features.md` lists what the app must do. Same module names and file layout where possible
-(`crates/filemar/src/list/rename.rs` → `crates/filemar-gpui/src/list/rename.rs`).
+The UI in `crates/filemar/src/` is GPUI. It was ported from the egui app (`PLAN.md` phase 17; the egui code is in
+the git history before the switch, e.g. `git show 3692785:crates/filemar/src/list/rename.rs`). `docs/fileman-features.md`
+lists what the app must do.
 
 ## Building and checking
 
-- `crates/filemar-gpui` is its own cargo workspace: run `cargo build`, `cargo clippy`, `cargo fmt` **inside that
-  folder**. `cargo test -p filemar-core --test loc_limit` at the repository root checks the 600-line limit for
-  every file (aim for ≤ 400 lines; split by responsibility).
+- `cargo build`, `cargo clippy --all-targets`, `cargo fmt --all`, `cargo test` at the repository root (the first build
+  fetches Zed's repository). The GPUI crate cannot be cross-checked for Windows from Linux.
 - Headless check on Linux (never on the user's desktop):
   ```bash
-  export FILEMAR_HEADLESS_BIN=$PWD/crates/filemar-gpui/target/debug/filemar-gpui   # in every shell call
   scripts/headless.sh start; scripts/headless.sh run --fresh [folder]
   scripts/headless.sh key -M ctrl -k t -m ctrl; scripts/headless.sh click X Y [right]; scripts/headless.sh shot
   ```
-  The egui app runs the same way without `FILEMAR_HEADLESS_BIN` – compare screenshots with it. Use a separate
-  `FILEMAR_HEADLESS_DIR` per worktree/agent so sessions do not collide.
-- Windows code cannot be cross-checked from Linux for the GPUI crate; keep platform code in `filemar-platform`.
+  Use a separate `FILEMAR_HEADLESS_DIR` per parallel session so they do not collide.
 
-## Building blocks of the skeleton
+## Building blocks
 
 - **Shared state:** `crate::shared::Shared` is a GPUI global: `Shared::get(cx)` reads it,
   `cx.update_global::<Shared, _>(|s, cx| …)` changes it (`use gpui::BorrowAppContext as _`). After changing settings
@@ -52,4 +47,3 @@ phase 17). The egui code is the functional reference: port **every** behavior of
 - `CLAUDE.md` hard rules: 600 lines per file, US English, performance first (no I/O on the UI thread, no per-item
   allocation in hot paths, sort/filter on index vectors), platform code only in `filemar-platform`.
 - Load the `filemar-ui` skill (`.claude/skills/filemar-ui/SKILL.md`) before UI work.
-- Prefer moving egui-free code over (copy the file, replace `egui::Context` repaint calls by a wake callback).

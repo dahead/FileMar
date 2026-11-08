@@ -2,7 +2,8 @@
 //! computes one folder after the other and reports each as it is done, so sizes appear progressively; sorting by
 //! size follows. Results for another folder (the list moved on) are dropped and stop the worker.
 
-use super::{Async, FileList};
+use super::FileList;
+use super::receive::Async;
 use filemar_core::control::Control;
 use filemar_core::folder_sizes;
 use filemar_core::listing::ItemMeta;
@@ -34,15 +35,15 @@ impl FileList {
         }
         let control = Control::new();
         self.sized.job = Some(control.clone());
-        let (tx, ctx, generation, reader) =
-            (self.async_tx.clone(), self.ctx.clone(), self.load_generation, self.platform.dir_reader());
+        let (tx, wake, generation, reader) =
+            (self.async_tx.clone(), self.wake.clone(), self.load_generation, self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("folder-sizes".into()).spawn(move || {
             for (item, path) in dirs {
                 let Ok(size) = folder_sizes::compute(&path, reader.as_ref(), &control, &mut |_| {}) else { return };
                 if tx.send(Async::FolderSize(generation, item, size.bytes)).is_err() {
                     return;
                 }
-                ctx.request_repaint();
+                wake();
             }
         });
     }

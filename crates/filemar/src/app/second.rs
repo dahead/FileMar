@@ -1,229 +1,305 @@
 //! The second list (dual pane, Ctrl+Shift+D): a file list right of the tab's list with its own folder, history and
-//! navigation bar, one per window (saved with the session). The list that was clicked last has the focus: commands
-//! and keys act on it, and an accent line marks it. F5 / F6 copy / move the selection to the other list's folder.
+//! navigation bar, one per window (saved with the session). The list that was used last has the focus: commands
+//! and keys act on it, and an accent line marks it. Tab switches between the lists; F5 / F6 copy / move the
+//! selection to the other list's folder.
 
-use super::{App, Shared};
-use crate::icons::Icons;
-use crate::list::{Env, FileList};
-use crate::nav::{NavAction, NavBar, NavEnv};
-use crate::theme::Palette;
-use egui::Frame;
-use filemar_core::file_ops::OpKind;
+use super::Root;
+use crate::list::{FileList, ListEvent};
+use crate::nav::{NavAction, NavBar};
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m};
 use filemar_core::history::History;
 use filemar_core::session::DualPane;
+use gpui::{
+    AnyElement, AppContext as _, BorrowAppContext as _, Context, CursorStyle, Entity, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, Pixels, Point, Styled as _, Subscription, Window, div,
+    prelude::FluentBuilder as _, px,
+};
 use std::path::PathBuf;
 
+const MIN_WIDTH: f32 = m::DUAL_MIN_WIDTH;
+
 pub(super) struct SecondPane {
-    pub list: FileList,
-    history: History,
-    nav: NavBar,
+    pub list: Entity<FileList>,
+    pub history: History,
+    pub nav: NavBar,
+    /// Width in points (0: half of the content row).
     pub width: f32,
+    /// The splitter is dragged: pointer x and width when it started.
+    resize: Option<(f32, f32)>,
+    _subs: [Subscription; 2],
 }
 
-impl App {
-    pub(super) fn second_list_open(&self) -> bool {
-        self.second.is_some()
-    }
-
+impl Root {
     /// The list commands act on: the second list while it has the focus, else the active tab's.
-    pub(super) fn list(&self) -> Option<&FileList> {
+    pub fn active_list(&self) -> Option<Entity<FileList>> {
         match &self.second {
-            Some(s) if self.second_focused => Some(&s.list),
-            _ => self.tabs.active_list(),
+            Some(s) if self.second_focused => Some(s.list.clone()),
+            _ => self.tabs.active_list().cloned(),
         }
     }
 
-    pub(super) fn list_mut(&mut self) -> Option<&mut FileList> {
-        match &mut self.second {
-            Some(s) if self.second_focused => Some(&mut s.list),
-            _ => self.tabs.active_list_mut(),
+    /// The second list has the focus (and the commands).
+    pub(super) fn second_has_focus(&self) -> bool {
+        self.second.is_some() && self.second_focused
+    }
+
+    pub(super) fn set_second_focused(&mut self, on: bool, cx: &mut Context<Self>) {
+        let on = on && self.second.is_some();
+        if self.second_focused != on {
+            self.second_focused = on;
+            cx.notify();
         }
     }
 
-    /// The other list's folder (target of F5 / F6).
-    fn other_folder(&self) -> Option<PathBuf> {
+    /// The other list's folder (target of F5 / F6 and of Copy / Move to the second list).
+    pub(super) fn second_list_folder(&self, cx: &gpui::App) -> Option<PathBuf> {
         let second = self.second.as_ref()?;
-        Some(if self.second_focused { self.tabs.active_tab().path.clone() } else { second.list.folder().to_path_buf() })
+        Some(if self.second_focused {
+            self.tabs.active_tab().path.clone()
+        } else {
+            second.list.read(cx).folder().to_path_buf()
+        })
     }
 
     /// Ctrl+Shift+D: shows the second list (in the folder it had, else the tab's) or hides it.
-    pub(super) fn toggle_second_list(&mut self, ctx: &egui::Context, shared: &mut Shared) {
-        if self.second.take().is_some() {
+    pub(super) fn toggle_second_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(second) = self.second.take() {
+            self.chrome.dual_pane.path = second.list.read(cx).folder().to_string_lossy().into_owned();
+            self.chrome.dual_pane.width = second.width;
             self.second_focused = false;
         } else {
-            let folder = match &self.dual_pane.path {
+            let folder = match &self.chrome.dual_pane.path {
                 p if !p.is_empty() => PathBuf::from(p),
                 _ => self.tabs.active_tab().path.clone(),
             };
-            self.open_second(ctx, folder, shared);
+            self.open_second(folder, window, cx);
             self.second_focused = true;
         }
-        self.dual_pane.visible = self.second.is_some();
-        shared.session_dirty = true;
+        self.chrome.dual_pane.visible = self.second.is_some();
+        self.focus_list(window, cx);
+        crate::windows::session::schedule_save(cx);
+        cx.notify();
     }
 
-    pub(super) fn open_second(&mut self, ctx: &egui::Context, folder: PathBuf, shared: &Shared) {
-        let locations = shared.locations.clone();
-        let list = FileList::new(shared.platform, ctx.clone(), folder, &shared.settings, locations, None);
-        let width = if self.dual_pane.width > 0.0 { self.dual_pane.width } else { 0.0 };
-        self.second = Some(SecondPane { list, history: History::default(), nav: NavBar::default(), width });
+    pub(super) fn open_second(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let platform = Shared::get(cx).platform;
+        let list = cx.new(|cx| {
+            let settings = Shared::get(cx).settings.clone();
+            let mut list = FileList::new(platform, &settings, cx);
+            list.show_folder(folder, cx);
+            list
+        });
+        let sub = cx.subscribe_in(&list, window, |root, list, event: &ListEvent, window, cx| {
+            root.second_list_event(list.clone(), event, window, cx)
+        });
+        let observe = cx.observe(&list, |_, _, cx| cx.notify());
+        let width = self.chrome.dual_pane.width.max(0.0);
+        self.second = Some(SecondPane {
+            list,
+            history: History::default(),
+            nav: NavBar::default(),
+            width,
+            resize: None,
+            _subs: [sub, observe],
+        });
+    }
+
+    fn second_list_event(
+        &mut self,
+        list: Entity<FileList>,
+        event: &ListEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(second) = self.second.as_mut() else { return };
+        match event {
+            ListEvent::Navigated { from, to } => {
+                let case = Shared::get(cx).platform.path_case();
+                second.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
+                cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
+                crate::windows::session::schedule_save(cx);
+            }
+            ListEvent::Shown(_) => {}
+            ListEvent::ContextMenu(at) => {
+                self.second_focused = true;
+                self.show_list_context_menu(*at, window, cx);
+            }
+            _ => self.list_glue_event(list, event, window, cx),
+        }
+        cx.notify();
     }
 
     /// The second list's state for the session.
-    pub(super) fn dual_pane_session(&self) -> DualPane {
-        let mut pane = self.dual_pane.clone();
+    pub(super) fn dual_pane_session(&self, cx: &gpui::App) -> DualPane {
+        let mut pane = self.chrome.dual_pane.clone();
         if let Some(s) = &self.second {
-            pane.path = s.list.folder().to_string_lossy().into_owned();
+            pane.path = s.list.read(cx).folder().to_string_lossy().into_owned();
             pane.width = s.width;
         }
         pane.visible = self.second.is_some();
         pane
     }
 
-    /// F5 / F6 with the second list shown: copy or move the selection into the other list's folder.
-    pub(super) fn transfer_to_other(&mut self, kind: OpKind, shared: &mut Shared) {
-        let Some(target) = self.other_folder() else { return };
-        let Some(list) = self.list() else { return };
-        if list.is_read_only() && kind == OpKind::Move {
-            return;
-        }
-        let paths = list.selected_paths();
-        if paths.is_empty() || crate::archive::in_zip(&target) {
-            return;
-        }
-        if list.is_read_only() {
-            if let Some(list) = self.list_mut() {
-                list.show_message(
-                    filemar_core::i18n::t("Items in a ZIP file: copy them (Ctrl+C) or use Extract.").into(),
-                    false,
-                );
-            }
-            return;
-        }
-        shared.ops.start(kind, paths, Some(target), &self.id);
+    /// Tab / Shift+Tab: the keyboard goes to the other list.
+    pub(super) fn switch_lists(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.second_focused = !self.second_focused && self.second.is_some();
+        self.focus_list(window, cx);
+        cx.notify();
     }
 
-    /// Draws the second list in a resizable panel right of the tab's list.
-    pub(super) fn second_panel(&mut self, ui: &mut egui::Ui, shared: &mut Shared, p: &'static Palette) {
-        let available = ui.available_width();
-        let keyboard = self.second_focused && !self.modal_open();
+    /// Back, forward, up, refresh and go in the second list (its navigation bar, or a command while it has the
+    /// focus).
+    pub(super) fn second_nav(&mut self, action: NavAction, cx: &mut Context<Self>) {
         let Some(second) = self.second.as_mut() else { return };
-        let width = if second.width > 0.0 { second.width } else { available / 2.0 };
-        let focused = self.second_focused;
-        let mut clicked = false;
-        let panel = egui::Panel::right("second_list")
-            .resizable(true)
-            .default_size(width)
-            .size_range(240.0..=(available - 240.0).max(240.0))
-            .frame(Frame::NONE.fill(p.content))
-            .show(ui, |ui| {
-                if ui.rect_contains_pointer(ui.max_rect()) && ui.input(|i| i.pointer.any_pressed()) {
-                    clicked = true;
+        let list = second.list.clone();
+        let current = list.read(cx).folder().to_string_lossy().into_owned();
+        match action {
+            NavAction::Back | NavAction::Forward => {
+                let back = matches!(action, NavAction::Back);
+                let target = if back { second.history.go_back(&current) } else { second.history.go_forward(&current) };
+                if let Some(target) = target {
+                    list.update(cx, |l, cx| l.show_folder(PathBuf::from(target), cx));
                 }
-                if focused {
-                    let top = ui.max_rect();
-                    ui.painter().hline(top.x_range(), top.top() + 1.0, egui::Stroke::new(2.0, p.accent));
+            }
+            NavAction::HistoryJump(back, steps) => {
+                let mut current = current;
+                let mut target = None;
+                for _ in 0..steps.max(1) {
+                    let next =
+                        if back { second.history.go_back(&current) } else { second.history.go_forward(&current) };
+                    let Some(next) = next else { break };
+                    current = next.clone();
+                    target = Some(next);
                 }
-                let (Some(icons), cut) = (self.icons.as_mut(), shared.cut.as_ref()) else { return None };
-                let settings = &mut shared.settings;
-                let mut env =
-                    Env { settings, icons: icons as &mut Icons, palette: p, cut, keyboard, settings_changed: false };
-                let response = ui.push_id("second_list", |ui| second.list.show(ui, &mut env)).inner;
-                if env.settings_changed {
-                    shared.save_settings();
+                if let Some(target) = target {
+                    list.update(cx, |l, cx| l.show_folder(PathBuf::from(target), cx));
                 }
-                Some(response)
-            });
-        // The navigation bar row above is split here next frame (see `second_nav_bar`).
-        self.second_split = Some(panel.response.rect.left());
-        let new_width = panel.response.rect.width();
-        if (new_width - second.width).abs() > 0.5 && !ui.input(|i| i.pointer.any_down()) {
-            second.width = new_width;
-            shared.session_dirty = true;
+            }
+            NavAction::Up => list.update(cx, |l, cx| l.go_up(cx)),
+            NavAction::Refresh => list.update(cx, |l, cx| l.refresh(cx)),
+            NavAction::Go(path) | NavAction::GoNewTab(path) => list.update(cx, |l, cx| l.navigate(path, cx)),
         }
-        if let Some(from) = second.list.take_navigation() {
-            let case = shared.platform.path_case();
-            let to = second.list.folder().to_path_buf();
-            second.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
-            shared.visited(&to);
-            shared.session_dirty = true;
-        }
-        if clicked || panel.inner.as_ref().is_some_and(|r| r.secondary_clicked()) {
-            self.second_focused = true;
-        }
-        if let Some(response) = panel.inner {
-            let ctx = ui.ctx().clone();
-            self.list_context_menu(&ctx, &response, shared);
-        }
+        crate::windows::session::schedule_save(cx);
     }
-}
 
-impl App {
-    /// Where the navigation bar row splits between the tab's list and the second list (x of the second list's
-    /// left edge), while the second list is shown.
-    pub(super) fn second_split(&self, row: egui::Rect) -> Option<f32> {
+    /// Width of the second list in a content row of `row` points.
+    pub(super) fn second_width(&self, row: f32) -> Option<f32> {
         let second = self.second.as_ref()?;
-        let width = if second.width > 0.0 { second.width } else { row.width() / 2.0 };
-        Some(self.second_split.unwrap_or(row.right() - width).clamp(row.left() + 240.0, row.right() - 240.0))
+        let width = if second.width > 0.0 { second.width } else { row / 2.0 };
+        Some(width.clamp(MIN_WIDTH, (row - MIN_WIDTH).max(MIN_WIDTH)))
     }
 
-    /// The second list's navigation bar, in the same row as the tab's (each list's bar sits above it).
-    pub(super) fn second_nav_bar(&mut self, ui: &mut egui::Ui, rect: egui::Rect, shared: &Shared, p: &'static Palette) {
+    /// The second list with its splitter, right of the tab's list in a content row of `row` points.
+    pub(super) fn second_pane(&mut self, row: f32, p: &'static Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let width = self.second_width(row)?;
+        let focused = self.second_focused;
+        let second = self.second.as_ref()?;
+        let resizing = second.resize.is_some();
+        let splitter = div()
+            .id("second_splitter")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(px(-3.0))
+            .w(px(6.0))
+            .cursor(CursorStyle::ResizeLeftRight)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |root, e: &gpui::MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    if let Some(s) = root.second.as_mut() {
+                        s.resize = Some((f32::from(e.position.x), width));
+                    }
+                }),
+            );
+        let pane = div()
+            .id("second_pane")
+            .relative()
+            .flex_none()
+            .w(px(width))
+            .h_full()
+            .bg(p.content)
+            .border_l_1()
+            .border_color(p.divider)
+            .capture_any_mouse_down(cx.listener(|root, _, _, cx| root.set_second_focused(true, cx)))
+            .child(second.list.clone())
+            .when(focused, |d| d.child(accent_line(p)))
+            .child(splitter)
+            .when(resizing, |d| {
+                d.child(crate::widgets::drag::tracker(cx, Self::second_resize_move, Self::second_resize_end))
+            });
+        Some(pane.into_any_element())
+    }
+
+    fn second_resize_move(&mut self, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(second) = self.second.as_mut() else { return };
-        // Own id space: the same navigation bar widgets as the tab's bar in the same row.
-        let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("second_nav_bar"));
-        // A divider in line with the list's splitter below.
-        ui.painter().vline(rect.left(), rect.y_range(), egui::Stroke::new(1.0, p.divider));
-        if let Some(action) = second_nav(&mut bar_ui, second, shared, p) {
-            self.second_focused = true;
-            apply_nav(second, action, shared);
+        let Some((x0, w0)) = second.resize else { return };
+        let max = (f32::from(window.viewport_size().width) - MIN_WIDTH).max(MIN_WIDTH);
+        second.width = (w0 + x0 - f32::from(pos.x)).clamp(MIN_WIDTH, max);
+        cx.notify();
+    }
+
+    fn second_resize_end(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(second) = self.second.as_mut() {
+            second.resize = None;
         }
+        crate::windows::session::schedule_save(cx);
+        cx.notify();
+    }
+
+    /// The accent line over the tab's list while two lists are shown and it has the focus.
+    pub(super) fn main_list_marker(&self, p: &Palette) -> Option<AnyElement> {
+        (self.second.is_some() && !self.second_focused).then(|| accent_line(p).into_any_element())
     }
 }
 
-fn second_nav(ui: &mut egui::Ui, second: &mut SecondPane, shared: &Shared, p: &'static Palette) -> Option<NavAction> {
-    let folder = second.list.folder().to_path_buf();
-    let env = NavEnv {
-        platform: shared.platform,
-        palette: p,
-        folder: &folder,
-        can_back: !second.history.back.is_empty(),
-        can_forward: !second.history.forward.is_empty(),
-        can_up: filemar_core::virtual_folder::parent(&folder, true).is_some(),
-        show_hidden: shared.settings.show_hidden,
-        recent: Vec::new(),
-    };
-    second.nav.show(ui, &env)
+/// The 2-point accent line at the top of the list with the focus.
+fn accent_line(p: &Palette) -> gpui::Div {
+    div().absolute().top_0().left_0().right_0().h(px(m::FOCUS_LINE)).bg(p.accent)
 }
 
-impl App {
-    /// Back / forward while the second list has the focus; returns false when the tab's list should handle it.
-    pub(super) fn second_nav(&mut self, action: NavAction, shared: &Shared) -> bool {
+impl Root {
+    /// The navigation bar state of the tab's list or (`second`) of the second list.
+    pub(super) fn nav_of(&mut self, second: bool) -> &mut NavBar {
         match &mut self.second {
-            Some(second) if self.second_focused => {
-                apply_nav(second, action, shared);
-                true
-            }
-            _ => false,
+            Some(s) if second => &mut s.nav,
+            _ => &mut self.chrome.nav,
         }
     }
-}
 
-fn apply_nav(second: &mut SecondPane, action: NavAction, shared: &Shared) {
-    let current = second.list.folder().to_string_lossy().into_owned();
-    match action {
-        NavAction::Back => {
-            if let Some(target) = second.history.go_back(&current) {
-                second.list.show_folder(PathBuf::from(target), &shared.settings);
-            }
+    pub(super) fn nav_ref(&self, second: bool) -> &NavBar {
+        match &self.second {
+            Some(s) if second => &s.nav,
+            _ => &self.chrome.nav,
         }
-        NavAction::Forward => {
-            if let Some(target) = second.history.go_forward(&current) {
-                second.list.show_folder(PathBuf::from(target), &shared.settings);
-            }
+    }
+
+    /// The folder shown by the tab's list or (`second`) the second list.
+    pub(super) fn side_folder(&self, second: bool, cx: &gpui::App) -> PathBuf {
+        match &self.second {
+            Some(s) if second => s.list.read(cx).folder().to_path_buf(),
+            _ => self.tabs.active_tab().path.clone(),
         }
-        NavAction::Up => second.list.go_up(&shared.settings),
-        NavAction::Refresh => second.list.refresh(),
-        NavAction::Go(path) | NavAction::GoNewTab(path) => second.list.navigate(path, &shared.settings),
+    }
+
+    /// What one list's navigation bar asks for: that list gets the focus and acts.
+    pub(super) fn side_nav(&mut self, second: bool, action: NavAction, window: &mut Window, cx: &mut Context<Self>) {
+        self.second_focused = second && self.second.is_some();
+        self.nav_action(action, window, cx);
+    }
+
+    /// Where the navigation bar row splits (window x of the second list's left edge) while it is shown.
+    pub(super) fn second_split(&self, window: &Window, cx: &gpui::App) -> Option<f32> {
+        let settings = &Shared::get(cx).settings;
+        let width = f32::from(window.viewport_size().width);
+        let preview = match (settings.show_preview, settings.preview_width) {
+            (false, _) => 0.0,
+            (true, w) if w > 0.0 => w,
+            _ => m::PREVIEW_WIDTH,
+        };
+        let sidebar = if settings.show_sidebar { self.chrome.sidebar_width } else { 0.0 };
+        let second = self.second_width(width - sidebar - preview)?;
+        Some((width - preview - second).max(0.0))
     }
 }

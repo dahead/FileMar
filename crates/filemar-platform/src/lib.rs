@@ -218,15 +218,6 @@ pub const AUTOSTART_SWITCH: &str = "--autostart";
 /// its place instead of handing the arguments to it.
 pub const RESTART_SWITCH: &str = "--wait-instance";
 
-/// Window attributes with the platform's additions for filemar's undecorated windows (Windows: keep the DWM
-/// shadow and the frame styles that snapping needs).
-pub fn window_attributes(attrs: winit::window::WindowAttributes) -> winit::window::WindowAttributes {
-    #[cfg(windows)]
-    return windows::chrome::window_attributes(attrs);
-    #[cfg(target_os = "linux")]
-    return attrs;
-}
-
 /// The implementation for the platform filemar was built for.
 pub fn current() -> &'static dyn Platform {
     #[cfg(windows)]

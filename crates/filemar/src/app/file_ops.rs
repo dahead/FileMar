@@ -1,300 +1,326 @@
-//! The window's side of the file operations: starting them (delete, move to trash), the "File operations" panel and
-//! its status bar entry, the confirmation for permanent deletes, and undo (Ctrl+Z) with the window's undo stack.
+//! The window's side of the file operations: starting them (delete, move to trash), following the process-wide
+//! [`Operations`] global (undo entries handed back, the panel claimed, lists reloaded, folder colors following
+//! moved folders), the confirmation for permanent deletes, undo (Ctrl+Z) with the window's undo stack, and short
+//! messages in the status bar.
 
-use super::{App, Shared};
-use crate::ops::{self, POLL_INTERVAL};
-use crate::theme::{self, metrics as m};
-use egui::{Key, RichText, Sense};
+use super::Root;
+use crate::ops::{self, Operations};
+use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_core::undo::{self, UndoEntry, UndoStack};
-use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use filemar_platform::AppInfo;
+use gpui::{BorrowAppContext as _, Context, Entity, FocusHandle, Window};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-/// Result of an undo run on a worker: the entry and what could not be reverted.
-type UndoResult = (UndoEntry, Vec<(PathBuf, String)>);
+/// A status bar message stays this long.
+const MESSAGE_TIME: Duration = Duration::from_secs(8);
 
-pub(super) struct FileOpsState {
+/// The modal dialogs of the file operations.
+pub enum OpsDialog {
+    /// "Delete permanently" for these paths.
+    ConfirmDelete(Vec<PathBuf>),
+    /// "Extract to": the archives, the target folder field and the subscription to its Enter / Esc.
+    ExtractTo(
+        Vec<PathBuf>,
+        Entity<crate::widgets::TextInput>,
+        #[expect(dead_code, reason = "held to keep the subscription alive")] gpui::Subscription,
+    ),
+}
+
+pub struct FileOpsState {
     /// The "File operations" panel is shown in this window.
     pub panel_open: bool,
-    /// `Operations::finished` last seen (search results recheck their hits when it changes).
+    /// `Operations::finished` last seen (lists showing changed folders reload).
     finished_seen: u64,
-    /// Paths waiting for the "Delete permanently" confirmation.
-    confirm_delete: Option<Vec<PathBuf>>,
-    /// Enter / Esc pressed this frame while the confirmation is open (taken away from everything else).
-    confirm_keys: (bool, bool),
+    pub dialog: Option<OpsDialog>,
+    pub dialog_focus: FocusHandle,
     pub undo: UndoStack,
     undo_running: bool,
-    undo_tx: Sender<UndoResult>,
-    undo_rx: Receiver<UndoResult>,
+    /// A paste is reading the clipboard (a second Ctrl+V meanwhile does nothing).
+    pub(super) clip_reading: bool,
+    /// Status bar message (text, error) and its number (a newer one replaces it).
+    pub message: Option<(String, bool)>,
+    message_seq: u64,
+    /// Applications for "Open with" by file extension (read on a worker).
+    pub(super) open_with: HashMap<String, Vec<AppInfo>>,
+    /// The file drag (its address) that was already handed to the system or refused there.
+    pub(super) drag_out_tried: usize,
 }
 
-impl Default for FileOpsState {
-    fn default() -> Self {
-        let (undo_tx, undo_rx) = channel();
-        Self {
+impl FileOpsState {
+    pub fn new(cx: &mut Context<Root>) -> Self {
+        FileOpsState {
             panel_open: false,
             finished_seen: 0,
-            confirm_delete: None,
-            confirm_keys: (false, false),
+            dialog: None,
+            dialog_focus: cx.focus_handle(),
             undo: UndoStack::default(),
             undo_running: false,
-            undo_tx,
-            undo_rx,
+            clip_reading: false,
+            message: None,
+            message_seq: 0,
+            open_with: HashMap::new(),
+            drag_out_tried: 0,
         }
     }
 }
 
-impl App {
-    /// A modal dialog is open: commands and the file list get no keys.
-    /// Selects what a finished copy or move (paste, drop) created, in the lists showing the target folder.
-    fn select_results(&mut self, entry: &filemar_core::undo::UndoEntry) {
-        use filemar_core::undo::UndoEntry;
-        let targets: Vec<&std::path::Path> = match entry {
-            UndoEntry::Created { paths } => paths.iter().map(|p| p.as_path()).collect(),
-            UndoEntry::Move { pairs } => pairs.iter().map(|(_, to)| to.as_path()).collect(),
-            UndoEntry::Rename { .. } | UndoEntry::Trashed { .. } => return,
-        };
-        let Some(folder) = targets.first().and_then(|p| p.parent()) else { return };
-        let names: Vec<String> = targets
-            .iter()
-            .filter(|p| p.parent() == Some(folder))
-            .filter_map(|p| p.file_name())
-            .map(|n| n.to_string_lossy().into_owned())
-            .collect();
-        let lists = [self.tabs.active_list_mut(), self.second.as_mut().map(|s| &mut s.list)];
-        for list in lists.into_iter().flatten().filter(|l| l.folder() == folder) {
-            // Reload now: the new items may not be listed yet; the selection applies when the reload is done.
-            list.refresh();
-            list.reselect_names(names.clone());
+impl Root {
+    /// Connects the window to the operations and the cut mark (once, when the window opens).
+    pub fn init_file_ops(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        ops::init(cx);
+        self.fops.finished_seen = Operations::get(cx).finished;
+        cx.observe_global_in::<Operations>(window, |root, window, cx| root.ops_changed(window, cx)).detach();
+        cx.observe_global::<ops::clip::CutMark>(|_, cx| cx.notify()).detach();
+    }
+
+    /// The operations changed (progress, a conflict, an operation finished).
+    fn ops_changed(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        let id = self.id.clone();
+        let ops = Operations::get(cx);
+        let (finished, has_undo, wants, moved) =
+            (ops.finished, ops.has_undo_for(&id), ops.wants_panel(&id), !ops.moved.is_empty());
+        // The folder watcher brings the changes into the lists; search results check on a worker which hits are
+        // gone (results are not watched).
+        if finished != self.fops.finished_seen {
+            self.fops.finished_seen = finished;
+            for list in self.all_lists() {
+                list.update(cx, |l, _| l.recheck_results());
+            }
         }
-    }
-
-    pub(super) fn modal_open(&self) -> bool {
-        self.ops.confirm_delete.is_some() || self.dialog.is_some()
-    }
-
-    /// Start of the frame: progress and results of the operations and of undo; while the confirmation is open
-    /// its keys are taken out of the input so the list and the shortcuts do not see them.
-    pub(super) fn file_ops_begin(&mut self, ctx: &egui::Context, shared: &mut Shared) {
-        if self.ops.confirm_delete.is_some() {
-            self.ops.confirm_keys = ctx.input_mut(|i| {
-                let keys = (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape));
-                i.events.retain(|e| !matches!(e, egui::Event::Key { .. } | egui::Event::Text(_)));
-                keys
+        if has_undo {
+            let entries = cx.update_global::<Operations, _>(|ops, _| ops.take_undo(&id));
+            for entry in entries {
+                // The target folder reloads with the results selected.
+                self.select_results(&entry, cx);
+                self.fops.undo.push(entry);
+            }
+        }
+        if moved {
+            let moved = cx.update_global::<Operations, _>(|ops, _| std::mem::take(&mut ops.moved));
+            cx.update_global::<Shared, _>(|shared, _| {
+                if !shared.settings.folder_colors.is_empty() {
+                    for (from, to) in &moved {
+                        shared.settings.folder_colors.move_path(from, to);
+                    }
+                    shared.save_settings();
+                }
             });
         }
-        shared.ops.poll();
-        if shared.ops.finished != self.ops.finished_seen {
-            self.ops.finished_seen = shared.ops.finished;
-            for list in self.tabs.tabs.iter_mut().filter_map(|t| t.list.as_mut()) {
-                list.recheck_results();
+        if wants && cx.update_global::<Operations, _>(|ops, _| ops.claim_panel(&id)) {
+            self.fops.panel_open = true;
+        }
+        cx.notify();
+    }
+
+    /// Every list of this window: the tabs' and the second list.
+    pub(super) fn all_lists(&self) -> Vec<gpui::Entity<crate::list::FileList>> {
+        let tabs = self.tabs.tabs.iter().filter_map(|t| t.list.clone());
+        tabs.chain(self.second.as_ref().map(|s| s.list.clone())).collect()
+    }
+
+    /// Lists of this window showing one of `folders` read it again (a drag out of the window moved files: the
+    /// target may be on a file system the watcher does not see).
+    pub(super) fn refresh_folders(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
+        let case = Shared::get(cx).platform.path_case();
+        for list in self.all_lists() {
+            let shown = list.read(cx).folder().to_path_buf();
+            if folders.iter().any(|f| case.path_key(f) == case.path_key(&shown)) {
+                list.update(cx, |l, cx| l.refresh_selecting(None, cx));
             }
-        }
-        for entry in shared.ops.take_undo(&self.id) {
-            self.select_results(&entry);
-            self.ops.undo.push(entry);
-        }
-        if !shared.ops.moved.is_empty() {
-            let moved = std::mem::take(&mut shared.ops.moved);
-            if !shared.settings.folder_colors.is_empty() {
-                for (from, to) in &moved {
-                    shared.settings.folder_colors.move_path(from, to);
-                }
-                shared.save_settings();
-            }
-        }
-        if shared.ops.claim_panel(&self.id) {
-            if !self.ops.panel_open && shared.ops.any_conflict() && !ctx.input(|i| i.focused) {
-                let attention = egui::UserAttentionType::Informational;
-                ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(attention));
-            }
-            self.ops.panel_open = true;
-        }
-        if shared.ops.active_count() > 0 {
-            ctx.request_repaint_after(POLL_INTERVAL);
-        }
-        while let Ok((entry, errors)) = self.ops.undo_rx.try_recv() {
-            self.ops.undo_running = false;
-            self.undo_finished(entry, errors, shared);
         }
     }
 
-    /// End of the frame: the panel and the confirmation dialog (both float above the window's content).
-    pub(super) fn file_ops_show(&mut self, ctx: &egui::Context, shared: &mut Shared) {
-        let palette = theme::palette_ctx(shared.settings.theme, ctx);
-        ops::show_panel(ctx, &mut self.ops.panel_open, &mut shared.ops, palette, self.reduced_motion);
-        self.confirm_delete_dialog(ctx, shared);
+    /// Selects what a finished copy or move (paste, drop) created, in the lists showing the target folder.
+    fn select_results(&mut self, entry: &UndoEntry, cx: &mut Context<Self>) -> Option<PathBuf> {
+        let targets: Vec<&Path> = match entry {
+            UndoEntry::Created { paths } => paths.iter().map(PathBuf::as_path).collect(),
+            UndoEntry::Move { pairs } => pairs.iter().map(|(_, to)| to.as_path()).collect(),
+            UndoEntry::Rename { .. } | UndoEntry::Trashed { .. } => return None,
+        };
+        self.reload_selecting(&targets, cx)
+    }
+
+    /// Lists showing the folder of `created` reload and put the cursor on the first created item; returns that
+    /// folder.
+    pub(super) fn reload_selecting(&mut self, created: &[&Path], cx: &mut Context<Self>) -> Option<PathBuf> {
+        let first = created.first()?;
+        let folder = first.parent()?;
+        let case = Shared::get(cx).platform.path_case();
+        let name = first.file_name().map(|n| n.to_os_string());
+        for list in self.all_lists() {
+            if case.path_key(list.read(cx).folder()) == case.path_key(folder) {
+                list.update(cx, |l, cx| l.refresh_selecting(name.clone(), cx));
+            }
+        }
+        Some(folder.to_path_buf())
     }
 
     /// Delete: to the trash (undoable). Permanently (Shift+Del): after a confirmation.
-    pub(super) fn delete_selected(&mut self, permanent: bool, shared: &mut Shared) {
-        let Some(list) = self.list() else { return };
+    pub(super) fn delete_selected(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(list) = self.active_list() else { return };
+        let list = list.read(cx);
+        if list.is_read_only() {
+            return;
+        }
         let paths = list.selected_paths();
         if paths.is_empty() {
             return;
         }
         if permanent {
-            self.ops.confirm_delete = Some(paths);
+            self.open_ops_dialog(OpsDialog::ConfirmDelete(paths), window, cx);
         } else {
-            shared.ops.start(OpKind::Trash, paths, None, &self.id);
+            ops::start(OpKind::Trash, paths, None, &self.id, cx);
         }
     }
 
-    fn confirm_delete_dialog(&mut self, ctx: &egui::Context, shared: &mut Shared) {
-        let Some(paths) = &self.ops.confirm_delete else { return };
-        let question = match &paths[..] {
-            [one] => {
-                let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                tf!("Permanently delete “{}”?", name)
-            }
-            _ => tf!("Permanently delete {} items?", paths.len()),
-        };
-        let mut answer = None;
-        let palette = crate::theme::palette_ctx(shared.settings.theme, ctx);
-        let frame = crate::theme::dialog_frame(ctx, palette);
-        let modal = egui::Modal::new(egui::Id::unique("confirm_delete")).frame(frame).show(ctx, |ui| {
-            ui.set_width(m::DIALOG_WIDTH);
-            ui.label(RichText::new(t("Delete permanently")).size(m::FONT_HEADING).strong());
-            ui.add_space(8.0);
-            ui.label(&question);
-            ui.label(RichText::new(t("This cannot be undone.")).weak());
-            ui.add_space(16.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(t("Cancel")).clicked() {
-                    answer = Some(false);
-                }
-                let delete = ui.add(egui::Button::new(RichText::new(t("Delete")).strong()));
-                if delete.clicked() {
-                    answer = Some(true);
-                }
-            });
-        });
-        let (enter, escape) = std::mem::take(&mut self.ops.confirm_keys);
-        if enter {
-            answer.get_or_insert(true);
-        }
-        if escape || modal.backdrop_response.clicked() {
-            answer.get_or_insert(false);
-        }
-        match answer {
-            Some(true) => {
-                let paths = self.ops.confirm_delete.take().unwrap_or_default();
-                shared.ops.start(OpKind::Delete, paths, None, &self.id);
-            }
-            Some(false) => self.ops.confirm_delete = None,
+    /// Shows a modal dialog of the file operations with the keyboard focus.
+    pub(super) fn open_ops_dialog(&mut self, dialog: OpsDialog, window: &mut Window, cx: &mut Context<Self>) {
+        self.fops.dialog = Some(dialog);
+        self.focus_ops_dialog(window, cx);
+        // Opened from a menu: the menu gives the focus back to the list when it closes, after this.
+        cx.defer_in(window, |root, window, cx| root.focus_ops_dialog(window, cx));
+        cx.notify();
+    }
+
+    fn focus_ops_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match &self.fops.dialog {
+            Some(OpsDialog::ExtractTo(_, input, _)) => crate::widgets::TextInput::focus(input, window, cx),
+            Some(OpsDialog::ConfirmDelete(_)) => window.focus(&self.fops.dialog_focus, cx),
             None => {}
         }
     }
 
-    /// An undoable change made by this window (rename, new folder). Folder colors follow renamed folders.
-    pub(super) fn record_undo(&mut self, entry: UndoEntry, shared: &mut Shared) {
-        if let UndoEntry::Rename { folder, pairs } = &entry
-            && !shared.settings.folder_colors.is_empty()
-        {
-            for (old, new) in pairs {
-                shared.settings.folder_colors.move_path(&folder.join(old), &folder.join(new));
-            }
-            shared.save_settings();
-        }
-        self.ops.undo.push(entry);
+    pub(super) fn close_ops_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.fops.dialog = None;
+        self.focus_list(window, cx);
+        cx.notify();
     }
 
-    pub(super) fn can_undo(&self) -> bool {
-        !self.ops.undo_running && !self.ops.undo.is_empty()
+    /// The confirmation was answered with "Delete".
+    pub(super) fn confirm_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(OpsDialog::ConfirmDelete(paths)) = self.fops.dialog.take() {
+            ops::start(OpKind::Delete, paths, None, &self.id, cx);
+        }
+        self.close_ops_dialog(window, cx);
+    }
+
+    /// An undoable change made by this window (rename, new folder, extract). Folder colors follow renamed folders.
+    pub fn record_undo(&mut self, entry: UndoEntry, cx: &mut Context<Self>) {
+        if let UndoEntry::Rename { folder, pairs } = &entry {
+            cx.update_global::<Shared, _>(|shared, _| {
+                if !shared.settings.folder_colors.is_empty() {
+                    for (old, new) in pairs {
+                        shared.settings.folder_colors.move_path(&folder.join(old), &folder.join(new));
+                    }
+                    shared.save_settings();
+                }
+            });
+        }
+        self.fops.undo.push(entry);
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.fops.undo_running && !self.fops.undo.is_empty()
     }
 
     /// Ctrl+Z: reverts the newest entry on a worker.
-    pub(super) fn undo(&mut self, ctx: &egui::Context, shared: &Shared) {
-        if self.ops.undo_running {
+    pub(super) fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.fops.undo_running {
             return;
         }
-        let Some(entry) = self.ops.undo.pop() else { return };
-        self.ops.undo_running = true;
-        let (case, trash, tx, ctx) =
-            (shared.platform.path_case(), shared.platform.trash(), self.ops.undo_tx.clone(), ctx.clone());
+        let Some(entry) = self.fops.undo.pop() else { return };
+        self.fops.undo_running = true;
+        let platform = Shared::get(cx).platform;
+        let (tx, rx) = futures::channel::oneshot::channel();
         let _ = std::thread::Builder::new().name("undo".into()).spawn(move || {
-            let errors = undo::undo(&entry, case, &trash, None);
+            let errors = undo::undo(&entry, platform.path_case(), &platform.trash(), None);
             let _ = tx.send((entry, errors));
-            ctx.request_repaint();
         });
+        cx.spawn_in(window, async move |root, cx| {
+            let result = rx.await;
+            let _ = root.update(cx, |root, cx| {
+                root.fops.undo_running = false;
+                if let Ok((entry, errors)) = result {
+                    root.undo_finished(entry, errors, cx);
+                }
+            });
+        })
+        .detach();
     }
 
-    fn undo_finished(&mut self, entry: UndoEntry, errors: Vec<(PathBuf, String)>, shared: &mut Shared) {
+    fn undo_finished(&mut self, entry: UndoEntry, errors: Vec<(PathBuf, String)>, cx: &mut Context<Self>) {
         // Folder colors go back with the renamed or moved folders that were reverted.
-        let failed = |p: &std::path::Path| errors.iter().any(|(e, _)| e == p);
-        let mut colors_moved = false;
-        if !shared.settings.folder_colors.is_empty() {
+        let failed = |p: &Path| errors.iter().any(|(e, _)| e == p);
+        cx.update_global::<Shared, _>(|shared, _| {
+            if shared.settings.folder_colors.is_empty() {
+                return;
+            }
+            let mut moved = false;
             match &entry {
                 UndoEntry::Rename { folder, pairs } => {
                     for (old, new) in pairs.iter().filter(|(_, new)| !failed(&folder.join(new))) {
                         shared.settings.folder_colors.move_path(&folder.join(new), &folder.join(old));
-                        colors_moved = true;
+                        moved = true;
                     }
                 }
                 UndoEntry::Move { pairs } => {
                     for (from, to) in pairs.iter().filter(|(_, to)| !failed(to)) {
                         shared.settings.folder_colors.move_path(to, from);
-                        colors_moved = true;
+                        moved = true;
                     }
                 }
                 UndoEntry::Created { .. } | UndoEntry::Trashed { .. } => {}
             }
-        }
-        if colors_moved {
-            shared.save_settings();
-        }
+            if moved {
+                shared.save_settings();
+            }
+        });
+        let folders = undo_folders(&entry);
+        self.refresh_folders(&folders, cx);
         let what = match entry {
             UndoEntry::Rename { .. } => t("rename"),
             UndoEntry::Move { .. } => t("move"),
             UndoEntry::Created { .. } => t("copy"),
             UndoEntry::Trashed { .. } => t("delete"),
         };
-        let message = match &errors[..] {
+        let (text, error) = match &errors[..] {
             [] => (tf!("Undone: {}", what), false),
             [(path, e)] => (tf!("Could not undo {} for “{}”: {}", what, path.display(), e), true),
             [(_, e), ..] => (tf!("Could not undo {} for {} items: {}", what, errors.len(), e), true),
         };
-        if let Some(list) = self.list_mut() {
-            list.show_message(message.0, message.1);
-        }
+        self.show_message(text, error, cx);
     }
 
-    /// Status bar entry: overall progress and summary while operations run (or finished with errors); a click
-    /// opens the panel.
-    pub(super) fn ops_status(&mut self, ui: &mut egui::Ui, shared: &Shared) {
-        let ops = &shared.ops;
-        let active = ops.active_count();
-        if active == 0 && ops.error_count() == 0 {
-            return;
-        }
-        let palette = theme::palette(shared.settings.theme, ui);
-        let color = if ops.any_conflict() {
-            ui.visuals().warn_fg_color
-        } else if active == 0 {
-            ui.visuals().error_fg_color
-        } else {
-            palette.text_secondary
-        };
-        let font = egui::TextStyle::Small.resolve(ui.style());
-        let inner = ui.scope(|ui| {
-            ui.set_max_width(m::OPS_STATUS_MAX_WIDTH);
-            ui.add(
-                egui::Label::new(RichText::new(ops.summary()).font(font).color(color)).truncate().sense(Sense::click()),
-            )
-        });
-        if active > 0 {
-            ui.scope(|ui| {
-                ui.set_width(m::OPS_STATUS_BAR_WIDTH);
-                let id = egui::Id::unique("ops_status_bar");
-                let indeterminate = ops.is_indeterminate();
-                ops::progress_bar(ui, id, ops.fraction(), indeterminate, 4.0, palette, self.reduced_motion);
+    /// Shows a message in the status bar for a few seconds (`error`: in the error color).
+    pub fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
+        self.fops.message_seq += 1;
+        let seq = self.fops.message_seq;
+        self.fops.message = Some((text, error));
+        cx.spawn(async move |root, cx| {
+            cx.background_executor().timer(MESSAGE_TIME).await;
+            let _ = root.update(cx, |root, cx| {
+                if root.fops.message_seq == seq {
+                    root.fops.message = None;
+                    cx.notify();
+                }
             });
-        }
-        let resp = inner.inner.on_hover_text(t("Show file operations"));
-        if resp.clicked() {
-            self.ops.panel_open = true;
-        }
+        })
+        .detach();
+        cx.notify();
+    }
+}
+
+/// Folders an undo changes (lists showing them reload).
+fn undo_folders(entry: &UndoEntry) -> Vec<PathBuf> {
+    let parent = |p: &Path| p.parent().map(Path::to_path_buf);
+    match entry {
+        UndoEntry::Rename { folder, .. } => vec![folder.clone()],
+        UndoEntry::Move { pairs } => pairs.iter().flat_map(|(a, b)| [parent(a), parent(b)]).flatten().collect(),
+        UndoEntry::Created { paths } | UndoEntry::Trashed { paths } => paths.iter().filter_map(|p| parent(p)).collect(),
     }
 }

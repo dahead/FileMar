@@ -1,36 +1,46 @@
-//! Previews of the focused item: the preview pane right of the list (Alt+P) and quick look (Space), both showing
-//! images, text, JSON and Markdown (documents with a system thumbnail show that). Quick look leaves other types with
-//! a system preview handler (Windows: PDF, Office, mail) to it. Files are read by one worker per
-//! preview that always takes the newest request, so moving quickly through a list never queues up reads.
+//! Previews of the focused item: the preview pane right of the list (Alt+P, [`pane`]) and quick look (Space,
+//! [`quick_look`]), both showing images, text, JSON, Markdown, source code, tables, folder and ZIP contents and hex
+//! dumps (documents with a system thumbnail show that). Quick look leaves other types with a system preview handler
+//! (Windows: PDF, Office, mail) to it. Files are read by one worker per preview that always takes the newest
+//! request, so moving quickly through a list never queues up reads; everything is decoded and styled there.
 
+mod doc;
 mod formats;
 mod highlight;
+mod image_view;
 mod load;
+pub mod pane;
 pub mod quick_look;
 mod render;
 
-pub use quick_look::QuickLook;
+pub use pane::PreviewPane;
+pub use quick_look::{QuickLook, QuickLookEvent};
 
-use crate::theme::{Palette, metrics as m};
-use egui::{Rect, Ui};
-use filemar_core::i18n::t;
 use filemar_platform::Platform;
 use filemar_platform::preview_host::HostState;
+use gpui::{Bounds, Context, ListAlignment, ListState, Pixels, RenderImage, SharedString, Task, Window, px};
 use load::Loaded;
-use render::TextView;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-enum Content {
+/// Called by the worker when a load finished.
+type Wake = Arc<dyn Fn() + Send + Sync>;
+
+pub(crate) struct TextView {
+    doc: Rc<doc::TextDoc>,
+    caption: Option<String>,
+    list: ListState,
+}
+
+pub(crate) enum Content {
     Nothing,
     Loading,
     Text(TextView),
-    Image {
-        texture: egui::TextureHandle,
-        original: Option<(u32, u32)>,
-    },
-    Message(String),
-    /// Shown by the system's preview handler in a native window over the area [`Preview::body`] reserves.
+    Image(image_view::ImageView),
+    Message(SharedString),
+    /// Shown by the system's preview handler in a native window over the area the body reserves.
     Native,
 }
 
@@ -38,6 +48,11 @@ struct Request {
     id: u64,
     path: PathBuf,
     is_dir: bool,
+}
+
+/// Owners of a [`Preview`] (pane, quick look): the body's listeners reach the preview through this.
+pub trait HasPreview: 'static {
+    fn preview(&mut self) -> &mut Preview;
 }
 
 pub struct Preview {
@@ -51,13 +66,30 @@ pub struct Preview {
     native: bool,
     /// The state of the native preview, drawn below it (spinner, failure message).
     pub native_state: HostState,
-    /// Where the native preview goes, set by the last [`Preview::body`].
-    native_area: Option<Rect>,
+    /// Where the native preview goes (window coordinates), set while drawing the body.
+    native_area: Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
+    /// Images no longer shown: freed from GPUI's texture atlas at the next draw (that needs the window).
+    retired: Vec<Arc<RenderImage>>,
+    wake: Wake,
+    _pump: Task<()>,
 }
 
 impl Preview {
-    /// `native`: let the system's preview handlers show the types they handle.
-    pub fn new(platform: &'static dyn Platform, native: bool) -> Self {
+    /// `native`: let the system's preview handlers show the types they handle. Finished loads notify the owner.
+    pub fn new<V: HasPreview>(platform: &'static dyn Platform, native: bool, cx: &mut Context<V>) -> Self {
+        use futures::StreamExt as _;
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
+        let wake: Wake = Arc::new(move || {
+            let _ = tx.unbounded_send(());
+        });
+        let pump = cx.spawn(async move |this, cx| {
+            while rx.next().await.is_some() {
+                while rx.try_recv().is_ok() {}
+                if this.update(cx, |owner, cx| owner.preview().poll(cx)).is_err() {
+                    break;
+                }
+            }
+        });
         Self {
             platform,
             target: None,
@@ -67,43 +99,54 @@ impl Preview {
             request_id: 0,
             native,
             native_state: HostState::Hidden,
-            native_area: None,
+            native_area: Rc::default(),
+            retired: Vec::new(),
+            wake,
+            _pump: pump,
         }
-    }
-
-    /// The area for the native preview of [`Preview::target`] (logical points), when it shows one.
-    pub fn native_area(&self) -> Option<Rect> {
-        self.native_area.filter(|_| matches!(self.content, Content::Native))
     }
 
     pub fn target(&self) -> Option<&Path> {
         self.target.as_ref().map(|(p, _)| p.as_path())
     }
 
-    /// Shows `target` (path, is folder); loads it when it changed.
-    pub fn set_target(&mut self, ctx: &egui::Context, target: Option<(PathBuf, bool)>) {
+    /// The area for the native preview of [`Preview::target`] (window coordinates), when it shows one.
+    pub fn native_area(&self) -> Option<Bounds<Pixels>> {
+        self.native_area.get().filter(|_| matches!(self.content, Content::Native))
+    }
+
+    /// Shows `target` (path, is folder); loads it when it changed. Returns whether it changed.
+    pub fn set_target(&mut self, target: Option<(PathBuf, bool)>) -> bool {
         if self.target == target {
-            return;
+            return false;
         }
         self.target = target;
         self.request_id += 1;
         let Some((path, is_dir)) = self.target.clone() else {
-            self.content = Content::Nothing;
-            return;
+            self.set_content(Content::Nothing);
+            return true;
         };
         if self.requests.is_none() {
-            self.spawn_worker(ctx.clone());
+            self.spawn_worker();
         }
-        self.content = Content::Loading;
+        self.set_content(Content::Loading);
         if let Some(tx) = &self.requests {
             let _ = tx.send(Request { id: self.request_id, path, is_dir });
         }
+        true
     }
 
-    fn spawn_worker(&mut self, ctx: egui::Context) {
+    fn set_content(&mut self, content: Content) {
+        self.native_area.set(None);
+        if let Content::Image(old) = std::mem::replace(&mut self.content, content) {
+            self.retired.push(old.image);
+        }
+    }
+
+    fn spawn_worker(&mut self) {
         let (req_tx, req_rx) = channel::<Request>();
         let (res_tx, res_rx) = channel();
-        let (platform, native) = (self.platform, self.native);
+        let (platform, native, wake) = (self.platform, self.native, self.wake.clone());
         let spawned = std::thread::Builder::new().name("preview".into()).spawn(move || {
             while let Ok(mut request) = req_rx.recv() {
                 // Only the newest request matters.
@@ -114,7 +157,7 @@ impl Preview {
                 if res_tx.send((request.id, loaded)).is_err() {
                     return;
                 }
-                ctx.request_repaint();
+                wake();
             }
         });
         if spawned.is_ok() {
@@ -123,40 +166,37 @@ impl Preview {
         }
     }
 
-    /// Takes a finished load.
-    fn poll(&mut self, ctx: &egui::Context, p: &Palette) {
+    /// Takes a finished load (on the UI thread, woken by the worker).
+    fn poll<V: 'static>(&mut self, cx: &mut Context<V>) {
         let Some(rx) = &self.results else { return };
+        let mut newest = None;
         while let Ok((id, loaded)) = rx.try_recv() {
-            if id != self.request_id {
-                continue;
+            if id == self.request_id {
+                newest = Some(loaded);
             }
-            self.content = match loaded {
-                Loaded::Text { text, syntax, truncated, caption } => {
-                    let mut view = render::text_view(&text, syntax, p);
-                    view.truncated = truncated;
-                    view.caption = caption;
-                    Content::Text(view)
-                }
-                Loaded::Image { image, original } => {
-                    let color = egui::ColorImage::from_rgba_unmultiplied(
-                        [image.width as usize, image.height as usize],
-                        &image.rgba,
-                    );
-                    let texture = ctx.load_texture("preview", color, egui::TextureOptions::LINEAR);
-                    Content::Image { texture, original }
-                }
-                Loaded::Message(text) => Content::Message(text),
-                Loaded::Native => Content::Native,
-            };
         }
+        let Some(loaded) = newest else { return };
+        let content = match loaded {
+            Loaded::Text { doc, truncated, caption } => {
+                let rows = doc.lines.len() + usize::from(truncated);
+                let list = ListState::new(rows, ListAlignment::Top, px(400.0));
+                Content::Text(TextView { doc: Rc::new(doc), caption, list })
+            }
+            Loaded::Image { image, size, original } => {
+                Content::Image(image_view::ImageView::new(image, size, original))
+            }
+            Loaded::Message(text) => Content::Message(text.into()),
+            Loaded::Native => Content::Native,
+        };
+        self.set_content(content);
+        cx.notify();
     }
 
-    /// Caption under the name: image dimensions.
+    /// Caption under the name: image dimensions or the summary of a folder, archive or table.
     pub fn caption(&self) -> Option<String> {
         match &self.content {
-            Content::Image { original: Some((w, h)), .. } => Some(filemar_core::tf!("{} × {} pixels", w, h)),
-            Content::Image { texture, .. } => {
-                let [w, h] = texture.size();
+            Content::Image(view) => {
+                let (w, h) = view.original.unwrap_or(view.size);
                 Some(filemar_core::tf!("{} × {} pixels", w, h))
             }
             Content::Text(view) => view.caption.clone(),
@@ -164,46 +204,16 @@ impl Preview {
         }
     }
 
-    /// Draws the preview into the rest of `ui`; `empty` is shown when nothing is selected.
-    pub fn body(&mut self, ui: &mut Ui, p: &Palette, empty: &str) {
-        self.poll(&ui.ctx().clone(), p);
-        let rect = ui.available_rect_before_wrap();
-        self.native_area = None;
-        match &mut self.content {
-            Content::Nothing => render::show_message(ui, rect, empty, p),
-            Content::Loading => {
-                let spin = Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
-                ui.put(spin, egui::Spinner::new().size(20.0).color(p.text_tertiary));
-            }
-            Content::Message(text) => render::show_message(ui, rect, text, p),
-            Content::Image { texture, .. } => render::show_image(ui, rect.shrink(8.0), texture),
-            Content::Text(view) => render::show_text(ui, view, view.wrap, p),
-            Content::Native => {
-                self.native_area = Some(rect);
-                match self.native_state {
-                    HostState::Failed => render::show_message(ui, rect, t("No preview available"), p),
-                    HostState::Shown => {}
-                    HostState::Hidden | HostState::Loading => {
-                        let spin = Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
-                        ui.put(spin, egui::Spinner::new().size(20.0).color(p.text_tertiary));
-                    }
-                }
-            }
+    /// Frees images that are no longer shown (needs the window: GPUI keeps them in its texture atlas).
+    fn free_retired(&mut self, window: &mut Window) {
+        for image in self.retired.drain(..) {
+            let _ = window.drop_image(image);
         }
     }
 
-    /// The preview pane: name of the item, its caption and the preview.
-    pub fn pane(&mut self, ui: &mut Ui, p: &Palette) {
-        egui::Frame::NONE.inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
-            if let Some(path) = self.target() {
-                let name = path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy());
-                ui.add(egui::Label::new(egui::RichText::new(name).size(m::FONT_BODY + 2.0).color(p.text)).truncate());
-                if let Some(caption) = self.caption() {
-                    ui.label(egui::RichText::new(caption).small().color(p.text_secondary));
-                }
-                ui.add_space(6.0);
-            }
-            self.body(ui, p, t("Select a file to preview it."));
-        });
+    /// Frees everything shown (the owner is closing or hiding the preview).
+    pub fn clear(&mut self, window: &mut Window) {
+        self.set_target(None);
+        self.free_retired(window);
     }
 }

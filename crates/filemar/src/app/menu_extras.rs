@@ -1,0 +1,79 @@
+//! Entries of the menus that are not in the command table because they are found at runtime: the detected shells
+//! (Shell menu, command bar's shell drop-down: open, open as tab, default shell) and the custom commands at the end
+//! of the Tools menu (disabled where they do not apply to the selection).
+
+use super::Root;
+use crate::commands::Menu;
+use crate::shared::Shared;
+use crate::widgets::menu::MenuEntry;
+use filemar_core::i18n::t;
+use gpui::{BorrowAppContext as _, Context};
+
+impl Root {
+    /// What follows the table's commands in `menu`.
+    pub(super) fn menu_extras(&self, menu: Menu, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        match menu {
+            Menu::Shell => self.shell_lists(cx),
+            Menu::Tools => self.custom_entries(cx),
+            _ => Vec::new(),
+        }
+    }
+
+    fn shell_lists(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let shared = Shared::get(cx);
+        let Some(shells) = shared.shells.get().filter(|s| !s.is_empty()).cloned() else { return Vec::new() };
+        let default =
+            filemar_core::terminal::shell::find(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let entity = cx.entity();
+        let list = |as_tab: bool| -> Vec<MenuEntry> {
+            shells
+                .iter()
+                .map(|shell| {
+                    let (entity, id) = (entity.clone(), shell.id.clone());
+                    MenuEntry::item(shell.name.clone(), move |window, cx| {
+                        entity.update(cx, |root, cx| root.open_shell(Some(&id), as_tab, window, cx));
+                    })
+                })
+                .collect()
+        };
+        let defaults = shells
+            .iter()
+            .map(|shell| {
+                let id = shell.id.clone();
+                MenuEntry::item(shell.name.clone(), move |_, cx| {
+                    cx.update_global::<Shared, _>(|s, _| {
+                        s.settings.default_shell = id.clone();
+                        s.save_settings();
+                    });
+                })
+                .checked(default.as_deref() == Some(shell.id.as_str()))
+            })
+            .collect();
+        vec![
+            MenuEntry::Separator,
+            MenuEntry::Submenu { label: t("Open shell").into(), entries: list(false) },
+            MenuEntry::Submenu { label: t("Open shell as tab").into(), entries: list(true) },
+            MenuEntry::Submenu { label: t("Default shell").into(), entries: defaults },
+        ]
+    }
+
+    fn custom_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let commands = Shared::get(cx).settings.custom_commands.clone();
+        if commands.iter().all(|c| c.program.trim().is_empty()) {
+            return Vec::new();
+        }
+        let entity = cx.entity();
+        let mut out = vec![MenuEntry::Separator];
+        for (i, command) in commands.iter().enumerate().filter(|(_, c)| !c.program.trim().is_empty()) {
+            let enabled = self.custom_applies(command, cx);
+            let entity = entity.clone();
+            out.push(
+                MenuEntry::item(command.name.clone(), move |_, cx| {
+                    entity.update(cx, |root, cx| root.run_custom_command(i, cx));
+                })
+                .enabled(enabled),
+            );
+        }
+        out
+    }
+}

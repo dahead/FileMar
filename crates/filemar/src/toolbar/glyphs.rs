@@ -1,8 +1,9 @@
-//! Line icons of the command bar, drawn with the painter (like the navigation buttons) so they follow the theme's
-//! text color and stay sharp at every scale. Every glyph fits a 16 × 16 point box around its center.
+//! Line icons of the command bar, drawn with [`Pen`] so they follow the theme's text color and stay sharp at every
+//! scale. Every glyph fits a 16 × 16 point box around its center.
 
-use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
-use std::f32::consts::TAU;
+use crate::widgets::pen::{self, Pen};
+use gpui::{Hsla, IntoElement};
+use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Glyph {
@@ -23,153 +24,108 @@ pub enum Glyph {
     Chevron,
 }
 
-const W: f32 = 1.3;
+/// The glyph as a 16 × 16 element (`filled`: the "on" state of star and eye).
+pub fn icon(glyph: Glyph, color: impl Into<Hsla>, filled: bool) -> impl IntoElement {
+    pen::icon(16.0, color, move |p| paint(p, glyph, filled))
+}
 
-pub fn paint(painter: &Painter, c: Pos2, glyph: Glyph, color: Color32, filled: bool) {
-    let stroke = Stroke::new(W, color);
-    let line = |a: Pos2, b: Pos2| {
-        painter.line_segment([a, b], stroke);
-    };
-    let rect = |r: Rect, radius: f32| {
-        painter.rect_stroke(r, radius, stroke, egui::StrokeKind::Middle);
-    };
+pub fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
     match glyph {
         Glyph::New => {
             // A sheet with a folded corner, open at the lower right where the plus sits.
-            let r = Rect::from_center_size(c + vec2(-1.5, -0.5), vec2(10.0, 13.0));
-            painter.add(Shape::line(
-                vec![
-                    r.right_bottom() - vec2(0.0, 5.0),
-                    r.right_top() + vec2(0.0, 3.0),
-                    r.right_top() - vec2(3.0, 0.0),
-                    r.left_top(),
-                    r.left_bottom(),
-                    r.right_bottom() - vec2(5.0, 0.0),
-                ],
-                stroke,
-            ));
-            let p = c + vec2(4.5, 4.5);
-            line(p + vec2(-3.0, 0.0), p + vec2(3.0, 0.0));
-            line(p + vec2(0.0, -3.0), p + vec2(0.0, 3.0));
+            let (l, t, r, b) = (-6.5, -7.0, 3.5, 6.0);
+            p.polyline(&[(r, b - 5.0), (r, t + 3.0), (r - 3.0, t), (l, t), (l, b), (r - 5.0, b)]);
+            p.line((1.5, 4.5), (7.5, 4.5));
+            p.line((4.5, 1.5), (4.5, 7.5));
         }
         Glyph::Cut => {
-            painter.circle_stroke(c + vec2(-3.5, 4.5), 2.3, stroke);
-            painter.circle_stroke(c + vec2(3.5, 4.5), 2.3, stroke);
-            line(c + vec2(-2.2, 2.6), c + vec2(3.5, -6.5));
-            line(c + vec2(2.2, 2.6), c + vec2(-3.5, -6.5));
+            p.circle(-3.5, 4.5, 2.3);
+            p.circle(3.5, 4.5, 2.3);
+            p.line((-2.2, 2.6), (3.5, -6.5));
+            p.line((2.2, 2.6), (-3.5, -6.5));
         }
         Glyph::Copy => {
-            rect(Rect::from_min_size(c + vec2(-2.5, -6.0), vec2(9.0, 10.5)), 1.5);
-            painter.add(Shape::line(
-                vec![
-                    c + vec2(-3.0, -3.5),
-                    c + vec2(-6.0, -3.5),
-                    c + vec2(-6.0, 6.5),
-                    c + vec2(3.5, 6.5),
-                    c + vec2(3.5, 4.5),
-                ],
-                stroke,
-            ));
+            p.rect(2.0, -0.75, 9.0, 10.5);
+            p.polyline(&[(-3.0, -3.5), (-6.0, -3.5), (-6.0, 6.5), (3.5, 6.5), (3.5, 4.5)]);
         }
         Glyph::Paste => {
-            rect(Rect::from_center_size(c + vec2(0.0, 1.0), vec2(11.0, 12.0)), 1.5);
-            painter.rect_filled(Rect::from_center_size(c + vec2(0.0, -5.0), vec2(5.0, 3.0)), 1.0, color);
-            line(c + vec2(-2.5, 1.5), c + vec2(2.5, 1.5));
-            line(c + vec2(-2.5, 4.0), c + vec2(2.5, 4.0));
+            p.rect(0.0, 1.0, 11.0, 12.0);
+            p.fill_rect(0.0, -5.0, 5.0, 3.0);
+            p.line((-2.5, 1.5), (2.5, 1.5));
+            p.line((-2.5, 4.0), (2.5, 4.0));
         }
         Glyph::Rename => {
-            rect(Rect::from_center_size(c + vec2(-1.5, 0.0), vec2(11.0, 8.0)), 1.5);
-            line(c + vec2(5.5, -6.5), c + vec2(5.5, 6.5));
-            line(c + vec2(3.5, -6.5), c + vec2(7.5, -6.5));
-            line(c + vec2(3.5, 6.5), c + vec2(7.5, 6.5));
-            line(c + vec2(-4.5, 0.0), c + vec2(1.5, 0.0));
+            p.rect(-1.5, 0.0, 11.0, 8.0);
+            p.line((5.5, -6.5), (5.5, 6.5));
+            p.line((3.5, -6.5), (7.5, -6.5));
+            p.line((3.5, 6.5), (7.5, 6.5));
+            p.line((-4.5, 0.0), (1.5, 0.0));
         }
         Glyph::Delete => {
-            line(c + vec2(-6.0, -4.0), c + vec2(6.0, -4.0));
-            painter.add(Shape::line(
-                vec![c + vec2(-2.0, -4.0), c + vec2(-2.0, -6.5), c + vec2(2.0, -6.5), c + vec2(2.0, -4.0)],
-                stroke,
-            ));
-            painter.add(Shape::line(
-                vec![c + vec2(-4.5, -4.0), c + vec2(-3.7, 6.5), c + vec2(3.7, 6.5), c + vec2(4.5, -4.0)],
-                stroke,
-            ));
-            line(c + vec2(-1.2, -1.5), c + vec2(-1.0, 4.0));
-            line(c + vec2(1.2, -1.5), c + vec2(1.0, 4.0));
+            p.line((-6.0, -4.0), (6.0, -4.0));
+            p.polyline(&[(-2.0, -4.0), (-2.0, -6.5), (2.0, -6.5), (2.0, -4.0)]);
+            p.polyline(&[(-4.5, -4.0), (-3.7, 6.5), (3.7, 6.5), (4.5, -4.0)]);
+            p.line((-1.2, -1.5), (-1.0, 4.0));
+            p.line((1.2, -1.5), (1.0, 4.0));
         }
         Glyph::Sort => {
             for (x, up) in [(-3.0, true), (3.0, false)] {
                 let (from, to) = if up { (6.0, -6.0) } else { (-6.0, 6.0) };
-                line(c + vec2(x, from), c + vec2(x, to));
+                p.line((x, from), (x, to));
                 let d = if up { 3.0 } else { -3.0 };
-                line(c + vec2(x, to), c + vec2(x - 3.0, to + d));
-                line(c + vec2(x, to), c + vec2(x + 3.0, to + d));
+                p.line((x, to), (x - 3.0, to + d));
+                p.line((x, to), (x + 3.0, to + d));
             }
         }
         Glyph::View => {
             for (dx, dy) in [(-3.5, -3.5), (3.5, -3.5), (-3.5, 3.5), (3.5, 3.5)] {
-                rect(Rect::from_center_size(c + vec2(dx, dy), vec2(5.0, 5.0)), 1.0);
+                p.rect(dx, dy, 5.0, 5.0);
             }
         }
-        Glyph::Filter => {
-            let points = vec![
-                c + vec2(-6.5, -5.5),
-                c + vec2(6.5, -5.5),
-                c + vec2(1.5, 0.5),
-                c + vec2(1.5, 5.5),
-                c + vec2(-1.5, 6.5),
-                c + vec2(-1.5, 0.5),
-            ];
-            painter.add(Shape::closed_line(points, stroke));
-        }
+        Glyph::Filter => p.outline(&[(-6.5, -5.5), (6.5, -5.5), (1.5, 0.5), (1.5, 5.5), (-1.5, 6.5), (-1.5, 0.5)]),
         Glyph::Star => {
-            let points: Vec<Pos2> = (0..10)
+            let points: Vec<(f32, f32)> = (0..10)
                 .map(|i| {
                     let r = if i % 2 == 0 { 7.0 } else { 3.0 };
                     let a = -TAU / 4.0 + i as f32 * TAU / 10.0;
-                    c + vec2(a.cos() * r, a.sin() * r + 0.5)
+                    (a.cos() * r, a.sin() * r + 0.5)
                 })
                 .collect();
             if filled {
-                painter.add(Shape::convex_polygon(points.clone(), color, Stroke::NONE));
-                // The star is concave: fill the center as well.
-                painter.circle_filled(c + vec2(0.0, 0.5), 3.2, color);
+                p.fill(&points);
             }
-            painter.add(Shape::closed_line(points, stroke));
+            p.outline(&points);
         }
         Glyph::Eye => {
-            let upper: Vec<Pos2> = (0..=12)
+            let upper: Vec<(f32, f32)> = (0..=12)
                 .map(|i| {
                     let t = i as f32 / 12.0;
-                    pos2(c.x - 7.0 + 14.0 * t, c.y - (t * std::f32::consts::PI).sin() * 4.5)
+                    (-7.0 + 14.0 * t, -(t * PI).sin() * 4.5)
                 })
                 .collect();
-            let lower: Vec<Pos2> = upper.iter().map(|p| pos2(p.x, 2.0 * c.y - p.y)).collect();
-            painter.add(Shape::line(upper, stroke));
-            painter.add(Shape::line(lower, stroke));
+            let lower: Vec<(f32, f32)> = upper.iter().map(|&(x, y)| (x, -y)).collect();
+            p.polyline(&upper);
+            p.polyline(&lower);
             if filled {
-                painter.circle_filled(c, 2.4, color);
+                p.fill_circle(0.0, 0.0, 2.4);
             } else {
-                painter.circle_stroke(c, 2.2, stroke);
+                p.circle(0.0, 0.0, 2.2);
             }
         }
         Glyph::Terminal => {
-            rect(Rect::from_center_size(c, vec2(15.0, 12.0)), 2.0);
-            painter.add(Shape::line(vec![c + vec2(-4.5, -2.5), c + vec2(-1.5, 0.0), c + vec2(-4.5, 2.5)], stroke));
-            line(c + vec2(0.5, 3.0), c + vec2(4.5, 3.0));
+            p.rect(0.0, 0.0, 15.0, 12.0);
+            p.polyline(&[(-4.5, -2.5), (-1.5, 0.0), (-4.5, 2.5)]);
+            p.line((0.5, 3.0), (4.5, 3.0));
         }
         Glyph::Gear => {
-            painter.circle_stroke(c, 4.6, stroke);
-            painter.circle_stroke(c, 1.8, stroke);
+            p.circle(0.0, 0.0, 4.6);
+            p.circle(0.0, 0.0, 1.8);
             for i in 0..8 {
                 let a = i as f32 * TAU / 8.0;
-                let d = vec2(a.cos(), a.sin());
-                painter.line_segment([c + d * 4.6, c + d * 7.0], Stroke::new(2.2, color));
+                let (dx, dy) = (a.cos(), a.sin());
+                p.thick_line((dx * 4.6, dy * 4.6), (dx * 7.0, dy * 7.0), 2.2);
             }
         }
-        Glyph::Chevron => {
-            line(c + vec2(-3.0, -1.5), c + vec2(0.0, 1.5));
-            line(c + vec2(0.0, 1.5), c + vec2(3.0, -1.5));
-        }
+        Glyph::Chevron => p.polyline(&[(-3.0, -1.5), (0.0, 1.5), (3.0, -1.5)]),
     }
 }

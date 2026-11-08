@@ -1,5 +1,4 @@
-//! Windows 11 caption behavior for the undecorated window: winit keeps the DWM shadow and frame styles
-//! (`undecorated_shadow`), and a window subclass reports `HTMAXBUTTON` over the app's maximize button, so hovering
+//! Windows 11 caption behavior for the undecorated window: a window subclass reports `HTMAXBUTTON` over the app's maximize button, so hovering
 //! it opens the snap layouts. The system then sends that button's mouse messages as non-client messages; the
 //! subclass turns them into hover / press state for the app and maximizes or restores on release.
 
@@ -17,13 +16,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     HTMAXBUTTON, IsZoomed, SW_MAXIMIZE, SW_RESTORE, ShowWindow, WM_MOUSEMOVE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
     WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
 };
-use winit::platform::windows::WindowAttributesExtWindows;
 
 const SUBCLASS_ID: usize = 0x6669_6C65; // "file"
-
-pub fn window_attributes(attrs: winit::window::WindowAttributes) -> winit::window::WindowAttributes {
-    attrs.with_undecorated_shadow(true)
-}
 
 struct State {
     /// Maximize button in client pixels; `left == i32::MIN` = none.

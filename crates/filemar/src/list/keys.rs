@@ -1,17 +1,19 @@
-//! Keyboard handling of the list: arrow keys, Page Up/Down, Home/End (Shift extends, Ctrl moves only the focus,
-//! Ctrl+Space toggles), Backspace goes up, and type-ahead: typing jumps to the next item starting with the typed
-//! text; repeating one letter cycles through the items starting with it; a pause or Esc starts a new input.
+//! Keyboard handling of the list: arrow keys (in every view's geometry), Page Up/Down, Home/End (Shift extends,
+//! Ctrl moves only the focus, Ctrl+Space toggles), Backspace goes up, and type-ahead: typing jumps to the next item
+//! starting with the typed text; repeating one letter cycles through the items starting with it; a pause or Esc
+//! starts a new input. Everything else (Enter, F2, Ctrl+A, Del, …) bubbles up to the window's command keymap.
 
+use super::FileList;
 use super::layout::Nav;
 use super::selection::row_of;
-use super::{Env, FileList};
 use crate::theme::metrics as m;
-use egui::{Event, Key, Modifiers, Ui};
+use gpui::{Context, KeyDownEvent, Modifiers, Window};
+use std::time::Instant;
 
 #[derive(Default)]
 pub(super) struct TypeAhead {
     text: String,
-    last: f64,
+    last: Option<Instant>,
 }
 
 impl TypeAhead {
@@ -20,127 +22,122 @@ impl TypeAhead {
     }
 }
 
-enum Input {
-    Nav(Nav, Modifiers),
-    ToggleCursor,
-    Up,
-    Text(String, f64),
-    /// Esc: the next typed text starts a new type-ahead input.
-    EndTypeAhead,
-}
-
-pub(super) fn handle(list: &mut FileList, ui: &Ui, env: &mut Env) {
-    if ui.ctx().text_edit_focused() {
-        return;
-    }
-    let inputs: Vec<Input> = ui.input(|i| {
-        if i.events.is_empty() {
-            return Vec::new();
+impl FileList {
+    pub(super) fn key_down(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        if self.rename.is_some() {
+            return;
         }
-        i.events
-            .iter()
-            .filter_map(|e| match e {
-                Event::Key { key, pressed: true, modifiers, .. } => key_input(*key, *modifiers),
-                Event::Text(t) if !i.modifiers.command && !i.modifiers.alt => Some(Input::Text(t.clone(), i.time)),
-                _ => None,
-            })
-            .collect()
-    });
-    for input in inputs {
-        match input {
-            Input::Nav(nav, mods) => navigate(list, nav, mods),
-            Input::ToggleCursor => {
-                if let Some(item) = list.sel.cursor {
-                    list.sel.toggle(item);
-                    list.keyboard_focus = true;
+        let ks = &event.keystroke;
+        let mods = ks.modifiers;
+        let command = mods.control || mods.platform;
+        let nav = match ks.key.as_str() {
+            "up" => Nav::Up,
+            "down" => Nav::Down,
+            "left" => Nav::Left,
+            "right" => Nav::Right,
+            "pageup" => Nav::PageUp,
+            "pagedown" => Nav::PageDown,
+            "home" => Nav::Home,
+            "end" => Nav::End,
+            "space" if command && !mods.alt => {
+                if let Some(item) = self.sel.cursor {
+                    self.sel.toggle(item);
+                    self.keyboard_focus = true;
+                    cx.notify();
                 }
+                cx.stop_propagation();
+                return;
             }
-            Input::Up => list.go_up(env.settings),
-            Input::Text(text, time) => type_ahead(list, &text, time),
-            Input::EndTypeAhead => list.type_ahead.reset(),
+            "backspace" if !command && !mods.alt && !mods.shift => {
+                cx.stop_propagation();
+                return self.go_up(cx);
+            }
+            "escape" => {
+                // Esc also reaches the window (closing quick look, stopping a search).
+                self.type_ahead.reset();
+                return;
+            }
+            _ => {
+                if !command
+                    && !mods.alt
+                    && let Some(text) = ks.key_char.as_deref()
+                    && !text.chars().any(char::is_control)
+                    && self.type_ahead(text, cx)
+                {
+                    cx.stop_propagation();
+                }
+                return;
+            }
+        };
+        // Alt+arrows are commands (back, forward, up).
+        if !mods.alt {
+            cx.stop_propagation();
+            self.navigate_key(nav, mods, cx);
         }
     }
-}
 
-fn key_input(key: Key, mods: Modifiers) -> Option<Input> {
-    let nav = match key {
-        Key::ArrowUp => Nav::Up,
-        Key::ArrowDown => Nav::Down,
-        Key::ArrowLeft => Nav::Left,
-        Key::ArrowRight => Nav::Right,
-        Key::PageUp => Nav::PageUp,
-        Key::PageDown => Nav::PageDown,
-        Key::Home => Nav::Home,
-        Key::End => Nav::End,
-        Key::Space if mods.command => return Some(Input::ToggleCursor),
-        Key::Backspace if !mods.any() => return Some(Input::Up),
-        Key::Escape => return Some(Input::EndTypeAhead),
-        _ => return None,
-    };
-    // Alt+arrows are commands (back, forward, up).
-    (!mods.alt).then_some(Input::Nav(nav, mods))
-}
+    fn navigate_key(&mut self, nav: Nav, mods: Modifiers, cx: &mut Context<Self>) {
+        let n = self.view.len();
+        if n == 0 {
+            return;
+        }
+        self.type_ahead.reset();
+        let page = self.layout.page(self.scroll.viewport());
+        let target = match self.sel.cursor.and_then(|c| row_of(&self.view, c)) {
+            None => 0,
+            Some(row) => match self.layout.step(row, nav, page, n) {
+                Some(t) => t,
+                None => return,
+            },
+        };
+        self.move_to(target, mods, cx);
+    }
 
-fn navigate(list: &mut FileList, nav: Nav, mods: Modifiers) {
-    let n = list.view.len();
-    if n == 0 {
-        return;
+    fn move_to(&mut self, row: usize, mods: Modifiers, cx: &mut Context<Self>) {
+        let item = self.view[row];
+        let command = mods.control || mods.platform;
+        if mods.shift {
+            self.sel.select_range(&self.view, row, command);
+        } else if command {
+            self.sel.cursor = Some(item);
+        } else {
+            self.sel.select_only(item);
+        }
+        self.scroll.to_item = Some(item);
+        self.keyboard_focus = true;
+        cx.notify();
     }
-    list.type_ahead.reset();
-    let page = list.layout.page(list.viewport);
-    let target = match list.sel.cursor.and_then(|c| row_of(&list.view, c)) {
-        None => 0,
-        Some(row) => match list.layout.step(row, nav, page, n) {
-            Some(t) => t,
-            None => return,
-        },
-    };
-    move_to(list, target, mods);
-}
 
-fn move_to(list: &mut FileList, row: usize, mods: Modifiers) {
-    let item = list.view[row];
-    if mods.shift {
-        list.sel.select_range(&list.view, row, mods.command);
-    } else if mods.command {
-        list.sel.cursor = Some(item);
-    } else {
-        list.sel.select_only(item);
-    }
-    list.scroll_to = Some(item);
-    list.keyboard_focus = true;
-}
-
-fn type_ahead(list: &mut FileList, text: &str, time: f64) {
-    let ta = &mut list.type_ahead;
-    if time - ta.last > m::TYPE_AHEAD_RESET {
-        ta.text.clear();
-    }
-    ta.last = time;
-    if ta.text.is_empty() && text.trim().is_empty() {
-        return; // Space alone is quick look, not a search.
-    }
-    let lower = text.to_lowercase();
-    // A new search starts after the focused item (like Explorer); a growing prefix may stay on it.
-    let fresh = ta.text.is_empty();
-    // "a", "a", "a": cycles through the items starting with "a".
-    let mut chars = ta.text.chars();
-    let repeating = lower.chars().count() == 1 && chars.clone().count() >= 1 && chars.all(|c| lower.starts_with(c));
-    let (prefix, skip_current) = if repeating {
+    /// Returns whether the text was taken (Space alone is left to quick look).
+    fn type_ahead(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
+        let now = Instant::now();
+        let ta = &mut self.type_ahead;
+        if ta.last.is_none_or(|last| now.duration_since(last).as_secs_f64() > m::TYPE_AHEAD_RESET) {
+            ta.text.clear();
+        }
+        ta.last = Some(now);
+        if ta.text.is_empty() && text.trim().is_empty() {
+            return false; // Space alone is quick look, not a search.
+        }
+        let lower = text.to_lowercase();
+        // A new search starts after the focused item (like Explorer); a growing prefix may stay on it.
+        let fresh = ta.text.is_empty();
+        // "a", "a", "a": cycles through the items starting with "a".
+        let mut chars = ta.text.chars();
+        let repeating = lower.chars().count() == 1 && chars.clone().count() >= 1 && chars.all(|c| lower.starts_with(c));
         ta.text.push_str(&lower);
-        (lower, true)
-    } else {
-        ta.text.push_str(&lower);
-        (ta.text.clone(), fresh)
-    };
-    let n = list.view.len();
-    if n == 0 {
-        return;
-    }
-    let start = list.sel.cursor.and_then(|c| row_of(&list.view, c)).unwrap_or(0) + skip_current as usize;
-    let found =
-        (0..n).map(|k| (start + k) % n).find(|&row| list.listing.lower(list.view[row] as usize).starts_with(&prefix));
-    if let Some(row) = found {
-        move_to(list, row, Modifiers::NONE);
+        let (prefix, skip_current) = if repeating { (lower, true) } else { (ta.text.clone(), fresh) };
+        let n = self.view.len();
+        if n == 0 {
+            return true;
+        }
+        let start = self.sel.cursor.and_then(|c| row_of(&self.view, c)).unwrap_or(0) + skip_current as usize;
+        let found = (0..n)
+            .map(|k| (start + k) % n)
+            .find(|&row| self.listing.lower(self.view[row] as usize).starts_with(&prefix));
+        if let Some(row) = found {
+            self.move_to(row, Modifiers::none(), cx);
+        }
+        true
     }
 }

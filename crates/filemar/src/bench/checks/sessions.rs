@@ -1,11 +1,10 @@
 //! `FILEMAR_BENCH_ONLY=sessions`: saved tab sessions – save the window's tabs (with group and active tab), add a
 //! session to the window (its group gets a new id), replace the tabs (the old ones can be reopened), open it in a
-//! new window, save the current tabs into it; a screenshot of the dialog.
+//! new window, save the current tabs into it; the dialog opens.
 
-use super::super::check::{Env, Flow, StepFn, act, frames, step};
+use super::super::check::{Env, StepFn, act, frames, wait_until};
 use super::fs_util;
-use super::groups::strip;
-use crate::app::Request;
+use super::groups::{replace_tabs, strip};
 use crate::dialogs::tab_sessions::{OpenMode, SessionAction};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -21,11 +20,15 @@ pub struct State {
 }
 
 fn grouped(e: &Env) -> usize {
-    e.app.bench_tabs().tabs.iter().filter(|t| t.group.is_some()).count()
+    e.tabs(|t| t.tabs.iter().filter(|t| t.group.is_some()).count())
 }
 
 fn active_title(e: &Env) -> String {
-    e.app.bench_tabs().active_tab().title().into_owned()
+    e.tabs(|t| t.active_tab().folder_title().into_owned())
+}
+
+fn session(e: &mut Env, action: SessionAction) {
+    e.root(|r, window, cx| r.bench_tab_session(action, window, cx));
 }
 
 pub fn steps() -> Vec<StepFn<State>> {
@@ -35,25 +38,23 @@ pub fn steps() -> Vec<StepFn<State>> {
             for name in ["Alpha", "Beta", "Gamma"] {
                 let _ = std::fs::create_dir_all(s.root.join(name));
             }
-            e.shared.settings.confirm_close_tabs = false; // never written in this mode
-            e.shared.session.tab_sessions.clear();
-            let tabs = e.app.bench_tabs_mut();
-            let old: Vec<u64> = tabs.tabs.iter().map(|t| t.id).collect();
-            for name in ["Alpha", "Beta", "Gamma"] {
-                let end = tabs.tabs.len();
-                tabs.open(s.root.join(name), Some(end), None, false);
-            }
-            tabs.close_many(&old);
-            s.group = tabs.add_to_new_group(1).unwrap_or_default();
-            tabs.add_to_group(2, &s.group.clone());
-            tabs.rename_group(&s.group, "Work");
-            tabs.activate(2);
+            e.shared_mut(|s| {
+                s.settings.confirm_close_tabs = false; // never written in this mode
+                s.session.tab_sessions.clear();
+            });
+            replace_tabs(e, &s.root, &["Alpha", "Beta", "Gamma"]);
+            s.group = e.tabs_mut(|tabs| {
+                let group = tabs.add_to_new_group(1).unwrap_or_default();
+                tabs.add_to_group(2, &group);
+                tabs.rename_group(&group, "Work");
+                tabs.activate(2);
+                group
+            });
         }),
         frames(2),
         act(|_, e| {
-            e.app.bench_tab_session(SessionAction::Save(NAME.into()), e.shared);
-            let saved = e.shared.session.tab_sessions.first();
-            let ok = saved.is_some_and(|x| {
+            session(e, SessionAction::Save(NAME.into()));
+            let ok = e.shared().session.tab_sessions.first().is_some_and(|x| {
                 let members = x
                     .groups
                     .first()
@@ -66,76 +67,73 @@ pub fn steps() -> Vec<StepFn<State>> {
                     && x.active_tab == 2
             });
             e.check("Save: all tabs, the group and the active tab", ok, strip(e));
-            e.app.bench_tab_session(SessionAction::Open(0, OpenMode::Add), e.shared);
+            session(e, SessionAction::Open(0, OpenMode::Add));
         }),
         frames(2),
         act(|s: &mut State, e| {
-            let tabs = e.app.bench_tabs();
-            let groups = tabs.group_order();
-            let ok = tabs.tabs.len() == 6
-                && groups.len() == 2
-                && groups[0] != groups[1]
-                && groups.iter().all(|g| tabs.group(g).is_some_and(|g| g.name == "Work"))
-                && tabs.active == 5
-                && strip(e) == format!("{BEFORE},{BEFORE}");
+            let shape = e.tabs(|tabs| {
+                let groups = tabs.group_order();
+                tabs.tabs.len() == 6
+                    && groups.len() == 2
+                    && groups[0] != groups[1]
+                    && groups.iter().all(|g| tabs.group(g).is_some_and(|g| g.name == "Work"))
+                    && tabs.active == 5
+            });
+            let ok = shape && strip(e) == format!("{BEFORE},{BEFORE}");
             e.check(
                 "Add to this window: 6 tabs, a second group with its own id, its active tab selected",
                 ok,
                 strip(e),
             );
-            let unchanged = e.shared.session.tab_sessions[0].groups[0].id == s.group;
+            let unchanged = e.shared().session.tab_sessions[0].groups[0].id == s.group;
             e.check("The saved session keeps its group id", unchanged, "");
-            let tabs = e.app.bench_tabs_mut();
-            let extra: Vec<u64> = tabs.tabs.iter().skip(3).map(|t| t.id).collect();
-            tabs.close_many(&extra);
-            e.app.bench_tab_session(SessionAction::Open(0, OpenMode::Replace), e.shared);
+            e.tabs_mut(|tabs| {
+                let extra: Vec<u64> = tabs.tabs.iter().skip(3).map(|t| t.id).collect();
+                tabs.close_many(&extra);
+            });
+            session(e, SessionAction::Open(0, OpenMode::Replace));
         }),
         frames(2),
         act(|s: &mut State, e| {
-            let (active, reopen) = (e.app.bench_tabs().active, e.app.bench_tabs().can_reopen());
+            let (active, reopen) = e.tabs(|t| (t.active, t.can_reopen()));
             let ok = strip(e) == BEFORE && grouped(e) == 2 && active == 2 && active_title(e) == "Gamma";
             e.check("Replace the tabs of this window", ok, strip(e));
             e.check("The replaced tabs can be reopened", reopen, "");
-            s.windows = e.shared.windows.len();
-            e.app.bench_tab_session(SessionAction::Open(0, OpenMode::NewWindow), e.shared);
+            s.windows = e.windows().len();
+            session(e, SessionAction::Open(0, OpenMode::NewWindow));
         }),
-        step(|s: &mut State, e| {
-            let waiting = e.shared.windows.len() <= s.windows;
-            if e.wait_while(waiting, Duration::from_secs(5)) { Flow::Wait } else { Flow::Next }
-        }),
+        wait_until(Duration::from_secs(5), |s: &mut State, e| e.windows().len() > s.windows),
         frames(3),
         act(|_, e| {
-            let own = e.app.id.clone();
-            let other = e.shared.windows.iter().find(|w| w.id != own).cloned();
+            let own = e.own_id();
+            let other = e.windows().into_iter().find(|w| w.id != own);
             let ok =
                 other.as_ref().is_some_and(|w| w.tabs == 3 && w.groups.iter().any(|g| g.name == "Work" && g.tabs == 2));
-            e.check("Open in a new window: its tabs with the group", ok, format!("{other:?}"));
+            let detail = other.as_ref().map_or("no window".into(), |w| format!("{} tabs, {:?}", w.tabs, w.groups));
+            e.check("Open in a new window: its tabs with the group", ok, detail);
             if let Some(w) = other {
-                e.shared.requests.push(Request::CloseWindow(w.id));
+                e.close_window(&w.id);
             }
         }),
         frames(3),
         act(|_, e| {
-            let first = e.app.bench_tabs().tabs[0].id;
-            e.app.bench_tabs_mut().close_many(&[first]);
-            e.app.bench_tab_session(SessionAction::Update(0), e.shared);
-            let saved = &e.shared.session.tab_sessions[0];
-            e.check("Save the current tabs into the session", saved.tabs.len() == 2 && saved.name == NAME, "");
-            let ctx = e.ctx.clone();
-            e.app.bench_run(&ctx, crate::commands::Cmd::TabSessions, e.shared);
+            e.tabs_mut(|tabs| {
+                let first = tabs.tabs[0].id;
+                tabs.close_many(&[first]);
+            });
+            session(e, SessionAction::Update(0));
+            let ok = e.shared().session.tab_sessions.first().is_some_and(|x| x.tabs.len() == 2 && x.name == NAME);
+            e.check("Save the current tabs into the session", ok, "");
+            e.run(crate::commands::Cmd::TabSessions);
         }),
         frames(4),
-        act(|_, e| {
-            if !e.request_capture() {
-                e.note("screenshots need the CPU renderer");
-            }
-        }),
-        frames(1),
         act(|s: &mut State, e| {
-            e.save_capture("sessions-dialog");
-            e.app.bench_close_dialog();
-            e.app.bench_tab_session(SessionAction::Delete(0), e.shared);
-            e.check("Delete the session", e.shared.session.tab_sessions.is_empty(), "");
+            let open = e.read(|r, _| r.has_dialog());
+            e.check("The tab sessions dialog opens", open, "");
+            e.note_no_capture();
+            e.root(|r, window, cx| r.bench_close_dialog(window, cx));
+            session(e, SessionAction::Delete(0));
+            e.check("Delete the session", e.shared().session.tab_sessions.is_empty(), "");
             fs_util::remove_tree(&s.root);
         }),
     ]

@@ -1,8 +1,8 @@
 //! `FILEMAR_BENCH_ONLY=rename`: batch rename through the dialog – the preview of literal and regex replace, scopes,
 //! counters, case changes and every kind of problem; renaming on disk and undo; swaps and case-only renames
-//! (core `rename::execute`); a screenshot of the dialog. Test files in `<temp>/filemar-renametest`.
+//! (core `rename::execute`); the dialog for a screenshot. Test files in `<temp>/filemar-renametest`.
 
-use super::super::check::{Env, Flow, StepFn, act, frames, loaded, step};
+use super::super::check::{Env, StepFn, act, frames, loaded, wait_until};
 use super::fs_util::{self, names};
 use crate::commands::Cmd;
 use filemar_core::rename::{self, CaseChange, RenameOptions, RenamePreview, RenameProblem, Scope};
@@ -18,9 +18,12 @@ pub struct State {
 
 /// "new | new !problem | …" of the dialog's preview for `options`.
 fn preview(e: &mut Env, options: RenameOptions) -> (String, Vec<RenamePreview>) {
-    let Some(dialog) = e.app.bench_rename_dialog() else { return ("no dialog".into(), Vec::new()) };
-    dialog.options = options;
-    let previews = dialog.bench_previews();
+    let Some(dialog) = e.read(|r, _| r.bench_rename_dialog()) else { return ("no dialog".into(), Vec::new()) };
+    let previews = dialog.update(e.cx, |d, cx| {
+        d.options = options;
+        cx.notify();
+        d.bench_previews().to_vec()
+    });
     let text = previews
         .iter()
         .map(|p| match p.problem {
@@ -57,13 +60,13 @@ pub fn steps() -> Vec<StepFn<State>> {
                 let _ = std::fs::write(s.root.join(name), name);
             }
             e.sort_by_name();
-            e.app.bench_open_tab(s.root.clone());
+            e.open_tab(s.root.clone());
         }),
         loaded(),
         act(|_, e| {
             e.select(&SELECTED);
             e.run(Cmd::RenameMultiple);
-            let open = e.app.bench_rename_dialog().is_some();
+            let open = e.read(|r, _| r.bench_rename_dialog()).is_some();
             e.check("F2 with several items opens batch rename", open, format!("{:?}", e.list_names().2));
         }),
         frames(2),
@@ -95,15 +98,11 @@ pub fn steps() -> Vec<StepFn<State>> {
             // Rename on disk.
             let literal = opts(|o| (o.search, o.replace) = ("IMG_".into(), "Holiday ".into()));
             preview(e, literal);
-            let ctx = e.ctx.clone();
-            if let Some(dialog) = e.app.bench_rename_dialog() {
-                dialog.bench_start(ctx);
+            if let Some(dialog) = e.read(|r, _| r.bench_rename_dialog()) {
+                dialog.update(e.cx, |d, cx| d.bench_start(cx));
             }
         }),
-        step(|_, e| {
-            let open = e.app.bench_rename_dialog().is_some();
-            if e.wait_while(open, Duration::from_secs(5)) { Flow::Wait } else { Flow::Next }
-        }),
+        wait_until(Duration::from_secs(5), |_, e| e.read(|r, _| r.bench_rename_dialog()).is_none()),
         loaded(),
         frames(2),
         act(|s: &mut State, e| {
@@ -130,7 +129,7 @@ pub fn steps() -> Vec<StepFn<State>> {
                     .iter()
                     .map(|(a, b)| (a.to_string(), b.to_string()))
                     .collect();
-            let case = e.shared.platform.path_case();
+            let case = e.shared().platform.path_case();
             let result = rename::execute(&dir, &pairs, case);
             let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap_or_default();
             let listed = names(&dir);
@@ -161,15 +160,11 @@ pub fn steps() -> Vec<StepFn<State>> {
             preview(e, shot);
         }),
         frames(4),
-        act(|_, e| {
-            if !e.request_capture() {
-                e.note("screenshots need the CPU renderer");
-            }
-        }),
-        frames(1),
         act(|s: &mut State, e| {
-            e.save_capture("batch-rename");
-            e.app.bench_close_dialog();
+            let open = e.read(|r, _| r.bench_rename_dialog()).is_some();
+            e.check("The dialog opens again with a regex and a pattern", open, "");
+            e.note_no_capture();
+            e.root(|r, window, cx| r.bench_close_dialog(window, cx));
             fs_util::remove_tree(&s.root);
         }),
     ]

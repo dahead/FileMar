@@ -1,9 +1,7 @@
 //! Light syntax highlighting for source code in the preview: comments, strings, numbers and keywords, with one
 //! generic tokenizer per comment style (no grammar per language – fast and good enough for a glance).
 
-use crate::theme::{Palette, metrics as m};
-use egui::text::{LayoutJob, TextFormat};
-use egui::{Color32, FontFamily, FontId};
+use super::doc::{DocBuilder, LineStyle, TextDoc, Tok};
 
 /// How a language writes comments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,45 +124,10 @@ const KEYWORDS: &[&str] = &[
     "VALUES",
 ];
 
-struct Colors {
-    text: Color32,
-    comment: Color32,
-    string: Color32,
-    number: Color32,
-    keyword: Color32,
-}
-
-fn colors(p: &Palette) -> Colors {
-    let rgb = Color32::from_rgb;
-    if p.dark {
-        Colors {
-            text: p.text,
-            comment: rgb(0x6A, 0x99, 0x55),
-            string: rgb(0xCE, 0x91, 0x78),
-            number: rgb(0xB5, 0xCE, 0xA8),
-            keyword: rgb(0x56, 0x9C, 0xD6),
-        }
-    } else {
-        Colors {
-            text: p.text,
-            comment: rgb(0x00, 0x80, 0x00),
-            string: rgb(0xA3, 0x15, 0x15),
-            number: rgb(0x09, 0x86, 0x58),
-            keyword: rgb(0x00, 0x00, 0xFF),
-        }
-    }
-}
-
 /// `text` highlighted for `style`.
-pub fn code(text: &str, style: CommentStyle, p: &Palette) -> LayoutJob {
-    let c = colors(p);
-    let font = FontId::new(m::FONT_MONO, FontFamily::Monospace);
-    let mut job = LayoutJob::default();
-    let put = |job: &mut LayoutJob, s: &str, color: Color32| {
-        if !s.is_empty() {
-            job.append(s, 0.0, TextFormat { font_id: font.clone(), color, ..Default::default() });
-        }
-    };
+pub fn code(text: &str, style: CommentStyle) -> TextDoc {
+    let mut job = DocBuilder::new(LineStyle::Mono);
+    let put = |job: &mut DocBuilder, s: &str, tok: Tok| job.push(s, tok);
     let (line_comment, block): (&str, Option<(&str, &str)>) = match style {
         CommentStyle::Slashes => ("//", Some(("/*", "*/"))),
         CommentStyle::Hash => ("#", None),
@@ -176,27 +139,27 @@ pub fn code(text: &str, style: CommentStyle, p: &Palette) -> LayoutJob {
     let mut plain_len = 0;
     while !rest.is_empty() {
         let token_end = if rest.starts_with(line_comment) {
-            Some((rest.find('\n').unwrap_or(rest.len()), c.comment))
+            Some((rest.find('\n').unwrap_or(rest.len()), Tok::Comment))
         } else if let Some((open, close)) = block.filter(|(open, _)| rest.starts_with(open)) {
-            Some((rest[open.len()..].find(close).map_or(rest.len(), |e| open.len() + e + close.len()), c.comment))
+            Some((rest[open.len()..].find(close).map_or(rest.len(), |e| open.len() + e + close.len()), Tok::Comment))
         } else if rest.starts_with(['"', '\'', '`']) && !apostrophe(rest, style) {
-            Some((string_end(rest), c.string))
+            Some((string_end(rest), Tok::Str))
         } else if rest.starts_with(|ch: char| ch.is_ascii_digit()) && !prev_is_word(plain_start, plain_len) {
             Some((
                 rest.find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '.' || ch == '_')).unwrap_or(rest.len()),
-                c.number,
+                Tok::Number,
             ))
         } else if rest.starts_with(|ch: char| ch.is_alphabetic() || ch == '_') && !prev_is_word(plain_start, plain_len)
         {
             let end = rest.find(|ch: char| !(ch.is_alphanumeric() || ch == '_')).unwrap_or(rest.len());
-            KEYWORDS.contains(&&rest[..end]).then_some((end, c.keyword)).or(Some((end, c.text)))
+            KEYWORDS.contains(&&rest[..end]).then_some((end, Tok::Keyword)).or(Some((end, Tok::Text)))
         } else {
             None
         };
         match token_end {
-            Some((end, color)) => {
-                put(&mut job, &plain_start[..plain_len], c.text);
-                put(&mut job, &rest[..end], color);
+            Some((end, tok)) => {
+                put(&mut job, &plain_start[..plain_len], Tok::Text);
+                put(&mut job, &rest[..end], tok);
                 rest = &rest[end..];
                 plain_start = rest;
                 plain_len = 0;
@@ -208,9 +171,8 @@ pub fn code(text: &str, style: CommentStyle, p: &Palette) -> LayoutJob {
             }
         }
     }
-    put(&mut job, &plain_start[..plain_len], c.text);
-    job.wrap.max_width = f32::INFINITY;
-    job
+    put(&mut job, &plain_start[..plain_len], Tok::Text);
+    job.finish(true)
 }
 
 /// A `'` that does not start a string: in markup, and in C-like code anything but a short char literal
@@ -248,36 +210,27 @@ fn prev_is_word(plain: &str, len: usize) -> bool {
 mod tests {
     use super::*;
 
+    /// The runs of `text` as strings (neighbors of the same kind form one run).
     fn sections(text: &str, style: CommentStyle) -> Vec<String> {
-        let c = Color32::GRAY;
-        let p = Palette {
-            dark: true,
-            window: c,
-            layer: c,
-            content: c,
-            popup: c,
-            text: c,
-            text_secondary: c,
-            text_tertiary: c,
-            divider: c,
-            accent: c,
-        };
-        let job = code(text, style, &p);
-        job.sections.iter().map(|s| text_of(&job, s)).collect()
-    }
-
-    fn text_of(job: &LayoutJob, s: &egui::text::LayoutSection) -> String {
-        job.text[s.byte_range.start.0..s.byte_range.end.0].to_owned()
+        let doc = code(text, style);
+        let mut out = Vec::new();
+        for line in &doc.lines {
+            let mut at = 0;
+            for &(len, _) in &line.spans {
+                out.push(line.text[at..at + len as usize].to_owned());
+                at += len as usize;
+            }
+        }
+        out
     }
 
     #[test]
     fn splits_comments_strings_and_words() {
-        // Neighbors with the same color form one section (egui merges them).
         assert_eq!(
             sections("let x = \"a\\\"b\"; // hi\n", CommentStyle::Slashes),
-            ["let", " x = ", "\"a\\\"b\"", "; ", "// hi", "\n"]
+            ["let", " x = ", "\"a\\\"b\"", "; ", "// hi"]
         );
-        assert_eq!(sections("# c\nkey = 1", CommentStyle::Hash), ["# c", "\nkey = ", "1"]);
+        assert_eq!(sections("# c\nkey = 1", CommentStyle::Hash), ["# c", "key = ", "1"]);
     }
 
     #[test]

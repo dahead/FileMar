@@ -1,173 +1,168 @@
-//! Menu bar built from the command registry: one menu per [`Menu`], separators between groups, submenus,
-//! check marks for toggles and the shortcut on the right. Menus without a ready command are not shown.
+//! Menu bar built from the command registry: one menu per [`Menu`], separators between groups, submenus, check
+//! marks for toggles and the shortcut on the right. Menus without a ready command are not shown. Shown always
+//! (setting) or after Alt / F10 (Explorer: pressing and releasing Alt alone toggles it).
 
-use super::{App, Shared};
+use super::Root;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
-use crate::theme::metrics as m;
-use egui::{AtomExt, Button, Ui, vec2};
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m, mix};
+use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use gpui::{
+    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ModifiersChangedEvent, MouseButton,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div,
+    prelude::FluentBuilder as _, px,
+};
 
-impl App {
-    pub(super) fn menu_bar(&mut self, ui: &mut Ui, shared: &mut Shared) {
-        let ctx = ui.ctx().clone();
-        let mut clicked = None;
-        let mut pick = None;
-        let mut custom = None;
-        egui::MenuBar::new().ui(ui, |ui| {
-            for menu in Menu::ALL {
-                if !COMMANDS.iter().any(|c| c.shown() && c.menu == menu) {
-                    continue;
-                }
-                ui.menu_button(menu.label(), |ui| {
-                    ui.set_min_width(m::MENU_MIN_WIDTH);
-                    self.menu_items(ui, &ctx, shared, menu, &mut clicked);
-                    if menu == Menu::Shell {
-                        shell_menus(ui, shared, &mut pick);
-                    }
-                    if menu == Menu::Tools {
-                        custom = self.custom_menu(ui, shared);
-                    }
-                });
+/// Menu bar state of a window.
+#[derive(Default)]
+pub struct MenuBarState {
+    /// Shown with Alt/F10 while `always_show_menu` is off.
+    pub open: bool,
+    /// The open menu of the bar.
+    pub menu: Option<(Menu, Entity<PopupMenu>, Subscription)>,
+    /// Alt is down and nothing else happened since it was pressed.
+    alt_alone: bool,
+    alt_down: bool,
+}
+
+impl Root {
+    pub(super) fn menu_bar_visible(&self, cx: &App) -> bool {
+        Shared::get(cx).settings.always_show_menu || self.menu_bar.open
+    }
+
+    /// Alt pressed and released on its own toggles the menu bar.
+    pub(super) fn modifiers_changed(&mut self, e: &ModifiersChangedEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let m = e.modifiers;
+        let bar = &mut self.menu_bar;
+        if m.alt && !bar.alt_down {
+            bar.alt_alone = !m.control && !m.shift && !m.platform;
+        } else if m.alt && (m.control || m.shift) {
+            bar.alt_alone = false;
+        } else if !m.alt && bar.alt_down {
+            if bar.alt_alone {
+                bar.open = !bar.open;
+                cx.notify();
             }
+            bar.alt_alone = false;
+        }
+        bar.alt_down = m.alt;
+    }
+
+    /// Any key or click while Alt is down means Alt was used for a shortcut, not to open the menu bar.
+    pub(super) fn alt_used(&mut self) {
+        self.menu_bar.alt_alone = false;
+    }
+
+    pub(super) fn menu_bar(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut bar = div().flex().flex_none().items_center().h(px(m::MENU_BAR_HEIGHT)).px(px(4.0)).bg(p.layer);
+        for menu in Menu::ALL {
+            if !COMMANDS.iter().any(|c| c.shown() && c.menu == menu) {
+                continue;
+            }
+            let open = self.menu_bar.menu.as_ref().filter(|(m, _, _)| *m == menu).map(|(_, e, _)| e.clone());
+            let is_open = open.is_some();
+            bar = bar.child(
+                div()
+                    .id(menu.label())
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .h(px(m::MENU_BAR_HEIGHT - 4.0))
+                    .px(px(10.0))
+                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .when(is_open, |d| d.bg(mix(p.layer, p.text, 0.08)))
+                    .hover(|s| s.bg(mix(p.layer, p.text, 0.06)))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |root, _, window, cx| {
+                            cx.stop_propagation();
+                            if root.menu_bar.menu.as_ref().is_some_and(|(m, _, _)| *m == menu) {
+                                root.menu_bar.menu = None;
+                                root.focus_list(window, cx);
+                            } else {
+                                root.open_bar_menu(menu, window, cx);
+                            }
+                            cx.notify();
+                        }),
+                    )
+                    .on_hover(cx.listener(move |root, over: &bool, window, cx| {
+                        // While a menu is open, moving to another title opens that one.
+                        if *over && root.menu_bar.menu.as_ref().is_some_and(|(m, _, _)| *m != menu) {
+                            root.open_bar_menu(menu, window, cx);
+                        }
+                    }))
+                    .child(menu.label())
+                    .children(open.map(|entity| {
+                        div()
+                            .absolute()
+                            .top(px(m::MENU_BAR_HEIGHT - 4.0))
+                            .left_0()
+                            .child(deferred(anchored().snap_to_window().child(entity)).with_priority(1))
+                    })),
+            );
+        }
+        let _ = window;
+        bar
+    }
+
+    pub(super) fn open_bar_menu(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
+        let entries = self.menu_entries(menu, window, cx);
+        let popup = PopupMenu::open(entries, window, cx);
+        let sub = cx.subscribe_in(&popup, window, |root, _, _: &MenuEvent, window, cx| {
+            root.menu_bar.menu = None;
+            if !Shared::get(cx).settings.always_show_menu {
+                root.menu_bar.open = false;
+            }
+            root.focus_list(window, cx);
+            cx.notify();
         });
-        if let Some(cmd) = clicked {
-            self.run_command(&ctx, cmd, shared);
-        }
-        if let Some(index) = custom {
-            self.run_custom_command(index, shared);
-            self.menu_bar_open = false;
-        }
-        if let Some(pick) = pick {
-            self.apply_shell_pick(&ctx, pick, shared);
-            self.menu_bar_open = false;
-        }
+        self.menu_bar.menu = Some((menu, popup, sub));
+        cx.notify();
     }
 
-    pub(super) fn apply_shell_pick(&mut self, ctx: &egui::Context, pick: ShellPick, shared: &mut Shared) {
-        match pick {
-            ShellPick::Open(id) => self.open_shell(ctx, Some(&id), false, shared),
-            ShellPick::OpenTab(id) => self.open_shell(ctx, Some(&id), true, shared),
-            ShellPick::Default(id) => {
-                shared.settings.default_shell = id;
-                shared.save_settings();
-            }
-        }
-    }
-
-    pub(super) fn menu_items(
-        &self,
-        ui: &mut Ui,
-        ctx: &egui::Context,
-        shared: &Shared,
-        menu: Menu,
-        clicked: &mut Option<Cmd>,
-    ) {
+    /// The entries of `menu`: its commands in table order, separators between groups, submenus.
+    pub fn menu_entries(&self, menu: Menu, window: &Window, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu).collect();
-        // Reserve the check mark column only in menus that have toggles, so labels line up.
-        let check_column =
-            items.iter().any(|c| c.submenu.is_none() && self.command_checked(ctx, c.id, shared).is_some());
+        let mut out = Vec::with_capacity(items.len() + 8);
         let mut last_group = None;
         let mut i = 0;
         while i < items.len() {
             let item = items[i];
             if last_group.is_some_and(|g| g != item.group) {
-                ui.separator();
+                out.push(MenuEntry::Separator);
             }
             last_group = Some(item.group);
             if let Some(submenu) = item.submenu {
                 let end = i + items[i..].iter().take_while(|c| c.submenu == Some(submenu)).count();
-                let entries = &items[i..end];
-                ui.menu_button(filemar_core::i18n::t(submenu), |ui| {
-                    ui.set_min_width(m::MENU_MIN_WIDTH);
-                    for entry in entries {
-                        self.menu_item(ui, ctx, shared, entry, true, clicked);
-                    }
-                });
+                let entries = items[i..end].iter().map(|c| self.command_entry(c.id, window, cx)).collect();
+                out.push(MenuEntry::Submenu { label: filemar_core::i18n::t(submenu).into(), entries });
                 i = end;
                 continue;
             }
-            self.menu_item(ui, ctx, shared, item, check_column, clicked);
+            out.push(self.command_entry(item.id, window, cx));
             i += 1;
         }
+        out.extend(self.menu_extras(menu, cx));
+        out
     }
 
-    pub(super) fn menu_item(
-        &self,
-        ui: &mut Ui,
-        ctx: &egui::Context,
-        shared: &Shared,
-        item: &Command,
-        check_column: bool,
-        clicked: &mut Option<Cmd>,
-    ) {
-        let checked = self.command_checked(ctx, item.id, shared) == Some(true);
-        let mut button = if check_column {
-            let mark = if checked { "✓" } else { "" };
-            Button::new((mark.atom_size(vec2(16.0, 16.0)), item.text()))
-        } else {
-            Button::new(item.text())
-        };
-        if let Some(text) = Self::shortcut_text(ctx, item.id) {
-            button = button.shortcut_text(text);
+    /// A menu entry that runs `cmd`, with its shortcut, check mark and enabled state.
+    pub fn command_entry(&self, cmd: Cmd, window: &Window, cx: &mut Context<Self>) -> MenuEntry {
+        let entity = cx.entity();
+        let command = Command::get(cmd);
+        let mut entry = MenuEntry::item(command.text(), move |window, cx| {
+            entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
+        })
+        .shortcut(command.shortcut_label())
+        .enabled(self.command_enabled(cmd, cx));
+        if let Some(on) = self.command_checked(cmd, window, cx) {
+            entry = entry.checked(on);
         }
-        if ui.add_enabled(self.command_enabled(item.id, shared), button).clicked() {
-            *clicked = Some(item.id);
-        }
+        entry
     }
 }
 
-impl App {
-    /// The custom commands at the end of the Tools menu (disabled where they do not apply to the selection).
-    fn custom_menu(&self, ui: &mut Ui, shared: &Shared) -> Option<usize> {
-        let commands = &shared.settings.custom_commands;
-        let mut picked = None;
-        if commands.iter().all(|c| c.program.trim().is_empty()) {
-            return None;
-        }
-        ui.separator();
-        for (i, command) in commands.iter().enumerate().filter(|(_, c)| !c.program.trim().is_empty()) {
-            let enabled = self.list().is_some_and(|l| l.custom_applies(command));
-            if ui.add_enabled(enabled, Button::new(&command.name)).clicked() {
-                picked = Some(i);
-            }
-        }
-        picked
-    }
-}
-
-/// A shell chosen in the Shell menu's lists (detected at runtime, so not in the command table).
-pub(super) enum ShellPick {
-    Open(String),
-    OpenTab(String),
-    Default(String),
-}
-
-/// "Open shell", "Open shell as tab" and "Default shell" with one entry per detected shell.
-pub(super) fn shell_menus(ui: &mut Ui, shared: &Shared, pick: &mut Option<ShellPick>) {
-    let Some(shells) = shared.shells.get().filter(|s| !s.is_empty()) else { return };
-    let default = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell).map(|s| s.id.as_str());
-    ui.separator();
-    type Make = fn(String) -> ShellPick;
-    let lists: [(&str, Make); 2] = [
-        (filemar_core::i18n::t("Open shell"), ShellPick::Open),
-        (filemar_core::i18n::t("Open shell as tab"), ShellPick::OpenTab),
-    ];
-    for (label, make) in lists {
-        ui.menu_button(label, |ui| {
-            ui.set_min_width(m::MENU_MIN_WIDTH);
-            for shell in shells {
-                if ui.button(&shell.name).clicked() {
-                    *pick = Some(make(shell.id.clone()));
-                }
-            }
-        });
-    }
-    ui.menu_button(filemar_core::i18n::t("Default shell"), |ui| {
-        ui.set_min_width(m::MENU_MIN_WIDTH);
-        for shell in shells {
-            let mark = if default == Some(shell.id.as_str()) { "✓" } else { "" };
-            if ui.button((mark.atom_size(vec2(16.0, 16.0)), shell.name.as_str())).clicked() {
-                *pick = Some(ShellPick::Default(shell.id.clone()));
-            }
-        }
-    });
+/// The menu bar row, or nothing while it is hidden.
+pub(super) fn slot(root: &Root, p: &Palette, window: &Window, cx: &mut Context<Root>) -> Option<AnyElement> {
+    root.menu_bar_visible(cx).then(|| root.menu_bar(p, window, cx).into_any_element())
 }

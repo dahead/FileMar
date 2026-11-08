@@ -6,6 +6,7 @@ use super::super::check::{Env, Flow, StepFn, act, frames, step};
 use crate::commands::Cmd;
 use crate::terminal::TermSession;
 use filemar_core::terminal::shell::ShellFamily;
+use gpui::Entity;
 use std::time::{Duration, Instant};
 
 /// Output of the probe command (the command line itself does not contain it).
@@ -23,14 +24,14 @@ pub struct State {
 }
 
 /// The session the test opened: the active one of the active tab.
-fn session<'a>(e: &'a mut Env) -> Option<&'a mut TermSession> {
-    e.app.bench_tabs_mut().active_tab_mut().terms.active_session_mut()
+fn session(e: &Env) -> Option<Entity<TermSession>> {
+    e.tabs(|t| t.active_tab().terms.active_session().cloned())
 }
 
 /// Everything the terminal shows (history and screen).
-fn screen_text(e: &mut Env) -> String {
+fn screen_text(e: &Env) -> String {
     let Some(s) = session(e) else { return String::new() };
-    let term = s.term();
+    let term = s.read(e.cx).term();
     let (first, end) = term.line_range();
     if end == first {
         return String::new();
@@ -54,11 +55,11 @@ fn ms(t0: Option<Instant>) -> f64 {
 pub fn steps() -> Vec<StepFn<State>> {
     vec![
         step(|_, e| {
-            let known = e.shared.shells.get().is_some();
+            let known = e.shared().shells.get().is_some();
             if e.wait_while(!known, Duration::from_secs(10)) { Flow::Wait } else { Flow::Next }
         }),
         act(|s: &mut State, e| {
-            let shells = e.shared.shells.get().cloned().unwrap_or_default();
+            let shells = e.shared().shells.get().cloned().unwrap_or_default();
             let names: Vec<&str> = shells.iter().map(|s| s.name.as_str()).collect();
             e.check("Shells detected", !shells.is_empty(), names.join(", "));
             for sh in &shells {
@@ -70,10 +71,9 @@ pub fn steps() -> Vec<StepFn<State>> {
         // One block per shell and placement (the last step goes back here while combinations are left).
         act(|s: &mut State, e| {
             let Some((id, _, _, as_tab)) = s.combos.first().cloned() else { return };
-            s.tabs_before = e.app.bench_tabs().tabs.len();
-            let ctx = e.ctx.clone();
+            s.tabs_before = e.tabs(|t| t.tabs.len());
             let t0 = Instant::now();
-            e.app.bench_open_shell(&ctx, &id, as_tab, e.shared);
+            e.root(|r, window, cx| r.bench_open_shell(&id, as_tab, window, cx));
             s.open_ms = ms(Some(t0));
             s.t0 = Some(t0);
             s.longest = 0.0;
@@ -91,7 +91,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             if let Some(cmd) = probe_command(s.combos[0].2)
                 && let Some(session) = session(e)
             {
-                session.write(cmd.as_bytes().to_vec());
+                session.update(e.cx, |s, _| s.write(cmd.as_bytes().to_vec()));
             }
             Flow::Next
         }),
@@ -99,7 +99,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             let Some((_, name, family, as_tab)) = s.combos.first().cloned() else { return Flow::Next };
             s.longest = s.longest.max(e.frame_ms);
             let text = screen_text(e);
-            let alive = session(e).is_some_and(|s| !s.exited());
+            let alive = session(e).is_some_and(|s| !s.read(e.cx).exited());
             let answered = alive && (probe_command(family).is_none() || text.contains(MARKER));
             if e.wait_while(!answered, Duration::from_secs(8)) {
                 return Flow::Wait;
@@ -115,7 +115,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             let last = text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").to_owned();
             e.check(&what, answered && s.open_ms < 50.0, last);
             if as_tab {
-                let shells = e.app.bench_tabs().active_tab().terms.shell_tab;
+                let shells = e.tabs(|t| t.active_tab().terms.shell_tab);
                 e.check(&format!("{name}: opens as a shell tab"), shells, "");
             }
             e.run(Cmd::CloseShell);
@@ -124,10 +124,10 @@ pub fn steps() -> Vec<StepFn<State>> {
         frames(2),
         step(|s: &mut State, e| {
             let Some((_, name, _, as_tab)) = s.combos.first().cloned() else { return Flow::Next };
-            let tabs = e.app.bench_tabs();
-            let closed = tabs.tabs.len() == s.tabs_before && tabs.active_tab().terms.sessions.is_empty();
+            let (count, empty) = e.tabs(|t| (t.tabs.len(), t.active_tab().terms.sessions.is_empty()));
+            let closed = count == s.tabs_before && empty;
             let place = if as_tab { "tab" } else { "below" };
-            e.check(&format!("{name} ({place}): closed again"), closed, format!("{} tabs", tabs.tabs.len()));
+            e.check(&format!("{name} ({place}): closed again"), closed, format!("{count} tabs"));
             s.combos.remove(0);
             if s.combos.is_empty() { Flow::Next } else { Flow::Back(4) }
         }),

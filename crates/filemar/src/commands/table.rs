@@ -1,8 +1,8 @@
 //! The command table: label, shortcut, menu position. Order within a menu is the menu order; `group` changes
 //! produce separators. Shortcuts follow Explorer and the browsers (`filemar-ui` §6).
 
+use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_shift, key, shift};
-use egui::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::copy_path::PathFormat;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};

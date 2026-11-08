@@ -33,7 +33,7 @@ pub struct NetSnapshot {
 pub struct NetworkMonitor {
     snapshot: Arc<Mutex<Arc<NetSnapshot>>>,
     wake: Sender<()>,
-    contexts: Arc<Mutex<Vec<egui::Context>>>,
+    repaint: crate::shared::Repaint,
     /// An error of a reconnect / disconnect for the status bar.
     message: Arc<Mutex<Option<String>>>,
     /// Locations the self-test reports as unreachable whatever their probe says.
@@ -41,21 +41,20 @@ pub struct NetworkMonitor {
 }
 
 impl NetworkMonitor {
-    pub fn start(platform: &'static dyn Platform) -> Self {
+    pub fn start(platform: &'static dyn Platform, repaint: crate::shared::Repaint) -> Self {
         let snapshot: Arc<Mutex<Arc<NetSnapshot>>> = Arc::default();
-        let contexts: Arc<Mutex<Vec<egui::Context>>> = Arc::default();
         let offline: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
         let (wake, rx) = channel();
-        let (shared, ctxs, off) = (snapshot.clone(), contexts.clone(), offline.clone());
+        let (shared, ctxs, off) = (snapshot.clone(), repaint.clone(), offline.clone());
         let _ = std::thread::Builder::new()
             .name("network-monitor".into())
             .spawn(move || run(platform, &shared, &ctxs, &off, &rx));
-        Self { snapshot, wake, contexts, message: Arc::default(), offline }
+        Self { snapshot, wake, repaint, message: Arc::default(), offline }
     }
 
     /// Reconnects (`Some(remote)`) or disconnects the drive or mount at `path` on a worker, then checks again.
     pub fn connect(&self, platform: &'static dyn Platform, path: PathBuf, remote: Option<String>) {
-        let (wake, message, contexts) = (self.wake.clone(), self.message.clone(), self.contexts.clone());
+        let (wake, message, repaint) = (self.wake.clone(), self.message.clone(), self.repaint.clone());
         let _ = std::thread::Builder::new().name("network-connect".into()).spawn(move || {
             let result = match &remote {
                 Some(remote) => platform.reconnect_network(&path, remote, true),
@@ -67,9 +66,7 @@ impl NetworkMonitor {
                     Some(_) => filemar_core::tf!("Cannot connect {}: {}", name, e),
                     None => filemar_core::tf!("Cannot disconnect {}: {}", name, e),
                 });
-                for ctx in lock(&contexts).iter() {
-                    ctx.request_repaint();
-                }
+                repaint();
             }
             let _ = wake.send(());
         });
@@ -89,11 +86,6 @@ impl NetworkMonitor {
     /// A message for the status bar, once.
     pub fn take_message(&self) -> Option<String> {
         lock(&self.message).take()
-    }
-
-    /// Repaints `ctx` when the states change.
-    pub fn add_context(&self, ctx: &egui::Context) {
-        lock(&self.contexts).push(ctx.clone());
     }
 
     pub fn snapshot(&self) -> Arc<NetSnapshot> {
@@ -130,7 +122,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 fn run(
     platform: &'static dyn Platform,
     snapshot: &Mutex<Arc<NetSnapshot>>,
-    contexts: &Mutex<Vec<egui::Context>>,
+    repaint: &crate::shared::Repaint,
     offline: &Mutex<HashSet<PathBuf>>,
     wake: &Receiver<()>,
 ) {
@@ -152,9 +144,7 @@ fn run(
             changed
         };
         if changed {
-            for ctx in lock(contexts).iter() {
-                ctx.request_repaint();
-            }
+            repaint();
         }
         match wake.recv_timeout(INTERVAL) {
             Ok(()) | Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}

@@ -12,6 +12,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
+/// Wakes the UI when messages are waiting (called from the worker thread).
+pub type Wake = Arc<dyn Fn() + Send + Sync>;
+
 const FIRST_BATCH: usize = 512;
 const BATCH: usize = 16 * 1024;
 
@@ -36,7 +39,7 @@ pub struct Loader {
 
 impl Loader {
     /// Starts reading `folder`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
-    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, ctx: egui::Context, sorted: Option<SortOrder>) -> Loader {
+    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<SortOrder>) -> Loader {
         let (tx, rx) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
@@ -47,7 +50,7 @@ impl Loader {
                     .and_then(|real| filemar_core::zip_archive::split_zip_path(&real))
             {
                 read_zip(&archive, &inner, sorted, &tx);
-                ctx.request_repaint();
+                wake();
                 return;
             }
             let streamed = sorted.is_none();
@@ -62,7 +65,7 @@ impl Loader {
                     limit = BATCH;
                     let full = std::mem::replace(&mut batch, Listing::with_capacity(BATCH));
                     if tx.send(Msg::Batch(full)).is_ok() {
-                        ctx.request_repaint();
+                        wake();
                     }
                 }
             };
@@ -92,7 +95,7 @@ impl Loader {
                 _ => {}
             }
             let _ = tx.send(Msg::Done(result.map_err(|e| describe(&e))));
-            ctx.request_repaint();
+            wake();
         });
         if let Err(e) = spawned {
             let (tx, rx2) = channel();

@@ -1,30 +1,42 @@
 //! The update's entry in the status bar: shown only while an update is available, downloading or ready; a click
 //! opens the updates page of the settings.
 
-use super::{App, Shared};
-use crate::theme;
+use super::Root;
+use crate::prefs::Page;
+use crate::shared::Shared;
+use crate::theme::Palette;
 use crate::update::Phase;
-use egui::RichText;
+use crate::widgets::Tooltip;
 use filemar_core::i18n::t;
 use filemar_core::tf;
+use gpui::{
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
+    Styled as _, div, px,
+};
 
-impl App {
-    /// Draws the entry (right-to-left layout of the status bar); returns true when it was clicked.
-    pub(super) fn update_status(&self, ui: &mut egui::Ui, shared: &Shared) -> bool {
-        let text = match &shared.update.state().phase {
+impl Root {
+    /// The entry, or `None` while there is nothing to tell.
+    pub(super) fn update_status(&self, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let text = match &Shared::get(cx).update.state().phase {
             Phase::Available(release) => tf!("Update to {} available", release.version),
             Phase::Downloading { done, total, .. } if *total > 0 => {
                 tf!("Downloading update {} %", (*done * 100 / *total).min(100))
             }
             Phase::Downloading { .. } => t("Downloading update …").to_owned(),
             Phase::Ready { .. } => t("Restart to update").to_owned(),
-            _ => return false,
+            _ => return None,
         };
-        let palette = theme::palette(shared.settings.theme, ui);
-        let font = egui::TextStyle::Small.resolve(ui.style());
-        let button = egui::Button::new(RichText::new(text).font(font).color(palette.accent)).frame_when_inactive(false);
-        let clicked = ui.add(button).on_hover_text(t("Show the update in the settings")).clicked();
-        ui.add_space(12.0);
-        clicked
+        let entry = div()
+            .id("update_status")
+            .flex_none()
+            .px(px(6.0))
+            .rounded(px(crate::theme::metrics::RADIUS_CONTROL as f32))
+            .text_color(p.accent)
+            .cursor_pointer()
+            .hover(|s| s.underline())
+            .tooltip(Tooltip::text(t("Show the update in the settings")))
+            .on_click(cx.listener(|root, _, window, cx| root.open_settings(Page::Updates, window, cx)))
+            .child(text);
+        Some(entry.into_any_element())
     }
 }

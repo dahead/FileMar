@@ -1,131 +1,98 @@
-//! One frame of the file list: geometry for the current view, the scroll area with the visible rows, the column
-//! header (details), the rubber band, inline rename, and the status bar text.
+//! The list's element: the painted canvas ([`super::canvas`]) with the inline rename field and the tooltips of
+//! shortened names on top, and the status bar text of the list ([`FileList::status_text`]).
 
-use super::layout::Layout;
-use super::{Env, FileList, columns, details, drag, grid, keys, pointer, rename};
-use crate::theme::metrics as m;
-use egui::{Align2, Rect, ScrollArea, Sense, Ui, Vec2, scroll_area::ScrollSource, vec2};
+use super::geom::Rect;
+use super::{FileList, canvas};
+use crate::shared::Shared;
+use crate::theme::{self, metrics as m};
+use crate::widgets::{self, Tooltip};
 use filemar_core::i18n::t;
-use filemar_core::settings::ViewMode;
+use gpui::{
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
 
-/// Where the content of the scroll area is on screen in this frame.
-#[derive(Clone, Copy)]
-pub(super) struct Frame {
-    pub layout: Layout,
-    /// Screen position of the content origin.
-    pub origin: egui::Pos2,
-    /// Visible part of the content, in content coordinates.
-    pub viewport: Rect,
-    /// Visible part on screen, without the sticky header.
-    pub clip: Rect,
+/// What the window's status bar shows for the list.
+pub struct StatusText {
+    /// "1,234 items  ·  3 selected  ·  2.1 MB  ·  12 GB free  ·  Git: main".
+    pub main: String,
+    /// The last message (an error in the error color).
+    pub message: Option<(String, bool)>,
 }
 
-impl Frame {
-    pub fn screen_rect(&self, r: Rect) -> Rect {
-        r.translate(self.origin.to_vec2())
+impl Render for FileList {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = theme::palette(Shared::get(cx).settings.theme, window);
+        self.palette = p;
+        self.ensure_rename_input(window, cx);
+        let root = div()
+            .id("file_list")
+            .key_context("FileList")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .bg(p.content)
+            .text_color(p.text)
+            .text_size(px(m::FONT_BODY))
+            .child(canvas::element(cx.entity()));
+        let mut root = self.drag_and_drop(root, cx);
+        let origin = self.area_origin();
+        if let Some((rect, item)) = self.pointer.tip {
+            let name = SharedString::from(self.display_name(item as usize).to_owned());
+            root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
+        }
+        if let Some((rect, label)) = self.pointer.git_tip {
+            root = root.child(overlay(rect, origin).id("git_tip").tooltip(Tooltip::text(label)));
+        }
+        if let Some(rect) = self.rename_rect(cx)
+            && let Some(r) = &self.rename
+            && let Some((input, _)) = &r.input
+        {
+            let field: AnyElement = widgets::text_field(input, p, window, cx).size_full().into_any_element();
+            root = root.child(overlay(rect, origin).child(field));
+            if let Some(problem) = r.problem {
+                let tip = div()
+                    .absolute()
+                    .left(px(rect.left() - origin.0))
+                    .top(px(rect.bottom() - origin.1 + 2.0))
+                    .px(px(6.0))
+                    .py(px(3.0))
+                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .bg(p.popup)
+                    .border_1()
+                    .border_color(p.divider)
+                    .text_size(px(m::FONT_SMALL))
+                    .text_color(super::paint::ERROR)
+                    .child(problem);
+                root = root.child(tip);
+            }
+        }
+        root
     }
 }
 
-/// Cell size of the icon views for an icon of `icon` points.
-pub(super) fn icon_cell(icon: f32) -> Vec2 {
-    vec2(icon + m::ICON_CELL_EXTRA_WIDTH, icon + m::ICON_CELL_TEXT_HEIGHT)
+/// An absolutely placed box over `rect` (window coordinates) inside the list at `origin`.
+fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
+    div()
+        .absolute()
+        .left(px(rect.left() - origin.0))
+        .top(px(rect.top() - origin.1))
+        .w(px(rect.width()))
+        .h(px(rect.height()))
 }
 
 impl FileList {
-    /// Draws the list; returns the response of its content area (for the context menu).
-    pub fn show(&mut self, ui: &mut Ui, env: &mut Env) -> egui::Response {
-        self.reload_if_stale();
-        self.receive(env.settings);
-        self.receive_search();
-        self.poll_find(ui.input(|i| i.time), env.settings);
-        self.sync_settings(env.settings);
-        self.sync_cut(env.cut);
-        let available = ui.available_size();
-        let cloud = self.is_cloud();
-        let icon = env.settings.icon_size(self.mode) as f32;
-        let layout = match self.mode {
-            ViewMode::Details => {
-                let search = self.search_scope();
-                let git = self.git_status().is_some();
-                columns::arrange(&mut self.header, env.settings, cloud, git, search);
-                Layout::details(self.header.total_width(), icon)
-            }
-            ViewMode::List => Layout::list(available, icon),
-            ViewMode::Tiles => Layout::tiles(available, icon),
-            ViewMode::MediumIcons | ViewMode::LargeIcons => Layout::grid(icon_cell(icon), available),
-        };
-        self.layout = layout;
-        self.viewport = available;
-        if self.rename.is_none() && env.keyboard {
-            keys::handle(self, ui, env);
-        }
-
-        let mut area = ScrollArea::both()
-            .id_salt("file_list")
-            .auto_shrink(false)
-            .scroll_source(ScrollSource::SCROLL_BAR | ScrollSource::MOUSE_WHEEL);
-        if let Some(offset) = self.scroll_reset.take() {
-            area = area.scroll_offset(offset);
-        }
-        let output = area.show_viewport(ui, |ui, viewport| {
-            let n = self.view.len();
-            let size = layout.content_size(n, available);
-            let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
-            let mut clip = ui.clip_rect();
-            if self.mode == ViewMode::Details {
-                clip.min.y += m::LIST_HEADER_HEIGHT;
-            }
-            let frame = Frame { layout, origin: rect.min, viewport, clip };
-            self.origin = rect.min;
-            pointer::handle(self, ui, &response, &frame, env);
-            drag::drop_target(self, ui, &frame);
-            if let Some(item) = self.scroll_to.take()
-                && let Some(row) = super::selection::row_of(&self.view, item)
-            {
-                let mut target = frame.screen_rect(layout.item_rect(row));
-                if self.mode == ViewMode::Details {
-                    target.min.y -= m::LIST_HEADER_HEIGHT;
-                }
-                ui.scroll_to_rect(target, None);
-            }
-            match self.mode {
-                ViewMode::Details => details::paint(self, ui, &frame, env),
-                _ => grid::paint(self, ui, &frame, env),
-            }
-            pointer::paint_band(self, ui, &frame, env.palette);
-            if self.mode == ViewMode::Details {
-                columns::header(self, ui, &frame, env);
-            }
-            if self.rename.is_some() {
-                rename::show(self, ui, &frame, env);
-            }
-            self.empty_message(ui, &frame, env);
-            response
-        });
-        self.scroll_offset = output.state.clamped_offset();
-        output.inner
+    /// Window position of the list's top left corner in the last paint.
+    fn area_origin(&self) -> (f32, f32) {
+        let top = if self.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
+        (self.body.left(), self.body.top() - top)
     }
 
-    fn empty_message(&self, ui: &Ui, frame: &Frame, env: &Env) {
-        if !self.view.is_empty() || self.is_loading() {
-            return;
-        }
-        let text = match &self.error {
-            Some(e) => e.as_str(),
-            None if self.is_search_running() => t("Searching …"),
-            None if self.search.is_some() => t("No results. Try a shorter text or another scope."),
-            None if self.is_filtered() => t("No items match the filter."),
-            None => t("This folder is empty."),
-        };
-        let color = if self.error.is_some() { ui.visuals().error_fg_color } else { env.palette.text_tertiary };
-        let pos = frame.clip.center_top() + vec2(0.0, 48.0);
-        let font = egui::TextStyle::Body.resolve(ui.style());
-        ui.painter().text(pos, Align2::CENTER_TOP, text, font, color);
-    }
-
-    /// Status bar text: item count, selection with total size, loading state, last message.
-    pub fn status_bar(&self, ui: &mut Ui, palette: &crate::theme::Palette) {
-        let font = egui::TextStyle::Small.resolve(ui.style());
+    /// Status bar text: item count, selection with total size, loading state, free space, compare and Git state,
+    /// and the last message.
+    pub fn status_text(&self) -> StatusText {
         let mut text = String::new();
         super::format::thousands(self.view.len() as u64, &mut text);
         text.push_str(t(if self.view.len() == 1 { " item" } else { " items" }));
@@ -161,28 +128,15 @@ impl FileList {
             text.push_str(t(" free"));
         }
         self.compare_summary(&mut text);
-        if let Some(git) = self.git_status().filter(|g| !g.branch.is_empty()) {
+        if let Some(status) = self.git_status().filter(|g| !g.branch.is_empty()) {
             text.push_str("  ·  ");
-            text.push_str(&filemar_core::tf!("Git: {}", git.branch));
-            if !git.tracking.is_empty() {
+            text.push_str(&filemar_core::tf!("Git: {}", status.branch));
+            if !status.tracking.is_empty() {
                 text.push_str(" (");
-                text.push_str(&git.tracking);
+                text.push_str(&status.tracking);
                 text.push(')');
             }
         }
-        ui.label(egui::RichText::new(text).font(font.clone()).color(palette.text_secondary));
-        if let Some((message, error)) = &self.message {
-            let color = if *error { ui.visuals().error_fg_color } else { palette.text_secondary };
-            ui.label(egui::RichText::new(message).font(font).color(color));
-        }
-    }
-}
-
-impl FileList {
-    /// Number of shown items and the first `n` of them (name, is folder) in display order, for the tab preview.
-    pub fn preview_items(&self, n: usize) -> (usize, impl Iterator<Item = (&str, bool)>) {
-        let items =
-            self.view.iter().take(n).map(|&i| (self.listing.name(i as usize), self.listing.item(i as usize).is_dir()));
-        (self.view.len(), items)
+        StatusText { main: text, message: self.message.clone() }
     }
 }

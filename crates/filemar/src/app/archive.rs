@@ -1,64 +1,62 @@
 //! Extract here, Extract to … and Compress to ZIP: run on workers; the created items become one undo step, the list
-//! refreshes and selects them, the status bar reports the result.
+//! reloads with the first of them selected, the status bar reports the result ("Extracting …" meanwhile).
 
-use super::{App, Shared};
-use crate::dialogs::Dialog;
+use super::Root;
+use super::file_ops::OpsDialog;
+use crate::widgets::InputEvent;
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_core::undo::UndoEntry;
 use filemar_core::zip_archive;
-use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use gpui::{AppContext as _, Context, Window};
+use std::path::{Path, PathBuf};
 
-pub(super) struct ArchiveDone {
+struct ArchiveDone {
     created: Vec<PathBuf>,
     message: String,
     error: bool,
 }
 
-pub(super) struct ArchiveState {
-    tx: Sender<ArchiveDone>,
-    rx: Receiver<ArchiveDone>,
-}
-
-impl Default for ArchiveState {
-    fn default() -> Self {
-        let (tx, rx) = channel();
-        Self { tx, rx }
+impl ArchiveDone {
+    fn new() -> Self {
+        ArchiveDone { created: Vec::new(), message: String::new(), error: false }
     }
 }
 
-/// The "Extract to" dialog: the target folder, prefilled next to the archive.
-pub struct ExtractTo {
-    pub archives: Vec<PathBuf>,
-    pub target: String,
-    focused: bool,
-}
-
-impl App {
-    fn selected_zip_paths(&self) -> Vec<PathBuf> {
-        let Some(list) = self.list() else { return Vec::new() };
-        list.selected_paths()
+impl Root {
+    fn selected_zip_paths(&self, cx: &gpui::App) -> Vec<PathBuf> {
+        let Some(list) = self.active_list() else { return Vec::new() };
+        let list = list.read(cx);
+        list.selected_items()
             .into_iter()
-            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(crate::archive::is_zip_name))
+            .filter(|(p, dir)| !dir && p.file_name().and_then(|n| n.to_str()).is_some_and(crate::archive::is_zip_name))
+            .map(|(p, _)| p)
             .collect()
     }
 
-    fn spawn_archive_job(&self, ctx: &egui::Context, job: impl FnOnce() -> ArchiveDone + Send + 'static) {
-        let (tx, ctx) = (self.archive.tx.clone(), ctx.clone());
+    /// Runs `job` on a worker and applies its result in this window.
+    fn spawn_archive_job(&mut self, cx: &mut Context<Self>, job: impl FnOnce() -> ArchiveDone + Send + 'static) {
+        let (tx, rx) = futures::channel::oneshot::channel();
         let _ = std::thread::Builder::new().name("archive".into()).spawn(move || {
             let _ = tx.send(job());
-            ctx.request_repaint();
         });
+        cx.spawn(async move |root, cx| {
+            let Ok(done) = rx.await else { return };
+            let _ = root.update(cx, |root, cx| root.archive_done(done, cx));
+        })
+        .detach();
     }
 
-    pub(super) fn extract_here(&mut self, ctx: &egui::Context) {
-        let archives = self.selected_zip_paths();
-        self.message(t("Extracting …"), false);
-        self.spawn_archive_job(ctx, move || {
+    pub(super) fn extract_here(&mut self, cx: &mut Context<Self>) {
+        let archives = self.selected_zip_paths(cx);
+        if archives.is_empty() {
+            return;
+        }
+        self.show_message(t("Extracting …").to_owned(), false, cx);
+        self.spawn_archive_job(cx, move || {
             let control = Control::new();
-            let mut done = ArchiveDone { created: Vec::new(), message: String::new(), error: false };
+            let mut done = ArchiveDone::new();
             for archive in &archives {
                 match zip_archive::extract_here(archive, &control) {
                     Ok((_, result)) => {
@@ -82,19 +80,32 @@ impl App {
         });
     }
 
-    pub(super) fn open_extract_to(&mut self) {
-        let archives = self.selected_zip_paths();
+    /// "Extract to": asks for the target folder, prefilled next to the archive.
+    pub(super) fn open_extract_to(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let archives = self.selected_zip_paths(cx);
         let Some(first) = archives.first() else { return };
         let stem = first.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let target = first.with_file_name(stem).to_string_lossy().into_owned();
-        self.dialog = Some(Dialog::ExtractTo(ExtractTo { archives, target, focused: false }));
+        let input = cx.new(|cx| {
+            let mut input = crate::widgets::TextInput::new(window, cx);
+            input.set_text(target, cx);
+            input.select_all(cx);
+            input
+        });
+        // The field takes Enter and Esc itself and reports them.
+        let sub = cx.subscribe_in(&input, window, |root, _, event: &InputEvent, window, cx| match event {
+            InputEvent::Submit => root.ops_dialog_accept(window, cx),
+            InputEvent::Cancel => root.close_ops_dialog(window, cx),
+            _ => {}
+        });
+        self.open_ops_dialog(OpsDialog::ExtractTo(archives, input, sub), window, cx);
     }
 
-    pub(super) fn extract_to(&mut self, ctx: &egui::Context, archives: Vec<PathBuf>, target: PathBuf) {
-        self.message(t("Extracting …"), false);
-        self.spawn_archive_job(ctx, move || {
+    pub(super) fn extract_to(&mut self, archives: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
+        self.show_message(t("Extracting …").to_owned(), false, cx);
+        self.spawn_archive_job(cx, move || {
             let control = Control::new();
-            let mut done = ArchiveDone { created: Vec::new(), message: String::new(), error: false };
+            let mut done = ArchiveDone::new();
             for archive in &archives {
                 match zip_archive::extract(archive, &[], &target, false, &control) {
                     Ok(result) => {
@@ -116,15 +127,19 @@ impl App {
         });
     }
 
-    pub(super) fn compress_selected(&mut self, ctx: &egui::Context) {
-        let Some(list) = self.list() else { return };
+    pub(super) fn compress_selected(&mut self, cx: &mut Context<Self>) {
+        let Some(list) = self.active_list() else { return };
+        let list = list.read(cx);
+        if list.is_read_only() {
+            return;
+        }
         let sources = list.selected_paths();
         let dir = list.folder().to_path_buf();
         if sources.is_empty() {
             return;
         }
-        self.message(t("Compressing …"), false);
-        self.spawn_archive_job(ctx, move || {
+        self.show_message(t("Compressing …").to_owned(), false, cx);
+        self.spawn_archive_job(cx, move || {
             let target = zip_archive::archive_name(&dir, &sources);
             match zip_archive::compress(&sources, &target, &Control::new()) {
                 Ok(()) => {
@@ -139,62 +154,22 @@ impl App {
         });
     }
 
-    fn message(&mut self, text: &str, error: bool) {
-        if let Some(list) = self.list_mut() {
-            list.show_message(text.to_owned(), error);
+    fn archive_done(&mut self, done: ArchiveDone, cx: &mut Context<Self>) {
+        if let Some(list) = self.active_list() {
+            // The shown folder reloads with the created item in it (or the folder holding it) selected.
+            let folder = list.read(cx).folder().to_path_buf();
+            let first = done.created.first();
+            let select = first.and_then(|p| p.ancestors().find(|a| a.parent() == Some(folder.as_path())));
+            let select = select.and_then(Path::file_name).map(|n| n.to_os_string());
+            list.update(cx, |l, cx| l.refresh_selecting(select, cx));
         }
-    }
-
-    /// Results of finished archive jobs.
-    pub(super) fn archive_poll(&mut self, shared: &mut Shared) {
-        while let Ok(done) = self.archive.rx.try_recv() {
-            if !done.created.is_empty() {
-                self.record_undo(UndoEntry::Created { paths: done.created.clone() }, shared);
-            }
-            if let Some(list) = self.list_mut() {
-                list.refresh();
-                let names = done.created.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
-                list.reselect_names(names.collect());
-                list.show_message(done.message, done.error);
-            }
+        if !done.created.is_empty() {
+            self.record_undo(UndoEntry::Created { paths: done.created.clone() }, cx);
         }
+        self.show_message(done.message, done.error, cx);
     }
 }
 
-/// What the "Extract to" dialog asks for.
-pub(super) enum ExtractToAnswer {
-    Cancel,
-    Extract(Vec<PathBuf>, PathBuf),
-}
-
-/// The "Extract to" dialog contents.
-pub(super) fn extract_to_ui(ui: &mut egui::Ui, dialog: &mut ExtractTo) -> Option<ExtractToAnswer> {
-    use crate::theme::metrics as m;
-    ui.set_width(m::DIALOG_WIDTH + 120.0);
-    ui.label(egui::RichText::new(t("Extract to")).size(m::FONT_HEADING).strong());
-    ui.add_space(8.0);
-    ui.label(t("Target folder (created if needed; existing files are kept):"));
-    let field = ui.add(egui::TextEdit::singleline(&mut dialog.target).desired_width(f32::INFINITY));
-    if !dialog.focused {
-        dialog.focused = true;
-        field.request_focus();
-    }
-    ui.add_space(12.0);
-    let (enter, escape) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
-    let mut answer = escape.then_some(ExtractToAnswer::Cancel);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.button(t("Cancel")).clicked() {
-            answer = Some(ExtractToAnswer::Cancel);
-        }
-        let valid = !dialog.target.trim().is_empty();
-        let extract = ui.add_enabled(valid, egui::Button::new(egui::RichText::new(t("Extract")).strong()));
-        if valid && (extract.clicked() || enter) {
-            answer = Some(ExtractToAnswer::Extract(dialog.archives.clone(), PathBuf::from(dialog.target.trim())));
-        }
-    });
-    answer
-}
-
-fn name_of(path: &std::path::Path) -> String {
+fn name_of(path: &Path) -> String {
     path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }

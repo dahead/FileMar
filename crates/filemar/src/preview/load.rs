@@ -1,10 +1,14 @@
 //! Reading a file for the preview, on a worker thread: images are decoded (or the system thumbnail is used),
-//! text is read up to a limit and recognized as plain text, JSON (pretty-printed) or Markdown.
+//! text is read up to a limit and recognized as plain text, JSON (pretty-printed) or Markdown. Everything the UI
+//! thread needs is prepared here: styled lines ([`TextDoc`]) and images in GPUI's BGRA format.
 
+use super::doc::{self, TextDoc};
 use crate::theme::metrics as m;
 use filemar_platform::{Image, Platform};
+use gpui::RenderImage;
 use std::io::Read;
 use std::path::Path;
+use std::sync::Arc;
 
 /// Longer side of a decoded preview image (px).
 const IMAGE_MAX: u32 = 2048;
@@ -27,14 +31,16 @@ pub enum Syntax {
 
 pub enum Loaded {
     Text {
-        text: String,
-        syntax: Syntax,
+        doc: TextDoc,
         truncated: bool,
         /// Shown under the name (e.g. "3 folders, 12 files").
         caption: Option<String>,
     },
     Image {
-        image: Image,
+        image: Arc<RenderImage>,
+        /// Size of the decoded image (px).
+        size: (u32, u32),
+        /// Size of the file's image when it was scaled down for the preview.
         original: Option<(u32, u32)>,
     },
     /// Nothing to show; the text says why.
@@ -123,7 +129,7 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
     if filemar_platform::thumbnail::is_image_ext(&ext) {
         let original = image_dimensions(path);
         if let Some(image) = filemar_platform::thumbnail::image_thumbnail(path, IMAGE_MAX) {
-            return Loaded::Image { image, original };
+            return image_loaded(image, original);
         }
     }
     let known_text = TEXT_EXTENSIONS.contains(&ext.as_str()) || ext.is_empty();
@@ -138,15 +144,42 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
             let syntax = syntax_of(&ext);
             let text = if syntax == Syntax::Json && !truncated { pretty_json(&text).unwrap_or(text) } else { text };
             let (text, cut) = limit_lines(text);
-            Loaded::Text { text, syntax, truncated: truncated || cut, caption: None }
+            Loaded::Text { doc: build(&text, syntax), truncated: truncated || cut, caption: None }
         }
         Ok(_) => match platform.thumbnail(path, 512) {
             // Documents with a system thumbnail (PDF, Office, video).
-            Some(image) => Loaded::Image { image, original: None },
+            Some(image) => image_loaded(image, None),
             None => super::formats::hex(path),
         },
         Err(e) => Loaded::Message(filemar_core::tf!("Cannot read the file: {}", e)),
     }
+}
+
+/// Styled lines for `text`.
+pub fn build(text: &str, syntax: Syntax) -> TextDoc {
+    match syntax {
+        Syntax::Plain => doc::plain(text),
+        Syntax::Json => doc::json(text),
+        Syntax::Markdown => doc::markdown(text),
+        Syntax::Code(style) => super::highlight::code(text, style),
+        Syntax::Listing => doc::listing(text),
+        Syntax::Table => doc::table(text),
+        Syntax::Hex => doc::hex(text),
+    }
+}
+
+/// A decoded image as GPUI draws it (BGRA), converted here so the UI thread only uploads it.
+fn image_loaded(image: Image, original: Option<(u32, u32)>) -> Loaded {
+    let Image { width, height, mut rgba } = image;
+    for px in rgba.as_chunks_mut::<4>().0 {
+        px.swap(0, 2);
+    }
+    let Some(buffer) = image::RgbaImage::from_raw(width, height, rgba) else {
+        return Loaded::Message(filemar_core::i18n::t("No preview available").into());
+    };
+    let frame = image::Frame::new(buffer);
+    let image = Arc::new(RenderImage::new(smallvec::smallvec![frame]));
+    Loaded::Image { image, size: (width, height), original }
 }
 
 /// Size of an image without decoding it.

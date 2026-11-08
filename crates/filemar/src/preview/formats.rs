@@ -18,7 +18,7 @@ const MAX_CELL: usize = 32;
 const HEX_BYTES: usize = 4096;
 
 fn text(text: String, syntax: Syntax, truncated: bool, caption: String) -> Loaded {
-    Loaded::Text { text, syntax, truncated, caption: Some(caption) }
+    Loaded::Text { doc: super::load::build(&text, syntax), truncated, caption: Some(caption) }
 }
 
 /// The folder's items, folders first, with a summary as the caption.
@@ -183,7 +183,8 @@ mod tests {
 
     #[test]
     fn table_aligns_columns() {
-        let Loaded::Text { text, .. } = table("name,size\nlonger name,1\n", ',', false) else { panic!() };
-        assert_eq!(text, "name         size\nlonger name  1\n");
+        let Loaded::Text { doc, .. } = table("name,size\nlonger name,1\n", ',', false) else { panic!() };
+        let lines: Vec<&str> = doc.lines.iter().map(|l| l.text.as_ref()).collect();
+        assert_eq!(lines, ["name         size", "longer name  1"]);
     }
 }

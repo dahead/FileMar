@@ -1,9 +1,13 @@
-//! Folder watcher of one window (`notify`, non-recursive): watches the folders shown by its tabs and reports the
-//! changed entries of a folder once its events have been quiet for [`DEBOUNCE`], so a burst of changes (copying
-//! 1,000 files) is applied in one go. Only the named entries are read again ([`Changed::Entries`]); a full reload
-//! ([`Changed::All`]) happens only when the folder itself changed, the watcher lost events, or too much changed.
-//! Access events (opening and reading files – including filemar's own thumbnails) are ignored.
+//! Folder watcher (`notify`, non-recursive), one per process as a GPUI global: every file list registers the folder
+//! it shows ([`FolderWatch::show`]); the changed entries of a folder are reported once its events have been quiet
+//! for [`DEBOUNCE`], so a burst of changes (copying 1,000 files) is applied in one go. Only the named entries are
+//! read again ([`Changed::Entries`]); a full reload ([`Changed::All`]) happens only when the folder itself changed,
+//! the watcher lost events, or too much changed. Access events (opening and reading files – including filemar's own
+//! thumbnails) are ignored.
 
+use crate::list::FileList;
+use futures::StreamExt as _;
+use gpui::{App, BorrowAppContext as _, Global, WeakEntity};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -41,17 +45,27 @@ struct Dirty {
 pub struct FolderWatch {
     watcher: Option<RecommendedWatcher>,
     rx: Receiver<Event>,
-    /// Watched folders, in the order of the tabs (compared each frame without allocating).
+    /// The lists and the folder each shows (empty: nothing to watch).
+    lists: Vec<(WeakEntity<FileList>, PathBuf)>,
+    /// Folders watched by the OS watcher.
     watched: Vec<PathBuf>,
     dirty: Vec<Dirty>,
 }
 
+impl Global for FolderWatch {}
+
 impl FolderWatch {
-    pub fn new(ctx: egui::Context) -> Self {
+    /// The process's watcher, started on first use with the task that delivers the changes.
+    fn ensure(cx: &mut App) {
+        if cx.has_global::<FolderWatch>() {
+            return;
+        }
+        let (wake_tx, mut wake_rx) = futures::channel::mpsc::unbounded::<()>();
         let (tx, rx) = channel();
         let watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
             let Ok(event) = result else {
                 let _ = tx.send(Event::Rescan);
+                let _ = wake_tx.unbounded_send(());
                 return;
             };
             if matches!(event.kind, EventKind::Access(_)) {
@@ -63,20 +77,56 @@ impl FolderWatch {
             for path in event.paths {
                 let _ = tx.send(Event::Path(path));
             }
-            ctx.request_repaint_after(DEBOUNCE);
+            let _ = wake_tx.unbounded_send(());
         });
         let watcher = watcher.map_err(|e| eprintln!("folder watcher unavailable: {e}")).ok();
-        Self { watcher, rx, watched: Vec::new(), dirty: Vec::new() }
+        cx.set_global(FolderWatch { watcher, rx, lists: Vec::new(), watched: Vec::new(), dirty: Vec::new() });
+        cx.spawn(async move |cx| {
+            while wake_rx.next().await.is_some() {
+                // Deliver once the folder has been quiet; events arriving meanwhile only move the time.
+                loop {
+                    while wake_rx.try_recv().is_ok() {}
+                    let (changed, wait) = cx.update_global::<FolderWatch, _>(|w, _| w.changed());
+                    cx.update(|cx| deliver(changed, cx));
+                    let Some(wait) = wait else { break };
+                    cx.background_executor().timer(wait).await;
+                }
+            }
+        })
+        .detach();
     }
 
-    /// Watches exactly `folders` (cheap when nothing changed).
-    pub fn sync<'a>(&mut self, folders: impl Iterator<Item = &'a Path> + Clone) {
-        let same = folders.clone().eq(self.watched.iter().map(PathBuf::as_path));
-        if same {
-            return;
+    /// `list` now shows `folder` (`None`: nothing, or a folder that cannot be watched: ZIP, virtual).
+    pub fn show(list: WeakEntity<FileList>, folder: Option<&Path>, cx: &mut App) {
+        FolderWatch::ensure(cx);
+        cx.update_global::<FolderWatch, _>(|w, _| {
+            w.lists.retain(|(l, _)| l.entity_id() != list.entity_id() && l.upgrade().is_some());
+            if let Some(folder) = folder {
+                w.lists.push((list, folder.to_path_buf()));
+            }
+            w.sync();
+        });
+    }
+
+    /// The list `id` went away (its tab closed).
+    pub fn forget(id: gpui::EntityId, cx: &mut App) {
+        if cx.has_global::<FolderWatch>() {
+            cx.update_global::<FolderWatch, _>(|w, _| {
+                w.lists.retain(|(l, _)| l.entity_id() != id);
+                w.sync();
+            });
         }
+    }
+
+    /// Watches exactly the folders of the registered lists.
+    fn sync(&mut self) {
         let Some(watcher) = &mut self.watcher else { return };
-        let wanted: Vec<PathBuf> = folders.map(Path::to_path_buf).collect();
+        let mut wanted: Vec<PathBuf> = Vec::with_capacity(self.lists.len());
+        for (_, folder) in &self.lists {
+            if !wanted.contains(folder) {
+                wanted.push(folder.clone());
+            }
+        }
         for old in &self.watched {
             if !wanted.contains(old) {
                 let _ = watcher.unwatch(old);
@@ -112,8 +162,10 @@ impl FolderWatch {
         }
     }
 
-    /// Folders whose changes have settled, with what changed; schedules a repaint for those still settling.
-    pub fn changed(&mut self, ctx: &egui::Context, out: &mut Vec<(PathBuf, Changed)>) {
+    /// The lists of folders whose changes have settled, with what changed, and how long until the next folder
+    /// settles.
+    #[allow(clippy::type_complexity)]
+    fn changed(&mut self) -> (Vec<(Vec<WeakEntity<FileList>>, Changed)>, Option<Duration>) {
         let now = Instant::now();
         while let Ok(event) = self.rx.try_recv() {
             match event {
@@ -135,6 +187,7 @@ impl FolderWatch {
                 }
             }
         }
+        let mut out = Vec::new();
         let mut wait = None::<Duration>;
         let mut i = 0;
         while i < self.dirty.len() {
@@ -154,10 +207,19 @@ impl FolderWatch {
                 d.entries.dedup();
                 Changed::Entries(d.entries)
             };
-            out.push((d.folder, changed));
+            let lists = self.lists.iter().filter(|(_, f)| *f == d.folder).map(|(l, _)| l.clone()).collect();
+            out.push((lists, changed));
         }
-        if let Some(wait) = wait {
-            ctx.request_repaint_after(wait);
+        (out, wait)
+    }
+}
+
+/// Hands the changes to the lists showing the folders. Each list merges the entries itself (a list in a background
+/// tab re-reads when it is shown again, see `FileList::folder_changed`).
+fn deliver(changed: Vec<(Vec<WeakEntity<FileList>>, Changed)>, cx: &mut App) {
+    for (lists, what) in changed {
+        for list in lists {
+            let _ = list.update(cx, |l, cx| l.folder_changed(what.clone(), cx));
         }
     }
 }

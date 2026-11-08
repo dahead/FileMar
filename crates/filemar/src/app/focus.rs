@@ -1,9 +1,9 @@
-//! Keyboard focus between the panes (F6 / Shift+F6, like Explorer): address bar → filter → navigation pane →
-//! file list → shell, skipping what is not shown. And the full-screen steps of Shift+F11: window → full screen with
-//! the tab bar → full screen with the current tab only.
+//! Keyboard focus between the panes (F6 / Shift+F6, like Explorer): address bar → filter → navigation pane → file
+//! list → shell, skipping what is not shown.
 
-use super::{App, Shared};
-use egui::ViewportCommand;
+use super::Root;
+use crate::shared::Shared;
+use gpui::{Context, Window};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Pane {
@@ -16,97 +16,64 @@ enum Pane {
 
 const ORDER: [Pane; 5] = [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List, Pane::Shell];
 
-impl App {
-    fn current_pane(&mut self, ctx: &egui::Context) -> Pane {
-        if self.nav.editing() {
+impl Root {
+    fn current_pane(&self, window: &Window, cx: &gpui::App) -> Pane {
+        if self.chrome.nav.editing() || self.second.as_ref().is_some_and(|s| s.nav.editing()) {
             Pane::Address
-        } else if self.find.box_focused {
+        } else if self.search_focused(window, cx) {
             Pane::Filter
-        } else if self.sidebar.has_focus() {
+        } else if self.chrome.sidebar_focus.is_focused(window) {
             Pane::Sidebar
-        } else if self.terminal_has_focus(ctx) {
+        } else if self.focused_terminal(window, cx).is_some() {
             Pane::Shell
         } else {
             Pane::List
         }
     }
 
-    fn pane_available(&self, pane: Pane, shared: &Shared) -> bool {
+    fn pane_available(&self, pane: Pane, cx: &gpui::App) -> bool {
         let tab = self.tabs.active_tab();
+        let tab_only = self.chrome.tab_only;
         match pane {
-            Pane::Address => !self.tab_only,
-            Pane::Filter => !self.tab_only && tab.list.is_some(),
-            Pane::Sidebar => !self.tab_only && shared.settings.show_sidebar,
+            Pane::Address => !tab_only,
+            Pane::Filter => !tab_only && tab.list.is_some(),
+            Pane::Sidebar => !tab_only && Shared::get(cx).settings.show_sidebar,
             Pane::List => tab.list.is_some(),
             Pane::Shell => tab.terms.visible() && tab.terms.active_session().is_some(),
         }
     }
 
     /// Moves the keyboard focus to the next (`forward`) or previous shown pane.
-    pub(super) fn cycle_focus(&mut self, ctx: &egui::Context, forward: bool, shared: &Shared) {
-        let current = self.current_pane(ctx);
+    pub(super) fn cycle_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let current = self.current_pane(window, cx);
         let at = ORDER.iter().position(|p| *p == current).unwrap_or(3);
         let n = ORDER.len();
         let next = (1..n)
             .map(|step| ORDER[if forward { (at + step) % n } else { (at + n - step) % n }])
-            .find(|p| self.pane_available(*p, shared));
+            .find(|p| self.pane_available(*p, cx));
         let Some(next) = next else { return };
         // Leave the current pane: no text field, shell or sidebar keeps the keyboard.
-        self.nav.end_edit();
-        self.sidebar.blur();
+        self.chrome.nav.end_edit();
+        if let Some(second) = self.second.as_mut() {
+            second.nav.end_edit();
+        }
+        self.chrome.sidebar.focus = None;
         self.second_focused = false;
-        if let Some(id) = ctx.memory(|m| m.focused()) {
-            ctx.memory_mut(|m| m.surrender_focus(id));
-        }
         match next {
-            Pane::Address => {
-                let path = self.tabs.active_tab().path.clone();
-                self.nav.begin_edit(&path);
-            }
+            Pane::Address => self.begin_address_edit(window, cx),
             Pane::Filter => {
-                if let Some(list) = self.tabs.active_list_mut() {
-                    let scope = list.find().scope;
-                    list.focus_find(scope, &shared.settings);
+                if let Some(list) = self.tabs.active_list() {
+                    let scope = list.read(cx).find().scope;
+                    self.focus_search(scope, window, cx);
                 }
             }
-            Pane::Sidebar => self.sidebar.take_focus(),
-            Pane::List => {}
+            Pane::Sidebar => self.focus_sidebar(window, cx),
+            Pane::List => self.focus_list(window, cx),
             Pane::Shell => {
-                let terms = &self.tabs.active_tab().terms;
-                if let Some(id) = terms.active_session().map(|s| s.widget_id()) {
-                    ctx.memory_mut(|m| m.request_focus(id));
-                }
+                let session = self.tabs.active_tab().terms.active_session().cloned();
+                self.focus_session(session.as_ref(), window, cx);
             }
         }
-    }
-
-    /// F11: full screen on or off (always with the tab bar).
-    pub(super) fn toggle_full_screen(&mut self, ctx: &egui::Context) {
-        let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-        self.tab_only = false;
-        ctx.send_viewport_cmd(ViewportCommand::Fullscreen(!full));
-    }
-
-    /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only → window.
-    pub(super) fn cycle_full_screen(&mut self, ctx: &egui::Context) {
-        let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-        if !full {
-            self.tab_only = false;
-            ctx.send_viewport_cmd(ViewportCommand::Fullscreen(true));
-        } else if !self.tab_only {
-            self.tab_only = true;
-            self.nav.end_edit();
-            self.sidebar.blur();
-        } else {
-            self.tab_only = false;
-            ctx.send_viewport_cmd(ViewportCommand::Fullscreen(false));
-        }
-    }
-
-    /// Leaving full screen another way (window manager) also ends "current tab only".
-    pub(super) fn sync_full_screen(&mut self, ctx: &egui::Context) {
-        if self.tab_only && !ctx.input(|i| i.viewport().fullscreen.unwrap_or(false)) {
-            self.tab_only = false;
-        }
+        cx.notify();
     }
 }

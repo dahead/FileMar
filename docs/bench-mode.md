@@ -10,10 +10,9 @@ update checks are off in this mode.
 | `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `search`, and the functional self-tests below (only when named); start and the first load always run |
 | `FILEMAR_BENCH_SHELLS=1` | the `exit` self-test opens shells as well |
 | `FILEMAR_BENCH_DIR=<folder>` | folder with 100,000 files; created when missing (not timed), default `<temp>/filemar-bench-100k` |
-| `FILEMAR_RENDERER=cpu\|gpu` | renderer to measure (default: the setting) |
 | `FILEMAR_CONFIG_DIR=<folder>` | measure with another configuration |
 
-What is measured (code: `crates/filemar/src/bench/`):
+What is measured (code: `crates/filemar/src/bench/`; frame timing and memory: see *How it works with GPUI*):
 
 - Start until the first frame and until the active tab is loaded (from the start of `main`), memory after start.
 - The 100k folder: first ever load, then 5× in a new tab (first rows, complete) and 5× parent folder and back
@@ -47,15 +46,14 @@ checks) and `bench/checks/`.
 | `exit` | uses filemar (large icons with thumbnails, quick look, shells with `FILEMAR_BENCH_SHELLS=1`), then quits; passes when the exit finishes within 8 s (as the last test) |
 
 ```sh
-FILEMAR_RENDERER=cpu FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=fileops,zip ./target/release/filemar
+FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=fileops,zip ./target/release/filemar
 ```
 On Linux without touching the desktop: run it inside `scripts/headless.sh` (`run` passes the environment on).
 
-## The GPUI port (`filemar-gpui`)
+## How it works with GPUI
 
-The GPUI app (`crates/filemar-gpui`, `PLAN.md` phase 17) has the same mode with the same variables, groups,
-functional self-tests and log format (code: `crates/filemar-gpui/src/bench/`), so logs of both apps compare line by
-line. What differs:
+Since phase 17 the app is GPUI; the mode keeps the egui version's variables, groups, functional self-tests and log
+format, so older logs compare line by line. What differs from the egui version:
 
 - **Driver:** a foreground task awaits each painted frame of the first window, runs the next step with the window's
   `Root` and the globals, and asks for the next frame (`Window::refresh`); keys go to that window through
@@ -66,8 +64,8 @@ line. What differs:
 - **Actions** (sort, filter, scenarios) are timed as the command's own run time plus the work of the frame that shows
   its result – no wait for the next display frame. Loading times (first rows, complete) are wall clock from opening
   the tab to the end of the paint of the frame that shows them.
-- **Renderer:** GPUI always renders on the GPU (Vulkan / DirectX 11; software drivers where there is none);
-  `FILEMAR_RENDERER` does not apply. The start line names the GPU and driver.
+- **Renderer:** GPUI always renders on the GPU (Vulkan / DirectX 11; software drivers where there is none). The start
+  line names the GPU and driver.
 - **Memory budget** (`PLAN.md` phase 17): next to "Memory after start" / "Memory at the end" (working set / RSS)
   the log has a "Private memory (…)" line – Linux `RssAnon`, Windows the private working set
   (`Platform::private_memory`) – checked against 100 MB (`OK` / `FAILED`, with the RSS and whether thumbnails and
@@ -79,10 +77,9 @@ line. What differs:
 - **Exit checks** (`windows`, `exit`) pass when GPUI's run loop has ended within 8 s.
 
 ```sh
-FILEMAR_BENCH=/tmp/fm-bench.log FILEMAR_BENCH_DIR=/tmp/filemar-bench-100k \
-    crates/filemar-gpui/target/release/filemar-gpui
+FILEMAR_BENCH=/tmp/fm-bench.log FILEMAR_BENCH_DIR=/tmp/filemar-bench-100k ./target/release/filemar
 # Linux, without touching the desktop:
-export FILEMAR_HEADLESS_BIN=$PWD/crates/filemar-gpui/target/release/filemar-gpui FILEMAR_HEADLESS_DIR=/tmp/fm-headless-bench
+export FILEMAR_HEADLESS_BIN=$PWD/target/release/filemar FILEMAR_HEADLESS_DIR=/tmp/fm-headless-bench
 scripts/headless.sh start; FILEMAR_BENCH=/tmp/fm-bench.log scripts/headless.sh run
 ```
 
@@ -91,7 +88,6 @@ scripts/headless.sh start; FILEMAR_BENCH=/tmp/fm-bench.log scripts/headless.sh r
 | Variable / file | Meaning |
 |---|---|
 | `FILEMAR_TRACE=<log>` | time stamps (ms since the process started) of start (settings, session, first frame) and exit steps |
-| `FILEMAR_THEME_SHOTS=<folder>` | paints the first window in every theme, saves `<folder>/<theme>.png` and quits (CPU renderer, nothing saved) |
 | `exit.log` | in `%LOCALAPPDATA%\filemar` / `~/.local/share/filemar`: exits slower than 1 s with their steps; after 4 s a watchdog ends the process and logs it |
 
 Times are wall clock between issuing an action and the end of the frame showing the result, so they include the

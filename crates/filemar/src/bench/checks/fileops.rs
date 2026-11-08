@@ -5,8 +5,7 @@
 
 use super::super::check::{Env, Flow, act, step};
 use super::fs_util::{self, Rng, digest};
-use crate::ops::Compare;
-use crate::ops::Task;
+use crate::ops::{Compare, Operations, Task};
 use filemar_core::file_ops::{OpKind, Resolution};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -38,18 +37,18 @@ impl State {
 }
 
 pub fn task<'a>(e: &'a Env, id: u64) -> Option<&'a Task> {
-    e.shared.ops.tasks.iter().find(|t| t.id == id)
+    Operations::get(e.cx).tasks.iter().find(|t| t.id == id)
 }
 
 pub fn task_mut<'a>(e: &'a mut Env, id: u64) -> Option<&'a mut Task> {
-    e.shared.ops.tasks.iter_mut().find(|t| t.id == id)
+    e.cx.global_mut::<Operations>().tasks.iter_mut().find(|t| t.id == id)
 }
 
 /// Starts an operation and remembers it as the one to look at.
 pub fn start(s: &mut State, e: &mut Env, kind: OpKind, sources: Vec<PathBuf>, target: Option<&Path>) {
-    let origin = e.app.id.clone();
-    e.shared.ops.start(kind, sources, target.map(Path::to_path_buf), &origin);
-    s.task = e.shared.ops.tasks.last().map_or(0, |t| t.id);
+    let origin = e.own_id();
+    crate::ops::start(kind, sources, target.map(Path::to_path_buf), &origin, e.cx);
+    s.task = Operations::get(e.cx).tasks.last().map_or(0, |t| t.id);
 }
 
 /// A step that waits until the current operation has finished.
@@ -187,7 +186,7 @@ pub fn steps() -> Vec<super::super::check::StepFn<State>> {
         conflict(),
         act(|s: &mut State, e| {
             let (single, dst) = (s.single(), s.dst.clone());
-            let ctx = e.ctx.clone();
+            let wake = Operations::get(e.cx).wake().clone();
             let Some(c) = task_mut(e, s.task).and_then(|t| t.conflict.as_mut()) else {
                 return e.check("Conflict for a single file", false, "none");
             };
@@ -195,7 +194,7 @@ pub fn steps() -> Vec<super::super::check::StepFn<State>> {
                 && c.conflict.source.parent() == single.parent()
                 && c.conflict.target.parent() == Some(dst.as_path());
             let detail = format!("{} -> {}", c.conflict.source.display(), c.conflict.target.display());
-            c.start_compare(&ctx);
+            c.start_compare(&wake);
             e.check("Conflict data: source and target folder, same size", ok, detail);
         }),
         compared(),
@@ -221,12 +220,12 @@ pub fn steps() -> Vec<super::super::check::StepFn<State>> {
         }),
         conflict(),
         act(|s: &mut State, e| {
-            let ctx = e.ctx.clone();
+            let wake = Operations::get(e.cx).wake().clone();
             let fresh =
                 task(e, s.task).and_then(|t| t.conflict.as_ref()).is_some_and(|c| matches!(c.compare, Compare::None));
             e.check("A new conflict starts without a comparison result", fresh, "");
             if let Some(c) = task_mut(e, s.task).and_then(|t| t.conflict.as_mut()) {
-                c.start_compare(&ctx);
+                c.start_compare(&wake);
             }
         }),
         compared(),

@@ -130,7 +130,7 @@ fn group_infos_count_the_members_in_bar_order() {
     assert_eq!(infos, [("a".to_owned(), 2), ("b".to_owned(), 1)]);
 }
 
-fn close_others_of(tabs: &mut Tabs) -> Vec<super::bar::BarAction> {
+fn close_others_of(tabs: &mut Tabs) -> Vec<super::menu::BarAction> {
     let mut out = Vec::new();
     super::menu::apply(tabs, super::menu::TabCmd::CloseOthers(3), &mut out);
     out
@@ -141,7 +141,7 @@ fn closing_many_tabs_asks_when_the_setting_is_on() {
     let mut tabs = sample();
     tabs.confirm_close = true;
     let out = close_others_of(&mut tabs);
-    assert!(matches!(out.as_slice(), [super::bar::BarAction::ConfirmClose(ids)] if ids.len() == 3));
+    assert!(matches!(out.as_slice(), [super::menu::BarAction::ConfirmClose(ids)] if ids.len() == 3));
 }
 
 #[test]
@@ -157,5 +157,58 @@ fn closing_every_tab_closes_the_window() {
     let ids: Vec<u64> = tabs.tabs.iter().map(|t| t.id).collect();
     let mut out = Vec::new();
     super::menu::close_now(&mut tabs, &ids, &mut out);
-    assert!(matches!(out.as_slice(), [super::bar::BarAction::CloseWindow]));
+    assert!(matches!(out.as_slice(), [super::menu::BarAction::CloseWindow]));
+}
+
+/// Lays the bar out in a 1000 points wide strip at time `now`.
+fn lay_out(tabs: &mut Tabs, now: f64) {
+    let strip = super::bar::Strip { left: 0.0, right: 1000.0, top: 0.0, bottom: 40.0 };
+    super::bar::layout(tabs, strip, now, 0.15, &mut |_, _| 30.0);
+}
+
+fn tab_x(tabs: &Tabs, index: usize) -> f32 {
+    let id = tabs.tabs[index].id;
+    tabs.bar.items.iter().find(|i| i.key == id).map_or(f32::NAN, |i| i.x)
+}
+
+#[test]
+fn closing_a_tab_keeps_the_tabs_left_of_it_in_place() {
+    let mut tabs = Tabs::new((0..4).map(|_| tab(None)).collect(), Vec::new(), 0);
+    lay_out(&mut tabs, 0.0);
+    let (x0, x1) = (tab_x(&tabs, 0), tab_x(&tabs, 1));
+    tabs.close(2);
+    lay_out(&mut tabs, 0.05);
+    assert_eq!((tab_x(&tabs, 0), tab_x(&tabs, 1)), (x0, x1));
+    // The tab right of the closed one slides into place instead of jumping.
+    let moving = tab_x(&tabs, 2);
+    lay_out(&mut tabs, 1.0);
+    assert!(moving > tab_x(&tabs, 2));
+}
+
+#[test]
+fn tabs_keep_their_width_after_a_close_until_the_pointer_leaves() {
+    let mut tabs = Tabs::new((0..6).map(|_| tab(None)).collect(), Vec::new(), 0);
+    lay_out(&mut tabs, 0.0);
+    let width = tabs.bar.tab_width;
+    assert!(width < crate::theme::metrics::TAB_MAX_WIDTH);
+    tabs.bar.freeze_width();
+    tabs.close(5);
+    lay_out(&mut tabs, 1.0);
+    assert_eq!(tabs.bar.tab_width, width);
+    tabs.bar.frozen_width = None;
+    lay_out(&mut tabs, 2.0);
+    assert!(tabs.bar.tab_width > width);
+}
+
+#[test]
+fn collapsed_group_members_shrink_into_the_chip() {
+    let mut tabs = sample();
+    lay_out(&mut tabs, 0.0);
+    tabs.toggle_collapsed("b");
+    lay_out(&mut tabs, 0.05);
+    let b1 = tabs.tabs[2].id;
+    let shrinking = tabs.bar.items.iter().find(|i| i.key == b1).map(|i| i.w);
+    assert!(shrinking.is_some_and(|w| w > 0.0) && tabs.bar.animating);
+    lay_out(&mut tabs, 1.0);
+    assert_eq!(tabs.bar.items.iter().find(|i| i.key == b1).map(|i| i.w), Some(0.0));
 }

@@ -1,16 +1,13 @@
 //! Terminal colors: the 16 ANSI colors for dark and light themes, the xterm 256-color cube, and default
 //! foreground/background from the app palette (so the terminal sits in the theme like the file list).
 
+use crate::theme::palettes::c;
 use crate::theme::{self, Palette};
-use egui::Color32;
 use filemar_core::terminal::{Cell, Color, attrs};
-
-const fn c(rgb: u32) -> Color32 {
-    Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
-}
+use gpui::Rgba;
 
 /// Windows Terminal's "Campbell" scheme, readable on dark backgrounds.
-const ANSI_DARK: [Color32; 16] = [
+const ANSI_DARK: [Rgba; 16] = [
     c(0x0C0C0C),
     c(0xC50F1F),
     c(0x13A10E),
@@ -30,7 +27,7 @@ const ANSI_DARK: [Color32; 16] = [
 ];
 
 /// Darker variants for light backgrounds ("One Half Light").
-const ANSI_LIGHT: [Color32; 16] = [
+const ANSI_LIGHT: [Rgba; 16] = [
     c(0x383A42),
     c(0xE45649),
     c(0x50A14F),
@@ -50,55 +47,61 @@ const ANSI_LIGHT: [Color32; 16] = [
 ];
 
 pub struct Colors {
-    pub fg: Color32,
-    pub bg: Color32,
-    pub cursor: Color32,
-    pub selection: Color32,
-    ansi: &'static [Color32; 16],
+    pub fg: Rgba,
+    pub bg: Rgba,
+    pub cursor: Rgba,
+    pub selection: Rgba,
+    ansi: &'static [Rgba; 16],
     /// Identity of the palette: cached rows are rebuilt when it changes.
     pub key: usize,
 }
 
+fn rgb(r: u8, g: u8, b: u8) -> Rgba {
+    Rgba { r: f32::from(r) / 255.0, g: f32::from(g) / 255.0, b: f32::from(b) / 255.0, a: 1.0 }
+}
+
 impl Colors {
     pub fn new(p: &'static Palette) -> Colors {
+        let mut selection = p.accent;
+        selection.a = if p.dark { 0.55 } else { 0.35 };
         Colors {
             fg: p.text,
             bg: p.content,
             cursor: p.text,
-            selection: p.accent.gamma_multiply(if p.dark { 0.55 } else { 0.35 }),
+            selection,
             ansi: if p.dark { &ANSI_DARK } else { &ANSI_LIGHT },
             key: p as *const Palette as usize,
         }
     }
 
-    fn indexed(&self, i: u8) -> Color32 {
+    fn indexed(&self, i: u8) -> Rgba {
         match i {
             0..=15 => self.ansi[i as usize],
             16..=231 => {
                 let i = i - 16;
                 let level = |v: u8| if v == 0 { 0 } else { 55 + v * 40 };
-                Color32::from_rgb(level(i / 36), level(i / 6 % 6), level(i % 6))
+                rgb(level(i / 36), level(i / 6 % 6), level(i % 6))
             }
             _ => {
                 let v = 8 + (i - 232) * 10;
-                Color32::from_rgb(v, v, v)
+                rgb(v, v, v)
             }
         }
     }
 
     /// Foreground and background of a cell after bold-as-bright, inverse, dim and hidden.
-    pub fn resolve(&self, cell: &Cell) -> (Color32, Color32) {
+    pub fn resolve(&self, cell: &Cell) -> (Rgba, Rgba) {
         let bold = cell.attrs & attrs::BOLD != 0;
         let mut fg = match cell.fg {
             Color::Default => self.fg,
             Color::Indexed(i) if bold && i < 8 => self.indexed(i + 8),
             Color::Indexed(i) => self.indexed(i),
-            Color::Rgb(r, g, b) => Color32::from_rgb(r, g, b),
+            Color::Rgb(r, g, b) => rgb(r, g, b),
         };
         let mut bg = match cell.bg {
             Color::Default => self.bg,
             Color::Indexed(i) => self.indexed(i),
-            Color::Rgb(r, g, b) => Color32::from_rgb(r, g, b),
+            Color::Rgb(r, g, b) => rgb(r, g, b),
         };
         if cell.attrs & attrs::INVERSE != 0 {
             std::mem::swap(&mut fg, &mut bg);

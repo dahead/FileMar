@@ -1,9 +1,12 @@
 //! The file list of one tab: loading (streamed from a worker), sorting and hiding on index vectors, selection,
-//! and the five views (details, list, tiles, medium and large icons), all virtualized – only visible rows are
-//! drawn. Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with
-//! the list is in [`actions`].
+//! and the five views (details, list, tiles, medium and large icons), all virtualized – only visible items are
+//! painted. The list paints itself on one canvas ([`canvas`]) like the egui original, so every view, the sticky
+//! column header, the rubber band and the hover/press/focus states share one geometry ([`layout`]).
+//! Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with the
+//! list is in [`actions`]; results of background work arrive in [`receive`].
 
 mod actions;
+mod canvas;
 mod columns;
 mod compare;
 mod custom;
@@ -12,6 +15,7 @@ mod drag;
 mod filtering;
 mod folder_sizes;
 pub mod format;
+mod geom;
 mod git;
 mod grid;
 mod keys;
@@ -19,32 +23,45 @@ mod layout;
 mod links;
 mod loader;
 mod nav;
+mod ops_api;
 mod paint;
+pub use paint::ERROR;
 mod pointer;
+mod receive;
 mod rename;
+mod scroll;
 pub mod search;
 mod search_live;
 mod selection;
 mod show;
+mod text;
 
+// The list's API for the window code (status bar, drag & drop, clipboard, search box).
+#[allow(unused_imports)]
 pub use details::type_fallback;
+#[allow(unused_imports)]
 pub use drag::CutMark;
 pub use filtering::FindState;
 pub use search::Scope;
+#[allow(unused_imports)]
+pub use show::StatusText;
 
-use crate::icons::Icons;
+use crate::shared::Shared;
 use crate::theme::Palette;
-use egui::Vec2;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::Listing;
-use filemar_core::listing::changes::{Change, NameIndex};
-use filemar_core::listing::sort::{self, SortOrder};
-use filemar_core::settings::{Settings, ViewMode};
+use filemar_core::listing::changes::NameIndex;
+use filemar_core::listing::sort::SortOrder;
+use filemar_core::settings::ViewMode;
 use filemar_core::undo::UndoEntry;
 use filemar_platform::{DiskSpace, Location, LocationGroup, Platform};
+use futures::StreamExt as _;
+use geom::V2;
+use gpui::{Context, EventEmitter, FocusHandle, Pixels, Point, Task};
 use layout::Layout;
-use loader::{Loader, Msg};
+use loader::{Loader, Wake};
 use nav::Snapshot;
+use receive::Async;
 use selection::Selection;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -55,54 +72,31 @@ use std::sync::{Arc, OnceLock};
 /// arrival order and sort once at the end (a few ms instead of one sort per batch).
 const SORT_EACH_BATCH: usize = 4096;
 
-/// What the list needs from the app for one frame.
-pub struct Env<'a> {
-    pub settings: &'a mut Settings,
-    pub icons: &'a mut Icons,
-    pub palette: &'static Palette,
-    /// Items cut to the clipboard (shown faded).
-    pub cut: Option<&'a CutMark>,
-    /// The list may take keys (no dialog open).
-    pub keyboard: bool,
-    /// Set when the list changed a setting (sort, view, columns) that must be saved.
-    pub settings_changed: bool,
-}
-
-/// What the list asks of its tab or window.
-pub enum ListRequest {
+/// What the list tells its tab or window.
+pub enum ListEvent {
+    /// The list opened another folder by itself (double click, Backspace, Enter): record it in the history.
+    Navigated { from: PathBuf, to: PathBuf },
+    /// The list shows this folder (any reason).
+    Shown(PathBuf),
+    /// Right click (or the Menu key) at this window position: the window shows the item context menu.
+    ContextMenu(Point<Pixels>),
+    /// Right click on the column header at this window position: show [`FileList::column_menu_entries`].
+    ColumnMenu(Point<Pixels>),
+    /// Open this folder in a new tab (middle click, Ctrl+Enter).
     OpenInNewTab(PathBuf),
     /// These files were opened (recent files).
     Opened(Vec<PathBuf>),
     /// Something the user can undo happened (rename, new folder).
     Undo(UndoEntry),
+    /// Opening this many files at once waits for confirmation: ask, then call
+    /// [`FileList::open_selected_confirmed`].
+    ConfirmOpen(usize),
 }
 
-/// Results of background work started by the list (opening files, renaming, disk space).
-enum Async {
-    Error(String),
-    /// Text for the clipboard (hashes), with the message for the status bar.
-    Copy(String, String),
-    Renamed {
-        folder: PathBuf,
-        old: String,
-        new: String,
-    },
-    /// A new folder or file was created (it is selected and renamed next).
-    Created(String),
-    Disk(PathBuf, Option<DiskSpace>),
-    /// Watcher changes of the folder, with the entries' metadata read on a worker.
-    Changes(PathBuf, Vec<Change>),
-    /// Search hits (of this load generation) that no longer exist.
-    ResultsGone(u64, Vec<u32>),
-    /// Total size of folder item (load generation, item, bytes).
-    FolderSize(u64, u32, u64),
-    /// Git status of a folder (None: not in a repository).
-    Git(PathBuf, Option<filemar_core::git::FolderStatus>),
-}
+impl EventEmitter<ListEvent> for FileList {}
 
 pub struct FileList {
     platform: &'static dyn Platform,
-    ctx: egui::Context,
     folder: PathBuf,
     mode: ViewMode,
     listing: Listing,
@@ -110,7 +104,7 @@ pub struct FileList {
     order: Vec<u32>,
     /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
     labels: Vec<(String, String)>,
-    /// Shown items in order (hidden items removed unless shown).
+    /// Shown items in order (hidden and filtered items removed).
     view: Vec<u32>,
     sel: Selection,
     sort: SortOrder,
@@ -118,15 +112,12 @@ pub struct FileList {
     loader: Option<Loader>,
     /// The running load replaces the shown items only when complete (refresh, cached folder): no flicker.
     reloading: bool,
-    /// The folder changed while this tab was in the background: reload when it is shown.
+    /// The folder changed while the list could not merge it: reload when it is shown.
     stale: bool,
     error: Option<String>,
     /// Message for the status bar (e.g. a file that could not be opened) and whether it is an error.
     message: Option<(String, bool)>,
-    /// Folders whose size was calculated.
     sized: folder_sizes::SizedDirs,
-    /// Opening this many files waits for the user's confirmation (the window asks).
-    confirm_open: Option<usize>,
     /// After a reload: select these names again (refresh keeps the selection, rename selects the new name).
     reselect: Option<Vec<String>>,
     /// Start renaming the reselected item (a new folder or file).
@@ -144,39 +135,47 @@ pub struct FileList {
     names: NameIndex,
     /// Items deleted since the listing was read (they stay in the arena until the next full read).
     removed: usize,
-    /// Recently shown folders of this tab, newest last (back/forward and up show them at once).
+    /// Recently shown folders of this list, newest last (back/forward and up show them at once).
     cache: VecDeque<Snapshot>,
-    /// The folder left by the last navigation, until the tab records it in its history.
-    navigated_from: Option<PathBuf>,
-    requests: Vec<ListRequest>,
-    /// Geometry of the last frame, for keyboard navigation.
+    /// Geometry of the last paint, for keyboard navigation and the rename field.
     layout: Layout,
-    /// Screen position of the content origin in the last frame (anchors the keyboard-opened context menu).
-    origin: egui::Pos2,
-    viewport: Vec2,
-    scroll_offset: Vec2,
-    /// Set the scroll position in the next frame (new folder: top; cached folder: where it was).
-    scroll_reset: Option<Vec2>,
-    /// Scroll the row of this item into view in the next frame.
-    scroll_to: Option<u32>,
+    /// Window position of the content origin (scrolled) in the last paint.
+    origin: V2,
+    /// The list's body in window coordinates (below the header in the details view) in the last paint.
+    body: geom::Rect,
+    scroll: scroll::ScrollState,
     /// The keyboard was used last: show the focus ring on the cursor item.
     keyboard_focus: bool,
     pointer: pointer::PointerState,
     /// Row of the folder item a drag is over (drawn as the drop target).
     drop_row: Option<usize>,
+    /// Folder a drop would go to (found while the drag moves over the list).
+    drop_folder: Option<PathBuf>,
+    /// The GPUI drag of this list's selection (`crate::drop`).
+    file_drag: crate::drop::FileDrag,
+    /// Time of the last edge-scroll step of a drag over the list.
+    drag_tick: Option<std::time::Instant>,
     cut: drag::CutItems,
     header: columns::HeaderState,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
-    /// Bumped whenever other items are shown (navigation, reload); the window drops the item icons of the old
-    /// folder when it changes.
+    /// Bumped whenever other items are shown (navigation, reload).
     load_generation: u64,
-    /// Search box: filter text, scope and quick filters.
+    /// Generation of the icon requests for the shown items (see `Icons::new_folder`) and the load generation it is
+    /// for.
+    icon_generation: (u64, u64),
     find: FindState,
+    find_timer: Option<Task<()>>,
     /// Search results shown instead of the folder's items.
     search: Option<search::Results>,
+    focus: FocusHandle,
+    /// Called by worker threads; wakes the foreground task that takes their results.
+    wake: Wake,
+    _pump: Task<()>,
+    /// The palette of the last render.
+    palette: &'static Palette,
     /// Scratch buffer for formatting cells.
     buf: String,
 }
@@ -189,19 +188,41 @@ struct FolderColorMap {
 }
 
 impl FileList {
-    /// A list showing `folder`; `tab_view` is the view the tab had (restored session), if any.
     pub fn new(
         platform: &'static dyn Platform,
-        ctx: egui::Context,
-        folder: PathBuf,
-        settings: &Settings,
-        locations: Arc<OnceLock<Vec<Location>>>,
-        tab_view: Option<ViewMode>,
+        settings: &filemar_core::settings::Settings,
+        cx: &mut Context<Self>,
     ) -> Self {
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
+        let wake: Wake = Arc::new(move || {
+            let _ = tx.unbounded_send(());
+        });
+        // One foreground task takes the results of all workers whenever one signals; wake-ups that piled up merge.
+        let pump = cx.spawn(async move |this, cx| {
+            while rx.next().await.is_some() {
+                while rx.try_recv().is_ok() {}
+                if this.update(cx, |list, cx| list.receive(cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        // Settings changed elsewhere (menu, other windows): sort order, hidden items, columns, zoom.
+        cx.observe_global::<Shared>(|list, cx| {
+            list.sync_settings(cx);
+            cx.notify();
+        })
+        .detach();
+        let id = cx.entity_id();
+        cx.on_release(move |list: &mut FileList, cx| {
+            if list.icon_generation.0 != 0 && cx.has_global::<crate::icons::Icons>() {
+                cx.global_mut::<crate::icons::Icons>().release(list.icon_generation.0);
+            }
+            crate::watch::FolderWatch::forget(id, cx);
+        })
+        .detach();
         let (async_tx, async_rx) = channel();
-        let mut list = Self {
+        FileList {
             platform,
-            ctx,
             folder: PathBuf::new(),
             mode: settings.default_view,
             listing: Listing::default(),
@@ -216,12 +237,11 @@ impl FileList {
             stale: false,
             error: None,
             message: None,
-            confirm_open: None,
             sized: Default::default(),
             reselect: None,
             rename_after_reselect: false,
             colors: FolderColorMap::default(),
-            locations,
+            locations: Shared::get(cx).locations.clone(),
             cloud: None,
             git: Default::default(),
             compare: None,
@@ -230,17 +250,16 @@ impl FileList {
             names: NameIndex::default(),
             removed: 0,
             cache: VecDeque::new(),
-            navigated_from: None,
-            requests: Vec::new(),
             layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL),
-            origin: egui::Pos2::ZERO,
-            viewport: Vec2::ZERO,
-            scroll_offset: Vec2::ZERO,
-            scroll_reset: None,
-            scroll_to: None,
+            origin: V2::ZERO,
+            body: geom::Rect::default(),
+            scroll: Default::default(),
             keyboard_focus: false,
             pointer: Default::default(),
             drop_row: None,
+            drop_folder: None,
+            file_drag: crate::drop::FileDrag::new(),
+            drag_tick: None,
             cut: Default::default(),
             header: Default::default(),
             type_ahead: Default::default(),
@@ -248,16 +267,20 @@ impl FileList {
             async_tx,
             async_rx,
             load_generation: 0,
+            icon_generation: (0, u64::MAX),
             find: FindState::default(),
+            find_timer: None,
             search: None,
+            focus: cx.focus_handle(),
+            wake,
+            _pump: pump,
+            palette: crate::theme::palettes::light(),
             buf: String::new(),
-        };
-        list.navigate(folder, settings);
-        list.navigated_from = None;
-        if let Some(view) = tab_view {
-            list.mode = settings.view_for(&list.folder, platform.path_case(), Some(view));
         }
-        list
+    }
+
+    pub fn focus_handle(&self) -> &FocusHandle {
+        &self.focus
     }
 
     pub fn folder(&self) -> &Path {
@@ -281,122 +304,22 @@ impl FileList {
         self.loader.is_some()
     }
 
-    pub fn load_generation(&self) -> u64 {
-        self.load_generation
-    }
-
-    /// The folder left by the last navigation (for the tab's history), once.
-    pub fn take_navigation(&mut self) -> Option<PathBuf> {
-        self.navigated_from.take()
-    }
-
-    pub fn take_requests(&mut self) -> std::vec::Drain<'_, ListRequest> {
-        self.requests.drain(..)
-    }
-
-    /// Takes streamed batches and results of background work.
-    /// Takes finished background work of a tab that is not shown (its spinner stops, no work piles up).
-    pub fn receive_in_background(&mut self, settings: &Settings) {
-        if self.loader.is_some() {
-            self.receive(settings);
-        }
-    }
-
-    fn receive(&mut self, settings: &Settings) {
-        while let Ok(msg) = self.async_rx.try_recv() {
-            match msg {
-                Async::Error(e) => self.message = Some((e, true)),
-                Async::Copy(text, message) => {
-                    self.ctx.copy_text(text);
-                    self.message = Some((message, false));
-                }
-                Async::Renamed { folder, old, new } => {
-                    if !self.rename_in_results(&folder, &old, &new) {
-                        self.refresh();
-                        self.reselect = Some(vec![new.clone()]);
-                    }
-                    let entry = UndoEntry::Rename { folder, pairs: vec![(old, new)] };
-                    self.requests.push(ListRequest::Undo(entry));
-                }
-                Async::Created(name) => {
-                    self.refresh();
-                    let path = self.folder.join(&name);
-                    self.reselect = Some(vec![name]);
-                    self.rename_after_reselect = true;
-                    self.requests.push(ListRequest::Undo(UndoEntry::Created { paths: vec![path] }));
-                }
-                Async::Disk(folder, space) if folder == self.folder => self.disk = space,
-                Async::Disk(..) => {}
-                Async::Changes(folder, changes) if folder == self.folder => {
-                    self.apply_changes(&changes, settings);
-                    self.fetch_git();
-                }
-                Async::Git(folder, status) => self.receive_git(folder, status),
-                Async::Changes(..) => {}
-                Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
-                Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),
-            }
-        }
-        let mut changed = false;
-        let mut done = None;
-        while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
-            match msg {
-                Msg::Batch(batch) => {
-                    let start = self.listing.len() as u32;
-                    self.listing.append(batch);
-                    self.reset_names();
-                    self.order.extend(start..self.listing.len() as u32);
-                    self.sel.resize(self.listing.len());
-                    changed = true;
-                }
-                Msg::Complete { listing, order, sort } => {
-                    self.listing = listing;
-                    self.reset_names();
-                    self.order = order;
-                    self.sel.reset(self.listing.len());
-                    if sort != self.sort {
-                        sort::sort_indices(&self.listing, &mut self.order, self.sort);
-                    }
-                    self.rebuild_view();
-                }
-                Msg::Labels(labels) => self.labels = labels,
-                Msg::Done(result) => {
-                    done = Some(result);
-                    break;
-                }
-            }
-        }
-        if let Some(result) = done {
-            self.loader = None;
-            self.error = result.err();
-            if !std::mem::take(&mut self.reloading) || self.error.is_some() {
-                self.resort();
-            }
-            self.update_colors(settings);
-            self.apply_reselect();
-        } else if changed {
-            if self.listing.len() <= SORT_EACH_BATCH {
-                self.resort();
-            } else {
-                self.rebuild_view();
-            }
-        }
-    }
-
     /// Follows settings changed elsewhere (menu, other windows): sort order, hidden items.
-    fn sync_settings(&mut self, settings: &Settings) {
-        if self.show_hidden != settings.show_hidden {
-            self.show_hidden = settings.show_hidden;
+    fn sync_settings(&mut self, cx: &mut Context<Self>) {
+        let s = &Shared::get(cx).settings;
+        let (show_hidden, sort) = (s.show_hidden, s.sort);
+        if self.show_hidden != show_hidden {
+            self.show_hidden = show_hidden;
             self.rebuild_view();
         }
-        if self.sort != settings.sort {
-            self.sort = settings.sort;
+        if self.sort != sort {
+            self.sort = sort;
             self.resort();
         }
     }
 
     fn resort(&mut self) {
-        sort::sort_indices(&self.listing, &mut self.order, self.sort);
+        filemar_core::listing::sort::sort_indices(&self.listing, &mut self.order, self.sort);
         self.rebuild_view();
     }
 
@@ -422,7 +345,7 @@ impl FileList {
         }
     }
 
-    fn apply_reselect(&mut self) {
+    fn apply_reselect(&mut self, cx: &mut Context<Self>) {
         let Some(names) = self.reselect.take() else { return };
         let rename = std::mem::take(&mut self.rename_after_reselect);
         if names.is_empty() {
@@ -439,14 +362,14 @@ impl FileList {
         }
         self.sel.cursor = first;
         self.sel.anchor = first;
-        self.scroll_to = first;
+        self.scroll.to_item = first;
         if rename && first.is_some() {
-            self.begin_rename();
+            self.begin_rename(cx);
         }
     }
 
-    fn update_colors(&mut self, settings: &Settings) {
-        let colors = &settings.folder_colors;
+    fn update_colors(&mut self, cx: &Context<Self>) {
+        let colors = &Shared::get(cx).settings.folder_colors;
         self.colors = FolderColorMap::default();
         if colors.is_empty() {
             return;
@@ -482,5 +405,12 @@ impl FileList {
         let cloud = locations.iter().any(|l| l.group == LocationGroup::Cloud && case.is_under(&self.folder, &l.path));
         self.cloud = Some(cloud);
         cloud
+    }
+
+    /// Number of shown items and the first `n` of them (name, is folder) in display order, for the tab preview.
+    pub fn preview_items(&self, n: usize) -> (usize, impl Iterator<Item = (&str, bool)>) {
+        let items =
+            self.view.iter().take(n).map(|&i| (self.listing.name(i as usize), self.listing.item(i as usize).is_dir()));
+        (self.view.len(), items)
     }
 }

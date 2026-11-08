@@ -6,24 +6,38 @@ pub mod glyphs;
 
 pub use glyphs::Glyph;
 
-use crate::theme::{self, Palette, metrics as m};
-use egui::{Align2, Rect, Sense, TextStyle, Ui, pos2, vec2};
+use crate::theme::{Palette, metrics as m, mix};
+use crate::widgets::Tooltip;
+use gpui::{
+    AnyElement, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+};
 
 /// What a button shows.
-pub struct Item<'a> {
-    pub id: &'a str,
+pub struct Item {
+    pub id: ElementId,
     pub glyph: Option<Glyph>,
     /// An image instead of a glyph (custom commands show their program's icon).
-    pub image: Option<egui::TextureId>,
-    pub label: Option<&'a str>,
+    pub image: Option<AnyElement>,
+    pub label: Option<SharedString>,
     pub dropdown: bool,
     pub enabled: bool,
     pub checked: bool,
+    pub tooltip: Option<SharedString>,
 }
 
-impl<'a> Item<'a> {
-    pub fn icon(id: &'a str, glyph: Glyph) -> Self {
-        Self { id, glyph: Some(glyph), image: None, label: None, dropdown: false, enabled: true, checked: false }
+impl Item {
+    pub fn icon(id: impl Into<ElementId>, glyph: Glyph) -> Self {
+        Item {
+            id: id.into(),
+            glyph: Some(glyph),
+            image: None,
+            label: None,
+            dropdown: false,
+            enabled: true,
+            checked: false,
+            tooltip: None,
+        }
     }
 
     pub fn dropdown(mut self) -> Self {
@@ -41,78 +55,57 @@ impl<'a> Item<'a> {
         self
     }
 
-    /// Width of the button in points.
-    pub fn width(&self, ui: &Ui) -> f32 {
-        let mut w = m::TOOL_PADDING * 2.0;
-        if self.glyph.is_some() || self.image.is_some() {
-            w += m::ICON_SMALL;
-        }
-        if let Some(label) = self.label {
-            let font = TextStyle::Body.resolve(ui.style());
-            let galley = ui.painter().layout_no_wrap(label.to_owned(), font, egui::Color32::WHITE);
-            w += galley.size().x + if self.glyph.is_some() || self.image.is_some() { m::ICON_GAP } else { 0.0 };
-        }
-        if self.dropdown {
-            w += m::TOOL_CHEVRON;
-        }
-        w.max(m::TOOL_BUTTON)
+    pub fn label(mut self, label: Option<&'static str>) -> Self {
+        self.label = label.map(SharedString::new_static);
+        self
+    }
+
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
+        self
     }
 }
 
-/// Draws `item` into `rect`; the response senses clicks only while the item is enabled.
-pub fn button(ui: &mut Ui, rect: Rect, item: &Item, p: &Palette) -> egui::Response {
-    let sense = if item.enabled { Sense::click() } else { Sense::hover() };
-    let resp = ui.interact(rect, ui.scope_id().with(("toolbar", item.id)), sense);
-    let fill = match (item.enabled, item.checked, resp.is_pointer_button_down_on(), resp.hovered()) {
-        (true, _, true, _) => Some(theme::mix(p.layer, p.text, 0.05)),
-        (true, true, _, true) => Some(theme::mix(p.layer, p.accent, 0.26)),
-        (_, true, _, _) => Some(theme::mix(p.layer, p.accent, 0.18)),
-        (true, false, false, true) => Some(theme::mix(p.layer, p.text, 0.09)),
-        _ => None,
-    };
-    if let Some(fill) = fill {
-        ui.painter().rect_filled(rect, m::RADIUS_CONTROL, fill);
-    }
+/// The button for `item`; the caller adds `on_click` (only fire it while `item.enabled`).
+pub fn button(item: Item, p: &Palette) -> Stateful<Div> {
     let color = if item.enabled { p.text } else { p.text_tertiary };
-    let mut x = rect.left() + m::TOOL_PADDING;
-    let cy = rect.center().y;
-    let has_icon = item.glyph.is_some() || item.image.is_some();
-    if item.label.is_none() && !item.dropdown {
-        x = rect.center().x - m::ICON_SMALL / 2.0;
-    }
+    let accent = item.checked && item.enabled;
+    let base = if item.checked { Some(mix(p.layer, p.accent, 0.18)) } else { None };
+    let hover = if item.checked { mix(p.layer, p.accent, 0.26) } else { mix(p.layer, p.text, 0.09) };
+    let mut el = div()
+        .id(item.id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(m::ICON_GAP))
+        .h(px(m::TOOL_BUTTON))
+        .min_w(px(m::TOOL_BUTTON))
+        .px(px(m::TOOL_PADDING))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .text_color(color)
+        .when_some(base, |d, fill| d.bg(fill))
+        .when(item.enabled, |d| d.hover(move |s| s.bg(hover)).active(|s| s.bg(mix(p.layer, p.text, 0.05))));
     if let Some(glyph) = item.glyph {
-        let accent = item.checked && item.enabled;
-        glyphs::paint(
-            ui.painter(),
-            pos2(x + m::ICON_SMALL / 2.0, cy),
-            glyph,
-            if accent { p.accent } else { color },
-            accent,
-        );
-        x += m::ICON_SMALL;
-    } else if let Some(texture) = item.image {
-        let r = Rect::from_min_size(pos2(x, cy - m::ICON_SMALL / 2.0), vec2(m::ICON_SMALL, m::ICON_SMALL));
-        let tint = if item.enabled { egui::Color32::WHITE } else { egui::Color32::from_white_alpha(110) };
-        ui.painter().image(texture, r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
-        x += m::ICON_SMALL;
+        el = el.child(glyphs::icon(glyph, if accent { p.accent } else { color }, accent));
+    } else if let Some(image) = item.image {
+        el = el.child(image);
     }
     if let Some(label) = item.label {
-        if has_icon {
-            x += m::ICON_GAP;
-        }
-        let font = TextStyle::Body.resolve(ui.style());
-        ui.painter().text(pos2(x, cy), Align2::LEFT_CENTER, label, font, color);
+        el = el.child(label);
     }
     if item.dropdown {
-        let c = pos2(rect.right() - m::TOOL_PADDING - m::TOOL_CHEVRON / 2.0 + 3.0, cy + 0.5);
-        glyphs::paint(ui.painter(), c, Glyph::Chevron, p.text_secondary, false);
+        el = el.child(div().ml(px(-2.0)).child(glyphs::icon(Glyph::Chevron, p.text_secondary, false)));
     }
-    resp
+    if let Some(tip) = item.tooltip {
+        el = el.tooltip(Tooltip::text(tip));
+    }
+    el
 }
 
-/// A thin vertical divider between button groups, centered at `x`.
-pub fn divider(ui: &Ui, x: f32, cy: f32, p: &Palette) {
-    ui.painter().vline(x, (cy - 10.0)..=(cy + 10.0), egui::Stroke::new(1.0, p.divider));
+/// A thin vertical divider between button groups.
+pub fn divider(p: &Palette) -> impl IntoElement {
+    div().w(px(1.0)).h(px(20.0)).mx(px(6.0)).bg(p.divider).flex_none()
 }
 
 /// "Copy  Ctrl+C" from the command registry.

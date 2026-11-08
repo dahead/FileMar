@@ -3,14 +3,15 @@
 //!
 //! What a command *does* lives in the app (`app::commands`); this module only describes it.
 
+pub mod key;
 pub mod keymap;
 mod table;
 
 pub use table::{ALIASES, COMMANDS};
 
-use egui::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
+use key::{Key, KeyboardShortcut, Modifiers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cmd {
@@ -265,21 +266,17 @@ impl Command {
     }
 }
 
-/// Shortcuts in effect of the ready commands, most specific first (`Ctrl+Shift+T` before `Ctrl+T`: egui matches
-/// extra Shift/Alt logically).
-pub fn shortcuts_by_specificity() -> Vec<(KeyboardShortcut, Cmd)> {
-    let mut list: Vec<_> =
-        COMMANDS.iter().filter(|c| c.shown()).filter_map(|c| keymap::shortcut(c.id).map(|s| (s, c.id))).collect();
-    // Second shortcuts work while the command keeps its default and no other command took the keys.
-    for &(cmd, alias) in ALIASES {
-        let kept = keymap::shortcut(cmd) == Command::get(cmd).default_shortcut;
-        if kept && Command::get(cmd).shown() && !list.iter().any(|(s, _)| *s == alias) {
-            list.push((alias, cmd));
-        }
+/// The command a second shortcut ([`ALIASES`]: Ctrl+F4, F3, Ctrl+R …) stands for: only while that command keeps its
+/// default shortcut and no command took the keys.
+pub fn alias_command(shortcut: KeyboardShortcut) -> Option<&'static Command> {
+    if keymap::command_for(shortcut).is_some() {
+        return None;
     }
-    let weight = |m: Modifiers| m.alt as u8 + m.shift as u8 + m.command as u8 + m.ctrl as u8;
-    list.sort_by_key(|(s, _)| std::cmp::Reverse(weight(s.modifiers)));
-    list
+    ALIASES
+        .iter()
+        .filter(|(_, alias)| *alias == shortcut)
+        .map(|(cmd, _)| Command::get(*cmd))
+        .find(|c| c.shown() && keymap::shortcut(c.id) == c.default_shortcut)
 }
 
 pub(crate) const fn key(k: Key) -> Option<KeyboardShortcut> {

@@ -1,8 +1,8 @@
 //! The shortcuts in effect: the table's defaults with the user's changes from the settings applied. One keymap for
 //! the whole process (all windows run on the UI thread; the lock is never contended).
 
+use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{COMMANDS, Cmd, Command};
-use egui::{Key, KeyboardShortcut, Modifiers};
 use std::collections::BTreeMap;
 use std::sync::RwLock;
 
@@ -45,7 +45,7 @@ pub fn command_for(shortcut: KeyboardShortcut) -> Option<&'static Command> {
 /// Shortcut text for the settings file: "Ctrl+Alt+Shift+Key" with egui's key names.
 pub fn format(s: KeyboardShortcut) -> String {
     let mut out = String::new();
-    for (on, name) in [(s.modifiers.command || s.modifiers.ctrl, "Ctrl"), (s.modifiers.alt, "Alt")] {
+    for (on, name) in [(s.modifiers.command, "Ctrl"), (s.modifiers.alt, "Alt")] {
         if on {
             out.push_str(name);
             out.push('+');
@@ -77,7 +77,7 @@ pub fn parse(text: &str) -> Option<KeyboardShortcut> {
 pub fn label(s: KeyboardShortcut) -> String {
     use filemar_core::i18n::t;
     let mut out = String::new();
-    if s.modifiers.command || s.modifiers.ctrl {
+    if s.modifiers.command {
         out.push_str(t("Ctrl"));
         out.push('+');
     }
