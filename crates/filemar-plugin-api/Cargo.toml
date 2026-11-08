@@ -1,0 +1,11 @@
+[package]
+name = "filemar-plugin-api"
+description = "filemar plugin API: the C ABI between filemar's plugin host and a plugin, and a safe Rust SDK on top"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+# No dependencies on purpose: every plugin links this crate.
+[dependencies]

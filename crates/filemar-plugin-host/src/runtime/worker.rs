@@ -1,0 +1,109 @@
+//! One plugin on a thread of its own: loads it, runs its calls one at a time, shuts it down.
+
+use super::host_api::HostContext;
+use super::loader::{Loader, Module};
+use crate::protocol::{CallId, FromHost, Invocation, LoadSpec, LogLevel};
+use filemar_plugin_api::abi::{FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread::JoinHandle;
+
+/// Work for a plugin's thread.
+pub enum Job {
+    Invoke(CallId, Invocation),
+    Unload,
+}
+
+/// Handle to a plugin's thread.
+pub struct Worker {
+    jobs: Sender<Job>,
+    thread: JoinHandle<()>,
+}
+
+impl Worker {
+    /// Starts the thread, which loads the plugin and answers [`FromHost::Loaded`].
+    pub fn spawn(spec: LoadSpec, loader: Loader, out: Sender<FromHost>) -> std::io::Result<Worker> {
+        let (jobs, rx) = channel();
+        let thread = std::thread::Builder::new()
+            .name(format!("plugin {}", spec.id))
+            .spawn(move || run(spec, &loader, &out, &rx))?;
+        Ok(Worker { jobs, thread })
+    }
+
+    pub fn send(&self, job: Job) {
+        // The thread only ends after `Unload`; a send after that has nobody to answer and is dropped.
+        let _ = self.jobs.send(job);
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.thread.is_finished()
+    }
+}
+
+/// A started plugin: its library, the context its host table points to, and its own table.
+struct Running {
+    api: FmPluginApi,
+    // Field order is drop order: the context and then the library outlive the plugin's `shutdown` (called by hand).
+    _context: Box<HostContext>,
+    _module: Module,
+}
+
+fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<Job>) {
+    let plugin = spec.plugin;
+    let running = start(&spec, loader, out);
+    let _ = out.send(FromHost::Loaded { plugin, result: running.as_ref().map(|_| ()).map_err(Clone::clone) });
+    let running = running.ok();
+    for job in jobs {
+        match job {
+            Job::Invoke(call, invocation) => {
+                let ok = running.as_ref().is_some_and(|r| invoke(r, &invocation));
+                let _ = out.send(FromHost::Done { call, ok });
+            }
+            Job::Unload => break,
+        }
+    }
+    if let Some(running) = running {
+        // SAFETY: the table came from the plugin's `init`; `shutdown` is the last call into it.
+        unsafe { (running.api.shutdown)(running.api.plugin) };
+        drop(running);
+    }
+    let _ = out.send(FromHost::Unloaded { plugin });
+}
+
+fn start(spec: &LoadSpec, loader: &Loader, out: &Sender<FromHost>) -> Result<Running, String> {
+    let module = loader(&spec.library)?;
+    module.check_version()?;
+    std::fs::create_dir_all(&spec.storage_dir)
+        .map_err(|e| format!("cannot create the storage folder {}: {e}", spec.storage_dir.display()))?;
+    let storage_dir = spec.storage_dir.to_str().ok_or("the storage folder's path is not UTF-8")?.to_owned();
+    let context = Box::new(HostContext::new(spec.plugin, storage_dir, spec.language.clone(), out.clone()));
+    let table = context.table();
+    // SAFETY: `table` and the context it points to stay alive until after `shutdown` (`Running`'s fields); the
+    // plugin may keep the table pointer only for the duration of `init` – it copies what it needs.
+    let api = unsafe { (module.init)(&table) };
+    if api.is_null() {
+        return Err("the plugin did not start (see its log)".into());
+    }
+    // SAFETY: a non-null table from `init`, valid until `shutdown`; `size` is checked before the copy.
+    let api = unsafe {
+        if (*api).size < size_of::<FmPluginApi>() {
+            context.log(LogLevel::Error, "the plugin's function table is too small".into());
+            return Err("incompatible plugin".into());
+        }
+        *api
+    };
+    Ok(Running { api, _context: context, _module: module })
+}
+
+fn invoke(running: &Running, invocation: &Invocation) -> bool {
+    let selection: Vec<FmStr> = invocation.selection.iter().map(|s| FmStr::new(s)).collect();
+    let raw = FmInvocation {
+        size: size_of::<FmInvocation>(),
+        command: FmStr::new(&invocation.command),
+        folder: FmStr::new(&invocation.folder),
+        selection: FmStrList::new(&selection),
+        focused: invocation.focused.as_deref().map_or(FmStr::EMPTY, FmStr::new),
+    };
+    // SAFETY: a live plugin table; `raw` and every string it points to live for the call; calls are serialized
+    // because only this thread calls the plugin.
+    unsafe { (running.api.invoke)(running.api.plugin, &raw) == FmStatus::OK }
+}

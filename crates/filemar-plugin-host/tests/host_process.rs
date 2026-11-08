@@ -1,0 +1,152 @@
+//! The real host process with a real plugin library (`tests/fault-plugin`): loading, calls, crashes and hangs.
+
+use filemar_plugin_host::client::{
+    Contribution, HostConfig, HostEvent, Invocation, LogLevel, LossCause, PluginHost, PluginSpec, Timeouts,
+};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::OnceLock;
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+/// Builds the fault plugin once into its own target folder (the workspace's is locked while tests run).
+fn fault_library() -> &'static Path {
+    static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
+    LIBRARY.get_or_init(|| {
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fault-plugin/Cargo.toml");
+        let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fault-plugin");
+        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+        let status = Command::new(cargo)
+            .args(["build", "--quiet", "--manifest-path"])
+            .arg(&manifest)
+            .arg("--target-dir")
+            .arg(&target)
+            .status()
+            .expect("running cargo");
+        assert!(status.success(), "building the fault plugin failed");
+        use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+        target.join("debug").join(format!("{DLL_PREFIX}filemar_fault_plugin{DLL_SUFFIX}"))
+    })
+}
+
+struct Harness {
+    host: PluginHost,
+    events: Receiver<HostEvent>,
+    storage: tempfile::TempDir,
+}
+
+impl Harness {
+    fn new(timeouts: Timeouts) -> Harness {
+        let config = HostConfig {
+            host_exe: PathBuf::from(env!("CARGO_BIN_EXE_filemar-plugin-host")),
+            language: "en".into(),
+            timeouts,
+        };
+        let (tx, events) = channel();
+        let host = PluginHost::start(config, move |event| drop(tx.send(event))).expect("supervisor");
+        Harness { host, events, storage: tempfile::tempdir().expect("temp dir") }
+    }
+
+    /// A plugin `id` from the fault library; `storage` names its storage folder (it picks faults while loading).
+    fn spec(&self, id: &str, storage: &str) -> PluginSpec {
+        PluginSpec {
+            id: id.into(),
+            library: fault_library().to_owned(),
+            storage_dir: self.storage.path().join(storage),
+        }
+    }
+
+    /// Collects events until one matches `done`; panics after 20 s.
+    fn until(&self, done: impl Fn(&HostEvent) -> bool) -> Vec<HostEvent> {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let mut seen = Vec::new();
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let event = self.events.recv_timeout(left).unwrap_or_else(|_| panic!("timed out; events: {seen:#?}"));
+            let found = done(&event);
+            seen.push(event);
+            if found {
+                return seen;
+            }
+        }
+    }
+
+    fn until_loaded(&self, plugin: &str) -> Vec<HostEvent> {
+        self.until(|e| matches!(e, HostEvent::Loaded { plugin: p } if p == plugin))
+    }
+
+    fn invoke(&self, plugin: &str, command: &str) -> u64 {
+        self.host.invoke(plugin, Invocation { command: command.into(), ..Invocation::default() })
+    }
+}
+
+fn quick() -> Timeouts {
+    Timeouts { connect: Duration::from_secs(10), load: Duration::from_secs(1), call: Duration::from_millis(500) }
+}
+
+#[test]
+fn plugin_registers_and_runs_commands_in_the_host_process() {
+    let h = Harness::new(Timeouts::default());
+    h.host.set_plugins(vec![h.spec("faults", "faults")]);
+    let events = h.until_loaded("faults");
+    let commands = events
+        .iter()
+        .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::Command { .. }, .. }));
+    assert_eq!(commands.count(), 3);
+
+    let call = h.invoke("faults", "ok");
+    let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));
+    assert_eq!(events.last(), Some(&HostEvent::CallDone { call, ok: true }));
+    let log = HostEvent::Log { plugin: "faults".into(), level: LogLevel::Info, text: "ok".into() };
+    assert!(events.contains(&log), "{events:#?}");
+}
+
+#[test]
+fn crashing_plugin_is_disabled_and_the_others_load_again() {
+    let h = Harness::new(Timeouts::default());
+    h.host.set_plugins(vec![h.spec("bad", "bad"), h.spec("good", "good")]);
+    h.until(|e| matches!(e, HostEvent::Loaded { .. }));
+    h.until(|e| matches!(e, HostEvent::Loaded { .. }));
+
+    let call = h.invoke("bad", "crash");
+    let events = h.until_loaded("good");
+    assert!(events.contains(&HostEvent::CallDone { call, ok: false }), "{events:#?}");
+    assert!(events.contains(&HostEvent::HostLost { cause: LossCause::Crash }), "{events:#?}");
+    assert!(events.contains(&HostEvent::Disabled { plugin: "bad".into(), cause: LossCause::Crash }), "{events:#?}");
+    assert!(!events.contains(&HostEvent::Loaded { plugin: "bad".into() }), "{events:#?}");
+}
+
+#[test]
+fn hanging_call_kills_the_host_and_disables_the_plugin() {
+    let h = Harness::new(quick());
+    h.host.set_plugins(vec![h.spec("slow", "slow")]);
+    h.until_loaded("slow");
+    h.invoke("slow", "hang");
+    let events = h.until(|e| matches!(e, HostEvent::Disabled { .. }));
+    assert_eq!(events.last(), Some(&HostEvent::Disabled { plugin: "slow".into(), cause: LossCause::Hang }));
+}
+
+#[test]
+fn crash_and_hang_while_loading_disable_the_plugin() {
+    let h = Harness::new(quick());
+    h.host.set_plugins(vec![h.spec("crashy", "crash-on-load")]);
+    let events = h.until(|e| matches!(e, HostEvent::Disabled { .. }));
+    assert_eq!(events.last(), Some(&HostEvent::Disabled { plugin: "crashy".into(), cause: LossCause::Crash }));
+
+    h.host.set_plugins(vec![h.spec("stuck", "hang-on-load")]);
+    let events = h.until(|e| matches!(e, HostEvent::Disabled { .. }));
+    assert_eq!(events.last(), Some(&HostEvent::Disabled { plugin: "stuck".into(), cause: LossCause::Hang }));
+}
+
+#[test]
+fn missing_library_fails_to_load_and_an_empty_list_unloads() {
+    let h = Harness::new(Timeouts::default());
+    let missing = PluginSpec { library: h.storage.path().join("missing.so"), ..h.spec("missing", "missing") };
+    h.host.set_plugins(vec![missing, h.spec("faults", "faults")]);
+    let events = h.until_loaded("faults");
+    assert!(events.iter().any(|e| matches!(e, HostEvent::LoadFailed { plugin, .. } if plugin == "missing")));
+
+    h.host.set_plugins(Vec::new());
+    let events = h.until(|e| matches!(e, HostEvent::Unloaded { .. }));
+    assert_eq!(events.last(), Some(&HostEvent::Unloaded { plugin: "faults".into() }));
+}

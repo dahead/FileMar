@@ -1,0 +1,355 @@
+//! The supervisor thread: keeps the host running with the wanted plugins, enforces timeouts, recovers from crashes.
+
+use super::blame::{Blame, RestartBudget};
+use super::session::Session;
+use super::{HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
+use crate::protocol::{self, CallId, FromHost, LoadSpec, PluginKey, ToHost};
+use std::collections::{HashMap, HashSet};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
+
+/// Restarts allowed within [`RESTART_WINDOW`] before the host stays off.
+const MAX_RESTARTS: usize = 3;
+const RESTART_WINDOW: Duration = Duration::from_secs(60);
+/// How long the host gets to unload its plugins and exit when it is no longer needed.
+const CLOSE_GRACE: Duration = Duration::from_secs(3);
+
+/// Messages to the supervisor thread.
+pub enum Input {
+    SetPlugins(Vec<PluginSpec>),
+    Invoke {
+        call: CallId,
+        plugin: String,
+        invocation: Invocation,
+    },
+    /// A message of the host started as the given generation.
+    Host(u64, FromHost),
+    /// The connection of that generation ended.
+    Lost(u64),
+    Quit,
+}
+
+/// Something the host has to answer in time.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Pending {
+    Hello,
+    Load(PluginKey),
+    Call(CallId),
+    Unload(PluginKey),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum State {
+    Loading,
+    Ready,
+    Unloading,
+    /// Did not load; kept so it is not retried before the next `SetPlugins`.
+    Failed,
+}
+
+struct Slot {
+    id: String,
+    state: State,
+}
+
+/// A running host.
+struct Live {
+    session: Session,
+    generation: u64,
+    greeted: bool,
+    plugins: HashMap<PluginKey, Slot>,
+    next_key: PluginKey,
+    /// What the host owes, with the plugin it concerns and the deadline.
+    pending: HashMap<Pending, (Option<PluginKey>, Instant)>,
+}
+
+impl Live {
+    fn key_of(&self, id: &str) -> Option<PluginKey> {
+        self.plugins.iter().find(|(_, slot)| slot.id == id).map(|(&key, _)| key)
+    }
+
+    fn id_of(&self, key: PluginKey) -> Option<String> {
+        self.plugins.get(&key).map(|slot| slot.id.clone())
+    }
+}
+
+pub struct Supervisor<F> {
+    config: HostConfig,
+    inbox: Sender<Input>,
+    on_event: F,
+    wanted: Vec<PluginSpec>,
+    disabled: HashSet<String>,
+    blame: Blame,
+    budget: RestartBudget,
+    live: Option<Live>,
+    generation: u64,
+    /// The host stays off until the next `SetPlugins` (see [`HostEvent::Stopped`]).
+    halted: bool,
+}
+
+impl<F: FnMut(HostEvent)> Supervisor<F> {
+    pub fn new(config: HostConfig, inbox: Sender<Input>, on_event: F) -> Self {
+        Supervisor {
+            config,
+            inbox,
+            on_event,
+            wanted: Vec::new(),
+            disabled: HashSet::new(),
+            blame: Blame::default(),
+            budget: RestartBudget::new(MAX_RESTARTS, RESTART_WINDOW),
+            live: None,
+            generation: 0,
+            halted: false,
+        }
+    }
+
+    pub fn run(mut self, rx: &Receiver<Input>) {
+        loop {
+            let next = self.live.as_ref().and_then(|l| l.pending.values().map(|&(_, deadline)| deadline).min());
+            let input = match next {
+                Some(deadline) => match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                    Ok(input) => input,
+                    Err(RecvTimeoutError::Timeout) => {
+                        self.check_deadlines();
+                        continue;
+                    }
+                    Err(RecvTimeoutError::Disconnected) => break,
+                },
+                None => match rx.recv() {
+                    Ok(input) => input,
+                    Err(_) => break,
+                },
+            };
+            match input {
+                Input::Quit => break,
+                Input::SetPlugins(plugins) => {
+                    self.wanted = plugins;
+                    self.disabled.clear();
+                    self.halted = false;
+                    self.budget.reset();
+                    if let Some(live) = &mut self.live {
+                        live.plugins.retain(|_, slot| slot.state != State::Failed);
+                    }
+                    self.reconcile();
+                }
+                Input::Invoke { call, plugin, invocation } => self.invoke(call, &plugin, invocation),
+                Input::Host(generation, message) if self.is_current(generation) => self.on_message(message),
+                Input::Lost(generation) if self.is_current(generation) => self.lose(LossCause::Crash, None),
+                Input::Host(..) | Input::Lost(_) => {}
+            }
+        }
+        if let Some(live) = self.live.take() {
+            live.session.close(CLOSE_GRACE);
+        }
+    }
+
+    fn emit(&mut self, event: HostEvent) {
+        (self.on_event)(event);
+    }
+
+    fn is_current(&self, generation: u64) -> bool {
+        self.live.as_ref().is_some_and(|l| l.generation == generation)
+    }
+
+    /// Brings the host in line with the wanted plugins: starts or stops it, loads and unloads.
+    fn reconcile(&mut self) {
+        let wanted: Vec<PluginSpec> = self.wanted.iter().filter(|p| !self.disabled.contains(&p.id)).cloned().collect();
+        if wanted.is_empty() {
+            self.close();
+            return;
+        }
+        if self.live.is_none() && (self.halted || !self.start()) {
+            return;
+        }
+        let Some(live) = &mut self.live else { return };
+        if !live.greeted {
+            return;
+        }
+        let mut requests = Vec::new();
+        for spec in &wanted {
+            if live.key_of(&spec.id).is_none() {
+                let plugin = live.next_key;
+                live.next_key += 1;
+                live.plugins.insert(plugin, Slot { id: spec.id.clone(), state: State::Loading });
+                live.pending.insert(Pending::Load(plugin), (Some(plugin), Instant::now() + self.config.timeouts.load));
+                requests.push(ToHost::Load(LoadSpec {
+                    plugin,
+                    id: spec.id.clone(),
+                    library: spec.library.clone(),
+                    storage_dir: spec.storage_dir.clone(),
+                    language: self.config.language.clone(),
+                }));
+            }
+        }
+        for (&plugin, slot) in &mut live.plugins {
+            if slot.state == State::Ready && !wanted.iter().any(|w| w.id == slot.id) {
+                slot.state = State::Unloading;
+                live.pending
+                    .insert(Pending::Unload(plugin), (Some(plugin), Instant::now() + self.config.timeouts.call));
+                requests.push(ToHost::Unload { plugin });
+            }
+        }
+        self.send_all(&requests);
+    }
+
+    fn start(&mut self) -> bool {
+        self.generation += 1;
+        let timeouts = self.config.timeouts;
+        match Session::start(&self.config.host_exe, self.generation, timeouts.connect, self.inbox.clone()) {
+            Ok(session) => {
+                let pending = HashMap::from([(Pending::Hello, (None, Instant::now() + timeouts.connect))]);
+                let generation = self.generation;
+                let plugins = HashMap::new();
+                self.live = Some(Live { session, generation, greeted: false, plugins, next_key: 1, pending });
+                true
+            }
+            Err(e) => {
+                self.halted = true;
+                self.emit(HostEvent::Stopped { reason: format!("cannot start the plugin host: {e}") });
+                false
+            }
+        }
+    }
+
+    /// Ends the host gracefully (no plugin wanted any more).
+    fn close(&mut self) {
+        let Some(live) = self.live.take() else { return };
+        let loaded: Vec<String> =
+            live.plugins.values().filter(|s| s.state != State::Failed).map(|s| s.id.clone()).collect();
+        live.session.close(CLOSE_GRACE);
+        for plugin in loaded {
+            self.emit(HostEvent::Unloaded { plugin });
+        }
+    }
+
+    fn send_all(&mut self, requests: &[ToHost]) {
+        let Some(live) = &mut self.live else { return };
+        if requests.iter().any(|r| live.session.send(r).is_err()) {
+            self.lose(LossCause::Crash, None);
+        }
+    }
+
+    fn invoke(&mut self, call: CallId, id: &str, invocation: Invocation) {
+        let target = self.live.as_mut().and_then(|live| {
+            let key = live.key_of(id).filter(|key| live.plugins[key].state == State::Ready)?;
+            live.pending.insert(Pending::Call(call), (Some(key), Instant::now() + self.config.timeouts.call));
+            Some(key)
+        });
+        match target {
+            Some(plugin) => self.send_all(&[ToHost::Invoke { call, plugin, invocation }]),
+            None => self.emit(HostEvent::CallDone { call, ok: false }),
+        }
+    }
+
+    fn on_message(&mut self, message: FromHost) {
+        let Some(live) = &mut self.live else { return };
+        match message {
+            FromHost::Hello { build, token } => {
+                if build != protocol::build_id() || token != live.session.token {
+                    self.halt(format!("the plugin host is from another filemar build ({build})"));
+                    return;
+                }
+                live.greeted = true;
+                live.pending.remove(&Pending::Hello);
+                self.reconcile();
+            }
+            FromHost::Loaded { plugin, result } => {
+                live.pending.remove(&Pending::Load(plugin));
+                let Some(slot) = live.plugins.get_mut(&plugin) else { return };
+                let id = slot.id.clone();
+                match result {
+                    Ok(()) => {
+                        slot.state = State::Ready;
+                        self.emit(HostEvent::Loaded { plugin: id });
+                        // It may have been removed from the wanted list while loading.
+                        self.reconcile();
+                    }
+                    Err(reason) => {
+                        // The host keeps a thread for it until it is unloaded.
+                        slot.state = State::Failed;
+                        live.pending.insert(
+                            Pending::Unload(plugin),
+                            (Some(plugin), Instant::now() + self.config.timeouts.call),
+                        );
+                        self.emit(HostEvent::LoadFailed { plugin: id, reason });
+                        self.send_all(&[ToHost::Unload { plugin }]);
+                    }
+                }
+            }
+            FromHost::Unloaded { plugin } => {
+                live.pending.remove(&Pending::Unload(plugin));
+                if live.plugins.get(&plugin).is_some_and(|s| s.state != State::Failed) {
+                    let id = live.plugins.remove(&plugin).map(|s| s.id).unwrap_or_default();
+                    self.emit(HostEvent::Unloaded { plugin: id });
+                    self.reconcile();
+                }
+            }
+            FromHost::Contribute { plugin, contribution } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::Contributed { plugin, contribution });
+                }
+            }
+            FromHost::Withdraw { plugin, ids } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::Withdrawn { plugin, ids });
+                }
+            }
+            FromHost::Log { plugin, level, text } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::Log { plugin, level, text });
+                }
+            }
+            FromHost::Done { call, ok } => {
+                live.pending.remove(&Pending::Call(call));
+                self.emit(HostEvent::CallDone { call, ok });
+            }
+        }
+    }
+
+    /// Kills a host that missed a deadline; the plugins whose calls are late are to blame.
+    fn check_deadlines(&mut self) {
+        let Some(live) = &self.live else { return };
+        let now = Instant::now();
+        let late: Vec<PluginKey> =
+            live.pending.values().filter(|&&(_, deadline)| deadline <= now).filter_map(|&(plugin, _)| plugin).collect();
+        if !late.is_empty() || live.pending.get(&Pending::Hello).is_some_and(|&(_, deadline)| deadline <= now) {
+            self.lose(LossCause::Hang, Some(late));
+        }
+    }
+
+    /// The host died (`Crash`, suspects: every plugin in a call) or was killed (`Hang`, suspects: `late`).
+    fn lose(&mut self, cause: LossCause, late: Option<Vec<PluginKey>>) {
+        let Some(live) = self.live.take() else { return };
+        let mut suspects: Vec<PluginKey> =
+            late.unwrap_or_else(|| live.pending.values().filter_map(|&(plugin, _)| plugin).collect());
+        suspects.sort_unstable();
+        suspects.dedup();
+        let suspects: Vec<String> = suspects.into_iter().filter_map(|key| live.id_of(key)).collect();
+        let calls: Vec<CallId> =
+            live.pending.keys().filter_map(|p| if let Pending::Call(c) = p { Some(*c) } else { None }).collect();
+        live.session.kill();
+        for call in calls {
+            self.emit(HostEvent::CallDone { call, ok: false });
+        }
+        self.emit(HostEvent::HostLost { cause });
+        for plugin in self.blame.judge(cause, &suspects) {
+            self.disabled.insert(plugin.clone());
+            self.emit(HostEvent::Disabled { plugin, cause });
+        }
+        if !self.budget.take(Instant::now()) {
+            self.halted = true;
+            self.emit(HostEvent::Stopped { reason: "the plugin host keeps crashing".into() });
+            return;
+        }
+        self.reconcile();
+    }
+
+    /// Kills the host and keeps it off until the next `SetPlugins`.
+    fn halt(&mut self, reason: String) {
+        if let Some(live) = self.live.take() {
+            live.session.kill();
+        }
+        self.halted = true;
+        self.emit(HostEvent::Stopped { reason });
+    }
+}

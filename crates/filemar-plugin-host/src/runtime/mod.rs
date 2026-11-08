@@ -1,0 +1,102 @@
+//! The host process: connects to filemar, loads plugins on request and forwards calls and contributions.
+
+mod host_api;
+mod loader;
+mod worker;
+
+pub use loader::{Loader, Module, library_loader};
+
+use crate::protocol::{self, FromHost, PluginKey, SharedStream, ToHost};
+use interprocess::local_socket::{GenericNamespaced, Stream, ToNsName, prelude::*};
+use std::collections::HashMap;
+use std::io::{self, BufReader, Read, Write};
+use std::sync::mpsc::{Sender, channel};
+use std::time::{Duration, Instant};
+use worker::{Job, Worker};
+
+/// How long the plugins get to shut down when filemar closes the connection.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
+
+/// Entry point of `filemar-plugin-host`; returns the exit code.
+pub fn main() -> i32 {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some((socket, token)) = protocol::parse_host_args(&args) else {
+        eprintln!("filemar-plugin-host is started by filemar");
+        return 2;
+    };
+    match run(&socket, token) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("filemar-plugin-host: {e}");
+            1
+        }
+    }
+}
+
+fn run(socket: &str, token: u64) -> io::Result<()> {
+    let stream = SharedStream::new(Stream::connect(socket.to_ns_name::<GenericNamespaced>()?)?);
+    let out = spawn_writer(stream.clone())?;
+    let _ = out.send(FromHost::Hello { build: protocol::build_id(), token });
+    serve(BufReader::new(stream), out, library_loader())
+}
+
+/// Sends the host's messages on a thread of its own, so plugin threads never block on the socket.
+pub fn spawn_writer(mut send: impl Write + Send + 'static) -> io::Result<Sender<FromHost>> {
+    let (tx, rx) = channel::<FromHost>();
+    std::thread::Builder::new().name("ipc writer".into()).spawn(move || {
+        let mut buf = Vec::new();
+        for message in rx {
+            if protocol::write_frame(&mut send, &message, &mut buf).is_err() {
+                break;
+            }
+        }
+    })?;
+    Ok(tx)
+}
+
+/// Reads filemar's requests until the connection closes, then shuts the plugins down.
+pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io::Result<()> {
+    let mut plugins: HashMap<PluginKey, Worker> = HashMap::new();
+    let mut buf = Vec::new();
+    let result = loop {
+        let request = match protocol::read_frame::<ToHost>(&mut input, &mut buf) {
+            Ok(request) => request,
+            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => break Ok(()),
+            Err(e) => break Err(e),
+        };
+        match request {
+            ToHost::Load(spec) => {
+                let plugin = spec.plugin;
+                if plugins.contains_key(&plugin) {
+                    let result = Err("this plugin is already loaded".into());
+                    let _ = out.send(FromHost::Loaded { plugin, result });
+                    continue;
+                }
+                match Worker::spawn(spec, loader.clone(), out.clone()) {
+                    Ok(worker) => drop(plugins.insert(plugin, worker)),
+                    Err(e) => drop(out.send(FromHost::Loaded { plugin, result: Err(e.to_string()) })),
+                }
+            }
+            ToHost::Invoke { call, plugin, invocation } => match plugins.get(&plugin) {
+                Some(worker) => worker.send(Job::Invoke(call, invocation)),
+                None => drop(out.send(FromHost::Done { call, ok: false })),
+            },
+            ToHost::Unload { plugin } => match plugins.remove(&plugin) {
+                Some(worker) => worker.send(Job::Unload),
+                None => drop(out.send(FromHost::Unloaded { plugin })),
+            },
+            ToHost::Exit => break Ok(()),
+        }
+    };
+    for worker in plugins.values() {
+        worker.send(Job::Unload);
+    }
+    let deadline = Instant::now() + SHUTDOWN_GRACE;
+    while Instant::now() < deadline && !plugins.values().all(Worker::is_finished) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests;

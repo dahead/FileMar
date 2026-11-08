@@ -1,0 +1,201 @@
+//! A plugin's manifest (`plugin.toml` in its folder) and the scan of the plugin folder.
+
+use filemar_plugin_api::abi::{API_MAJOR, API_MINOR};
+use serde::Deserialize;
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+/// File name of the manifest inside a plugin's folder.
+pub const MANIFEST_FILE: &str = "plugin.toml";
+
+/// What `plugin.toml` says about a plugin.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    /// Unique id (see [`crate::valid_id`]); also the prefix of the plugin's command ids in filemar.
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub description: String,
+    /// Home page.
+    #[serde(default)]
+    pub url: String,
+    /// Where updates are looked up; none: no updates.
+    #[serde(default)]
+    pub update_url: Option<String>,
+    /// Plugin API version the plugin needs, `"major.minor"`.
+    pub api: String,
+    /// Library file name without the platform's prefix and suffix (`tags` → `libtags.so` / `tags.dll`).
+    pub library: String,
+    /// `"windows"` and / or `"linux"`.
+    pub platforms: Vec<String>,
+}
+
+/// Why a manifest cannot be used.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ManifestError {
+    /// Not readable or not valid TOML / missing fields.
+    Unreadable(String),
+    InvalidId(String),
+    InvalidApi(String),
+    InvalidLibrary(String),
+}
+
+impl fmt::Display for ManifestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ManifestError::Unreadable(e) => write!(f, "{MANIFEST_FILE} is not readable: {e}"),
+            ManifestError::InvalidId(id) => write!(f, "invalid plugin id {id:?}"),
+            ManifestError::InvalidApi(api) => write!(f, "invalid API version {api:?} (expected \"major.minor\")"),
+            ManifestError::InvalidLibrary(lib) => write!(f, "invalid library name {lib:?}"),
+        }
+    }
+}
+
+impl std::error::Error for ManifestError {}
+
+/// Why a valid plugin cannot run in this filemar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Incompatible {
+    /// Needs a newer filemar (a later minor of the same major, or a later major).
+    NeedsNewerApi { major: u16, minor: u16 },
+    /// Built for an older major API this filemar no longer offers.
+    ApiTooOld { major: u16 },
+    /// Not made for this operating system.
+    Platform,
+}
+
+impl Manifest {
+    /// Parses and validates a manifest.
+    pub fn parse(text: &str) -> Result<Manifest, ManifestError> {
+        let manifest: Manifest = toml::from_str(text).map_err(|e| ManifestError::Unreadable(e.message().to_owned()))?;
+        if !crate::valid_id(&manifest.id) {
+            return Err(ManifestError::InvalidId(manifest.id));
+        }
+        if manifest.api_version().is_none() {
+            return Err(ManifestError::InvalidApi(manifest.api));
+        }
+        let lib = &manifest.library;
+        if lib.is_empty() || lib.contains(['/', '\\', ':']) || lib.starts_with('.') {
+            return Err(ManifestError::InvalidLibrary(manifest.library));
+        }
+        Ok(manifest)
+    }
+
+    /// Reads `plugin.toml` from a plugin's folder.
+    pub fn load(dir: &Path) -> Result<Manifest, ManifestError> {
+        let text =
+            std::fs::read_to_string(dir.join(MANIFEST_FILE)).map_err(|e| ManifestError::Unreadable(e.to_string()))?;
+        Manifest::parse(&text)
+    }
+
+    /// The API version as `(major, minor)`.
+    pub fn api_version(&self) -> Option<(u16, u16)> {
+        let (major, minor) = self.api.split_once('.')?;
+        Some((major.trim().parse().ok()?, minor.trim().parse().ok()?))
+    }
+
+    /// Whether this filemar can run the plugin.
+    pub fn check_compatible(&self) -> Result<(), Incompatible> {
+        let (major, minor) = self.api_version().unwrap_or((u16::MAX, 0));
+        if major > API_MAJOR || (major == API_MAJOR && minor > API_MINOR) {
+            return Err(Incompatible::NeedsNewerApi { major, minor });
+        }
+        if major != API_MAJOR {
+            return Err(Incompatible::ApiTooOld { major });
+        }
+        if !self.platforms.iter().any(|p| p.eq_ignore_ascii_case(std::env::consts::OS)) {
+            return Err(Incompatible::Platform);
+        }
+        Ok(())
+    }
+
+    /// Path of the library inside the plugin's folder `dir`.
+    pub fn library_path(&self, dir: &Path) -> PathBuf {
+        use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+        dir.join(format!("{DLL_PREFIX}{}{DLL_SUFFIX}", self.library))
+    }
+}
+
+/// One subfolder of the plugin folder.
+#[derive(Clone, Debug)]
+pub struct Installed {
+    /// The plugin's folder.
+    pub dir: PathBuf,
+    pub manifest: Result<Manifest, ManifestError>,
+}
+
+/// Lists the plugin folders below `plugins_dir`, sorted by folder name; a missing folder means no plugins.
+/// Folders whose manifest repeats an id seen before get [`ManifestError::InvalidId`].
+pub fn scan(plugins_dir: &Path) -> Vec<Installed> {
+    let Ok(entries) = std::fs::read_dir(plugins_dir) else { return Vec::new() };
+    let mut dirs: Vec<PathBuf> =
+        entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect();
+    dirs.sort_unstable();
+    let mut seen = std::collections::HashSet::new();
+    dirs.into_iter()
+        .map(|dir| {
+            let manifest = Manifest::load(&dir)
+                .and_then(|m| if seen.insert(m.id.clone()) { Ok(m) } else { Err(ManifestError::InvalidId(m.id)) });
+            Installed { dir, manifest }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(api: &str, platforms: &str) -> String {
+        format!(
+            "id = \"tags\"\nname = \"File tags\"\nversion = \"1.0.0\"\napi = \"{api}\"\nlibrary = \"tags\"\n\
+             platforms = [{platforms}]\n"
+        )
+    }
+
+    #[test]
+    fn parse_accepts_a_minimal_manifest() {
+        let m = Manifest::parse(&manifest("0.1", "\"linux\", \"windows\"")).expect("valid");
+        assert_eq!((m.id.as_str(), m.api_version(), m.update_url), ("tags", Some((0, 1)), None));
+    }
+
+    #[test]
+    fn parse_rejects_unknown_fields_and_bad_ids() {
+        assert!(Manifest::parse(&format!("{}extra = 1\n", manifest("0.1", ""))).is_err());
+        let bad_id = manifest("0.1", "").replace("\"tags\"\nname", "\"no spaces\"\nname");
+        assert_eq!(Manifest::parse(&bad_id), Err(ManifestError::InvalidId("no spaces".into())));
+    }
+
+    #[test]
+    fn parse_rejects_library_paths() {
+        let text = manifest("0.1", "").replace("library = \"tags\"", "library = \"../evil\"");
+        assert!(matches!(Manifest::parse(&text), Err(ManifestError::InvalidLibrary(_))));
+    }
+
+    #[test]
+    fn newer_minor_is_incompatible() {
+        let m =
+            Manifest::parse(&manifest(&format!("{API_MAJOR}.{}", API_MINOR + 1), "\"linux\", \"windows\"")).unwrap();
+        assert_eq!(m.check_compatible(), Err(Incompatible::NeedsNewerApi { major: API_MAJOR, minor: API_MINOR + 1 }));
+    }
+
+    #[test]
+    fn other_platform_is_incompatible() {
+        let m = Manifest::parse(&manifest(&format!("{API_MAJOR}.0"), "\"plan9\"")).unwrap();
+        assert_eq!(m.check_compatible(), Err(Incompatible::Platform));
+    }
+
+    #[test]
+    fn scan_flags_duplicate_ids() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["a", "b"] {
+            std::fs::create_dir(root.path().join(name)).unwrap();
+            std::fs::write(root.path().join(name).join(MANIFEST_FILE), manifest("0.1", "\"linux\"")).unwrap();
+        }
+        let found = scan(root.path());
+        assert!(found[0].manifest.is_ok() && found[1].manifest.is_err());
+    }
+}

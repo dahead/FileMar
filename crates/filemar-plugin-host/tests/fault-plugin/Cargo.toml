@@ -1,0 +1,15 @@
+# A plugin that crashes and hangs on request, for the host's integration tests (`tests/host_process.rs` builds it
+# into its own target folder). Its own workspace, so it is not part of filemar's.
+[package]
+name = "filemar-fault-plugin"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../../filemar-plugin-api" }
+
+[workspace]

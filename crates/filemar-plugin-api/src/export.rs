@@ -1,0 +1,190 @@
+//! The plugin side of the SDK: the [`Plugin`] trait and the glue [`export_plugin!`] exports to the host.
+
+use crate::Host;
+use crate::abi::{self, FmHostApi, FmInvocation, FmPluginApi, FmStatus, FmStr};
+use std::any::Any;
+use std::ffi::c_void;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::ptr;
+
+/// A filemar plugin written in Rust; export it with [`crate::export_plugin!`].
+///
+/// The host calls `load` once, then `invoke` from one thread at a time, and drops the plugin when it unloads it.
+/// Panics are caught and logged; they fail the call instead of crashing the host.
+pub trait Plugin: Sized + Send + 'static {
+    /// Starts the plugin: register its contributions through `host` and keep `host` for later calls. An error is
+    /// logged and the plugin stays unloaded.
+    fn load(host: Host) -> Result<Self, String>;
+
+    /// Runs one of the plugin's commands. Must return quickly: start long work on a thread of your own. An error is
+    /// logged.
+    fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
+        Err(format!("unknown command {:?}", invocation.command()))
+    }
+}
+
+/// Exports a [`Plugin`] type as the library's plugin: generates the C functions the host looks for.
+#[macro_export]
+macro_rules! export_plugin {
+    ($plugin:ty) => {
+        /// The plugin API version this library was built against.
+        #[unsafe(no_mangle)]
+        pub extern "C" fn filemar_plugin_api_version() -> u32 {
+            $crate::abi::API_VERSION
+        }
+
+        /// Starts the plugin; called once by filemar's plugin host.
+        ///
+        /// # Safety
+        /// `host` must be the host's table, valid until `shutdown` returns.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn filemar_plugin_init(
+            host: *const $crate::abi::FmHostApi,
+        ) -> *const $crate::abi::FmPluginApi {
+            // SAFETY: forwarded from the host under the same contract.
+            unsafe { $crate::__private::init::<$plugin>(host) }
+        }
+    };
+}
+
+/// What a command was run on.
+pub struct Invocation<'a> {
+    command: &'a str,
+    folder: &'a str,
+    selection: &'a [FmStr],
+    focused: &'a str,
+}
+
+impl<'a> Invocation<'a> {
+    /// Id of the command.
+    pub fn command(&self) -> &'a str {
+        self.command
+    }
+
+    /// Folder of the list the command was run in (a path or a virtual folder such as `trash:`); may be empty.
+    pub fn folder(&self) -> &'a str {
+        self.folder
+    }
+
+    /// Full paths of the selected items (or of the drive / sidebar entry of the context menu).
+    pub fn selection(&self) -> impl ExactSizeIterator<Item = &'a str> + 'a {
+        // SAFETY: the host keeps the strings valid for the call (`from_raw`); the host only sends UTF-8.
+        self.selection.iter().map(|s| unsafe { s.as_str() }.unwrap_or_default())
+    }
+
+    /// Full path of the focused item.
+    pub fn focused(&self) -> Option<&'a str> {
+        (!self.focused.is_empty()).then_some(self.focused)
+    }
+
+    /// # Safety
+    /// `raw` must point to a valid invocation whose strings live for `'a`.
+    unsafe fn from_raw(raw: *const FmInvocation) -> Option<Invocation<'a>> {
+        // SAFETY: the caller guarantees a valid pointer; `size` is read before anything else.
+        unsafe {
+            if raw.is_null() || (*raw).size < size_of::<FmInvocation>() {
+                return None;
+            }
+            let raw = *raw;
+            Some(Invocation {
+                command: raw.command.as_str().ok()?,
+                folder: raw.folder.as_str().ok()?,
+                selection: raw.selection.as_slice(),
+                focused: raw.focused.as_str().ok()?,
+            })
+        }
+    }
+}
+
+/// The plugin's state behind [`FmPluginApi::plugin`]; `api` is what the host holds a pointer to.
+struct Instance<P> {
+    api: FmPluginApi,
+    host: Host,
+    plugin: P,
+}
+
+/// The body of the exported `filemar_plugin_init`.
+///
+/// # Safety
+/// `host` must be null or the host's table, valid until `shutdown` returns.
+pub unsafe fn init<P: Plugin>(host: *const FmHostApi) -> *const FmPluginApi {
+    // SAFETY: the caller guarantees a valid table; `size` is checked before the whole table is read.
+    let api = unsafe {
+        if host.is_null() || (*host).size < size_of::<FmHostApi>() {
+            return ptr::null();
+        }
+        *host
+    };
+    if api.api_major != abi::API_MAJOR || api.api_minor < abi::API_MINOR {
+        return ptr::null();
+    }
+    // SAFETY: a full table of this API version, checked above.
+    let host = unsafe { Host::new(api) };
+    let plugin = match catch_unwind(AssertUnwindSafe(|| P::load(host))) {
+        Ok(Ok(plugin)) => plugin,
+        Ok(Err(error)) => {
+            host.error(&format!("cannot start: {error}"));
+            return ptr::null();
+        }
+        Err(panic) => {
+            host.error(&format!("panicked while starting: {}", panic_text(&*panic)));
+            return ptr::null();
+        }
+    };
+    let instance = Box::into_raw(Box::new(Instance {
+        api: FmPluginApi {
+            size: size_of::<FmPluginApi>(),
+            plugin: ptr::null_mut(),
+            invoke: invoke::<P>,
+            shutdown: shutdown::<P>,
+        },
+        host,
+        plugin,
+    }));
+    // SAFETY: `instance` was just allocated; it stays alive until `shutdown`.
+    unsafe {
+        (*instance).api.plugin = instance.cast();
+        &raw const (*instance).api
+    }
+}
+
+unsafe extern "C" fn invoke<P: Plugin>(plugin: *mut c_void, invocation: *const FmInvocation) -> FmStatus {
+    let instance = plugin.cast::<Instance<P>>();
+    if instance.is_null() {
+        return FmStatus::INVALID_ARGUMENT;
+    }
+    // SAFETY: `plugin` is our `Instance` (set in `init`), alive until `shutdown`, and the host never calls
+    // concurrently, so this is the only reference to `plugin`; the invocation is valid for the call.
+    let (host, plugin, invocation) = unsafe {
+        let Some(invocation) = Invocation::from_raw(invocation) else { return FmStatus::INVALID_ARGUMENT };
+        ((*instance).host, &mut (*instance).plugin, invocation)
+    };
+    match catch_unwind(AssertUnwindSafe(|| plugin.invoke(&invocation))) {
+        Ok(Ok(())) => FmStatus::OK,
+        Ok(Err(error)) => {
+            host.error(&format!("{}: {error}", invocation.command()));
+            FmStatus::FAILED
+        }
+        Err(panic) => {
+            host.error(&format!("{} panicked: {}", invocation.command(), panic_text(&*panic)));
+            FmStatus::FAILED
+        }
+    }
+}
+
+unsafe extern "C" fn shutdown<P: Plugin>(plugin: *mut c_void) {
+    let instance = plugin.cast::<Instance<P>>();
+    if instance.is_null() {
+        return;
+    }
+    // SAFETY: `plugin` is our `Instance`, allocated in `init`; the host calls `shutdown` once and nothing after it.
+    let instance = unsafe { Box::from_raw(instance) };
+    let host = instance.host;
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(move || drop(instance))) {
+        host.error(&format!("panicked while stopping: {}", panic_text(&*panic)));
+    }
+}
+
+fn panic_text(panic: &(dyn Any + Send)) -> &str {
+    panic.downcast_ref::<&str>().copied().or_else(|| panic.downcast_ref::<String>().map(String::as_str)).unwrap_or("?")
+}

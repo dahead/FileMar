@@ -1,0 +1,26 @@
+[package]
+name = "filemar-plugin-host"
+description = "filemar's plugin host process (loads plugin libraries, talks to filemar over IPC) and filemar's side of it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_plugin_host"
+
+[[bin]]
+name = "filemar-plugin-host"
+path = "src/main.rs"
+
+[dependencies]
+filemar-plugin-api = { path = "../filemar-plugin-api" }
+interprocess = "2.4.7"
+libloading = "0.9.0"
+postcard = { version = "1.1.3", default-features = false, features = ["use-std"] }
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"

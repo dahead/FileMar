@@ -12,3 +12,6 @@ target/
 
 # agent worktrees (Claude Code)
 .claude/worktrees/
+
+# lock file of the host's test plugin (its own workspace, no dependencies outside this repository)
+/crates/filemar-plugin-host/tests/fault-plugin/Cargo.lock

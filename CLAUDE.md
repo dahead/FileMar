@@ -77,6 +77,12 @@ over again (instructions in the file header). Before implementing a feature, che
   dev-dependency `criterion`, which needs a Linux C compiler). The other way round, Windows code of the platform crate
   is checked on Linux with `cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform` (not `-p filemar`:
   GPUI's Windows build script needs the Windows SDK).
+- `crates/filemar-plugin-api` (public plugin API: C ABI in `abi`, Rust SDK; no dependencies) and
+  `crates/filemar-plugin-host` (the `filemar-plugin-host` process that loads plugin libraries, plus filemar's side
+  `client::PluginHost` with crash / hang recovery, `manifest`, the internal postcard IPC `protocol`): phase 22, see
+  `docs/plugins.md`. Changing the ABI means bumping `API_MINOR` (additions) or `API_MAJOR`; changing the IPC messages
+  means bumping `PROTOCOL_REVISION`. `cargo test -p filemar-plugin-host` builds `tests/fault-plugin` (its own
+  workspace) into `target/tmp`.
 - `crates/filemar`: the binary, a GPUI application (`gpui_platform::application()`). Conventions of the GPUI code are
   in `docs/gpui-port.md` (shared state, palette, texts, widgets, workers waking the UI). `shared.rs` is the
   `Shared` global (settings, session, locations, shells, updater, network monitor); `windows/` the registry of open
@@ -111,8 +117,7 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–21 are done on Linux; no further phase is
-defined yet; phase 17 still needs the Windows build and Windows memory numbers; the table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
+Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–21 are done on Linux; phase 22, the plugin API, is in progress; phase 17 still needs the Windows build and Windows memory numbers; the table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
 when it is done – the user starts each phase explicitly.
 
 ## Hard rules
