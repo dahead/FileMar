@@ -1,7 +1,8 @@
-//! Test plugin: commands `ok` (logs "ok"), `crash` (aborts the host) and `hang` (never returns). Its storage folder's
+//! Test plugin: commands `ok` (logs "ok"), `fail` (fails with an error), `crash` (aborts the host) and `hang` (never
+//! returns); context menu entries for `ok` (files and folders) and `fail` (folder background). Its storage folder's
 //! name picks a fault while loading: `crash-on-load` or `hang-on-load`.
 
-use filemar_plugin_api::{Command, Host, Invocation, Plugin};
+use filemar_plugin_api::{Command, Host, Invocation, MenuItem, MenuTargets, Plugin};
 use std::time::Duration;
 
 struct Faults {
@@ -21,8 +22,15 @@ impl Plugin for Faults {
             Some("hang-on-load") => hang(),
             _ => {}
         }
-        for id in ["ok", "crash", "hang"] {
-            host.register_command(&Command { id, title: id, ..Command::default() }).map_err(|e| e.to_string())?;
+        for id in ["ok", "fail", "crash", "hang"] {
+            let shortcut = if id == "ok" { "ctrl-alt-o" } else { "" };
+            host.register_command(&Command { id, title: id, shortcut, ..Command::default() })
+                .map_err(|e| e.to_string())?;
+        }
+        for (id, command, targets) in
+            [("ok-menu", "ok", MenuTargets::ITEMS), ("fail-menu", "fail", MenuTargets::BACKGROUND)]
+        {
+            host.register_menu_item(&MenuItem { id, command, targets, extensions: &[] }).map_err(|e| e.to_string())?;
         }
         Ok(Faults { host })
     }
@@ -33,6 +41,7 @@ impl Plugin for Faults {
                 self.host.info("ok");
                 Ok(())
             }
+            "fail" => Err("failed on purpose".into()),
             "crash" => std::process::abort(),
             "hang" => hang(),
             other => Err(format!("unknown command {other}")),

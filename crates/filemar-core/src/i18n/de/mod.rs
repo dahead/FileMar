@@ -7,6 +7,7 @@ mod dialogs2;
 mod features;
 mod list;
 mod list2;
+mod plugins;
 mod port_chrome;
 mod port_dialogs;
 mod port_list;
@@ -38,4 +39,5 @@ pub(super) static TABLES: &[&[(&str, &str)]] = &[
     port_ops::TEXTS,
     port_runner::TEXTS,
     basics::TEXTS,
+    plugins::TEXTS,
 ];

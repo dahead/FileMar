@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds filemar (release) into ./publish and bumps the minor version (0.1.0 -> 0.2.0).
+# Builds filemar and its plugin host (release) into ./publish and bumps the minor version (0.1.0 -> 0.2.0).
 # Runs the line-limit check and all tests first; any failure stops the build.
 #
 # Options:
@@ -53,12 +53,12 @@ if [[ "$bump" != none ]]; then
     mv "$manifest.tmp" "$manifest"
 fi
 echo "Building filemar $version ..."
-cargo build --release -p filemar
+cargo build --release -p filemar -p filemar-plugin-host
 
 out="$root/publish"
 rm -rf "$out"
 mkdir -p "$out"
-cp "$root/target/release/filemar" "$out/"
+cp "$root/target/release/filemar" "$root/target/release/filemar-plugin-host" "$out/"
 cp "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$out/"
 [[ -f "$root/README.md" ]] && cp "$root/README.md" "$out/"
 echo "Done: publish/filemar ($(du -h "$out/filemar" | cut -f1)), version $version"

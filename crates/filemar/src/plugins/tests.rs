@@ -1,0 +1,83 @@
+use super::*;
+use filemar_plugin_host::client::Contribution;
+use filemar_plugin_host::manifest::Manifest;
+
+fn manifest(id: &str, api: &str) -> Manifest {
+    Manifest::parse(&format!(
+        "id = \"{id}\"\nname = \"Name {id}\"\nversion = \"1.0\"\napi = \"{api}\"\nlibrary = \"{id}\"\n\
+         platforms = [\"linux\", \"windows\"]\n"
+    ))
+    .expect("valid manifest")
+}
+
+fn plugins(ids: &[&str]) -> Plugins {
+    let mut p = Plugins::new(Path::new("/config"));
+    let scanned =
+        ids.iter().map(|id| Installed { dir: PathBuf::from(format!("/p/{id}")), manifest: Ok(manifest(id, "0.1")) });
+    p.set_installed(scanned.collect(), &BTreeMap::new());
+    p
+}
+
+fn command(id: &str) -> Contribution {
+    Contribution::Command { id: id.into(), title: id.into(), description: String::new(), shortcut: String::new() }
+}
+
+#[test]
+fn off_and_incompatible_plugins_do_not_load() {
+    let mut p = Plugins::new(Path::new("/config"));
+    let scanned = vec![
+        Installed { dir: "/p/a".into(), manifest: Ok(manifest("a", "0.1")) },
+        Installed { dir: "/p/b".into(), manifest: Ok(manifest("b", "0.1")) },
+        Installed { dir: "/p/c".into(), manifest: Ok(manifest("c", "9.0")) },
+    ];
+    p.set_installed(scanned, &BTreeMap::from([("b".to_owned(), PluginOff::User)]));
+    let states: Vec<&State> = p.installed.iter().map(|p| &p.state).collect();
+    assert!(matches!(states[..], [State::Loading, State::Off(PluginOff::User), State::Incompatible(_)]));
+}
+
+#[test]
+fn a_disabled_plugin_loses_its_commands_and_is_reported() {
+    let mut p = plugins(&["a", "b"]);
+    p.apply(HostEvent::Contributed { plugin: "a".into(), contribution: command("x") });
+    p.apply(HostEvent::Contributed { plugin: "b".into(), contribution: command("y") });
+    let notice = p.apply(HostEvent::Disabled { plugin: "a".into(), cause: LossCause::Crash });
+    assert_eq!(notice, Some(Notice::Disabled { id: "a".into(), name: "Name a".into(), cause: LossCause::Crash }));
+    assert_eq!(p.contributions.commands().iter().map(|c| c.key.as_str()).collect::<Vec<_>>(), ["plugin.b.y"]);
+    assert_eq!(p.installed[0].state, State::Off(PluginOff::Crashed));
+}
+
+#[test]
+fn losing_the_host_clears_every_contribution() {
+    let mut p = plugins(&["a"]);
+    p.apply(HostEvent::Loaded { plugin: "a".into() });
+    p.apply(HostEvent::Contributed { plugin: "a".into(), contribution: command("x") });
+    assert_eq!(p.apply(HostEvent::HostLost { cause: LossCause::Hang }), None);
+    assert!(p.contributions.commands().is_empty());
+    assert_eq!(p.installed[0].state, State::Loading);
+}
+
+#[test]
+fn a_failed_call_names_the_error_logged_during_it() {
+    let mut p = plugins(&["a"]);
+    p.apply(HostEvent::Log { plugin: "a".into(), level: LogLevel::Error, text: "old".into() });
+    let logged = p.logs["a"].written;
+    p.calls.insert(7, Call { window: "w1".into(), plugin: "a".into(), title: "Tag".into(), logged });
+    p.calls.insert(8, Call { window: "w1".into(), plugin: "a".into(), title: "Tag".into(), logged });
+    let failed = |p: &mut Plugins, call| match p.apply(HostEvent::CallDone { call, ok: false }) {
+        Some(Notice::CallFailed { text, .. }) => text,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(failed(&mut p, 7), "“Tag” failed.");
+    p.apply(HostEvent::Log { plugin: "a".into(), level: LogLevel::Error, text: "no tags here".into() });
+    assert_eq!(failed(&mut p, 8), "“Tag” failed: no tags here");
+}
+
+#[test]
+fn the_log_keeps_the_newest_lines() {
+    let mut p = plugins(&["a"]);
+    for i in 0..LOG_LINES + 5 {
+        p.apply(HostEvent::Log { plugin: "a".into(), level: LogLevel::Info, text: i.to_string() });
+    }
+    let lines: Vec<&str> = p.log("a").map(|l| l.text.as_str()).collect();
+    assert_eq!((lines.len(), lines[0]), (LOG_LINES, "5"));
+}

@@ -1,0 +1,159 @@
+//! The plugins in a window: running a plugin command on the list's folder and selection (or on a navigation pane
+//! entry), its entries in the context menus and in Tools → Plugins, its shortcuts, and the question after a plugin
+//! was turned off because it crashed or hung the plugin host.
+
+use super::Root;
+use crate::dialogs::confirm::Confirm;
+use crate::plugins::registry::{MenuTarget, PluginCommand};
+use crate::shared::Shared;
+use crate::widgets::menu::MenuEntry;
+use filemar_core::i18n::t;
+use filemar_core::tf;
+use filemar_plugin_host::client::{Invocation, LossCause};
+use gpui::{AppContext as _, BorrowAppContext as _, Context, WeakEntity, Window};
+use std::path::{Path, PathBuf};
+
+/// What a plugin command runs on, when not on the active list.
+#[derive(Clone)]
+pub struct Target {
+    pub folder: PathBuf,
+    pub selection: Vec<PathBuf>,
+}
+
+impl Root {
+    /// Runs plugin command `key` on `target`, or on the active list's folder, selection and focused item.
+    pub fn run_plugin_command(&mut self, key: &str, target: Option<Target>, cx: &mut Context<Self>) {
+        let invocation = match target {
+            Some(target) => Invocation {
+                command: String::new(),
+                folder: lossy(&target.folder),
+                focused: target.selection.first().map(|p| lossy(p)),
+                selection: target.selection.iter().map(|p| lossy(p)).collect(),
+            },
+            None => self.list_invocation(cx),
+        };
+        let window = self.id.clone();
+        let ran = cx.update_global::<Shared, _>(|s, _| s.plugins.invoke(key, &window, invocation));
+        if !ran {
+            self.show_message(t("This plugin command is no longer available.").to_owned(), true, cx);
+        }
+    }
+
+    fn list_invocation(&self, cx: &gpui::App) -> Invocation {
+        let Some(list) = self.active_list() else { return Invocation::default() };
+        let list = list.read(cx);
+        Invocation {
+            command: String::new(),
+            folder: lossy(list.folder()),
+            selection: list.selected_paths().iter().map(|p| lossy(p)).collect(),
+            focused: list.current_item().map(|(p, _)| lossy(&p)),
+        }
+    }
+
+    /// The plugin command whose shortcut `keys` is, if no built-in command has them.
+    pub(super) fn plugin_shortcut(keys: crate::commands::key::KeyboardShortcut, cx: &gpui::App) -> Option<String> {
+        let shared = Shared::get(cx);
+        let command = shared.plugins.contributions.command_for(keys, &shared.settings.shortcuts)?;
+        Some(command.key.clone())
+    }
+
+    /// Plugin `id` crashed or hung the plugin host and was turned off: says so and lets the user turn it on again.
+    pub fn plugin_disabled(
+        &mut self,
+        id: String,
+        name: String,
+        cause: LossCause,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = match cause {
+            LossCause::Crash => {
+                tf!("“{}” crashed and was turned off. filemar and the other plugins keep running.", name)
+            }
+            LossCause::Hang => {
+                tf!("“{}” stopped responding and was turned off. filemar and the other plugins keep running.", name)
+            }
+        };
+        if self.has_dialog() {
+            self.show_message(text, true, cx);
+            return;
+        }
+        let title = t("A plugin was turned off");
+        let buttons = vec![t("Keep it off").into(), t("Turn it on again").into()];
+        let confirm = cx.new(|cx| Confirm::new(title, text, buttons, cx).cancel_with(0));
+        self.open_confirm(
+            confirm,
+            move |_, answer, _, cx| {
+                if answer == 1 {
+                    crate::plugins::pump::turn_on(&id, cx);
+                }
+            },
+            window,
+            cx,
+        );
+    }
+}
+
+/// The plugin entries of a context menu opened on `target` in `root`'s window; `on` is what they run on (`None`: the
+/// active list).
+pub(super) fn menu_entries(
+    root: &WeakEntity<Root>,
+    target: MenuTarget<'_>,
+    on: Option<Target>,
+    cx: &gpui::App,
+) -> Vec<MenuEntry> {
+    let shared = Shared::get(cx);
+    let commands = shared.plugins.contributions.menu_commands(target);
+    commands.into_iter().map(|c| command_entry(c, &shared.settings.shortcuts, root, on.clone(), cx)).collect()
+}
+
+/// Tools → Plugins: every plugin command, in a submenu per plugin when there are several plugins.
+pub(super) fn tools_menu(root: &WeakEntity<Root>, cx: &gpui::App) -> Option<MenuEntry> {
+    let shared = Shared::get(cx);
+    let commands = shared.plugins.contributions.commands();
+    if commands.is_empty() {
+        return None;
+    }
+    let entry = |c: &PluginCommand| command_entry(c, &shared.settings.shortcuts, root, None, cx);
+    let mut plugins: Vec<&str> = Vec::new();
+    for c in commands {
+        if !plugins.contains(&c.plugin.as_str()) {
+            plugins.push(&c.plugin);
+        }
+    }
+    let entries = match plugins[..] {
+        [_] => commands.iter().map(entry).collect(),
+        _ => plugins
+            .iter()
+            .map(|id| MenuEntry::Submenu {
+                label: shared.plugins.name(id).into(),
+                entries: commands.iter().filter(|c| c.plugin == *id).map(entry).collect(),
+            })
+            .collect(),
+    };
+    Some(MenuEntry::Submenu { label: t("Plugins").into(), entries })
+}
+
+/// A menu entry that runs a plugin command (description as tooltip, shortcut in effect).
+fn command_entry(
+    command: &PluginCommand,
+    overrides: &std::collections::BTreeMap<String, String>,
+    root: &WeakEntity<Root>,
+    on: Option<Target>,
+    cx: &gpui::App,
+) -> MenuEntry {
+    let shortcut = Shared::get(cx).plugins.contributions.shortcut(command, overrides);
+    let (root, key) = (root.clone(), command.key.clone());
+    let mut entry = MenuEntry::item(command.title.clone(), move |_, cx| {
+        let _ = root.update(cx, |root, cx| root.run_plugin_command(&key, on.clone(), cx));
+    })
+    .shortcut(shortcut.map(crate::commands::keymap::label));
+    if !command.description.is_empty() {
+        entry = entry.tooltip(command.description.clone());
+    }
+    entry
+}
+
+fn lossy(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}

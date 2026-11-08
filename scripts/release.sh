@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Makes release ZIPs from a git commit or tag (exactly what is committed, never uncommitted changes):
-#   dist/filemar-<v>-linux-<arch>.zip   folder filemar-<v>/ with filemar, install.sh, filemar.desktop, filemar.png,
-#                                       README.md, SHA256SUMS.txt – users unpack it and run ./install.sh
+#   dist/filemar-<v>-linux-<arch>.zip   folder filemar-<v>/ with filemar, filemar-plugin-host, install.sh,
+#                                       filemar.desktop, filemar.png, README.md, SHA256SUMS.txt – users unpack it
+#                                       and run ./install.sh
 #   dist/filemar-<v>-src.zip            the source code of that commit (git archive)
 # The version is the one in [workspace.package] of that commit's Cargo.toml (bump it with scripts/build.sh).
 # Nothing is pushed or published; the update manifest and Codeberg upload stay with deploy.sh / publish.py.
@@ -75,8 +76,14 @@ if [[ "$run_tests" == 1 ]]; then
     (cd "$stage/src" && cargo test -q --workspace --locked)
 fi
 echo "Building ..."
-(cd "$stage/src" && cargo build --release --locked -p filemar)
-exe="$CARGO_TARGET_DIR/release/filemar"
+# The plugin host ships next to filemar (commits from before the plugin API have none).
+packages=(-p filemar)
+files=(filemar)
+if [[ -d "$stage/src/crates/filemar-plugin-host" ]]; then
+    packages+=(-p filemar-plugin-host)
+    files+=(filemar-plugin-host)
+fi
+(cd "$stage/src" && cargo build --release --locked "${packages[@]}")
 
 arch="$(uname -m)"
 case "$arch" in
@@ -86,13 +93,15 @@ esac
 zip_name="filemar-$version-linux-$arch.zip"
 pkg="$stage/pkg/$top"
 mkdir -p "$pkg"
-install -m 755 "$exe" "$pkg/filemar"
+for file in "${files[@]}"; do
+    install -m 755 "$CARGO_TARGET_DIR/release/$file" "$pkg/$file"
+done
 installer="$stage/src/scripts/install.sh"
 [[ -f "$installer" ]] || installer="$root/scripts/install.sh" # commits from before install.sh existed
 install -m 755 "$installer" "$pkg/install.sh"
 install -m 644 "$stage/src/assets/linux/filemar.desktop" "$stage/src/assets/linux/filemar.png" \
     "$stage/src/README.md" "$pkg/"
-(cd "$pkg" && sha256sum filemar install.sh filemar.desktop filemar.png README.md > SHA256SUMS.txt)
+(cd "$pkg" && sha256sum "${files[@]}" install.sh filemar.desktop filemar.png README.md > SHA256SUMS.txt)
 
 rm -f "$dist/$zip_name"
 # zip keeps the executable bits; bsdtar and Python's zipfile do too, for systems without zip.

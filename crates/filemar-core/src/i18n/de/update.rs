@@ -70,4 +70,8 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "Das Programm im Paket passt nicht zur Prüfsumme in der Versionsinfo.",
     ),
     ("The package does not contain {}.", "Das Paket enthält {} nicht."),
+    (
+        "{} in the package does not match the checksum in the release notes.",
+        "{} im Paket passt nicht zur Prüfsumme in der Versionsinfo.",
+    ),
 ];

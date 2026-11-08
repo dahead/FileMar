@@ -38,12 +38,15 @@ while [[ $# -gt 0 ]]; do
 done
 
 exe="$root/publish/filemar"
+# The plugin host ships next to filemar (and is replaced with it by the self-update).
+host="$root/publish/filemar-plugin-host"
 if [[ "$build" == 1 ]]; then
     "$root/scripts/build.sh" "${build_args[@]}"
-elif [[ ! -x "$exe" ]]; then
+elif [[ ! -x "$exe" || ! -x "$host" ]]; then
     "$root/scripts/build.sh" --no-bump
 fi
 [[ -x "$exe" ]] || { echo "no program at $exe" >&2; exit 1; }
+[[ -x "$host" ]] || { echo "no plugin host at $host" >&2; exit 1; }
 
 version="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}' "$root/Cargo.toml")"
 [[ -n "$version" ]] || { echo "no version found in [workspace.package] of Cargo.toml" >&2; exit 1; }
@@ -72,12 +75,14 @@ trap 'rm -rf "$stage"' EXIT
 top="filemar-$version"
 mkdir -p "$stage/$top"
 install -m 755 "$exe" "$stage/$top/filemar"
+install -m 755 "$host" "$stage/$top/filemar-plugin-host"
 install -m 755 "$root/scripts/install.sh" "$stage/$top/install.sh"
 install -m 644 "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$stage/$top/"
 [[ -f "$root/README.md" ]] && install -m 644 "$root/README.md" "$stage/$top/"
-(cd "$stage/$top" && sha256sum filemar install.sh filemar.desktop filemar.png \
+(cd "$stage/$top" && sha256sum filemar filemar-plugin-host install.sh filemar.desktop filemar.png \
     $([[ -f README.md ]] && echo README.md) > SHA256SUMS.txt)
 exe_sha="$(sha "$stage/$top/filemar")"
+host_sha="$(sha "$stage/$top/filemar-plugin-host")"
 tar --format=gnu --owner=0 --group=0 --numeric-owner -C "$stage" -czf "$dist/$tarball" "$top"
 echo "Tarball:  dist/$tarball ($(du -h "$dist/$tarball" | cut -f1))"
 
@@ -88,6 +93,7 @@ if [[ -n "$tool" && -x "$tool" ]]; then
     appdir="$stage/filemar.AppDir"
     mkdir -p "$appdir/usr/bin"
     install -m 755 "$exe" "$appdir/usr/bin/filemar"
+    install -m 755 "$host" "$appdir/usr/bin/filemar-plugin-host"
     install -m 644 "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$appdir/"
     ln -s filemar.png "$appdir/.DirIcon"
     ln -s usr/bin/filemar "$appdir/AppRun"
@@ -133,8 +139,10 @@ tar_sha="$(sha "$dist/$tarball")"
     printf '  "date": "%s",\n' "$(date +%Y-%m-%d)"
     printf '  "notes": %s,\n' "$(json_string "$notes")"
     printf '  "packages": {\n'
-    printf '    "tarball": { "url": "%s", "size": %s, "sha256": "%s", "exe": "%s", "exe_sha256": "%s" }' \
+    printf '    "tarball": { "url": "%s", "size": %s, "sha256": "%s", "exe": "%s", "exe_sha256": "%s",\n' \
         "$tarball" "$(size "$dist/$tarball")" "$tar_sha" "$top/filemar" "$exe_sha"
+    printf '                 "companions": [ { "path": "%s", "sha256": "%s" } ] }' \
+        "$top/filemar-plugin-host" "$host_sha"
     if [[ "$built_appimage" == 1 ]]; then
         app_sha="$(sha "$dist/$appimage")"
         printf ',\n    "appimage": { "url": "%s", "size": %s, "sha256": "%s", "exe": "", "exe_sha256": "%s" }' \

@@ -1,8 +1,9 @@
-//! Preparing a downloaded package (checksums, taking the program out) and swapping it with the running program.
-//! A running program file may be renamed on Windows and Linux but not overwritten on Windows, so the running one
-//! becomes `<program>.old` and the new one takes its place; the next start removes the leftovers.
+//! Preparing a downloaded package (checksums, taking the program and its companions out) and swapping it with the
+//! running program. A running program file may be renamed on Windows and Linux but not overwritten on Windows, so
+//! the running one becomes `<program>.old` and the new one takes its place; the next start removes the leftovers.
+//! Companion files (the plugin host) go the same way, `<companion>.new` next to them.
 
-use super::{Package, PackageKind};
+use super::{Package, PackageFile, PackageKind};
 use crate::control::Control;
 use crate::hash::sha256_file;
 use crate::i18n::t;
@@ -18,8 +19,16 @@ pub fn sibling(target: &Path, suffix: &str) -> PathBuf {
     target.with_file_name(name)
 }
 
-/// Checks the downloaded package against the manifest and writes the program from it to `new_exe`
-/// (an AppImage is the program: it is moved there). Removes `new_exe` again on any error.
+/// Where companion `file` is installed next to the program `exe`: under its own file name. `None` for a name that
+/// is no plain file name or is the program's own.
+pub fn companion_path(exe: &Path, file: &PackageFile) -> Option<PathBuf> {
+    let name = file.path.trim().rsplit(['/', '\\']).next()?;
+    let plain = !name.is_empty() && name != "." && name != ".." && !name.contains(':');
+    (plain && exe.file_name().is_none_or(|own| own != std::ffi::OsStr::new(name))).then(|| exe.with_file_name(name))
+}
+
+/// Checks the downloaded package against the manifest and writes the program from it to `new_exe` and its
+/// companions to `<companion>.new` (an AppImage is the program: it is moved there). Removes them again on any error.
 pub fn prepare(
     download: &Path,
     kind: PackageKind,
@@ -27,11 +36,52 @@ pub fn prepare(
     new_exe: &Path,
     control: &Control,
 ) -> Result<(), String> {
-    let result = prepare_inner(download, kind, package, new_exe, control);
+    let result = prepare_inner(download, kind, package, new_exe, control)
+        .and_then(|()| prepare_companions(download, kind, package, new_exe, control));
     if result.is_err() {
         let _ = fs::remove_file(new_exe);
+        for target in companion_targets(kind, package, new_exe) {
+            let _ = fs::remove_file(sibling(&target, ".new"));
+        }
     }
     result
+}
+
+/// Where the companions of `package` are installed (the program is `new_exe` without `.new`).
+fn companion_targets(kind: PackageKind, package: &Package, new_exe: &Path) -> Vec<PathBuf> {
+    if kind == PackageKind::AppImage {
+        return Vec::new();
+    }
+    package.companions.iter().filter_map(|f| companion_path(new_exe, f)).collect()
+}
+
+fn prepare_companions(
+    download: &Path,
+    kind: PackageKind,
+    package: &Package,
+    new_exe: &Path,
+    control: &Control,
+) -> Result<(), String> {
+    if kind == PackageKind::AppImage {
+        return Ok(());
+    }
+    for file in &package.companions {
+        let target = companion_path(new_exe, file).ok_or_else(|| missing(&file.path))?;
+        let new = sibling(&target, ".new");
+        let _ = fs::remove_file(&new);
+        match kind {
+            PackageKind::Zip => extract_zip(download, &file.path, &new)?,
+            _ => extract_tarball(download, &file.path, &new)?,
+        }
+        if control.is_cancelled() {
+            return Err(t("The update was cancelled.").to_owned());
+        }
+        let got = sha256_file(&new, control, &mut |_| {}).map_err(|e| io_text(&e, control))?;
+        if !got.eq_ignore_ascii_case(file.sha256.trim()) {
+            return Err(tf!("{} in the package does not match the checksum in the release notes.", file.path));
+        }
+    }
+    Ok(())
 }
 
 fn prepare_inner(
@@ -103,26 +153,65 @@ fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> io::Result<()>) -
     out.into_inner().map_err(|e| e.to_string())?.sync_all().map_err(|e| e.to_string())
 }
 
-/// Puts `new_exe` in the place of `target`; the old program becomes `<target>.old`. The new file gets the
-/// permissions of the old one (executable bits). On failure the old program stays in place.
-pub fn swap(target: &Path, new_exe: &Path) -> io::Result<()> {
-    let old = sibling(target, ".old");
-    let _ = fs::remove_file(&old);
-    if let Ok(meta) = fs::metadata(target) {
-        fs::set_permissions(new_exe, meta.permissions())?;
-    }
-    fs::rename(target, &old)?;
-    if let Err(e) = fs::rename(new_exe, target) {
-        let _ = fs::rename(&old, target);
-        return Err(e);
+/// Puts `new_exe` in the place of `target` and each `<companion>.new` in the place of its companion; the old files
+/// become `<file>.old`. The new files get the permissions of the old program (executable bits). On failure the old
+/// files stay in place.
+pub fn swap(target: &Path, new_exe: &Path, companions: &[PathBuf]) -> io::Result<()> {
+    let permissions = fs::metadata(target).map(|m| m.permissions()).ok();
+    let mut done: Vec<(&Path, PathBuf, bool)> = Vec::new();
+    let pairs = companions.iter().map(|c| (c.as_path(), sibling(c, ".new"))).chain([(target, new_exe.to_path_buf())]);
+    for (file, new) in pairs {
+        match swap_one(file, &new, permissions.as_ref()) {
+            Ok(had_old) => done.push((file, new, had_old)),
+            Err(e) => {
+                for (file, new, had_old) in done.iter().rev() {
+                    let _ = unswap_one(file, new, *had_old);
+                }
+                return Err(e);
+            }
+        }
     }
     Ok(())
 }
 
-/// Undoes [`swap`] (the new program could not be started): the new one goes back to `new_exe`.
-pub fn rollback(target: &Path, new_exe: &Path) -> io::Result<()> {
-    fs::rename(target, new_exe)?;
-    fs::rename(sibling(target, ".old"), target)
+/// One file of [`swap`]; returns whether there was an old file (a new companion has none).
+fn swap_one(file: &Path, new: &Path, permissions: Option<&fs::Permissions>) -> io::Result<bool> {
+    if !new.exists() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} is missing", new.display())));
+    }
+    if let Some(permissions) = permissions {
+        fs::set_permissions(new, permissions.clone())?;
+    }
+    let old = sibling(file, ".old");
+    let _ = fs::remove_file(&old);
+    let had_old = match fs::rename(file, &old) {
+        Ok(()) => true,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e),
+    };
+    if let Err(e) = fs::rename(new, file) {
+        if had_old {
+            let _ = fs::rename(&old, file);
+        }
+        return Err(e);
+    }
+    Ok(had_old)
+}
+
+fn unswap_one(file: &Path, new: &Path, had_old: bool) -> io::Result<()> {
+    fs::rename(file, new)?;
+    if had_old { fs::rename(sibling(file, ".old"), file) } else { Ok(()) }
+}
+
+/// Undoes [`swap`] (the new program could not be started): the new files go back to `new_exe` and
+/// `<companion>.new`.
+pub fn rollback(target: &Path, new_exe: &Path, companions: &[PathBuf]) -> io::Result<()> {
+    unswap_one(target, new_exe, true)?;
+    for companion in companions {
+        let had_old = sibling(companion, ".old").exists();
+        unswap_one(companion, &sibling(companion, ".new"), had_old)?;
+    }
+    Ok(())
 }
 
 /// Removes leftovers of an update next to `target` (`.old`, `.new`, `.download`). False if one is still there

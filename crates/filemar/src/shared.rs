@@ -43,6 +43,8 @@ pub struct Shared {
     pub network: crate::network::NetworkMonitor,
     /// The system's pinned folders (Windows: Explorer's Quick access) for the navigation pane.
     pub pins: crate::sidebar::SystemPins,
+    /// The installed plugins, the plugin host and what the plugins contributed.
+    pub plugins: crate::plugins::Plugins,
 }
 
 impl Global for Shared {}
@@ -69,6 +71,7 @@ impl Shared {
         let system_language = platform.ui_language();
         apply_global(&settings, &system_language);
         let update = crate::update::Updater::new(platform, &settings);
+        let plugins = crate::plugins::Plugins::new(&config_dir);
         Self {
             platform,
             settings,
@@ -84,6 +87,7 @@ impl Shared {
             system_language,
             config_dir,
             update,
+            plugins,
             network: crate::network::NetworkMonitor::start(platform, repaint.clone()),
             pins: crate::sidebar::SystemPins::start(platform, repaint),
         }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs filemar on Linux (any distribution: Arch, Debian/Ubuntu, Fedora, openSUSE, ...).
-# filemar is a single program file; this puts it on the PATH and adds a menu entry and an icon.
+# filemar is one program file plus its plugin host (filemar-plugin-host, next to it); this puts both on the PATH
+# and adds a menu entry and an icon.
 #
 #   ./install.sh                 install for the current user (~/.local; filemar can update itself there)
 #   sudo ./install.sh --system   install for all users (/usr/local; updated by running a newer install.sh)
@@ -9,7 +10,8 @@
 # Options:
 #   --user | --system   where to install (default: --user, or --system when run as root)
 #   --prefix DIR        install below DIR instead (bin/, share/applications/, share/icons/)
-#   --binary FILE       the filemar program to install (default: ./filemar next to this script)
+#   --binary FILE       the filemar program to install (default: ./filemar next to this script); the plugin host
+#                       is taken from the same folder
 #   --uninstall         remove filemar from the chosen place
 #   --no-deps           skip the check for the system libraries filemar loads at run time
 set -euo pipefail
@@ -54,6 +56,7 @@ fi
 app_dir="$data_dir/applications"
 icon_dir="$data_dir/icons/hicolor/256x256/apps"
 exe="$bin_dir/filemar"
+host_exe="$bin_dir/filemar-plugin-host"
 desktop="$app_dir/filemar.desktop"
 icon="$icon_dir/filemar.png"
 
@@ -73,7 +76,7 @@ refresh_caches() {
 
 if [[ "$uninstall" == 1 ]]; then
     found=0
-    for f in "$exe" "$desktop" "$icon"; do
+    for f in "$exe" "$host_exe" "$desktop" "$icon"; do
         if [[ -e "$f" ]]; then
             writable "$(dirname "$f")"
             rm -f "$f"
@@ -105,9 +108,14 @@ esac
     || { echo "$binary is built for $bin_arch, this machine is $want_arch" >&2; exit 1; }
 
 # A SHA256SUMS.txt next to the program (as in the release archives) is checked when present.
+# The plugin host runs the plugins; it lives next to filemar.
+host="$(dirname "$binary")/filemar-plugin-host"
+[[ -f "$host" ]] || host=""
 if [[ -f "$here/SHA256SUMS.txt" && "$binary" == "$here/filemar" ]] && command -v sha256sum > /dev/null; then
-    (cd "$here" && grep ' filemar$' SHA256SUMS.txt | sha256sum -c --quiet -) \
-        || { echo "checksum of filemar does not match SHA256SUMS.txt – damaged download?" >&2; exit 1; }
+    for name in filemar $([[ -n "$host" ]] && echo filemar-plugin-host); do
+        (cd "$here" && grep " $name\$" SHA256SUMS.txt | sha256sum -c --quiet -) \
+            || { echo "checksum of $name does not match SHA256SUMS.txt – damaged download?" >&2; exit 1; }
+    done
 fi
 
 if pgrep -x filemar > /dev/null 2>&1; then
@@ -122,6 +130,13 @@ mkdir -p "$bin_dir" "$app_dir" "$icon_dir"
 install -m 755 "$binary" "$exe.tmp"
 mv -f "$exe.tmp" "$exe"
 echo "program:    $exe"
+if [[ -n "$host" ]]; then
+    install -m 755 "$host" "$host_exe.tmp"
+    mv -f "$host_exe.tmp" "$host_exe"
+    echo "plugins:    $host_exe"
+else
+    echo "plugins:    (no filemar-plugin-host next to the program – plugins will not run)"
+fi
 
 icon_src=""
 for candidate in "$here/filemar.png" "$here/../assets/linux/filemar.png"; do

@@ -83,12 +83,18 @@ impl Root {
         let function_key = shortcut.key.is_function_key();
         let text_key =
             matches!(shortcut.key, Key::A | Key::C | Key::X | Key::V | Key::Z | Key::ArrowLeft | Key::ArrowRight);
+        let text_input = typing(window) && ((!m.ctrl && !m.alt && !function_key) || (!m.shift && text_key));
         let Some(command) = keymap::command_for(shortcut).or_else(|| crate::commands::alias_command(shortcut)) else {
+            // Plugin commands come after the built-in ones.
+            if let Some(key) = Self::plugin_shortcut(shortcut, cx).filter(|_| !text_input) {
+                cx.stop_propagation();
+                self.run_plugin_command(&key, None, cx);
+            }
             return;
         };
         // F6 leaves a text field as well (focus cycle).
         let pane = matches!(command.id, Cmd::FocusNextPane | Cmd::FocusPreviousPane);
-        if typing(window) && !pane && ((!m.ctrl && !m.alt && !function_key) || (!m.shift && text_key)) {
+        if text_input && !pane {
             return;
         }
         cx.stop_propagation();

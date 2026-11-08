@@ -75,6 +75,18 @@ impl Root {
             m.push(6, entry);
         }
         if !virtual_folder::is_virtual(&row.path) && !row.dim {
+            use crate::plugins::registry::MenuTarget;
+            let drive = !row.sub && (row.section == Section::Drives || row.network.is_some());
+            let target = if drive { MenuTarget::Drive } else { MenuTarget::Sidebar };
+            let on = super::plugin_glue::Target {
+                folder: row.path.parent().map_or_else(|| row.path.clone(), Path::to_path_buf),
+                selection: vec![row.path.clone()],
+            };
+            for entry in super::plugin_glue::menu_entries(&m.root, target, Some(on), cx) {
+                m.push(6, entry);
+            }
+        }
+        if !virtual_folder::is_virtual(&row.path) && !row.dim {
             let paths = vec![row.path.clone()];
             if Shared::get(cx).platform.capabilities().native_menu {
                 let native = paths.clone();

@@ -125,8 +125,10 @@ impl Updater {
         if let Some(inst) = self.inner.installation.clone() {
             let _ = std::thread::Builder::new().name("update-cleanup".into()).spawn(move || {
                 // Right after an update the old program may still be locked for a moment (Windows).
+                // The plugin host is replaced together with the program.
+                let host = inst.exe.with_file_name(format!("filemar-plugin-host{}", std::env::consts::EXE_SUFFIX));
                 for _ in 0..20 {
-                    if update::cleanup(&inst.exe) {
+                    if update::cleanup(&inst.exe) & update::cleanup(&host) {
                         break;
                     }
                     std::thread::sleep(Duration::from_millis(250));
@@ -207,11 +209,20 @@ impl Updater {
         }
     }
 
-    /// Program file and the downloaded new one, when an update is ready to be installed.
-    pub fn ready(&self) -> Option<(PathBuf, PathBuf)> {
-        let exe = self.inner.installation.as_ref()?.exe.clone();
+    /// Program file, the downloaded new one and the companion files next to the program (each with its new file
+    /// at `<companion>.new`), when an update is ready to be installed.
+    pub fn ready(&self) -> Option<(PathBuf, PathBuf, Vec<PathBuf>)> {
+        let inst = self.inner.installation.as_ref()?;
         match &self.state().phase {
-            Phase::Ready { new_exe, .. } => Some((exe, new_exe.clone())),
+            Phase::Ready { new_exe, release } => {
+                let companions = match inst.kind {
+                    update::PackageKind::AppImage => Vec::new(),
+                    _ => {
+                        release.package.companions.iter().filter_map(|f| update::companion_path(&inst.exe, f)).collect()
+                    }
+                };
+                Some((inst.exe.clone(), new_exe.clone(), companions))
+            }
             _ => None,
         }
     }

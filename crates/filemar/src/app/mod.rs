@@ -33,6 +33,7 @@ mod ops_view;
 mod outside;
 mod overlay;
 mod palette;
+pub mod plugin_glue;
 mod preview;
 mod second;
 mod side_row_menu;

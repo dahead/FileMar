@@ -34,7 +34,7 @@ newer than this plan go into the phase whose area they belong to.
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
-| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI 0.1, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; next: wiring into filemar |
+| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI 0.1, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Linux checked headless; next: Settings → Plugins |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1087,12 +1087,22 @@ Steps:
   clean, not run. The culprit of a crash is taken from the requests filemar has in flight (a record kept inside the
   host would die with it); with several plugins in a call each gets a strike, two strikes disable
   (`docs/plugins.md`).
-- [ ] Wire it into filemar: plugin folder (`<config>/plugins`) and storage (`<config>/plugin-data/<id>`), start the
-  `PluginHost` from `Shared` when plugins are enabled, events to the UI thread (worker pattern), contributed commands
-  in the command registry (`plugin.<id>.<command>`: palette, shortcuts via the keymap), context menu items (files,
-  folders, background, drives, sidebar; extension filter), invocation with folder / selection / focus, message
-  when a plugin is disabled, plugin log; ship `filemar-plugin-host` next to `filemar` (build scripts, ZIP, AppImage,
-  .deb).
+- [x] Wire it into filemar (2026-11-08): plugin folder (`<config>/plugins`, scanned once on a worker) and storage
+  (`<config>/plugin-data/<id>`); `Shared::plugins` (`plugins/`: installed plugins and their state, the
+  `PluginHost`, started only while a plugin should run, never in the self-test; `registry.rs` the contributions;
+  `pump.rs` brings the host's events to the UI thread); commands as `plugin.<id>.<command>` in the command palette,
+  Tools → Plugins and the keyboard (a plugin default never takes keys from a built-in command or the user's
+  shortcuts; the user's shortcut in `shortcuts` wins); context menu entries for files / folders (extension filter),
+  the background, drives and navigation pane entries (`app/plugin_glue.rs`); invocation with folder, selection and
+  focused item; a failed command shows the error it logged in the status bar; a plugin that crashed or hung the
+  host goes into the settings' `plugins_off` (stays off after a restart) and a dialog offers "Turn it on again";
+  per-plugin log (200 lines, in memory). Shipping: `filemar-plugin-host` next to `filemar` in the build scripts,
+  Windows ZIP, Linux tarball / release ZIP, AppImage, `.deb` and `install.sh`; the update manifest lists it under
+  `companions` and the self-update swaps program and host together (undone if a swap fails halfway). Checked
+  headless on Linux with the fault plugin (palette, context menu, failed command, crash, hang, turn on again, Tools
+  menu); Windows packaging (deploy.ps1) not run. Open: the shortcut settings page does not list plugin commands
+  yet (Settings → Plugins step); a successful plugin command shows no feedback until API 0.2 brings status
+  messages.
 - [ ] Settings → Plugins: list (version, author, description, URL), add from a file (warning about full rights),
   delete, enable / disable, log, disabled-after-crash state; plugin updates (check at start, Check all / Check).
 - [ ] API 0.2+ for the reference plugins: item marks / row colors per folder (cached, no per-row calls), list

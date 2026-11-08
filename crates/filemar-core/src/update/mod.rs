@@ -4,14 +4,15 @@
 //!
 //! Every release publishes one manifest per target (`filemar-update-<os>-<arch>.json`, written by
 //! `scripts/deploy.*`) listing its packages: `zip` (Windows), `tarball` and `appimage` (Linux), each with size and
-//! SHA-256 of the package and of the program file inside it. Package addresses are relative to the manifest.
+//! SHA-256 of the package and of the program file inside it, and the companion files that ship next to the program
+//! (the plugin host) with theirs. Package addresses are relative to the manifest.
 
 mod install;
 mod tar;
 #[cfg(test)]
 mod tests;
 
-pub use install::{cleanup, prepare, rollback, sibling, swap};
+pub use install::{cleanup, companion_path, prepare, rollback, sibling, swap};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -118,6 +119,18 @@ pub struct Package {
     pub exe: String,
     /// SHA-256 of the program file.
     pub exe_sha256: String,
+    /// Files installed next to the program (`filemar-plugin-host`); not in an AppImage, which holds them inside.
+    #[serde(default)]
+    pub companions: Vec<PackageFile>,
+}
+
+/// A companion file of a package: installed next to the program under its own file name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageFile {
+    /// Path inside the package.
+    pub path: String,
+    /// SHA-256 of the file.
+    pub sha256: String,
 }
 
 /// A newer release found at a source, with the package for this install (address already resolved).
@@ -154,6 +167,10 @@ pub fn parse_manifest(
     }
     if kind != PackageKind::AppImage && package.exe.trim().is_empty() {
         return Err(t("The release notes do not name the program file in the package.").to_owned());
+    }
+    let program = Path::new("filemar");
+    if package.companions.iter().any(|f| f.sha256.trim().is_empty() || companion_path(program, f).is_none()) {
+        return Err(t("The release notes contain no download address or checksums – update rejected.").to_owned());
     }
     package.url = resolve(location, package.url.trim());
     Ok(Some(Release { version, date: manifest.date, notes: manifest.notes, package }))

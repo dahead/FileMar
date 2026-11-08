@@ -36,7 +36,7 @@ over again (instructions in the file header). Before implementing a feature, che
   cargo test -p filemar <test_name>                # single test in one crate
   cargo test -p filemar-core --test loc_limit      # line limit only
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
-  cargo run --release                              # release build (no console window)
+  cargo run --release -p filemar                   # release build (no console window); `cargo build` also builds filemar-plugin-host
   .\scripts\build.ps1 [-Patch|-NoBump]             # tests, minor version bump, release build into publish\
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   .\scripts\deploy.ps1 [-Build] -Notes "..."         # dist\: ZIP + update manifest; then python scripts\publish.py

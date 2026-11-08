@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Packs the built filemar.exe into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe, README.md and
-    SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
+    Packs the built filemar.exe into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe,
+    filemar-plugin-host.exe, README.md and SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
     Publishing (Codeberg release or a share) is scripts\publish.py; the format is in docs\releases.md.
 .PARAMETER Build
     Run scripts\build.ps1 first (bumps the minor version unless -Patch or -NoBump). Without -Build, a build
@@ -24,13 +24,16 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $exe = Join-Path $root 'publish\filemar.exe'
+# The plugin host ships next to filemar.exe (and is replaced with it by the self-update).
+$hostExe = Join-Path $root 'publish\filemar-plugin-host.exe'
 
 if ($Build) {
     & (Join-Path $PSScriptRoot 'build.ps1') -Patch:$Patch -NoBump:$NoBump
-} elseif (-not (Test-Path $exe)) {
+} elseif (-not (Test-Path $exe) -or -not (Test-Path $hostExe)) {
     & (Join-Path $PSScriptRoot 'build.ps1') -NoBump
 }
 if (-not (Test-Path $exe)) { throw "No program at $exe." }
+if (-not (Test-Path $hostExe)) { throw "No plugin host at $hostExe." }
 
 $content = [IO.File]::ReadAllText((Join-Path $root 'Cargo.toml'))
 $match = [regex]::Match($content, '(?ms)^\[workspace\.package\]\s*?^version\s*=\s*"(\d+\.\d+\.\d+)"')
@@ -58,9 +61,11 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory $stage | Out-Null
 try {
     Copy-Item $exe $stage
+    Copy-Item $hostExe $stage
     $readme = Join-Path $root 'README.md'
     if (Test-Path $readme) { Copy-Item $readme $stage }
     $exeHash = Get-Sha256 (Join-Path $stage 'filemar.exe')
+    $hostHash = Get-Sha256 (Join-Path $stage 'filemar-plugin-host.exe')
     $sums = Get-ChildItem $stage -File | Sort-Object Name | ForEach-Object { '{0}  {1}' -f (Get-Sha256 $_.FullName), $_.Name }
     [IO.File]::WriteAllText((Join-Path $stage 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
@@ -82,6 +87,7 @@ $manifest = [ordered]@{
             sha256     = (Get-Sha256 $zip)
             exe        = 'filemar.exe'
             exe_sha256 = $exeHash
+            companions = @([ordered]@{ path = 'filemar-plugin-host.exe'; sha256 = $hostHash })
         }
     }
 }

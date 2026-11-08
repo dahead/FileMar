@@ -17,6 +17,8 @@ dhat-heap = ["dep:dhat"]
 [dependencies]
 filemar-core.workspace = true
 filemar-platform.workspace = true
+filemar-plugin-api = { path = "../filemar-plugin-api" }
+filemar-plugin-host = { path = "../filemar-plugin-host" }
 gpui.workspace = true
 gpui_platform.workspace = true
 mimalloc = { workspace = true, optional = true }
@@ -48,6 +50,7 @@ priority = "optional"
 extended-description = "filemar is a fast, lightweight file manager with tabs, tab groups, dual pane, embedded terminals and a command palette."
 assets = [
     ["target/release/filemar", "usr/bin/", "755"],
+    ["target/release/filemar-plugin-host", "usr/bin/", "755"],
     ["../../assets/linux/filemar.desktop", "usr/share/applications/", "644"],
     ["../../assets/linux/filemar.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
     ["../../README.md", "usr/share/doc/filemar/", "644"],

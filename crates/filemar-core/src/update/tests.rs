@@ -150,6 +150,7 @@ fn prepare_takes_the_program_out_of_a_tarball() {
         sha256: sha(&pkg).to_uppercase(),
         exe: "filemar-1.0.0/filemar".into(),
         exe_sha256: sha(&exe),
+        companions: Vec::new(),
     };
     let new_exe = dir.path().join("filemar.new");
     prepare(&download, PackageKind::Tarball, &package, &new_exe, &Control::new()).expect("prepared");
@@ -190,13 +191,68 @@ fn swap_rollback_and_cleanup() {
     let new_exe = sibling(&target, ".new");
     fs::write(&target, b"old").expect("write");
     fs::write(&new_exe, b"new").expect("write");
-    swap(&target, &new_exe).expect("swap");
+    swap(&target, &new_exe, &[]).expect("swap");
     assert_eq!(fs::read(&target).expect("read"), b"new");
     assert_eq!(fs::read(sibling(&target, ".old")).expect("read"), b"old");
-    rollback(&target, &new_exe).expect("rollback");
+    rollback(&target, &new_exe, &[]).expect("rollback");
     assert_eq!(fs::read(&target).expect("read"), b"old");
-    swap(&target, &new_exe).expect("swap");
+    swap(&target, &new_exe, &[]).expect("swap");
     assert!(cleanup(&target));
     assert!(!sibling(&target, ".old").exists());
     assert_eq!(fs::read(&target).expect("read"), b"new");
+}
+
+#[test]
+fn prepare_takes_companions_out_of_a_zip() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in [("filemar.exe", b"exe".as_slice()), ("filemar-plugin-host.exe", b"host")] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).expect("entry");
+        zip.write_all(bytes).expect("write");
+    }
+    let bytes = zip.finish().expect("zip").into_inner();
+    let download = dir.path().join("f.zip");
+    fs::write(&download, &bytes).expect("write");
+    let host = PackageFile { path: "filemar-plugin-host.exe".into(), sha256: sha(b"host") };
+    let mut package = Package {
+        sha256: sha(&bytes),
+        exe: "filemar.exe".into(),
+        exe_sha256: sha(b"exe"),
+        companions: vec![host],
+        ..Default::default()
+    };
+    let new_exe = dir.path().join("filemar.exe.new");
+    prepare(&download, PackageKind::Zip, &package, &new_exe, &Control::new()).expect("prepared");
+    assert_eq!(fs::read(dir.path().join("filemar-plugin-host.exe.new")).expect("read"), b"host");
+    package.companions[0].sha256 = sha(b"other");
+    assert!(prepare(&download, PackageKind::Zip, &package, &new_exe, &Control::new()).is_err());
+    assert!(!new_exe.exists() && !dir.path().join("filemar-plugin-host.exe.new").exists());
+}
+
+#[test]
+fn swap_installs_a_new_companion_and_rollback_removes_it() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (target, host) = (dir.path().join("filemar"), dir.path().join("filemar-plugin-host"));
+    let new_exe = sibling(&target, ".new");
+    fs::write(&target, b"old").expect("write");
+    fs::write(&new_exe, b"new").expect("write");
+    fs::write(sibling(&host, ".new"), b"host").expect("write");
+    let companions = [host.clone()];
+    swap(&target, &new_exe, &companions).expect("swap");
+    assert_eq!(fs::read(&host).expect("read"), b"host");
+    rollback(&target, &new_exe, &companions).expect("rollback");
+    assert!(!host.exists() && sibling(&host, ".new").exists());
+    assert_eq!(fs::read(&target).expect("read"), b"old");
+}
+
+#[test]
+fn companion_names_must_be_plain_file_names() {
+    let exe = Path::new("/opt/filemar/filemar");
+    let file = |path: &str| PackageFile { path: path.into(), sha256: "ab".into() };
+    assert_eq!(
+        companion_path(exe, &file("filemar-1.0/filemar-plugin-host")),
+        Some(exe.with_file_name("filemar-plugin-host"))
+    );
+    assert_eq!(companion_path(exe, &file("filemar-1.0/..")), None);
+    assert_eq!(companion_path(exe, &file("x/filemar")), None);
 }

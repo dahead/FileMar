@@ -29,6 +29,7 @@ mod nav;
 mod network;
 mod ops;
 mod persist;
+mod plugins;
 mod prefs;
 mod preview;
 mod runner;
@@ -105,6 +106,9 @@ fn main() {
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
+        if bench.is_none() {
+            plugins::pump::start(cx);
+        }
         cx.activate(true);
         if let Some(log) = bench.clone() {
             bench::start(log, launched, cx);

@@ -1,6 +1,7 @@
 //! Questions: a title, a sentence and buttons, the first one the default (Enter), the last one the cancel button
-//! (Esc). Used for "Open 42 files?", "Close 5 tabs?" and "A file operation is still running"; build them with
-//! [`Confirm::open_files`], [`Confirm::close_tabs`] and [`Confirm::exit_while_busy`].
+//! (Esc; or the one given to [`Confirm::cancel_with`]). Used for "Open 42 files?", "Close 5 tabs?" and "A file
+//! operation is still running"; build them with [`Confirm::open_files`], [`Confirm::close_tabs`] and
+//! [`Confirm::exit_while_busy`].
 
 use crate::shared::Shared;
 use crate::theme::metrics as m;
@@ -21,6 +22,8 @@ pub struct Confirm {
     text: SharedString,
     /// Default first, cancel last.
     buttons: Vec<SharedString>,
+    /// The answer of Esc and the close button; `None`: the last button.
+    cancel: Option<usize>,
     width: f32,
     focus: FocusHandle,
 }
@@ -40,12 +43,19 @@ impl Confirm {
         buttons: Vec<SharedString>,
         cx: &mut Context<Self>,
     ) -> Self {
-        Confirm { title: title.into(), text: text.into(), buttons, width: m::CONFIRM_WIDTH, focus: cx.focus_handle() }
+        let (title, text, focus) = (title.into(), text.into(), cx.focus_handle());
+        Confirm { title, text, buttons, cancel: None, width: m::CONFIRM_WIDTH, focus }
+    }
+
+    /// Esc and the close button answer `index` instead of the last button (when the default is the safe choice).
+    pub fn cancel_with(mut self, index: usize) -> Self {
+        self.cancel = Some(index);
+        self
     }
 
     /// The index of the cancel button.
     pub fn cancel_index(&self) -> usize {
-        self.buttons.len().saturating_sub(1)
+        self.cancel.unwrap_or(self.buttons.len().saturating_sub(1))
     }
 
     /// "Open 42 files?" – 0 opens, 1 cancels.

@@ -22,6 +22,16 @@ enum Entry {
     Folder { path: String, kind: &'static str },
     File { path: String },
     Custom { index: usize, name: String },
+    Plugin(PluginEntry),
+}
+
+/// A plugin command in the palette.
+pub struct PluginEntry {
+    /// `plugin.<id>.<command>`.
+    pub key: String,
+    pub title: String,
+    pub plugin: String,
+    pub shortcut: Option<String>,
 }
 
 pub enum PaletteAction {
@@ -32,6 +42,8 @@ pub enum PaletteAction {
     File(PathBuf),
     /// Run custom command `usize`.
     Custom(usize),
+    /// Run a plugin command (`plugin.<id>.<command>`).
+    Plugin(String),
 }
 
 /// What the palette tells the window: run something, or it closed.
@@ -51,6 +63,7 @@ pub struct JumpSources {
     pub files: Vec<String>,
     /// Custom commands: (index, name).
     pub custom: Vec<(usize, String)>,
+    pub plugins: Vec<PluginEntry>,
 }
 
 /// Which list the palette shows.
@@ -112,6 +125,11 @@ impl CommandPalette {
         for (index, name) in sources.custom {
             let text = format!("tools custom command {kind} {name}").to_lowercase();
             self.haystack.push((text, Entry::Custom { index, name }));
+        }
+        let kind = t("Plugin");
+        for entry in sources.plugins {
+            let text = format!("plugin {kind} {} {}", entry.plugin, entry.title).to_lowercase();
+            self.haystack.push((text, Entry::Plugin(entry)));
         }
         if self.mode == PaletteMode::Files {
             return;
@@ -197,6 +215,7 @@ impl CommandPalette {
             Entry::Tab { title, path, .. } => (format!("{} › ", t("Tab")), title.clone(), Some(path.clone())),
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
             Entry::Custom { name, .. } => (format!("{} › ", t("Custom command")), name.clone(), None),
+            Entry::Plugin(p) => (format!("{} › ", p.plugin), p.title.clone(), p.shortcut.clone()),
             Entry::File { path } => {
                 let (folder, name) = match path.rfind(['/', '\\']) {
                     Some(i) => (&path[..i], &path[i + 1..]),
@@ -266,6 +285,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { index, .. } => PaletteAction::Custom(*index),
+        Entry::Plugin(p) => PaletteAction::Plugin(p.key.clone()),
     }
 }
 
@@ -277,7 +297,9 @@ impl super::Root {
             return;
         }
         let sources = match mode {
-            PaletteMode::Commands => JumpSources { custom: custom_names(cx), ..Default::default() },
+            PaletteMode::Commands => {
+                JumpSources { custom: custom_names(cx), plugins: plugin_entries(cx), ..Default::default() }
+            }
             PaletteMode::Files => {
                 let files = Shared::get(cx).session.recent_files.0.iter().take(30).cloned().collect();
                 JumpSources { files, ..Default::default() }
@@ -320,6 +342,7 @@ impl super::Root {
             .extend(shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), "Recent")));
         sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
         sources.custom = custom_names(cx);
+        sources.plugins = plugin_entries(cx);
         sources
     }
 
@@ -342,6 +365,7 @@ impl super::Root {
                 });
             }
             PaletteAction::Custom(index) => self.run_custom_command(*index, cx),
+            PaletteAction::Plugin(key) => self.run_plugin_command(key, None, cx),
         }
     }
 }
@@ -354,6 +378,22 @@ fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
         .enumerate()
         .filter(|(_, c)| !c.program.trim().is_empty())
         .map(|(i, c)| (i, c.name.clone()))
+        .collect()
+}
+
+/// The running plugins' commands.
+fn plugin_entries(cx: &gpui::App) -> Vec<PluginEntry> {
+    let shared = Shared::get(cx);
+    let contributions = &shared.plugins.contributions;
+    contributions
+        .commands()
+        .iter()
+        .map(|c| PluginEntry {
+            key: c.key.clone(),
+            title: c.title.clone(),
+            plugin: shared.plugins.name(&c.plugin),
+            shortcut: contributions.shortcut(c, &shared.settings.shortcuts).map(crate::commands::keymap::label),
+        })
         .collect()
 }
 

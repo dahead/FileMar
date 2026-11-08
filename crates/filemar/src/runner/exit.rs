@@ -136,19 +136,19 @@ pub fn install_update(cx: &mut App) {
 
 fn install_update_now(cx: &mut App) {
     use filemar_core::update;
-    let Some((exe, new_exe)) = Shared::get(cx).update.ready() else { return };
+    let Some((exe, new_exe, companions)) = Shared::get(cx).update.ready() else { return };
     if let Err(e) = save_session_now(cx) {
         Shared::get(cx).update.install_failed(filemar_core::tf!("Cannot save the open tabs: {}", e));
         return;
     }
-    if let Err(e) = update::swap(&exe, &new_exe) {
+    if let Err(e) = update::swap(&exe, &new_exe, &companions) {
         Shared::get(cx).update.install_failed(filemar_core::tf!("Cannot replace the program: {}", e));
         return;
     }
     match std::process::Command::new(&exe).arg(filemar_platform::RESTART_SWITCH).spawn() {
         Ok(_) => quit(cx),
         Err(e) => {
-            let _ = update::rollback(&exe, &new_exe);
+            let _ = update::rollback(&exe, &new_exe, &companions);
             Shared::get(cx).update.install_failed(filemar_core::tf!("Cannot start the new version: {}", e));
         }
     }

@@ -92,13 +92,22 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
     let commands = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::Command { .. }, .. }));
-    assert_eq!(commands.count(), 3);
+    assert_eq!(commands.count(), 4);
+    let menu_items = events
+        .iter()
+        .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::MenuItem { .. }, .. }));
+    assert_eq!(menu_items.count(), 2);
 
     let call = h.invoke("faults", "ok");
     let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));
     assert_eq!(events.last(), Some(&HostEvent::CallDone { call, ok: true }));
     let log = HostEvent::Log { plugin: "faults".into(), level: LogLevel::Info, text: "ok".into() };
     assert!(events.contains(&log), "{events:#?}");
+
+    let call = h.invoke("faults", "fail");
+    let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));
+    assert_eq!(events.last(), Some(&HostEvent::CallDone { call, ok: false }));
+    assert!(events.iter().any(|e| matches!(e, HostEvent::Log { level: LogLevel::Error, .. })), "{events:#?}");
 }
 
 #[test]
@@ -143,8 +152,16 @@ fn missing_library_fails_to_load_and_an_empty_list_unloads() {
     let h = Harness::new(Timeouts::default());
     let missing = PluginSpec { library: h.storage.path().join("missing.so"), ..h.spec("missing", "missing") };
     h.host.set_plugins(vec![missing, h.spec("faults", "faults")]);
-    let events = h.until_loaded("faults");
-    assert!(events.iter().any(|e| matches!(e, HostEvent::LoadFailed { plugin, .. } if plugin == "missing")));
+    // Both load on threads of their own: either answer may come first.
+    let failed = |e: &HostEvent| matches!(e, HostEvent::LoadFailed { plugin, .. } if plugin == "missing");
+    let loaded = |e: &HostEvent| matches!(e, HostEvent::Loaded { plugin } if plugin == "faults");
+    let mut events = h.until(|e| failed(e) || loaded(e));
+    if events.iter().any(failed) {
+        events.extend(h.until(loaded));
+    } else {
+        events.extend(h.until(failed));
+    }
+    assert!(events.iter().any(failed) && events.iter().any(loaded), "{events:#?}");
 
     h.host.set_plugins(Vec::new());
     let events = h.until(|e| matches!(e, HostEvent::Unloaded { .. }));

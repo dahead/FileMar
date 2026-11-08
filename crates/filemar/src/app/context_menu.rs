@@ -88,6 +88,24 @@ impl MenuBuilder<'_> {
     }
 }
 
+impl MenuBuilder<'_> {
+    /// The plugins' entries for the selection (`items`; drives in This PC) or the folder background.
+    fn plugin_entries(&mut self, group: u8, items: bool) {
+        use crate::plugins::registry::MenuTarget;
+        let Some(list) = self.root.active_list() else { return };
+        let list = list.read(self.cx);
+        let selected = if items { list.selected_items() } else { Vec::new() };
+        let target = match items {
+            false => MenuTarget::Background,
+            true if filemar_core::virtual_folder::is_this_pc(list.folder()) => MenuTarget::Drive,
+            true => MenuTarget::Items(&selected),
+        };
+        for entry in super::plugin_glue::menu_entries(&self.entity.downgrade(), target, None, self.cx) {
+            self.push(group, entry);
+        }
+    }
+}
+
 impl Root {
     /// Right click (or the Menu key) in the file list at window position `at`: the item menu with a selection,
     /// the folder menu without; Shift+right click on items opens the system's menu where there is one.
@@ -247,6 +265,7 @@ impl MenuBuilder<'_> {
             self.submenu(3, "Folder color");
         }
         self.custom_entries(4);
+        self.plugin_entries(4, true);
         self.network_entry(4);
         if Shared::get(self.cx).platform.capabilities().native_menu {
             self.entry(5, Cmd::ShowMoreOptions);
@@ -307,6 +326,7 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::OpenInSystemFileManager);
         self.entry(2, Cmd::OpenInTerminal);
         self.custom_entries(3);
+        self.plugin_entries(3, false);
         self.entry(4, Cmd::Properties);
     }
 }

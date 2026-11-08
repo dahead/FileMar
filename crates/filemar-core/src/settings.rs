@@ -211,6 +211,11 @@ pub struct Settings {
     /// their default.
     pub shortcuts: BTreeMap<String, String>,
 
+    // Plugins
+    /// Installed plugins that do not run: plugin id -> why (turned off by the user, or after crashing or hanging
+    /// the plugin host). The others run.
+    pub plugins_off: BTreeMap<String, PluginOff>,
+
     // Updates
     pub check_for_updates: bool,
     pub update_url: String,
@@ -263,11 +268,23 @@ impl Default for Settings {
             terminal_follows_folder: false,
             custom_commands: Vec::new(),
             shortcuts: BTreeMap::new(),
+            plugins_off: BTreeMap::new(),
             check_for_updates: true,
             update_url: String::new(),
             skipped_update: String::new(),
         }
     }
+}
+
+/// Why an installed plugin does not run ([`Settings::plugins_off`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PluginOff {
+    /// Turned off by the user.
+    User,
+    /// It crashed the plugin host.
+    Crashed,
+    /// It stopped responding and the plugin host was ended.
+    Hung,
 }
 
 /// Zoomed icon size per view (the rows and cells of a view grow with its icons).

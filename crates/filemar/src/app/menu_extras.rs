@@ -1,6 +1,6 @@
 //! Entries of the menus that are not in the command table because they are found at runtime: the detected shells
-//! (Shell menu, command bar's shell drop-down: open, open as tab, default shell) and the custom commands at the end
-//! of the Tools menu (disabled where they do not apply to the selection).
+//! (Shell menu, command bar's shell drop-down: open, open as tab, default shell), and at the end of the Tools menu
+//! the plugins' commands (Plugins ▸) and the custom commands (disabled where they do not apply to the selection).
 
 use super::Root;
 use crate::commands::Menu;
@@ -58,12 +58,14 @@ impl Root {
     }
 
     fn custom_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let plugins = super::plugin_glue::tools_menu(&cx.weak_entity(), cx);
         let commands = Shared::get(cx).settings.custom_commands.clone();
         if commands.iter().all(|c| c.program.trim().is_empty()) {
-            return Vec::new();
+            return plugins.map(|p| vec![MenuEntry::Separator, p]).unwrap_or_default();
         }
         let entity = cx.entity();
         let mut out = vec![MenuEntry::Separator];
+        out.extend(plugins);
         for (i, command) in commands.iter().enumerate().filter(|(_, c)| !c.program.trim().is_empty()) {
             let enabled = self.custom_applies(command, cx);
             let entity = entity.clone();

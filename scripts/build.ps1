@@ -52,12 +52,14 @@ try {
         [IO.File]::WriteAllText($manifest, $updated, (New-Object Text.UTF8Encoding $false))
     }
     Write-Host "Building filemar $version ..." -ForegroundColor Cyan
-    Invoke-Cargo build --release -p filemar
+    Invoke-Cargo build --release -p filemar -p filemar-plugin-host
 
     $out = Join-Path $root 'publish'
     if (Test-Path $out) { Remove-Item $out -Recurse -Force }
     New-Item -ItemType Directory $out | Out-Null
     Copy-Item (Join-Path $root 'target\release\filemar.exe') $out
+    # The plugin host ships next to filemar.exe.
+    Copy-Item (Join-Path $root 'target\release\filemar-plugin-host.exe') $out
     $readme = Join-Path $root 'README.md'
     if (Test-Path $readme) { Copy-Item $readme $out }
     $size = (Get-Item (Join-Path $out 'filemar.exe')).Length / 1MB

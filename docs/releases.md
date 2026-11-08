@@ -2,7 +2,8 @@
 
 filemar is released as packages per target (`<os>-<arch>` as in Rust's `std::env::consts`, e.g. `windows-x86_64`,
 `linux-x86_64`). Each target has an **update manifest** that the app's updater reads; the packages it announces
-carry SHA-256 checksums for the package and for the program file inside it.
+carry SHA-256 checksums for the package, for the program file inside it and for its companion files (the plugin
+host `filemar-plugin-host`, which ships next to the program and is updated with it).
 
 ## Workflow
 
@@ -29,10 +30,10 @@ Packages are always written before the manifest, so a client never sees a manife
 
 | Target | File | Contents |
 |---|---|---|
-| Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `README.md`, `SHA256SUMS.txt` at the root |
-| Linux | `filemar-<v>-linux-<arch>.tar.gz` | folder `filemar-<v>/` with `filemar`, `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt` |
-| Linux | `filemar-<v>-<arch>.AppImage` | built when `appimagetool` is found (`$APPIMAGETOOL` or `PATH`); `--appimage` requires it |
-| Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs to `/usr/bin`, desktop file and icon under `/usr/share` |
+| Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `filemar-plugin-host.exe`, `README.md`, `SHA256SUMS.txt` at the root |
+| Linux | `filemar-<v>-linux-<arch>.tar.gz` | folder `filemar-<v>/` with `filemar`, `filemar-plugin-host`, `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt` |
+| Linux | `filemar-<v>-<arch>.AppImage` | built when `appimagetool` is found (`$APPIMAGETOOL` or `PATH`); `--appimage` requires it; both programs in `usr/bin/` |
+| Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs both programs to `/usr/bin`, desktop file and icon under `/usr/share` |
 | all | `filemar-update-<os>-<arch>.json` | the update manifest |
 
 ## Release ZIPs from git (`scripts/release.sh`)
@@ -41,8 +42,8 @@ Packages are always written before the manifest, so a client never sees a manife
 export of the commit (default `HEAD`, which needs a clean working tree), so a release never contains uncommitted
 changes. The version is the one in that commit's `Cargo.toml`. It writes into `dist/`:
 
-- `filemar-<v>-linux-<arch>.zip`: folder `filemar-<v>/` with `filemar`, `install.sh`, `filemar.desktop`,
-  `filemar.png`, `README.md`, `SHA256SUMS.txt`;
+- `filemar-<v>-linux-<arch>.zip`: folder `filemar-<v>/` with `filemar`, `filemar-plugin-host` (commits from
+  before the plugin API have none), `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt`;
 - `filemar-<v>-src.zip`: the source of the commit.
 
 `--tag` creates the local annotated tag `v<version>` (Claude never pushes it). The build uses its own cache folder
@@ -50,8 +51,9 @@ changes. The version is the one in that commit's `Cargo.toml`. It writes into `d
 
 ## Installing on Linux (`install.sh`)
 
-filemar is a single program file: besides libc it only loads system libraries at run time (Wayland or X11,
-xkbcommon, Vulkan optional). `install.sh` ships in the tarball and the ZIP:
+filemar is one program file plus its plugin host: besides libc they only load system libraries at run time
+(Wayland or X11, xkbcommon, Vulkan optional). `install.sh` ships in the tarball and the ZIP and installs both
+(without a `filemar-plugin-host` next to the program, filemar runs without plugins):
 
 | Command | Installs to | Updates |
 |---|---|---|
@@ -71,8 +73,10 @@ names the missing libraries with the install command of the distribution (pacman
   "date": "2026-11-06",
   "notes": "Short text shown in the update notification",
   "packages": {
-    "zip":      { "url": "filemar-0.2.0-windows-x86_64.zip", "size": 12345, "sha256": "…", "exe": "filemar.exe", "exe_sha256": "…" },
-    "tarball":  { "url": "filemar-0.2.0-linux-x86_64.tar.gz", "size": 12345, "sha256": "…", "exe": "filemar-0.2.0/filemar", "exe_sha256": "…" },
+    "zip":      { "url": "filemar-0.2.0-windows-x86_64.zip", "size": 12345, "sha256": "…", "exe": "filemar.exe", "exe_sha256": "…",
+                  "companions": [ { "path": "filemar-plugin-host.exe", "sha256": "…" } ] },
+    "tarball":  { "url": "filemar-0.2.0-linux-x86_64.tar.gz", "size": 12345, "sha256": "…", "exe": "filemar-0.2.0/filemar", "exe_sha256": "…",
+                  "companions": [ { "path": "filemar-0.2.0/filemar-plugin-host", "sha256": "…" } ] },
     "appimage": { "url": "filemar-0.2.0-x86_64.AppImage", "size": 12345, "sha256": "…", "exe": "", "exe_sha256": "…" }
   }
 }
@@ -82,6 +86,8 @@ names the missing libraries with the install command of the distribution (pacman
 - `url` is relative to the manifest's own location (absolute URLs work too).
 - `sha256` is the lowercase hex SHA-256 of the package, `exe_sha256` the one of the program file `exe` inside it
   (for the AppImage the package itself is the program, `exe` is empty and both checksums are equal).
+- `companions` (optional) are files installed next to the program under their own file name, each with its
+  SHA-256; the AppImage holds them inside and lists none.
 - An update without checksums, or with a mismatch, is rejected.
 
 ## Install kinds and self-update
@@ -108,8 +114,9 @@ sources are skipped.
   ("Update to 0.2.0 available"); nothing is downloaded without asking. "Skip this version" hides it from automatic
   checks.
 - "Update now" downloads the package next to the program (`<program>.download`; the program's folder must be
-  writable), checks both checksums, writes the new program as `<program>.new`, and "Restart filemar now" swaps it
-  in (`<program>.old` keeps the old one until the next start removes it) and restarts with all windows and tabs
+  writable), checks all checksums, writes the new program as `<program>.new` (and each companion as
+  `<companion>.new`), and "Restart filemar now" swaps them in (`.old` keeps the old files until the next start
+  removes them; a swap that fails halfway is undone) and restarts with all windows and tabs
   (`--wait-instance`). If the new program cannot be started, the old one is put back.
 - Downloads go through the operating system, so no TLS stack with C code is built into filemar and the system's
   proxy settings and certificates apply: WinHTTP on Windows (automatic proxy, automatic logon on intranet
