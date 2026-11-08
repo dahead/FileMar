@@ -111,7 +111,7 @@ impl ArchiveIndex {
         for e in children {
             let name = e.path.rsplit('/').next().unwrap_or(&e.path);
             let attrs = if e.is_dir { ATTR_DIRECTORY } else { 0 };
-            l.push_str(name, ItemMeta { attrs, size: e.size, modified: e.modified, created: 0 });
+            l.push_str(name, ItemMeta { attrs, size: e.size, modified: e.modified, ..Default::default() });
         }
         Ok(l)
     }

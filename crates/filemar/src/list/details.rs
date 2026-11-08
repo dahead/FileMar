@@ -99,6 +99,8 @@ fn cell_text(
     match c {
         Column::Modified => format::date(it.modified, buf),
         Column::Created => format::date(it.created, buf),
+        Column::Accessed => format::date(list.listing.accessed(item as usize), buf),
+        Column::Changed => format::date(list.listing.changed(item as usize), buf),
         Column::Size => {
             if it.is_dir() && !list.folder_size_known(item) {
                 list.buf.clear();

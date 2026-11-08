@@ -100,7 +100,7 @@ pub(super) fn arrange(
 fn default_width(c: Column) -> f32 {
     match c {
         Column::Name => 320.0,
-        Column::Modified | Column::Created => 150.0,
+        Column::Modified | Column::Created | Column::Accessed | Column::Changed => 150.0,
         Column::Type => 160.0,
         Column::Size => 100.0,
         Column::Attributes => 90.0,
@@ -120,6 +120,8 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Type => t("Type"),
         Column::Size => t("Size"),
         Column::Created => t("Date created"),
+        Column::Accessed => t("Date accessed"),
+        Column::Changed => t("Date changed"),
         Column::Attributes => t("Attributes"),
         Column::Status => t("Status"),
         Column::Folder => t("Folder"),
@@ -146,6 +148,8 @@ fn sort_key(c: Column) -> Option<SortKey> {
         Column::Type => Some(SortKey::Type),
         Column::Size => Some(SortKey::Size),
         Column::Created => Some(SortKey::Created),
+        Column::Accessed => Some(SortKey::Accessed),
+        Column::Changed => Some(SortKey::Changed),
         Column::Attributes
         | Column::Status
         | Column::Folder

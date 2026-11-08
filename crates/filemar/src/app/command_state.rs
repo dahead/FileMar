@@ -63,6 +63,7 @@ impl Root {
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
             Cmd::Sidebar => Some(s.show_sidebar),
             Cmd::StatusBar => Some(s.show_status_bar),
+            Cmd::CommandBar => Some(s.show_command_bar),
             Cmd::PreviewPane => Some(s.show_preview),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy();

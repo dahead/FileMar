@@ -42,10 +42,23 @@ const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::ShowThumbnails),
     None,
     Some(Cmd::Sidebar),
+    Some(Cmd::CommandBar),
     Some(Cmd::StatusBar),
     Some(Cmd::PreviewPane),
     Some(Cmd::SecondList),
     Some(Cmd::CompareLists),
+];
+
+/// The toggle buttons on the right (`None`: a divider): id, glyph, command, tooltip.
+const TOGGLES: &[Option<(&str, Glyph, Cmd, &str)>] = &[
+    Some(("favorite", Glyph::Star, Cmd::ToggleFavorite, "Add to favorites")),
+    Some(("hidden", Glyph::Eye, Cmd::HiddenItems, "Show hidden items")),
+    None,
+    Some(("nav_pane", Glyph::NavPane, Cmd::Sidebar, "Navigation pane")),
+    Some(("preview_pane", Glyph::PreviewPane, Cmd::PreviewPane, "Preview pane")),
+    Some(("command_bar", Glyph::CommandBar, Cmd::CommandBar, "Command bar")),
+    None,
+    Some(("shell", Glyph::Terminal, Cmd::ToggleShell, "Show or hide the shell")),
 ];
 
 /// The drop-down menu open under a command bar button.
@@ -119,17 +132,24 @@ impl Root {
             root.toggle_quick_filters(window, cx);
         })));
         right = right.child(toolbar::divider(p));
-        for (id, glyph, cmd, tip) in [
-            ("favorite", Glyph::Star, Cmd::ToggleFavorite, "Add to favorites"),
-            ("hidden", Glyph::Eye, Cmd::HiddenItems, "Show hidden items"),
-            ("shell", Glyph::Terminal, Cmd::ToggleShell, "Show or hide the shell"),
-        ] {
-            let checked = cmd != Cmd::ToggleShell && self.command_checked(cmd, window, cx) == Some(true);
+        for button in TOGGLES {
+            let Some((id, glyph, cmd, tip)) = *button else {
+                right = right.child(toolbar::divider(p));
+                continue;
+            };
+            let checked = self.command_checked(cmd, window, cx) == Some(true);
             let item = Item::icon(id, glyph)
                 .checked(checked)
                 .enabled(self.command_enabled(cmd, cx))
                 .tooltip(toolbar::tooltip(t(tip), Some(cmd)));
-            right = right.child(self.run_button(item, cmd, p, cx));
+            if cmd == Cmd::ToggleShell {
+                // The click took the keyboard from the shell, so Ctrl+`'s "hide when focused" does not apply here.
+                right = right.child(toolbar::button(item, p).on_click(cx.listener(|root, _, window, cx| {
+                    root.shell_button(window, cx);
+                })));
+            } else {
+                right = right.child(self.run_button(item, cmd, p, cx));
+            }
         }
         let mut shell_menu =
             Item::icon("shell_menu", Glyph::Chevron).tooltip(t("Shell menu: open a shell, as a tab, default shell"));

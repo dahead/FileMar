@@ -110,11 +110,31 @@ impl Root {
             }
             SideAction::GoNewTab(path) => self.open_in_new_tab(path, cx),
             SideAction::NewWindow(path) => self.open_new_window(&path, cx),
+            // Windows: Explorer's Quick access (read again by a worker); Linux: filemar's own list.
+            SideAction::Pin(path) if Shared::get(cx).pins.active() => {
+                self.chrome.sidebar.pin_pending = true;
+                Shared::get(cx).pins.set(path, true);
+            }
+            SideAction::Unpin(path) if Shared::get(cx).pins.active() => {
+                self.chrome.sidebar.pin_pending = true;
+                Shared::get(cx).pins.set(path, false);
+            }
             SideAction::Pin(path) => settings(cx, &|s| {
                 s.pinned_folders.add_folder(&path.to_string_lossy(), case);
             }),
             SideAction::Unpin(path) => settings(cx, &|s| {
                 s.pinned_folders.remove_folder(&path.to_string_lossy(), case);
+            }),
+            // Among the sections the pane shows (empty ones are not there).
+            SideAction::MoveSection(section, delta) => {
+                let present: Vec<_> =
+                    crate::sidebar::Section::ALL.into_iter().filter(|&s| self.chrome.sidebar.has_section(s)).collect();
+                settings(cx, &|s| {
+                    s.sidebar_sections.move_among(section, delta, &|x| present.contains(&x));
+                });
+            }
+            SideAction::HideSection(section, hidden) => settings(cx, &|s| {
+                s.sidebar_sections.set_hidden(section, hidden);
             }),
             SideAction::RemoveFavorite(path) => settings(cx, &|s| {
                 s.favorites.remove_folder(&path.to_string_lossy(), case);

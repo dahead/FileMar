@@ -117,7 +117,7 @@ pub struct FolderContext<'a> {
     pub case: PathCase,
     /// Does a name exist in the folder? (Sources are excluded by the caller's check order.)
     pub exists: &'a dyn Fn(&str) -> bool,
-    /// Local dates as `yyyy-MM-dd`: of a Unix time, and of today.
+    /// Local dates (the date part of the chosen date format, safe in file names): of a Unix time, and of today.
     pub date: &'a dyn Fn(i64) -> String,
     pub today: String,
 }

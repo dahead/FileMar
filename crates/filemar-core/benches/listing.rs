@@ -37,7 +37,7 @@ fn names() -> Vec<(String, ItemMeta)> {
                 attrs: if dir { ATTR_DIRECTORY } else { 0 },
                 size: (r >> 16) % 50_000_000,
                 modified: 1_600_000_000 + (r >> 24) as i64 % 200_000_000,
-                created: 0,
+                ..Default::default()
             };
             (name, meta)
         })

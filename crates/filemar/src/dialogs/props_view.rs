@@ -1,5 +1,6 @@
-//! Drawing of the properties dialog: the title, the grid of facts, the details (`props_details`), the hash section
-//! and the Close button. Esc and Enter close it.
+//! Drawing of the properties dialog: the title, the grid of facts (summary or one item), the details
+//! (`props_details`), the hash row and the footer with the pager (several items) and Close. Esc and Enter close it,
+//! PgUp / PgDn page.
 
 use super::DialogEvent;
 use super::properties::{Hash, Properties};
@@ -9,8 +10,9 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, error_color, good_color};
 use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
+use filemar_core::folder_sizes::FolderSize;
 use filemar_core::i18n::t;
-use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE};
+use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -21,8 +23,8 @@ pub(super) fn row(label: &str, value: impl IntoElement, p: &Palette) -> Div {
     div()
         .flex()
         .items_start()
-        .gap(px(16.0))
-        .min_h(px(22.0))
+        .gap(px(12.0))
+        .min_h(px(m::PROPERTIES_ROW))
         .child(div().flex_none().w(px(m::PROPERTIES_LABEL_WIDTH)).text_color(p.text_secondary).child(label.to_owned()))
         .child(div().flex_1().min_w_0().overflow_hidden().child(value))
 }
@@ -30,24 +32,33 @@ pub(super) fn row(label: &str, value: impl IntoElement, p: &Palette) -> Div {
 impl Render for Properties {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        let title = match &self.paths[..] {
-            [one] => one.file_name().map_or_else(|| one.to_string_lossy(), |n| n.to_string_lossy()).into_owned(),
-            many => filemar_core::tf!("{} items", many.len()),
+        let title = match &self.page {
+            Some(page) => {
+                let path = &self.paths[page.index];
+                path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned()
+            }
+            None => filemar_core::tf!("{} items", self.paths.len()),
         };
-        let mut body = div().flex().flex_col().gap(px(6.0)).child(self.facts(p, cx));
-        if let Some(details) = &self.details {
+        let mut body = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
+        body = match &self.page {
+            Some(page) => body.child(self.item_facts(page.index, p, cx)),
+            None => body.child(self.summary_facts(p, cx)),
+        };
+        if let Some(page) = &self.page
+            && let Some(details) = &page.details
+        {
             let entity = cx.entity();
             let on_mode = move |mode, cx: &mut gpui::App| entity.update(cx, |d, _| d.set_mode(mode));
             body = body.child(super::props_details::view(
                 details,
-                self.mode_error.as_deref(),
+                page.mode_error.as_deref(),
                 (&self.selection, cx),
                 p,
                 on_mode,
             ));
         }
-        if self.is_single_file() {
-            body = body.child(self.hash_section(p, window, cx));
+        if self.page_is_file() {
+            body = body.child(self.hash_row(p, window, cx));
         }
         modal::dialog_frame(m::PROPERTIES_WIDTH, p)
             .id("properties")
@@ -57,32 +68,27 @@ impl Render for Properties {
                     cx.stop_propagation();
                     return;
                 }
-                if matches!(e.keystroke.key.as_str(), "escape" | "enter") {
-                    cx.stop_propagation();
-                    cx.emit(DialogEvent::Close);
+                match e.keystroke.key.as_str() {
+                    "escape" | "enter" => cx.emit(DialogEvent::Close),
+                    "pageup" => this.step(-1, cx),
+                    "pagedown" => this.step(1, cx),
+                    _ => return,
                 }
+                cx.stop_propagation();
             }))
-            .child(controls::heading(title, m::FONT_HEADING).mb(px(10.0)))
+            .child(controls::heading(title, m::FONT_HEADING).mb(px(8.0)).pr(px(m::DIALOG_CLOSE_BUTTON)))
             .child(body)
-            .child(modal::button_row([button("close", t("Close"), p)
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Close)))
-                .into_any_element()]))
+            .child(self.footer(p, cx))
     }
 }
 
 impl Properties {
-    /// Type, location, size, contents, dates and attributes.
-    fn facts(&self, p: &Palette, cx: &gpui::App) -> Div {
+    /// Several items: their location, total size and contents.
+    fn summary_facts(&self, p: &Palette, cx: &gpui::App) -> Div {
         let sel = |id: &'static str, text: String| selectable::label(&self.selection, id, text, p, cx);
-        let mut grid = div().flex().flex_col().gap(px(6.0));
-        if let ([_], Some(name)) = (&self.paths[..], &self.type_name) {
-            grid = grid.child(row(t("Type"), sel("type", name.clone()), p));
-        }
         let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
         grid = grid.child(row(t("Location"), sel("location", location), p));
-        if let Some(target) = &self.link_target {
-            grid = grid.child(row(t("Link target"), sel("link_target", target.to_string_lossy().into_owned()), p));
-        }
         let Some(metas) = &self.metas else {
             return grid.child(row(t("Size"), "…", p));
         };
@@ -95,65 +101,126 @@ impl Properties {
                 bytes += meta.size;
             }
         }
-        let mut computing = nfolders > 0;
-        if let Some((size, done)) = self.contents {
-            bytes += size.bytes;
-            nfiles += size.files;
-            nfolders += size.folders;
-            computing = !done;
+        let counted = FolderSize { bytes, files: nfiles, folders: nfolders };
+        let total = self.total.or((nfolders == 0).then_some((FolderSize::default(), true)));
+        self.size_rows(grid, counted, total, true, p, cx)
+    }
+
+    /// One item: type, full path, link target, size, contents, the four times and attributes.
+    fn item_facts(&self, index: usize, p: &Palette, cx: &gpui::App) -> Div {
+        let sel = |id: &'static str, text: String| selectable::label(&self.selection, id, text, p, cx);
+        let page = self.page.as_ref();
+        let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
+        if let Some(name) = page.and_then(|p| p.type_name.clone()) {
+            grid = grid.child(row(t("Type"), sel("type", name), p));
         }
-        let mut buf = String::new();
-        size_text(bytes, &mut buf);
-        if computing {
-            buf.push_str(t("  (counting …)"));
+        let path = self.paths[index].to_string_lossy().into_owned();
+        let copy = path.clone();
+        let path_value =
+            div().flex().items_start().gap(px(6.0)).child(div().flex_1().min_w_0().child(sel("path", path))).child(
+                controls::small_button("copy-path", t("Copy"), true, p)
+                    .tooltip(Tooltip::text(t("Copy the path")))
+                    .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))),
+            );
+        grid = grid.child(row(t("Path"), path_value, p));
+        if let Some(target) = page.and_then(|p| p.link_target.as_ref()) {
+            grid = grid.child(row(t("Link target"), sel("link_target", target.to_string_lossy().into_owned()), p));
         }
-        grid = grid.child(row(t("Size"), sel("size", buf), p));
-        if nfolders > 0 || self.paths.len() > 1 {
-            let mut contains = String::new();
-            format::thousands(nfiles, &mut contains);
-            contains.push_str(if nfiles == 1 { t(" file, ") } else { t(" files, ") });
-            format::thousands(nfolders, &mut contains);
-            contains.push_str(if nfolders == 1 { t(" folder") } else { t(" folders") });
-            grid = grid.child(row(t("Contains"), sel("contains", contains), p));
+        let Some(meta) = self.meta(index) else {
+            return grid.child(row(t("Size"), "…", p));
+        };
+        let dir = meta.attrs & ATTR_DIRECTORY != 0;
+        let counted = if dir { FolderSize::default() } else { FolderSize { bytes: meta.size, files: 0, folders: 0 } };
+        let contents = if dir { page.and_then(|p| p.contents) } else { Some((FolderSize::default(), true)) };
+        grid = self.size_rows(grid, counted, contents, dir, p, cx);
+        grid = dates(grid, &meta, &self.selection, p, cx);
+        let mut attrs = Vec::new();
+        for (bit, name) in [(ATTR_READONLY, "Read-only"), (ATTR_HIDDEN, "Hidden"), (ATTR_REPARSE, "Link")] {
+            if meta.attrs & bit != 0 {
+                attrs.push(t(name));
+            }
         }
-        if let [Some(meta)] = &metas[..] {
-            let mut date = String::new();
-            format::date(meta.created, &mut date);
-            if !date.is_empty() {
-                grid = grid.child(row(t("Created"), sel("created", date.clone()), p));
-            }
-            format::date(meta.modified, &mut date);
-            grid = grid.child(row(t("Modified"), sel("modified", date), p));
-            let mut attrs = Vec::new();
-            if meta.attrs & ATTR_READONLY != 0 {
-                attrs.push(t("Read-only"));
-            }
-            if meta.attrs & ATTR_HIDDEN != 0 {
-                attrs.push(t("Hidden"));
-            }
-            if meta.attrs & ATTR_REPARSE != 0 {
-                attrs.push(t("Link"));
-            }
-            if !attrs.is_empty() {
-                grid = grid.child(row(t("Attributes"), attrs.join(", "), p));
-            }
+        if !attrs.is_empty() {
+            grid = grid.child(row(t("Attributes"), attrs.join(", "), p));
         }
         grid
     }
 
-    /// The hash of a single file: a button, then progress with Cancel, then the hash with Copy and a compare field.
-    fn hash_section(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    /// Size (counting while `contents` is not final) and, with `contains`, the number of files and folders.
+    fn size_rows(
+        &self,
+        grid: Div,
+        counted: FolderSize,
+        contents: Option<(FolderSize, bool)>,
+        contains: bool,
+        p: &Palette,
+        cx: &gpui::App,
+    ) -> Div {
+        let sel = |id: &'static str, text: String| selectable::label(&self.selection, id, text, p, cx);
+        let (size, done) = contents.unwrap_or_default();
+        let total = FolderSize {
+            bytes: counted.bytes + size.bytes,
+            files: counted.files + size.files,
+            folders: counted.folders + size.folders,
+        };
+        let mut buf = String::new();
+        size_text(total.bytes, &mut buf);
+        if !done {
+            buf.push_str(t("  (counting …)"));
+        }
+        let mut grid = grid.child(row(t("Size"), sel("size", buf), p));
+        if contains {
+            let mut contains = String::new();
+            format::thousands(total.files, &mut contains);
+            contains.push_str(if total.files == 1 { t(" file, ") } else { t(" files, ") });
+            format::thousands(total.folders, &mut contains);
+            contains.push_str(if total.folders == 1 { t(" folder") } else { t(" folders") });
+            grid = grid.child(row(t("Contains"), sel("contains", contains), p));
+        }
+        grid
+    }
+
+    /// Pager (several items) on the left, Close on the right.
+    fn footer(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let mut footer = div().flex().items_center().justify_between().gap(px(8.0)).mt(px(16.0));
+        if self.paged() {
+            let at = self.page.as_ref().map_or(0, |p| p.index + 1);
+            let position = match at {
+                0 => t("Summary").to_owned(),
+                n => filemar_core::tf!("{} of {}", n, self.paths.len()),
+            };
+            let (first, last) = (at == 0, at == self.paths.len());
+            footer = footer.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .child(
+                        controls::small_button("prev", "‹", !first, p)
+                            .tooltip(Tooltip::text(format!("{}  PgUp", t("Previous"))))
+                            .on_click(cx.listener(|this, _, _, cx| this.step(-1, cx))),
+                    )
+                    .child(div().min_w(px(64.0)).flex().justify_center().text_color(p.text_secondary).child(position))
+                    .child(
+                        controls::small_button("next", "›", !last, p)
+                            .tooltip(Tooltip::text(format!("{}  PgDn", t("Next"))))
+                            .on_click(cx.listener(|this, _, _, cx| this.step(1, cx))),
+                    ),
+            );
+        } else {
+            footer = footer.child(div());
+        }
+        footer.child(button("close", t("Close"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Close))))
+    }
+
+    /// The hash of the shown file in one row: the algorithm as the label, then a button, progress with Cancel, or
+    /// the hash with Copy and a compare field.
+    fn hash_row(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let name = self.hash_algorithm.name();
-        let size = self.metas.as_ref().and_then(|m| m[0]).map_or(0, |m| m.size);
-        let mut section = div()
-            .flex()
-            .flex_col()
-            .gap(px(6.0))
-            .mt(px(6.0))
-            .child(controls::separator(p))
-            .child(div().text_color(p.text_secondary).child(name));
-        let content: AnyElement = match &self.hash {
-            Hash::Idle => button("hash", filemar_core::tf!("Calculate {}", name), p)
+        let Some(page) = &self.page else { return div() };
+        let size = self.meta(page.index).map_or(0, |m| m.size);
+        let content: AnyElement = match &page.hash {
+            Hash::Idle => button("hash", t("Calculate"), p)
                 .on_click(cx.listener(|this, _, _, cx| this.start_hash(cx)))
                 .into_any_element(),
             Hash::Running(done, _) => {
@@ -162,45 +229,38 @@ impl Properties {
                     .flex()
                     .items_center()
                     .gap(px(12.0))
-                    .child(controls::progress_bar(fraction, m::PROPERTIES_WIDTH - 170.0, p))
-                    .child(button("cancel-hash", t("Cancel"), p).on_click(cx.listener(|this, _, _, cx| {
-                        if let Hash::Running(_, control) = &this.hash {
-                            control.cancel();
-                        }
-                        cx.notify();
-                    })))
+                    .child(controls::progress_bar(fraction, m::PROPERTIES_WIDTH - 260.0, p))
+                    .child(
+                        button("cancel-hash", t("Cancel"), p)
+                            .on_click(cx.listener(|this, _, _, cx| this.cancel_hash(cx))),
+                    )
                     .into_any_element()
             }
             Hash::Failed(e) => div().text_color(error_color(p)).child(e.clone()).into_any_element(),
             Hash::Done(hex) => {
                 let hex = hex.clone();
-                let field = self.compare_field(window, cx);
+                let Some(field) = self.compare_field(window, cx) else { return div() };
                 let wanted = field.read(cx).text().trim().to_owned();
                 let copy = hex.clone();
-                let mut done = div()
+                let line = div()
                     .flex()
-                    .flex_col()
+                    .items_start()
                     .gap(px(6.0))
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.0))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_size(px(m::FONT_MONO))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(selectable::label(&self.selection, "hash", hex.clone(), p, cx)),
-                            )
-                            .child(
-                                button("copy-hash", t("Copy"), p).tooltip(Tooltip::text(t("Copy the hash"))).on_click(
-                                    move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())),
-                                ),
-                            ),
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(px(m::FONT_MONO))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(selectable::label(&self.selection, "hash", hex.clone(), p, cx)),
                     )
-                    .child(text_field(&field, p, window, cx));
+                    .child(
+                        controls::small_button("copy-hash", t("Copy"), true, p)
+                            .tooltip(Tooltip::text(t("Copy the hash")))
+                            .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))),
+                    );
+                let mut done =
+                    div().flex().flex_col().gap(px(4.0)).child(line).child(text_field(&field, p, window, cx));
                 if !wanted.is_empty() {
                     let (text, color) = if wanted.eq_ignore_ascii_case(&hex) {
                         (t("✔ The hashes match."), good_color(p))
@@ -212,9 +272,31 @@ impl Properties {
                 done.into_any_element()
             }
         };
-        section = section.child(content);
-        section
+        div().flex().flex_col().pt(px(4.0)).child(row(name, content, p))
     }
+}
+
+/// Created, Modified, Accessed and Changed; unknown times are left out.
+fn dates(
+    mut grid: Div,
+    meta: &ItemMeta,
+    selection: &gpui::Entity<selectable::Selectable>,
+    p: &Palette,
+    cx: &gpui::App,
+) -> Div {
+    let mut text = String::new();
+    for (id, label, time) in [
+        ("created", "Created", meta.created),
+        ("modified", "Modified", meta.modified),
+        ("accessed", "Accessed", meta.accessed),
+        ("changed", "Changed", meta.changed),
+    ] {
+        format::date(time, &mut text);
+        if !text.is_empty() {
+            grid = grid.child(row(t(label), selectable::label(selection, id, text.clone(), p, cx), p));
+        }
+    }
+    grid
 }
 
 /// "1.4 MB (1,468,006 bytes)".

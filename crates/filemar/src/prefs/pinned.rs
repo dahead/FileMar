@@ -1,5 +1,6 @@
-//! "Pinned folders" on the files page: the navigation pane's pinned folders (reorder, remove) and the import of the
-//! folders pinned in the system's file manager (Explorer's Quick access, GTK bookmarks), read on a worker.
+//! The navigation pane on the files page: its sections (order, shown or hidden) and the pinned folders. Linux: the
+//! pinned folders are filemar's own (reorder, remove, import the GTK bookmarks on a worker); Windows: Pinned shows
+//! Explorer's Quick access, so there is nothing to edit here.
 
 use super::rows::{Rows, update_settings};
 use super::{Msg, SettingsDialog};
@@ -9,6 +10,7 @@ use crate::widgets::{Tooltip, button};
 use filemar_core::history::FolderList as _;
 use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
+use filemar_core::sidebar::SidebarSection as Section;
 use filemar_core::tf;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{BorrowAppContext as _, Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
@@ -22,7 +24,11 @@ pub struct PinnedPage {
 
 impl PinnedPage {
     pub fn rows(&mut self, r: &mut Rows, s: &Settings, tx: UnboundedSender<Msg>, cx: &mut Context<SettingsDialog>) {
+        sections(r, s, cx);
         let platform = Shared::get(cx).platform;
+        if platform.capabilities().system_pins {
+            return;
+        }
         let explorer = platform.capabilities().shell_links;
         let import = if explorer { t("Import pinned folders from Explorer") } else { t("Import bookmarks") };
         r.section(t("Pinned folders"));
@@ -98,5 +104,43 @@ impl PinnedPage {
             (_, 0) => t("All of them are pinned already.").to_owned(),
             (_, n) => tf!("{} folders pinned.", n),
         });
+    }
+}
+
+/// The sections of the navigation pane: a check box each (shown) with up / down to reorder them.
+fn sections(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+    r.section(t("Navigation pane sections"));
+    let help = t("Right-click a section header in the navigation pane for the same choices.");
+    let system_pins = Shared::get(cx).platform.capabilities().system_pins;
+    let layout = &s.sidebar_sections;
+    // Bookmarks are the GTK bookmarks (Linux only).
+    let sections: Vec<Section> =
+        layout.ordered().into_iter().filter(|&x| x != Section::Bookmarks || !system_pins).collect();
+    let titles: Vec<&str> = sections.iter().map(|x| t(x.title())).collect();
+    let mut texts = titles.clone();
+    texts.push(help);
+    if !r.visible(&texts) {
+        return;
+    }
+    let p = r.p;
+    r.add(help_text(help, p));
+    for (i, (&section, title)) in sections.iter().zip(titles).enumerate() {
+        let shown = !layout.is_hidden(section);
+        let (can_up, can_down) = (layout.can_move(section, -1), layout.can_move(section, 1));
+        let up = small_button(("section-up", i), "↑", shown && can_up, p).tooltip(Tooltip::text(t("Move up")));
+        let up = if shown && can_up {
+            up.on_click(move |_, _, cx| update_settings(cx, |s| _ = s.sidebar_sections.move_section(section, -1)))
+        } else {
+            up
+        };
+        let down = small_button(("section-down", i), "↓", shown && can_down, p).tooltip(Tooltip::text(t("Move down")));
+        let down = if shown && can_down {
+            down.on_click(move |_, _, cx| update_settings(cx, |s| _ = s.sidebar_sections.move_section(section, 1)))
+        } else {
+            down
+        };
+        let check = crate::widgets::checkbox(("section", i), shown, title, p)
+            .on_click(move |_, _, cx| update_settings(cx, |s| s.sidebar_sections.set_hidden(section, shown)));
+        r.add(div().flex().items_center().gap(px(4.0)).child(up).child(down).child(div().pl(px(6.0)).child(check)));
     }
 }

@@ -3,7 +3,7 @@
 //! moves between the search box and the page, a recorded shortcut takes every key first.
 
 use super::rows::Rows;
-use super::{Page, SettingsDialog, SettingsEvent, about, custom, files, pages, shortcuts, updates};
+use super::{Page, SettingsDialog, SettingsEvent, about, custom, dates, files, pages, shortcuts, updates};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{help_text, nav_item};
@@ -134,6 +134,7 @@ impl SettingsDialog {
             Page::Appearance => pages::appearance(r, &settings, cx),
             Page::Files => {
                 files::files(r, &settings, self, window, cx);
+                dates::rows(r, &settings, self, window, cx);
                 self.pinned.rows(r, &settings, self.tx.clone(), cx);
             }
             Page::Shell => files::shell(r, &settings, cx),

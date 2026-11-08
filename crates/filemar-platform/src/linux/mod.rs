@@ -59,6 +59,7 @@ impl Platform for LinuxPlatform {
             system_border: false,
             mount_volumes: true,
             connect_server: true,
+            system_pins: false,
         }
     }
 
@@ -240,6 +241,10 @@ impl Platform for LinuxPlatform {
 
     fn system_pinned_folders(&self) -> Vec<PathBuf> {
         locations::bookmarks().into_iter().map(|l| l.path).collect()
+    }
+
+    fn set_system_pinned(&self, _path: &Path, _pin: bool) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
     }
 
     fn locations(&self) -> Vec<Location> {

@@ -83,6 +83,9 @@ pub struct ItemMeta {
     pub size: u64,
     pub modified: i64,
     pub created: i64,
+    /// Last access and last metadata change (Linux `ctime`, Windows `ChangeTime`), seconds; 0 = unknown.
+    pub accessed: i64,
+    pub changed: i64,
 }
 
 /// Longest name kept (bytes); longer ones (only possible inside ZIP files) are cut at a character boundary.
@@ -93,6 +96,9 @@ pub struct Listing {
     /// Every item's name followed by its lowercase form.
     text: String,
     items: Vec<FileItem>,
+    /// Access and change time of each item (by index), kept beside the items so [`FileItem`] stays small for the
+    /// sort and filter passes.
+    times: Vec<[i64; 2]>,
     extensions: Extensions,
     /// Original names that are not valid Unicode (Linux only, rare), by item index. `names` holds a lossy copy.
     raw_names: Vec<(u32, OsString)>,
@@ -100,7 +106,12 @@ pub struct Listing {
 
 impl Listing {
     pub fn with_capacity(items: usize) -> Self {
-        Self { text: String::with_capacity(items * 32), items: Vec::with_capacity(items), ..Default::default() }
+        Self {
+            text: String::with_capacity(items * 32),
+            items: Vec::with_capacity(items),
+            times: Vec::with_capacity(items),
+            ..Default::default()
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -117,6 +128,23 @@ impl Listing {
 
     pub fn item(&self, i: usize) -> &FileItem {
         &self.items[i]
+    }
+
+    /// Last access time of item `i` (0 = unknown).
+    pub fn accessed(&self, i: usize) -> i64 {
+        self.times[i][0]
+    }
+
+    /// Last metadata change of item `i` (0 = unknown).
+    pub fn changed(&self, i: usize) -> i64 {
+        self.times[i][1]
+    }
+
+    /// The metadata of item `i` as it was pushed (or last set).
+    pub fn meta(&self, i: usize) -> ItemMeta {
+        let it = &self.items[i];
+        let [accessed, changed] = self.times[i];
+        ItemMeta { attrs: it.attrs, size: it.size, modified: it.modified, created: it.created, accessed, changed }
     }
 
     pub fn extensions(&self) -> &Extensions {
@@ -228,6 +256,7 @@ impl Listing {
             created: meta.created,
             name_key,
         });
+        self.times.push([meta.accessed, meta.changed]);
     }
 
     /// Moves all items of `other` to the end of this listing (merging streamed batches).
@@ -241,6 +270,7 @@ impl Listing {
             e.ext_id = ext_map[e.ext_id as usize];
             e
         }));
+        self.times.extend(other.times);
         self.raw_names.extend(other.raw_names.into_iter().map(|(i, n)| (i + index_base, n)));
     }
 
@@ -256,6 +286,7 @@ impl Listing {
         item.size = meta.size;
         item.modified = meta.modified;
         item.created = meta.created;
+        self.times[i] = [meta.accessed, meta.changed];
     }
 
     /// Index of the item with exactly this name, if any (linear; for single lookups, not hot paths).
@@ -265,7 +296,7 @@ impl Listing {
 
     /// Approximate heap memory used by this listing in bytes.
     pub fn heap_bytes(&self) -> usize {
-        self.text.capacity() + self.items.capacity() * size_of::<FileItem>()
+        self.text.capacity() + self.items.capacity() * size_of::<FileItem>() + self.times.capacity() * 16
     }
 }
 

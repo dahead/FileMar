@@ -7,6 +7,7 @@ mod about;
 mod autostart;
 mod backup;
 mod custom;
+mod dates;
 mod files;
 pub mod groups;
 mod pages;
@@ -94,6 +95,8 @@ pub struct SettingsDialog {
     custom: custom::CustomPage,
     backup: backup::Backup,
     pinned: pinned::PinnedPage,
+    /// The pattern field of a custom date format (created when first shown).
+    date_pattern: dates::PatternField,
     autostart: autostart::OsSwitch,
     default_fm: autostart::OsSwitch,
     /// Size of large icons and scroll speed (created when first shown).
@@ -159,6 +162,7 @@ impl SettingsDialog {
             custom: Default::default(),
             backup: Default::default(),
             pinned: Default::default(),
+            date_pattern: None,
             autostart: autostart::OsSwitch::autostart(platform, tx.clone()),
             default_fm: autostart::OsSwitch::default_file_manager(platform, tx.clone()),
             sliders: None,

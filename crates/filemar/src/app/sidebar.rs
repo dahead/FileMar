@@ -9,7 +9,6 @@ use crate::shared::Shared;
 use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
-use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
@@ -23,10 +22,19 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let pins = Shared::get(cx).pins.snapshot();
+        if pins.version != self.chrome.sidebar.pins_seen {
+            self.chrome.sidebar.pins_seen = pins.version;
+            if std::mem::take(&mut self.chrome.sidebar.pin_pending)
+                && let Some(e) = pins.error.clone()
+            {
+                self.show_message(e, true, cx);
+            }
+        }
         let shared = Shared::get(cx);
         let locations = shared.locations.get().map(Vec::as_slice);
         let net = shared.network.snapshot();
-        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, locations, &net);
+        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, locations, &net, &pins);
         if locations.is_none() && !self.chrome.sidebar.waiting {
             // The locations are read in the background: look again shortly.
             self.chrome.sidebar.waiting = true;
@@ -115,7 +123,15 @@ impl Root {
                 cx.notify();
             }))
             .child(glyphs::glyph(if collapsed { Glyph::Right } else { Glyph::Down }, 10.0, p.text_secondary))
-            .child(section.title())
+            .child(t(section.title()))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    let entries = root.section_menu(section, cx);
+                    root.open_menu(entries, e.position, window, cx);
+                }),
+            )
             .into_any_element()
     }
 
@@ -281,58 +297,6 @@ impl Root {
             });
         })
         .detach();
-    }
-
-    fn side_menu(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
-        let weak = cx.weak_entity();
-        let item = |label: &'static str, action: SideAction| {
-            let weak = weak.clone();
-            MenuEntry::item(t(label), move |window, cx| {
-                let _ = weak.update(cx, |root, cx| root.side_action(action.clone(), window, cx));
-            })
-        };
-        let path = row.path.clone();
-        if row.file {
-            return vec![
-                item("Open", SideAction::OpenFile(path.clone())),
-                item("Open file location", SideAction::ShowInFolder(path.clone())),
-                MenuEntry::Separator,
-                item("Remove from favorites", SideAction::RemoveFavoriteFile(path)),
-            ];
-        }
-        let volume = Root::volume_entries(&path, &cx.weak_entity(), cx);
-        if filemar_core::virtual_folder::mount_device(&path).is_some() {
-            return volume;
-        }
-        let case = Shared::get(cx).platform.path_case();
-        let pinned = Shared::get(cx).settings.pinned_folders.iter().any(|x| case.eq(x, &path.to_string_lossy()));
-        let mut entries = vec![
-            item("Open", SideAction::Go(path.clone())),
-            item("Open in new tab", SideAction::GoNewTab(path.clone())),
-            item("Open in new window", SideAction::NewWindow(path.clone())),
-            MenuEntry::Separator,
-            match row.section {
-                Section::Favorites => item("Remove from favorites", SideAction::RemoveFavorite(path.clone())),
-                _ if pinned => item("Unpin from navigation pane", SideAction::Unpin(path.clone())),
-                _ => item("Pin to navigation pane", SideAction::Pin(path.clone())),
-            },
-        ];
-        match &row.network {
-            Some((false, Some(remote))) => {
-                entries.push(MenuEntry::Separator);
-                entries.push(item("Reconnect", SideAction::Reconnect(path, remote.clone())));
-            }
-            Some((true, _)) => {
-                entries.push(MenuEntry::Separator);
-                entries.push(item("Disconnect", SideAction::Disconnect(path)));
-            }
-            _ => {}
-        }
-        if !volume.is_empty() {
-            entries.push(MenuEntry::Separator);
-            entries.extend(volume);
-        }
-        entries
     }
 
     /// Gives the keyboard to the pane, starting at its first row (F6).

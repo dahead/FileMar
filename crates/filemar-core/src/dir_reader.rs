@@ -98,6 +98,9 @@ pub fn meta_from_std(m: &Metadata) -> ItemMeta {
         size: if m.is_dir() { 0 } else { m.len() },
         modified: m.modified().map_or(0, unix_secs),
         created: m.created().map_or(0, unix_secs),
+        accessed: m.accessed().map_or(0, unix_secs),
+        // std has no portable change time; the platform readers fill it.
+        changed: 0,
     }
 }
 

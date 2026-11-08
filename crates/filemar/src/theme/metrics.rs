@@ -149,6 +149,9 @@ pub const OPS_STATUS_MAX_WIDTH: f32 = 360.0;
 pub const DIALOG_WIDTH: f32 = 400.0;
 /// Space between a dialog's edge and its content (Fluent 2 dialogs: 24).
 pub const DIALOG_PADDING: i8 = 24;
+/// The close button (X) in a dialog's top right corner and its distance from the corner.
+pub const DIALOG_CLOSE_BUTTON: f32 = 28.0;
+pub const DIALOG_CLOSE_INSET: f32 = 8.0;
 
 // ---- Search, preview, dialogs (phase 9)
 /// Search box at the right end of the navigation bar: share of the bar width and its limits.
@@ -174,6 +177,11 @@ pub const RENAME_DIALOG_WIDTH: f32 = 720.0;
 pub const PROPERTIES_WIDTH: f32 = 440.0;
 /// Label column of the properties dialog's grids (they line up).
 pub const PROPERTIES_LABEL_WIDTH: f32 = 110.0;
+/// Height of a properties row and the space between rows (compact: the dialog fits small screens).
+pub const PROPERTIES_ROW: f32 = 20.0;
+pub const PROPERTIES_GAP: f32 = 2.0;
+/// One column of the permissions grid (Read / Write / Execute check boxes).
+pub const PERMISSION_CELL: f32 = 56.0;
 
 // ---- Embedded shells (phase 10)
 /// Font size of the terminal text.

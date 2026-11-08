@@ -166,7 +166,7 @@ fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
     let mut listing = Listing::with_capacity(entries.len());
     for e in &entries {
         let attrs = if e.is_dir { filemar_core::listing::ATTR_DIRECTORY } else { 0 };
-        let meta = filemar_core::listing::ItemMeta { attrs, size: e.size, modified: e.deleted, created: 0 };
+        let meta = filemar_core::listing::ItemMeta { attrs, size: e.size, modified: e.deleted, ..Default::default() };
         listing.push_os(&e.name, meta);
     }
     let _ = tx.send(Msg::Trash(entries));

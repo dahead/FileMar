@@ -20,12 +20,14 @@ pub enum SortKey {
     Type,
     Size,
     Created,
+    Accessed,
+    Changed,
 }
 
 impl SortKey {
     /// Direction used when the user switches to this key: newest and largest first.
     pub fn starts_descending(self) -> bool {
-        matches!(self, SortKey::Modified | SortKey::Size | SortKey::Created)
+        !matches!(self, SortKey::Name | SortKey::Type)
     }
 }
 
@@ -130,6 +132,8 @@ pub fn sort_indices(l: &Listing, idx: &mut [u32], order: SortOrder) {
                 // i64 -> order-preserving u64
                 SortKey::Modified => (item.modified as u64) ^ (1 << 63),
                 SortKey::Created => (item.created as u64) ^ (1 << 63),
+                SortKey::Accessed => (l.accessed(i as usize) as u64) ^ (1 << 63),
+                SortKey::Changed => (l.changed(i as usize) as u64) ^ (1 << 63),
                 SortKey::Size => item.size,
                 SortKey::Type => u64::from(ranks[item.ext_id as usize]),
             };
@@ -259,6 +263,8 @@ impl<'a> Comparer<'a> {
             SortKey::Name => Ordering::Equal,
             SortKey::Modified => ex.modified.cmp(&ey.modified),
             SortKey::Created => ex.created.cmp(&ey.created),
+            SortKey::Accessed => self.listing.accessed(x as usize).cmp(&self.listing.accessed(y as usize)),
+            SortKey::Changed => self.listing.changed(x as usize).cmp(&self.listing.changed(y as usize)),
             SortKey::Size => ex.size.cmp(&ey.size),
             SortKey::Type => self.ranks[ex.ext_id as usize].cmp(&self.ranks[ey.ext_id as usize]),
         };

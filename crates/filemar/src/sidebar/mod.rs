@@ -1,12 +1,15 @@
-//! The navigation pane on the left: pinned folders, favorites and the platform's locations (user folders, cloud
-//! folders, bookmarks, drives, network), grouped under headers that collapse with a click. The shown folder is
+//! The navigation pane on the left: pinned folders (Windows: Explorer's, `pins.rs`), favorites and the platform's
+//! locations (user folders, cloud folders, bookmarks, drives, network), grouped under headers that collapse with a
+//! click; the user orders the sections and hides the unwanted ones (settings, header menu). The shown folder is
 //! highlighted; click opens, middle click opens in a new tab, the context menu has the rest; folders expand into a
 //! tree of their subfolders (`tree.rs`). Its width is
 //! resizable and saved with the window's session. The rows are built once per change (settings, locations), the
 //! window draws them (`app/sidebar.rs`).
 
+mod pins;
 mod tree;
 
+pub use pins::{PinState, SystemPins};
 pub use tree::{Tree, read_subfolders};
 
 use filemar_core::i18n::t;
@@ -28,31 +31,29 @@ pub enum SideAction {
     OpenFile(PathBuf),
     ShowInFolder(PathBuf),
     RemoveFavoriteFile(PathBuf),
+    /// Move a section up (-1) or down (1) among the shown ones.
+    MoveSection(Section, isize),
+    /// Show (false) or hide (true) a section.
+    HideSection(Section, bool),
     /// Connect a remembered network drive (path, share).
     Reconnect(PathBuf, String),
     /// Disconnect a network drive or unmount a network mount.
     Disconnect(PathBuf),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Section {
-    Pinned,
-    Favorites,
-    Group(LocationGroup),
-}
+/// A section of the pane (order and visibility are settings).
+pub use filemar_core::sidebar::SidebarSection as Section;
 
-impl Section {
-    pub fn title(self) -> &'static str {
-        match self {
-            Section::Pinned => t("Pinned"),
-            Section::Favorites => t("Favorites"),
-            Section::Group(LocationGroup::User) => t("Quick access"),
-            Section::Group(LocationGroup::Cloud) => t("Cloud"),
-            Section::Group(LocationGroup::Bookmarks) => t("Bookmarks"),
-            Section::Group(LocationGroup::Drives) => t("Drives"),
-            Section::Group(LocationGroup::Network) => t("Network"),
-        }
-    }
+/// The platform's location group listed in `section` (`None` for the pinned folders and favorites).
+fn location_group(section: Section) -> Option<LocationGroup> {
+    Some(match section {
+        Section::Pinned | Section::Favorites => return None,
+        Section::QuickAccess => LocationGroup::User,
+        Section::Cloud => LocationGroup::Cloud,
+        Section::Bookmarks => LocationGroup::Bookmarks,
+        Section::Drives => LocationGroup::Drives,
+        Section::Network => LocationGroup::Network,
+    })
 }
 
 #[derive(Clone, Debug)]
@@ -84,9 +85,13 @@ pub struct Sidebar {
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     pub focus: Option<usize>,
     /// What the entries were built from: settings version, whether the locations were known, the network
-    /// monitor's snapshot and the tree's version.
-    built: Option<(u64, bool, usize, u64)>,
+    /// monitor's snapshot, the tree's version and the system pins' version.
+    built: Option<(u64, bool, usize, u64, u64)>,
     pub entries: Vec<Entry>,
+    /// This window asked to pin or unpin a folder: it shows the error if that fails.
+    pub pin_pending: bool,
+    /// The system pins reading last looked at.
+    pub pins_seen: u64,
     /// The pane's width is being dragged.
     pub resizing: bool,
     /// Waiting for the locations (read in the background).
@@ -96,112 +101,37 @@ pub struct Sidebar {
 }
 
 impl Sidebar {
-    /// Rebuilds the entries when the settings or the locations changed.
+    /// Rebuilds the entries when the settings, the locations or the system's pinned folders changed.
     pub fn sync(
         &mut self,
         settings: &Settings,
         version: u64,
         locations: Option<&[Location]>,
         net: &std::sync::Arc<crate::network::NetSnapshot>,
+        pins: &PinState,
     ) {
-        let key = (version, locations.is_some(), std::sync::Arc::as_ptr(net) as usize, self.tree.version);
+        let key = (version, locations.is_some(), std::sync::Arc::as_ptr(net) as usize, self.tree.version, pins.version);
         if self.built == Some(key) {
             return;
         }
         self.built = Some(key);
         self.entries.clear();
-        let folder_row = |section, p: &String| {
-            let path = PathBuf::from(p);
-            let name = crate::tabs::folder_title(&path).into_owned().into();
-            Row { section, name, path, indent: 0, dim: false, unreachable: false, network: None, file: false }
-        };
-        let pinned: Vec<Row> = settings.pinned_folders.iter().map(|p| folder_row(Section::Pinned, p)).collect();
-        self.push_section(Section::Pinned, pinned);
-        let files = settings.favorite_files.iter().map(|p| {
-            let path = PathBuf::from(p);
-            let name = path.file_name().map_or_else(|| p.clone(), |n| n.to_string_lossy().into_owned()).into();
-            Row {
-                section: Section::Favorites,
-                name,
-                path,
-                indent: 0,
-                dim: false,
-                unreachable: false,
-                network: None,
-                file: true,
+        let layout = &settings.sidebar_sections;
+        for section in layout.ordered() {
+            if layout.is_hidden(section) {
+                continue;
             }
-        });
-        let favorites: Vec<Row> =
-            settings.favorites.iter().map(|p| folder_row(Section::Favorites, p)).chain(files).collect();
-        self.push_section(Section::Favorites, favorites);
-        let Some(locations) = locations else { return };
-        for group in [
-            LocationGroup::User,
-            LocationGroup::Cloud,
-            LocationGroup::Bookmarks,
-            LocationGroup::Drives,
-            LocationGroup::Network,
-        ] {
-            let section = Section::Group(group);
-            // "This PC" leads the drives: all drives and mounted volumes as one folder.
-            let this_pc = (group == LocationGroup::Drives).then(|| Row {
-                section,
-                name: t("This PC").into(),
-                path: PathBuf::from(filemar_core::virtual_folder::THIS_PC),
-                indent: 0,
-                dim: false,
-                unreachable: false,
-                network: None,
-                file: false,
-            });
-            // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
-            let trash = (group == LocationGroup::Drives).then(|| Row {
-                section,
-                name: t(filemar_platform::current().capabilities().trash_name).into(),
-                path: PathBuf::from(filemar_core::virtual_folder::TRASH),
-                indent: 0,
-                dim: false,
-                unreachable: false,
-                network: None,
-                file: false,
-            });
-            // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in
-            // later included).
-            let source = match group {
-                LocationGroup::Network if net.ready => &net.locations[..],
-                LocationGroup::Drives if net.ready => &net.drives[..],
-                _ => locations,
+            let rows = match section {
+                Section::Pinned => match &pins.folders {
+                    Some(folders) => folders.iter().map(|p| folder_row(section, p.clone())).collect(),
+                    None => settings.pinned_folders.iter().map(|p| folder_row(section, PathBuf::from(p))).collect(),
+                },
+                Section::Favorites => favorite_rows(settings),
+                _ => match (locations, location_group(section)) {
+                    (Some(locations), Some(group)) => location_rows(section, group, locations, net),
+                    _ => Vec::new(),
+                },
             };
-            let rows = this_pc.into_iter().chain(trash).chain(source.iter().filter(|l| l.group == group).map(|l| {
-                let state = net.states.get(&l.path);
-                let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
-                let connected = state.map_or(!remembered, |s| s.connected);
-                let unreachable = state.is_some_and(|s| !s.reachable);
-                Row {
-                    section,
-                    name: l.name.clone().into(),
-                    path: l.path.clone(),
-                    indent: l.indent,
-                    dim: !connected || unreachable,
-                    unreachable,
-                    network: (group == LocationGroup::Network).then(|| (connected, l.remote.clone())),
-                    file: false,
-                }
-            }));
-            let mut rows: Vec<Row> = rows.collect();
-            // Volumes that are not mounted follow the drives, grayed; a click mounts them.
-            if group == LocationGroup::Drives {
-                rows.extend(net.volumes.iter().map(|v| Row {
-                    section,
-                    name: v.name.clone().into(),
-                    path: PathBuf::from(format!("{}{}", filemar_core::virtual_folder::MOUNT_PREFIX, v.device)),
-                    indent: 0,
-                    dim: true,
-                    unreachable: false,
-                    network: None,
-                    file: false,
-                }));
-            }
             self.push_section(section, rows);
         }
     }
@@ -216,6 +146,11 @@ impl Sidebar {
             self.push_tree(row, &mut all);
         }
         self.entries.extend(all.into_iter().map(Entry::Row));
+    }
+
+    /// Whether `section` is in the pane (shown and not empty).
+    pub fn has_section(&self, section: Section) -> bool {
+        self.entries.iter().any(|e| matches!(e, Entry::Header(s) if *s == section))
     }
 
     /// Collapses or expands `section`.
@@ -252,6 +187,75 @@ impl Sidebar {
     }
 }
 
+fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
+    Row { section, name, path, indent: 0, dim: false, unreachable: false, network: None, file: false }
+}
+
+fn folder_row(section: Section, path: PathBuf) -> Row {
+    let name = crate::tabs::folder_title(&path).into_owned().into();
+    plain_row(section, name, path)
+}
+
+/// Favorite folders, then favorite files.
+fn favorite_rows(settings: &Settings) -> Vec<Row> {
+    let files = settings.favorite_files.iter().map(|p| {
+        let path = PathBuf::from(p);
+        let name = path.file_name().map_or_else(|| p.clone(), |n| n.to_string_lossy().into_owned()).into();
+        Row { file: true, ..plain_row(Section::Favorites, name, path) }
+    });
+    settings.favorites.iter().map(|p| folder_row(Section::Favorites, PathBuf::from(p))).chain(files).collect()
+}
+
+/// The platform's locations of `group`.
+fn location_rows(
+    section: Section,
+    group: LocationGroup,
+    locations: &[Location],
+    net: &crate::network::NetSnapshot,
+) -> Vec<Row> {
+    let drives = group == LocationGroup::Drives;
+    // "This PC" leads the drives: all drives and mounted volumes as one folder.
+    let this_pc =
+        drives.then(|| plain_row(section, t("This PC").into(), PathBuf::from(filemar_core::virtual_folder::THIS_PC)));
+    // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
+    let trash = drives.then(|| {
+        let name = t(filemar_platform::current().capabilities().trash_name).into();
+        plain_row(section, name, PathBuf::from(filemar_core::virtual_folder::TRASH))
+    });
+    // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in later
+    // included).
+    let source = match group {
+        LocationGroup::Network if net.ready => &net.locations[..],
+        LocationGroup::Drives if net.ready => &net.drives[..],
+        _ => locations,
+    };
+    let rows = this_pc.into_iter().chain(trash).chain(source.iter().filter(|l| l.group == group).map(|l| {
+        let state = net.states.get(&l.path);
+        let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
+        let connected = state.map_or(!remembered, |s| s.connected);
+        let unreachable = state.is_some_and(|s| !s.reachable);
+        Row {
+            section,
+            name: l.name.clone().into(),
+            path: l.path.clone(),
+            indent: l.indent,
+            dim: !connected || unreachable,
+            unreachable,
+            network: (group == LocationGroup::Network).then(|| (connected, l.remote.clone())),
+            file: false,
+        }
+    }));
+    let mut rows: Vec<Row> = rows.collect();
+    // Volumes that are not mounted follow the drives, grayed; a click mounts them.
+    if drives {
+        rows.extend(net.volumes.iter().map(|v| {
+            let path = PathBuf::from(format!("{}{}", filemar_core::virtual_folder::MOUNT_PREFIX, v.device));
+            Row { dim: true, ..plain_row(section, v.name.clone().into(), path) }
+        }));
+    }
+    rows
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Section, Sidebar};
@@ -267,7 +271,7 @@ mod tests {
         settings.favorites.add_folder("/a", case);
         settings.favorites.add_folder("/b", case);
         let mut side = Sidebar::default();
-        side.sync(&settings, 0, Some(&[]), &Default::default());
+        side.sync(&settings, 0, Some(&[]), &Default::default(), &Default::default());
         // Two favorites, and "This PC" and the trash leading the drives.
         assert_eq!(side.visible_rows().count(), 4);
         side.toggle(Section::Favorites);
@@ -282,7 +286,7 @@ mod tests {
         let case = filemar_core::paths::PathCase::Sensitive;
         settings.favorites.add_folder("/a", case);
         let mut side = Sidebar::default();
-        side.sync(&settings, 0, Some(&[]), &Default::default());
+        side.sync(&settings, 0, Some(&[]), &Default::default(), &Default::default());
         side.move_focus(Some(5), false);
         assert_eq!(side.focus, Some(2));
         side.move_focus(Some(-5), false);

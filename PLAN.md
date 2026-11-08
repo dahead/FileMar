@@ -32,6 +32,7 @@ newer than this plan go into the phase whose area they belong to.
 | 17 – GPUI and 100 MB memory limit | GPUI part **done** (2026-11-08): the UI is GPUI, egui and the own runner/renderers are deleted; Linux checked headless, Windows not built yet. Memory part **done on Linux** (2026-11-08): own memory 12 MB after start, 30 MB at the end of the self-test (was 258 MB private); Windows numbers pending |
 | 18 – Port losses and FileMan gaps | **done** (2026-11-08), Linux checked headless; Windows parts (DWM border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`) clippy clean, not run; network drives in This PC not checked with a real drive |
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
+| 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1018,6 +1019,41 @@ not run.
 - [x] Optional: columns "Dimensions" (images, MP4/MOV video) and "Duration" (MP4/MOV/M4A, WAV, FLAC, MP3), read
   from the headers of the painted rows only, on a worker.
 
+### Phase 20 – Backlog: dates, panes, Properties, sidebar sections, dialog polish (done 2026-11-08)
+
+From the backlog, started by the user (items 4–8 and 10–12 of the list of 2026-11-08):
+
+- [x] Date and time setting (Settings → Files and folders → Dates and times): ISO, the UI language's short or long
+  format, relative ("5 min ago", "Today 14:33", "Yesterday 14:33"), or a custom chrono/strftime pattern (checked
+  while typing, invalid → ISO); seconds on/off; live example. Core `datetime` compiles the format once and holds it
+  process-wide (like the language); list columns, Properties, conflict dialog, tab sessions and batch rename
+  (`{date}` / `{today}`: the date part, `/ \ :` replaced) use it, rows format into the reused buffer.
+- [x] Columns, sorting and grouping by "Date accessed" and "Date changed" (Linux `statx` atime/ctime in the same
+  call, Windows `LastAccessTime`/`ChangeTime` from `FILE_FULL_DIR_INFO`; the watcher's single stats read
+  `ChangeTime` via `FileBasicInfo`). The times live beside the items (`Listing::times`), so `FileItem` stays 56 bytes;
+  costs 16 bytes per item. Group by Created/Accessed/Changed added. Created stays empty where `statx` has no birth
+  time.
+- [x] Command bar: Navigation pane (Ctrl+B), Preview pane (Alt+P) and Command bar (Ctrl+Shift+B, new
+  `Cmd::CommandBar`, `settings.show_command_bar`) as checked toggle buttons; Command bar also in View menu and settings.
+- [x] Properties: full path with Copy, all four times, the algorithm named once (row label, button "Calculate"),
+  compact rows/permission grid. Several items: summary page first, then one page per item (‹ › and PgUp/PgDn), each
+  page read on its own worker (type name, link target, details, folder size), stale results dropped by generation.
+- [x] Sidebar sections: order and visibility in `settings.sidebar_sections` (core `sidebar::SectionLayout`); header
+  context menu (Move up/down among the shown, non-empty sections, Hide, Sections submenu with check marks) and a list
+  in the settings. Windows: Pinned = Explorer's Quick access pins, read live (`sidebar/pins.rs`), pin/unpin via the
+  `pintohome` / `unpinfromhome` verbs (`Platform::set_system_pinned`, `Capabilities::system_pins`); Linux: Pinned
+  stays filemar's own list, Bookmarks the GTK bookmarks (decided by the user).
+- [x] Every modal dialog has a close button (X, `widgets::modal::overlay`) that sends the dialog's own cancel answer
+  (same as Esc; batch rename only while not running).
+- [x] Menus reserve the check and dot columns for every row once one row uses them (tab list entries flush).
+- [x] Shell button: a second click hides the shells of a folder tab (the click had taken the keyboard from the shell,
+  so Ctrl+`'s "hide when focused" never applied); checked while shells are visible.
+- [x] Shell menus leave out Restart / Clear scrollback / Move / Close shell while they cannot run.
+
+Linux checked headless (Properties pages, X, section menu, date formats, columns, toggles, shell button and menu, tab
+list). Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run. Open: relative dates refresh only when the
+list repaints.
+
 ### Backlog (ideas without a phase yet)
 
 - [ ] Compare two selected files: with exactly two files selected (in one list, or one in each of the two lists),
@@ -1036,48 +1072,8 @@ not run.
   processes or WASM (stable, sandboxed, slower), what a plugin may do (preview pane content, list columns /
   overlays, commands in the registry), how plugins are found, enabled and updated on Windows and Linux, and the
   performance and memory budget a plugin must not break (§1.4, the 100 MB limit).
-- [ ] Date and time display setting, plus the missing date columns. Today every date is the fixed local format
-  "2026-11-06 14:33" (`list/format.rs` `date`), and only Modified and Created exist (columns, sorting, Properties).
-  - Setting (Settings → Files or View) for how dates are shown: presets (ISO "2026-11-06 14:33", the system or
-    language locale's short/long format, relative "5 min ago" / "Yesterday 14:33") and optionally a custom pattern;
-    seconds on/off. Applies to the list columns, Properties, tooltips and batch rename (`dialogs/batch_rename.rs`
-    has its own `date`). Formatting stays allocation-free per row (reuse the buffer, precompute the pattern).
-  - Missing columns/infos: "Accessed" (last access) and "Changed" (metadata change: Linux `st_ctime`, Windows
-    `ChangeTime` from `FILE_BASIC_INFO`, absent from `FindFirstFile` data – read it only when the column is shown,
-    on a worker, like Dimensions). Show all four times in Properties; sortable and groupable like Modified.
-    Check that Created is filled on Linux (`statx` birth time, missing on some file systems → empty, not 1970).
-- [ ] View buttons in the command bar for Navigation pane, Preview pane and the command bar itself (checked state
-  like Hidden items), with shortcuts where missing: today only Preview pane has one (Alt+P); Navigation pane
-  (`Cmd::Sidebar`) has none, and a command bar toggle does not exist yet (once hidden, it comes back through the
-  menu bar / command palette / shortcut).
-- [ ] Properties dialog:
-  - The full path of the item (not only "Location"), selectable and with a Copy button.
-  - The hash section names the algorithm twice (label "SHA-256" above a button "Calculate SHA-256"): one is enough.
-  - Much more compact overall (less vertical space between groups, permissions grid smaller).
-  - Two or more files: brainstorm the design first – e.g. two files side by side (columns, differences
-    highlighted; ties in with "Compare two selected files" above), or one dialog per file opened by a shortcut,
-    or a pager (previous/next file) in one dialog. Today several files give one summary.
-- [ ] Sidebar: let the user sort and group the sections and hide/show each of them. Today there are three lists of
-  folders the user picked: Pinned (`settings.pinned_folders`, filemar's own, reorderable, importable from
-  Explorer's Quick access / GTK bookmarks), Favorites (`settings.favorites` + `favorite_files`, Ctrl+D, also files)
-  and Bookmarks (Linux only, read live from `~/.config/gtk-3.0/bookmarks`, the list Nautilus and the GTK file
-  dialog show). Decided (user, 2026-11-08): all three stay, each can be shown or hidden (setting, sidebar context
-  menu). Favorites are filemar's own list. Pinned means the system's pinned folders: on Windows the folders pinned
-  in Explorer's Quick access, on Linux the equivalent of the file manager. Open: on Linux that equivalent is the GTK
-  bookmarks, which the Bookmarks section already shows – clarify with the user how Pinned and Bookmarks differ
-  there. "Quick access" (Home, Desktop, Documents, Downloads … – the system's user folders) stays.
-- [ ] Every dialog gets a close button (X) at the top right (mouse), in addition to Esc and the footer buttons.
 - [ ] Tab titles optionally show the full path instead of the folder name (setting; long paths shortened in the
   middle, the folder name stays visible).
-- [ ] Tab list drop-down (chevron next to "+"): all entries must be flush – entries with a color dot (group/tint)
-  are indented differently from entries without one, and the check mark column shifts the text. Reserve one fixed
-  column for check mark and dot so every label starts at the same x.
-- [ ] Shell button in the command bar must toggle: a second click hides the shell again (today it only opens one;
-  `Cmd::ToggleShell` is wired to `toggle_shell`, so find out why the button does not close). Show it checked while
-  the shell is visible.
-- [ ] Shell drop-down menu: when the current tab has no shell, hide (not only disable) the entries that need one –
-  Restart shell, Clear scrollback, Move shell to new tab, Move shell to folder tab, Close shell (and their
-  separator). Today they are shown and most of them even look enabled.
 
 ---
 

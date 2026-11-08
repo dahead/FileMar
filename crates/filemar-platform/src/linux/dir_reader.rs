@@ -127,7 +127,14 @@ fn deliver(dir: &OwnedFd, chunk: &mut Chunk, visit: &mut dyn FnMut(&OsStr, ItemM
 
 /// Fills `meta` from `statx`; false if the entry does not exist (any more).
 fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
-    let mask = StatxFlags::TYPE | StatxFlags::MODE | StatxFlags::SIZE | StatxFlags::MTIME | StatxFlags::BTIME;
+    // Access and change times come with the same call (part of the basic stats every file system fills).
+    let mask = StatxFlags::TYPE
+        | StatxFlags::MODE
+        | StatxFlags::SIZE
+        | StatxFlags::MTIME
+        | StatxFlags::BTIME
+        | StatxFlags::ATIME
+        | StatxFlags::CTIME;
     let flags = AtFlags::SYMLINK_NOFOLLOW | AtFlags::STATX_DONT_SYNC;
     let Ok(st) = statx(dir.as_fd(), name, flags, mask) else { return false };
     let file_type = FileType::from_raw_mode(st.stx_mode as _);
@@ -147,8 +154,16 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
         meta.attrs |= ATTR_READONLY;
     }
     meta.modified = st.stx_mtime.tv_sec;
-    if StatxFlags::from_bits_retain(st.stx_mask).contains(StatxFlags::BTIME) {
+    let filled = StatxFlags::from_bits_retain(st.stx_mask);
+    // File systems without a birth time (ext3, tmpfs on old kernels, many network mounts) leave Created empty.
+    if filled.contains(StatxFlags::BTIME) {
         meta.created = st.stx_btime.tv_sec;
+    }
+    if filled.contains(StatxFlags::ATIME) {
+        meta.accessed = st.stx_atime.tv_sec;
+    }
+    if filled.contains(StatxFlags::CTIME) {
+        meta.changed = st.stx_ctime.tv_sec;
     }
     true
 }

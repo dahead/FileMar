@@ -122,7 +122,8 @@ impl Root {
 
     /// The entries of `menu`: its commands in table order, separators between groups, submenus.
     pub fn menu_entries(&self, menu: Menu, window: &Window, cx: &mut Context<Self>) -> Vec<MenuEntry> {
-        let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu).collect();
+        let items: Vec<&Command> =
+            COMMANDS.iter().filter(|c| c.shown() && c.menu == menu && !self.shell_entry_hidden(c.id)).collect();
         let mut out = Vec::with_capacity(items.len() + 8);
         let mut last_group = None;
         let mut i = 0;

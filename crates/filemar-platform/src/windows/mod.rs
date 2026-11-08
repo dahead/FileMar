@@ -64,6 +64,7 @@ impl Platform for WindowsPlatform {
             system_border: true,
             mount_volumes: false,
             connect_server: false,
+            system_pins: true,
         }
     }
 
@@ -238,6 +239,10 @@ impl Platform for WindowsPlatform {
 
     fn system_pinned_folders(&self) -> Vec<PathBuf> {
         pins::pinned_folders()
+    }
+
+    fn set_system_pinned(&self, path: &Path, pin: bool) -> io::Result<()> {
+        pins::set_pinned(path, pin)
     }
 
     fn locations(&self) -> Vec<Location> {

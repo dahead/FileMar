@@ -10,9 +10,9 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
 use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    CreateFileW, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    FileAttributeTagInfo, FileFullDirectoryInfo, GetFileInformationByHandleEx, OPEN_EXISTING,
+    FileAttributeTagInfo, FileBasicInfo, FileFullDirectoryInfo, GetFileInformationByHandleEx, OPEN_EXISTING,
 };
 use windows::core::PCWSTR;
 
@@ -25,7 +25,9 @@ const FILETIME_UNIX_DIFF_SECS: i64 = 11_644_473_600;
 /// FILE_FULL_DIR_INFO field offsets (the struct has a variable length and is parsed from raw bytes).
 const NEXT_ENTRY_OFFSET: usize = 0;
 const CREATION_TIME: usize = 8;
+const LAST_ACCESS_TIME: usize = 16;
 const LAST_WRITE_TIME: usize = 24;
+const CHANGE_TIME: usize = 32;
 const END_OF_FILE: usize = 40;
 const FILE_ATTRIBUTES: usize = 56;
 const FILE_NAME_LENGTH: usize = 60;
@@ -131,6 +133,8 @@ impl DirReader for WindowsDirReader {
                         size: if is_dir { 0 } else { read_i64(buf, at + END_OF_FILE) as u64 },
                         modified: filetime_to_unix(read_i64(buf, at + LAST_WRITE_TIME)),
                         created: filetime_to_unix(read_i64(buf, at + CREATION_TIME)),
+                        accessed: filetime_to_unix(read_i64(buf, at + LAST_ACCESS_TIME)),
+                        changed: filetime_to_unix(read_i64(buf, at + CHANGE_TIME)),
                     };
                     // Reused buffer: no allocation for valid UTF-16 names (unpaired surrogates are rare).
                     name.clear();
@@ -162,6 +166,8 @@ impl DirReader for WindowsDirReader {
                     size: if is_dir { 0 } else { m.file_size() },
                     modified: filetime_to_unix(m.last_write_time() as i64),
                     created: filetime_to_unix(m.creation_time() as i64),
+                    accessed: filetime_to_unix(m.last_access_time() as i64),
+                    changed: change_time(&dir.join(name)),
                 }
             });
             out(name, meta);
@@ -199,6 +205,22 @@ fn reparse_tag(path: &Path) -> Option<u32> {
     }
     .ok()?;
     Some(info.ReparseTag)
+}
+
+/// `ChangeTime` of one entry (not in std's metadata): only for the few entries a watcher reports.
+fn change_time(path: &Path) -> i64 {
+    let flags = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
+    let Ok(handle) = open(path, FILE_READ_ATTRIBUTES.0, flags) else { return 0 };
+    let mut info = FILE_BASIC_INFO::default();
+    let ok = unsafe {
+        GetFileInformationByHandleEx(
+            handle.0,
+            FileBasicInfo,
+            (&raw mut info).cast(),
+            size_of::<FILE_BASIC_INFO>() as u32,
+        )
+    };
+    if ok.is_ok() { filetime_to_unix(info.ChangeTime) } else { 0 }
 }
 
 #[cfg(test)]

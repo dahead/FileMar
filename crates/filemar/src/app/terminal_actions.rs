@@ -81,6 +81,19 @@ impl Root {
         self.tabs.changed = true;
     }
 
+    /// The command bar's shell button: hides visible shells of a folder tab, otherwise like Ctrl+`.
+    pub(super) fn shell_button(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let terms = &mut self.tabs.active_tab_mut().terms;
+        if terms.visible() && !terms.shell_tab {
+            terms.hidden = true;
+            self.focus_list(window, cx);
+            self.tabs.changed = true;
+        } else {
+            self.toggle_shell(window, cx);
+        }
+        cx.notify();
+    }
+
     pub(super) fn run_shell_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         let index = self.tabs.active_tab().terms.active;
         match cmd {
@@ -115,6 +128,19 @@ impl Root {
             Cmd::ShellsBelow => !terms.shell_tab,
             _ => return None,
         })
+    }
+
+    /// Shell commands that act on a shell are left out of the menus while they cannot run (no shell in the tab, or
+    /// a move that does not apply to this kind of tab).
+    pub fn shell_entry_hidden(&self, cmd: Cmd) -> bool {
+        matches!(
+            cmd,
+            Cmd::RestartShell
+                | Cmd::ClearScrollback
+                | Cmd::MoveShellToTab
+                | Cmd::MoveShellToFolderTab
+                | Cmd::CloseShell
+        ) && self.shell_command_enabled(cmd) == Some(false)
     }
 
     /// Check marks of the Shell commands (`None` for other commands).

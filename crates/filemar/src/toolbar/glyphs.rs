@@ -20,6 +20,12 @@ pub enum Glyph {
     Eye,
     Terminal,
     Gear,
+    /// A window with the navigation pane (left column) marked.
+    NavPane,
+    /// A window with the preview pane (right column) marked.
+    PreviewPane,
+    /// A window with the command bar (top row) marked.
+    CommandBar,
     /// The small arrow of a drop-down button.
     Chevron,
 }
@@ -110,6 +116,19 @@ pub fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
                 p.fill_circle(0.0, 0.0, 2.4);
             } else {
                 p.circle(0.0, 0.0, 2.2);
+            }
+        }
+        Glyph::NavPane | Glyph::PreviewPane | Glyph::CommandBar => {
+            // The window, its marked part filled when the pane is shown.
+            p.rect(0.0, 0.0, 15.0, 12.0);
+            let (line, part) = match glyph {
+                Glyph::NavPane => (((-2.5, -6.0), (-2.5, 6.0)), (-5.0, 0.0, 5.0, 12.0)),
+                Glyph::PreviewPane => (((2.5, -6.0), (2.5, 6.0)), (5.0, 0.0, 5.0, 12.0)),
+                _ => (((-7.5, -2.5), (7.5, -2.5)), (0.0, -4.25, 15.0, 3.5)),
+            };
+            p.line(line.0, line.1);
+            if filled {
+                p.fill_rect(part.0, part.1, part.2, part.3);
             }
         }
         Glyph::Terminal => {

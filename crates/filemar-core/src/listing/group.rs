@@ -14,6 +14,9 @@ pub enum GroupBy {
     Type,
     Modified,
     Size,
+    Created,
+    Accessed,
+    Changed,
 }
 
 /// One group of the view: its first row and what its header says.
@@ -89,8 +92,14 @@ pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Ve
             GroupBy::None => (0, GroupLabel::Text("")),
             GroupBy::Type if it.is_dir() => (0, GroupLabel::Text("Folder")),
             GroupBy::Type => (1 + u32::from(ranks[it.ext_id as usize]), GroupLabel::Extension(it.ext_id)),
-            GroupBy::Modified => {
-                let g = starts.iter().position(|&s| it.modified >= s).unwrap_or(7);
+            GroupBy::Modified | GroupBy::Created | GroupBy::Accessed | GroupBy::Changed => {
+                let time = match by {
+                    GroupBy::Created => it.created,
+                    GroupBy::Accessed => l.accessed(i as usize),
+                    GroupBy::Changed => l.changed(i as usize),
+                    _ => it.modified,
+                };
+                let g = starts.iter().position(|&s| time >= s).unwrap_or(7);
                 (g as u32, GroupLabel::Text(DATE_GROUPS[g]))
             }
             GroupBy::Size if it.is_dir() => (SIZE_GROUPS.len() as u32, GroupLabel::Text("Folders")),
