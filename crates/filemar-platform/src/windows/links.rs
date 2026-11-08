@@ -48,3 +48,24 @@ pub fn open_terminal(dir: &Path) -> io::Result<()> {
     }
     super::shell::launch("powershell.exe", &["-NoExit".into()], dir, false)
 }
+
+/// A symbolic link to a file or folder. Without Developer Mode or elevation Windows refuses
+/// (`ERROR_PRIVILEGE_NOT_HELD`); the error then tells the user how to allow it.
+pub fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    let result = if target.is_dir() {
+        std::os::windows::fs::symlink_dir(target, link)
+    } else {
+        std::os::windows::fs::symlink_file(target, link)
+    };
+    result.map_err(|e| {
+        const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
+        if e.raw_os_error() == Some(ERROR_PRIVILEGE_NOT_HELD) {
+            io::Error::new(
+                e.kind(),
+                filemar_core::i18n::t("Windows creates symbolic links only in Developer Mode or as administrator"),
+            )
+        } else {
+            e
+        }
+    })
+}

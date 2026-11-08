@@ -179,6 +179,22 @@ impl FileList {
         });
     }
 
+    /// Writes `bytes` as a new file named like `name` (first free variant) on a worker; it is then selected and
+    /// renamed like a new text document (pasted images and text).
+    pub fn create_file_with(&mut self, name: &'static str, bytes: Vec<u8>) {
+        let (dir, send) = (self.folder.clone(), self.sender());
+        let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
+            use std::io::Write as _;
+            let path = unique_name(&dir, name, false, "");
+            let result = std::fs::File::create_new(&path).and_then(|mut f| f.write_all(&bytes));
+            let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            send(match result {
+                Ok(()) => Async::Created(created),
+                Err(e) => Async::Error(filemar_core::tf!("Cannot create “{}”: {}", created, e)),
+            });
+        });
+    }
+
     /// Ctrl+Enter: the selected folders open in new tabs ([`ListEvent::OpenInNewTab`] each).
     pub fn open_selected_in_new_tabs(&mut self, cx: &mut Context<Self>) {
         for path in self.selected_folder_paths() {

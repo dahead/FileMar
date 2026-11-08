@@ -156,7 +156,13 @@ impl Root {
         match cmd {
             Cmd::Undo => self.can_undo(),
             Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::Rename => list.has_selection() && !read_only,
-            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::FolderColor(_) | Cmd::PasteIntoFolder
+            Cmd::Paste
+            | Cmd::PasteAsLink
+            | Cmd::PasteAsHardLink
+            | Cmd::NewFolder
+            | Cmd::NewTextDocument
+            | Cmd::FolderColor(_)
+            | Cmd::PasteIntoFolder
                 if read_only =>
             {
                 false
@@ -273,6 +279,7 @@ impl MenuBuilder<'_> {
         self.submenu(0, "Sort by");
         self.entry(0, Cmd::Refresh);
         self.entry(1, Cmd::Paste);
+        self.submenu(1, "Paste special");
         self.submenu_of(1, "New", |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(1, Cmd::CopyPath);
         self.submenu(1, "Copy path as");

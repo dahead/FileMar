@@ -11,6 +11,7 @@
 
 mod conflict;
 mod copy;
+pub mod links;
 mod progress;
 mod remove;
 mod scan;

@@ -1,14 +1,17 @@
 //! Cut, copy and paste of files through the system clipboard, in the formats Explorer, Nautilus and Dolphin use
 //! (platform layer). The clipboard is read and written on workers (it may block); pasting starts a copy or move
-//! operation into the shown folder (or the selected folder with "Paste into folder"). Cut items stay faded in
+//! operation into the shown folder (or the selected folder with "Paste into folder"), or links to the items
+//! ("Paste as link"). Without files on the clipboard Ctrl+V saves an image or text there as a new file. Cut items stay faded in
 //! every window ([`CutMark`]) until they are pasted or something else goes to the clipboard.
 
 use super::Root;
 use crate::ops::{self, clip::CutMark};
 use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
+use filemar_core::file_ops::links::LinkKind;
 use filemar_core::i18n::t;
 use filemar_core::tf;
+use filemar_core::undo::UndoEntry;
 use filemar_platform::ClipboardFiles;
 use gpui::{Context, Window};
 use std::path::PathBuf;
@@ -55,8 +58,15 @@ impl Root {
         .detach();
     }
 
-    /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder).
-    pub(super) fn paste(&mut self, into: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder); with `link` as links to
+    /// them instead of copies ("Paste as link").
+    pub(super) fn paste(
+        &mut self,
+        into: Option<PathBuf>,
+        link: Option<LinkKind>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.fops.clip_reading {
             return;
         }
@@ -64,6 +74,7 @@ impl Root {
         if into.is_none() && list.read(cx).is_read_only() {
             return;
         }
+        let paste_into = into.is_some();
         let Some(target) = into.or_else(|| Some(list.read(cx).folder().to_path_buf())) else { return };
         self.fops.clip_reading = true;
         let platform = Shared::get(cx).platform;
@@ -76,7 +87,11 @@ impl Root {
             let _ = root.update(cx, |root, cx| {
                 root.fops.clip_reading = false;
                 match files {
-                    Ok(Some(files)) if !files.paths.is_empty() => root.paste_files(files, target, cx),
+                    Ok(Some(files)) if !files.paths.is_empty() => match link {
+                        Some(kind) => root.make_links(kind, files.paths, target, cx),
+                        None => root.paste_files(files, target, cx),
+                    },
+                    Ok(_) if !paste_into && link.is_none() && root.paste_content(cx) => {}
                     Ok(_) => root.show_message(t("There are no files on the clipboard").to_owned(), true, cx),
                     Err(e) => root.show_message(tf!("Could not read the clipboard: {}", e), true, cx),
                 }
@@ -95,6 +110,47 @@ impl Root {
         }
     }
 
+    /// Clipboard content that is not files becomes a new file in the shown folder: an image as "Pasted image.png"
+    /// (its format's extension), text as "Pasted text.txt"; the new file is selected for renaming. False when the
+    /// clipboard holds neither.
+    fn paste_content(&mut self, cx: &mut Context<Self>) -> bool {
+        let (Some(list), Some(item)) = (self.active_list(), cx.read_from_clipboard()) else { return false };
+        let image = item.entries().iter().find_map(|e| match e {
+            gpui::ClipboardEntry::Image(image) => Some(image),
+            _ => None,
+        });
+        let (name, bytes) = match (image, item.text()) {
+            (Some(image), _) => (pasted_image_name(image.format), image.bytes.clone()),
+            (None, Some(text)) if !text.is_empty() => (t("Pasted text.txt"), text.into_bytes()),
+            _ => return false,
+        };
+        list.update(cx, |l, _| l.create_file_with(name, bytes));
+        true
+    }
+
+    /// Links of `kind` to `sources` in `target` (on a worker); the new links can be undone like a copy.
+    pub fn make_links(&mut self, kind: LinkKind, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
+        let platform = Shared::get(cx).platform;
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let _ = std::thread::Builder::new().name("create-links".into()).spawn(move || {
+            let symlink = |source: &std::path::Path, link: &std::path::Path| platform.create_symlink(source, link);
+            let _ = tx.send(filemar_core::file_ops::links::create_links(&sources, &target, kind, &symlink));
+        });
+        cx.spawn(async move |root, cx| {
+            let Ok(outcome) = rx.await else { return };
+            let _ = root.update(cx, |root, cx| {
+                if !outcome.created.is_empty() {
+                    root.record_undo(UndoEntry::Created { paths: outcome.created.clone() }, cx);
+                }
+                if let Some((name, e)) = outcome.errors.first() {
+                    let text = tf!("{} links not created – “{}”: {}", outcome.errors.len(), name, e);
+                    root.show_message(text, true, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     fn paste_files(&mut self, files: ClipboardFiles, target: PathBuf, cx: &mut Context<Self>) {
         let kind = if files.cut { OpKind::Move } else { OpKind::Copy };
         ops::start(kind, files.paths, Some(target), &self.id, cx);
@@ -107,4 +163,20 @@ impl Root {
             });
         }
     }
+}
+
+/// "Pasted image.png" with the extension of `format` (the translations keep the extension).
+fn pasted_image_name(format: gpui::ImageFormat) -> &'static str {
+    use gpui::ImageFormat as F;
+    t(match format {
+        F::Png => "Pasted image.png",
+        F::Jpeg => "Pasted image.jpg",
+        F::Webp => "Pasted image.webp",
+        F::Gif => "Pasted image.gif",
+        F::Svg => "Pasted image.svg",
+        F::Bmp => "Pasted image.bmp",
+        F::Tiff => "Pasted image.tiff",
+        F::Ico => "Pasted image.ico",
+        F::Pnm => "Pasted image.pnm",
+    })
 }

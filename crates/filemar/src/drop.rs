@@ -138,6 +138,10 @@ impl Drag {
         if self.paths.iter().any(|p| case.is_under(folder, p)) {
             return DropEffect::None;
         }
+        // Alt or Ctrl+Shift links (Explorer); not to items inside an archive.
+        if (keys.alt || (keys.ctrl && keys.shift)) && self.prepared.is_none() {
+            return DropEffect::Link;
+        }
         if self.prepared.is_some() {
             // Items of an archive are copied out; the archive itself stays as it is.
             return if same_folder { DropEffect::None } else { DropEffect::Copy };
@@ -243,7 +247,7 @@ fn over(
 ) -> gpui::StyleRefinement {
     let effect = folder.map_or(DropEffect::None, |f| drag.effect_into(f, keys(window)));
     hover(Target { folder: folder.map(Path::to_path_buf).unwrap_or_default(), effect }, window);
-    if matches!(effect, DropEffect::Copy | DropEffect::Move) { style.bg(highlight) } else { style }
+    if effect == DropEffect::None { style } else { style.bg(highlight) }
 }
 
 /// Runs the drop of `drag` into `folder`: a copy or move operation for the window's undo stack. ZIP items are
@@ -252,7 +256,13 @@ pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App
     let kind = match drag.effect_into(&folder, keys(window)) {
         DropEffect::Copy => OpKind::Copy,
         DropEffect::Move => OpKind::Move,
-        DropEffect::None | DropEffect::Link => return,
+        DropEffect::Link => {
+            let Some(root) = window.root::<crate::app::Root>().flatten() else { return };
+            let (paths, kind) = (drag.paths.to_vec(), filemar_core::file_ops::links::LinkKind::Symbolic);
+            root.update(cx, |root, cx| root.make_links(kind, paths, folder, cx));
+            return;
+        }
+        DropEffect::None => return,
     };
     let Some(root) = window.root::<crate::app::Root>().flatten() else { return };
     let origin = root.read(cx).id.clone();
@@ -317,6 +327,7 @@ pub fn effect_label(effect: DropEffect, folder: &Path) -> Option<String> {
     match effect {
         DropEffect::Copy => Some(filemar_core::tf!("Copy to {}", name)),
         DropEffect::Move => Some(filemar_core::tf!("Move to {}", name)),
-        DropEffect::None | DropEffect::Link => None,
+        DropEffect::Link => Some(filemar_core::tf!("Create link in {}", name)),
+        DropEffect::None => None,
     }
 }

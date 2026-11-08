@@ -173,6 +173,10 @@ impl Platform for LinuxPlatform {
         std::os::unix::fs::symlink(target, link)
     }
 
+    fn create_symlink(&self, target: &Path, link: &Path) -> io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
+    }
+
     fn run_as_user(&self, _exe: &Path) -> io::Result<()> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
     }
