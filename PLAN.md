@@ -33,6 +33,7 @@ newer than this plan go into the phase whose area they belong to.
 | 18 – Port losses and FileMan gaps | **done** (2026-11-08), Linux checked headless; Windows parts (DWM border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`) clippy clean, not run; network drives in This PC not checked with a real drive |
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
+| 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1054,6 +1055,20 @@ Linux checked headless (Properties pages, X, section menu, date formats, columns
 list). Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run. Open: relative dates refresh only when the
 list repaints.
 
+### Phase 21 – File operations panel: auto-close, minimize, collapsible cards (done 2026-11-08)
+
+- [x] The panel closes by itself `OPS_AUTO_CLOSE` (2 s) after the last operation ends – not after errors, with a
+  conflict open, while the pointer is on it (leaving it closes it), or with the setting "Close the file operations
+  panel when everything is done" (Files and folders → Items) off.
+- [x] Minimize button in the panel's title: only the summary and the overall progress stay; a click on them (or the
+  button) expands it again; a new conflict expands it by itself.
+- [x] With several operations each card collapses to one line (chevron and title toggle it; small progress bar and
+  percent while running, else how it ended) with an animated height (`MOTION_COLLAPSE`, measured body height);
+  finished cards without errors collapse by themselves, a pending conflict always shows.
+- [x] Properties: the Copy button next to the path is gone (the path is selectable).
+
+Linux checked headless (two parallel copies: auto-close, collapsed finished cards, expand, minimize).
+
 ### Backlog (ideas without a phase yet)
 
 - [ ] Compare two selected files: with exactly two files selected (in one list, or one in each of the two lists),
@@ -1126,15 +1141,6 @@ list repaints.
   calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
   bar's Sort / quick filter menus while the plugin is installed and enabled, sidebar entries (locations), starting
   external programs, and per-plugin storage in the config folder. A disabled plugin leaves no trace in the UI.
-- [ ] File operations panel (`ops/panel.rs`, `ops/card.rs`):
-  - It closes by itself when all operations are done – after a short delay so the result can be seen (~2 s, like
-    Explorer's copy dialog); not while an operation ended with errors or a conflict is open, and not while the
-    pointer is over it. A setting can keep it open.
-  - It can be minimized: a minimize button in its title shrinks it to a compact bar (overall progress, "3
-    operations, 2 min left") that expands again on click; the state is kept while operations run.
-  - With several operations, each card can be collapsed to one line (title, progress bar, percent) and expanded
-    again; finished cards collapse by themselves, running ones and those with errors or conflicts stay open. Collapse
-    and expand animate the height (`filemar-ui` §4).
 - [ ] Plugin "File tags" (the example plugin): tag (label) files and folders from the context menu (assign, remove,
   new tag with name and color); a view of all tagged files and folders (virtual folder, also a sidebar entry per tag),
   in which they can be opened, shown in their folder and untagged; filter by tag and sort by tag in the normal command

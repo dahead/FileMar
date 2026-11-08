@@ -139,6 +139,10 @@ pub const SIDEBAR_INDENT: f32 = 16.0;
 pub const OPS_PANEL_WIDTH: f32 = 520.0;
 pub const OPS_PANEL_HEIGHT: f32 = 440.0;
 pub const OPS_PANEL_MIN_WIDTH: f32 = 380.0;
+/// The panel closes this long after all operations are done (time to see the result, like Explorer).
+pub const OPS_AUTO_CLOSE: std::time::Duration = std::time::Duration::from_secs(2);
+/// Width of the small progress bar in a collapsed operation card.
+pub const OPS_MINI_BAR_WIDTH: f32 = 72.0;
 /// The expanded error list of one operation scrolls beyond this height.
 pub const OPS_ERRORS_HEIGHT: f32 = 160.0;
 /// Progress bar of the file operations in the status bar.

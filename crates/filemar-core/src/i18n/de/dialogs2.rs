@@ -3,7 +3,6 @@
 pub(super) static TEXTS: &[(&str, &str)] = &[
     // Properties
     ("Calculate", "Berechnen"),
-    ("Copy the path", "Pfad kopieren"),
     ("Path", "Pfad"),
     ("Accessed", "Letzter Zugriff"),
     ("Changed", "Geändert (Metadaten)"),
@@ -45,4 +44,14 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Cannot unpin {}: {}", "{} kann nicht gelöst werden: {}"),
     // Command bar
     ("Command bar", "Befehlsleiste"),
+    // File operations panel
+    ("Show details", "Details anzeigen"),
+    ("Hide details", "Details ausblenden"),
+    ("Expand", "Aufklappen"),
+    ("Show the file operations", "Dateioperationen anzeigen"),
+    ("Close the file operations panel when everything is done", "Dateioperationen schließen, wenn alles fertig ist"),
+    (
+        "A short moment after the last operation ends; it stays open after errors or while the pointer is on it.",
+        "Kurz nach dem Ende der letzten Operation; bei Fehlern oder solange der Mauszeiger darauf ist, bleibt es offen.",
+    ),
 ];

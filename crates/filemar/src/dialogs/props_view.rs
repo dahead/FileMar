@@ -115,14 +115,7 @@ impl Properties {
             grid = grid.child(row(t("Type"), sel("type", name), p));
         }
         let path = self.paths[index].to_string_lossy().into_owned();
-        let copy = path.clone();
-        let path_value =
-            div().flex().items_start().gap(px(6.0)).child(div().flex_1().min_w_0().child(sel("path", path))).child(
-                controls::small_button("copy-path", t("Copy"), true, p)
-                    .tooltip(Tooltip::text(t("Copy the path")))
-                    .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))),
-            );
-        grid = grid.child(row(t("Path"), path_value, p));
+        grid = grid.child(row(t("Path"), sel("path", path), p));
         if let Some(target) = page.and_then(|p| p.link_target.as_ref()) {
             grid = grid.child(row(t("Link target"), sel("link_target", target.to_string_lossy().into_owned()), p));
         }

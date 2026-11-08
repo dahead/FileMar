@@ -56,6 +56,12 @@ pub fn files(
         s.show_thumbnails,
         |s, v| s.show_thumbnails = v,
     );
+    r.toggle(
+        t("Close the file operations panel when everything is done"),
+        t("A short moment after the last operation ends; it stays open after errors or while the pointer is on it."),
+        s.ops_panel_auto_close,
+        |s, v| s.ops_panel_auto_close = v,
+    );
     let algorithms = filemar_core::hash::HashAlgorithm::ALL.map(|a| (a, a.name()));
     r.choice(
         t("Hash algorithm"),
