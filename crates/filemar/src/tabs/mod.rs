@@ -97,7 +97,7 @@ pub fn folder_title(path: &Path) -> Cow<'_, str> {
         return Cow::Borrowed(filemar_core::i18n::t("This PC"));
     }
     if filemar_core::virtual_folder::is_trash(path) {
-        return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().trash_name()));
+        return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name));
     }
     match path.file_name() {
         Some(name) => name.to_string_lossy(),

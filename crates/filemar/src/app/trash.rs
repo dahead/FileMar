@@ -55,7 +55,7 @@ impl Root {
 
     /// Asks before deleting `n` selected trash items (`None`: emptying the trash) for good.
     fn confirm_purge(&mut self, n: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
-        let trash = t(Shared::get(cx).platform.trash_name());
+        let trash = t(Shared::get(cx).platform.capabilities().trash_name);
         let (title, button) = match n {
             Some(1) => (t("Delete this item permanently?").to_owned(), t("Delete").to_owned()),
             Some(n) => (tf!("Delete these {} items permanently?", n), tf!("Delete {} items", n)),

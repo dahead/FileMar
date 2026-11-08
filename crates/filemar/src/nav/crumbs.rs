@@ -39,7 +39,7 @@ impl Crumbs {
         self.list.clear();
         // The trash stands alone, like Explorer's Recycle Bin.
         if virtual_folder::is_trash(folder) {
-            let label = filemar_core::i18n::t(filemar_platform::current().trash_name()).to_owned();
+            let label = filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).to_owned();
             let width = measure(&label);
             self.list.push(Crumb { path: folder.to_path_buf(), label, width });
             return;
