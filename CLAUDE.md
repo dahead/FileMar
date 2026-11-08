@@ -29,8 +29,6 @@ over again (instructions in the file header). Before implementing a feature, che
   the WARP software adapter there (GPUI has no CPU renderer). The VM is only for building and functional tests.
   The first build clones Zed's repository and compiles GPUI (minutes, several GB under `target/`). GPUI cannot be
   cross-checked for Windows from Linux (its build script needs a Windows resource compiler): build it on the VM.
-- `spike/` is the phase 0 prototype (egui) – historical reference, not part of the product. It is its own
-  standalone workspace (commands in `docs/spike.md` §6).
 - Commands (repository root, PowerShell on Windows):
   ```powershell
   cargo build                                      # debug build (console window kept for eprintln! output)

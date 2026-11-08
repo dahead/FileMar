@@ -1,6 +1,7 @@
 # Phase 0 – Technology and performance spike: results
 
-Prototype: `spike/` (standalone crate, throw-away). Measured on 2026-11-06.
+Prototype: `spike/` (standalone crate, throw-away; deleted 2026-11-08, still in git history before that date). Measured on
+2026-11-06.
 
 **Test machine:** Windows 11 VM ("Work VM"), used over RDP, **no GPU** (Red Hat QXL + Microsoft Remote Display
 Adapter), 6 threads, Windows Defender real-time protection on. Release build, warm file system cache,
@@ -107,25 +108,5 @@ Findings:
 
 ## 6. Running the spike
 
-Windows (PowerShell – not Git Bash, its `link` shadows the MSVC linker):
-
-```powershell
-cd spike
-cargo build --release --bins
-.\target\release\enum_bench.exe --files 100000 --runs 9          # creates %TEMP%\filemar-bench-100000 once
-$env:FILEMAR_RENDERER="soft"; $env:FILEMAR_SPIKE_AUTOSCROLL="1"; .\target\release\list_ui.exe
-```
-
-Linux:
-
-```sh
-cd spike
-cargo build --release --bins
-./target/release/enum_bench --files 100000 --runs 9               # creates /tmp/filemar-bench-100000 once
-FILEMAR_RENDERER=soft FILEMAR_SPIKE_AUTOSCROLL=1 ./target/release/list_ui
-FILEMAR_RENDERER=wgpu FILEMAR_SPIKE_AUTOSCROLL=1 ./target/release/list_ui
-```
-
-`list_ui` without `FILEMAR_SPIKE_AUTOSCROLL` stays open for manual testing (sort by clicking the headers,
-filter box, Ctrl/Shift selection, arrow keys). Other variables: `FILEMAR_FRAMES` (default 300),
-`FILEMAR_EMPTY=1` (no table), `FILEMAR_SIZE=1600x1000`, `FILEMAR_PRESENT`, `FILEMAR_TOPMOST=1`.
+The prototype was deleted on 2026-11-08 together with the other egui leftovers. To run it again, check out a
+commit from before that date (`git log -- spike`) and follow this section there.
