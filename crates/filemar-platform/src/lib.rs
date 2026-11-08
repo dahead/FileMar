@@ -79,6 +79,9 @@ pub trait Platform: Send + Sync {
     fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()>;
     /// Disconnects a network drive or unmounts a network mount (blocking: workers only).
     fn disconnect_network(&self, path: &Path) -> io::Result<()>;
+    /// Calls `changed` (from a thread of its own) whenever the network changes – an address or a link came or
+    /// went – so network locations can be checked again at once. Call once per process.
+    fn watch_network(&self, changed: Box<dyn Fn() + Send>);
     /// Runs a command-line tool in `dir` without a window and returns its standard output (blocking: workers only).
     /// Fails when the program cannot start or exits with an error.
     fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>>;

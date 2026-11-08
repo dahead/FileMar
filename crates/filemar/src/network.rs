@@ -1,7 +1,8 @@
 //! Network comfort: a background monitor that re-reads the network drives / mounts and checks every one in
-//! parallel with a time limit, so an unreachable server never blocks anything. It runs at start, every 90 seconds
-//! and on request (after mapping or disconnecting a drive); remembered drives whose server answers again are
-//! reconnected. The sidebar shows unreachable entries grayed out with a red mark.
+//! parallel with a time limit, so an unreachable server never blocks anything. It runs at start, every 90 seconds,
+//! when the network changes (`Platform::watch_network`) and on request (after mapping or disconnecting a drive);
+//! remembered drives whose server answers again are reconnected. The sidebar and This PC show unreachable entries
+//! grayed out with a red mark.
 
 use filemar_platform::{Location, LocationGroup, LocationKind, Platform};
 use std::collections::{HashMap, HashSet};
@@ -12,6 +13,8 @@ use std::time::{Duration, Instant};
 
 const PROBE_TIMEOUT: Duration = Duration::from_millis(2500);
 const INTERVAL: Duration = Duration::from_secs(90);
+/// Wait after a network change before checking (new addresses and routes need a moment).
+const SETTLE: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NetState {
@@ -45,6 +48,12 @@ impl NetworkMonitor {
         let snapshot: Arc<Mutex<Arc<NetSnapshot>>> = Arc::default();
         let offline: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
         let (wake, rx) = channel();
+        // A network change (Wi-Fi joined, VPN up, cable plugged) checks again at once, once the addresses settled.
+        let changed = wake.clone();
+        platform.watch_network(Box::new(move || {
+            std::thread::sleep(SETTLE);
+            let _ = changed.send(());
+        }));
         let (shared, ctxs, off) = (snapshot.clone(), repaint.clone(), offline.clone());
         let _ = std::thread::Builder::new()
             .name("network-monitor".into())

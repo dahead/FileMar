@@ -36,6 +36,7 @@ mod search_live;
 mod selection;
 mod show;
 mod text;
+mod unreachable;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
 #[allow(unused_imports)]
@@ -161,6 +162,7 @@ pub struct FileList {
     /// Time of the last edge-scroll step of a drag over the list.
     drag_tick: Option<std::time::Instant>,
     cut: drag::CutItems,
+    unreachable: unreachable::Unreachable,
     header: columns::HeaderState,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
@@ -269,6 +271,7 @@ impl FileList {
             file_drag: crate::drop::FileDrag::new(),
             drag_tick: None,
             cut: Default::default(),
+            unreachable: Default::default(),
             header: Default::default(),
             type_ahead: Default::default(),
             rename: None,

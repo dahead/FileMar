@@ -953,8 +953,9 @@ B. FileMan features missing or partial:
 - [x] Tab sessions save each tab's shells and its current view (`saved_tabs` uses `Tabs::bundle()` without
   `terms.save`; `tab.view` is not updated after a view change – also affects tabs moved to another window).
   Sorting per tab like FileMan (`TabState.SortKey`, null = the default order from the settings).
-- [ ] Network drives: This PC grays out unreachable drives with the red X and offers Reconnect / Disconnect;
-  re-check on network change (platform notification), not only every 90 s.
+- [x] Network drives: This PC grays out unreachable drives with the red X and offers Reconnect / Disconnect;
+  re-check on network change (`Platform::watch_network`: Linux netlink route socket, Windows `NotifyAddrChange`),
+  not only every 90 s. Not checked with a real network drive (none on the test machine); Windows not run.
 - [ ] Folder color in the address bar; the sidebar's "Folders" section is called "Quick access" like FileMan's.
 - [ ] Focus cycle with Tab as well as F6 (FileMan `MainWindow.Input.cs`: Tab outside the shell and the rename box).
 - [ ] Windows: restore the session after a Windows restart ("Restart apps after signing in").

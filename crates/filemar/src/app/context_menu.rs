@@ -223,10 +223,39 @@ impl MenuBuilder<'_> {
             self.submenu(3, "Folder color");
         }
         self.custom_entries(4);
+        self.network_entry(4);
         if Shared::get(self.cx).platform.capabilities().native_menu {
             self.entry(5, Cmd::ShowMoreOptions);
         }
         self.entry(5, Cmd::Properties);
+    }
+
+    /// A network drive or mount selected in This PC: Disconnect, or Reconnect for a remembered drive (like the
+    /// navigation pane's menu).
+    fn network_entry(&mut self, group: u8) {
+        let Some(list) = self.root.active_list() else { return };
+        let list = list.read(self.cx);
+        if !filemar_core::virtual_folder::is_this_pc(list.folder()) {
+            return;
+        }
+        let [(path, _)] = &list.selected_items()[..] else { return };
+        let shared = Shared::get(self.cx);
+        let snapshot = shared.network.snapshot();
+        let Some(loc) = snapshot.locations.iter().find(|l| l.path == *path) else { return };
+        let disconnected = loc.kind == filemar_platform::LocationKind::NetworkDrive { connected: false };
+        let (path, remote) = (loc.path.clone(), loc.remote.clone());
+        let entry = match remote {
+            Some(remote) if disconnected => MenuEntry::item(t("Reconnect"), move |_, cx| {
+                let shared = Shared::get(cx);
+                shared.network.connect(shared.platform, path.clone(), Some(remote.clone()));
+            }),
+            _ if disconnected => return,
+            _ => MenuEntry::item(t("Disconnect"), move |_, cx| {
+                let shared = Shared::get(cx);
+                shared.network.connect(shared.platform, path.clone(), None);
+            }),
+        };
+        self.push(group, entry);
     }
 
     fn background_menu(&mut self) {

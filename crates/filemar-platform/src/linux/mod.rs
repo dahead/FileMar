@@ -13,6 +13,7 @@ mod icons;
 mod locations;
 mod memory;
 mod mime;
+mod netwatch;
 mod pty;
 mod shell;
 mod shell_folders;
@@ -129,6 +130,10 @@ impl Platform for LinuxPlatform {
 
     fn reconnect_network(&self, _path: &Path, _remote: &str, _interactive: bool) -> io::Result<()> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "network mounts are reconnected by the system on Linux"))
+    }
+
+    fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
+        netwatch::watch(changed);
     }
 
     fn disconnect_network(&self, path: &Path) -> io::Result<()> {

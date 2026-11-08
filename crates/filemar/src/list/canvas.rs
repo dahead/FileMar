@@ -60,6 +60,7 @@ impl FileList {
         self.shown_at = std::time::Instant::now();
         self.reload_if_stale(cx);
         self.sync_cut(cx);
+        self.sync_unreachable(cx);
         let (icon, thumbnails_on, sort_key) = {
             let s = &Shared::get(cx).settings;
             (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)

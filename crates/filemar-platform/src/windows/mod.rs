@@ -16,6 +16,7 @@ mod icons;
 mod links;
 mod locations;
 mod memory;
+mod netwatch;
 mod network;
 mod pidl;
 mod pins;
@@ -134,6 +135,10 @@ impl Platform for WindowsPlatform {
 
     fn disconnect_network(&self, path: &Path) -> io::Result<()> {
         network::disconnect(path)
+    }
+
+    fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
+        netwatch::watch(changed);
     }
 
     fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
