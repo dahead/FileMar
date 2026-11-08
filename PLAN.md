@@ -1090,8 +1090,10 @@ list repaints.
     URL (link), and lets the user add one (from a file), delete, enable and disable it; an update check per plugin
     shows the newest version from its update URL and installs it on request (like filemar's own update: verified
     download, then swap; the host reloads the plugin without a filemar restart).
+  - Plugin updates (user, 2026-11-08): a setting "Check for plugin updates at start" (optional, off by default),
+    and on Settings → Plugins the buttons "Check all" and "Check" (the selected plugin).
   Open: the IPC format and API versioning (old plugins on a newer filemar); which permissions exist and how the user
-  grants them; whether plugin updates are checked automatically or only on request.
+  grants them.
   The three plugins below are the reference cases; the API must cover what they need: context menu entries for
   items and drives, item marks / row colors in every view (painted from data the plugin hands over, no per-row
   calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
@@ -1101,9 +1103,12 @@ list repaints.
   new tag with name and color); a view of all tagged files and folders (virtual folder, also a sidebar entry per tag),
   in which they can be opened, shown in their folder and untagged; filter by tag and sort by tag in the normal command
   bar (Sort ▾, quick filters) while the plugin is installed and enabled; tags shown as colored marks in the lists.
-  Open: where tags are stored (own database keyed by path – breaks on rename/move outside filemar – vs. NTFS
-  alternate data streams / Linux xattrs `user.xdg.tags`, which travel with the file), and following renames and moves
-  done inside filemar.
+  Decided (user, 2026-11-08): tags are stored in the files themselves as an attribute, so they travel with renames,
+  moves and copies – Linux: the extended attribute `user.xdg.tags` (freedesktop convention, comma-separated, shared
+  with other tools), Windows: an NTFS alternate data stream. File systems without attributes (FAT/exFAT, some network
+  shares) cannot hold tags; the plugin says so instead of failing silently. The view of all tagged items needs an
+  index (attributes cannot be searched): the plugin keeps one in its storage folder as a cache, the attributes stay
+  the truth. Reading and writing attributes is a host function behind a permission.
 - [ ] Git as a plugin: move the Git status (core `git`, `list/git.rs`, the Git column, the branch in the status bar)
   out of the app into a plugin. Inside a repository the items are colored / marked by their state (modified, new,
   ignored, …; folders by the most important state below them). The plugin API needs item marks and colors for this,
