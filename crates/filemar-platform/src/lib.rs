@@ -101,6 +101,11 @@ pub trait Platform: Send + Sync {
     /// Creates `link` pointing to `target`: a shell link (`.lnk`) where [`Capabilities::shell_links`], else a
     /// symbolic link. Blocking: call it from a worker.
     fn create_link(&self, target: &Path, link: &Path) -> io::Result<()>;
+    /// The target of a shortcut file (Windows `.lnk`), so a shortcut to a folder opens that folder in filemar;
+    /// `None` for other files (symbolic links are followed by the file system itself). Blocking: workers only.
+    fn shortcut_target(&self, _link: &Path) -> Option<PathBuf> {
+        None
+    }
     /// Starts program `exe` as another user – the system asks for the account ([`Capabilities::run_as_admin`]).
     fn run_as_user(&self, exe: &Path) -> io::Result<()>;
     /// The process runs with administrator rights.

@@ -973,7 +973,9 @@ B. FileMan features missing or partial:
   the quit handler saves every window. Windows: clippy clean, not run.
 - [x] Document the deliberate differences (PLAN.md §1.2): zoom changes the icon size instead of cycling the views;
   no separate "System" settings page.
-- [ ] Shortcuts to folders open directly: resolve `.lnk` (Windows, IShellLink) and navigate into the target folder.
+- [x] Shortcuts to folders open directly: `Platform::shortcut_target` resolves `.lnk` (Windows, IShellLink) on the
+  open worker; a folder target is shown in the list (in new tabs when several files were opened). Windows: clippy
+  clean, not run.
 - [ ] Favorites for files as well (Ctrl+D on a selection), shown as file rows in the sidebar (FileMan does).
 
 ### Phase 19 – File manager basics filemar lacks (after phase 18)

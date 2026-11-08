@@ -93,7 +93,13 @@ impl FileList {
                 Ok(files) => files,
                 Err(e) => return send(Async::Error(filemar_core::tf!("Cannot extract from the ZIP file: {}", e))),
             };
+            let single = files.len() == 1;
             for path in files {
+                // A shortcut to a folder opens the folder here (FileMan), not in the system's file manager.
+                if let Some(target) = platform.shortcut_target(&path).filter(|t| t.is_dir()) {
+                    send(Async::OpenFolder(target, !single));
+                    continue;
+                }
                 if let Err(e) = platform.open(&path, ParentWindow::default()) {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     send(Async::Error(filemar_core::tf!("Cannot open “{}”: {}", name, e)));
