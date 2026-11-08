@@ -11,8 +11,7 @@ use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _,
-    px,
+    ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use std::fmt::Write as _;
 
@@ -43,7 +42,7 @@ pub(super) fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
     });
 }
 
-pub fn card(task: &Task, p: &Palette, reduced: bool, window: &mut Window) -> AnyElement {
+pub fn card(task: &Task, p: &Palette, reduced: bool) -> AnyElement {
     let id = task.id;
     let title = div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(task.title().to_owned());
     let header = div().flex().items_center().gap(px(8.0)).child(title).children(buttons(task, p));
@@ -60,7 +59,7 @@ pub fn card(task: &Task, p: &Palette, reduced: bool, window: &mut Window) -> Any
         .child(small(task.detail.clone(), p.text_secondary));
     if !task.is_finished() {
         let indeterminate = task.snapshot.phase == Phase::Scanning;
-        card = card.child(div().py(px(4.0)).child(progress::bar(&task.glide, indeterminate, 4.0, p, reduced, window)));
+        card = card.child(div().py(px(4.0)).child(progress::bar(&task.glide, indeterminate, 4.0, p, reduced)));
     }
     card = card.child(state_line(task, p));
     if !task.is_finished() && !task.snapshot.current.as_os_str().is_empty() {

@@ -2,7 +2,13 @@
 //! so retargeting never jumps. Ease-out (decelerating), duration from `theme::metrics`; a zero duration (reduced
 //! motion) jumps to the target at once. Times are seconds since the process start ([`now`]).
 
+use crate::shared::Shared;
+use crate::theme::metrics;
+use filemar_core::settings::{ReduceMotion, Settings};
+use gpui::{App, Window, WindowId};
+use std::cell::RefCell;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 /// Seconds since the first call (the animation clock of every window).
@@ -12,8 +18,68 @@ pub fn now() -> f64 {
 }
 
 /// The duration of a functional animation, or zero with "Reduce motion: On".
-pub fn duration(base: f32, settings: &filemar_core::settings::Settings) -> f32 {
-    if settings.reduce_motion == filemar_core::settings::ReduceMotion::On { 0.0 } else { base }
+pub fn duration(base: f32, settings: &Settings) -> f32 {
+    if settings.reduce_motion == ReduceMotion::On { 0.0 } else { base }
+}
+
+/// Whether the windows render on a software adapter (WARP, llvmpipe): read once from the first window's GPU.
+static SOFTWARE: AtomicBool = AtomicBool::new(false);
+static PROBED: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    /// Windows with a delayed frame pending (low frame rate), so a frame asks for at most one.
+    static PENDING: RefCell<Vec<WindowId>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Reads the adapter of `window` once per process (every window shares GPUI's one GPU context).
+pub fn probe_renderer(window: &Window) {
+    if !PROBED.swap(true, Ordering::Relaxed)
+        && let Some(specs) = window.gpu_specs()
+    {
+        SOFTWARE.store(specs.is_software_emulated, Ordering::Relaxed);
+    }
+}
+
+/// Whether rendering runs without a graphics card.
+pub fn software_rendering() -> bool {
+    SOFTWARE.load(Ordering::Relaxed)
+}
+
+/// "Reduce motion: Automatic" without a graphics card: functional animations run at 20 frames per second.
+fn low_frame_rate(settings: &Settings) -> bool {
+    settings.reduce_motion == ReduceMotion::Automatic && software_rendering()
+}
+
+/// Whether decorative transitions (quick look growing, the operations panel fading) are skipped: with "Reduce
+/// motion: On", and with "Automatic" without a graphics card.
+pub fn transitions_off(settings: &Settings) -> bool {
+    settings.reduce_motion == ReduceMotion::On || low_frame_rate(settings)
+}
+
+/// Asks for the next frame of a functional animation (call while painting): at once, or after
+/// [`metrics::LOW_FRAME_RATE_INTERVAL`] at the low frame rate. Animations are time based, so they keep their
+/// duration and only show fewer steps.
+pub fn request_frame(window: &mut Window, cx: &mut App) {
+    if !low_frame_rate(&Shared::get(cx).settings) {
+        window.request_animation_frame();
+        return;
+    }
+    let id = window.window_handle().window_id();
+    let first = PENDING.with_borrow_mut(|p| {
+        !p.contains(&id) && {
+            p.push(id);
+            true
+        }
+    });
+    if first {
+        window
+            .spawn(cx, async move |cx| {
+                cx.background_executor().timer(metrics::LOW_FRAME_RATE_INTERVAL).await;
+                PENDING.with_borrow_mut(|p| p.retain(|w| *w != id));
+                let _ = cx.update(|window, _| window.refresh());
+            })
+            .detach();
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
