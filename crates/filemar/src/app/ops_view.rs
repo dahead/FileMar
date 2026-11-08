@@ -35,7 +35,7 @@ impl Root {
 
     /// While operations run (or finished with errors): their summary and overall progress for the right end of the
     /// status bar; a click opens the panel.
-    pub(super) fn ops_status(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn ops_status(&self, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let ops = Operations::get(cx);
         let active = ops.active_count();
         if active == 0 && ops.error_count() == 0 {
@@ -62,7 +62,7 @@ impl Root {
             }))
             .child(div().min_w_0().truncate().text_color(color).child(ops.summary()));
         let summary = if active > 0 {
-            let bar = progress::bar(&ops.total_glide, ops.is_indeterminate(), 4.0, p, Self::reduced_motion(cx), window);
+            let bar = progress::bar(&ops.total_glide, ops.is_indeterminate(), 4.0, p, Self::reduced_motion(cx));
             summary.child(div().flex_none().w(px(m::OPS_STATUS_BAR_WIDTH)).child(bar))
         } else {
             summary

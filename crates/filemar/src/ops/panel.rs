@@ -42,7 +42,7 @@ pub fn panel(
     }
     // Newest first: what the user just started is at the top.
     for task in ops.tasks.iter().rev() {
-        cards = cards.child(card::card(task, p, reduced, window));
+        cards = cards.child(card::card(task, p, reduced));
     }
     div()
         .id("ops-panel")
@@ -72,13 +72,13 @@ pub fn panel(
                 .border_b_1()
                 .border_color(p.divider)
                 .child(title_row)
-                .child(header(ops, p, reduced, window)),
+                .child(header(ops, p, reduced)),
         )
         .child(cards)
         .into_any_element()
 }
 
-fn header(ops: &Operations, p: &Palette, reduced: bool, window: &mut Window) -> impl IntoElement {
+fn header(ops: &Operations, p: &Palette, reduced: bool) -> impl IntoElement {
     let active = ops.active_count();
     let summary = div().flex_1().min_w_0().truncate().text_size(px(m::FONT_BODY + 1.0)).child(ops.summary());
     let mut row = div().flex().items_center().gap(px(8.0)).child(summary);
@@ -99,7 +99,7 @@ fn header(ops: &Operations, p: &Palette, reduced: bool, window: &mut Window) -> 
         .flex_col()
         .gap(px(6.0))
         .child(row)
-        .when(active > 0, |d| d.child(progress::bar(&ops.total_glide, ops.is_indeterminate(), 6.0, p, reduced, window)))
+        .when(active > 0, |d| d.child(progress::bar(&ops.total_glide, ops.is_indeterminate(), 6.0, p, reduced)))
         .when(errors || finished, |d| {
             d.child(
                 div()

@@ -8,7 +8,6 @@ use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::Tooltip;
 use filemar_core::i18n::t;
-use filemar_core::settings::ReduceMotion;
 use filemar_platform::preview_host::{PixelRect, PreviewHost};
 use gpui::{
     AnyElement, Bounds, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -155,7 +154,7 @@ impl QuickLook {
 impl Render for QuickLook {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shared = Shared::get(cx);
-        let reduced = shared.settings.reduce_motion == ReduceMotion::On;
+        let reduced = crate::anim::transitions_off(&shared.settings);
         let p = theme::palette(shared.settings.theme, window);
         if self.step(reduced) {
             window.request_animation_frame();

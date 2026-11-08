@@ -35,7 +35,7 @@ impl Root {
         self.find.bar.set(if wanted { 1.0 } else { 0.0 }, now, duration);
         let shown = self.find.bar.get(now, duration);
         if self.find.bar.is_moving(now, duration) {
-            window.request_animation_frame();
+            crate::anim::request_frame(window, cx);
         }
         let list = list?;
         if shown <= 0.0 {

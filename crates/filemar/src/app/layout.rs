@@ -16,6 +16,7 @@ use gpui::{
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let bench_frame = crate::bench::frame::begin();
+        crate::anim::probe_renderer(window);
         self.sync_chrome(window, cx);
         crate::drop::begin_frame();
         crate::trace::first_frame();
@@ -118,6 +119,9 @@ impl Render for Root {
             .children(self.window_border(p, window, cx))
             .children(self.resize_edges(window))
             .children(self.pointer_tracker(cx));
+        if crate::ops::progress::take_frame_request() {
+            crate::anim::request_frame(window, cx);
+        }
         crate::bench::frame::timed(bench_frame, root, window, || self.bench_list_state(cx))
     }
 }
@@ -152,7 +156,7 @@ impl Root {
             }))
             .children(self.ops_message(p))
             .child(div().flex_1())
-            .children(self.ops_status(p, window, cx))
+            .children(self.ops_status(p, cx))
             .children(self.update_status(p, cx))
             // The renderer, like the egui app's "CPU" / "GPU" entry.
             .child(div().flex_none().mr(px(m::RESIZE_GRIP - 8.0)).text_color(p.text_tertiary).child("GPUI"));

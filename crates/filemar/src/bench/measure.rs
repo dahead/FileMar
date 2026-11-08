@@ -171,7 +171,12 @@ impl Bench {
                             .join(", ")
                     },
                 );
-                let _ = writeln!(self.out, "{:<44} {ms:7.1} ms  (renderer: GPUI on {gpu})", "Start until first frame");
+                let software = if crate::anim::software_rendering() { ", software adapter" } else { "" };
+                let _ = writeln!(
+                    self.out,
+                    "{:<44} {ms:7.1} ms  (renderer: GPUI on {gpu}{software})",
+                    "Start until first frame"
+                );
                 Step::StartLoaded
             }
             Step::StartLoaded => match list {

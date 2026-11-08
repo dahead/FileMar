@@ -61,8 +61,10 @@ impl Root {
             let label = paint::chip_label(g, count);
             paint::chip_width(label.is_empty(), text_width(window, font.as_ref(), &label, m::FONT_SMALL))
         });
-        if self.tabs.bar.animating || self.tabs.bar.drag.is_some() {
+        if self.tabs.bar.drag.is_some() {
             window.request_animation_frame();
+        } else if self.tabs.bar.animating {
+            anim::request_frame(window, cx);
         }
         let clip_right = strip.right - m::NEW_TAB_BUTTON - 4.0;
         let height = area.bottom - area.top;
