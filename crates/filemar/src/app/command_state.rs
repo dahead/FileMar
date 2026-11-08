@@ -71,6 +71,7 @@ impl Root {
                 Some(s.favorites.iter().any(|f| case.eq(f, &path)))
             }
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
+            Cmd::GroupBy(by) => Some(s.group_by == by),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::SwitchTab(k) => Some(if k == 9 {
                 self.tabs.active + 1 == self.tabs.tabs.len()

@@ -4,6 +4,7 @@
 use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_shift, key, shift};
 use filemar_core::copy_path::PathFormat;
+use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
 
@@ -136,6 +137,10 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::SortBy(SortKey::Created), View, 4, "Sort by", "Date created", true),
     sub(Cmd::SortDescending(false), View, 4, "Sort by", "Ascending", true),
     sub(Cmd::SortDescending(true), View, 4, "Sort by", "Descending", true),
+    sub(Cmd::GroupBy(GroupBy::None), View, 4, "Group by", "(None)", true),
+    sub(Cmd::GroupBy(GroupBy::Type), View, 4, "Group by", "Type", true),
+    sub(Cmd::GroupBy(GroupBy::Modified), View, 4, "Group by", "Date modified", true),
+    sub(Cmd::GroupBy(GroupBy::Size), View, 4, "Group by", "Size", true),
     c(Cmd::CalculateFolderSizes, View, 4, "Calculate folder sizes", None, true),
     c(Cmd::Refresh, View, 4, "Refresh", key(Key::F5), true),
     // ---- Go

@@ -141,6 +141,8 @@ pub struct Settings {
     // File list
     pub default_view: ViewMode,
     pub sort: SortOrder,
+    /// "Group by" of the details view.
+    pub group_by: crate::listing::group::GroupBy,
     pub column_widths: BTreeMap<String, f32>,
     /// Visible columns of the details view, in display order (Name is always among them).
     pub columns: Vec<Column>,
@@ -208,6 +210,7 @@ impl Default for Settings {
             fullscreen_show_tabs: true,
             default_view: ViewMode::Details,
             sort: SortOrder::default(),
+            group_by: Default::default(),
             column_widths: BTreeMap::new(),
             columns: Column::DEFAULT.to_vec(),
             folder_views: BTreeMap::new(),
