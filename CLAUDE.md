@@ -98,7 +98,7 @@ over again (instructions in the file header). Before implementing a feature, che
   field, menus, buttons, drop-down, slider, …, `pen.rs` line icons), `toolbar/` the command bar's buttons and
   glyphs, `commands/` the command registry (`Cmd` + table; `keymap.rs` = shortcuts in effect, user overrides from the
   settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` maps GPUI keystrokes to the
-  egui-compatible key names the settings store), `anim.rs` the interruptible ease-out animation, `network.rs` the
+  key names the settings store), `anim.rs` the interruptible ease-out animation, `network.rs` the
   network monitor, `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
   budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
   delay, own-memory figure, optional dhat heap profile), `theme/` palettes, metrics (all sizes/durations),

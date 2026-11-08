@@ -52,7 +52,6 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
             }
             PeerAnswer::Done
         }
-        PeerRequest::TakeDragged => PeerAnswer::Taken(None),
     }
 }
 

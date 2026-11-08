@@ -1,4 +1,4 @@
-//! filemar on GPUI – the phase 17 port of the egui app in `crates/filemar` (stages in `PLAN.md` phase 17).
+//! filemar, a GPUI application.
 //!
 //! Command line: like explorer.exe (`filemar [folder]`, `/select,<item>`, `shell:Downloads`, `::{CLSID}`, `file:`
 //! URLs, see `filemar_core::launch`) – with single instance (default) the folder opens as a tab in the running

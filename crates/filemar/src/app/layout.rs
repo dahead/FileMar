@@ -1,4 +1,4 @@
-//! The window's layout, like the egui app: title bar with the tabs, menu bar, navigation bar, command bar, the
+//! The window's layout: title bar with the tabs, menu bar, navigation bar, command bar, the
 //! content row (navigation pane, the active tab's list with its shells, preview pane) and the status bar; popup
 //! menus, the palette, dialogs, quick look, file operations, the dragged tab and the frame's resize handles on
 //! top. Full screen with the current tab only (Shift+F11) shows the content row alone.
@@ -164,8 +164,8 @@ impl Root {
             .child(div().flex_1())
             .children(self.ops_status(p, cx))
             .children(self.update_status(p, cx))
-            // The renderer, like the egui app's "CPU" / "GPU" entry.
-            .child(div().flex_none().mr(px(m::RESIZE_GRIP - 8.0)).text_color(p.text_tertiary).child("GPUI"));
+            // Room for the resize grip in the corner.
+            .child(div().flex_none().w(px(m::RESIZE_GRIP - 8.0)));
         self.move_handle(bar, window, cx).children(self.resize_grip(p, window))
     }
 }

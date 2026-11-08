@@ -1,8 +1,8 @@
 //! Dragging files out of a filemar window: `SHDoDragDrop` with Explorer's own data object for the items, so
 //! every target understands it and the shell draws the drag image.
 //!
-//! Threading: `DoDragDrop` runs a modal loop until the drop. On the UI thread that loop would stop winit's event
-//! handler (we are called from inside it, so winit only queues the events) and filemar would freeze while
+//! Threading: `DoDragDrop` runs a modal loop until the drop. On the UI thread that loop would stop GPUI's event
+//! handling (we are called from inside it, so the events only queue up) and filemar would freeze while
 //! dragging – and its own windows are drop targets during the drag. So the drag runs on its own STA thread
 //! (`OleInitialize`). OLE's drag loop captures the mouse (`SetCapture`) and watches the button state of its
 //! thread; capture and key state belong to a thread's input queue, and the button went down on the UI thread.
@@ -16,7 +16,7 @@
 use super::super::pidl::FolderItems;
 use super::super::util::Ole;
 use super::{data, from_dropeffect};
-use crate::dnd::{DndCallback, DndEvent, DropEffect};
+use crate::dnd::{DragEnded, DropEffect};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,13 +27,8 @@ use windows::Win32::System::Ole::{DROPEFFECT, IDropSource};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Shell::SHDoDragDrop;
 
-/// Starts the drag on its own thread; [`DndEvent::DragEnded`] follows through `events`.
-pub fn start(
-    paths: &[PathBuf],
-    allowed: DROPEFFECT,
-    dragging: &Arc<AtomicBool>,
-    events: &DndCallback,
-) -> io::Result<()> {
+/// Starts the drag on its own thread; `ended` follows.
+pub fn start(paths: &[PathBuf], allowed: DROPEFFECT, dragging: &Arc<AtomicBool>, ended: &DragEnded) -> io::Result<()> {
     if paths.is_empty() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "nothing to drag"));
     }
@@ -43,14 +38,14 @@ pub fn start(
     // SAFETY: no preconditions.
     let ui_thread = unsafe { GetCurrentThreadId() };
     let paths = paths.to_vec();
-    let (flag, events) = (dragging.clone(), events.clone());
+    let (flag, ended) = (dragging.clone(), ended.clone());
     let spawned = std::thread::Builder::new().name("drag-source".into()).spawn(move || {
         let effect = run(&paths, allowed, ui_thread).unwrap_or_else(|e| {
             eprintln!("drag & drop: dragging out failed: {e}");
             DropEffect::None
         });
         flag.store(false, Ordering::Release);
-        events(DndEvent::DragEnded(effect));
+        ended(effect);
     });
     if let Err(e) = spawned {
         dragging.store(false, Ordering::Release);

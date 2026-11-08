@@ -1,4 +1,4 @@
-//! `FILEMAR_BENCH_ONLY=show`: what the egui version photographed, opened without any outside input – the item and
+//! `FILEMAR_BENCH_ONLY=show`: the UI's popups and pages, opened without any outside input – the item and
 //! background context menus (Shift+F10 like a keyboard user), the menu bar (F10), the command palette and every
 //! settings page – each checked to be open and given a few frames. GPUI has no frame copy, so no PNGs are written;
 //! `scripts/headless.sh shot` photographs the headless window from outside.

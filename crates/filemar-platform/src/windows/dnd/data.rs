@@ -1,18 +1,15 @@
 //! Reading and writing the formats of an OLE data object that drag & drop needs: the file list (`CF_HDROP`) and
 //! the shell's drop effect values.
 
-use super::super::clipboard::{global_from, paths_from_hdrop, read_u32};
-use std::mem::ManuallyDrop;
+use super::super::clipboard::{paths_from_hdrop, read_u32};
 use std::path::PathBuf;
-use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
-use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
+use windows::Win32::Foundation::HGLOBAL;
+use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, TYMED_HGLOBAL};
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Ole::{CF_HDROP, ReleaseStgMedium};
 use windows::Win32::UI::Shell::HDROP;
 use windows::core::{PCWSTR, w};
 
-/// "Performed DropEffect" (`CFSTR_PERFORMEDDROPEFFECT`): what the target really did.
-pub const PERFORMED: PCWSTR = w!("Performed DropEffect");
 /// "Logical Performed DropEffect": the effect as the user sees it, `MOVE` also for an optimized move.
 pub const LOGICAL_PERFORMED: PCWSTR = w!("Logical Performed DropEffect");
 
@@ -49,25 +46,7 @@ pub fn paths(data: &IDataObject) -> Option<Vec<PathBuf>> {
     with_hglobal(data, CF_HDROP.0, |global| paths_from_hdrop(HDROP(global.0))).filter(|paths| !paths.is_empty())
 }
 
-/// A registered 32-bit value format such as [`PERFORMED`].
+/// A registered 32-bit value format such as [`LOGICAL_PERFORMED`].
 pub fn get_u32(data: &IDataObject, name: PCWSTR) -> Option<u32> {
     with_hglobal(data, registered(name)?, read_u32).flatten()
-}
-
-/// Stores a registered 32-bit value format in the data object (the source reads it after the drop).
-pub fn set_u32(data: &IDataObject, name: PCWSTR, value: u32) {
-    let Some(format) = registered(name) else { return };
-    let Ok(global) = global_from(&value.to_le_bytes()) else { return };
-    let medium = STGMEDIUM {
-        tymed: TYMED_HGLOBAL.0 as u32,
-        u: STGMEDIUM_0 { hGlobal: global },
-        pUnkForRelease: ManuallyDrop::new(None),
-    };
-    // SAFETY: format and medium are valid; with `fRelease = true` the data object owns the memory on success.
-    if unsafe { data.SetData(&hglobal_format(format), &medium, true) }.is_err() {
-        // SAFETY: SetData failed, so the block is still ours and freed exactly once.
-        unsafe {
-            let _ = GlobalFree(Some(global));
-        }
-    }
 }

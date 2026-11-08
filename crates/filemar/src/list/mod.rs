@@ -1,6 +1,6 @@
 //! The file list of one tab: loading (streamed from a worker), sorting and hiding on index vectors, selection,
 //! and the five views (details, list, tiles, medium and large icons), all virtualized – only visible items are
-//! painted. The list paints itself on one canvas ([`canvas`]) like the egui original, so every view, the sticky
+//! painted. The list paints itself on one canvas ([`canvas`]), so every view, the sticky
 //! column header, the rubber band and the hover/press/focus states share one geometry ([`layout`]).
 //! Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with the
 //! list is in [`actions`]; results of background work arrive in [`receive`].

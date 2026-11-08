@@ -1,4 +1,4 @@
-//! The UI of one window (the GPUI port of `crates/filemar/src/app/`): title bar with the tabs, navigation bar, the
+//! The UI of one window: title bar with the tabs, navigation bar, the
 //! active tab's file list and the status bar. Shortcuts go through the command registry ([`keyboard`]); what a
 //! command does is in [`commands`]. State shared by all windows lives in the [`Shared`](crate::shared::Shared)
 //! global.

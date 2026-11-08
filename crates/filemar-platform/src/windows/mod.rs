@@ -1,7 +1,7 @@
 //! Windows implementation of the [`Platform`] trait.
 
 mod autostart;
-pub(crate) mod chrome;
+mod border;
 mod clipboard;
 mod context_menu;
 mod default_fm;
@@ -29,11 +29,11 @@ mod tray;
 mod update;
 mod util;
 
-use crate::dnd::{DndCallback, DndWindow, NativeWindow};
+use crate::dnd::DragEnded;
 use crate::trash::SystemTrash;
 use crate::{
-    AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, ParentWindow, Platform, TrayCallback,
-    TrayHandle, TraySpec,
+    AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, NativeWindow, ParentWindow, Platform,
+    TrayCallback, TrayHandle, TraySpec,
 };
 use filemar_core::dir_reader::DirReader;
 use filemar_core::file_ops::Trash;
@@ -216,16 +216,7 @@ impl Platform for WindowsPlatform {
         clipboard::set_files(paths, cut)
     }
 
-    fn attach_dnd(&self, window: NativeWindow, events: DndCallback) -> Option<Box<dyn DndWindow>> {
-        dnd::attach(window, events)
-    }
-
-    fn start_file_drag(
-        &self,
-        paths: &[PathBuf],
-        allowed: crate::dnd::DropEffects,
-        ended: DndCallback,
-    ) -> io::Result<()> {
+    fn start_file_drag(&self, paths: &[PathBuf], allowed: crate::dnd::DropEffects, ended: DragEnded) -> io::Result<()> {
         dnd::start_file_drag(paths, allowed, ended)
     }
 
@@ -316,7 +307,7 @@ impl Platform for WindowsPlatform {
     fn attach_preview_host(
         &self,
         window: NativeWindow,
-        repaint: crate::chrome::Repaint,
+        repaint: crate::Repaint,
     ) -> Option<Box<dyn crate::preview_host::PreviewHost>> {
         preview_host::Host::attach(window, repaint).map(|h| Box::new(h) as Box<dyn crate::preview_host::PreviewHost>)
     }
@@ -329,16 +320,8 @@ impl Platform for WindowsPlatform {
         fonts::accent_colors()
     }
 
-    fn attach_chrome(
-        &self,
-        window: NativeWindow,
-        repaint: crate::chrome::Repaint,
-    ) -> Option<Box<dyn crate::chrome::WindowChrome>> {
-        chrome::attach(window, repaint)
-    }
-
     fn set_window_border_color(&self, window: NativeWindow, rgb: Option<[u8; 3]>) {
-        chrome::set_window_border_color(window, rgb);
+        border::set_window_border_color(window, rgb);
     }
 
     fn accept_virtual_files(&self, window: NativeWindow) -> bool {

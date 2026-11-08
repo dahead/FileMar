@@ -63,7 +63,7 @@ impl Root {
             });
             return;
         }
-        // Like the egui app: a dialog lists the applications (the context menu shows them as a submenu).
+        // A dialog lists the applications (the context menu shows them as a submenu).
         self.open_open_with(path, window, cx);
     }
 

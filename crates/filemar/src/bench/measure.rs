@@ -1,6 +1,6 @@
 //! The self-test's measurements as a step machine: one step after each painted frame of the measured window
 //! (start, the 100k folder, sorting, filtering, frame times, command scenarios, search, functional self-tests,
-//! memory). Lines in the log keep the egui version's format.
+//! memory). The log's line format is what `scripts/bench_compare.py` reads.
 
 use super::frame::Frame;
 use super::log::append_log;

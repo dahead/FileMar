@@ -70,7 +70,7 @@ pub fn radio_group<T: Copy + PartialEq + 'static>(
     row
 }
 
-/// Selectable chips (egui's `selectable_value` row): the chosen one is filled.
+/// A row of selectable chips: the chosen one is filled.
 pub fn chip_group<T: Copy + PartialEq + 'static>(
     id: &str,
     value: T,

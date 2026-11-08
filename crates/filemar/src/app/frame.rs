@@ -132,9 +132,9 @@ fn corner(d: Stateful<gpui::Div>) -> Stateful<gpui::Div> {
 }
 
 /// The native handles of `window` for platform calls that need them (border color, drop target).
-pub(super) fn native_window(window: &Window) -> Option<filemar_platform::dnd::NativeWindow> {
+pub(super) fn native_window(window: &Window) -> Option<filemar_platform::NativeWindow> {
     use raw_window_handle::HasDisplayHandle as _;
     let handle = raw_window_handle::HasWindowHandle::window_handle(window).ok()?.as_raw();
     let display = window.display_handle().ok()?.as_raw();
-    Some(filemar_platform::dnd::NativeWindow { window: handle, display })
+    Some(filemar_platform::NativeWindow { window: handle, display })
 }

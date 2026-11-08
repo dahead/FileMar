@@ -37,7 +37,7 @@ pub fn ensure_com() -> bool {
 }
 
 /// OLE (single-threaded COM apartment plus drag & drop and the OLE clipboard) initialized on the current thread
-/// until dropped. For own threads only: the UI thread is initialized by winit.
+/// until dropped. For own threads only: GPUI initializes OLE on the UI thread.
 pub struct Ole;
 
 impl Ole {

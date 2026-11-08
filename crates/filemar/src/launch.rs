@@ -7,10 +7,6 @@ use filemar_core::settings::Settings;
 use filemar_platform::instance::{self, Primary, Role};
 use std::path::{Path, PathBuf};
 
-/// Name of the single instance's socket. The GPUI port runs next to the egui app (`filemar`) until the switch, so
-/// it has its own name; at the switch this becomes `filemar_core::APP_NAME`.
-const INSTANCE_NAME: &str = filemar_core::APP_NAME;
-
 /// How long a restarted process (update, administrator rights) waits for the old one to quit.
 const RESTART_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
 
@@ -109,13 +105,13 @@ pub fn single_instance(command_line: &CommandLine, config_dir: &Path) -> Instanc
 /// never hands its folders to the filemar on the desktop. FNV-1a keeps the name the same across builds.
 fn instance_name(config_dir: &Path) -> String {
     if std::env::var_os("FILEMAR_CONFIG_DIR").is_none_or(|d| d.is_empty()) {
-        return INSTANCE_NAME.to_owned();
+        return filemar_core::APP_NAME.to_owned();
     }
     let hash = config_dir
         .to_string_lossy()
         .bytes()
         .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
-    format!("{INSTANCE_NAME}-{hash:016x}")
+    format!("{}-{hash:016x}", filemar_core::APP_NAME)
 }
 
 /// Whether another filemar process with this config folder runs (single instance off): then this one is not part

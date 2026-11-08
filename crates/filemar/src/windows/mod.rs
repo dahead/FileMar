@@ -1,4 +1,4 @@
-//! The open windows of the process (the GPUI port of the egui runner's window management): a registry global with
+//! The open windows of the process: a registry global with
 //! every window's session id, title, groups and screen bounds (menus of the other windows list them, tab drags
 //! find the window under the pointer), opening and closing windows ([`open`]) and saving the session with every
 //! window's tabs and geometry ([`session`]).
