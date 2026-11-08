@@ -62,7 +62,7 @@ percent-encoding = "2.3.2"
 png = "0.18.1"
 rayon = "1.12"
 resvg = { version = "0.49.0", default-features = false }
-rustix = { version = "1.1.6", features = ["event", "fs", "process", "pty", "termios"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "process", "pty", "termios", "thread"] }
 wayland-backend = { version = "0.3.17", features = ["client_system", "dlopen"] }
 wayland-client = "0.31.15"
 wl-clipboard-rs = "0.9.5"

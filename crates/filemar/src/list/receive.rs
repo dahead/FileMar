@@ -127,11 +127,15 @@ impl FileList {
         }
         if let Some(result) = done {
             self.loader = None;
+            super::budget::check(cx);
             self.error = result.err();
             if !std::mem::take(&mut self.reloading) || self.error.is_some() {
                 self.resort();
             }
             self.update_colors(cx);
+            if let Some(to) = self.scroll.after_load.take() {
+                self.scroll.reset_to = Some(to);
+            }
             self.apply_reselect(cx);
             if std::mem::take(&mut self.stale) {
                 // Changes arrived during the read: read once more (keeps the items on screen).

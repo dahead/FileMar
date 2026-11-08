@@ -6,6 +6,7 @@
 //! list is in [`actions`]; results of background work arrive in [`receive`].
 
 mod actions;
+pub mod budget;
 mod canvas;
 mod columns;
 mod compare;
@@ -137,6 +138,10 @@ pub struct FileList {
     removed: usize,
     /// Recently shown folders of this list, newest last (back/forward and up show them at once).
     cache: VecDeque<Snapshot>,
+    /// The listing was dropped for the memory budget (`budget.rs`); read again when shown.
+    unloaded: Option<budget::Unloaded>,
+    /// Last paint: when the list was last on screen (the memory budget drops the oldest first).
+    shown_at: std::time::Instant,
     /// Geometry of the last paint, for keyboard navigation and the rename field.
     layout: Layout,
     /// Window position of the content origin (scrolled) in the last paint.
@@ -212,6 +217,7 @@ impl FileList {
             cx.notify();
         })
         .detach();
+        budget::register(cx.entity().downgrade(), cx);
         let id = cx.entity_id();
         cx.on_release(move |list: &mut FileList, cx| {
             if list.icon_generation.0 != 0 && cx.has_global::<crate::icons::Icons>() {
@@ -250,6 +256,8 @@ impl FileList {
             names: NameIndex::default(),
             removed: 0,
             cache: VecDeque::new(),
+            unloaded: None,
+            shown_at: std::time::Instant::now(),
             layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL),
             origin: V2::ZERO,
             body: geom::Rect::default(),
@@ -300,8 +308,9 @@ impl FileList {
         self.mode
     }
 
+    /// The items are being read, or will be when the list is shown (dropped for the memory budget).
     pub fn is_loading(&self) -> bool {
-        self.loader.is_some()
+        self.loader.is_some() || self.unloaded.is_some()
     }
 
     /// Follows settings changed elsewhere (menu, other windows): sort order, hidden items.

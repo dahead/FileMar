@@ -31,6 +31,11 @@ pub(super) struct SecondPane {
 }
 
 impl Root {
+    /// The lists on screen: the active tab's and the second list.
+    pub fn shown_lists(&self) -> impl Iterator<Item = &Entity<FileList>> {
+        self.tabs.active_list().into_iter().chain(self.second.as_ref().map(|s| &s.list))
+    }
+
     /// The list commands act on: the second list while it has the focus, else the active tab's.
     pub fn active_list(&self) -> Option<Entity<FileList>> {
         match &self.second {

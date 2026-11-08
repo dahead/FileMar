@@ -370,6 +370,7 @@ impl Bench {
     fn finish(&mut self) -> ! {
         self.out.push('\n');
         self.flush();
+        crate::allocator::finish_profile();
         // Without the usual exit: nothing of the test is saved.
         std::process::exit(0);
     }

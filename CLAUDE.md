@@ -99,8 +99,9 @@ over again (instructions in the file header). Before implementing a feature, che
   glyphs, `commands/` the command registry (`Cmd` + table; `keymap.rs` = shortcuts in effect, user overrides from the
   settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` maps GPUI keystrokes to the
   egui-compatible key names the settings store), `anim.rs` the interruptible ease-out animation, `network.rs` the
-  network monitor, `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the private-memory
-  budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `theme/` palettes, metrics (all sizes/durations),
+  network monitor, `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
+  budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
+  delay, own-memory figure, optional dhat heap profile), `theme/` palettes, metrics (all sizes/durations),
   monospace font. `machine.toml` (core `machine`) caches the UI font family; no migration code for any file format.
 - UI texts go through core `i18n`: `t("US English text")` or `filemar_core::tf!("{} items", n)`; the English text is
   the key, German lives in `crates/filemar-core/src/i18n/de/*.rs`. Every new visible text needs a German entry.
@@ -112,9 +113,8 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–16 are done, phase 17's
-GPUI part is done and its memory part is next; the
-table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
+Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–17 are done on Linux; phase 17
+still needs the Windows build and Windows memory numbers; the table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
 when it is done – the user starts each phase explicitly.
 
 ## Hard rules
