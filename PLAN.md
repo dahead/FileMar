@@ -929,7 +929,7 @@ are tested by the user later; the GPUI crate cannot be built for Windows from Li
 numbers stay open as well.
 
 A. Lost in the GPUI port (the egui app had it):
-- [ ] Mouse back/forward buttons (X1/X2) run Back/Forward (egui `app/keyboard.rs` `side_buttons`; after the panels,
+- [x] Mouse back/forward buttons (X1/X2) run Back/Forward (egui `app/keyboard.rs` `side_buttons`; after the panels,
   so a press over the second list acts on it).
 - [ ] F2 / Rename with several items opens batch rename (`app/list_glue.rs` only handles one item; context menu and
   command bar hit the same path). Add a self-test that goes through `Cmd::Rename`.
