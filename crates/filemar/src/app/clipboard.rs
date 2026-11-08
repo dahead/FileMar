@@ -41,7 +41,7 @@ impl Root {
             let paths = match crate::archive::materialize(&paths) {
                 Ok(paths) => paths,
                 Err(e) => {
-                    let _ = tx.send(tf!("Cannot extract from the ZIP file: {}", e));
+                    let _ = tx.send(tf!("Cannot extract from the archive: {}", e));
                     return;
                 }
             };

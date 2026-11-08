@@ -31,7 +31,7 @@ impl Root {
         list.selected_items()
             .into_iter()
             .filter(|(p, dir)| {
-                !dir && p.file_name().and_then(|n| n.to_str()).is_some_and(crate::archive::is_archive_name)
+                !dir && p.file_name().and_then(|n| n.to_str()).is_some_and(crate::archive::is_extractable)
             })
             .map(|(p, _)| p)
             .collect()

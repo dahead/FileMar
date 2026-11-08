@@ -1,13 +1,17 @@
-//! ZIP archives as read-only folders, extracting and compressing.
+//! Archives (ZIP, tar, tar.gz/xz/zst) as read-only folders, extracting them (also 7z) and compressing to ZIP.
 //!
-//! A path inside an archive looks like `C:\x\a.zip\sub\dir`: the first component ending in `.zip` that is
-//! an existing file is the archive, the rest is the folder inside it.
+//! A path inside an archive looks like `C:\x\a.zip\sub\dir`: the first component with an archive ending
+//! ([`ArchiveFormat::browsable`]) that is an existing file is the archive, the rest is the folder inside it.
 
+mod cache;
 mod compress;
 mod extract;
+mod format;
+mod tar;
 
 pub use compress::{archive_name, compress};
 pub use extract::{ExtractResult, extract, extract_here};
+pub use format::ArchiveFormat;
 
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
 use std::collections::HashMap;
@@ -22,9 +26,8 @@ pub fn split_archive_path(path: &Path) -> Option<(PathBuf, String)> {
     let mut components = path.components();
     for c in components.by_ref() {
         archive.push(c);
-        let is_zip =
-            c.as_os_str().to_str().is_some_and(|s| s.len() > 4 && s[s.len() - 4..].eq_ignore_ascii_case(".zip"));
-        if is_zip && archive.is_file() {
+        let is_archive = c.as_os_str().to_str().is_some_and(|s| ArchiveFormat::browsable(s).is_some());
+        if is_archive && archive.is_file() {
             let inner: Vec<String> = components.map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
             return Some((archive, inner.join("/")));
         }
@@ -51,20 +54,14 @@ pub struct ArchiveIndex {
 
 impl ArchiveIndex {
     pub fn open(archive: &Path) -> io::Result<ArchiveIndex> {
-        let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(io::Error::other)?;
-        let mut entries: Vec<ArchiveEntry> = Vec::with_capacity(zip.len());
+        let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+        let mut entries = match ArchiveFormat::browsable(&name) {
+            Some(ArchiveFormat::Zip) | None => zip_entries(archive)?,
+            Some(format) => tar::entries(format, archive)?,
+        };
         let mut known: HashMap<String, usize> = HashMap::new();
-        for i in 0..zip.len() {
-            let file = zip.by_index_raw(i).map_err(io::Error::other)?;
-            let path = normalize(&file.name().map_err(io::Error::other)?);
-            // Unsafe names (`../x`, absolute paths) are neither shown nor extracted (zip slip).
-            if path.is_empty() || file.enclosed_name().is_none() {
-                continue;
-            }
-            let modified = file.last_modified().map_or(0, |t| dos_to_unix(&t));
-            let entry = ArchiveEntry { path, is_dir: file.is_dir(), size: file.size(), modified, index: Some(i) };
-            known.insert(entry.path.to_lowercase(), entries.len());
-            entries.push(entry);
+        for (i, e) in entries.iter().enumerate() {
+            known.insert(e.path.to_lowercase(), i);
         }
         // Add folders that only exist as prefixes of other entries, dated from their first entry.
         let mut implicit = Vec::new();
@@ -133,6 +130,23 @@ impl ArchiveIndex {
     }
 }
 
+/// The files and folders of a ZIP archive (`index` = position in the central directory).
+fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
+    let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(io::Error::other)?;
+    let mut entries: Vec<ArchiveEntry> = Vec::with_capacity(zip.len());
+    for i in 0..zip.len() {
+        let file = zip.by_index_raw(i).map_err(io::Error::other)?;
+        let path = normalize(&file.name().map_err(io::Error::other)?);
+        // Unsafe names (`../x`, absolute paths) are neither shown nor extracted (zip slip).
+        if path.is_empty() || file.enclosed_name().is_none() {
+            continue;
+        }
+        let modified = file.last_modified().map_or(0, |t| dos_to_unix(&t));
+        entries.push(ArchiveEntry { path, is_dir: file.is_dir(), size: file.size(), modified, index: Some(i) });
+    }
+    Ok(entries)
+}
+
 /// `\` -> `/`, no leading `./` or `/`, no trailing `/`.
 fn normalize(name: &str) -> String {
     let name = name.replace('\\', "/");
@@ -169,3 +183,7 @@ fn unix_to_dos(secs: i64) -> zip::DateTime {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tar_tests.rs"]
+mod tar_tests;

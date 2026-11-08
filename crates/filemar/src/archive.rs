@@ -1,15 +1,21 @@
-//! ZIP files as read-only folders: recognizing paths that lead into an archive (lexically, so the UI thread does no
-//! I/O; the loader checks for real on its worker), and extracting items to a temporary folder when they leave the
-//! archive (open, copy).
+//! Archives (ZIP, tar, tar.gz/xz/zst) as read-only folders: recognizing paths that lead into an archive (lexically,
+//! so the UI thread does no I/O; the loader checks for real on its worker), and extracting items to a temporary folder
+//! when they leave the archive (open, copy).
 
-use filemar_core::archive::{self, split_archive_path};
+use filemar_core::archive::{self, ArchiveFormat, split_archive_path};
 use filemar_core::control::Control;
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+/// An archive that opens as a folder (ZIP, tar, tar.gz/xz/zst).
 pub fn is_archive_name(name: &str) -> bool {
-    name.len() > 4 && name[name.len() - 4..].eq_ignore_ascii_case(".zip")
+    ArchiveFormat::browsable(name).is_some()
+}
+
+/// An archive filemar can extract (also 7z).
+pub fn is_extractable(name: &str) -> bool {
+    ArchiveFormat::from_name(name).is_some()
 }
 
 /// The path has a `.zip` component: it is (or leads into) an archive.

@@ -38,4 +38,10 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Pasted image.tiff", "Eingefügtes Bild.tiff"),
     ("Pasted image.ico", "Eingefügtes Bild.ico"),
     ("Pasted image.pnm", "Eingefügtes Bild.pnm"),
+    ("Cannot extract from the archive: {}", "Entpacken aus dem Archiv nicht möglich: {}"),
+    ("The archive cannot be read: {}", "Das Archiv kann nicht gelesen werden: {}"),
+    (
+        "Items in an archive: copy them (Ctrl+C) or use Extract.",
+        "Elemente in einem Archiv: kopieren (Strg+C) oder Entpacken verwenden.",
+    ),
 ];

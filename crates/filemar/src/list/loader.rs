@@ -123,9 +123,9 @@ impl Drop for Loader {
     }
 }
 
-/// Lists a folder inside a ZIP archive (the table of contents is small; no streaming).
+/// Lists a folder inside an archive (the index is cached per archive; no streaming).
 fn read_zip(archive: &std::path::Path, inner: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
-    let result = filemar_core::archive::ArchiveIndex::open(archive).and_then(|index| index.listing(inner));
+    let result = filemar_core::archive::ArchiveIndex::open_cached(archive).and_then(|index| index.listing(inner));
     match result {
         Ok(listing) => {
             match sorted {
@@ -142,7 +142,7 @@ fn read_zip(archive: &std::path::Path, inner: &str, sorted: Option<SortOrder>, t
             let _ = tx.send(Msg::Done(Ok(())));
         }
         Err(e) => {
-            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("The ZIP file cannot be read: {}", e))));
+            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("The archive cannot be read: {}", e))));
         }
     }
 }

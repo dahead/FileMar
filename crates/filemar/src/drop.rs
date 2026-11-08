@@ -279,7 +279,7 @@ pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App
             let Ok(result) = rx.await else { return };
             let _ = root.update(cx, |root, cx| match result {
                 Ok(paths) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
-                Err(e) => root.show_message(filemar_core::tf!("Cannot extract from the ZIP file: {}", e), true, cx),
+                Err(e) => root.show_message(filemar_core::tf!("Cannot extract from the archive: {}", e), true, cx),
             });
         })
         .detach();
