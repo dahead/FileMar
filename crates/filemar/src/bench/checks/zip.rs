@@ -1,12 +1,12 @@
 //! `FILEMAR_BENCH_ONLY=zip`: ZIP folders through the window – compress the selection, browse inside the archive
 //! (read-only, Up leaves it), a missing folder inside it, extract here twice ("(2)").
-//! Zip slip and "never overwrite" are covered by the core tests (`zip_archive::tests`). Test files in
+//! Zip slip and "never overwrite" are covered by the core tests (`archive::tests`). Test files in
 //! `<temp>/filemar-ziptest`.
 
 use super::super::check::{Env, Flow, StepFn, act, frames, loaded, step};
 use super::fs_util::{self, names};
 use crate::commands::Cmd;
-use filemar_core::zip_archive::ZipIndex;
+use filemar_core::archive::ArchiveIndex;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -56,7 +56,7 @@ pub fn steps() -> Vec<StepFn<State>> {
         act(|s: &mut State, e| {
             let text = e.list_messages().0.unwrap_or_default();
             e.check("Compress several items: the ZIP is named after the folder", s.zip().is_file(), text);
-            let entries = ZipIndex::open(&s.zip()).map(|z| {
+            let entries = ArchiveIndex::open(&s.zip()).map(|z| {
                 let mut v: Vec<String> =
                     z.entries.iter().map(|x| if x.is_dir { format!("{}/", x.path) } else { x.path.clone() }).collect();
                 v.sort();

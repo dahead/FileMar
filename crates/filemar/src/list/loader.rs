@@ -44,10 +44,10 @@ impl Loader {
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
         let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
-            if crate::archive::in_zip(&folder)
+            if crate::archive::in_archive(&folder)
                 && let Some((archive, inner)) = crate::archive::resolve_nested(&folder)
                     .ok()
-                    .and_then(|real| filemar_core::zip_archive::split_zip_path(&real))
+                    .and_then(|real| filemar_core::archive::split_archive_path(&real))
             {
                 read_zip(&archive, &inner, sorted, &tx);
                 wake();
@@ -125,7 +125,7 @@ impl Drop for Loader {
 
 /// Lists a folder inside a ZIP archive (the table of contents is small; no streaming).
 fn read_zip(archive: &std::path::Path, inner: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
-    let result = filemar_core::zip_archive::ZipIndex::open(archive).and_then(|index| index.listing(inner));
+    let result = filemar_core::archive::ArchiveIndex::open(archive).and_then(|index| index.listing(inner));
     match result {
         Ok(listing) => {
             match sorted {

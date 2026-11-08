@@ -201,7 +201,7 @@ impl Root {
         if filemar_core::virtual_folder::is_virtual(&dir) {
             return std::env::home_dir().unwrap_or(dir);
         }
-        while crate::archive::in_zip(&dir) {
+        while crate::archive::in_archive(&dir) {
             if !dir.pop() {
                 break;
             }

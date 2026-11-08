@@ -167,7 +167,7 @@ impl Root {
             {
                 false
             }
-            Cmd::ExtractHere | Cmd::ExtractTo => list.selected_zips() > 0,
+            Cmd::ExtractHere | Cmd::ExtractTo => list.selected_archives() > 0,
             Cmd::OpenWith | Cmd::RunAsAdmin => list.selected_count() == 1 && list.selected_folders() == 0 && !read_only,
             Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !read_only,
             Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !read_only,
@@ -187,7 +187,7 @@ impl MenuBuilder<'_> {
         let Some(list) = self.root.active_list() else { return };
         let list = list.read(self.cx);
         let (folders, count, files, zips) =
-            (list.selected_folders(), list.selected_count(), list.selected_files(), list.selected_zips());
+            (list.selected_folders(), list.selected_count(), list.selected_files(), list.selected_archives());
         // The double click action, in bold (Explorer).
         if Command::get(Cmd::Open).shown() {
             self.separator_for(0);

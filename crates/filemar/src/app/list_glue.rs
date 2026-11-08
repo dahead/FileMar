@@ -150,7 +150,7 @@ impl Root {
                 false
             }
             Cmd::FolderColor(_) => l.selected_folders() > 0 && !ro,
-            Cmd::ExtractHere | Cmd::ExtractTo => l.selected_zips() > 0,
+            Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0,
             Cmd::OpenWith | Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
             Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => !ro,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !ro,

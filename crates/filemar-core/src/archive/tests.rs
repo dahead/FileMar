@@ -22,7 +22,7 @@ fn browse_with_implicit_folders() {
     let dir = tempfile::tempdir().unwrap();
     let a = dir.path().join("a.zip");
     make_zip(&a, &[("readme.txt", "r"), ("docs/guide/one.md", "1"), ("empty/", "")]);
-    let index = ZipIndex::open(&a).unwrap();
+    let index = ArchiveIndex::open(&a).unwrap();
     let root: Vec<&str> = index.children("").unwrap().iter().map(|e| e.path.as_str()).collect();
     assert_eq!(root.len(), 3, "{root:?}");
     assert!(root.contains(&"docs"));
@@ -38,11 +38,11 @@ fn virtual_paths() {
     let dir = tempfile::tempdir().unwrap();
     let a = dir.path().join("a.zip");
     make_zip(&a, &[("x/y.txt", "")]);
-    let (archive, inner) = split_zip_path(&a.join("x").join("deeper")).unwrap();
+    let (archive, inner) = split_archive_path(&a.join("x").join("deeper")).unwrap();
     assert_eq!(archive, a);
     assert_eq!(inner, "x/deeper");
-    assert_eq!(split_zip_path(&a).unwrap().1, "");
-    assert!(split_zip_path(dir.path()).is_none());
+    assert_eq!(split_archive_path(&a).unwrap().1, "");
+    assert!(split_archive_path(dir.path()).is_none());
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn compress_and_read_back() {
     compress(std::slice::from_ref(&src), &name, &Control::new()).unwrap();
     assert_eq!(archive_name(dir.path(), std::slice::from_ref(&src)), dir.path().join("project (2).zip"));
 
-    let index = ZipIndex::open(&name).unwrap();
+    let index = ArchiveIndex::open(&name).unwrap();
     let paths: Vec<&str> = index.entries.iter().map(|e| e.path.as_str()).collect();
     assert!(paths.contains(&"project/empty"), "{paths:?}");
     assert!(paths.contains(&"project/src/main.rs"));

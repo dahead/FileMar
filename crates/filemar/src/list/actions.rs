@@ -25,18 +25,19 @@ impl FileList {
     }
 
     /// Number of selected ZIP files (Extract).
-    pub fn selected_zips(&self) -> usize {
+    pub fn selected_archives(&self) -> usize {
         self.sel
             .in_order(&self.view)
             .filter(|&i| {
-                !self.listing.item(i as usize).is_dir() && crate::archive::is_zip_name(self.listing.name(i as usize))
+                !self.listing.item(i as usize).is_dir()
+                    && crate::archive::is_archive_name(self.listing.name(i as usize))
             })
             .count()
     }
 
     /// Items inside a ZIP file (and virtual folders) cannot be changed.
     pub fn is_read_only(&self) -> bool {
-        crate::archive::in_zip(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)
+        crate::archive::in_archive(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)
     }
 
     /// Number of selected folders (folder colors apply to folders only).
@@ -59,7 +60,7 @@ impl FileList {
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
         if let [item] = items[..]
             && (self.listing.item(item as usize).is_dir()
-                || crate::archive::is_zip_name(self.listing.name(item as usize)))
+                || crate::archive::is_archive_name(self.listing.name(item as usize)))
         {
             let path = self.item_path(item as usize);
             self.navigate(path, cx);

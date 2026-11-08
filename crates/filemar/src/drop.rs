@@ -50,9 +50,9 @@ impl FileDrag {
     }
 
     /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]).
-    pub fn fill(&self, items: Vec<(PathBuf, bool)>, in_zip: bool, cx: &App) -> Arc<Drag> {
+    pub fn fill(&self, items: Vec<(PathBuf, bool)>, in_archive: bool, cx: &App) -> Arc<Drag> {
         let (paths, dirs): (Vec<PathBuf>, Vec<bool>) = items.into_iter().unzip();
-        let prepared = in_zip.then(|| {
+        let prepared = in_archive.then(|| {
             let prepared: Prepared = Default::default();
             let (cell, items) = (prepared.clone(), paths.clone());
             let spawned = std::thread::Builder::new().name("zip-drag".into()).spawn(move || {
@@ -131,7 +131,7 @@ impl Drag {
     pub fn effect_into(&self, folder: &Path, keys: DragKeys) -> DropEffect {
         let Some(first) = self.paths.first() else { return DropEffect::None };
         let case = self.case;
-        if folder.as_os_str().is_empty() || crate::archive::in_zip(folder) {
+        if folder.as_os_str().is_empty() || crate::archive::in_archive(folder) {
             return DropEffect::None;
         }
         let same_folder = first.parent().is_some_and(|p| case.path_key(p) == case.path_key(folder));
@@ -174,8 +174,8 @@ pub fn start_drag<S: DragSource + 'static>(
     source: Entity<S>,
 ) -> impl Fn(&FileDrag, Point<Pixels>, &mut Window, &mut App) -> Entity<DragBadge> {
     move |drag, offset, window, cx| {
-        let (items, in_zip) = source.read(cx).drag_items(cx);
-        let filled = drag.fill(items, in_zip, cx);
+        let (items, in_archive) = source.read(cx).drag_items(cx);
+        let filled = drag.fill(items, in_archive, cx);
         HOVER.with_borrow_mut(|h| *h = (None, None));
         let font = window.root::<crate::app::Root>().flatten().and_then(|r| r.read(cx).ui_font());
         cx.new(|_| DragBadge { drag: Some(filled), offset, font })

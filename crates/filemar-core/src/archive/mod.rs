@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 /// Splits a virtual path into the archive file and the folder inside it (`/`-separated, no leading or
 /// trailing `/`). `None` if the path does not lead into an archive.
-pub fn split_zip_path(path: &Path) -> Option<(PathBuf, String)> {
+pub fn split_archive_path(path: &Path) -> Option<(PathBuf, String)> {
     let mut archive = PathBuf::new();
     let mut components = path.components();
     for c in components.by_ref() {
@@ -33,7 +33,7 @@ pub fn split_zip_path(path: &Path) -> Option<(PathBuf, String)> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ZipEntry {
+pub struct ArchiveEntry {
     /// Full path inside the archive, `/`-separated, without trailing `/`.
     pub path: String,
     pub is_dir: bool,
@@ -45,14 +45,14 @@ pub struct ZipEntry {
 }
 
 /// The table of contents of an archive, read once.
-pub struct ZipIndex {
-    pub entries: Vec<ZipEntry>,
+pub struct ArchiveIndex {
+    pub entries: Vec<ArchiveEntry>,
 }
 
-impl ZipIndex {
-    pub fn open(archive: &Path) -> io::Result<ZipIndex> {
+impl ArchiveIndex {
+    pub fn open(archive: &Path) -> io::Result<ArchiveIndex> {
         let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(io::Error::other)?;
-        let mut entries: Vec<ZipEntry> = Vec::with_capacity(zip.len());
+        let mut entries: Vec<ArchiveEntry> = Vec::with_capacity(zip.len());
         let mut known: HashMap<String, usize> = HashMap::new();
         for i in 0..zip.len() {
             let file = zip.by_index_raw(i).map_err(io::Error::other)?;
@@ -62,7 +62,7 @@ impl ZipIndex {
                 continue;
             }
             let modified = file.last_modified().map_or(0, |t| dos_to_unix(&t));
-            let entry = ZipEntry { path, is_dir: file.is_dir(), size: file.size(), modified, index: Some(i) };
+            let entry = ArchiveEntry { path, is_dir: file.is_dir(), size: file.size(), modified, index: Some(i) };
             known.insert(entry.path.to_lowercase(), entries.len());
             entries.push(entry);
         }
@@ -76,7 +76,7 @@ impl ZipIndex {
                     break;
                 }
                 known.insert(parent.to_lowercase(), usize::MAX);
-                implicit.push(ZipEntry {
+                implicit.push(ArchiveEntry {
                     path: parent.to_owned(),
                     is_dir: true,
                     size: 0,
@@ -86,11 +86,11 @@ impl ZipIndex {
             }
         }
         entries.extend(implicit);
-        Ok(ZipIndex { entries })
+        Ok(ArchiveIndex { entries })
     }
 
     /// Entries directly inside `folder` ("" = archive root). Matching is case-insensitive.
-    pub fn children(&self, folder: &str) -> io::Result<Vec<&ZipEntry>> {
+    pub fn children(&self, folder: &str) -> io::Result<Vec<&ArchiveEntry>> {
         let folder = normalize(folder).to_lowercase();
         if !folder.is_empty() && !self.entries.iter().any(|e| e.is_dir && e.path.to_lowercase() == folder) {
             return Err(io::Error::new(io::ErrorKind::NotFound, crate::tf!("{} not found in the archive", folder)));
@@ -120,7 +120,7 @@ impl ZipIndex {
     }
 
     /// The entry at `path` and, for folders, every entry below it.
-    pub fn subtree(&self, path: &str) -> Vec<&ZipEntry> {
+    pub fn subtree(&self, path: &str) -> Vec<&ArchiveEntry> {
         let path = normalize(path).to_lowercase();
         let prefix = format!("{path}/");
         self.entries
