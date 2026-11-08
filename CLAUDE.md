@@ -113,7 +113,7 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–17 are done on Linux; phase 17
+Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–17 are done on Linux, phase 18 is next; phase 17
 still needs the Windows build and Windows memory numbers; the table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
 when it is done – the user starts each phase explicitly.
 
