@@ -93,6 +93,10 @@ fn main() {
             shared.separate();
         }
         cx.set_global(shared);
+        if bench.is_none() && !separate {
+            // "Restart apps after signing in": the windows come back after a Windows restart or update.
+            platform.register_restart();
+        }
         if bench.is_none() {
             // Update checks start 20 s after the start and wake every window when their state changes.
             cx.global::<shared::Shared>().update.start(Box::new(move || repaint()));
