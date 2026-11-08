@@ -28,6 +28,7 @@ tar = { version = "0.4.46", default-features = false }
 lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", "xz"] }
 ruzstd = "0.9"
 sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
+imagesize = "0.15"
 
 # Repository-wide checks live in the top-level tests/ folder; they run with this crate
 # because it builds fastest (no UI or platform dependencies).

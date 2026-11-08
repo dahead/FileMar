@@ -35,16 +35,22 @@ pub enum Column {
     Match,
     /// Git state of the item; shown only in Git repositories.
     Git,
+    /// Width × height of images (read from their headers).
+    Dimensions,
+    /// Playing time of audio and video files (read from their headers).
+    Duration,
 }
 
 impl Column {
-    pub const ALL: [Column; 8] = [
+    pub const ALL: [Column; 10] = [
         Column::Name,
         Column::Modified,
         Column::Type,
         Column::Size,
         Column::Created,
         Column::Attributes,
+        Column::Dimensions,
+        Column::Duration,
         Column::Status,
         Column::Git,
     ];
@@ -64,6 +70,8 @@ impl Column {
             Column::Folder => "folder",
             Column::Match => "match",
             Column::Git => "git",
+            Column::Dimensions => "dimensions",
+            Column::Duration => "duration",
         }
     }
 }

@@ -24,6 +24,7 @@ mod keys;
 mod layout;
 mod links;
 mod loader;
+mod media;
 mod nav;
 mod ops_api;
 mod paint;
@@ -130,6 +131,8 @@ pub struct FileList {
     /// Message for the status bar (e.g. a file that could not be opened) and whether it is an error.
     message: Option<(String, bool)>,
     sized: folder_sizes::SizedDirs,
+    /// Dimensions and durations read for the painted rows.
+    media: media::MediaView,
     /// After a reload: select these names again (refresh keeps the selection, rename selects the new name).
     reselect: Option<Vec<String>>,
     /// Start renaming the reselected item (a new folder or file).
@@ -261,6 +264,7 @@ impl FileList {
             error: None,
             message: None,
             sized: Default::default(),
+            media: Default::default(),
             reselect: None,
             rename_after_reselect: false,
             colors: FolderColorMap::default(),
