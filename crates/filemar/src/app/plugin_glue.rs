@@ -147,6 +147,31 @@ pub(super) fn tools_menu(root: &WeakEntity<Root>, cx: &gpui::App) -> Option<Menu
     Some(MenuEntry::Submenu { label: t("Plugins").into(), entries })
 }
 
+/// The plugins' entries of menu bar menu `menu`.
+pub(super) fn menu_bar_entries(root: &WeakEntity<Root>, menu: crate::commands::Menu, cx: &gpui::App) -> Vec<MenuEntry> {
+    use crate::commands::Menu;
+    use filemar_plugin_api::abi::*;
+    let flag = match menu {
+        Menu::File => MENUBAR_FILE,
+        Menu::Edit => MENUBAR_EDIT,
+        Menu::View => MENUBAR_VIEW,
+        Menu::Go => MENUBAR_GO,
+        Menu::Tabs => MENUBAR_TABS,
+        Menu::Favorites => MENUBAR_FAVORITES,
+        Menu::Tools => MENUBAR_TOOLS,
+        Menu::Help => MENUBAR_HELP,
+        Menu::Shell => return Vec::new(),
+    };
+    let shared = Shared::get(cx);
+    let plugins = &shared.plugins;
+    plugins
+        .ui
+        .menu_items(flag)
+        .filter_map(|item| plugins.contributions.command(&item.command))
+        .map(|c| command_entry(c, &shared.settings.shortcuts, root, None, cx))
+        .collect()
+}
+
 /// A menu entry that runs a plugin command (description as tooltip, shortcut in effect).
 fn command_entry(
     command: &PluginCommand,

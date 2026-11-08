@@ -50,6 +50,10 @@ pub struct PluginMark {
     color_dark: Option<Rgba>,
     /// The item's name is drawn in the mark's color.
     pub color_name: bool,
+    /// Drawn instead of the item's icon.
+    pub icon: Option<Icon>,
+    /// Drawn small over the item's icon.
+    pub overlay: Option<Icon>,
 }
 
 impl PluginMark {
@@ -139,6 +143,8 @@ impl ViewContributions {
             color: argb(m.color),
             color_dark: argb(m.color_dark),
             color_name: m.flags & MARK_COLOR_NAME != 0,
+            icon: self.icon(plugin, &m.icon).cloned(),
+            overlay: self.icon(plugin, &m.overlay).cloned(),
         }));
         self.generation += 1;
     }
@@ -200,6 +206,11 @@ impl ViewContributions {
     /// `plugin`'s mark with id `id`.
     pub fn mark(&self, plugin: &str, id: &str) -> Option<&Arc<PluginMark>> {
         self.marks.iter().find(|m| m.plugin == plugin && m.id == id)
+    }
+
+    /// `plugin`'s icon `id`.
+    pub fn icon(&self, plugin: &str, id: &str) -> Option<&Icon> {
+        self.icons.iter().find(|i| i.plugin == plugin && i.id == id).map(|i| &i.icon)
     }
 
     /// The icon for drives of `kind`: the first one a plugin registered for it.

@@ -54,6 +54,19 @@ pub struct Icon {
     pub height: u32,
 }
 
+impl std::fmt::Debug for Icon {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Icon({}x{})", self.width, self.height)
+    }
+}
+
+/// The same image (not merely equal pixels).
+impl PartialEq for Icon {
+    fn eq(&self, other: &Icon) -> bool {
+        Arc::ptr_eq(&self.image, &other.image)
+    }
+}
+
 pub struct Icons {
     queue: Arc<Queue>,
     /// Thumbnails wait in a queue of their own (slow, see [`worker`]).
@@ -212,6 +225,16 @@ impl Icons {
         self.live.lock().unwrap_or_else(|e| e.into_inner()).remove(&generation);
         self.queue.drop_generation(generation);
         self.thumbs.drop_generation(generation);
+    }
+
+    /// Plugins' icon or thumbnail providers changed: every image is made again when it is drawn next.
+    pub fn clear(&mut self) {
+        for (_, slot) in self.slots.drain() {
+            if let Slot::Ready { icon, .. } = slot {
+                self.evicted.push(icon.image);
+            }
+        }
+        (self.thumbnails, self.item_icons) = (0, 0);
     }
 
     /// Whether a lookup since the last call found nothing ready (the caller registers with [`Self::wait`]).

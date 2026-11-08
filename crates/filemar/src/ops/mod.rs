@@ -55,6 +55,9 @@ pub struct Operations {
     pub changed: Vec<(u64, PathBuf)>,
     /// The overall progress bar's shown value.
     pub total_glide: Glide,
+    /// Operations of plugins that ended: (plugin id, operation id, `RESULT_*`, errors), taken by
+    /// [`crate::plugins::events::operations_ended`].
+    pub plugin_results: Vec<(String, u64, u32, String)>,
     wake: Wake,
     /// Taken by the poll task when it starts.
     wake_rx: Option<UnboundedReceiver<()>>,
@@ -79,6 +82,7 @@ pub fn init(cx: &mut App) {
         finished: 0,
         changed: Vec::new(),
         total_glide: Glide::default(),
+        plugin_results: Vec::new(),
         wake,
         wake_rx: Some(rx),
     });
@@ -94,6 +98,7 @@ pub fn init(cx: &mut App) {
             }
             while rx.try_recv().is_ok() {}
             cx.update_global::<Operations, _>(|ops, _| ops.poll());
+            cx.update(crate::plugins::events::operations_ended);
         }
     })
     .detach();
@@ -102,7 +107,20 @@ pub fn init(cx: &mut App) {
 /// Starts an operation for the window with session id `origin`.
 pub fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &str, cx: &mut App) {
     init(cx);
-    cx.update_global::<Operations, _>(|ops, _| ops.start(kind, sources, target, origin));
+    cx.update_global::<Operations, _>(|ops, _| ops.start(kind, sources, target, origin, None));
+}
+
+/// Starts an operation for plugin `owner.0` (its operation id `owner.1`), on the undo stack of window `origin`.
+pub fn start_for_plugin(
+    kind: OpKind,
+    sources: Vec<PathBuf>,
+    target: Option<PathBuf>,
+    origin: &str,
+    owner: (String, u64),
+    cx: &mut App,
+) {
+    init(cx);
+    cx.update_global::<Operations, _>(|ops, _| ops.start(kind, sources, target, origin, Some(owner)));
 }
 
 impl Operations {
@@ -110,7 +128,14 @@ impl Operations {
         cx.global::<Operations>()
     }
 
-    fn start(&mut self, kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &str) {
+    fn start(
+        &mut self,
+        kind: OpKind,
+        sources: Vec<PathBuf>,
+        target: Option<PathBuf>,
+        origin: &str,
+        owner: Option<(String, u64)>,
+    ) {
         if sources.is_empty() {
             return;
         }
@@ -121,7 +146,9 @@ impl Operations {
         if self.active_count() == 0 {
             self.total_glide.reset();
         }
-        self.tasks.push(Task::new(self.next_id, origin.to_owned(), op, receiver, trash));
+        let mut task = Task::new(self.next_id, origin.to_owned(), op, receiver, trash);
+        task.owner = owner;
+        self.tasks.push(task);
         self.next_id += 1;
         let _ = self.wake.unbounded_send(());
     }
@@ -171,6 +198,15 @@ impl Operations {
                 }
                 if let Some(entry) = UndoEntry::from_outcome(kind, outcome) {
                     self.undo.push((task.origin.clone(), entry));
+                }
+                if let Some((plugin, id)) = &task.owner {
+                    use filemar_plugin_api::abi::{RESULT_CANCELLED, RESULT_FAILED, RESULT_OK};
+                    let result = match (outcome.cancelled, outcome.errors.is_empty()) {
+                        (true, _) => RESULT_CANCELLED,
+                        (false, true) => RESULT_OK,
+                        (false, false) => RESULT_FAILED,
+                    };
+                    self.plugin_results.push((plugin.clone(), *id, result, task.errors_text.clone()));
                 }
                 continue;
             }

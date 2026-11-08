@@ -65,6 +65,16 @@ impl Events {
     pub const NONE: Events = Events(0);
     /// [`crate::Event::Folder`].
     pub const FOLDER: Events = Events(abi::EVENT_FOLDER);
+    /// [`crate::Event::Selection`].
+    pub const SELECTION: Events = Events(abi::EVENT_SELECTION);
+    /// [`crate::Event::Tab`].
+    pub const TAB: Events = Events(abi::EVENT_TAB);
+    /// [`crate::Event::Theme`].
+    pub const THEME: Events = Events(abi::EVENT_THEME);
+    /// [`crate::Event::Language`].
+    pub const LANGUAGE: Events = Events(abi::EVENT_LANGUAGE);
+    /// [`crate::Event::App`].
+    pub const APP: Events = Events(abi::EVENT_APP);
 }
 
 macro_rules! bit_or {
@@ -138,6 +148,10 @@ pub struct Mark<'a> {
     pub color: Color,
     /// Draw the item's name in the mark's color in every view.
     pub color_name: bool,
+    /// Id of one of the plugin's icons drawn instead of the item's icon; empty: none.
+    pub icon: &'a str,
+    /// Id of one of the plugin's icons drawn small over the item's icon; empty: none.
+    pub overlay: &'a str,
 }
 
 /// An icon in straight RGBA; see [`crate::abi::FmIcon`].

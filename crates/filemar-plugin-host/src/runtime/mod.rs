@@ -2,14 +2,17 @@
 
 mod host_api;
 mod loader;
+mod provide;
 mod worker;
 
 pub use loader::{Loader, Module, library_loader};
 
 use crate::protocol::{self, FromHost, PluginKey, SharedStream, ToHost};
+use host_api::HostShared;
 use interprocess::local_socket::{GenericNamespaced, Stream, ToNsName, prelude::*};
 use std::collections::HashMap;
 use std::io::{self, BufReader, Read, Write};
+use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use worker::{Job, Worker};
@@ -57,6 +60,7 @@ pub fn spawn_writer(mut send: impl Write + Send + 'static) -> io::Result<Sender<
 /// Reads filemar's requests until the connection closes, then shuts the plugins down.
 pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io::Result<()> {
     let mut plugins: HashMap<PluginKey, Worker> = HashMap::new();
+    let shared = Arc::new(HostShared::default());
     let mut buf = Vec::new();
     let result = loop {
         let request = match protocol::read_frame::<ToHost>(&mut input, &mut buf) {
@@ -72,7 +76,7 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
                     let _ = out.send(FromHost::Loaded { plugin, result });
                     continue;
                 }
-                match Worker::spawn(spec, loader.clone(), out.clone()) {
+                match Worker::spawn(spec, loader.clone(), out.clone(), shared.clone()) {
                     Ok(worker) => drop(plugins.insert(plugin, worker)),
                     Err(e) => drop(out.send(FromHost::Loaded { plugin, result: Err(e.to_string()) })),
                 }
@@ -85,6 +89,11 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
                 Some(worker) => worker.send(Job::Event(call, event)),
                 None => drop(out.send(FromHost::Done { call, ok: false })),
             },
+            ToHost::Provide { call, plugin, request } => match plugins.get(&plugin) {
+                Some(worker) => worker.send(Job::Provide(call, request)),
+                None => drop(out.send(FromHost::Provided { call, data: None })),
+            },
+            ToHost::Reply { query, reply } => shared.reply(query, reply),
             ToHost::Unload { plugin } => match plugins.remove(&plugin) {
                 Some(worker) => worker.send(Job::Unload),
                 None => drop(out.send(FromHost::Unloaded { plugin })),
@@ -102,6 +111,8 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
     result
 }
 
+#[cfg(test)]
+mod api_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

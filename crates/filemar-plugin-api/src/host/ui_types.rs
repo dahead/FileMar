@@ -1,0 +1,139 @@
+//! SDK types of the UI contributions of API 0.3: buttons, toolbars, menu bar entries, status bar items, providers,
+//! settings and dialogs.
+
+use crate::abi;
+
+/// A button that runs a command; see [`crate::abi::FmButton`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Button<'a> {
+    pub id: &'a str,
+    /// Id of one of the plugin's commands.
+    pub command: &'a str,
+    /// Id of one of the plugin's toolbars; empty: the command bar.
+    pub toolbar: &'a str,
+    /// Id of one of the plugin's icons; empty: label only.
+    pub icon: &'a str,
+    /// Text on the button; empty: none (or the command's title without an icon).
+    pub label: &'a str,
+}
+
+/// A toolbar of the plugin's own; see [`crate::abi::FmToolbar`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Toolbar<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+}
+
+/// The menus of the menu bar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum MenuBarMenu {
+    File = abi::MENUBAR_FILE,
+    Edit = abi::MENUBAR_EDIT,
+    View = abi::MENUBAR_VIEW,
+    Go = abi::MENUBAR_GO,
+    Tabs = abi::MENUBAR_TABS,
+    Favorites = abi::MENUBAR_FAVORITES,
+    #[default]
+    Tools = abi::MENUBAR_TOOLS,
+    Help = abi::MENUBAR_HELP,
+}
+
+/// An entry of a menu bar menu; see [`crate::abi::FmMenuBarItem`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MenuBarItem<'a> {
+    pub id: &'a str,
+    pub command: &'a str,
+    pub menu: MenuBarMenu,
+}
+
+/// A status bar item; see [`crate::abi::FmStatusItem`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StatusItem<'a> {
+    pub id: &'a str,
+    pub text: &'a str,
+    pub tooltip: &'a str,
+    /// Id of one of the plugin's icons; empty: none.
+    pub icon: &'a str,
+    /// Command run on a click; empty: none.
+    pub command: &'a str,
+}
+
+/// What a provider provides.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum ProviderKind {
+    /// The icon of a file type.
+    #[default]
+    Icon = abi::PROVIDER_ICON,
+    /// The thumbnail of a file.
+    Thumbnail = abi::PROVIDER_THUMBNAIL,
+    /// The preview of a file (preview pane, quick look).
+    Preview = abi::PROVIDER_PREVIEW,
+    /// A section of the Properties dialog.
+    Properties = abi::PROVIDER_PROPERTIES,
+}
+
+/// A provider; see [`crate::abi::FmProvider`]. [`crate::Plugin::provide`] answers it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Provider<'a> {
+    pub id: &'a str,
+    pub kind: ProviderKind,
+    /// The heading of a Properties section.
+    pub title: &'a str,
+    /// Extensions without the dot; empty: every file.
+    pub extensions: &'a [&'a str],
+    /// Also for folders (previews, properties).
+    pub folders: bool,
+}
+
+/// The kind of a setting and its choices.
+#[derive(Clone, Copy, Debug, Default)]
+pub enum SettingKind<'a> {
+    #[default]
+    Bool,
+    Text,
+    /// A number between `min` and `max` (both 0: any).
+    Number {
+        min: f64,
+        max: f64,
+    },
+    /// One of the values, each shown with its label: `(value, label)`.
+    Choice(&'a [(&'a str, &'a str)]),
+}
+
+/// A setting on the plugin's settings page; see [`crate::abi::FmSetting`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Setting<'a> {
+    pub id: &'a str,
+    pub kind: SettingKind<'a>,
+    pub title: &'a str,
+    pub description: &'a str,
+    /// The value until the user changes it (`"true"` / `"false"` for a check box).
+    pub default: &'a str,
+}
+
+/// A dialog; see [`crate::abi::FmDialog`]. The answer comes as [`crate::Event::Dialog`].
+#[derive(Clone, Copy, Debug)]
+pub enum Dialog<'a> {
+    /// A message; `error` shows it as an error.
+    Message { title: &'a str, text: &'a str, error: bool },
+    /// A question with buttons (the first the default, the last the cancel button).
+    Question { title: &'a str, text: &'a str, buttons: &'a [&'a str] },
+    /// A text field.
+    Input { title: &'a str, text: &'a str, value: &'a str, placeholder: &'a str },
+    /// A list to pick one entry from.
+    Choice { title: &'a str, text: &'a str, choices: &'a [&'a str], selected: usize },
+}
+
+/// Id of a dialog shown with [`crate::Host::show_dialog`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct DialogId(pub u64);
+
+/// Id of a file operation started with [`crate::Host::file_operation`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct OperationId(pub u64);
+
+/// Id of a progress card started with [`crate::Host::progress_start`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ProgressId(pub u64);

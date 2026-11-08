@@ -45,7 +45,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Running", "Läuft"),
     ("Did not start: {}", "Nicht gestartet: {}"),
     ("Needs a newer filemar (plugin API {}.{}).", "Braucht ein neueres filemar (Plugin-API {}.{})."),
-    ("Made for an older filemar (plugin API {}.x).", "Für ein älteres filemar gemacht (Plugin-API {}.x)."),
+    ("Made for an older filemar (plugin API {}.{}).", "Für ein älteres filemar gemacht (Plugin-API {}.{})."),
     ("Not made for this operating system.", "Nicht für dieses Betriebssystem gemacht."),
     ("Update to {}", "Auf {} aktualisieren"),
     ("Downloading …", "Wird heruntergeladen …"),
@@ -93,4 +93,21 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ),
     ("Plugin “{}”", "Plugin „{}“"),
     ("{} (plugin “{}”)", "{} (Plugin „{}“)"),
+    // API 0.3: dialogs, file operations, notifications, toolbars and settings of plugins.
+    (
+        "The plugin “{}” wants to delete {} items permanently. This cannot be undone.",
+        "Das Plugin „{}“ möchte {} Elemente endgültig löschen. Das kann nicht rückgängig gemacht werden.",
+    ),
+    ("Delete permanently?", "Endgültig löschen?"),
+    (
+        "A plugin's dialog was not shown because another dialog is open.",
+        "Der Dialog eines Plugins wurde nicht gezeigt, weil ein anderer Dialog offen ist.",
+    ),
+    ("OK", "OK"),
+    ("Cancelling …", "Wird abgebrochen …"),
+    ("Toolbars", "Symbolleisten"),
+    ("Enter a number.", "Geben Sie eine Zahl ein."),
+    ("Enter a number from {} to {}.", "Geben Sie eine Zahl von {} bis {} ein."),
+    ("All plugins", "Alle Plugins"),
+    ("This plugin has no settings (it is not running).", "Dieses Plugin hat keine Einstellungen (es läuft nicht)."),
 ];

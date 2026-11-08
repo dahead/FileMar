@@ -87,6 +87,8 @@ pub fn exiting(cx: &mut App) {
     windows::session::collect(cx);
     cx.update_global::<Shared, _>(|s, _| s.finish());
     watch.step("session and settings saved");
+    cx.update_global::<Shared, _>(|s, _| s.plugins.exiting());
+    watch.step("plugins shut down");
     let (tray, peers) = match cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) {
         Some(r) => (r.tray.take(), r.peers.take()),
         None => (None, None),

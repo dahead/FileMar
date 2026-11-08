@@ -32,6 +32,10 @@ pub struct PluginsPage {
     adding: bool,
     /// Why the chosen file cannot be installed.
     error: Option<String>,
+    /// The plugin (id) whose settings page is shown instead of the list.
+    pub(super) settings_of: Option<String>,
+    /// The fields of that page.
+    pub(super) fields: super::plugin_settings::SettingFields,
 }
 
 impl PluginsPage {
@@ -57,7 +61,17 @@ impl Drop for PluginsPage {
     }
 }
 
-pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub fn rows(
+    d: &mut SettingsDialog,
+    r: &mut Rows,
+    s: &Settings,
+    window: &mut gpui::Window,
+    cx: &mut Context<SettingsDialog>,
+) {
+    if let Some(plugin) = d.plugins.settings_of.clone().filter(|_| !r.searching()) {
+        super::plugin_settings::page(d, r, &plugin, window, cx);
+        return;
+    }
     let p = r.p;
     r.section(t("Installed plugins"));
     if !r.searching() {

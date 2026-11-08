@@ -32,14 +32,20 @@
 //! ```
 
 pub mod abi;
+mod event;
 mod export;
 mod host;
+mod provide;
 
-pub use export::{Event, FolderReason, Invocation, Plugin};
+pub use event::{AppEvent, Event, FolderReason, OperationResult};
+pub use export::{Invocation, Plugin};
 pub use host::{
-    Align, Color, Column, Command, DriveKinds, Error, Events, FolderData, Host, Icon, LogLevel, Mark, MenuItem,
-    MenuTargets,
+    Align, Button, Clipboard, Color, Column, Command, Dialog, DialogId, DriveKinds, Error, Events, FileOperation,
+    FolderData, Host, Icon, Item, Level, ListInfo, LogLevel, Mark, MenuBarItem, MenuBarMenu, MenuItem, MenuTargets,
+    NavTarget, OperationId, ProgressId, Provider, ProviderKind, Setting, SettingKind, StatusItem, TabInfo, Theme,
+    Toolbar, Which, WindowInfo,
 };
+pub use provide::{DocLine, Document, LineStyle, ProvideRequest, Provided, SpanStyle};
 
 /// Implementation details of [`export_plugin!`]; not part of the API.
 #[doc(hidden)]

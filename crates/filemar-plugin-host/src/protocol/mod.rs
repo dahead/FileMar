@@ -1,7 +1,11 @@
 //! The internal IPC between filemar and its plugin host: length-prefixed postcard messages over a local socket.
 //!
 //! Not a public API: filemar and the host ship together, and the [`FromHost::Hello`] handshake refuses a host of
-//! another build. Change [`PROTOCOL_REVISION`] with every change of the messages below.
+//! another build. Change [`PROTOCOL_REVISION`] with every change of the messages below or of [`data`].
+
+mod data;
+
+pub use data::*;
 
 use interprocess::local_socket::Stream;
 use serde::de::DeserializeOwned;
@@ -11,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 2;
+pub const PROTOCOL_REVISION: u32 = 3;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -24,8 +28,11 @@ const MAX_FRAME: u32 = 64 << 20;
 /// filemar's number for a loaded plugin, valid for one run of the host.
 pub type PluginKey = u32;
 
-/// Number of one call from filemar to a plugin, answered by [`FromHost::Done`].
+/// Number of one call from filemar to a plugin, answered by [`FromHost::Done`] or [`FromHost::Provided`].
 pub type CallId = u64;
+
+/// Number of one query of a plugin, answered by [`ToHost::Reply`]; unique in one run of the host.
+pub type QueryId = u64;
 
 /// filemar → host.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -36,6 +43,10 @@ pub enum ToHost {
     Invoke { call: CallId, plugin: PluginKey, invocation: Invocation },
     /// Hands a plugin an event it subscribed to; answered by [`FromHost::Done`].
     Event { call: CallId, plugin: PluginKey, event: Event },
+    /// Asks a plugin's provider for data; answered by [`FromHost::Provided`].
+    Provide { call: CallId, plugin: PluginKey, request: ProvideRequest },
+    /// filemar's answer to [`FromHost::Query`].
+    Reply { query: QueryId, reply: Reply },
     /// Shuts a plugin down and unloads its library; answered by [`FromHost::Unloaded`].
     Unload { plugin: PluginKey },
     /// Shut every plugin down and exit (closing the socket alone does not reach the host's reading thread).
@@ -53,6 +64,11 @@ pub struct LoadSpec {
     pub storage_dir: PathBuf,
     /// filemar's UI language code.
     pub language: String,
+    /// filemar's version.
+    pub app_version: String,
+    pub theme: Theme,
+    /// The values of the plugin's settings the user changed: (id, value).
+    pub settings: Vec<(String, String)>,
 }
 
 /// What a command runs on; see `filemar_plugin_api::abi::FmInvocation`.
@@ -65,24 +81,8 @@ pub struct Invocation {
     pub focused: Option<String>,
 }
 
-/// An event for a plugin; see `filemar_plugin_api::abi::FmEvent`.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub enum Event {
-    /// `reason`: `FOLDER_*`.
-    Folder { folder: String, reason: u32 },
-}
-
-impl Event {
-    /// The `EVENT_*` flag a plugin subscribes to for this event.
-    pub fn flag(&self) -> u32 {
-        match self {
-            Event::Folder { .. } => filemar_plugin_api::abi::EVENT_FOLDER,
-        }
-    }
-}
-
 /// host → filemar.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum FromHost {
     /// First message after connecting.
     Hello {
@@ -134,80 +134,27 @@ pub enum FromHost {
         plugin: PluginKey,
         folder: String,
     },
-    /// Answer to [`ToHost::Invoke`]; an error was logged by the plugin.
+    /// Answer to [`ToHost::Invoke`] and [`ToHost::Event`]; an error was logged by the plugin.
     Done {
         call: CallId,
         ok: bool,
     },
-}
-
-/// Something a plugin adds to filemar. Ids are the plugin's own (filemar adds its prefix).
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub enum Contribution {
-    Command { id: String, title: String, description: String, shortcut: String },
-    MenuItem { id: String, command: String, targets: u32, extensions: Vec<String>, drive_kinds: u32 },
-    Column(Column),
-    Mark(Mark),
-    Icon(Icon),
-}
-
-impl Contribution {
-    pub fn id(&self) -> &str {
-        match self {
-            Contribution::Command { id, .. } | Contribution::MenuItem { id, .. } => id,
-            Contribution::Column(c) => &c.id,
-            Contribution::Mark(m) => &m.id,
-            Contribution::Icon(i) => &i.id,
-        }
-    }
-}
-
-/// See `filemar_plugin_api::abi::FmColumn`.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Column {
-    pub id: String,
-    pub title: String,
-    pub description: String,
-    pub width: u32,
-    pub align: u32,
-}
-
-/// See `filemar_plugin_api::abi::FmMark`.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Mark {
-    pub id: String,
-    /// Column id; empty: none.
-    pub column: String,
-    pub text: String,
-    pub label: String,
-    pub color: u32,
-    pub color_dark: u32,
-    pub flags: u32,
-}
-
-/// See `filemar_plugin_api::abi::FmIcon`: straight RGBA.
-#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Icon {
-    pub id: String,
-    pub width: u32,
-    pub height: u32,
-    pub rgba: Vec<u8>,
-    pub drive_kinds: u32,
-}
-
-impl std::fmt::Debug for Icon {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Icon({} {}x{}, drives {:#x})", self.id, self.width, self.height, self.drive_kinds)
-    }
-}
-
-/// See `filemar_plugin_api::abi::FmFolderData`.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub struct FolderData {
-    pub folder: String,
-    /// (item name, mark id).
-    pub marks: Vec<(String, String)>,
-    pub status: String,
+    /// Answer to [`ToHost::Provide`]; `None`: nothing (the plugin handed over nothing or failed).
+    Provided {
+        call: CallId,
+        data: Option<Provided>,
+    },
+    /// The plugin asks filemar something; [`ToHost::Reply`] answers.
+    Query {
+        query: QueryId,
+        plugin: PluginKey,
+        request: Query,
+    },
+    /// The plugin asks filemar to do something.
+    Act {
+        plugin: PluginKey,
+        action: Action,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]

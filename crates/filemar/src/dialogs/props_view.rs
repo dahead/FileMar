@@ -60,6 +60,18 @@ impl Render for Properties {
         if self.page_is_file() {
             body = body.child(self.hash_row(p, window, cx));
         }
+        if let Some(page) = &self.page {
+            for (title, rows) in &page.plugins {
+                let mut section = div()
+                    .flex()
+                    .flex_col()
+                    .child(div().font_weight(FontWeight::SEMIBOLD).mb(px(4.0)).child(title.clone()));
+                for (label, value) in rows {
+                    section = section.child(row(label, value.clone(), p));
+                }
+                body = body.child(section);
+            }
+        }
         modal::dialog_frame(m::PROPERTIES_WIDTH, p)
             .id("properties")
             .track_focus(&self.focus)

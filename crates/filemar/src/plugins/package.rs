@@ -207,8 +207,9 @@ mod tests {
 
     fn write_plugin(dir: &Path, id: &str, version: &str) {
         fs::create_dir_all(dir).unwrap();
+        let api = format!("{}.{}", filemar_plugin_api::abi::API_MAJOR, filemar_plugin_api::abi::API_MINOR);
         let text = format!(
-            "id = \"{id}\"\nname = \"Test\"\nversion = \"{version}\"\napi = \"0.1\"\nlibrary = \"t\"\n\
+            "id = \"{id}\"\nname = \"Test\"\nversion = \"{version}\"\napi = \"{api}\"\nlibrary = \"t\"\n\
              platforms = [\"linux\", \"windows\"]\n"
         );
         fs::write(dir.join(MANIFEST_FILE), text).unwrap();

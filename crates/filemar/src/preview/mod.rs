@@ -10,6 +10,7 @@ mod highlight;
 mod image_view;
 mod load;
 pub mod pane;
+mod plugin;
 pub mod quick_look;
 mod render;
 

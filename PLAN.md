@@ -34,7 +34,7 @@ newer than this plan go into the phase whose area they belong to.
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
-| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI 0.1, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind), Linux checked headless; next: the reference plugins Git and Blu-ray |
+| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; next: the reference plugins Git and Blu-ray, then API 0.4 for File tags |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1127,12 +1127,35 @@ Steps:
   process (folder event answered from the plugin's thread), filemar's registry and folder cache; checked
   headless on Linux with the fault plugin (column with tooltip, green names, status text following watcher
   changes, disc icon in the navigation pane and This PC, drive menu entry, status message). Windows not run.
-- [ ] API 0.3 for File tags: sort keys, group-by and quick filters, sidebar sections and entries, virtual
-  folders; later: more events (selection, tab, theme / language, start / exit), information (folder items,
-  focus, tabs, second list, theme colors), actions (navigate, select, refresh, open, clipboard, file operations
-  through filemar's engine, notifications, progress with cancel), declarative dialogs and settings pages,
-  preview / thumbnail / icon providers for files, Properties tab, translations.
-- [ ] The reference plugins: Git (moved out of the app), Blu-ray; then File tags (needs API 0.3).
+- [x] API 0.3, the rest of the decided API (2026-11-08, user: "implementiere das alles … keine Migrationen bauen"):
+  no compatibility code for older versions any more – while the major is 0 the host and the manifest check accept
+  exactly the current minor. UI: `register_button` (command bar after the custom commands, or a toolbar of the
+  plugin's own), `register_toolbar` (one row below the command bar, View → Toolbars and the command bar's View ▾ hide
+  each: setting `hidden_plugin_toolbars`), `register_menu_bar_item` (File … Help, after filemar's entries),
+  `register_status_item` / `set_status_item` (right end of the status bar, a click runs a command), `FmMark::icon` /
+  `overlay` (in every view, from the folder data), `register_provider` + `FmPluginApi::provide` (icons per type and
+  thumbnails on the icon workers, previews – image or styled document – on the preview workers, Properties sections
+  on the dialog's worker; filemar's image cache starts over when icon / thumbnail providers change),
+  `register_setting` / `get_setting` / `set_setting` (a settings page per plugin in Settings → Plugins, values in
+  the setting `plugin_settings`, `EVENT_SETTING`), `show_dialog` (message, question, text field, choice list; answer
+  as `EVENT_DIALOG`). Information: `get_list` / `get_windows` / `get_clipboard` are queries the host forwards to
+  filemar and waits for (new IPC messages `Query` / `Reply`, at most 3 s), `get_theme` is kept by the host.
+  Actions: `navigate` (current, new tab, new window, second list), `select`, `refresh`, `open`, `set_clipboard`,
+  `file_operation` (copy / move / trash through `ops` with panel, conflicts and undo in the window the user works
+  in, delete after the user confirmed, rename with undo; `EVENT_OPERATION`), `notify` (cards at the lower right, 6
+  s), `progress_start` / `_update` / `_end` / `_cancelled` (a card with Cancel: `EVENT_PROGRESS`). Events:
+  selection (once it rests), tab, theme, language (registered texts are translated again), start (after
+  subscribing) and exit (`PluginHost::shutdown` waits up to 3 s). Translations (`i18n/<language>.toml`, applied by
+  the host to everything registered, `translate`), `app_version`. Providers' answers are calls with data
+  (`Provided`, `ProviderClient` usable from any thread). Tested: unit tests, the runtime with an SDK plugin using
+  everything (queries answered while it waits), the real host process (queries, a preview, the exit event), filemar's
+  registry / notes / settings / providers; checked headless on Linux with the fault plugin, which now uses the whole
+  API (toolbar, command bar button, menu bar entry, status item following the selection, overlays, icon / thumbnail /
+  preview / Properties providers, settings page with a refused number, the dialog chain, progress with Cancel,
+  notification, query, navigate to a new tab, a copy with its result and undo, German texts after switching the
+  language, crash and turning it on again). Windows not run.
+- [ ] API 0.4 for File tags: sort keys, group-by and quick filters, sidebar sections and entries, virtual folders.
+- [ ] The reference plugins: Git (moved out of the app), Blu-ray; then File tags (needs API 0.4).
 
 Decided (user, 2026-11-08):
 

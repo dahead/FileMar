@@ -1,6 +1,6 @@
 //! Events a plugin subscribes to and the data it hands over per folder.
 
-use super::{context, read_sized, status, text};
+use super::{context, read, status, text};
 use crate::protocol::{FolderData, FromHost};
 use filemar_plugin_api::abi::{EVENT_ALL, FmFolderData, FmStatus, FmStr};
 use std::ffi::c_void;
@@ -14,15 +14,16 @@ pub(super) unsafe extern "C" fn subscribe(host: *mut c_void, events: u32) -> FmS
     }
     // SAFETY: our pointer (ABI contract).
     let ctx = unsafe { context(host) };
+    ctx.subscribed.store(events, std::sync::atomic::Ordering::Relaxed);
     ctx.send(FromHost::Subscribe { plugin: ctx.plugin, events });
     FmStatus::OK
 }
 
 pub(super) unsafe extern "C" fn set_folder_data(host: *mut c_void, data: *const FmFolderData) -> FmStatus {
-    // SAFETY: our pointer and data valid for the call (ABI contract); `size` is checked by `read_sized`.
+    // SAFETY: our pointer and data valid for the call (ABI contract); `size` is checked by `read`.
     status(unsafe {
         (|| {
-            let (ctx, d) = (context(host), read_sized(data, size_of::<FmFolderData>())?);
+            let (ctx, d) = (context(host), read(data)?);
             let (names, marks) = (d.names.as_slice(), d.marks.as_slice());
             if names.len() != marks.len() || names.len() > MAX_ITEMS {
                 return Err(FmStatus::INVALID_ARGUMENT);

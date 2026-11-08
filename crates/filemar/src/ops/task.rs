@@ -51,6 +51,8 @@ pub struct Task {
     pub(super) auto_opened: bool,
     /// Since when the task wants the panel to be shown (long-running or a new conflict), until a window shows it.
     pub(super) wants_panel: Option<Instant>,
+    /// A plugin started it: (plugin id, its operation id); it hears the result.
+    pub(super) owner: Option<(String, u64)>,
 }
 
 /// A conflict waiting for the user's decision.
@@ -117,6 +119,7 @@ impl Task {
             glide: Glide::default(),
             auto_opened: false,
             wants_panel: None,
+            owner: None,
         }
     }
 

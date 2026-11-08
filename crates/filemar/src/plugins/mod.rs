@@ -1,28 +1,39 @@
 //! filemar's side of the plugins (`docs/plugins.md`): the installed plugins and their state, the plugin host that
 //! runs them (`filemar_plugin_host::client::PluginHost`, started only while a plugin should run) and what they
-//! contributed ([`registry`]: commands and menu entries; [`view`]: columns, marks, icons, event subscriptions) and
-//! their data per folder ([`folders`]). The UI glue – events to the UI thread, messages – is [`pump`]; running a command and
-//! the menu entries are `app/plugin_glue.rs`. Installing, replacing and removing plugins is [`manage`] (files:
-//! [`package`]), updates [`updates`]; Settings → Plugins is `prefs/plugins.rs`.
+//! contributed ([`registry`]: commands and menu entries; [`view`]: columns, marks, icons, event subscriptions;
+//! [`ui`]: buttons, toolbars, menu bar entries, status bar items; [`providers`]; [`settings`]) and their data per
+//! folder ([`folders`]). The host's events are taken in [`apply`]; the UI glue – events to the UI thread, messages
+//! – is [`pump`], queries are answered in [`queries`], actions run in [`actions`], events for the plugins are sent
+//! by [`events`]; notifications and progress cards are [`notes`]. Running a command and the menu entries are
+//! `app/plugin_glue.rs`. Installing, replacing and removing plugins is [`manage`] (files: [`package`]), updates
+//! [`updates`]; Settings → Plugins is `prefs/plugins.rs`.
 //!
 //! Folders: `<config>/plugins/<folder>/` holds a plugin (manifest and library), `<config>/plugin-data/<id>/` its
 //! data.
 
+pub mod actions;
+mod apply;
+pub mod events;
 pub mod folders;
 pub mod manage;
+pub mod notes;
 pub mod package;
+pub mod providers;
 pub mod pump;
+pub mod queries;
 pub mod registry;
+pub mod settings;
+pub mod ui;
 pub mod updates;
 pub mod view;
 
-use filemar_core::settings::PluginOff;
+use filemar_core::settings::{PluginOff, Settings};
 use filemar_plugin_host::client::{
-    CallId, Contribution, Event, HostConfig, HostEvent, Invocation, LogLevel, LossCause, PluginHost,
+    Action, CallId, Event, HostConfig, Invocation, LogLevel, LossCause, PluginHost, Query, QueryId, Theme,
 };
 use filemar_plugin_host::manifest::{Incompatible, Installed, Manifest};
 use registry::Contributions;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 /// Log lines kept per plugin (shown in Settings → Plugins).
@@ -73,7 +84,9 @@ pub fn incompatible_text(why: Incompatible) -> String {
         Incompatible::NeedsNewerApi { major, minor } => {
             filemar_core::tf!("Needs a newer filemar (plugin API {}.{}).", major, minor)
         }
-        Incompatible::ApiTooOld { major } => filemar_core::tf!("Made for an older filemar (plugin API {}.x).", major),
+        Incompatible::ApiTooOld { major, minor } => {
+            filemar_core::tf!("Made for an older filemar (plugin API {}.{}).", major, minor)
+        }
         Incompatible::Platform => filemar_core::i18n::t("Not made for this operating system.").to_owned(),
     }
 }
@@ -86,7 +99,7 @@ pub struct LogLine {
 }
 
 /// Something the user should learn about (shown by [`pump`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Notice {
     /// The plugin crashed or hung the host and is turned off (recorded in the settings by the caller).
     Disabled { id: String, name: String, cause: LossCause },
@@ -100,6 +113,10 @@ pub enum Notice {
     Repaint,
     /// The plugin subscribed to folder events: tell it about the folders shown now.
     FolderEvents(String),
+    /// The plugin asks something ([`queries`]).
+    Query { plugin: String, query: QueryId, request: Query },
+    /// The plugin asks filemar to do something ([`actions`]).
+    Action { plugin: String, action: Action },
 }
 
 /// A command that runs: the window it was run from, its plugin and title, and how many lines the plugin had logged
@@ -129,7 +146,18 @@ pub struct Plugins {
     pub installed: Vec<Plugin>,
     pub contributions: Contributions,
     pub view: view::ViewContributions,
+    pub ui: ui::UiContributions,
+    pub settings: settings::SettingDefs,
     pub folders: folders::FolderCache,
+    pub notes: notes::Notes,
+    /// The theme last handed to the plugins.
+    pub theme: Theme,
+    /// The language last handed to the plugins.
+    language: String,
+    /// Plugins that got `APP_STARTED`.
+    started: HashSet<String>,
+    /// Icon or thumbnail providers changed: the cached images must be made again ([`Plugins::take_images_changed`]).
+    images_changed: bool,
     logs: HashMap<String, Log>,
     calls: HashMap<CallId, Call>,
     host: Option<PluginHost>,
@@ -151,7 +179,14 @@ impl Plugins {
             installed: Vec::new(),
             contributions: Contributions::default(),
             view: view::ViewContributions::default(),
+            ui: ui::UiContributions::default(),
+            settings: settings::SettingDefs::default(),
             folders: folders::FolderCache::default(),
+            notes: notes::Notes::default(),
+            theme: Theme::default(),
+            language: filemar_core::i18n::language().code().to_owned(),
+            started: HashSet::new(),
+            images_changed: false,
             logs: HashMap::new(),
             calls: HashMap::new(),
             host: None,
@@ -182,8 +217,8 @@ impl Plugins {
         self.logs.get(id).into_iter().flat_map(|log| &log.lines)
     }
 
-    /// Takes the result of a scan of the plugin folder and starts / stops plugins to match `off`.
-    pub fn set_installed(&mut self, scanned: Vec<Installed>, off: &BTreeMap<String, PluginOff>) {
+    /// Takes the result of a scan of the plugin folder and starts / stops plugins to match `settings.plugins_off`.
+    pub fn set_installed(&mut self, scanned: Vec<Installed>, settings: &Settings) {
         self.installed = scanned
             .into_iter()
             .map(|Installed { dir, manifest }| {
@@ -195,11 +230,13 @@ impl Plugins {
             })
             .collect();
         self.prune_updates();
-        self.sync(off);
+        self.sync(settings);
     }
 
-    /// Hands the host the plugins that should run: compatible and not in `off`. Starts the host for the first one.
-    pub fn sync(&mut self, off: &BTreeMap<String, PluginOff>) {
+    /// Hands the host the plugins that should run: compatible and not in `plugins_off`, with their stored settings.
+    /// Starts the host for the first one.
+    pub fn sync(&mut self, all: &Settings) {
+        let off = &all.plugins_off;
         let mut specs = Vec::new();
         for plugin in &mut self.installed {
             let Ok(manifest) = &plugin.manifest else { continue };
@@ -213,7 +250,9 @@ impl Plugins {
             if plugin.state != State::Running {
                 plugin.state = State::Loading;
             }
-            specs.push(filemar_plugin_host::client::PluginSpec::new(manifest, &plugin.dir, &self.data_folder));
+            let mut spec = filemar_plugin_host::client::PluginSpec::new(manifest, &plugin.dir, &self.data_folder);
+            spec.settings = settings::stored(all, &manifest.id);
+            specs.push(spec);
         }
         if self.changes.holds_host() {
             return;
@@ -235,9 +274,14 @@ impl Plugins {
                 return None;
             }
         };
-        let language = filemar_core::i18n::language().code().to_owned();
-        match PluginHost::start(HostConfig::new(exe, language), move |event| events.send(event)) {
-            Ok(host) => Some(host),
+        let mut config = HostConfig::new(exe, self.language.clone());
+        config.app_version = env!("CARGO_PKG_VERSION").to_owned();
+        config.theme = self.theme;
+        match PluginHost::start(config, move |event| events.send(event)) {
+            Ok(host) => {
+                providers::set_client(Some(host.providers()));
+                Some(host)
+            }
             Err(e) => {
                 self.set_running_state(State::Stopped(e.to_string()));
                 None
@@ -270,109 +314,21 @@ impl Plugins {
         host.send_event(plugin, Event::Folder { folder: folder.to_owned(), reason });
     }
 
-    /// Removes everything `plugin` contributed and the data it set.
-    fn remove_plugin(&mut self, plugin: &str) {
-        self.contributions.remove_plugin(plugin);
-        self.view.remove_plugin(plugin);
-        self.folders.remove_plugin(plugin);
+    /// Whether icon or thumbnail providers changed since the last call.
+    pub fn take_images_changed(&mut self) -> bool {
+        std::mem::take(&mut self.images_changed)
     }
 
-    fn clear_contributions(&mut self) {
-        self.contributions.clear();
-        self.view.clear();
-        self.folders.clear_all();
+    /// The running host, if any.
+    pub fn host(&self) -> Option<&PluginHost> {
+        self.host.as_ref()
     }
 
-    fn contribute(&mut self, plugin: &str, contribution: Contribution) -> Option<Notice> {
-        match contribution {
-            Contribution::Column(c) => self.view.add_column(plugin, c),
-            Contribution::Mark(m) => self.view.add_mark(plugin, m),
-            Contribution::Icon(i) => self.view.add_icon(plugin, i),
-            other => {
-                self.contributions.add(plugin, other);
-                return None;
-            }
+    /// Hands `event` to `plugin` (answers to its dialogs and operations, settings the user changed).
+    pub fn send_event(&self, plugin: &str, event: Event) {
+        if let Some(host) = &self.host {
+            host.send_event(plugin, event);
         }
-        Some(Notice::Repaint)
-    }
-
-    /// Takes one event of the host; returns what the user should learn about it.
-    pub fn apply(&mut self, event: HostEvent) -> Option<Notice> {
-        match event {
-            HostEvent::Loaded { plugin } => self.set_state(&plugin, State::Running),
-            HostEvent::LoadFailed { plugin, reason } => {
-                self.remove_plugin(&plugin);
-                self.set_state(&plugin, State::Failed(reason.clone()));
-                let text = filemar_core::tf!("The plugin “{}” could not be started: {}", self.name(&plugin), reason);
-                return Some(Notice::Status { text, error: true });
-            }
-            HostEvent::Contributed { plugin, contribution } => return self.contribute(&plugin, contribution),
-            HostEvent::Withdrawn { plugin, ids } => {
-                self.contributions.withdraw(&plugin, &ids);
-                self.view.withdraw(&plugin, &ids);
-                return Some(Notice::Repaint);
-            }
-            HostEvent::Unloaded { plugin } => {
-                self.remove_plugin(&plugin);
-                if self.state_of(&plugin) == Some(&State::Running) {
-                    self.set_state(&plugin, State::Loading);
-                }
-                return Some(Notice::Repaint);
-            }
-            HostEvent::Log { plugin, level, text } => self.push_log(plugin, level, text),
-            HostEvent::Status { plugin: _, error, text } => return Some(Notice::Status { text, error }),
-            HostEvent::Subscribed { plugin, events } => {
-                let folder = filemar_plugin_api::abi::EVENT_FOLDER;
-                let new = events & folder != 0 && !self.view.subscribers(folder).any(|p| p == plugin);
-                self.view.subscribe(&plugin, events);
-                return new.then_some(Notice::FolderEvents(plugin));
-            }
-            HostEvent::FolderData { plugin, data } => {
-                self.folders.set(&plugin, data, &self.view);
-                return Some(Notice::Repaint);
-            }
-            HostEvent::FolderCleared { plugin, folder } => {
-                self.folders.clear(&plugin, &folder);
-                return Some(Notice::Repaint);
-            }
-            HostEvent::CallDone { call, ok } => {
-                let call = self.calls.remove(&call)?;
-                if ok {
-                    return None;
-                }
-                let text = match self.error_since(&call.plugin, call.logged) {
-                    Some(reason) => filemar_core::tf!("“{}” failed: {}", call.title, reason),
-                    None => filemar_core::tf!("“{}” failed.", call.title),
-                };
-                return Some(Notice::CallFailed { window: call.window, text });
-            }
-            HostEvent::HostLost { .. } => {
-                self.clear_contributions();
-                for plugin in &mut self.installed {
-                    if plugin.state == State::Running {
-                        plugin.state = State::Loading;
-                    }
-                }
-                return Some(Notice::Repaint);
-            }
-            HostEvent::Disabled { plugin, cause } => {
-                self.remove_plugin(&plugin);
-                let why = match cause {
-                    LossCause::Crash => PluginOff::Crashed,
-                    LossCause::Hang => PluginOff::Hung,
-                };
-                self.set_state(&plugin, State::Off(why));
-                return Some(Notice::Disabled { name: self.name(&plugin), id: plugin, cause });
-            }
-            HostEvent::Idle => return self.host_idle(),
-            HostEvent::Stopped { reason } => {
-                self.clear_contributions();
-                self.set_running_state(State::Stopped(reason.clone()));
-                let text = filemar_core::tf!("Plugins are off: {}", reason);
-                return Some(Notice::Status { text, error: true });
-            }
-        }
-        None
     }
 
     /// The newest error `plugin` logged after its `logged`-th line.

@@ -87,8 +87,8 @@ impl Contributions {
                 let plugin = plugin.to_owned();
                 self.menu_items.push(PluginMenuItem { plugin, id, command, targets, extensions, drive_kinds });
             }
-            // Kept by `super::view`.
-            Contribution::Column(_) | Contribution::Mark(_) | Contribution::Icon(_) => {}
+            // Kept by `super::view`, `super::ui`, `super::providers` and `super::settings`.
+            _ => {}
         }
     }
 

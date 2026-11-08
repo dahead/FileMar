@@ -12,11 +12,20 @@ use gpui::{BorrowAppContext as _, Context};
 impl Root {
     /// What follows the table's commands in `menu`.
     pub(super) fn menu_extras(&self, menu: Menu, cx: &mut Context<Self>) -> Vec<MenuEntry> {
-        match menu {
+        let mut out = match menu {
             Menu::Shell => self.shell_lists(cx),
             Menu::Tools => self.custom_entries(cx),
+            Menu::View => {
+                super::plugin_ui::toolbars_menu(cx).map(|e| vec![MenuEntry::Separator, e]).unwrap_or_default()
+            }
             _ => Vec::new(),
+        };
+        let plugin_entries = super::plugin_glue::menu_bar_entries(&cx.weak_entity(), menu, cx);
+        if !plugin_entries.is_empty() {
+            out.push(MenuEntry::Separator);
+            out.extend(plugin_entries);
         }
+        out
     }
 
     fn shell_lists(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {

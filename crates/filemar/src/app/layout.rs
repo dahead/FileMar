@@ -30,6 +30,7 @@ impl Render for Root {
         };
         let bars = !self.chrome.tab_only;
         self.sync_compare(cx);
+        self.sync_plugin_events(p, cx);
         if let Some(message) = Shared::get(cx).network.take_message() {
             self.show_message(message, true, cx);
         }
@@ -85,6 +86,7 @@ impl Render for Root {
             // A shell tab has no files to act on: no command bar.
             if !self.tabs.active_tab().terms.shell_tab && Shared::get(cx).settings.show_command_bar {
                 root = root.child(self.command_bar(p, window, cx));
+                root = root.children(self.plugin_toolbars(p, window, cx));
             }
             root = root.children(self.chips_bar(p, window, cx));
         }
@@ -115,6 +117,7 @@ impl Render for Root {
             root = root.child(self.status_bar(p, window, cx));
         }
         let root = root
+            .children(self.plugin_notes(p, cx))
             .children(self.ops_layers(p, window, cx))
             .child(self.quick_look_element())
             .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
@@ -164,6 +167,7 @@ impl Root {
             }))
             .children(self.ops_message(p))
             .child(div().flex_1())
+            .children(self.plugin_status_items(p, cx))
             .children(self.ops_status(p, cx))
             .children(self.update_status(p, cx))
             // Room for the resize grip in the corner.

@@ -1,0 +1,171 @@
+//! Providers in the Rust SDK: what filemar asks ([`ProvideRequest`]) and what a plugin hands back ([`Provided`]).
+
+use crate::ProviderKind;
+use crate::abi::{self, FmDocLine, FmDocSpan, FmProvideRequest, FmProvideSink, FmProvided, FmRow, FmStr};
+use std::ffi::c_void;
+
+/// What filemar asks one of the plugin's providers for.
+#[derive(Clone, Debug)]
+pub struct ProvideRequest<'a> {
+    /// Id of the provider.
+    pub provider: &'a str,
+    pub kind: ProviderKind,
+    /// Full path of the file or folder; empty for an icon (a file type).
+    pub path: &'a str,
+    /// Lowercase extension without the dot.
+    pub extension: &'a str,
+    /// Icons and thumbnails: the size filemar draws at, in pixels.
+    pub pixels: u32,
+    /// Properties: every item the dialog shows.
+    pub paths: Vec<&'a str>,
+}
+
+impl<'a> ProvideRequest<'a> {
+    /// # Safety
+    /// `raw` must be null or point to a valid request whose strings live for `'a`.
+    pub(crate) unsafe fn from_raw(raw: *const FmProvideRequest) -> Option<ProvideRequest<'a>> {
+        // SAFETY: the caller guarantees a valid pointer; `size` is read first.
+        unsafe {
+            if raw.is_null() || (*raw).size < size_of::<FmProvideRequest>() {
+                return None;
+            }
+            let r = *raw;
+            let kind = match r.kind {
+                abi::PROVIDER_ICON => ProviderKind::Icon,
+                abi::PROVIDER_THUMBNAIL => ProviderKind::Thumbnail,
+                abi::PROVIDER_PREVIEW => ProviderKind::Preview,
+                abi::PROVIDER_PROPERTIES => ProviderKind::Properties,
+                _ => return None,
+            };
+            Some(ProvideRequest {
+                provider: r.provider.as_str().ok()?,
+                kind,
+                path: r.path.as_str().ok()?,
+                extension: r.extension.as_str().ok()?,
+                pixels: r.pixels,
+                paths: r.paths.as_slice().iter().filter_map(|p| p.as_str().ok()).collect(),
+            })
+        }
+    }
+}
+
+/// How a line of a [`Document`] is set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LineStyle {
+    #[default]
+    Body,
+    Mono,
+    /// Level 1–6.
+    Heading(u8),
+    /// Indentation steps (0–8).
+    Bullet(u8),
+    Quote,
+    Code,
+}
+
+/// How a run of text is set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum SpanStyle {
+    #[default]
+    Text = abi::SPAN_TEXT,
+    Secondary = abi::SPAN_SECONDARY,
+    Accent = abi::SPAN_ACCENT,
+    Code = abi::SPAN_CODE,
+    Keyword = abi::SPAN_KEYWORD,
+    String = abi::SPAN_STRING,
+    Number = abi::SPAN_NUMBER,
+    Comment = abi::SPAN_COMMENT,
+}
+
+/// A line of a [`Document`]: runs of text (no line breaks) in their styles.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DocLine {
+    pub style: LineStyle,
+    pub spans: Vec<(String, SpanStyle)>,
+}
+
+impl DocLine {
+    /// A line of one run.
+    pub fn new(style: LineStyle, text: impl Into<String>) -> DocLine {
+        DocLine { style, spans: vec![(text.into(), SpanStyle::Text)] }
+    }
+}
+
+/// A styled document for the preview.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Document {
+    pub lines: Vec<DocLine>,
+    /// Long lines wrap.
+    pub wrap: bool,
+}
+
+/// What a provider hands back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Provided {
+    /// Straight RGBA, `width * height * 4` bytes.
+    Image { width: u32, height: u32, rgba: Vec<u8> },
+    /// A document; `caption` is shown under the item's name.
+    Document { document: Document, caption: String },
+    /// Label / value rows of a Properties section.
+    Rows(Vec<(String, String)>),
+}
+
+/// Hands `data` to the host's sink.
+///
+/// # Safety
+/// `sink` and `user` must be the host's, valid for this call.
+pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvideSink) {
+    let mut raw = FmProvided {
+        size: size_of::<FmProvided>(),
+        kind: abi::DATA_NONE,
+        width: 0,
+        height: 0,
+        rgba: std::ptr::null(),
+        lines: std::ptr::null(),
+        line_count: 0,
+        wrap: 0,
+        rows: std::ptr::null(),
+        row_count: 0,
+        caption: FmStr::EMPTY,
+    };
+    // Kept alive until the sink returned.
+    let (mut spans, mut lines, mut rows): (Vec<Vec<FmDocSpan>>, Vec<FmDocLine>, Vec<FmRow>) = Default::default();
+    match data {
+        Provided::Image { width, height, rgba } => {
+            if (*width as usize) * (*height as usize) * 4 != rgba.len() {
+                return;
+            }
+            (raw.kind, raw.width, raw.height, raw.rgba) = (abi::DATA_IMAGE, *width, *height, rgba.as_ptr());
+        }
+        Provided::Document { document, caption } => {
+            spans = document
+                .lines
+                .iter()
+                .map(|l| l.spans.iter().map(|(t, s)| FmDocSpan { text: FmStr::new(t), style: *s as u32 }).collect())
+                .collect();
+            lines = document.lines.iter().zip(&spans).map(|(l, s)| doc_line(l.style, s)).collect();
+            (raw.kind, raw.lines, raw.line_count) = (abi::DATA_DOCUMENT, lines.as_ptr(), lines.len());
+            (raw.wrap, raw.caption) = (u32::from(document.wrap), FmStr::new(caption));
+        }
+        Provided::Rows(r) => {
+            rows = r.iter().map(|(l, v)| FmRow { label: FmStr::new(l), value: FmStr::new(v) }).collect();
+            (raw.kind, raw.rows, raw.row_count) = (abi::DATA_ROWS, rows.as_ptr(), rows.len());
+        }
+    }
+    // SAFETY: guaranteed by the caller; `raw` and everything it points to live until the sink returns.
+    unsafe { sink(user, &raw) };
+    drop((spans, lines, rows));
+}
+
+fn doc_line(style: LineStyle, spans: &[FmDocSpan]) -> FmDocLine {
+    let (style, level) = match style {
+        LineStyle::Body => (abi::LINE_BODY, 0),
+        LineStyle::Mono => (abi::LINE_MONO, 0),
+        LineStyle::Heading(l) => (abi::LINE_HEADING, u32::from(l)),
+        LineStyle::Bullet(l) => (abi::LINE_BULLET, u32::from(l)),
+        LineStyle::Quote => (abi::LINE_QUOTE, 0),
+        LineStyle::Code => (abi::LINE_CODE, 0),
+    };
+    FmDocLine { style, level, spans: spans.as_ptr(), span_count: spans.len() }
+}

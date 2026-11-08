@@ -9,12 +9,17 @@ mod blame;
 mod session;
 mod supervisor;
 
-pub use crate::protocol::{CallId, Column, Contribution, Event, FolderData, Icon, Invocation, LogLevel, Mark};
+pub use crate::protocol::{
+    Action, Button, CallId, Clipboard, Column, Contribution, Dialog, DocLine, Event, FolderData, Icon, Invocation,
+    Item, ListInfo, LogLevel, Mark, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Setting, StatusItem,
+    TabInfo, Theme, WindowInfo,
+};
 
 use crate::manifest::Manifest;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{Sender, channel, sync_channel};
 use std::time::Duration;
 use supervisor::{Input, Request, Supervisor};
 
@@ -23,14 +28,24 @@ use supervisor::{Input, Request, Supervisor};
 pub struct HostConfig {
     /// The `filemar-plugin-host` executable.
     pub host_exe: PathBuf,
-    /// filemar's UI language code, handed to the plugins.
+    /// filemar's UI language code, handed to the plugins ([`PluginHost::set_language`] changes it).
     pub language: String,
+    /// filemar's version.
+    pub app_version: String,
+    /// filemar's theme ([`PluginHost::set_theme`] changes it).
+    pub theme: Theme,
     pub timeouts: Timeouts,
 }
 
 impl HostConfig {
     pub fn new(host_exe: PathBuf, language: String) -> HostConfig {
-        HostConfig { host_exe, language, timeouts: Timeouts::default() }
+        HostConfig {
+            host_exe,
+            language,
+            app_version: String::new(),
+            theme: Theme::default(),
+            timeouts: Timeouts::default(),
+        }
     }
 
     /// `filemar-plugin-host` next to the running executable (both ship together).
@@ -65,6 +80,8 @@ pub struct PluginSpec {
     pub library: PathBuf,
     /// Its storage folder (created by the host).
     pub storage_dir: PathBuf,
+    /// The values of its settings the user changed: (id, value).
+    pub settings: Vec<(String, String)>,
 }
 
 impl PluginSpec {
@@ -74,6 +91,7 @@ impl PluginSpec {
             id: manifest.id.clone(),
             library: manifest.library_path(dir),
             storage_dir: storage_root.join(&manifest.id),
+            settings: Vec::new(),
         }
     }
 }
@@ -87,7 +105,7 @@ pub enum LossCause {
 }
 
 /// What happened in the host. `plugin` is the manifest id.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum HostEvent {
     /// The plugin is running; its contributions arrived just before.
     Loaded {
@@ -141,6 +159,17 @@ pub enum HostEvent {
         call: CallId,
         ok: bool,
     },
+    /// The plugin asks something; answer with [`PluginHost::reply`] (it waits a few seconds at most).
+    Query {
+        plugin: String,
+        query: QueryId,
+        request: Query,
+    },
+    /// The plugin asks filemar to do something.
+    Action {
+        plugin: String,
+        action: Action,
+    },
     /// The host died: every contribution of every plugin is gone. The plugins that are not disabled load again in
     /// a new host (`Loaded` with their contributions follows).
     HostLost {
@@ -165,16 +194,92 @@ pub enum HostEvent {
 /// filemar's handle to the plugin host. Dropping it shuts the host down in the background.
 pub struct PluginHost {
     inbox: Sender<Input>,
-    next_call: AtomicU64,
+    next_call: Arc<AtomicU64>,
+    timeouts: Timeouts,
+}
+
+/// Answers plugins' queries from any thread; see [`PluginHost::replier`].
+#[derive(Clone)]
+pub struct Replier(Sender<Input>);
+
+impl Replier {
+    pub fn reply(&self, query: QueryId, reply: Reply) {
+        let _ = self.0.send(Input::Reply(query, reply));
+    }
+}
+
+/// Asks plugins' providers from any thread (icon, thumbnail and preview workers); see [`PluginHost::providers`].
+#[derive(Clone)]
+pub struct ProviderClient {
+    inbox: Sender<Input>,
+    next_call: Arc<AtomicU64>,
+    timeout: Duration,
+}
+
+impl ProviderClient {
+    /// Asks `plugin`'s provider and waits for the answer (at most the call timeout); `None` when the plugin is not
+    /// running, hands over nothing, fails or is too slow (then it counts as hung, like a slow command).
+    pub fn provide(&self, plugin: &str, request: ProvideRequest) -> Option<Provided> {
+        let call = self.next_call.fetch_add(1, Ordering::Relaxed);
+        let (reply, answer) = sync_channel(1);
+        let input = Input::Provide { call, plugin: plugin.to_owned(), request, reply };
+        self.inbox.send(input).ok()?;
+        answer.recv_timeout(self.timeout + Duration::from_secs(1)).ok().flatten()
+    }
 }
 
 impl PluginHost {
     /// Starts the supervisor thread; the host process starts with the first non-empty [`PluginHost::set_plugins`].
     pub fn start(config: HostConfig, on_event: impl FnMut(HostEvent) + Send + 'static) -> std::io::Result<PluginHost> {
         let (inbox, rx) = channel();
+        let timeouts = config.timeouts;
         let supervisor = Supervisor::new(config, inbox.clone(), on_event);
         std::thread::Builder::new().name("plugin supervisor".into()).spawn(move || supervisor.run(&rx))?;
-        Ok(PluginHost { inbox, next_call: AtomicU64::new(1) })
+        Ok(PluginHost { inbox, next_call: Arc::new(AtomicU64::new(1)), timeouts })
+    }
+
+    /// A handle for asking the plugins' providers from other threads.
+    pub fn providers(&self) -> ProviderClient {
+        ProviderClient { inbox: self.inbox.clone(), next_call: self.next_call.clone(), timeout: self.timeouts.call }
+    }
+
+    /// Answers a [`HostEvent::Query`].
+    pub fn reply(&self, query: QueryId, reply: Reply) {
+        let _ = self.inbox.send(Input::Reply(query, reply));
+    }
+
+    /// A handle for answering queries from other threads (an answer read by a worker).
+    pub fn replier(&self) -> Replier {
+        Replier(self.inbox.clone())
+    }
+
+    /// Hands every loaded plugin `event` (theme, language, start and exit: the host updates what it keeps and
+    /// passes it on to the plugins that subscribed); the answers are [`HostEvent::CallDone`]s nobody waits for.
+    pub fn broadcast(&self, event: Event) {
+        let _ = self.inbox.send(Input::Broadcast(event));
+    }
+
+    /// Ends the host at filemar's exit: the plugins get the events sent before, are shut down, and the host process
+    /// ends (killed after a grace period); waits at most `timeout` for it.
+    pub fn shutdown(self, timeout: Duration) {
+        let (done, gone) = sync_channel(1);
+        let _ = self.inbox.send(Input::Quit(Some(done)));
+        let _ = gone.recv_timeout(timeout);
+    }
+
+    /// filemar's theme changed: the plugins learn it now and get it when they load.
+    pub fn set_theme(&self, theme: Theme) {
+        let _ = self.inbox.send(Input::Theme(theme));
+    }
+
+    /// filemar's language changed (see [`PluginHost::set_theme`]).
+    pub fn set_language(&self, language: String) {
+        let _ = self.inbox.send(Input::Language(language));
+    }
+
+    /// The user changed setting `id` of `plugin`: it gets an event now and the value when it loads again.
+    pub fn set_setting(&self, plugin: &str, id: String, value: String) {
+        let _ = self.inbox.send(Input::Setting { plugin: plugin.to_owned(), id, value });
     }
 
     /// The plugins that should run: missing ones are loaded, others unloaded; an empty list stops the host (waiting
@@ -202,6 +307,6 @@ impl PluginHost {
 
 impl Drop for PluginHost {
     fn drop(&mut self) {
-        let _ = self.inbox.send(Input::Quit);
+        let _ = self.inbox.send(Input::Quit(None));
     }
 }

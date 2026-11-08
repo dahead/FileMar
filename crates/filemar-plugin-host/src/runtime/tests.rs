@@ -57,7 +57,9 @@ pub(super) fn test_loader() -> Loader {
         if path == Path::new("echo") {
             Ok(Module::linked(echo_init))
         } else {
-            super::view_tests::linked(path).ok_or_else(|| "no such library".into())
+            super::view_tests::linked(path)
+                .or_else(|| super::api_tests::linked(path))
+                .ok_or_else(|| "no such library".into())
         }
     })
 }
@@ -69,6 +71,9 @@ pub(super) fn load(plugin: PluginKey, library: &str, storage: &Path) -> ToHost {
         library: PathBuf::from(library),
         storage_dir: storage.join(library),
         language: "en".into(),
+        app_version: "9.9.9".into(),
+        theme: crate::protocol::Theme::default(),
+        settings: vec![("flag".into(), "false".into())],
     })
 }
 

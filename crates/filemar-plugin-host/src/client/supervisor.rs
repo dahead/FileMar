@@ -3,9 +3,11 @@
 use super::blame::{Blame, RestartBudget};
 use super::session::Session;
 use super::{Event, HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
-use crate::protocol::{self, CallId, FromHost, LoadSpec, PluginKey, ToHost};
+use crate::protocol::{
+    self, CallId, FromHost, LoadSpec, PluginKey, ProvideRequest, Provided, QueryId, Reply, Theme, ToHost,
+};
 use std::collections::{HashMap, HashSet};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::time::{Duration, Instant};
 
 /// Restarts allowed within [`RESTART_WINDOW`] before the host stays off.
@@ -23,17 +25,37 @@ pub enum Input {
         plugin: String,
         request: Request,
     },
+    /// A provider call; the answer goes to `reply` (dropped: nothing).
+    Provide {
+        call: CallId,
+        plugin: String,
+        request: ProvideRequest,
+        reply: SyncSender<Option<Provided>>,
+    },
+    /// filemar's answer to a plugin's query.
+    Reply(QueryId, Reply),
+    /// An event for every loaded plugin.
+    Broadcast(Event),
+    Theme(Theme),
+    Language(String),
+    Setting {
+        plugin: String,
+        id: String,
+        value: String,
+    },
     /// A message of the host started as the given generation.
     Host(u64, FromHost),
     /// The connection of that generation ended.
     Lost(u64),
-    Quit,
+    /// Ends the host; the sender (if any) hears when it is gone.
+    Quit(Option<SyncSender<()>>),
 }
 
 /// What a call asks of a plugin.
 pub enum Request {
     Invoke(Invocation),
     Event(Event),
+    Provide(ProvideRequest),
 }
 
 /// Something the host has to answer in time.
@@ -92,6 +114,9 @@ pub struct Supervisor<F> {
     generation: u64,
     /// The host stays off until the next `SetPlugins` (see [`HostEvent::Stopped`]).
     halted: bool,
+    /// Provider calls waiting for their answer.
+    waiting: HashMap<CallId, SyncSender<Option<Provided>>>,
+    next_call: CallId,
 }
 
 impl<F: FnMut(HostEvent)> Supervisor<F> {
@@ -107,6 +132,9 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             live: None,
             generation: 0,
             halted: false,
+            waiting: HashMap::new(),
+            // Far from the ids `PluginHost` hands out.
+            next_call: 1 << 62,
         }
     }
 
@@ -128,7 +156,6 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 },
             };
             match input {
-                Input::Quit => break,
                 Input::SetPlugins(plugins) => {
                     self.wanted = plugins;
                     self.disabled.clear();
@@ -142,7 +169,41 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                         self.emit(HostEvent::Idle);
                     }
                 }
-                Input::Call { call, plugin, request } => self.call(call, &plugin, request),
+                Input::Call { call, plugin, request } => {
+                    self.call(call, &plugin, request);
+                }
+                Input::Provide { call, plugin, request, reply } => {
+                    if self.call(call, &plugin, Request::Provide(request)) {
+                        self.waiting.insert(call, reply);
+                    }
+                }
+                Input::Reply(query, reply) => self.send_all(&[ToHost::Reply { query, reply }]),
+                Input::Broadcast(event) => self.broadcast(&event),
+                Input::Theme(theme) => {
+                    self.config.theme = theme;
+                    self.broadcast(&Event::Theme(theme));
+                }
+                Input::Language(language) => {
+                    self.config.language.clone_from(&language);
+                    self.broadcast(&Event::Language(language));
+                }
+                Input::Setting { plugin, id, value } => {
+                    if let Some(spec) = self.wanted.iter_mut().find(|w| w.id == plugin) {
+                        spec.settings.retain(|(i, _)| *i != id);
+                        spec.settings.push((id.clone(), value.clone()));
+                    }
+                    let call = self.new_call();
+                    self.call(call, &plugin, Request::Event(Event::Setting { id, value }));
+                }
+                Input::Quit(done) => {
+                    if let Some(live) = self.live.take() {
+                        live.session.close(CLOSE_GRACE);
+                    }
+                    if let Some(done) = done {
+                        let _ = done.try_send(());
+                    }
+                    return;
+                }
                 Input::Host(generation, message) if self.is_current(generation) => self.on_message(message),
                 Input::Lost(generation) if self.is_current(generation) => self.lose(LossCause::Crash, None),
                 Input::Host(..) | Input::Lost(_) => {}
@@ -188,6 +249,9 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     library: spec.library.clone(),
                     storage_dir: spec.storage_dir.clone(),
                     language: self.config.language.clone(),
+                    app_version: self.config.app_version.clone(),
+                    theme: self.config.theme,
+                    settings: spec.settings.clone(),
                 }));
             }
         }
@@ -239,18 +303,40 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         }
     }
 
-    fn call(&mut self, call: CallId, id: &str, request: Request) {
+    /// Sends a call to a ready plugin; false (and, for commands and events, a failed `CallDone`) when it is not.
+    fn call(&mut self, call: CallId, id: &str, request: Request) -> bool {
         let target = self.live.as_mut().and_then(|live| {
             let key = live.key_of(id).filter(|key| live.plugins[key].state == State::Ready)?;
             live.pending.insert(Pending::Call(call), (Some(key), Instant::now() + self.config.timeouts.call));
             Some(key)
         });
-        match target {
-            Some(plugin) => self.send_all(&[match request {
-                Request::Invoke(invocation) => ToHost::Invoke { call, plugin, invocation },
-                Request::Event(event) => ToHost::Event { call, plugin, event },
-            }]),
-            None => self.emit(HostEvent::CallDone { call, ok: false }),
+        let Some(plugin) = target else {
+            if !matches!(request, Request::Provide(_)) {
+                self.emit(HostEvent::CallDone { call, ok: false });
+            }
+            return false;
+        };
+        self.send_all(&[match request {
+            Request::Invoke(invocation) => ToHost::Invoke { call, plugin, invocation },
+            Request::Event(event) => ToHost::Event { call, plugin, event },
+            Request::Provide(request) => ToHost::Provide { call, plugin, request },
+        }]);
+        true
+    }
+
+    fn new_call(&mut self) -> CallId {
+        self.next_call += 1;
+        self.next_call
+    }
+
+    /// Sends `event` to every ready plugin.
+    fn broadcast(&mut self, event: &Event) {
+        let ready: Vec<String> = self.live.as_ref().map_or_else(Vec::new, |live| {
+            live.plugins.values().filter(|s| s.state == State::Ready).map(|s| s.id.clone()).collect()
+        });
+        for plugin in ready {
+            let call = self.new_call();
+            self.call(call, &plugin, Request::Event(event.clone()));
         }
     }
 
@@ -336,6 +422,21 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 live.pending.remove(&Pending::Call(call));
                 self.emit(HostEvent::CallDone { call, ok });
             }
+            FromHost::Provided { call, data } => {
+                live.pending.remove(&Pending::Call(call));
+                if let Some(reply) = self.waiting.remove(&call) {
+                    let _ = reply.try_send(data);
+                }
+            }
+            FromHost::Query { query, plugin, request } => match live.id_of(plugin) {
+                Some(plugin) => self.emit(HostEvent::Query { plugin, query, request }),
+                None => self.send_all(&[ToHost::Reply { query, reply: Reply::Failed }]),
+            },
+            FromHost::Act { plugin, action } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::Action { plugin, action });
+                }
+            }
         }
     }
 
@@ -361,6 +462,8 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         let calls: Vec<CallId> =
             live.pending.keys().filter_map(|p| if let Pending::Call(c) = p { Some(*c) } else { None }).collect();
         live.session.kill();
+        // Provider calls end with no answer.
+        self.waiting.clear();
         for call in calls {
             self.emit(HostEvent::CallDone { call, ok: false });
         }

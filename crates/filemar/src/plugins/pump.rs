@@ -42,7 +42,7 @@ pub fn start(cx: &mut App) {
         let Ok(scanned) = scan_rx.await else { return };
         cx.update(|cx| {
             let check = cx.update_global::<Shared, _>(|s, _| {
-                s.plugins.set_installed(scanned, &s.settings.plugins_off);
+                s.plugins.set_installed(scanned, &s.settings);
                 s.settings.check_plugin_updates
             });
             if check {
@@ -62,7 +62,7 @@ pub fn turn_on(id: &str, cx: &mut App) {
         if s.settings.plugins_off.remove(id).is_some() {
             s.save_settings();
         }
-        s.plugins.sync(&s.settings.plugins_off);
+        s.plugins.sync(&s.settings);
     });
     cx.refresh_windows();
 }
@@ -72,13 +72,13 @@ pub fn turn_off(id: &str, cx: &mut App) {
     cx.update_global::<Shared, _>(|s, _| {
         s.settings.plugins_off.insert(id.to_owned(), PluginOff::User);
         s.save_settings();
-        s.plugins.sync(&s.settings.plugins_off);
+        s.plugins.sync(&s.settings);
     });
     cx.refresh_windows();
 }
 
 fn handle(event: HostEvent, cx: &mut App) {
-    let notice = cx.update_global::<Shared, _>(|s, _| {
+    let (notice, images) = cx.update_global::<Shared, _>(|s, _| {
         let notice = s.plugins.apply(event);
         if let Some(Notice::Disabled { id, cause, .. }) = &notice {
             let why = match cause {
@@ -88,11 +88,15 @@ fn handle(event: HostEvent, cx: &mut App) {
             s.settings.plugins_off.insert(id.clone(), why);
             s.save_settings();
         }
-        notice
+        (notice, s.plugins.take_images_changed())
     });
+    if images && cx.has_global::<crate::icons::Icons>() {
+        cx.update_global::<crate::icons::Icons, _>(|icons, _| icons.clear());
+        cx.refresh_windows();
+    }
     if let Some(notice) = notice {
         // Columns, marks, icons or folder data may have changed with it.
-        if !matches!(notice, Notice::CallFailed { .. }) {
+        if !matches!(notice, Notice::CallFailed { .. } | Notice::Query { .. } | Notice::Action { .. }) {
             cx.refresh_windows();
         }
         show(notice, cx);
@@ -121,6 +125,8 @@ pub fn show(notice: Notice, cx: &mut App) {
         }
         Notice::RunChanges => super::manage::run(cx),
         Notice::Repaint => {}
+        Notice::Query { plugin: _, query, request } => super::queries::answer(query, request, cx),
+        Notice::Action { plugin, action } => super::actions::run(plugin, action, cx),
         Notice::FolderEvents(plugin) => {
             let folders: Vec<std::path::PathBuf> = Windows::get(cx)
                 .list

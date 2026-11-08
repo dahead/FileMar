@@ -42,6 +42,8 @@ pub(super) enum PageMsg {
     Space(DiskSpace),
     /// The permission bits were changed (new bits) or could not be.
     Mode(Result<u32, String>),
+    /// The plugins' sections: (title, label / value rows).
+    Plugins(Vec<(String, Vec<(String, String)>)>),
 }
 
 pub(super) enum Hash {
@@ -65,6 +67,8 @@ pub(super) struct Page {
     pub space: Option<DiskSpace>,
     pub hash: Hash,
     pub compare: Option<(Entity<TextInput>, Subscription)>,
+    /// The plugins' sections of the item (Properties providers).
+    pub plugins: Vec<(String, Vec<(String, String)>)>,
     /// Cancels the page's workers when another page is shown.
     control: Control,
 }
@@ -179,6 +183,7 @@ impl Properties {
                         }
                     }
                     PageMsg::Mode(Err(e)) => page.mode_error = Some(e),
+                    PageMsg::Plugins(sections) => page.plugins = sections,
                 }
             }
         }
@@ -198,9 +203,17 @@ impl Properties {
             let control = Control::new();
             let (platform, tx, path, worker_control) =
                 (self.platform, self.tx.clone(), self.paths[index].clone(), control.clone());
-            let (generation, volume) = (self.generation, self.volumes);
+            let (generation, volume, all) = (self.generation, self.volumes, self.paths.clone());
             spawn_worker("properties-item", move || {
-                read_page(platform, &path, volume, generation, &worker_control, &tx)
+                read_page(platform, &path, volume, generation, &worker_control, &tx);
+                // The plugins' sections last: a plugin may take a moment.
+                let is_dir = path.is_dir();
+                if !worker_control.is_cancelled() && !volume {
+                    let sections = crate::plugins::providers::properties(&path, is_dir, &all);
+                    if !sections.is_empty() {
+                        let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Plugins(sections)));
+                    }
+                }
             });
             Page {
                 index,
@@ -212,6 +225,7 @@ impl Properties {
                 space: None,
                 hash: Hash::Idle,
                 compare: None,
+                plugins: Vec::new(),
                 control,
             }
         });

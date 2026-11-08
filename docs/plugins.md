@@ -4,28 +4,30 @@ filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a 
 process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
 restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
 
-Status: phase 22 (see `PLAN.md`). API version **0.2** – unstable while the major is 0. Done: the ABI, the Rust SDK,
-the host process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette,
-Tools → Plugins, shortcuts and the context menus, the message when a plugin is turned off, shipping the host,
-Settings → Plugins (install, remove, on / off, log, updates). API 0.2 (what the Git and Blu-ray plugins need):
-status messages, folder events, list columns, item marks with per-folder data (column text, name color, status
-bar text), icons for drive kinds, context menu entries for drive kinds. Next: the reference plugins; API 0.3 for
-File tags (sort keys, group-by, quick filters, virtual folders, sidebar entries).
+Status: phase 22 (see `PLAN.md`). API version **0.3** – unstable while the major is 0: the host loads only
+plugins built for exactly its version (no compatibility code for older minors). Done: the ABI, the Rust SDK, the host
+process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette, Tools → Plugins,
+shortcuts and the context menus, the message when a plugin is turned off, shipping the host, Settings → Plugins
+(install, remove, on / off, log, updates). API 0.2: status messages, folder events, list columns, item marks with
+per-folder data, icons for drive kinds, context menu entries for drive kinds. API 0.3: buttons in the command bar and
+toolbars of their own, menu bar entries, status bar items, icons and overlays of items, icon / thumbnail / preview /
+Properties providers, a settings page per plugin, dialogs, information (lists, windows and tabs, theme, clipboard),
+actions (navigate, select, refresh, open, clipboard, file operations through filemar's engine, notifications,
+progress with Cancel), events (selection, tab, theme, language, start, exit), translations, filemar's version. Next:
+the reference plugins; File tags' needs (sort keys, group-by, quick filters, virtual folders, sidebar entries).
 
 | Version | Adds |
 |---|---|
 | 0.1 | commands, context menu entries, log, storage folder, language |
 | 0.2 | `show_status`, `subscribe` + `FmPluginApi::event` (folder events), `register_column`, `register_mark`, `set_folder_data` / `clear_folder_data`, `register_icon` (drive icons), `FmMenuItem::drive_kinds` |
-
-A plugin built for an older minor keeps working: the host reads every struct up to its `size` (fields a plugin
-does not know are zero) and a plugin table without `event` gets no events (tested with a raw 0.1 plugin).
+| 0.3 | `register_button` / `register_toolbar`, `register_menu_bar_item`, `register_status_item` / `set_status_item`, `FmMark::icon` / `overlay`, `register_provider` + `FmPluginApi::provide`, `register_setting` / `get_setting` / `set_setting`, `show_dialog`, `get_list` / `get_windows` / `get_theme` / `get_clipboard`, `set_clipboard`, `navigate`, `select`, `refresh`, `open`, `file_operation`, `notify`, `progress_*`, `translate`, `app_version`; events `EVENT_SELECTION`, `EVENT_TAB`, `EVENT_THEME`, `EVENT_LANGUAGE`, `EVENT_APP` and the answers `EVENT_DIALOG`, `EVENT_OPERATION`, `EVENT_PROGRESS`, `EVENT_SETTING` |
 
 ## Crates
 
 | Crate | What |
 |---|---|
 | `filemar-plugin-api` | The public API: `abi` (the C ABI, `#[repr(C)]`) and a safe Rust SDK (`Plugin`, `Host`, `export_plugin!`). No dependencies; every plugin links it. |
-| `filemar-plugin-host` | The host binary (`runtime`: loads libraries with `libloading`, one thread per plugin, implements `FmHostApi`), filemar's side (`client`: `PluginHost`, supervisor, blame), `manifest` and the internal IPC `protocol`. |
+| `filemar-plugin-host` | The host binary (`runtime`: loads libraries with `libloading`, one thread per plugin, implements `FmHostApi`; `host_api` with the plugin's registry, translations, queries and actions; `provide` copies providers' answers), filemar's side (`client`: `PluginHost`, supervisor, blame, `ProviderClient` and `Replier` for other threads), `manifest` and the internal IPC `protocol` (`data`: what the messages carry). |
 
 ## In filemar
 
@@ -86,12 +88,64 @@ does not know are zero) and a plugin table without `event` gets no events (teste
   the host starts with the new set. Unfinished installs live in dot folders (`.staging-*`, `.old-*`,
   `.download-*`) that the scan skips and the next start removes.
 
+- **Buttons and toolbars (0.3):** a button runs one of the plugin's commands; without a toolbar it sits in the
+  command bar after filemar's own buttons (and the custom commands), with a toolbar in that toolbar. The plugins'
+  toolbars share one row below the command bar (a divider between them, the toolbar's title as tooltip); View →
+  Toolbars (menu bar and the command bar's View ▾) shows and hides each (setting `hidden_plugin_toolbars`, key
+  `plugin.<plugin id>.<toolbar id>`). A button shows its icon (a registered icon) and / or its label; its tooltip is
+  the command's title with its shortcut and description.
+- **Menu bar (0.3):** `register_menu_bar_item` puts a command into one of the menu bar's menus (File, Edit, View, Go,
+  Tabs, Favorites, Tools, Help), after filemar's entries below a separator. Tools → Plugins still lists every command.
+- **Status bar items (0.3)** sit at the right end of every window's status bar, before the file operations' summary:
+  icon, text, tooltip; a click runs their command. `set_status_item` changes text and tooltip.
+- **Item icons and overlays (0.3):** a mark can name an icon drawn instead of the item's icon and an overlay drawn
+  small at the lower right of the item's icon, in every view; from the folder data like the other mark parts (the
+  first plugin that gives one wins).
+- **Providers (0.3)** answer `FmPluginApi::provide` for some extensions (or every file; folders with
+  `PROVIDE_FOLDERS`); the first provider registered for a type wins, and filemar's own is used when the plugin
+  hands over nothing. They run on the plugin's thread like a command (same time limit) and are asked from filemar's
+  workers, never the UI thread: icons (`PROVIDER_ICON`, once per extension and size, kept for the session) and
+  thumbnails (`PROVIDER_THUMBNAIL`, when the list shows thumbnails) by the icon workers, previews
+  (`PROVIDER_PREVIEW`: an image or a styled document – headings, body, monospace, bullets, quotes, code lines with
+  spans in text, secondary, accent, code and syntax styles) by the preview workers (pane and quick look), Properties
+  sections (`PROVIDER_PROPERTIES`: label / value rows under the provider's title, every plugin's in turn) by the
+  dialog's worker. When icon or thumbnail providers come or go, filemar's image cache starts over.
+- **Settings (0.3):** a plugin registers check boxes, text and number fields and drop-downs; with at least one, its
+  details in Settings → Plugins have "Settings …", which shows the plugin's own page. filemar stores the values
+  (setting `plugin_settings`, only what differs from the default), hands them over when the plugin loads and sends
+  `EVENT_SETTING` when the user changes one (a text field when it loses the focus or Enter is pressed; a number out of
+  its range is refused with a message). `set_setting` stores a value from the plugin.
+- **Dialogs (0.3)** are drawn by filemar in the window the user works in: a message, a question with buttons, a text
+  field, a list to pick from. `show_dialog` returns an id at once; the answer comes as `EVENT_DIALOG` (Esc / close:
+  button -1). When another dialog is open, the plugin's is answered as cancelled and the status bar says so.
+- **Information (0.3):** `get_list` (the active or the second list of the window the user works in: folder, the
+  shown items in their order with size, times and attributes, the selection, the focused item), `get_windows` (every
+  window with its tabs and groups, the second list's folder, which one is focused) and `get_clipboard` (text, files,
+  cut) ask filemar and block the calling thread until it answered (at most `QUERY_TIMEOUT_MS`; filemar's UI answers
+  at once, the clipboard's files are read on a worker). `get_theme` returns the colors the host keeps (filemar sends
+  them when the theme changes).
+- **Actions (0.3)** run in the window the user works in: `navigate` (current list, new tab, new window, second
+  list; an item to select there), `select`, `refresh`, `open` (files with their application, folders in the list),
+  `set_clipboard`, `file_operation` (copy, move, trash: filemar's engine with its panel, conflict questions and undo
+  in that window; delete: filemar asks the user first; rename: undoable; the result comes as `EVENT_OPERATION` with
+  the errors), `notify` (a card at the lower right for 6 s, in the level's color), `progress_start` / `_update` /
+  `_end` (a card with a bar that never moves back and, if the plugin allows it, Cancel: `EVENT_PROGRESS` and
+  `progress_cancelled`).
+- **Events (0.3):** `EVENT_SELECTION` once a list's selection rests (250 ms), `EVENT_TAB` when a window shows
+  another tab, `EVENT_THEME` and `EVENT_LANGUAGE` (every plugin's host side is updated; only subscribers are
+  called), `EVENT_APP`: `APP_STARTED` right after the plugin subscribed (filemar is running by then), `APP_EXITING`
+  when filemar quits – the host then shuts the plugins down (filemar waits up to 3 s).
+- **Translations (0.3):** `i18n/<language>.toml` next to the library maps English texts to the language's. The host
+  translates what the plugin registers (titles, labels, descriptions, tooltips, choices) and sends it again when the
+  language changes; `translate` translates any text.
+
 ## A plugin's folder
 
 ```
 <config>/plugins/<folder>/
     plugin.toml
     libtags.so | tags.dll
+    i18n/de.toml        # optional: translations
 ```
 
 `plugin.toml`:
@@ -104,12 +158,13 @@ author = "…"                # optional
 description = "…"           # optional
 url = "https://…"           # optional, home page
 update_url = "https://…"    # optional
-api = "0.2"                 # plugin API the plugin needs (major.minor)
+api = "0.3"                 # plugin API the plugin is built for (major.minor)
 library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
 ```
 
-A plugin needing a newer minor (or another major) than filemar offers is not loaded. The plugin's data lives in its
+A plugin built for another API version than filemar's is not loaded (while the major is 0, every minor is a version
+of its own). The plugin's data lives in its
 own storage folder (handed over by the host; kept across updates).
 
 ## Distributing a plugin
@@ -188,15 +243,15 @@ impl Plugin for Status {
             .map_err(e)?;
         host.register_mark(&Mark {
             id: "modified", column: "state", text: "M", label: "Modified",
-            color: Color::rgb(0xD29922), color_name: true,
+            color: Color::rgb(0xD29922), color_name: true, ..Mark::default()
         }).map_err(e)?;
         host.subscribe(Events::FOLDER).map_err(e)?;
         Ok(Status { host })
     }
 
     fn event(&mut self, event: &Event<'_>) {
-        let Event::Folder { folder, .. } = *event else { return };
-        let (host, folder) = (self.host, folder.to_owned());
+        let Event::Folder { folder, .. } = event else { return };
+        let (host, folder) = (self.host, folder.to_string());
         // Return at once; read the folder's state on a thread of your own.
         std::thread::spawn(move || {
             let marks = [("lib.rs", "modified")];
@@ -211,13 +266,77 @@ filemar_plugin_api::export_plugin!(Status);
 A plugin that hands `Host` to threads of its own must stop them in its `Drop` (the host table is invalid after
 `shutdown`). Plugins run with the user's rights: they start programs (`git`, `mpv`) with the standard library.
 
-`crates/filemar-plugin-host/tests/fault-plugin` is a complete (test) plugin: commands `ok` (with a status
-message), `fail`, `crash` and `hang`, context menu entries for `ok` (files and folders, optical drives) and `fail`
-(background); and from API 0.2 a column "Fault" with a mark for `.txt` files (green names, status bar text "Fault
-plugin: n text files") and a disc icon for optical drives. To try it in filemar, build it
-(`cargo build --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml`) and put
-`libfilemar_fault_plugin.so` with a `plugin.toml` (`library = "filemar_fault_plugin"`) into a folder below
-`<config>/plugins/`.
+Buttons, a provider, a dialog and progress (API 0.3):
+
+```rust
+use filemar_plugin_api::{
+    Button, Command, Dialog, DocLine, Document, Event, Host, Invocation, LineStyle, Plugin, ProvideRequest, Provided,
+    Provider, ProviderKind,
+};
+
+struct Notes { host: Host }
+
+impl Plugin for Notes {
+    fn load(host: Host) -> Result<Self, String> {
+        let e = |e: filemar_plugin_api::Error| e.to_string();
+        host.register_command(&Command { id: "count", title: "Count lines", ..Command::default() }).map_err(e)?;
+        host.register_button(&Button { id: "count-button", command: "count", label: "Count", ..Button::default() })
+            .map_err(e)?;
+        let preview = Provider { id: "notes", kind: ProviderKind::Preview, extensions: &["note"], ..Provider::default() };
+        host.register_provider(&preview).map_err(e)?;
+        Ok(Notes { host })
+    }
+
+    fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
+        let host = self.host;
+        let files: Vec<String> = invocation.selection().map(str::to_owned).collect();
+        std::thread::spawn(move || {
+            let progress = host.progress_start("Counting lines", true);
+            let mut lines = 0;
+            for (i, file) in files.iter().enumerate() {
+                if host.progress_cancelled(progress) {
+                    break;
+                }
+                lines += std::fs::read_to_string(file).map_or(0, |t| t.lines().count());
+                host.progress_update(progress, Some((i + 1) as f32 / files.len() as f32), file);
+            }
+            host.progress_end(progress);
+            let text = format!("{lines} lines");
+            let _ = host.show_dialog(&Dialog::Message { title: "Count lines", text: &text, error: false });
+        });
+        Ok(())
+    }
+
+    fn event(&mut self, event: &Event<'_>) {
+        if let Event::Dialog { .. } = event {
+            self.host.info("the user read the result");
+        }
+    }
+
+    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
+        let text = std::fs::read_to_string(request.path).ok()?;
+        let mut lines = vec![DocLine::new(LineStyle::Heading(1), "Note")];
+        lines.extend(text.lines().map(|l| DocLine::new(LineStyle::Body, l)));
+        Some(Provided::Document { document: Document { lines, wrap: true }, caption: String::new() })
+    }
+}
+
+filemar_plugin_api::export_plugin!(Notes);
+```
+
+`crates/filemar-plugin-host/tests/fault-plugin` is a complete (test) plugin that uses the whole API: commands `ok`
+(with a status message and a status bar item that counts its runs), `fail`, `crash` and `hang`, context menu
+entries for `ok` (files and folders, optical drives) and `fail` (background); a column "Fault" with a mark for
+`.txt` files (green names, a green dot as overlay, status bar text "Fault plugin: n text files") and a disc icon for
+optical drives; a toolbar "Fault tools" (`ok`, Dialogs, Progress, Query), a command bar button "Fault", menu bar
+entries (Go, Help → Fault notification), a status bar item following the selection, providers for `.fault` files
+(icon, thumbnail, preview) and `.txt` files (a Properties section), four settings, a dialog chain (question → text
+field → choice → message), a cancellable progress card, a query of the list, windows, clipboard and theme shown in
+the status bar, "Fault navigate" (its storage folder in a new tab), "Fault copy names" (clipboard), "Fault copy to
+storage" (a copy through filemar's engine, its result in the status bar) and German texts in `i18n/de.toml`. To try
+it in filemar, build it (`cargo build --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml`) and
+put `libfilemar_fault_plugin.so`, `i18n/` and a `plugin.toml` (`api = "0.3"`, `library = "filemar_fault_plugin"`)
+into a folder below `<config>/plugins/`.
 
 ## Writing a plugin in another language
 
@@ -230,7 +349,10 @@ const FmPluginApi *filemar_plugin_init(const FmHostApi *host);   // null: did no
 
 - Strings are `FmStr { const uint8_t *ptr; size_t len; }`, UTF-8, not NUL-terminated, borrowed for the call.
 - Lists (`FmStrList`) and pixels (`FmIcon::rgba`) are borrowed for the call too; the host copies them.
-- Every struct passed by pointer starts with `size_t size`; later minor versions only append fields.
+- Every struct passed by pointer starts with `size_t size` (the host checks it covers the whole struct); array
+  elements (`FmItem`, `FmDocLine`, …) have none.
+- Data the host hands over (lists, windows, the clipboard) comes through a sink callback and is borrowed for that
+  call; dialogs, file operations and progress cards return an id and answer later with an event.
 - The host calls the plugin's functions from one thread at a time; the plugin may call the host's from any thread
   until `shutdown` returns. Calls must return quickly – after a few seconds the host counts as hung, is killed and
   the plugin disabled. Never let exceptions unwind across the ABI.
@@ -255,8 +377,10 @@ filemar-plugin-host`); `cargo run -p filemar` builds only filemar.
 
 ## Tests
 
-`cargo test -p filemar-plugin-host`: unit tests, the runtime with SDK plugins linked into the test (0.2: columns,
-marks, icons, events, folder data; a raw 0.1 plugin that must keep working), and
-`tests/host_process.rs` with the real host process and the fault plugin (built into `target/tmp/fault-plugin` by
-the test itself: commands `ok`, `crash`, `hang`, a folder event answered from the plugin's thread; a storage
-folder named `crash-on-load` / `hang-on-load` fails while loading).
+`cargo test -p filemar-plugin-host`: unit tests, the runtime with SDK plugins linked into the test (columns, marks,
+icons, events, folder data; a plugin of another API version is refused; API 0.3 with filemar's side played by the
+test: UI contributions, queries answered while the plugin waits, actions, providers, the events that answer dialogs,
+settings and progress), and `tests/host_process.rs` with the real host process and the fault plugin (built into
+`target/tmp/fault-plugin` by the test itself: commands `ok`, `crash`, `hang`, a folder event answered from the
+plugin's thread, queries answered through `PluginHost::reply`, a preview through `ProviderClient`, the exit event
+before the host ends; a storage folder named `crash-on-load` / `hang-on-load` fails while loading).

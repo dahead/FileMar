@@ -1,0 +1,104 @@
+//! Asking a plugin's provider ([`filemar_plugin_api::abi::FmPluginApi::provide`]) and copying its answer, checked
+//! against the limits filemar draws within.
+
+use super::worker::Running;
+use crate::protocol::{DocLine, LogLevel, ProvideRequest, Provided};
+use filemar_plugin_api::abi::{
+    self, DATA_DOCUMENT, DATA_IMAGE, DATA_ROWS, FmProvideRequest, FmProvided, FmStr, FmStrList, IMAGE_MAX_SIZE,
+    LINE_CODE, SPAN_COMMENT,
+};
+use std::ffi::c_void;
+
+/// Most lines of a provided document.
+const MAX_LINES: usize = 20_000;
+/// Most rows of a Properties section.
+const MAX_ROWS: usize = 200;
+
+/// Runs the provider; `None` when it handed over nothing, failed or broke the limits (logged).
+pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provided> {
+    let provide = running.api.provide?;
+    let paths: Vec<FmStr> = request.paths.iter().map(|p| FmStr::new(p)).collect();
+    let raw = FmProvideRequest {
+        size: size_of::<FmProvideRequest>(),
+        provider: FmStr::new(&request.provider),
+        kind: request.kind,
+        path: FmStr::new(&request.path),
+        extension: FmStr::new(&request.extension),
+        pixels: request.pixels,
+        paths: FmStrList::new(&paths),
+    };
+    let mut out: Result<Option<Provided>, String> = Ok(None);
+    // SAFETY: a live plugin table; `raw` and its strings live for the call; `out` is what `sink` writes to and
+    // outlives the call; only this thread calls the plugin.
+    unsafe { provide(running.api.plugin, &raw, (&raw mut out).cast(), sink) };
+    out.unwrap_or_else(|e| {
+        running.context.log(LogLevel::Error, format!("provider {}: {e}", request.provider));
+        None
+    })
+}
+
+unsafe extern "C" fn sink(user: *mut c_void, data: *const FmProvided) {
+    // SAFETY: `user` is `ask`'s `out`; `data` is valid for this call (ABI contract).
+    unsafe { *user.cast::<Result<Option<Provided>, String>>() = copy(data) };
+}
+
+/// # Safety
+/// `data` must be null or a valid answer, everything it points to readable for the call.
+unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
+    // SAFETY: guaranteed by the caller; `read` checks the size.
+    let d = unsafe { super::host_api::read(data) }.map_err(|_| "malformed answer".to_owned())?;
+    let text = |s: FmStr| -> Result<String, String> {
+        // SAFETY: as above.
+        unsafe { s.as_str() }.map(str::to_owned).map_err(|_| "text is not UTF-8".to_owned())
+    };
+    match d.kind {
+        DATA_IMAGE => {
+            let sizes = 1..=IMAGE_MAX_SIZE;
+            if !sizes.contains(&d.width) || !sizes.contains(&d.height) || d.rgba.is_null() {
+                return Err(format!("image of {} × {} pixels", d.width, d.height));
+            }
+            let len = d.width as usize * d.height as usize * 4;
+            // SAFETY: `width * height * 4` readable bytes (ABI contract).
+            let rgba = unsafe { std::slice::from_raw_parts(d.rgba, len) }.to_vec();
+            Ok(Some(Provided::Image { width: d.width, height: d.height, rgba }))
+        }
+        DATA_DOCUMENT => {
+            if d.line_count > MAX_LINES {
+                return Err(format!("more than {MAX_LINES} lines"));
+            }
+            // SAFETY: `line_count` lines (ABI contract).
+            let lines = unsafe { slice(d.lines, d.line_count) };
+            let lines = lines
+                .iter()
+                .map(|l| {
+                    // SAFETY: `span_count` spans (ABI contract).
+                    let spans = unsafe { slice(l.spans, l.span_count) };
+                    let spans = spans
+                        .iter()
+                        .map(|s| Ok((text(s.text)?.replace(['\n', '\r'], " "), s.style.min(SPAN_COMMENT))))
+                        .collect::<Result<_, String>>()?;
+                    Ok(DocLine { style: l.style.min(LINE_CODE), level: l.level.min(8), spans })
+                })
+                .collect::<Result<_, String>>()?;
+            Ok(Some(Provided::Document { lines, wrap: d.wrap != 0, caption: text(d.caption)? }))
+        }
+        DATA_ROWS => {
+            // SAFETY: `row_count` rows (ABI contract).
+            let rows = unsafe { slice(d.rows, d.row_count.min(MAX_ROWS)) };
+            let rows = rows.iter().map(|r| Ok((text(r.label)?, text(r.value)?))).collect::<Result<_, String>>()?;
+            Ok(Some(Provided::Rows(rows)))
+        }
+        abi::DATA_NONE => Ok(None),
+        other => Err(format!("unknown kind {other}")),
+    }
+}
+
+/// # Safety
+/// `ptr` must be null or point to `len` values readable for the call.
+unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
+    if ptr.is_null() || len == 0 {
+        return &[];
+    }
+    // SAFETY: guaranteed by the caller.
+    unsafe { std::slice::from_raw_parts(ptr, len) }
+}

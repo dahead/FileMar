@@ -142,7 +142,7 @@ impl SettingsDialog {
             Page::Shortcuts => shortcuts::rows(self, r, &settings, window, cx),
             Page::Updates => updates::rows(r, &settings, self.update_host.clone(), self, window, cx),
             Page::Commands => custom::rows(self, r, &settings, window, cx),
-            Page::Plugins => plugins::rows(self, r, &settings, cx),
+            Page::Plugins => plugins::rows(self, r, &settings, window, cx),
             Page::Groups => {
                 let host = self.group_host.clone();
                 self.groups.rows(r, host, window, cx);

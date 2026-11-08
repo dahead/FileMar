@@ -121,7 +121,7 @@ pub(super) fn run(cx: &mut App) {
                     return true;
                 }
                 plugins.changes.phase = Phase::None;
-                plugins.set_installed(scanned, &s.settings.plugins_off);
+                plugins.set_installed(scanned, &s.settings);
                 false
             });
             if more {

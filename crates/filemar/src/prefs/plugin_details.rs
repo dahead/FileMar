@@ -90,6 +90,15 @@ pub fn details(i: usize, update: Option<&UpdateState>, p: &'static Palette, cx: 
                 .on_click(move |_, _, cx| updates::check(Some(&id), false, cx))
         });
     }
+    if let Some(id) = plugin.id().filter(|id| plugins.settings.has(id)) {
+        let id = id.to_owned();
+        buttons = buttons.child(button(("plugin-settings", key), t("Settings …"), p).on_click(cx.listener(
+            move |this, _, _, cx| {
+                this.plugins.settings_of = Some(id.clone());
+                cx.notify();
+            },
+        )));
+    }
     buttons = buttons.child(if busy {
         crate::widgets::controls::disabled_button(("plugin-remove", key), t("Remove"), p)
     } else {

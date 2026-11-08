@@ -1,0 +1,79 @@
+//! Events: what a plugin subscribes to ([`super::FmHostApi::subscribe`]) and the answers to its dialogs, file
+//! operations, progress cards and settings, all delivered through [`super::FmPluginApi::event`].
+
+use super::{FmStr, FmStrList};
+
+/// A list shows a folder, the user refreshed it, or the watcher saw it change (`reason`: `FOLDER_*`, `folder`).
+pub const EVENT_FOLDER: u32 = 1 << 0;
+/// The selection of a list changed (`window`, `folder`, `paths`: the selected items). Sent once the selection
+/// rests for a moment, not for every step of a drag.
+pub const EVENT_SELECTION: u32 = 1 << 1;
+/// Another tab became active (`window`, `tab`, `folder`).
+pub const EVENT_TAB: u32 = 1 << 2;
+/// filemar's theme changed; read the colors with `get_theme`.
+pub const EVENT_THEME: u32 = 1 << 3;
+/// filemar's language changed (`text`: the new language tag). Texts the plugin registered are translated again.
+pub const EVENT_LANGUAGE: u32 = 1 << 4;
+/// filemar started or is about to exit (`reason`: `APP_*`).
+pub const EVENT_APP: u32 = 1 << 5;
+/// All events a plugin can subscribe to.
+pub const EVENT_ALL: u32 = EVENT_FOLDER | EVENT_SELECTION | EVENT_TAB | EVENT_THEME | EVENT_LANGUAGE | EVENT_APP;
+
+/// A dialog was closed (`id`: the dialog's, `value`: the button index or -1 when it was cancelled, `text`: the input
+/// of a text dialog, `choice`: the chosen entry of a choice dialog or -1). Always delivered.
+pub const EVENT_DIALOG: u32 = 1 << 16;
+/// A file operation ended (`id`: the operation's, `reason`: `RESULT_*`, `text`: the errors, one per line).
+/// Always delivered.
+pub const EVENT_OPERATION: u32 = 1 << 17;
+/// The user cancelled a progress card (`id`: the progress's). Always delivered.
+pub const EVENT_PROGRESS: u32 = 1 << 18;
+/// The user changed one of the plugin's settings (`name`: its id, `text`: the new value). Always delivered.
+pub const EVENT_SETTING: u32 = 1 << 19;
+
+/// [`FmEvent::reason`] of [`EVENT_FOLDER`]: a list started showing the folder.
+pub const FOLDER_SHOWN: u32 = 1;
+/// The user refreshed the folder (F5).
+pub const FOLDER_REFRESHED: u32 = 2;
+/// The folder watcher saw items of the folder change.
+pub const FOLDER_CHANGED: u32 = 3;
+
+/// [`FmEvent::reason`] of [`EVENT_APP`]: filemar's first window is open (sent to a plugin once, right after it
+/// subscribed when filemar is already running).
+pub const APP_STARTED: u32 = 1;
+/// filemar is about to exit; the plugin is shut down right after.
+pub const APP_EXITING: u32 = 2;
+
+/// [`FmEvent::reason`] of [`EVENT_OPERATION`]: everything was done.
+pub const RESULT_OK: u32 = 0;
+/// Some items failed (`text` lists them).
+pub const RESULT_FAILED: u32 = 1;
+/// The user cancelled it (or a conflict).
+pub const RESULT_CANCELLED: u32 = 2;
+
+/// Something happened. Which fields are set depends on `kind` (see the `EVENT_*` constants); the others are
+/// empty / zero.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmEvent {
+    pub size: usize,
+    /// One `EVENT_*` flag.
+    pub kind: u32,
+    pub reason: u32,
+    /// Full path of a folder. Virtual folders, archives and search results send no folder events.
+    pub folder: FmStr,
+    /// Id of the window (as in [`super::FmWindowInfo::id`]).
+    pub window: FmStr,
+    /// Id of a tab (as in [`super::FmTabInfo::id`]).
+    pub tab: u64,
+    /// Id of the dialog, operation or progress this answers.
+    pub id: u64,
+    /// The button of a dialog (-1: cancelled).
+    pub value: i64,
+    /// The chosen entry of a choice dialog (-1: none).
+    pub choice: i64,
+    pub text: FmStr,
+    /// The id of a setting.
+    pub name: FmStr,
+    /// Full paths (the selection).
+    pub paths: FmStrList,
+}

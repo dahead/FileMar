@@ -1,5 +1,5 @@
-//! API 0.2: what a plugin shows in filemar's lists and navigation pane – columns, item marks with per-folder data,
-//! icons for drives – and the events it can subscribe to.
+//! What a plugin shows in filemar's lists and navigation pane: columns, item marks with per-folder data (column
+//! text, name color, icon, overlay), icons.
 //!
 //! The API works per folder, never per row: a plugin hands over the marks of a whole folder at once
 //! ([`FmFolderData`]); filemar caches them and paints from the cache.
@@ -16,18 +16,6 @@ pub const DRIVE_OPTICAL: u32 = 1 << 2;
 pub const DRIVE_NETWORK: u32 = 1 << 3;
 /// All drive kinds this API version knows.
 pub const DRIVE_ALL: u32 = DRIVE_FIXED | DRIVE_REMOVABLE | DRIVE_OPTICAL | DRIVE_NETWORK;
-
-/// [`super::FmHostApi::subscribe`], [`FmEvent::kind`]: a folder was shown, refreshed or changed on disk.
-pub const EVENT_FOLDER: u32 = 1 << 0;
-/// All events this API version knows.
-pub const EVENT_ALL: u32 = EVENT_FOLDER;
-
-/// [`FmEvent::reason`] of [`EVENT_FOLDER`]: a list started showing the folder.
-pub const FOLDER_SHOWN: u32 = 1;
-/// The user refreshed the folder (F5).
-pub const FOLDER_REFRESHED: u32 = 2;
-/// The folder watcher saw items of the folder change.
-pub const FOLDER_CHANGED: u32 = 3;
 
 /// [`FmColumn::align`]: text at the left edge of the cell.
 pub const ALIGN_LEFT: u32 = 0;
@@ -61,8 +49,9 @@ pub struct FmColumn {
     pub align: u32,
 }
 
-/// A mark: what folder data assigns to an item. Shown as text in its column (with the label as tooltip) and, with
-/// [`MARK_COLOR_NAME`], as the color of the item's name in every view.
+/// A mark: what folder data assigns to an item. Shown as text in its column (with the label as tooltip), with
+/// [`MARK_COLOR_NAME`] as the color of the item's name, and with `icon` / `overlay` in the item's icon – in every
+/// view.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmMark {
@@ -80,10 +69,15 @@ pub struct FmMark {
     pub color_dark: u32,
     /// `MARK_*` flags.
     pub flags: u32,
+    /// Id of a registered icon ([`FmIcon`]) drawn instead of the item's icon; empty: none.
+    pub icon: FmStr,
+    /// Id of a registered icon drawn small over the lower right corner of the item's icon; empty: none.
+    pub overlay: FmStr,
 }
 
 /// An icon in straight (not premultiplied) RGBA, 8 bits per channel, rows top to bottom, no padding. filemar scales
-/// it to the size it needs: hand over the largest size that looks good (e.g. 64 × 64).
+/// it to the size it needs: hand over the largest size that looks good (e.g. 64 × 64). Buttons, status bar items
+/// and marks name icons by id.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmIcon {
@@ -112,17 +106,4 @@ pub struct FmFolderData {
     pub marks: FmStrList,
     /// Shown in the status bar while the folder is shown (e.g. `"Git: main"`); may be empty.
     pub status: FmStr,
-}
-
-/// Something happened that the plugin subscribed to.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmEvent {
-    pub size: usize,
-    /// One `EVENT_*` flag.
-    pub kind: u32,
-    /// For [`EVENT_FOLDER`]: `FOLDER_*`.
-    pub reason: u32,
-    /// For [`EVENT_FOLDER`]: full path of the folder. Virtual folders, archives and search results send no events.
-    pub folder: FmStr,
 }

@@ -62,8 +62,9 @@ impl std::error::Error for ManifestError {}
 pub enum Incompatible {
     /// Needs a newer filemar (a later minor of the same major, or a later major).
     NeedsNewerApi { major: u16, minor: u16 },
-    /// Built for an older major API this filemar no longer offers.
-    ApiTooOld { major: u16 },
+    /// Built for an older API this filemar no longer offers (an older major, or while the major is 0 an older
+    /// minor).
+    ApiTooOld { major: u16, minor: u16 },
     /// Not made for this operating system.
     Platform,
 }
@@ -104,8 +105,9 @@ impl Manifest {
         if major > API_MAJOR || (major == API_MAJOR && minor > API_MINOR) {
             return Err(Incompatible::NeedsNewerApi { major, minor });
         }
-        if major != API_MAJOR {
-            return Err(Incompatible::ApiTooOld { major });
+        // While the major is 0 every minor version is a version of its own.
+        if major != API_MAJOR || (API_MAJOR == 0 && minor != API_MINOR) {
+            return Err(Incompatible::ApiTooOld { major, minor });
         }
         if !self.platforms.iter().any(|p| p.eq_ignore_ascii_case(std::env::consts::OS)) {
             return Err(Incompatible::Platform);
@@ -187,8 +189,14 @@ mod tests {
     }
 
     #[test]
+    fn older_minor_is_incompatible_while_the_major_is_0() {
+        let m = Manifest::parse(&manifest(&format!("0.{}", API_MINOR - 1), "\"linux\", \"windows\"")).unwrap();
+        assert_eq!(m.check_compatible(), Err(Incompatible::ApiTooOld { major: 0, minor: API_MINOR - 1 }));
+    }
+
+    #[test]
     fn other_platform_is_incompatible() {
-        let m = Manifest::parse(&manifest(&format!("{API_MAJOR}.0"), "\"plan9\"")).unwrap();
+        let m = Manifest::parse(&manifest(&format!("{API_MAJOR}.{API_MINOR}"), "\"plan9\"")).unwrap();
         assert_eq!(m.check_compatible(), Err(Incompatible::Platform));
     }
 

@@ -222,6 +222,10 @@ pub struct Settings {
     pub plugins_off: BTreeMap<String, PluginOff>,
     /// Look for newer versions of the installed plugins when filemar starts.
     pub check_plugin_updates: bool,
+    /// The plugins' settings the user changed: plugin id -> setting id -> value (the plugins' defaults otherwise).
+    pub plugin_settings: BTreeMap<String, BTreeMap<String, String>>,
+    /// Plugin toolbars (`plugin.<plugin id>.<toolbar id>`) the user hid (View → Toolbars).
+    pub hidden_plugin_toolbars: BTreeSet<String>,
 
     // Updates
     pub check_for_updates: bool,
@@ -277,6 +281,8 @@ impl Default for Settings {
             shortcuts: BTreeMap::new(),
             plugins_off: BTreeMap::new(),
             check_plugin_updates: false,
+            plugin_settings: BTreeMap::new(),
+            hidden_plugin_toolbars: BTreeSet::new(),
             hidden_plugin_columns: BTreeSet::new(),
             plugin_column_after: BTreeMap::new(),
             check_for_updates: true,

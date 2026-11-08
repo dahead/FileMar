@@ -362,6 +362,29 @@ impl Root {
         );
     }
 
+    /// Shows a plugin's dialog; `on_answer` gets its answer (also for Esc and the close button).
+    pub fn open_plugin_dialog(
+        &mut self,
+        dialog: Entity<crate::dialogs::plugin_dialog::PluginDialog>,
+        on_answer: impl Fn(&mut Root, &crate::dialogs::plugin_dialog::DialogAnswer, &mut Window, &mut Context<Root>)
+        + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_dialog(
+            dialog,
+            Kind::Other,
+            false,
+            |d: &crate::dialogs::plugin_dialog::PluginDialog| Some(d.cancelled()),
+            move |root, answer, window, cx| {
+                root.close_dialog(window, cx);
+                on_answer(root, answer, window, cx);
+            },
+            window,
+            cx,
+        );
+    }
+
     /// An answer of the tab sessions dialog: carried out by the tabs (`tab_sessions.rs`); a deleted session can be
     /// brought back from the dialog until it closes.
     fn tab_session_answer(&mut self, action: &SessionAction, window: &mut Window, cx: &mut Context<Self>) {

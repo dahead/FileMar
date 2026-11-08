@@ -34,6 +34,8 @@ mod outside;
 mod overlay;
 mod palette;
 pub mod plugin_glue;
+mod plugin_info;
+mod plugin_ui;
 mod preview;
 mod second;
 mod side_row_menu;
@@ -96,6 +98,8 @@ pub struct Root {
     second_focused: bool,
     /// Comparing the two lists (`compare.rs`).
     compare: compare::CompareState,
+    /// What the plugins last heard about this window (`plugin_ui.rs`).
+    plugin_seen: plugin_ui::PluginSeen,
 }
 
 impl Root {
@@ -123,6 +127,7 @@ impl Root {
             second: None,
             second_focused: false,
             compare: Default::default(),
+            plugin_seen: Default::default(),
         };
         root.init_file_ops(window, cx);
         root.restore_terminals(&saved_tabs, window, cx);

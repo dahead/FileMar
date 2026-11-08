@@ -119,10 +119,14 @@ fn syntax_of(ext: &str) -> Syntax {
 /// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
 /// images and known text types, like FileMan's quick look).
 pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) -> Loaded {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    // A plugin's preview for the type comes first.
+    if let Some(loaded) = super::plugin::load(path, &ext, is_dir) {
+        return loaded;
+    }
     if is_dir {
         return super::formats::folder(platform, path);
     }
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if ext == "zip" {
         return super::formats::zip(path);
     }
@@ -169,7 +173,7 @@ pub fn build(text: &str, syntax: Syntax) -> TextDoc {
 }
 
 /// A decoded image as GPUI draws it (BGRA), converted here so the UI thread only uploads it.
-fn image_loaded(image: Image, original: Option<(u32, u32)>) -> Loaded {
+pub(super) fn image_loaded(image: Image, original: Option<(u32, u32)>) -> Loaded {
     let Image { width, height, mut rgba } = image;
     for px in rgba.as_chunks_mut::<4>().0 {
         px.swap(0, 2);

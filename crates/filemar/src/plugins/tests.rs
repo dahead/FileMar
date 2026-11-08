@@ -1,5 +1,16 @@
 use super::*;
-use filemar_plugin_host::client::Contribution;
+use filemar_plugin_host::client::{Contribution, HostEvent};
+use std::collections::BTreeMap;
+
+/// The plugin API version of this filemar, as a manifest names it.
+fn api() -> String {
+    format!("{}.{}", filemar_plugin_api::abi::API_MAJOR, filemar_plugin_api::abi::API_MINOR)
+}
+
+fn off(entries: &[(&str, PluginOff)]) -> Settings {
+    let plugins_off = entries.iter().map(|(id, why)| ((*id).to_owned(), *why)).collect::<BTreeMap<_, _>>();
+    Settings { plugins_off, ..Settings::default() }
+}
 use filemar_plugin_host::manifest::Manifest;
 
 fn manifest(id: &str, api: &str) -> Manifest {
@@ -13,8 +24,8 @@ fn manifest(id: &str, api: &str) -> Manifest {
 fn plugins(ids: &[&str]) -> Plugins {
     let mut p = Plugins::new(Path::new("/config"));
     let scanned =
-        ids.iter().map(|id| Installed { dir: PathBuf::from(format!("/p/{id}")), manifest: Ok(manifest(id, "0.1")) });
-    p.set_installed(scanned.collect(), &BTreeMap::new());
+        ids.iter().map(|id| Installed { dir: PathBuf::from(format!("/p/{id}")), manifest: Ok(manifest(id, &api())) });
+    p.set_installed(scanned.collect(), &Settings::default());
     p
 }
 
@@ -26,11 +37,11 @@ fn command(id: &str) -> Contribution {
 fn off_and_incompatible_plugins_do_not_load() {
     let mut p = Plugins::new(Path::new("/config"));
     let scanned = vec![
-        Installed { dir: "/p/a".into(), manifest: Ok(manifest("a", "0.1")) },
-        Installed { dir: "/p/b".into(), manifest: Ok(manifest("b", "0.1")) },
+        Installed { dir: "/p/a".into(), manifest: Ok(manifest("a", &api())) },
+        Installed { dir: "/p/b".into(), manifest: Ok(manifest("b", &api())) },
         Installed { dir: "/p/c".into(), manifest: Ok(manifest("c", "9.0")) },
     ];
-    p.set_installed(scanned, &BTreeMap::from([("b".to_owned(), PluginOff::User)]));
+    p.set_installed(scanned, &off(&[("b", PluginOff::User)]));
     let states: Vec<&State> = p.installed.iter().map(|p| &p.state).collect();
     assert!(matches!(states[..], [State::Loading, State::Off(PluginOff::User), State::Incompatible(_)]));
 }
@@ -69,6 +80,7 @@ fn a_disabled_plugin_leaves_no_columns_marks_or_folder_data() {
         color: 0xFFD2_9922,
         color_dark: 0,
         flags: 0,
+        ..Mark::default()
     };
     for contribution in [Contribution::Column(column), Contribution::Mark(mark)] {
         assert_eq!(p.apply(HostEvent::Contributed { plugin: "git".into(), contribution }), Some(Notice::Repaint));
@@ -140,12 +152,32 @@ fn a_new_scan_forgets_installed_updates() {
     p.updates.insert("gone".into(), UpdateState::UpToDate);
     p.set_installed(
         vec![
-            Installed { dir: "/p/a".into(), manifest: Ok(manifest("a", "0.1")) },
-            Installed { dir: "/p/b".into(), manifest: Ok(manifest("b", "0.1")) },
+            Installed { dir: "/p/a".into(), manifest: Ok(manifest("a", &api())) },
+            Installed { dir: "/p/b".into(), manifest: Ok(manifest("b", &api())) },
         ],
-        &BTreeMap::new(),
+        &Settings::default(),
     );
     let mut left: Vec<&String> = p.updates.keys().collect();
     left.sort();
     assert_eq!(left, ["b"]);
+}
+
+#[test]
+fn ui_contributions_settings_and_progress_go_with_their_plugin() {
+    use filemar_plugin_host::client::{Action, Button, Setting};
+    let mut p = plugins(&["a"]);
+    p.apply(HostEvent::Contributed { plugin: "a".into(), contribution: command("run") });
+    let button = Button { id: "b".into(), command: "run".into(), ..Button::default() };
+    let notice = p.apply(HostEvent::Contributed { plugin: "a".into(), contribution: Contribution::Button(button) });
+    assert_eq!(notice, Some(Notice::Repaint));
+    let setting = Setting { id: "s".into(), default: "x".into(), ..Setting::default() };
+    p.apply(HostEvent::Contributed { plugin: "a".into(), contribution: Contribution::Setting(setting) });
+    assert_eq!(p.ui.command_bar().count(), 1);
+    assert!(p.settings.has("a"));
+    p.notes.start("a", 1, "Work".into(), false);
+    let action = Action::Refresh(String::new());
+    let notice = p.apply(HostEvent::Action { plugin: "a".into(), action: action.clone() });
+    assert_eq!(notice, Some(Notice::Action { plugin: "a".into(), action }));
+    p.apply(HostEvent::Disabled { plugin: "a".into(), cause: LossCause::Hang });
+    assert!(p.ui.command_bar().next().is_none() && !p.settings.has("a") && p.notes.progress.is_empty());
 }

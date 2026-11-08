@@ -1,0 +1,136 @@
+//! Taking the plugin host's events: plugin states, contributions, logs, folder data, call results, crashes. What
+//! needs the UI (messages, queries, actions) comes back as a [`Notice`] for [`super::pump`].
+
+use super::{Notice, Plugins, State, providers};
+use filemar_core::settings::PluginOff;
+use filemar_plugin_api::abi::{APP_STARTED, EVENT_APP, EVENT_FOLDER};
+use filemar_plugin_host::client::{Contribution, Event, HostEvent, LossCause};
+
+impl Plugins {
+    /// Takes one event of the host; returns what the user should learn about it.
+    pub fn apply(&mut self, event: HostEvent) -> Option<Notice> {
+        match event {
+            HostEvent::Loaded { plugin } => self.set_state(&plugin, State::Running),
+            HostEvent::LoadFailed { plugin, reason } => {
+                self.remove_plugin(&plugin);
+                self.set_state(&plugin, State::Failed(reason.clone()));
+                let text = filemar_core::tf!("The plugin “{}” could not be started: {}", self.name(&plugin), reason);
+                return Some(Notice::Status { text, error: true });
+            }
+            HostEvent::Contributed { plugin, contribution } => return self.contribute(&plugin, contribution),
+            HostEvent::Withdrawn { plugin, ids } => {
+                self.contributions.withdraw(&plugin, &ids);
+                self.view.withdraw(&plugin, &ids);
+                self.ui.withdraw(&plugin, &ids);
+                self.settings.withdraw(&plugin, &ids);
+                self.images_changed |= providers::remove(&plugin, Some(&ids));
+                return Some(Notice::Repaint);
+            }
+            HostEvent::Unloaded { plugin } => {
+                self.remove_plugin(&plugin);
+                if self.state_of(&plugin) == Some(&State::Running) {
+                    self.set_state(&plugin, State::Loading);
+                }
+                return Some(Notice::Repaint);
+            }
+            HostEvent::Log { plugin, level, text } => self.push_log(plugin, level, text),
+            HostEvent::Status { plugin: _, error, text } => return Some(Notice::Status { text, error }),
+            HostEvent::Subscribed { plugin, events } => {
+                let new = events & EVENT_FOLDER != 0 && !self.view.subscribers(EVENT_FOLDER).any(|p| p == plugin);
+                self.view.subscribe(&plugin, events);
+                // filemar is running: a plugin that wants to hear about the start hears it now, once per process.
+                if events & EVENT_APP != 0 && self.started.insert(plugin.clone()) {
+                    self.send_event(&plugin, Event::App(APP_STARTED));
+                }
+                return new.then_some(Notice::FolderEvents(plugin));
+            }
+            HostEvent::FolderData { plugin, data } => {
+                self.folders.set(&plugin, data, &self.view);
+                return Some(Notice::Repaint);
+            }
+            HostEvent::FolderCleared { plugin, folder } => {
+                self.folders.clear(&plugin, &folder);
+                return Some(Notice::Repaint);
+            }
+            HostEvent::CallDone { call, ok } => {
+                let call = self.calls.remove(&call)?;
+                if ok {
+                    return None;
+                }
+                let text = match self.error_since(&call.plugin, call.logged) {
+                    Some(reason) => filemar_core::tf!("“{}” failed: {}", call.title, reason),
+                    None => filemar_core::tf!("“{}” failed.", call.title),
+                };
+                return Some(Notice::CallFailed { window: call.window, text });
+            }
+            HostEvent::Query { plugin, query, request } => return Some(Notice::Query { plugin, query, request }),
+            HostEvent::Action { plugin, action } => return Some(Notice::Action { plugin, action }),
+            HostEvent::HostLost { .. } => {
+                self.clear_contributions();
+                for plugin in &mut self.installed {
+                    if plugin.state == State::Running {
+                        plugin.state = State::Loading;
+                    }
+                }
+                return Some(Notice::Repaint);
+            }
+            HostEvent::Disabled { plugin, cause } => {
+                self.remove_plugin(&plugin);
+                let why = match cause {
+                    LossCause::Crash => PluginOff::Crashed,
+                    LossCause::Hang => PluginOff::Hung,
+                };
+                self.set_state(&plugin, State::Off(why));
+                return Some(Notice::Disabled { name: self.name(&plugin), id: plugin, cause });
+            }
+            HostEvent::Idle => return self.host_idle(),
+            HostEvent::Stopped { reason } => {
+                self.clear_contributions();
+                self.set_running_state(State::Stopped(reason.clone()));
+                let text = filemar_core::tf!("Plugins are off: {}", reason);
+                return Some(Notice::Status { text, error: true });
+            }
+        }
+        None
+    }
+
+    /// Removes everything `plugin` contributed and the data it set.
+    pub(super) fn remove_plugin(&mut self, plugin: &str) {
+        self.contributions.remove_plugin(plugin);
+        self.view.remove_plugin(plugin);
+        self.ui.remove_plugin(plugin);
+        self.settings.remove_plugin(plugin);
+        self.folders.remove_plugin(plugin);
+        self.notes.remove_plugin(plugin);
+        self.images_changed |= providers::remove(plugin, None);
+    }
+
+    /// Removes every contribution (the host is gone).
+    fn clear_contributions(&mut self) {
+        self.contributions.clear();
+        self.view.clear();
+        self.ui.clear();
+        self.settings.clear();
+        self.folders.clear_all();
+        self.notes.progress.clear();
+        self.images_changed |= providers::clear();
+    }
+
+    fn contribute(&mut self, plugin: &str, contribution: Contribution) -> Option<Notice> {
+        if self.ui.add(plugin, &contribution) {
+            return Some(Notice::Repaint);
+        }
+        match contribution {
+            Contribution::Column(c) => self.view.add_column(plugin, c),
+            Contribution::Mark(m) => self.view.add_mark(plugin, m),
+            Contribution::Icon(i) => self.view.add_icon(plugin, i),
+            Contribution::Provider(p) => self.images_changed |= providers::add(plugin, p),
+            Contribution::Setting(s) => self.settings.add(plugin, s),
+            other => {
+                self.contributions.add(plugin, other);
+                return None;
+            }
+        }
+        Some(Notice::Repaint)
+    }
+}

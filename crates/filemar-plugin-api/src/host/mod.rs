@@ -1,8 +1,16 @@
-//! The safe wrapper around [`FmHostApi`]: what a Rust plugin can ask of filemar.
+//! The safe wrapper around [`FmHostApi`]: what a Rust plugin can ask of filemar. Contributions and folder data are
+//! here, the UI contributions of API 0.3 in [`ui`], information in [`info`], actions in [`actions`].
 
+mod actions;
+mod info;
+mod info_types;
 mod types;
+mod ui;
+mod ui_types;
 
+pub use info_types::*;
 pub use types::*;
+pub use ui_types::*;
 
 use crate::abi::{
     FmColumn, FmCommand, FmFolderData, FmHostApi, FmIcon, FmMark, FmMenuItem, FmStatus, FmStr, FmStrList,
@@ -137,6 +145,8 @@ impl Host {
             color: mark.color.light,
             color_dark: mark.color.dark,
             flags: if mark.color_name { crate::abi::MARK_COLOR_NAME } else { 0 },
+            icon: FmStr::new(mark.icon),
+            overlay: FmStr::new(mark.overlay),
         };
         // SAFETY: valid table; `raw` and its strings live for the call.
         check(unsafe { (self.api.register_mark)(self.api.host, &raw) })
@@ -182,6 +192,19 @@ impl Host {
         check(unsafe { (self.api.clear_folder_data)(self.api.host, FmStr::new(folder.unwrap_or(""))) })
     }
 
+    /// filemar's version (`"1.4.0"`).
+    pub fn app_version(&self) -> String {
+        self.host_string(self.api.app_version)
+    }
+
+    /// `text` in filemar's language from the plugin's translations (`i18n/<language>.toml` next to its library);
+    /// `text` itself when there is none. Texts the plugin registers are translated by the host already.
+    pub fn translate(&self, text: &str) -> String {
+        // SAFETY: valid table; the argument is borrowed for the call, the result lives until `shutdown` and is
+        // copied at once.
+        unsafe { (self.api.translate)(self.api.host, FmStr::new(text)).as_str() }.unwrap_or(text).to_owned()
+    }
+
     fn host_string(&self, f: unsafe extern "C" fn(*mut std::ffi::c_void) -> FmStr) -> String {
         // SAFETY: valid table; host strings live until `shutdown`, and we copy at once.
         unsafe { f(self.api.host).as_str() }.unwrap_or_default().to_owned()
@@ -190,4 +213,15 @@ impl Host {
 
 fn check(status: FmStatus) -> Result<(), Error> {
     if status == FmStatus::OK { Ok(()) } else { Err(Error(status)) }
+}
+
+/// Borrows `items` as [`FmStr`]s (the vector must outlive the [`FmStrList`] made from it).
+fn strs(items: &[&str]) -> Vec<FmStr> {
+    items.iter().map(|s| FmStr::new(s)).collect()
+}
+
+/// A sink that copies a string into `*user` (an `Option<String>`).
+unsafe extern "C" fn string_sink(user: *mut std::ffi::c_void, value: FmStr) {
+    // SAFETY: `user` is the `Option<String>` the caller passed for this call; the string is borrowed for the call.
+    unsafe { *user.cast::<Option<String>>() = Some(value.as_str().unwrap_or_default().to_owned()) };
 }

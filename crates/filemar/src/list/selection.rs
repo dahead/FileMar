@@ -9,6 +9,8 @@ pub struct Selection {
     pub anchor: Option<u32>,
     /// Selection when the rubber band started (Ctrl+band adds to it).
     band_base: Vec<bool>,
+    /// Bumped whenever the selection changes (plugins hear about changes).
+    pub version: u64,
 }
 
 impl Selection {
@@ -23,6 +25,7 @@ impl Selection {
         self.count = 0;
         self.cursor = None;
         self.anchor = None;
+        self.version = self.version.wrapping_add(1);
     }
 
     pub fn count(&self) -> usize {
@@ -37,6 +40,7 @@ impl Selection {
         let slot = &mut self.selected[item as usize];
         if *slot != on {
             *slot = on;
+            self.version = self.version.wrapping_add(1);
             if on {
                 self.count += 1;
             } else {
@@ -49,6 +53,7 @@ impl Selection {
         if self.count > 0 {
             self.selected.fill(false);
             self.count = 0;
+            self.version = self.version.wrapping_add(1);
         }
     }
 
@@ -112,6 +117,7 @@ impl Selection {
     pub fn apply_band(&mut self, items: impl Iterator<Item = u32>, toggle: bool) {
         self.selected.copy_from_slice(&self.band_base);
         self.count = self.selected.iter().filter(|&&s| s).count();
+        self.version = self.version.wrapping_add(1);
         for item in items {
             let on = if toggle { !self.band_base[item as usize] } else { true };
             self.set(item, on);

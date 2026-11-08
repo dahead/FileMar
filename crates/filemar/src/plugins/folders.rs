@@ -19,6 +19,8 @@ pub struct PluginFolder {
     /// Item name → its mark.
     items: HashMap<String, Arc<PluginMark>>,
     pub status: String,
+    /// Some mark has an icon or an overlay.
+    icons: bool,
 }
 
 /// Every plugin's data of one folder.
@@ -44,6 +46,19 @@ impl FolderMarks {
         self.plugins.iter().find_map(|p| p.items.get(name).filter(|m| m.color_name).and_then(|m| m.color(dark)))
     }
 
+    /// The icon and the overlay plugins give item `name` (the first plugin with one wins).
+    pub fn icons(&self, name: &str) -> (Option<&crate::icons::Icon>, Option<&crate::icons::Icon>) {
+        let mut marks = self.plugins.iter().filter_map(|p| p.items.get(name));
+        let icon = marks.clone().find_map(|m| m.icon.as_ref());
+        let overlay = marks.find_map(|m| m.overlay.as_ref());
+        (icon, overlay)
+    }
+
+    /// Whether any plugin gives an item an icon or an overlay here (the lists skip the lookups otherwise).
+    pub fn has_icons(&self) -> bool {
+        self.plugins.iter().any(|p| p.icons)
+    }
+
     /// The plugins' status bar texts, in the order they set them.
     pub fn statuses(&self) -> impl Iterator<Item = &str> {
         self.plugins.iter().map(|p| p.status.as_str()).filter(|s| !s.is_empty())
@@ -67,9 +82,10 @@ impl FolderCache {
     /// Takes `plugin`'s data of a folder, replacing its previous data there. Marks the plugin did not register are
     /// left out.
     pub fn set(&mut self, plugin: &str, data: FolderData, view: &ViewContributions) {
-        let items =
+        let items: HashMap<String, Arc<PluginMark>> =
             data.marks.into_iter().filter_map(|(name, mark)| Some((name, view.mark(plugin, &mark)?.clone()))).collect();
-        let part = Arc::new(PluginFolder { plugin: plugin.to_owned(), items, status: data.status });
+        let icons = items.values().any(|m| m.icon.is_some() || m.overlay.is_some());
+        let part = Arc::new(PluginFolder { plugin: plugin.to_owned(), items, status: data.status, icons });
         self.generation += 1;
         let generation = self.generation;
         let folder = PathBuf::from(data.folder);
@@ -141,6 +157,7 @@ mod tests {
                 color,
                 color_dark: 0,
                 flags,
+                ..Mark::default()
             };
             view.add_mark(plugin, mark);
         }

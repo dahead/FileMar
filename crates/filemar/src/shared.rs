@@ -107,6 +107,7 @@ impl Shared {
     /// Saves the settings in the background; call `cx.refresh_windows()` afterwards so every window follows.
     pub fn save_settings(&mut self) {
         apply_global(&self.settings, &self.system_language);
+        self.plugins.check_language();
         self.update.configure(&self.settings);
         self.settings_saver.send(self.settings.clone());
         self.settings_version += 1;

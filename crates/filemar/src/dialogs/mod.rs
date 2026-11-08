@@ -11,6 +11,7 @@ pub mod connect_server;
 pub mod disk_usage;
 pub mod open_with;
 pub mod pattern_select;
+pub mod plugin_dialog;
 pub mod properties;
 mod props_details;
 mod props_view;

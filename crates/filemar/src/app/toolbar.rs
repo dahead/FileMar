@@ -121,6 +121,7 @@ impl Root {
                 }
             })));
         }
+        left = left.children(self.plugin_command_buttons(p, window, cx));
 
         let mut right = div().flex().flex_none().items_center().gap(px(2.0));
         let filtered = self.tabs.active_list().is_some_and(|l| !l.read(cx).find().quick.is_empty());
@@ -230,7 +231,7 @@ impl Root {
     }
 
     fn open_tool_menu(&mut self, id: &'static str, menu: DropDown, window: &mut Window, cx: &mut Context<Self>) {
-        let entries = match menu {
+        let mut entries: Vec<MenuEntry> = match menu {
             DropDown::Menu(menu) => self.menu_entries(menu, window, cx),
             DropDown::Commands(cmds) => cmds
                 .iter()
@@ -241,6 +242,12 @@ impl Root {
                 })
                 .collect(),
         };
+        // The plugins' toolbars sit below the command bar: View ▾ shows and hides them too.
+        if id == "view"
+            && let Some(toolbars) = super::plugin_ui::toolbars_menu(cx)
+        {
+            entries.extend([MenuEntry::Separator, toolbars]);
+        }
         let popup = PopupMenu::open(entries, window, cx);
         let sub = cx.subscribe_in(&popup, window, |root, _, _: &MenuEvent, window, cx| {
             root.tool_menu = None;

@@ -1,7 +1,10 @@
 //! The plugin side of the SDK: the [`Plugin`] trait and the glue [`export_plugin!`] exports to the host.
 
-use crate::Host;
-use crate::abi::{self, FmEvent, FmHostApi, FmInvocation, FmPluginApi, FmStatus, FmStr};
+use crate::abi::{
+    self, FmEvent, FmHostApi, FmInvocation, FmPluginApi, FmProvideRequest, FmProvideSink, FmStatus, FmStr,
+};
+use crate::provide::{ProvideRequest, Provided, hand_over};
+use crate::{Event, Host};
 use std::any::Any;
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -27,47 +30,12 @@ pub trait Plugin: Sized + Send + 'static {
     fn event(&mut self, event: &Event<'_>) {
         let _ = event;
     }
-}
 
-/// Something the plugin subscribed to happened.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Event<'a> {
-    /// A list shows `folder` (a full path), the user refreshed it, or items in it changed on disk.
-    Folder { folder: &'a str, reason: FolderReason },
-}
-
-/// Why a [`Event::Folder`] came.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum FolderReason {
-    Shown,
-    Refreshed,
-    Changed,
-}
-
-impl<'a> Event<'a> {
-    /// # Safety
-    /// `raw` must be null or point to a valid event whose strings live for `'a`.
-    unsafe fn from_raw(raw: *const FmEvent) -> Option<Event<'a>> {
-        // SAFETY: the caller guarantees a valid pointer; `size` is read before anything else.
-        unsafe {
-            if raw.is_null() || (*raw).size < size_of::<FmEvent>() {
-                return None;
-            }
-            let raw = *raw;
-            match raw.kind {
-                abi::EVENT_FOLDER => {
-                    let reason = match raw.reason {
-                        abi::FOLDER_SHOWN => FolderReason::Shown,
-                        abi::FOLDER_REFRESHED => FolderReason::Refreshed,
-                        _ => FolderReason::Changed,
-                    };
-                    Some(Event::Folder { folder: raw.folder.as_str().ok()?, reason })
-                }
-                _ => None,
-            }
-        }
+    /// Answers one of the plugin's providers ([`Host::register_provider`]): an image, a document or rows; `None`:
+    /// nothing to show (filemar uses its own). Called on the plugin's thread like a command: must return quickly.
+    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
+        let _ = request;
+        None
     }
 }
 
@@ -186,6 +154,7 @@ pub unsafe fn init<P: Plugin>(host: *const FmHostApi) -> *const FmPluginApi {
             invoke: invoke::<P>,
             shutdown: shutdown::<P>,
             event: Some(event::<P>),
+            provide: Some(provide::<P>),
         },
         host,
         plugin,
@@ -233,6 +202,35 @@ unsafe extern "C" fn event<P: Plugin>(plugin: *mut c_void, event: *const FmEvent
     };
     if let Err(panic) = catch_unwind(AssertUnwindSafe(|| plugin.event(&event))) {
         host.error(&format!("panicked in an event: {}", panic_text(&*panic)));
+    }
+}
+
+unsafe extern "C" fn provide<P: Plugin>(
+    plugin: *mut c_void,
+    request: *const FmProvideRequest,
+    user: *mut c_void,
+    sink: FmProvideSink,
+) -> FmStatus {
+    let instance = plugin.cast::<Instance<P>>();
+    // SAFETY: as `invoke`.
+    let (host, plugin, request) = unsafe {
+        let Some(request) = ProvideRequest::from_raw(request) else { return FmStatus::INVALID_ARGUMENT };
+        if instance.is_null() {
+            return FmStatus::INVALID_ARGUMENT;
+        }
+        ((*instance).host, &mut (*instance).plugin, request)
+    };
+    match catch_unwind(AssertUnwindSafe(|| plugin.provide(&request))) {
+        Ok(Some(data)) => {
+            // SAFETY: the host's sink and user pointer, valid for this call.
+            unsafe { hand_over(&data, user, sink) };
+            FmStatus::OK
+        }
+        Ok(None) => FmStatus::OK,
+        Err(panic) => {
+            host.error(&format!("provider {} panicked: {}", request.provider, panic_text(&*panic)));
+            FmStatus::FAILED
+        }
     }
 }
 

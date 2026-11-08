@@ -89,6 +89,10 @@ pub(super) fn icon(
     if !list.plugins.drive_icons.is_empty() {
         found = list.plugin_drive_icon(item).cloned();
     }
+    let (plugin_icon, overlay) = list.plugin_icons(item);
+    if found.is_none() {
+        found = plugin_icon;
+    }
     if found.is_none() && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
         found = c.icons.thumbnail(&folder, name, px, generation);
     }
@@ -121,6 +125,9 @@ pub(super) fn icon(
             if it.is_link() {
                 link_mark(painter, target, c.palette);
             }
+            if let Some(overlay) = &overlay {
+                overlay_mark(painter, target, overlay);
+            }
         }
         None => {
             let folder = color.map(|c| gpui::rgb(u32::from_be_bytes([0, c.0, c.1, c.2])));
@@ -148,6 +155,13 @@ fn link_mark(painter: &mut Painter, icon: Rect, p: &Palette) {
     let (a, b) = (r.min + v2(s * 0.28, s * 0.78), r.min + v2(s * 0.72, s * 0.3));
     painter.polyline(&[a, r.min + v2(s * 0.28, s * 0.45), r.min + v2(s * 0.45, s * 0.3), b], width, arrow);
     painter.polyline(&[b - v2(s * 0.24, s * 0.16), b, b - v2(s * 0.12, -s * 0.24)], width, arrow);
+}
+
+/// A plugin's overlay at the lower right corner of the icon in `icon` (Git state, a tag).
+fn overlay_mark(painter: &mut Painter, icon: Rect, overlay: &Icon) {
+    let s = (icon.width() * 0.45).clamp(8.0, 20.0);
+    let r = Rect::from_min_size(V2 { x: icon.max.x - s, y: icon.max.y - s }, v2(s, s));
+    painter.image(r, &overlay.image);
 }
 
 /// Simple vector icon while the real one loads: a folder or a page.

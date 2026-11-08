@@ -1,7 +1,8 @@
 //! The real host process with a real plugin library (`tests/fault-plugin`): loading, calls, crashes and hangs.
 
 use filemar_plugin_host::client::{
-    Contribution, Event, HostConfig, HostEvent, Invocation, LogLevel, LossCause, PluginHost, PluginSpec, Timeouts,
+    Contribution, Event, HostConfig, HostEvent, Invocation, ListInfo, LogLevel, LossCause, PluginHost, PluginSpec,
+    ProvideRequest, Provided, Query, Reply, Timeouts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -37,11 +38,8 @@ struct Harness {
 
 impl Harness {
     fn new(timeouts: Timeouts) -> Harness {
-        let config = HostConfig {
-            host_exe: PathBuf::from(env!("CARGO_BIN_EXE_filemar-plugin-host")),
-            language: "en".into(),
-            timeouts,
-        };
+        let mut config = HostConfig::new(PathBuf::from(env!("CARGO_BIN_EXE_filemar-plugin-host")), "en".into());
+        config.timeouts = timeouts;
         let (tx, events) = channel();
         let host = PluginHost::start(config, move |event| drop(tx.send(event))).expect("supervisor");
         Harness { host, events, storage: tempfile::tempdir().expect("temp dir") }
@@ -53,6 +51,7 @@ impl Harness {
             id: id.into(),
             library: fault_library().to_owned(),
             storage_dir: self.storage.path().join(storage),
+            settings: Vec::new(),
         }
     }
 
@@ -85,8 +84,10 @@ fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
     let h = Harness::new(Timeouts::default());
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     let events = h.until_loaded("faults");
-    let subscribed = HostEvent::Subscribed { plugin: "faults".into(), events: filemar_plugin_api::abi::EVENT_FOLDER };
-    assert!(events.contains(&subscribed), "{events:#?}");
+    let subscribed = events.iter().any(
+        |e| matches!(e, HostEvent::Subscribed { events, .. } if events & filemar_plugin_api::abi::EVENT_FOLDER != 0),
+    );
+    assert!(subscribed, "{events:#?}");
     let folder = tempfile::tempdir().expect("temp dir");
     for name in ["a.txt", "b.txt", "c.rs"] {
         std::fs::write(folder.path().join(name), "x").expect("write");
@@ -105,6 +106,58 @@ fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
     );
 }
 
+#[test]
+fn queries_are_answered_and_providers_hand_over_data() {
+    let h = Harness::new(Timeouts::default());
+    h.host.set_plugins(vec![h.spec("faults", "faults")]);
+    h.until_loaded("faults");
+    let call = h.invoke("faults", "query");
+    for _ in 0..3 {
+        let events = h.until(|e| matches!(e, HostEvent::Query { .. }));
+        let Some(HostEvent::Query { query, request, .. }) = events.last() else { unreachable!() };
+        let reply = match request {
+            Query::List(_) => Reply::List(ListInfo { folder: "/w".into(), selected: vec![0], ..ListInfo::default() }),
+            Query::Windows => Reply::Windows(Vec::new()),
+            Query::Clipboard => Reply::Failed,
+        };
+        h.host.reply(*query, reply);
+    }
+    let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));
+    assert_eq!(events.last(), Some(&HostEvent::CallDone { call, ok: true }), "{events:#?}");
+    let status = events.iter().find_map(|e| if let HostEvent::Status { text, .. } = e { Some(text) } else { None });
+    assert_eq!(
+        status.map(String::as_str),
+        Some("0 items, 1 selected in /w · 0 windows, 0 tabs · clipboard 0 files · light theme")
+    );
+
+    let file = h.storage.path().join("a.fault");
+    std::fs::write(&file, "one\ntwo\n").expect("write");
+    let request = ProvideRequest {
+        provider: "fault-preview".into(),
+        kind: filemar_plugin_api::abi::PROVIDER_PREVIEW,
+        path: file.to_string_lossy().into_owned(),
+        ..ProvideRequest::default()
+    };
+    let data = h.host.providers().provide("faults", request);
+    let Some(Provided::Document { lines, caption, .. }) = data else { panic!("{data:?}") };
+    assert_eq!((lines.len(), caption.as_str()), (4, "2 lines"));
+    let none = h.host.providers().provide("nobody", ProvideRequest::default());
+    assert!(none.is_none());
+}
+
+#[test]
+fn plugins_hear_about_the_exit_before_the_host_ends() {
+    let h = Harness::new(Timeouts::default());
+    h.host.set_plugins(vec![h.spec("faults", "faults")]);
+    h.until_loaded("faults");
+    let marker = h.storage.path().join("faults").join("exited");
+    h.host.broadcast(Event::App(filemar_plugin_api::abi::APP_EXITING));
+    let Harness { host, storage, .. } = h;
+    host.shutdown(Duration::from_secs(10));
+    assert!(marker.exists(), "the plugin did not get the exit event");
+    drop(storage);
+}
+
 fn quick() -> Timeouts {
     Timeouts { connect: Duration::from_secs(10), load: Duration::from_secs(1), call: Duration::from_millis(500) }
 }
@@ -117,7 +170,7 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
     let commands = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::Command { .. }, .. }));
-    assert_eq!(commands.count(), 4);
+    assert_eq!(commands.count(), 11);
     let menu_items = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::MenuItem { .. }, .. }));
