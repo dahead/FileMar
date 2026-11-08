@@ -146,13 +146,6 @@ impl Root {
         pane
     }
 
-    /// Tab / Shift+Tab: the keyboard goes to the other list.
-    pub(super) fn switch_lists(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.second_focused = !self.second_focused && self.second.is_some();
-        self.focus_list(window, cx);
-        cx.notify();
-    }
-
     /// Back, forward, up, refresh and go in the second list (its navigation bar, or a command while it has the
     /// focus).
     pub(super) fn second_nav(&mut self, action: NavAction, cx: &mut Context<Self>) {

@@ -26,6 +26,11 @@ pub(super) struct Rename {
 
 impl FileList {
     /// Starts renaming the focused (or first selected) item.
+    /// An inline rename is open.
+    pub fn is_renaming(&self) -> bool {
+        self.rename.is_some()
+    }
+
     pub fn begin_rename(&mut self, cx: &mut Context<Self>) {
         if self.is_read_only() {
             return;

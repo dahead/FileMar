@@ -57,15 +57,16 @@ impl Root {
         if self.context_menu_key(e, window, cx) {
             return;
         }
-        // With the second list shown: Tab switches the lists, F5 / F6 copy / move to the other list (commander
-        // style) – unless a text field has the keyboard.
+        // Tab / Shift+Tab move between the panes like F6 (FileMan); not while renaming (the shell keeps its Tab).
+        if ks.key == "tab" && !m.control && !m.alt && !m.platform && !self.renaming(cx) {
+            cx.stop_propagation();
+            self.cycle_focus(!m.shift, window, cx);
+            return;
+        }
+        // With the second list shown: F5 / F6 copy / move to the other list (commander style) – unless a text
+        // field has the keyboard.
         if self.second.is_some() && !typing(window) && !m.control && !m.alt && !m.platform {
             let cmd = match ks.key.as_str() {
-                "tab" => {
-                    cx.stop_propagation();
-                    self.switch_lists(window, cx);
-                    return;
-                }
                 "f5" if !m.shift => Some(crate::commands::Cmd::CopyToSecondList),
                 "f6" if !m.shift => Some(crate::commands::Cmd::MoveToSecondList),
                 _ => None,

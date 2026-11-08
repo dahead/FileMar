@@ -1,5 +1,5 @@
-//! Keyboard focus between the panes (F6 / Shift+F6, like Explorer): address bar → filter → navigation pane → file
-//! list → shell, skipping what is not shown.
+//! Keyboard focus between the panes (F6 / Shift+F6 like Explorer, Tab / Shift+Tab like FileMan): address bar →
+//! filter → navigation pane → file list → second list → shell, skipping what is not shown.
 
 use super::Root;
 use crate::shared::Shared;
@@ -11,10 +11,11 @@ enum Pane {
     Filter,
     Sidebar,
     List,
+    Second,
     Shell,
 }
 
-const ORDER: [Pane; 5] = [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List, Pane::Shell];
+const ORDER: [Pane; 6] = [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List, Pane::Second, Pane::Shell];
 
 impl Root {
     fn current_pane(&self, window: &Window, cx: &gpui::App) -> Pane {
@@ -26,6 +27,8 @@ impl Root {
             Pane::Sidebar
         } else if self.focused_terminal(window, cx).is_some() {
             Pane::Shell
+        } else if self.second_has_focus() {
+            Pane::Second
         } else {
             Pane::List
         }
@@ -39,8 +42,15 @@ impl Root {
             Pane::Filter => !tab_only && tab.list.is_some(),
             Pane::Sidebar => !tab_only && Shared::get(cx).settings.show_sidebar,
             Pane::List => tab.list.is_some(),
+            Pane::Second => !tab_only && self.second.is_some(),
             Pane::Shell => tab.terms.visible() && tab.terms.active_session().is_some(),
         }
+    }
+
+    /// An inline rename is open in one of the lists (Tab stays there).
+    pub(super) fn renaming(&self, cx: &gpui::App) -> bool {
+        let second = self.second.as_ref().map(|s| &s.list);
+        self.tabs.active_list().into_iter().chain(second).any(|l| l.read(cx).is_renaming())
     }
 
     /// Moves the keyboard focus to the next (`forward`) or previous shown pane.
@@ -69,6 +79,10 @@ impl Root {
             }
             Pane::Sidebar => self.focus_sidebar(window, cx),
             Pane::List => self.focus_list(window, cx),
+            Pane::Second => {
+                self.second_focused = true;
+                self.focus_list(window, cx);
+            }
             Pane::Shell => {
                 let session = self.tabs.active_tab().terms.active_session().cloned();
                 self.focus_session(session.as_ref(), window, cx);

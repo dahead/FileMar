@@ -957,7 +957,7 @@ B. FileMan features missing or partial:
   re-check on network change (`Platform::watch_network`: Linux netlink route socket, Windows `NotifyAddrChange`),
   not only every 90 s. Not checked with a real network drive (none on the test machine); Windows not run.
 - [x] Folder color in the address bar; the sidebar's "Folders" section is called "Quick access" like FileMan's.
-- [ ] Focus cycle with Tab as well as F6 (FileMan `MainWindow.Input.cs`: Tab outside the shell and the rename box).
+- [x] Focus cycle with Tab as well as F6 (FileMan `MainWindow.Input.cs`: Tab outside the shell and the rename box).
 - [ ] Windows: restore the session after a Windows restart ("Restart apps after signing in").
 - [ ] Document the deliberate differences in `docs/`: zoom changes the icon size instead of cycling the views; no
   separate "System" settings page.
