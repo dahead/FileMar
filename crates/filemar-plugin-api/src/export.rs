@@ -1,7 +1,7 @@
 //! The plugin side of the SDK: the [`Plugin`] trait and the glue [`export_plugin!`] exports to the host.
 
 use crate::Host;
-use crate::abi::{self, FmHostApi, FmInvocation, FmPluginApi, FmStatus, FmStr};
+use crate::abi::{self, FmEvent, FmHostApi, FmInvocation, FmPluginApi, FmStatus, FmStr};
 use std::any::Any;
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -20,6 +20,54 @@ pub trait Plugin: Sized + Send + 'static {
     /// logged.
     fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
         Err(format!("unknown command {:?}", invocation.command()))
+    }
+
+    /// An event the plugin subscribed to ([`Host::subscribe`]). Must return quickly: start long work (such as
+    /// reading a folder's state for [`Host::set_folder_data`]) on a thread of your own.
+    fn event(&mut self, event: &Event<'_>) {
+        let _ = event;
+    }
+}
+
+/// Something the plugin subscribed to happened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Event<'a> {
+    /// A list shows `folder` (a full path), the user refreshed it, or items in it changed on disk.
+    Folder { folder: &'a str, reason: FolderReason },
+}
+
+/// Why a [`Event::Folder`] came.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FolderReason {
+    Shown,
+    Refreshed,
+    Changed,
+}
+
+impl<'a> Event<'a> {
+    /// # Safety
+    /// `raw` must be null or point to a valid event whose strings live for `'a`.
+    unsafe fn from_raw(raw: *const FmEvent) -> Option<Event<'a>> {
+        // SAFETY: the caller guarantees a valid pointer; `size` is read before anything else.
+        unsafe {
+            if raw.is_null() || (*raw).size < size_of::<FmEvent>() {
+                return None;
+            }
+            let raw = *raw;
+            match raw.kind {
+                abi::EVENT_FOLDER => {
+                    let reason = match raw.reason {
+                        abi::FOLDER_SHOWN => FolderReason::Shown,
+                        abi::FOLDER_REFRESHED => FolderReason::Refreshed,
+                        _ => FolderReason::Changed,
+                    };
+                    Some(Event::Folder { folder: raw.folder.as_str().ok()?, reason })
+                }
+                _ => None,
+            }
+        }
     }
 }
 
@@ -137,6 +185,7 @@ pub unsafe fn init<P: Plugin>(host: *const FmHostApi) -> *const FmPluginApi {
             plugin: ptr::null_mut(),
             invoke: invoke::<P>,
             shutdown: shutdown::<P>,
+            event: Some(event::<P>),
         },
         host,
         plugin,
@@ -169,6 +218,21 @@ unsafe extern "C" fn invoke<P: Plugin>(plugin: *mut c_void, invocation: *const F
             host.error(&format!("{} panicked: {}", invocation.command(), panic_text(&*panic)));
             FmStatus::FAILED
         }
+    }
+}
+
+unsafe extern "C" fn event<P: Plugin>(plugin: *mut c_void, event: *const FmEvent) {
+    let instance = plugin.cast::<Instance<P>>();
+    // SAFETY: as `invoke`; an event of a kind this SDK does not know is skipped.
+    let (host, plugin, event) = unsafe {
+        let Some(event) = Event::from_raw(event) else { return };
+        if instance.is_null() {
+            return;
+        }
+        ((*instance).host, &mut (*instance).plugin, event)
+    };
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(|| plugin.event(&event))) {
+        host.error(&format!("panicked in an event: {}", panic_text(&*panic)));
     }
 }
 

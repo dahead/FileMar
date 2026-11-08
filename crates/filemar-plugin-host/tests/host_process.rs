@@ -1,7 +1,7 @@
 //! The real host process with a real plugin library (`tests/fault-plugin`): loading, calls, crashes and hangs.
 
 use filemar_plugin_host::client::{
-    Contribution, HostConfig, HostEvent, Invocation, LogLevel, LossCause, PluginHost, PluginSpec, Timeouts,
+    Contribution, Event, HostConfig, HostEvent, Invocation, LogLevel, LossCause, PluginHost, PluginSpec, Timeouts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -80,6 +80,31 @@ impl Harness {
     }
 }
 
+#[test]
+fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
+    let h = Harness::new(Timeouts::default());
+    h.host.set_plugins(vec![h.spec("faults", "faults")]);
+    let events = h.until_loaded("faults");
+    let subscribed = HostEvent::Subscribed { plugin: "faults".into(), events: filemar_plugin_api::abi::EVENT_FOLDER };
+    assert!(events.contains(&subscribed), "{events:#?}");
+    let folder = tempfile::tempdir().expect("temp dir");
+    for name in ["a.txt", "b.txt", "c.rs"] {
+        std::fs::write(folder.path().join(name), "x").expect("write");
+    }
+    let path = folder.path().to_str().expect("UTF-8 path").to_owned();
+    let event = Event::Folder { folder: path.clone(), reason: filemar_plugin_api::abi::FOLDER_SHOWN };
+    let call = h.host.send_event("faults", event);
+    let events = h.until(|e| matches!(e, HostEvent::FolderData { .. }));
+    assert!(events.contains(&HostEvent::CallDone { call, ok: true }), "{events:#?}");
+    let Some(HostEvent::FolderData { data, .. }) = events.last() else { unreachable!() };
+    let mut names: Vec<&str> = data.marks.iter().map(|(name, _)| name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(
+        (data.folder.as_str(), names, data.status.as_str()),
+        (path.as_str(), vec!["a.txt", "b.txt"], "Fault plugin: 2 text files")
+    );
+}
+
 fn quick() -> Timeouts {
     Timeouts { connect: Duration::from_secs(10), load: Duration::from_secs(1), call: Duration::from_millis(500) }
 }
@@ -96,13 +121,14 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
     let menu_items = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::MenuItem { .. }, .. }));
-    assert_eq!(menu_items.count(), 2);
+    assert_eq!(menu_items.count(), 3);
 
     let call = h.invoke("faults", "ok");
     let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));
     assert_eq!(events.last(), Some(&HostEvent::CallDone { call, ok: true }));
     let log = HostEvent::Log { plugin: "faults".into(), level: LogLevel::Info, text: "ok".into() };
     assert!(events.contains(&log), "{events:#?}");
+    assert!(events.iter().any(|e| matches!(e, HostEvent::Status { error: false, .. })), "{events:#?}");
 
     let call = h.invoke("faults", "fail");
     let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));

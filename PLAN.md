@@ -34,7 +34,7 @@ newer than this plan go into the phase whose area they belong to.
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
-| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI 0.1, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; next: API 0.2+ for the reference plugins |
+| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI 0.1, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind), Linux checked headless; next: the reference plugins Git and Blu-ray |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1114,13 +1114,25 @@ Steps:
   reset). Checked headless on Linux (install from ZIP through the GTK file dialog, update, off / on, shortcut,
   crash state, log, remove); Windows not run. `scripts/headless.sh` now runs filemar on a D-Bus session of its
   own, so portals (file dialogs) open in the headless compositor, never on the desktop.
-- [ ] API 0.2+ for the reference plugins: item marks / row colors per folder (cached, no per-row calls), list
-  columns, sort keys, group-by and quick filters, sidebar sections and entries, status bar items, virtual folders,
-  starting programs, events (folder loaded, selection, files changed, tab, theme / language, start / exit),
-  information (folder items, focus, tabs, second list, theme colors), actions (navigate, select, refresh, open,
-  clipboard, file operations through filemar's engine, status messages, notifications, progress with cancel),
-  declarative dialogs and settings pages, preview / thumbnail / icon providers, Properties tab, translations.
-- [ ] The reference plugins: File tags, Git (moved out of the app), Blu-ray.
+- [x] API 0.2 for the reference plugins Git and Blu-ray (2026-11-08): `show_status` (status bar message of a
+  command), `subscribe` with folder events (`FmPluginApi::event`: shown, refreshed, changed by the watcher; a new
+  subscriber gets the folders shown at that moment), `register_column` (details view, shown where the plugin has
+  data; column menu hide / show, move, width), `register_mark` + `set_folder_data` / `clear_folder_data` (a mark
+  per item name for a whole folder: column text in its color with a tooltip, optional name color in every view,
+  a status bar text per folder; cached for 256 folders, shared with the lists, no per-row calls),
+  `register_icon` (straight RGBA, for drive kinds: navigation pane and This PC), `FmMenuItem::drive_kinds`
+  (context menu entries for fixed / removable / optical / network drives). Structs are read up to their `size`,
+  so 0.1 plugins keep working (tested with a raw 0.1 plugin). Linux now reports mounted discs as optical drives.
+  Starting programs needs no API (plugins have full rights). Tested: runtime with SDK plugins, the real host
+  process (folder event answered from the plugin's thread), filemar's registry and folder cache; checked
+  headless on Linux with the fault plugin (column with tooltip, green names, status text following watcher
+  changes, disc icon in the navigation pane and This PC, drive menu entry, status message). Windows not run.
+- [ ] API 0.3 for File tags: sort keys, group-by and quick filters, sidebar sections and entries, virtual
+  folders; later: more events (selection, tab, theme / language, start / exit), information (folder items,
+  focus, tabs, second list, theme colors), actions (navigate, select, refresh, open, clipboard, file operations
+  through filemar's engine, notifications, progress with cancel), declarative dialogs and settings pages,
+  preview / thumbnail / icon providers for files, Properties tab, translations.
+- [ ] The reference plugins: Git (moved out of the app), Blu-ray; then File tags (needs API 0.3).
 
 Decided (user, 2026-11-08):
 

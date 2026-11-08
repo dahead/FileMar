@@ -31,7 +31,11 @@ impl FileList {
     /// Asks the worker for the media facts of the painted `rows` that have none yet (details view, while a
     /// Dimensions or Duration column is shown).
     pub(super) fn request_media(&mut self, rows: Range<usize>) {
-        let wanted = self.header.cols.iter().any(|&(c, ..)| matches!(c, Column::Dimensions | Column::Duration));
+        let wanted = self
+            .header
+            .cols
+            .iter()
+            .any(|&(c, ..)| matches!(c, super::columns::Col::Std(Column::Dimensions | Column::Duration)));
         if !wanted || self.is_read_only() {
             return;
         }

@@ -5,13 +5,22 @@
 use super::geom::{Rect, V2, v2};
 use super::text::{Align, Painter, Size};
 use super::{FileList, ListEvent, Scope};
+use crate::plugins::folders::FolderMarks;
+use crate::plugins::view::PluginColumn;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
-use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Column, Settings};
 use gpui::{BorrowAppContext as _, Context};
+use std::sync::Arc;
+
+/// A shown column: built in, or a plugin's (by [`PluginColumn::serial`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Col {
+    Std(Column),
+    Plugin(u32),
+}
 
 /// Pointer movement before a pressed header starts moving.
 const DRAG_THRESHOLD: f32 = 4.0;
@@ -19,13 +28,15 @@ const DRAG_THRESHOLD: f32 = 4.0;
 #[derive(Default)]
 pub(super) struct HeaderState {
     /// Shown columns: (column, x offset from the left content edge, width).
-    pub cols: Vec<(Column, f32, f32)>,
+    pub cols: Vec<(Col, f32, f32)>,
+    /// The running plugins' columns (shared with `Plugins::view`); [`Col::Plugin`] names one of them.
+    pub plugin_columns: Arc<[PluginColumn]>,
     /// Column pressed (x where it was pressed, pointer offset inside it), until released or dragged.
-    press: Option<(Column, f32, f32)>,
+    press: Option<(Col, f32, f32)>,
     /// Column being dragged to a new position, with the pointer offset inside it.
-    drag: Option<(Column, f32)>,
+    drag: Option<(Col, f32)>,
     /// Column whose right border is dragged (pointer x and width at the start).
-    resize: Option<(Column, f32, f32)>,
+    resize: Option<(Col, f32, f32)>,
     /// The header bar in window coordinates and the x of the content's left edge (last paint).
     pub bar: Rect,
     left: f32,
@@ -43,14 +54,34 @@ impl HeaderState {
         self.press.is_some() || self.drag.is_some() || self.resize.is_some()
     }
 
-    fn grip_at(&self, p: V2) -> Option<(Column, f32)> {
+    /// The plugin column with this serial.
+    pub fn plugin(&self, serial: u32) -> Option<&PluginColumn> {
+        self.plugin_columns.iter().find(|c| c.serial == serial)
+    }
+
+    /// The settings' key of `c` (widths).
+    fn key(&self, c: Col) -> Option<&str> {
+        match c {
+            Col::Std(c) => Some(c.id()),
+            Col::Plugin(serial) => self.plugin(serial).map(|p| p.key.as_str()),
+        }
+    }
+
+    fn label(&self, c: Col) -> &str {
+        match c {
+            Col::Std(c) => header_label(c, self.trash),
+            Col::Plugin(serial) => self.plugin(serial).map_or("", |p| p.title.as_ref()),
+        }
+    }
+
+    fn grip_at(&self, p: V2) -> Option<(Col, f32)> {
         self.cols.iter().rev().find_map(|&(c, x, w)| {
             let edge = self.left + x + w;
             ((p.x - edge).abs() <= m::COLUMN_GRIP).then_some((c, w))
         })
     }
 
-    fn column_at(&self, p: V2) -> Option<(Column, f32)> {
+    fn column_at(&self, p: V2) -> Option<(Col, f32)> {
         self.cols.iter().find_map(|&(c, x, w)| (p.x >= self.left + x && p.x < self.left + x + w).then_some((c, x)))
     }
 
@@ -60,44 +91,69 @@ impl HeaderState {
     }
 }
 
+/// What decides which columns show besides the settings.
+pub(super) struct Shown<'a> {
+    pub cloud: bool,
+    pub git: bool,
+    pub search: Option<Scope>,
+    pub trash: bool,
+    /// The plugins' data of the folder: a plugin's columns show where it has data.
+    pub marks: Option<&'a FolderMarks>,
+}
+
 /// Lays out the visible columns (the status column only in cloud folders, Git only in repositories; search results
-/// get "Folder" and, for a full-text search, "Match" right after the name; the trash gets the original location).
-pub(super) fn arrange(
-    h: &mut HeaderState,
-    settings: &Settings,
-    cloud: bool,
-    git: bool,
-    search: Option<Scope>,
-    trash: bool,
-) {
+/// get "Folder" and, for a full-text search, "Match" right after the name; the trash gets the original location;
+/// plugin columns where their plugin has data, after the built-in column the user put them behind, else at the
+/// end).
+pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[PluginColumn]>, shown: &Shown<'_>) {
     h.cols.clear();
-    h.trash = trash;
+    h.trash = shown.trash;
+    if !Arc::ptr_eq(&h.plugin_columns, plugins) {
+        h.plugin_columns = plugins.clone();
+    }
     let mut x = 0.0;
-    let mut push = |c: Column, h: &mut HeaderState| {
-        let w = settings.column_widths.get(c.id()).copied().unwrap_or_else(|| default_width(c));
+    let mut push = |c: Col, h: &mut HeaderState| {
+        let w = h.key(c).and_then(|k| settings.column_widths.get(k).copied()).unwrap_or_else(|| default_width(c, h));
         h.cols.push((c, x, w));
         x += w;
     };
+    let visible = |p: &PluginColumn| {
+        shown.marks.is_some_and(|m| m.has(&p.plugin)) && !settings.hidden_plugin_columns.contains(&p.key)
+    };
+    let after = |p: &PluginColumn| settings.plugin_column_after.get(&p.key).map(String::as_str);
+    let (search, trash) = (shown.search, shown.trash);
     for &c in &settings.columns {
         match c {
-            Column::Status if !cloud => continue,
-            Column::Git if !git => continue,
+            Column::Status if !shown.cloud => continue,
+            Column::Git if !shown.git => continue,
             Column::Folder | Column::Match => continue,
-            _ => push(c, h),
+            _ => push(Col::Std(c), h),
         }
         if c == Column::Name && trash {
-            push(Column::Folder, h);
+            push(Col::Std(Column::Folder), h);
         }
         if c == Column::Name && search.is_some() {
             if search == Some(Scope::Contents) {
-                push(Column::Match, h);
+                push(Col::Std(Column::Match), h);
             }
-            push(Column::Folder, h);
+            push(Col::Std(Column::Folder), h);
+        }
+        for p in plugins.iter().filter(|p| visible(p) && after(p) == Some(c.id())) {
+            push(Col::Plugin(p.serial), h);
+        }
+    }
+    for p in plugins.iter().filter(|p| visible(p)) {
+        if !h.cols.iter().any(|&(c, ..)| c == Col::Plugin(p.serial)) {
+            push(Col::Plugin(p.serial), h);
         }
     }
 }
 
-fn default_width(c: Column) -> f32 {
+fn default_width(c: Col, h: &HeaderState) -> f32 {
+    let c = match c {
+        Col::Std(c) => c,
+        Col::Plugin(serial) => return h.plugin(serial).map_or(0.0, |p| p.width).max(m::COLUMN_MIN_WIDTH).max(80.0),
+    };
     match c {
         Column::Name => 320.0,
         Column::Modified | Column::Created | Column::Accessed | Column::Changed => 150.0,
@@ -141,7 +197,8 @@ fn header_label(c: Column, trash: bool) -> &'static str {
     }
 }
 
-fn sort_key(c: Column) -> Option<SortKey> {
+fn sort_key(c: Col) -> Option<SortKey> {
+    let Col::Std(c) = c else { return None };
     match c {
         Column::Name => Some(SortKey::Name),
         Column::Modified => Some(SortKey::Modified),
@@ -189,7 +246,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left:
                 pt.text(
                     v2(rect.left() + m::CELL_PAD, rect.center().y),
                     Align::Left,
-                    header_label(c, h.trash),
+                    h.label(c),
                     Size::Body,
                     p.text_secondary,
                 )
@@ -209,13 +266,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left:
             let ghost = Rect::from_min_size(v2(pointer.x - grab, bar.top() + 2.0), v2(w, m::LIST_HEADER_HEIGHT - 4.0));
             pt.rect(ghost, m::RADIUS_CONTROL as f32, super::text::faded(p.popup, 0.92));
             pt.stroke(ghost, m::RADIUS_CONTROL as f32, 1.0, p.divider);
-            pt.text(
-                v2(ghost.left() + m::CELL_PAD, ghost.center().y),
-                Align::Left,
-                header_label(c, h.trash),
-                Size::Body,
-                p.text,
-            );
+            pt.text(v2(ghost.left() + m::CELL_PAD, ghost.center().y), Align::Left, h.label(c), Size::Body, p.text);
         }
     });
 }
@@ -258,8 +309,9 @@ impl FileList {
         if let Some((c, x0, w0)) = h.resize {
             let width = (w0 + p.x - x0).max(m::COLUMN_MIN_WIDTH);
             // Live while dragging; written to disk on release.
+            let key = h.key(c).unwrap_or_default().to_owned();
             cx.update_global::<Shared, _>(|s, _| {
-                s.settings.column_widths.insert(c.id().to_owned(), width);
+                s.settings.column_widths.insert(key, width);
             });
             cx.notify();
             return true;
@@ -300,53 +352,14 @@ impl FileList {
             let left = h.left;
             let slot = h.cols.iter().take_while(|&&(_, x, w)| left + x + w / 2.0 < p.x).count();
             let cols = h.cols.clone();
+            let plugins = h.plugin_columns.clone();
             cx.update_global::<Shared, _>(|s, _| {
-                move_column(&mut s.settings, &cols, c, slot);
+                super::column_menu::move_column(&mut s.settings, &cols, &plugins, c, slot);
                 s.save_settings();
             });
             cx.notify();
             return true;
         }
         false
-    }
-
-    /// Entries of the column menu (right click on the header): every column with a check mark; Name stays.
-    pub fn column_menu_entries(&self, cx: &gpui::App) -> Vec<MenuEntry> {
-        let settings = &Shared::get(cx).settings;
-        Column::ALL
-            .iter()
-            .map(|&c| {
-                let on = settings.columns.contains(&c);
-                let text = match c {
-                    Column::Status => t("Status (cloud folders)"),
-                    Column::Git => t("Git (repositories)"),
-                    _ => label(c),
-                };
-                MenuEntry::item(text, move |_, cx| {
-                    cx.update_global::<Shared, _>(|s, _| {
-                        if on {
-                            s.settings.columns.retain(|&x| x != c);
-                        } else {
-                            s.settings.columns.push(c);
-                        }
-                        s.save_settings();
-                    });
-                })
-                .checked(on)
-                .enabled(c != Column::Name)
-            })
-            .collect()
-    }
-}
-
-/// Moves column `c` before the shown column at `slot` (or to the end).
-fn move_column(settings: &mut Settings, shown: &[(Column, f32, f32)], c: Column, slot: usize) {
-    let from = shown.iter().position(|e| e.0 == c).unwrap_or(0);
-    let target = if slot > from { slot - 1 } else { slot };
-    let before = shown.iter().map(|e| e.0).filter(|&x| x != c).nth(target);
-    settings.columns.retain(|&x| x != c);
-    match before.and_then(|b| settings.columns.iter().position(|&x| x == b)) {
-        Some(pos) => settings.columns.insert(pos, c),
-        None => settings.columns.push(c),
     }
 }

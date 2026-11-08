@@ -91,4 +91,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "The update information contains no download address or checksum.",
         "Die Update-Informationen enthalten keine Download-Adresse oder Prüfsumme.",
     ),
+    ("Plugin “{}”", "Plugin „{}“"),
+    ("{} (plugin “{}”)", "{} (Plugin „{}“)"),
 ];

@@ -43,8 +43,8 @@ impl Render for FileList {
             let name = SharedString::from(self.display_name(item as usize).to_owned());
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
         }
-        if let Some((rect, label)) = self.pointer.git_tip {
-            root = root.child(overlay(rect, origin).id("git_tip").tooltip(Tooltip::text(label)));
+        if let Some((rect, label)) = self.pointer.cell_tip.clone() {
+            root = root.child(overlay(rect, origin).id("cell_tip").tooltip(Tooltip::text(label)));
         }
         if let Some(rect) = self.rename_rect(cx)
             && let Some(r) = &self.rename

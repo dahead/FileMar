@@ -2,7 +2,7 @@
 
 use super::blame::{Blame, RestartBudget};
 use super::session::Session;
-use super::{HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
+use super::{Event, HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
 use crate::protocol::{self, CallId, FromHost, LoadSpec, PluginKey, ToHost};
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -17,16 +17,23 @@ const CLOSE_GRACE: Duration = Duration::from_secs(3);
 /// Messages to the supervisor thread.
 pub enum Input {
     SetPlugins(Vec<PluginSpec>),
-    Invoke {
+    /// A command or an event for a plugin.
+    Call {
         call: CallId,
         plugin: String,
-        invocation: Invocation,
+        request: Request,
     },
     /// A message of the host started as the given generation.
     Host(u64, FromHost),
     /// The connection of that generation ended.
     Lost(u64),
     Quit,
+}
+
+/// What a call asks of a plugin.
+pub enum Request {
+    Invoke(Invocation),
+    Event(Event),
 }
 
 /// Something the host has to answer in time.
@@ -135,7 +142,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                         self.emit(HostEvent::Idle);
                     }
                 }
-                Input::Invoke { call, plugin, invocation } => self.invoke(call, &plugin, invocation),
+                Input::Call { call, plugin, request } => self.call(call, &plugin, request),
                 Input::Host(generation, message) if self.is_current(generation) => self.on_message(message),
                 Input::Lost(generation) if self.is_current(generation) => self.lose(LossCause::Crash, None),
                 Input::Host(..) | Input::Lost(_) => {}
@@ -232,14 +239,17 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         }
     }
 
-    fn invoke(&mut self, call: CallId, id: &str, invocation: Invocation) {
+    fn call(&mut self, call: CallId, id: &str, request: Request) {
         let target = self.live.as_mut().and_then(|live| {
             let key = live.key_of(id).filter(|key| live.plugins[key].state == State::Ready)?;
             live.pending.insert(Pending::Call(call), (Some(key), Instant::now() + self.config.timeouts.call));
             Some(key)
         });
         match target {
-            Some(plugin) => self.send_all(&[ToHost::Invoke { call, plugin, invocation }]),
+            Some(plugin) => self.send_all(&[match request {
+                Request::Invoke(invocation) => ToHost::Invoke { call, plugin, invocation },
+                Request::Event(event) => ToHost::Event { call, plugin, event },
+            }]),
             None => self.emit(HostEvent::CallDone { call, ok: false }),
         }
     }
@@ -300,6 +310,26 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             FromHost::Log { plugin, level, text } => {
                 if let Some(plugin) = live.id_of(plugin) {
                     self.emit(HostEvent::Log { plugin, level, text });
+                }
+            }
+            FromHost::Status { plugin, error, text } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::Status { plugin, error, text });
+                }
+            }
+            FromHost::Subscribe { plugin, events } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::Subscribed { plugin, events });
+                }
+            }
+            FromHost::FolderData { plugin, data } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::FolderData { plugin, data });
+                }
+            }
+            FromHost::ClearFolder { plugin, folder } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::FolderCleared { plugin, folder });
                 }
             }
             FromHost::Done { call, ok } => {

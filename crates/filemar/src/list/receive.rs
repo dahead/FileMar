@@ -100,6 +100,7 @@ impl FileList {
             Async::Changes(folder, changes) if folder == self.folder => {
                 self.apply_changes(&changes, cx);
                 self.fetch_git();
+                self.notify_plugins(super::plugin_view::FOLDER_CHANGED, cx);
             }
             Async::Changes(..) => {}
             Async::Git(folder, status) => self.receive_git(folder, status),

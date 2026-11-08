@@ -1,11 +1,13 @@
 //! Rows of the details view: icon and name, then one cell per shown column.
 
 use super::canvas::Frame;
+use super::columns::Col;
 use super::geom::{Rect, v2};
 use super::paint::{self, IconCtx, ItemState};
 use super::text::{Align, Painter, Size, faded};
 use super::{FileList, format};
 use crate::icons::Icons;
+use crate::plugins::view::CellAlign;
 use crate::theme::metrics as m;
 use filemar_core::settings::Column;
 
@@ -32,6 +34,13 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 continue;
             }
             let cy = cell.center().y;
+            let c = match c {
+                Col::Std(c) => c,
+                Col::Plugin(serial) => {
+                    plugin_cell(list, painter, serial, item, (cell, clip), st.hovered, p);
+                    continue;
+                }
+            };
             match c {
                 Column::Name => {
                     let icon = Rect::from_center_size(
@@ -42,7 +51,8 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
                     let name = list.display_name(item as usize);
-                    let (line, short) = painter.name_line(name, faded(p.text, fade), max);
+                    let color = list.plugin_name_color(item).unwrap_or(p.text);
+                    let (line, short) = painter.name_line(name, faded(color, fade), max);
                     if short && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
                         list.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
@@ -56,7 +66,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                             pt.text(cell.center(), Align::Center, state.letter(), Size::Body, color)
                         });
                         if st.hovered && cell.contains(list.pointer.pos) {
-                            list.pointer.git_tip = Some((cell, filemar_core::i18n::t(state.label())));
+                            list.pointer.cell_tip = Some((cell, filemar_core::i18n::t(state.label()).into()));
                         }
                     }
                 }
@@ -85,6 +95,31 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
     }
     list.header.cols = cols;
     list.request_media(rows);
+}
+
+/// The cell of a plugin column: the text of the item's mark in the mark's color, its label as tooltip.
+fn plugin_cell(
+    list: &mut FileList,
+    painter: &mut Painter,
+    serial: u32,
+    item: u32,
+    (cell, clip): (Rect, Rect),
+    hovered: bool,
+    p: &crate::theme::Palette,
+) {
+    let (Some(marks), Some(column)) = (list.plugins.marks.as_ref(), list.header.plugin(serial)) else { return };
+    let Some(mark) = marks.mark(&column.plugin, &column.id, list.listing.name(item as usize)) else { return };
+    let color = mark.color(p.dark).unwrap_or(p.text_secondary);
+    let cy = cell.center().y;
+    let (pos, align) = match column.align {
+        CellAlign::Left => (v2(cell.left() + m::CELL_PAD, cy), Align::Left),
+        CellAlign::Center => (cell.center(), Align::Center),
+        CellAlign::Right => (v2(cell.right() - m::CELL_PAD, cy), Align::Right),
+    };
+    painter.clipped(clip, |pt| pt.text(pos, align, &mark.text, Size::Body, color));
+    if hovered && !mark.label.is_empty() && cell.contains(list.pointer.pos) {
+        list.pointer.cell_tip = Some((cell, mark.label.clone()));
+    }
 }
 
 /// Formats the text of column `c` into `list.buf`; returns true for right-aligned columns.

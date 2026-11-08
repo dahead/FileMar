@@ -72,6 +72,8 @@ pub struct Row {
     pub file: bool,
     /// A subfolder shown by expanding a row (the folder tree), not an entry of the section itself.
     pub sub: bool,
+    /// What the platform reports the location as (drives, network drives); `None` for other rows.
+    pub kind: Option<LocationKind>,
 }
 
 /// A header or a row of the pane.
@@ -190,7 +192,18 @@ impl Sidebar {
 }
 
 fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
-    Row { section, name, path, indent: 0, dim: false, unreachable: false, network: None, file: false, sub: false }
+    Row {
+        section,
+        name,
+        path,
+        indent: 0,
+        dim: false,
+        unreachable: false,
+        network: None,
+        file: false,
+        sub: false,
+        kind: None,
+    }
 }
 
 fn folder_row(section: Section, path: PathBuf) -> Row {
@@ -246,6 +259,7 @@ fn location_rows(
             network: (group == LocationGroup::Network).then(|| (connected, l.remote.clone())),
             file: false,
             sub: false,
+            kind: Some(l.kind),
         }
     }));
     let mut rows: Vec<Row> = rows.collect();

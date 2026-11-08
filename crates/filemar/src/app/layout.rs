@@ -137,8 +137,10 @@ impl Root {
         let mut status = String::new();
         let mut message = None;
         if let Some(list) = self.tabs.active_list() {
-            let text = list.read(cx).status_text();
+            let list = list.read(cx);
+            let text = list.status_text();
             status = text.main;
+            list.plugin_statuses(&mut status, cx);
             message = text.message;
         }
         let bar = div()

@@ -97,7 +97,9 @@ impl MenuBuilder<'_> {
         let selected = if items { list.selected_items() } else { Vec::new() };
         let target = match items {
             false => MenuTarget::Background,
-            true if filemar_core::virtual_folder::is_this_pc(list.folder()) => MenuTarget::Drive,
+            true if filemar_core::virtual_folder::is_this_pc(list.folder()) => {
+                MenuTarget::Drive(super::plugin_glue::drives_flag(&selected, self.cx))
+            }
             true => MenuTarget::Items(&selected),
         };
         for entry in super::plugin_glue::menu_entries(&self.entity.downgrade(), target, None, self.cx) {

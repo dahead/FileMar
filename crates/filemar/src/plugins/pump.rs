@@ -91,6 +91,10 @@ fn handle(event: HostEvent, cx: &mut App) {
         notice
     });
     if let Some(notice) = notice {
+        // Columns, marks, icons or folder data may have changed with it.
+        if !matches!(notice, Notice::CallFailed { .. }) {
+            cx.refresh_windows();
+        }
         show(notice, cx);
     }
 }
@@ -116,5 +120,19 @@ pub fn show(notice: Notice, cx: &mut App) {
             }
         }
         Notice::RunChanges => super::manage::run(cx),
+        Notice::Repaint => {}
+        Notice::FolderEvents(plugin) => {
+            let folders: Vec<std::path::PathBuf> = Windows::get(cx)
+                .list
+                .iter()
+                .map(|w| w.handle)
+                .filter_map(|handle| handle.read_with(cx, |root, cx| root.plugin_folders(cx)).ok())
+                .flatten()
+                .collect();
+            let plugins = &crate::shared::Shared::get(cx).plugins;
+            for folder in folders {
+                plugins.folder_event_to(&plugin, &folder, filemar_plugin_api::abi::FOLDER_SHOWN);
+            }
+        }
     }
 }

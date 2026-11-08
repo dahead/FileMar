@@ -35,8 +35,11 @@ pub mod abi;
 mod export;
 mod host;
 
-pub use export::{Invocation, Plugin};
-pub use host::{Command, Error, Host, LogLevel, MenuItem, MenuTargets};
+pub use export::{Event, FolderReason, Invocation, Plugin};
+pub use host::{
+    Align, Color, Column, Command, DriveKinds, Error, Events, FolderData, Host, Icon, LogLevel, Mark, MenuItem,
+    MenuTargets,
+};
 
 /// Implementation details of [`export_plugin!`]; not part of the API.
 #[doc(hidden)]

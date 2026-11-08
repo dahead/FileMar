@@ -37,6 +37,8 @@ struct PluginMenuItem {
     targets: u32,
     /// Lowercase, without the dot; empty: every file.
     extensions: Vec<String>,
+    /// `DRIVE_*` flags; 0: every drive.
+    drive_kinds: u32,
 }
 
 /// Where a context menu opened.
@@ -46,8 +48,8 @@ pub enum MenuTarget<'a> {
     Items(&'a [(PathBuf, bool)]),
     /// The free space of a list (nothing selected).
     Background,
-    /// A drive (navigation pane, This PC).
-    Drive,
+    /// A drive (navigation pane, This PC) with its `DRIVE_*` flag (0: not known).
+    Drive(u32),
     /// Another navigation pane entry.
     Sidebar,
 }
@@ -79,11 +81,14 @@ impl Contributions {
                     default_shortcut: keymap::parse(&shortcut),
                 });
             }
-            Contribution::MenuItem { id, command, targets, extensions } => {
+            Contribution::MenuItem { id, command, targets, extensions, drive_kinds } => {
                 self.menu_items.retain(|m| !(m.plugin == plugin && m.id == id));
                 let extensions = extensions.iter().map(|e| e.trim_start_matches('.').to_lowercase()).collect();
-                self.menu_items.push(PluginMenuItem { plugin: plugin.to_owned(), id, command, targets, extensions });
+                let plugin = plugin.to_owned();
+                self.menu_items.push(PluginMenuItem { plugin, id, command, targets, extensions, drive_kinds });
             }
+            // Kept by `super::view`.
+            Contribution::Column(_) | Contribution::Mark(_) | Contribution::Icon(_) => {}
         }
     }
 
@@ -156,7 +161,9 @@ impl PluginMenuItem {
         match target {
             MenuTarget::Items(items) => !items.is_empty() && items.iter().all(|(path, dir)| self.takes(path, *dir)),
             MenuTarget::Background => self.targets & MENU_BACKGROUND != 0,
-            MenuTarget::Drive => self.targets & MENU_DRIVES != 0,
+            MenuTarget::Drive(kind) => {
+                self.targets & MENU_DRIVES != 0 && (self.drive_kinds == 0 || self.drive_kinds & kind != 0)
+            }
             MenuTarget::Sidebar => self.targets & MENU_SIDEBAR != 0,
         }
     }
@@ -184,7 +191,7 @@ mod tests {
 
     fn item(id: &str, command: &str, targets: u32, extensions: &[&str]) -> Contribution {
         let extensions = extensions.iter().map(|e| e.to_string()).collect();
-        Contribution::MenuItem { id: id.into(), command: command.into(), targets, extensions }
+        Contribution::MenuItem { id: id.into(), command: command.into(), targets, extensions, drive_kinds: 0 }
     }
 
     fn sample() -> Contributions {
@@ -215,6 +222,24 @@ mod tests {
         let folder = [(PathBuf::from("/a/docs.md"), true)];
         assert_eq!(titles(&c, MenuTarget::Items(&folder)), ["tag"]);
         assert!(titles(&c, MenuTarget::Background).is_empty());
+    }
+
+    #[test]
+    fn drive_entries_can_ask_for_a_drive_kind() {
+        use filemar_plugin_api::abi::{DRIVE_FIXED, DRIVE_OPTICAL};
+        let mut c = sample();
+        c.add("bd", command("play", ""));
+        let play = Contribution::MenuItem {
+            id: "play-menu".into(),
+            command: "play".into(),
+            targets: MENU_DRIVES,
+            extensions: Vec::new(),
+            drive_kinds: DRIVE_OPTICAL,
+        };
+        c.add("bd", play);
+        assert_eq!(titles(&c, MenuTarget::Drive(DRIVE_OPTICAL)), ["play"]);
+        assert!(titles(&c, MenuTarget::Drive(DRIVE_FIXED)).is_empty());
+        assert!(titles(&c, MenuTarget::Drive(0)).is_empty(), "a drive of unknown kind");
     }
 
     #[test]

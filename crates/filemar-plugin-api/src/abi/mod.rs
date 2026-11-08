@@ -24,7 +24,18 @@
 //! - Calls must return quickly (the host gives up on a call after a few seconds and disables the plugin): run long
 //!   work on your own threads.
 //! - Never unwind (C++ exceptions, Rust panics) across these functions: the host process would abort.
-//! - Ids (commands, menu items) are local to the plugin: ASCII letters, digits, `_`, `-` and `.`, at most 64 bytes.
+//! - Ids (commands, menu items, columns, marks, icons) are local to the plugin and share one id space: ASCII letters,
+//!   digits, `_`, `-` and `.`, at most 64 bytes.
+//!
+//! # Versions
+//!
+//! 0.1: commands, context menu entries, log, storage folder, language.
+//! 0.2 ([`view`]): status messages, folder events, list columns, item marks with folder data, icons for drives,
+//! context menu entries for drive kinds ([`FmMenuItem::drive_kinds`]).
+
+mod view;
+
+pub use view::*;
 
 use std::ffi::c_void;
 use std::str::Utf8Error;
@@ -32,7 +43,7 @@ use std::str::Utf8Error;
 /// Major API version: changes break plugins built for another major.
 pub const API_MAJOR: u16 = 0;
 /// Minor API version: additions only. While the major is 0 the API is unstable and any change may break plugins.
-pub const API_MINOR: u16 = 1;
+pub const API_MINOR: u16 = 2;
 /// [`API_MAJOR`] and [`API_MINOR`] packed as `major << 16 | minor`.
 pub const API_VERSION: u32 = pack_version(API_MAJOR, API_MINOR);
 
@@ -181,6 +192,8 @@ pub struct FmMenuItem {
     /// For [`MENU_FILES`]: only when every selected file has one of these extensions (without the dot, compared
     /// case-insensitively). Empty: all files.
     pub extensions: FmStrList,
+    /// Since 0.2. For [`MENU_DRIVES`]: only for drives of these kinds (`DRIVE_*` flags). 0: every drive.
+    pub drive_kinds: u32,
 }
 
 /// What a command was run on.
@@ -219,6 +232,24 @@ pub struct FmHostApi {
     pub storage_dir: unsafe extern "C" fn(host: *mut c_void) -> FmStr,
     /// filemar's UI language as a BCP 47 tag (today the primary language only: `"en"`, `"de"`).
     pub language: unsafe extern "C" fn(host: *mut c_void) -> FmStr,
+    // ---- 0.2 ----
+    /// Shows a short message in the status bar of the window the user works in (`LOG_ERROR`: as an error). Use it
+    /// for the result of a command; the text is in filemar's language.
+    pub show_status: unsafe extern "C" fn(host: *mut c_void, level: u32, text: FmStr),
+    /// Sets the events the plugin gets through [`FmPluginApi::event`] (`EVENT_*` flags; 0: none). Replaces the
+    /// previous set.
+    pub subscribe: unsafe extern "C" fn(host: *mut c_void, events: u32) -> FmStatus,
+    /// Registers a column of the details view; see [`FmColumn`].
+    pub register_column: unsafe extern "C" fn(host: *mut c_void, column: *const FmColumn) -> FmStatus,
+    /// Registers a mark that folder data assigns to items; see [`FmMark`].
+    pub register_mark: unsafe extern "C" fn(host: *mut c_void, mark: *const FmMark) -> FmStatus,
+    /// Registers an icon; see [`FmIcon`].
+    pub register_icon: unsafe extern "C" fn(host: *mut c_void, icon: *const FmIcon) -> FmStatus,
+    /// Sets the plugin's data for one folder (marks of its items, status bar text), replacing what it set for that
+    /// folder before. Callable at any time from any thread; filemar caches it and paints from the cache.
+    pub set_folder_data: unsafe extern "C" fn(host: *mut c_void, data: *const FmFolderData) -> FmStatus,
+    /// Removes the plugin's data of `folder` (empty: of every folder).
+    pub clear_folder_data: unsafe extern "C" fn(host: *mut c_void, folder: FmStr) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.
@@ -232,4 +263,12 @@ pub struct FmPluginApi {
     pub invoke: unsafe extern "C" fn(plugin: *mut c_void, invocation: *const FmInvocation) -> FmStatus,
     /// Last call: stop the plugin's threads and free everything. The table is invalid afterwards.
     pub shutdown: unsafe extern "C" fn(plugin: *mut c_void),
+    // ---- 0.2 ----
+    /// An event the plugin subscribed to ([`FmHostApi::subscribe`]); may be null. Must return quickly.
+    pub event: Option<unsafe extern "C" fn(plugin: *mut c_void, event: *const FmEvent)>,
 }
+
+/// Size of an [`FmMenuItem`] of API 0.1 (before [`FmMenuItem::drive_kinds`]).
+pub const MENU_ITEM_SIZE_0_1: usize = std::mem::offset_of!(FmMenuItem, drive_kinds);
+/// Size of an [`FmPluginApi`] of API 0.1 (before [`FmPluginApi::event`]).
+pub const PLUGIN_API_SIZE_0_1: usize = std::mem::offset_of!(FmPluginApi, event);

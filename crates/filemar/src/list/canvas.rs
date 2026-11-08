@@ -62,6 +62,7 @@ impl FileList {
         self.sync_cut(cx);
         self.sync_unreachable(cx);
         self.sync_groups();
+        self.sync_plugins(cx);
         let (icon, thumbnails_on, sort_key) = {
             let s = &Shared::get(cx).settings;
             (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)
@@ -69,9 +70,15 @@ impl FileList {
         let area = Rect::from_bounds(bounds);
         let layout = match self.mode {
             ViewMode::Details => {
-                let (search, git, cloud) = (self.search_scope(), self.git_status().is_some(), self.is_cloud());
-                let trash = self.in_trash();
-                columns::arrange(&mut self.header, &Shared::get(cx).settings, cloud, git, search, trash);
+                let shown = columns::Shown {
+                    cloud: self.is_cloud(),
+                    git: self.git_status().is_some(),
+                    search: self.search_scope(),
+                    trash: self.in_trash(),
+                    marks: self.plugins.marks.as_deref(),
+                };
+                let shared = Shared::get(cx);
+                columns::arrange(&mut self.header, &shared.settings, shared.plugins.view.columns(), &shown);
                 Layout::details(self.header.total_width(), icon, self.group_rows())
             }
             ViewMode::List => Layout::list(area.size(), icon),
@@ -109,9 +116,8 @@ impl FileList {
             viewport: Rect::from_min_size(self.scroll.offset, area.size()),
             clip: self.body,
         };
-        let old_tip = (self.pointer.tip.map(|t| t.1), self.pointer.git_tip.map(|g| g.1));
+        let old_tip = (self.pointer.tip.map(|t| t.1), self.pointer.cell_tip.take().map(|g| g.1));
         self.pointer.tip = None;
-        self.pointer.git_tip = None;
         let scale = window.scale_factor();
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
@@ -145,7 +151,7 @@ impl FileList {
                 ic.icons.wait(this.clone());
             }
         });
-        if (self.pointer.tip.map(|t| t.1), self.pointer.git_tip.map(|g| g.1)) != old_tip {
+        if (self.pointer.tip.map(|t| t.1), self.pointer.cell_tip.as_ref().map(|g| g.1.clone())) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if self.header.on_grip(pointer) {

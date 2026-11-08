@@ -1,20 +1,25 @@
 //! filemar's side of the plugins (`docs/plugins.md`): the installed plugins and their state, the plugin host that
 //! runs them (`filemar_plugin_host::client::PluginHost`, started only while a plugin should run) and what they
-//! contributed ([`registry`]). The UI glue – events to the UI thread, messages – is [`pump`]; running a command and
+//! contributed ([`registry`]: commands and menu entries; [`view`]: columns, marks, icons, event subscriptions) and
+//! their data per folder ([`folders`]). The UI glue – events to the UI thread, messages – is [`pump`]; running a command and
 //! the menu entries are `app/plugin_glue.rs`. Installing, replacing and removing plugins is [`manage`] (files:
 //! [`package`]), updates [`updates`]; Settings → Plugins is `prefs/plugins.rs`.
 //!
 //! Folders: `<config>/plugins/<folder>/` holds a plugin (manifest and library), `<config>/plugin-data/<id>/` its
 //! data.
 
+pub mod folders;
 pub mod manage;
 pub mod package;
 pub mod pump;
 pub mod registry;
 pub mod updates;
+pub mod view;
 
 use filemar_core::settings::PluginOff;
-use filemar_plugin_host::client::{CallId, HostConfig, HostEvent, Invocation, LogLevel, LossCause, PluginHost};
+use filemar_plugin_host::client::{
+    CallId, Contribution, Event, HostConfig, HostEvent, Invocation, LogLevel, LossCause, PluginHost,
+};
 use filemar_plugin_host::manifest::{Incompatible, Installed, Manifest};
 use registry::Contributions;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -91,6 +96,10 @@ pub enum Notice {
     Status { text: String, error: bool },
     /// The host stopped for queued plugin changes ([`manage`]): run them.
     RunChanges,
+    /// What the lists or the navigation pane show changed (columns, marks, icons, folder data).
+    Repaint,
+    /// The plugin subscribed to folder events: tell it about the folders shown now.
+    FolderEvents(String),
 }
 
 /// A command that runs: the window it was run from, its plugin and title, and how many lines the plugin had logged
@@ -119,6 +128,8 @@ pub struct Plugins {
     /// From the last scan of [`Self::folder`], sorted by folder name.
     pub installed: Vec<Plugin>,
     pub contributions: Contributions,
+    pub view: view::ViewContributions,
+    pub folders: folders::FolderCache,
     logs: HashMap<String, Log>,
     calls: HashMap<CallId, Call>,
     host: Option<PluginHost>,
@@ -139,6 +150,8 @@ impl Plugins {
             data_folder: config_dir.join("plugin-data"),
             installed: Vec::new(),
             contributions: Contributions::default(),
+            view: view::ViewContributions::default(),
+            folders: folders::FolderCache::default(),
             logs: HashMap::new(),
             calls: HashMap::new(),
             host: None,
@@ -243,25 +256,85 @@ impl Plugins {
         true
     }
 
+    /// Tells the plugins that subscribed to folder events about `folder` (a real folder shown in a list; `reason`:
+    /// `FOLDER_*`). They answer later with folder data.
+    pub fn folder_event(&self, folder: &Path, reason: u32) {
+        for plugin in self.view.subscribers(filemar_plugin_api::abi::EVENT_FOLDER) {
+            self.folder_event_to(plugin, folder, reason);
+        }
+    }
+
+    /// Tells `plugin` about `folder` (see [`Self::folder_event`]).
+    pub fn folder_event_to(&self, plugin: &str, folder: &Path, reason: u32) {
+        let (Some(host), Some(folder)) = (&self.host, folder.to_str()) else { return };
+        host.send_event(plugin, Event::Folder { folder: folder.to_owned(), reason });
+    }
+
+    /// Removes everything `plugin` contributed and the data it set.
+    fn remove_plugin(&mut self, plugin: &str) {
+        self.contributions.remove_plugin(plugin);
+        self.view.remove_plugin(plugin);
+        self.folders.remove_plugin(plugin);
+    }
+
+    fn clear_contributions(&mut self) {
+        self.contributions.clear();
+        self.view.clear();
+        self.folders.clear_all();
+    }
+
+    fn contribute(&mut self, plugin: &str, contribution: Contribution) -> Option<Notice> {
+        match contribution {
+            Contribution::Column(c) => self.view.add_column(plugin, c),
+            Contribution::Mark(m) => self.view.add_mark(plugin, m),
+            Contribution::Icon(i) => self.view.add_icon(plugin, i),
+            other => {
+                self.contributions.add(plugin, other);
+                return None;
+            }
+        }
+        Some(Notice::Repaint)
+    }
+
     /// Takes one event of the host; returns what the user should learn about it.
     pub fn apply(&mut self, event: HostEvent) -> Option<Notice> {
         match event {
             HostEvent::Loaded { plugin } => self.set_state(&plugin, State::Running),
             HostEvent::LoadFailed { plugin, reason } => {
-                self.contributions.remove_plugin(&plugin);
+                self.remove_plugin(&plugin);
                 self.set_state(&plugin, State::Failed(reason.clone()));
                 let text = filemar_core::tf!("The plugin “{}” could not be started: {}", self.name(&plugin), reason);
                 return Some(Notice::Status { text, error: true });
             }
-            HostEvent::Contributed { plugin, contribution } => self.contributions.add(&plugin, contribution),
-            HostEvent::Withdrawn { plugin, ids } => self.contributions.withdraw(&plugin, &ids),
+            HostEvent::Contributed { plugin, contribution } => return self.contribute(&plugin, contribution),
+            HostEvent::Withdrawn { plugin, ids } => {
+                self.contributions.withdraw(&plugin, &ids);
+                self.view.withdraw(&plugin, &ids);
+                return Some(Notice::Repaint);
+            }
             HostEvent::Unloaded { plugin } => {
-                self.contributions.remove_plugin(&plugin);
+                self.remove_plugin(&plugin);
                 if self.state_of(&plugin) == Some(&State::Running) {
                     self.set_state(&plugin, State::Loading);
                 }
+                return Some(Notice::Repaint);
             }
             HostEvent::Log { plugin, level, text } => self.push_log(plugin, level, text),
+            HostEvent::Status { plugin: _, error, text } => return Some(Notice::Status { text, error }),
+            HostEvent::Subscribed { plugin, events } => {
+                let folder = filemar_plugin_api::abi::EVENT_FOLDER;
+                let new = events & folder != 0 && !self.view.subscribers(folder).any(|p| p == plugin);
+                self.view.subscribe(&plugin, events);
+                return new.then_some(Notice::FolderEvents(plugin));
+            }
+            HostEvent::FolderData { plugin, data } => {
+                self.folders.set(&plugin, data, &self.view);
+                return Some(Notice::Repaint);
+            }
+            HostEvent::FolderCleared { plugin, folder } => {
+                self.folders.clear(&plugin, &folder);
+                return Some(Notice::Repaint);
+            }
             HostEvent::CallDone { call, ok } => {
                 let call = self.calls.remove(&call)?;
                 if ok {
@@ -274,15 +347,16 @@ impl Plugins {
                 return Some(Notice::CallFailed { window: call.window, text });
             }
             HostEvent::HostLost { .. } => {
-                self.contributions.clear();
+                self.clear_contributions();
                 for plugin in &mut self.installed {
                     if plugin.state == State::Running {
                         plugin.state = State::Loading;
                     }
                 }
+                return Some(Notice::Repaint);
             }
             HostEvent::Disabled { plugin, cause } => {
-                self.contributions.remove_plugin(&plugin);
+                self.remove_plugin(&plugin);
                 let why = match cause {
                     LossCause::Crash => PluginOff::Crashed,
                     LossCause::Hang => PluginOff::Hung,
@@ -292,7 +366,7 @@ impl Plugins {
             }
             HostEvent::Idle => return self.host_idle(),
             HostEvent::Stopped { reason } => {
-                self.contributions.clear();
+                self.clear_contributions();
                 self.set_running_state(State::Stopped(reason.clone()));
                 let text = filemar_core::tf!("Plugins are off: {}", reason);
                 return Some(Notice::Status { text, error: true });

@@ -81,6 +81,10 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
                 Some(worker) => worker.send(Job::Invoke(call, invocation)),
                 None => drop(out.send(FromHost::Done { call, ok: false })),
             },
+            ToHost::Event { call, plugin, event } => match plugins.get(&plugin) {
+                Some(worker) => worker.send(Job::Event(call, event)),
+                None => drop(out.send(FromHost::Done { call, ok: false })),
+            },
             ToHost::Unload { plugin } => match plugins.remove(&plugin) {
                 Some(worker) => worker.send(Job::Unload),
                 None => drop(out.send(FromHost::Unloaded { plugin })),
@@ -100,3 +104,5 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod view_tests;

@@ -51,9 +51,45 @@ fn losing_the_host_clears_every_contribution() {
     let mut p = plugins(&["a"]);
     p.apply(HostEvent::Loaded { plugin: "a".into() });
     p.apply(HostEvent::Contributed { plugin: "a".into(), contribution: command("x") });
-    assert_eq!(p.apply(HostEvent::HostLost { cause: LossCause::Hang }), None);
+    assert_eq!(p.apply(HostEvent::HostLost { cause: LossCause::Hang }), Some(Notice::Repaint));
     assert!(p.contributions.commands().is_empty());
     assert_eq!(p.installed[0].state, State::Loading);
+}
+
+#[test]
+fn a_disabled_plugin_leaves_no_columns_marks_or_folder_data() {
+    use filemar_plugin_host::client::{Column, FolderData, Mark};
+    let mut p = plugins(&["git"]);
+    let column = Column { id: "state".into(), title: "Git".into(), description: String::new(), width: 0, align: 1 };
+    let mark = Mark {
+        id: "m".into(),
+        column: "state".into(),
+        text: "M".into(),
+        label: "Modified".into(),
+        color: 0xFFD2_9922,
+        color_dark: 0,
+        flags: 0,
+    };
+    for contribution in [Contribution::Column(column), Contribution::Mark(mark)] {
+        assert_eq!(p.apply(HostEvent::Contributed { plugin: "git".into(), contribution }), Some(Notice::Repaint));
+    }
+    p.apply(HostEvent::Subscribed { plugin: "git".into(), events: filemar_plugin_api::abi::EVENT_FOLDER });
+    let data = FolderData { folder: "/w".into(), marks: vec![("a.rs".into(), "m".into())], status: "Git: main".into() };
+    p.apply(HostEvent::FolderData { plugin: "git".into(), data });
+    let marks = p.folders.get(Path::new("/w")).expect("folder data");
+    assert_eq!(marks.mark("git", "state", "a.rs").map(|m| m.label.as_ref()), Some("Modified"));
+    assert_eq!(p.view.subscribers(filemar_plugin_api::abi::EVENT_FOLDER).collect::<Vec<_>>(), ["git"]);
+    p.apply(HostEvent::Disabled { plugin: "git".into(), cause: LossCause::Crash });
+    assert!(p.view.columns().is_empty() && p.view.mark("git", "m").is_none());
+    assert!(p.folders.get(Path::new("/w")).is_none());
+    assert_eq!(p.view.subscribers(filemar_plugin_api::abi::EVENT_FOLDER).count(), 0);
+}
+
+#[test]
+fn a_status_message_goes_to_the_status_bar() {
+    let mut p = plugins(&["a"]);
+    let notice = p.apply(HostEvent::Status { plugin: "a".into(), error: false, text: "Started mpv".into() });
+    assert_eq!(notice, Some(Notice::Status { text: "Started mpv".into(), error: false }));
 }
 
 #[test]

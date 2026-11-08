@@ -77,7 +77,8 @@ impl Root {
         if !virtual_folder::is_virtual(&row.path) && !row.dim {
             use crate::plugins::registry::MenuTarget;
             let drive = !row.sub && (row.section == Section::Drives || row.network.is_some());
-            let target = if drive { MenuTarget::Drive } else { MenuTarget::Sidebar };
+            let kind = row.kind.map_or(0, crate::plugins::view::drive_flag);
+            let target = if drive { MenuTarget::Drive(kind) } else { MenuTarget::Sidebar };
             let on = super::plugin_glue::Target {
                 folder: row.path.parent().map_or_else(|| row.path.clone(), Path::to_path_buf),
                 selection: vec![row.path.clone()],

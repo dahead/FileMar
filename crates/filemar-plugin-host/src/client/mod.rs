@@ -9,14 +9,14 @@ mod blame;
 mod session;
 mod supervisor;
 
-pub use crate::protocol::{CallId, Contribution, Invocation, LogLevel};
+pub use crate::protocol::{CallId, Column, Contribution, Event, FolderData, Icon, Invocation, LogLevel, Mark};
 
 use crate::manifest::Manifest;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
-use supervisor::{Input, Supervisor};
+use supervisor::{Input, Request, Supervisor};
 
 /// How filemar runs the host.
 #[derive(Clone, Debug)]
@@ -115,7 +115,28 @@ pub enum HostEvent {
         level: LogLevel,
         text: String,
     },
-    /// Answer to [`PluginHost::invoke`]; on failure the plugin logged why.
+    /// A message for the status bar.
+    Status {
+        plugin: String,
+        error: bool,
+        text: String,
+    },
+    /// The events the plugin wants (`EVENT_*` flags), replacing the previous set.
+    Subscribed {
+        plugin: String,
+        events: u32,
+    },
+    /// The plugin's data of one folder, replacing its previous data of that folder.
+    FolderData {
+        plugin: String,
+        data: FolderData,
+    },
+    /// The plugin removed its data of `folder` (empty: of every folder).
+    FolderCleared {
+        plugin: String,
+        folder: String,
+    },
+    /// Answer to [`PluginHost::invoke`] and [`PluginHost::send_event`]; on failure the plugin logged why.
     CallDone {
         call: CallId,
         ok: bool,
@@ -166,7 +187,15 @@ impl PluginHost {
     /// Runs a command of a loaded plugin; [`HostEvent::CallDone`] with the returned id answers it.
     pub fn invoke(&self, plugin: &str, invocation: Invocation) -> CallId {
         let call = self.next_call.fetch_add(1, Ordering::Relaxed);
-        let _ = self.inbox.send(Input::Invoke { call, plugin: plugin.to_owned(), invocation });
+        let _ = self.inbox.send(Input::Call { call, plugin: plugin.to_owned(), request: Request::Invoke(invocation) });
+        call
+    }
+
+    /// Hands a loaded plugin an event; [`HostEvent::CallDone`] with the returned id says it was handled (a plugin
+    /// that is slow to take it counts as hung, like a slow command).
+    pub fn send_event(&self, plugin: &str, event: Event) -> CallId {
+        let call = self.next_call.fetch_add(1, Ordering::Relaxed);
+        let _ = self.inbox.send(Input::Call { call, plugin: plugin.to_owned(), request: Request::Event(event) });
         call
     }
 }

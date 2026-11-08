@@ -147,8 +147,14 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let color = if row.file { None } else { Shared::get(cx).settings.folder_colors.get(&row.path) };
-        let cached =
-            if row.file { cached_file_icon(&row.path, window, cx) } else { cached_folder_icon(color, window, cx) };
+        // A plugin's icon for drives of this kind (e.g. a disc for optical drives).
+        let plugin_icon =
+            row.kind.filter(|_| !row.sub).and_then(|k| Shared::get(cx).plugins.view.drive_icon(k).cloned());
+        let cached = match plugin_icon {
+            Some(icon) => Some(icon),
+            None if row.file => cached_file_icon(&row.path, window, cx),
+            None => cached_folder_icon(color, window, cx),
+        };
         let folder = color.map(crate::tabs::menu::rgb);
         let mut icon_color = folder.unwrap_or_else(glyphs::folder_color);
         if row.dim {

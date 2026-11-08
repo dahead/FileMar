@@ -5,7 +5,7 @@ use crate::folder_colors::FolderColors;
 use crate::listing::sort::SortOrder;
 use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -164,6 +164,11 @@ pub struct Settings {
     pub column_widths: BTreeMap<String, f32>,
     /// Visible columns of the details view, in display order (Name is always among them).
     pub columns: Vec<Column>,
+    /// Plugin columns (`plugin.<plugin id>.<column id>`) the user hid; the others show where the plugin has data.
+    pub hidden_plugin_columns: BTreeSet<String>,
+    /// Where a plugin column goes: the id of the built-in column it follows ([`Column::id`]). Without an entry (or
+    /// when that column is hidden) it goes after the built-in columns.
+    pub plugin_column_after: BTreeMap<String, String>,
     /// Last view chosen per folder (path key -> view).
     pub folder_views: BTreeMap<String, ViewMode>,
     pub folder_colors: FolderColors,
@@ -272,6 +277,8 @@ impl Default for Settings {
             shortcuts: BTreeMap::new(),
             plugins_off: BTreeMap::new(),
             check_plugin_updates: false,
+            hidden_plugin_columns: BTreeSet::new(),
+            plugin_column_after: BTreeMap::new(),
             check_for_updates: true,
             update_url: String::new(),
             skipped_update: String::new(),

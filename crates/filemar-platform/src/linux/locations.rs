@@ -89,6 +89,9 @@ fn unescape_octal(s: &str) -> String {
 const NETWORK_FS: &[&str] =
     &["nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "fuse.rclone", "davfs", "fuse.davfs2", "9p"];
 
+/// File systems of CDs, DVDs and Blu-ray discs.
+const OPTICAL_FS: &[&str] = &["udf", "iso9660"];
+
 /// Mounts worth showing: the root file system, everything below /media, /run/media and /mnt, and network file
 /// systems anywhere outside the system folders.
 pub fn parse_mountinfo(text: &str) -> Vec<Location> {
@@ -111,6 +114,8 @@ pub fn parse_mountinfo(text: &str) -> Vec<Location> {
         let name = if mount_point == "/" { "File System".to_owned() } else { folder_name(&path) };
         let mut loc = if network {
             Location::new(name, path, LocationGroup::Network, LocationKind::NetworkDrive { connected: true })
+        } else if removable && (OPTICAL_FS.contains(&fs) || source.starts_with("/dev/sr")) {
+            Location::new(name, path, LocationGroup::Drives, LocationKind::OpticalDrive)
         } else if removable {
             Location::new(name, path, LocationGroup::Drives, LocationKind::RemovableDrive)
         } else {
@@ -235,6 +240,14 @@ mod tests {
         assert_eq!(m[1].kind, LocationKind::RemovableDrive);
         assert_eq!(m[2].remote.as_deref(), Some("nas:/export"));
         assert_eq!(m[3].group, LocationGroup::Network);
+    }
+
+    #[test]
+    fn mounted_discs_are_optical_drives() {
+        let m = parse_mountinfo(
+            "30 22 11:0 / /run/media/u/MOVIE rw - udf /dev/sr0 ro\n31 22 11:1 / /media/cd rw - iso9660 /dev/sr1 ro",
+        );
+        assert!(m.iter().all(|l| l.kind == LocationKind::OpticalDrive), "{m:?}");
     }
 
     #[test]

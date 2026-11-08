@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 1;
+pub const PROTOCOL_REVISION: u32 = 2;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -34,6 +34,8 @@ pub enum ToHost {
     Load(LoadSpec),
     /// Runs a command of a loaded plugin; answered by [`FromHost::Done`].
     Invoke { call: CallId, plugin: PluginKey, invocation: Invocation },
+    /// Hands a plugin an event it subscribed to; answered by [`FromHost::Done`].
+    Event { call: CallId, plugin: PluginKey, event: Event },
     /// Shuts a plugin down and unloads its library; answered by [`FromHost::Unloaded`].
     Unload { plugin: PluginKey },
     /// Shut every plugin down and exit (closing the socket alone does not reach the host's reading thread).
@@ -61,6 +63,22 @@ pub struct Invocation {
     pub folder: String,
     pub selection: Vec<String>,
     pub focused: Option<String>,
+}
+
+/// An event for a plugin; see `filemar_plugin_api::abi::FmEvent`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Event {
+    /// `reason`: `FOLDER_*`.
+    Folder { folder: String, reason: u32 },
+}
+
+impl Event {
+    /// The `EVENT_*` flag a plugin subscribes to for this event.
+    pub fn flag(&self) -> u32 {
+        match self {
+            Event::Folder { .. } => filemar_plugin_api::abi::EVENT_FOLDER,
+        }
+    }
 }
 
 /// host → filemar.
@@ -95,6 +113,27 @@ pub enum FromHost {
         level: LogLevel,
         text: String,
     },
+    /// A message for the status bar.
+    Status {
+        plugin: PluginKey,
+        error: bool,
+        text: String,
+    },
+    /// The events the plugin wants (`EVENT_*` flags).
+    Subscribe {
+        plugin: PluginKey,
+        events: u32,
+    },
+    /// The plugin's data of one folder, replacing the previous data of that folder.
+    FolderData {
+        plugin: PluginKey,
+        data: FolderData,
+    },
+    /// The plugin removed its data of a folder (empty: of every folder).
+    ClearFolder {
+        plugin: PluginKey,
+        folder: String,
+    },
     /// Answer to [`ToHost::Invoke`]; an error was logged by the plugin.
     Done {
         call: CallId,
@@ -106,15 +145,69 @@ pub enum FromHost {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Contribution {
     Command { id: String, title: String, description: String, shortcut: String },
-    MenuItem { id: String, command: String, targets: u32, extensions: Vec<String> },
+    MenuItem { id: String, command: String, targets: u32, extensions: Vec<String>, drive_kinds: u32 },
+    Column(Column),
+    Mark(Mark),
+    Icon(Icon),
 }
 
 impl Contribution {
     pub fn id(&self) -> &str {
         match self {
             Contribution::Command { id, .. } | Contribution::MenuItem { id, .. } => id,
+            Contribution::Column(c) => &c.id,
+            Contribution::Mark(m) => &m.id,
+            Contribution::Icon(i) => &i.id,
         }
     }
+}
+
+/// See `filemar_plugin_api::abi::FmColumn`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Column {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub width: u32,
+    pub align: u32,
+}
+
+/// See `filemar_plugin_api::abi::FmMark`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Mark {
+    pub id: String,
+    /// Column id; empty: none.
+    pub column: String,
+    pub text: String,
+    pub label: String,
+    pub color: u32,
+    pub color_dark: u32,
+    pub flags: u32,
+}
+
+/// See `filemar_plugin_api::abi::FmIcon`: straight RGBA.
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Icon {
+    pub id: String,
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+    pub drive_kinds: u32,
+}
+
+impl std::fmt::Debug for Icon {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Icon({} {}x{}, drives {:#x})", self.id, self.width, self.height, self.drive_kinds)
+    }
+}
+
+/// See `filemar_plugin_api::abi::FmFolderData`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FolderData {
+    pub folder: String,
+    /// (item name, mark id).
+    pub marks: Vec<(String, String)>,
+    pub status: String,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -212,6 +305,7 @@ mod tests {
                     command: "c".into(),
                     targets: 5,
                     extensions: vec!["md".into()],
+                    drive_kinds: 0,
                 },
             },
             FromHost::Done { call: 9, ok: false },

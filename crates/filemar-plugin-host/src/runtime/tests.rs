@@ -18,7 +18,13 @@ impl Plugin for Echo {
         if host.register_command(&greet) != Err(Error(FmStatus::DUPLICATE_ID)) {
             return Err("a duplicate id was accepted".into());
         }
-        let item = MenuItem { id: "greet-menu", command: "greet", targets: MenuTargets::FILES, extensions: &["md"] };
+        let item = MenuItem {
+            id: "greet-menu",
+            command: "greet",
+            targets: MenuTargets::FILES,
+            extensions: &["md"],
+            ..MenuItem::default()
+        };
         host.register_menu_item(&item).map_err(|e| e.to_string())?;
         if !host.storage_dir().is_dir() {
             return Err("no storage folder".into());
@@ -46,15 +52,17 @@ unsafe extern "C" fn echo_init(host: *const FmHostApi) -> *const FmPluginApi {
     unsafe { filemar_plugin_api::__private::init::<Echo>(host) }
 }
 
-fn test_loader() -> Loader {
-    Arc::new(
-        |path: &Path| {
-            if path == Path::new("echo") { Ok(Module::linked(echo_init)) } else { Err("no such library".into()) }
-        },
-    )
+pub(super) fn test_loader() -> Loader {
+    Arc::new(|path: &Path| {
+        if path == Path::new("echo") {
+            Ok(Module::linked(echo_init))
+        } else {
+            super::view_tests::linked(path).ok_or_else(|| "no such library".into())
+        }
+    })
 }
 
-fn load(plugin: PluginKey, library: &str, storage: &Path) -> ToHost {
+pub(super) fn load(plugin: PluginKey, library: &str, storage: &Path) -> ToHost {
     ToHost::Load(LoadSpec {
         plugin,
         id: library.into(),
@@ -75,7 +83,7 @@ fn invoke(call: u64, plugin: PluginKey, command: &str) -> ToHost {
 }
 
 /// Feeds `requests` to [`serve`], closes the input and returns everything the host sent.
-fn exchange(requests: &[ToHost]) -> Vec<FromHost> {
+pub(super) fn exchange(requests: &[ToHost]) -> Vec<FromHost> {
     let (mut wire, mut buf) = (Vec::new(), Vec::new());
     for request in requests {
         protocol::write_frame(&mut wire, request, &mut buf).unwrap();
@@ -105,6 +113,7 @@ fn plugin_registers_runs_commands_and_unloads() {
         command: "greet".into(),
         targets: MENU_FILES,
         extensions: vec!["md".into()],
+        drive_kinds: 0,
     };
     let expected_start = [
         FromHost::Contribute { plugin: 1, contribution: greet },

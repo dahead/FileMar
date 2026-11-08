@@ -2,14 +2,17 @@
 
 use super::host_api::HostContext;
 use super::loader::{Loader, Module};
-use crate::protocol::{CallId, FromHost, Invocation, LoadSpec, LogLevel};
-use filemar_plugin_api::abi::{FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
+use crate::protocol::{CallId, Event, FromHost, Invocation, LoadSpec, LogLevel};
+use filemar_plugin_api::abi::{
+    EVENT_FOLDER, FmEvent, FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList, PLUGIN_API_SIZE_0_1,
+};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
 /// Work for a plugin's thread.
 pub enum Job {
     Invoke(CallId, Invocation),
+    Event(CallId, Event),
     Unload,
 }
 
@@ -58,6 +61,10 @@ fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<
                 let ok = running.as_ref().is_some_and(|r| invoke(r, &invocation));
                 let _ = out.send(FromHost::Done { call, ok });
             }
+            Job::Event(call, event) => {
+                let ok = running.as_ref().is_some_and(|r| deliver(r, &event));
+                let _ = out.send(FromHost::Done { call, ok });
+            }
             Job::Unload => break,
         }
     }
@@ -83,13 +90,11 @@ fn start(spec: &LoadSpec, loader: &Loader, out: &Sender<FromHost>) -> Result<Run
     if api.is_null() {
         return Err("the plugin did not start (see its log)".into());
     }
-    // SAFETY: a non-null table from `init`, valid until `shutdown`; `size` is checked before the copy.
-    let api = unsafe {
-        if (*api).size < size_of::<FmPluginApi>() {
-            context.log(LogLevel::Error, "the plugin's function table is too small".into());
-            return Err("incompatible plugin".into());
-        }
-        *api
+    // SAFETY: a non-null table from `init`, valid until `shutdown`, starting with its size; the fields after 0.1's
+    // end are `Option`s (null when a 0.1 plugin does not have them).
+    let Ok(api) = (unsafe { super::host_api::read_sized(api, PLUGIN_API_SIZE_0_1) }) else {
+        context.log(LogLevel::Error, "the plugin's function table is too small".into());
+        return Err("incompatible plugin".into());
     };
     Ok(Running { api, _context: context, _module: module })
 }
@@ -106,4 +111,17 @@ fn invoke(running: &Running, invocation: &Invocation) -> bool {
     // SAFETY: a live plugin table; `raw` and every string it points to live for the call; calls are serialized
     // because only this thread calls the plugin.
     unsafe { (running.api.invoke)(running.api.plugin, &raw) == FmStatus::OK }
+}
+
+/// Hands `event` to the plugin; false if it has no event handler.
+fn deliver(running: &Running, event: &Event) -> bool {
+    let Some(handler) = running.api.event else { return false };
+    let raw = match event {
+        Event::Folder { folder, reason } => {
+            FmEvent { size: size_of::<FmEvent>(), kind: EVENT_FOLDER, reason: *reason, folder: FmStr::new(folder) }
+        }
+    };
+    // SAFETY: as `invoke`.
+    unsafe { handler(running.api.plugin, &raw) };
+    true
 }

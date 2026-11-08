@@ -8,6 +8,7 @@
 mod actions;
 pub mod budget;
 mod canvas;
+mod column_menu;
 mod columns;
 mod compare;
 mod custom;
@@ -29,6 +30,7 @@ mod nav;
 mod ops_api;
 mod paint;
 pub use paint::ERROR;
+mod plugin_view;
 mod pointer;
 mod receive;
 mod rename;
@@ -141,6 +143,8 @@ pub struct FileList {
     locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
     git: git::GitView,
+    /// What plugins show for the shown folder (marks, status texts, drive icons).
+    plugins: plugin_view::PluginView,
     /// Marks of "Compare the two lists", indexed like the listing.
     compare: Option<Vec<filemar_core::compare::CompareMark>>,
     /// Bumped whenever the shown items change (compare marks follow it).
@@ -271,6 +275,7 @@ impl FileList {
             locations: Shared::get(cx).locations.clone(),
             cloud: None,
             git: Default::default(),
+            plugins: Default::default(),
             compare: None,
             view_version: 0,
             disk: None,

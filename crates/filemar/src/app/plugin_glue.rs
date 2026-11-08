@@ -50,6 +50,19 @@ impl Root {
         }
     }
 
+    /// The folders of this window's lists that plugins get events about, each once.
+    pub fn plugin_folders(&self, cx: &gpui::App) -> Vec<PathBuf> {
+        let mut folders: Vec<PathBuf> = Vec::new();
+        for list in self.all_lists() {
+            if let Some(folder) = list.read(cx).plugin_folder()
+                && !folders.iter().any(|f| f == folder)
+            {
+                folders.push(folder.to_path_buf());
+            }
+        }
+        folders
+    }
+
     /// The plugin command whose shortcut `keys` is, if no built-in command has them.
     pub(super) fn plugin_shortcut(keys: crate::commands::key::KeyboardShortcut, cx: &gpui::App) -> Option<String> {
         let shared = Shared::get(cx);
@@ -152,6 +165,15 @@ fn command_entry(
         entry = entry.tooltip(command.description.clone());
     }
     entry
+}
+
+/// The `DRIVE_*` flag of the drives `selected` in This PC when they are all of one kind, else 0.
+pub(super) fn drives_flag(selected: &[(PathBuf, bool)], cx: &gpui::App) -> u32 {
+    let shared = Shared::get(cx);
+    let mut flags =
+        selected.iter().map(|(path, _)| shared.drive_kind(path).map_or(0, crate::plugins::view::drive_flag));
+    let first = flags.next().unwrap_or(0);
+    if flags.all(|f| f == first) { first } else { 0 }
 }
 
 fn lossy(path: &Path) -> String {

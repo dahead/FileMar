@@ -50,6 +50,13 @@ pub struct Shared {
 impl Global for Shared {}
 
 impl Shared {
+    /// The kind of the drive, mounted volume or network location at `path`, from the drives last read.
+    pub fn drive_kind(&self, path: &std::path::Path) -> Option<filemar_platform::LocationKind> {
+        let net = self.network.snapshot();
+        let start = self.locations.get().map(Vec::as_slice).unwrap_or_default();
+        net.drives.iter().chain(&net.locations).chain(start).find(|l| l.path == path).map(|l| l.kind)
+    }
+
     pub fn new(
         platform: &'static dyn Platform,
         settings: Settings,

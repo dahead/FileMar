@@ -90,6 +90,7 @@ impl FileList {
             self.start_loading(false);
             self.fetch_disk_space();
             self.fetch_git();
+            self.notify_plugins(super::plugin_view::FOLDER_SHOWN, cx);
         }
         self.watch_folder(cx);
         cx.emit(ListEvent::Shown(self.folder.clone()));
@@ -150,6 +151,7 @@ impl FileList {
         self.start_loading(true);
         self.reselect = Some(names);
         self.fetch_git();
+        self.notify_plugins(super::plugin_view::FOLDER_REFRESHED, cx);
         cx.notify();
     }
 

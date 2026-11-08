@@ -80,6 +80,12 @@ pub struct Icons {
 
 impl Global for Icons {}
 
+/// An icon from straight RGBA pixels (plugin icons); `None` if the size does not match.
+pub fn icon_from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Option<Icon> {
+    let image = filemar_platform::Image { width, height, rgba };
+    worker::render_image(image).map(|(image, width, height)| Icon { image, width, height })
+}
+
 impl Icons {
     /// The process's cache, started on first use (worker threads and the task that takes their results).
     pub fn ensure(cx: &mut App) {

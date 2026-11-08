@@ -86,7 +86,10 @@ pub(super) fn icon(
         Some(_) => std::borrow::Cow::Owned(list.item_folder(i)),
         None => std::borrow::Cow::Borrowed(list.folder.as_path()),
     };
-    if c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
+    if !list.plugins.drive_icons.is_empty() {
+        found = list.plugin_drive_icon(item).cloned();
+    }
+    if found.is_none() && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
         found = c.icons.thumbnail(&folder, name, px, generation);
     }
     if found.is_none() && list.platform.needs_item_icon(ext, it.attrs) {

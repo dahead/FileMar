@@ -4,11 +4,21 @@ filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a 
 process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
 restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
 
-Status: phase 22 (see `PLAN.md`). API version **0.1** – unstable while the major is 0. Done: the ABI, the Rust SDK,
-the host process and filemar's supervisor of it (commands and context menu entries; logging; storage folder), and
-filemar's side: plugin commands in the command palette, Tools → Plugins, shortcuts and the context menus, the
-message when a plugin is turned off, shipping the host, Settings → Plugins (install, remove, on / off, log,
-updates). Next: API 0.2+ for the reference plugins.
+Status: phase 22 (see `PLAN.md`). API version **0.2** – unstable while the major is 0. Done: the ABI, the Rust SDK,
+the host process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette,
+Tools → Plugins, shortcuts and the context menus, the message when a plugin is turned off, shipping the host,
+Settings → Plugins (install, remove, on / off, log, updates). API 0.2 (what the Git and Blu-ray plugins need):
+status messages, folder events, list columns, item marks with per-folder data (column text, name color, status
+bar text), icons for drive kinds, context menu entries for drive kinds. Next: the reference plugins; API 0.3 for
+File tags (sort keys, group-by, quick filters, virtual folders, sidebar entries).
+
+| Version | Adds |
+|---|---|
+| 0.1 | commands, context menu entries, log, storage folder, language |
+| 0.2 | `show_status`, `subscribe` + `FmPluginApi::event` (folder events), `register_column`, `register_mark`, `set_folder_data` / `clear_folder_data`, `register_icon` (drive icons), `FmMenuItem::drive_kinds` |
+
+A plugin built for an older minor keeps working: the host reads every struct up to its `size` (fields a plugin
+does not know are zero) and a plugin table without `event` gets no events (tested with a raw 0.1 plugin).
 
 ## Crates
 
@@ -29,12 +39,33 @@ updates). Next: API 0.2+ for the reference plugins.
   earlier has the keys; the user's shortcut for the id in the settings (`shortcuts`, GPUI notation) wins.
 - **Context menu entries** appear in a group of their own above Properties: `FILES` / `FOLDERS` when every
   selected item is such an item (files also need one of the item's `extensions`, if it names any), `BACKGROUND`
-  in the free space of a list, `DRIVES` for drives in This PC and the navigation pane, `SIDEBAR` for the other
-  navigation pane entries (not for virtual folders such as the trash).
+  in the free space of a list, `DRIVES` for drives in This PC and the navigation pane (with `drive_kinds` only
+  for those kinds: fixed, removable, optical, network; several drives in This PC must all be of one such kind),
+  `SIDEBAR` for the other navigation pane entries (not for virtual folders such as the trash). Linux reports a
+  mounted disc (`udf` / `iso9660` or `/dev/sr*` below `/media` or `/run/media`) as an optical drive.
 - **Invocation:** from the list, `folder` is the list's folder, `selection` the selected items and `focused` the
   current item; from the navigation pane, `selection` is the entry and `folder` its parent. Commands never run
   on the UI thread; filemar only waits for the answer (`CallDone`).
-- **Messages:** a failed command shows "“<title>” failed: <the error it logged>" in the status bar of the window
+- **Folder events and data (0.2):** a plugin that subscribed to `EVENT_FOLDER` gets an event when a list shows a
+  folder (`FOLDER_SHOWN`), the user refreshes it (`FOLDER_REFRESHED`) or the watcher sees items change
+  (`FOLDER_CHANGED`) – real folders only, not virtual folders, archives or search results; right after
+  subscribing it gets the folders shown at that moment. It answers whenever it is ready with `set_folder_data`
+  for the whole folder: a mark id per item name and a status bar text. filemar keeps that data (256 folders, the
+  least recently set go first), shares it with the lists showing the folder and paints from it; nothing is asked
+  per row. A mark shows its `text` in its column (in its color, its `label` as tooltip) and, with
+  `MARK_COLOR_NAME`, colors the item's name in every view (the first plugin that colors a name wins). Status bar
+  texts follow the list's own (`·` separated). Events count as calls: a plugin that does not return from
+  `event` in time hangs the host and is turned off.
+- **Columns (0.2)** of a plugin show in the details view in the folders it has data for (even without marks),
+  after the built-in columns. The column menu (right click on the header) lists them below the built-in ones
+  (hide / show: setting `hidden_plugin_columns`); dragging one puts it after the built-in column left of it
+  (`plugin_column_after`); widths are kept like the built-in ones (`column_widths`, key
+  `plugin.<plugin id>.<column id>`). Plugin columns do not sort.
+- **Drive icons (0.2):** an icon registered with `drive_kinds` replaces the folder icon of those drives in the
+  navigation pane and in This PC (straight RGBA up to 256 × 256, scaled down; the first plugin icon for a kind
+  wins).
+- **Messages:** `show_status` puts a short text into the status bar of the most recently used window (as an error
+  for `LOG_ERROR` / `LOG_WARN`); a failed command shows "“<title>” failed: <the error it logged>" in the status bar of the window
   it ran in; a plugin that did not start shows why in the status bar. A plugin that crashed or hung the host is
   turned off (settings `plugins_off`: `Crashed` / `Hung`; `User` for plugins the user turned off) and stays off
   across restarts; a dialog names it and offers "Turn it on again". The log of each plugin (its last 200 lines)
@@ -73,7 +104,7 @@ author = "…"                # optional
 description = "…"           # optional
 url = "https://…"           # optional, home page
 update_url = "https://…"    # optional
-api = "0.1"                 # plugin API the plugin needs (major.minor)
+api = "0.2"                 # plugin API the plugin needs (major.minor)
 library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
 ```
@@ -128,15 +159,14 @@ impl Plugin for Hello {
         host.register_command(&Command { id: "greet", title: "Say hello", ..Command::default() })
             .map_err(|e| e.to_string())?;
         host.register_menu_item(&MenuItem {
-            id: "greet-menu", command: "greet", targets: MenuTargets::ITEMS, extensions: &[],
+            id: "greet-menu", command: "greet", targets: MenuTargets::ITEMS, ..MenuItem::default()
         }).map_err(|e| e.to_string())?;
         Ok(Hello { host })
     }
 
     fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
-        for path in invocation.selection() {
-            self.host.info(path);
-        }
+        let n = invocation.selection().len();
+        self.host.show_status(&format!("Hello to {n} items"), false);
         Ok(())
     }
 }
@@ -144,8 +174,47 @@ impl Plugin for Hello {
 filemar_plugin_api::export_plugin!(Hello);
 ```
 
-`crates/filemar-plugin-host/tests/fault-plugin` is a complete (test) plugin: commands `ok`, `fail`, `crash` and
-`hang`, context menu entries for `ok` (files and folders) and `fail` (background). To try it in filemar, build it
+Marks per folder (API 0.2), as a Git plugin would do it:
+
+```rust
+use filemar_plugin_api::{Align, Color, Column, Event, Events, FolderData, Host, Mark, Plugin};
+
+struct Status { host: Host }
+
+impl Plugin for Status {
+    fn load(host: Host) -> Result<Self, String> {
+        let e = |e: filemar_plugin_api::Error| e.to_string();
+        host.register_column(&Column { id: "state", title: "Git", width: 44, align: Align::Center, ..Column::default() })
+            .map_err(e)?;
+        host.register_mark(&Mark {
+            id: "modified", column: "state", text: "M", label: "Modified",
+            color: Color::rgb(0xD29922), color_name: true,
+        }).map_err(e)?;
+        host.subscribe(Events::FOLDER).map_err(e)?;
+        Ok(Status { host })
+    }
+
+    fn event(&mut self, event: &Event<'_>) {
+        let Event::Folder { folder, .. } = *event else { return };
+        let (host, folder) = (self.host, folder.to_owned());
+        // Return at once; read the folder's state on a thread of your own.
+        std::thread::spawn(move || {
+            let marks = [("lib.rs", "modified")];
+            let _ = host.set_folder_data(&FolderData { folder: &folder, marks: &marks, status: "Git: main" });
+        });
+    }
+}
+
+filemar_plugin_api::export_plugin!(Status);
+```
+
+A plugin that hands `Host` to threads of its own must stop them in its `Drop` (the host table is invalid after
+`shutdown`). Plugins run with the user's rights: they start programs (`git`, `mpv`) with the standard library.
+
+`crates/filemar-plugin-host/tests/fault-plugin` is a complete (test) plugin: commands `ok` (with a status
+message), `fail`, `crash` and `hang`, context menu entries for `ok` (files and folders, optical drives) and `fail`
+(background); and from API 0.2 a column "Fault" with a mark for `.txt` files (green names, status bar text "Fault
+plugin: n text files") and a disc icon for optical drives. To try it in filemar, build it
 (`cargo build --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml`) and put
 `libfilemar_fault_plugin.so` with a `plugin.toml` (`library = "filemar_fault_plugin"`) into a folder below
 `<config>/plugins/`.
@@ -160,6 +229,7 @@ const FmPluginApi *filemar_plugin_init(const FmHostApi *host);   // null: did no
 ```
 
 - Strings are `FmStr { const uint8_t *ptr; size_t len; }`, UTF-8, not NUL-terminated, borrowed for the call.
+- Lists (`FmStrList`) and pixels (`FmIcon::rgba`) are borrowed for the call too; the host copies them.
 - Every struct passed by pointer starts with `size_t size`; later minor versions only append fields.
 - The host calls the plugin's functions from one thread at a time; the plugin may call the host's from any thread
   until `shutdown` returns. Calls must return quickly – after a few seconds the host counts as hung, is killed and
@@ -185,7 +255,8 @@ filemar-plugin-host`); `cargo run -p filemar` builds only filemar.
 
 ## Tests
 
-`cargo test -p filemar-plugin-host`: unit tests, the runtime with an SDK plugin linked into the test, and
+`cargo test -p filemar-plugin-host`: unit tests, the runtime with SDK plugins linked into the test (0.2: columns,
+marks, icons, events, folder data; a raw 0.1 plugin that must keep working), and
 `tests/host_process.rs` with the real host process and the fault plugin (built into `target/tmp/fault-plugin` by
-the test itself: commands `ok`, `crash`, `hang`; a storage folder named `crash-on-load` / `hang-on-load` fails while
-loading).
+the test itself: commands `ok`, `crash`, `hang`, a folder event answered from the plugin's thread; a storage
+folder named `crash-on-load` / `hang-on-load` fails while loading).

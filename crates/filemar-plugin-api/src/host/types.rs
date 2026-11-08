@@ -1,0 +1,192 @@
+//! The SDK's plain types: what a plugin registers and hands over.
+
+use crate::abi::{self, FmStatus};
+use std::fmt;
+
+/// A command; see [`crate::abi::FmCommand`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Command<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+    pub description: &'a str,
+    /// Default shortcut in GPUI's keystroke notation (`"ctrl-shift-t"`); empty for none.
+    pub shortcut: &'a str,
+}
+
+/// A context menu entry; see [`crate::abi::FmMenuItem`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MenuItem<'a> {
+    pub id: &'a str,
+    /// Id of a command this plugin registered.
+    pub command: &'a str,
+    pub targets: MenuTargets,
+    /// For files: only when every selected file has one of these extensions (no dot). Empty: all files.
+    pub extensions: &'a [&'a str],
+    /// For drives: only drives of these kinds. Empty: every drive.
+    pub drive_kinds: DriveKinds,
+}
+
+/// Where a [`MenuItem`] appears; combine with `|`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct MenuTargets(pub u32);
+
+impl MenuTargets {
+    pub const FILES: MenuTargets = MenuTargets(abi::MENU_FILES);
+    pub const FOLDERS: MenuTargets = MenuTargets(abi::MENU_FOLDERS);
+    pub const BACKGROUND: MenuTargets = MenuTargets(abi::MENU_BACKGROUND);
+    pub const DRIVES: MenuTargets = MenuTargets(abi::MENU_DRIVES);
+    pub const SIDEBAR: MenuTargets = MenuTargets(abi::MENU_SIDEBAR);
+    /// Files and folders.
+    pub const ITEMS: MenuTargets = MenuTargets(abi::MENU_FILES | abi::MENU_FOLDERS);
+
+    /// Whether every flag of `other` is set.
+    pub const fn contains(self, other: MenuTargets) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+
+/// Kinds of drives ([`MenuItem::drive_kinds`], [`Icon::drive_kinds`]); combine with `|`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct DriveKinds(pub u32);
+
+impl DriveKinds {
+    pub const NONE: DriveKinds = DriveKinds(0);
+    pub const FIXED: DriveKinds = DriveKinds(abi::DRIVE_FIXED);
+    pub const REMOVABLE: DriveKinds = DriveKinds(abi::DRIVE_REMOVABLE);
+    pub const OPTICAL: DriveKinds = DriveKinds(abi::DRIVE_OPTICAL);
+    pub const NETWORK: DriveKinds = DriveKinds(abi::DRIVE_NETWORK);
+}
+
+/// Events a plugin subscribes to ([`crate::Host::subscribe`]); combine with `|`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Events(pub u32);
+
+impl Events {
+    pub const NONE: Events = Events(0);
+    /// [`crate::Event::Folder`].
+    pub const FOLDER: Events = Events(abi::EVENT_FOLDER);
+}
+
+macro_rules! bit_or {
+    ($($t:ident),*) => {$(
+        impl std::ops::BitOr for $t {
+            type Output = $t;
+            fn bitor(self, rhs: $t) -> $t {
+                $t(self.0 | rhs.0)
+            }
+        }
+    )*};
+}
+
+bit_or!(MenuTargets, DriveKinds, Events);
+
+/// A column of the details view; see [`crate::abi::FmColumn`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Column<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+    pub description: &'a str,
+    /// Default width in points; 0: filemar's default.
+    pub width: u32,
+    pub align: Align,
+}
+
+/// Where a column's text sits in its cell.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[repr(u32)]
+pub enum Align {
+    #[default]
+    Left = abi::ALIGN_LEFT,
+    Center = abi::ALIGN_CENTER,
+    Right = abi::ALIGN_RIGHT,
+}
+
+/// A color for light and dark themes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Color {
+    /// `0xAARRGGBB`; alpha 0: the theme's text color.
+    pub light: u32,
+    /// `0xAARRGGBB` for dark themes; alpha 0: `light`.
+    pub dark: u32,
+}
+
+impl Color {
+    /// The theme's text color.
+    pub const TEXT: Color = Color { light: 0, dark: 0 };
+
+    /// One opaque color (`0xRRGGBB`) for every theme.
+    pub const fn rgb(rgb: u32) -> Color {
+        Color { light: 0xFF00_0000 | rgb, dark: 0 }
+    }
+
+    /// Opaque colors (`0xRRGGBB`) for light and dark themes.
+    pub const fn themed(light: u32, dark: u32) -> Color {
+        Color { light: 0xFF00_0000 | light, dark: 0xFF00_0000 | dark }
+    }
+}
+
+/// A mark that folder data assigns to items; see [`crate::abi::FmMark`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Mark<'a> {
+    pub id: &'a str,
+    /// Id of one of the plugin's columns the text is shown in; empty: none.
+    pub column: &'a str,
+    /// Short text in the column.
+    pub text: &'a str,
+    /// What the mark means (tooltip).
+    pub label: &'a str,
+    pub color: Color,
+    /// Draw the item's name in the mark's color in every view.
+    pub color_name: bool,
+}
+
+/// An icon in straight RGBA; see [`crate::abi::FmIcon`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Icon<'a> {
+    pub id: &'a str,
+    pub width: u32,
+    pub height: u32,
+    /// `width * height * 4` bytes, rows top to bottom.
+    pub rgba: &'a [u8],
+    /// Drives shown with this icon.
+    pub drive_kinds: DriveKinds,
+}
+
+/// The plugin's data of one folder; see [`crate::abi::FmFolderData`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FolderData<'a> {
+    /// Full path of the folder.
+    pub folder: &'a str,
+    /// (item name, mark id) pairs.
+    pub marks: &'a [(&'a str, &'a str)],
+    /// Status bar text while the folder is shown; may be empty.
+    pub status: &'a str,
+}
+
+/// Log levels.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u32)]
+pub enum LogLevel {
+    Error = abi::LOG_ERROR,
+    Warn = abi::LOG_WARN,
+    Info = abi::LOG_INFO,
+    Debug = abi::LOG_DEBUG,
+}
+
+/// A host call failed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Error(pub FmStatus);
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.0 {
+            FmStatus::INVALID_ARGUMENT => "invalid argument",
+            FmStatus::DUPLICATE_ID => "id already registered",
+            FmStatus::NOT_FOUND => "no contribution with this id",
+            FmStatus::UNSUPPORTED => "not supported by this filemar",
+            _ => "failed",
+        })
+    }
+}
+
+impl std::error::Error for Error {}
