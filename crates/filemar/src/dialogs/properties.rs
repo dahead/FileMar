@@ -11,7 +11,7 @@ use filemar_core::control::Control;
 use filemar_core::folder_sizes::{self, FolderSize};
 use filemar_core::hash::HashAlgorithm;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_LINK, ItemMeta};
-use filemar_platform::{FileDetails, Platform};
+use filemar_platform::{DiskSpace, FileDetails, Platform};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window};
 use std::ffi::OsString;
@@ -22,6 +22,8 @@ pub(super) enum Msg {
     Meta(Vec<Option<ItemMeta>>),
     /// Running or final totals of the selected folders' contents (summary page).
     Total(FolderSize, bool),
+    /// Capacity and free space of the selected drives together (summary page of drives).
+    TotalSpace(DiskSpace),
     /// News for the page with this generation (older pages' news is dropped).
     Page(u64, PageMsg),
 }
@@ -36,6 +38,8 @@ pub(super) enum PageMsg {
     /// Where a symbolic link or junction points.
     LinkTarget(PathBuf),
     TypeName(String),
+    /// Capacity and free space of a drive.
+    Space(DiskSpace),
     /// The permission bits were changed (new bits) or could not be.
     Mode(Result<u32, String>),
 }
@@ -57,6 +61,8 @@ pub(super) struct Page {
     pub link_target: Option<PathBuf>,
     pub mode_error: Option<String>,
     pub contents: Option<(FolderSize, bool)>,
+    /// A drive's capacity and free space (drives are not counted file by file).
+    pub space: Option<DiskSpace>,
     pub hash: Hash,
     pub compare: Option<(Entity<TextInput>, Subscription)>,
     /// Cancels the page's workers when another page is shown.
@@ -78,6 +84,9 @@ pub struct Properties {
     pub(super) metas: Option<Vec<Option<ItemMeta>>>,
     /// Totals of the summary page (several items).
     pub(super) total: Option<(FolderSize, bool)>,
+    pub(super) total_space: Option<DiskSpace>,
+    /// The items are drives (This PC, the navigation pane's drives): capacity and free space instead of a count.
+    pub(super) volumes: bool,
     /// The shown item; `None` is the summary of several items.
     pub(super) page: Option<Page>,
     generation: u64,
@@ -107,22 +116,26 @@ impl Drop for Properties {
 
 impl Properties {
     /// Properties of `paths` (at least one).
+    /// Properties of `paths` (at least one); `volumes`: they are drives.
     pub fn new(
         platform: &'static dyn Platform,
         paths: Vec<PathBuf>,
+        volumes: bool,
         hash_algorithm: HashAlgorithm,
         cx: &mut Context<Self>,
     ) -> Self {
         let (tx, task) = pump(cx, Self::apply);
         let control = Control::new();
         let (worker_tx, worker_paths, worker_control) = (tx.clone(), paths.clone(), control.clone());
-        spawn_worker("properties", move || read_all(platform, worker_paths, worker_control, worker_tx));
+        spawn_worker("properties", move || read_all(platform, worker_paths, volumes, worker_control, worker_tx));
         let single = paths.len() == 1;
         let mut this = Properties {
             platform,
             paths,
             metas: None,
             total: None,
+            total_space: None,
+            volumes,
             page: None,
             generation: 0,
             control,
@@ -142,6 +155,7 @@ impl Properties {
         match msg {
             Msg::Meta(metas) => self.metas = Some(metas),
             Msg::Total(size, done) => self.total = Some((size, done)),
+            Msg::TotalSpace(space) => self.total_space = Some(space),
             Msg::Page(generation, msg) => {
                 let Some(page) = self.page.as_mut().filter(|_| generation == self.generation) else { return };
                 match msg {
@@ -157,6 +171,7 @@ impl Properties {
                     PageMsg::Details(details) => page.details = Some(details),
                     PageMsg::LinkTarget(target) => page.link_target = Some(target),
                     PageMsg::TypeName(name) => page.type_name = Some(name),
+                    PageMsg::Space(space) => page.space = Some(space),
                     PageMsg::Mode(Ok(mode)) => {
                         page.mode_error = None;
                         if let Some(d) = &mut page.details {
@@ -183,8 +198,10 @@ impl Properties {
             let control = Control::new();
             let (platform, tx, path, worker_control) =
                 (self.platform, self.tx.clone(), self.paths[index].clone(), control.clone());
-            let generation = self.generation;
-            spawn_worker("properties-item", move || read_page(platform, &path, generation, &worker_control, &tx));
+            let (generation, volume) = (self.generation, self.volumes);
+            spawn_worker("properties-item", move || {
+                read_page(platform, &path, volume, generation, &worker_control, &tx)
+            });
             Page {
                 index,
                 type_name: None,
@@ -192,6 +209,7 @@ impl Properties {
                 link_target: None,
                 mode_error: None,
                 contents: None,
+                space: None,
                 hash: Hash::Idle,
                 compare: None,
                 control,
@@ -290,17 +308,39 @@ impl Properties {
     }
 }
 
-/// Metadata of one item (`None`: it does not exist).
+/// Metadata of one item (`None`: it does not exist). A drive root (`/`, `C:\`) has no parent folder to read it
+/// from and is read directly.
 fn stat(platform: &'static dyn Platform, path: &Path) -> Option<ItemMeta> {
-    let (dir, name) = (path.parent()?, path.file_name()?);
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return filemar_core::dir_reader::stat_std(path);
+    };
     let mut meta = None;
     platform.dir_reader().stat_names(dir, &[OsString::from(name)], &mut |_, m| meta = m);
     meta
 }
 
-/// The first worker: metadata of every item; with several items the totals of the folders among them.
-fn read_all(platform: &'static dyn Platform, paths: Vec<PathBuf>, control: Control, tx: UnboundedSender<Msg>) {
+/// The first worker: metadata of every item; with several items the totals of the folders among them (of drives:
+/// their capacity and free space).
+fn read_all(
+    platform: &'static dyn Platform,
+    paths: Vec<PathBuf>,
+    volumes: bool,
+    control: Control,
+    tx: UnboundedSender<Msg>,
+) {
     let metas: Vec<Option<ItemMeta>> = paths.iter().map(|p| stat(platform, p)).collect();
+    if volumes {
+        let _ = tx.unbounded_send(Msg::Meta(metas));
+        if paths.len() > 1 {
+            let mut total = DiskSpace { total: 0, free: 0 };
+            for space in paths.iter().filter_map(|p| platform.disk_space(p)) {
+                total.total += space.total;
+                total.free += space.free;
+            }
+            let _ = tx.unbounded_send(Msg::TotalSpace(total));
+        }
+        return;
+    }
     let dirs: Vec<PathBuf> = paths
         .iter()
         .zip(&metas)
@@ -328,6 +368,7 @@ fn read_all(platform: &'static dyn Platform, paths: Vec<PathBuf>, control: Contr
 fn read_page(
     platform: &'static dyn Platform,
     path: &Path,
+    volume: bool,
     generation: u64,
     control: &Control,
     tx: &UnboundedSender<Msg>,
@@ -350,6 +391,13 @@ fn read_page(
         return;
     }
     send(PageMsg::Details(platform.file_details(path)));
+    if volume {
+        // A drive is not counted file by file: its capacity and free space say how full it is.
+        if let Some(space) = platform.disk_space(path) {
+            send(PageMsg::Space(space));
+        }
+        return;
+    }
     if !is_dir {
         return;
     }

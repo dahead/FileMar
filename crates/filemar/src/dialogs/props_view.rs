@@ -89,6 +89,9 @@ impl Properties {
         let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
         grid = grid.child(row(t("Location"), sel("location", location), p));
+        if self.volumes {
+            return space_rows(grid, self.total_space, &self.selection, p, cx);
+        }
         let Some(metas) = &self.metas else {
             return grid.child(row(t("Size"), "…", p));
         };
@@ -123,6 +126,10 @@ impl Properties {
             return grid.child(row(t("Size"), "…", p));
         };
         let dir = meta.attrs & ATTR_DIRECTORY != 0;
+        if self.volumes {
+            grid = space_rows(grid, page.and_then(|p| p.space), &self.selection, p, cx);
+            return dates(grid, &meta, &self.selection, p, cx);
+        }
         let counted = if dir { FolderSize::default() } else { FolderSize { bytes: meta.size, files: 0, folders: 0 } };
         let contents = if dir { page.and_then(|p| p.contents) } else { Some((FolderSize::default(), true)) };
         grid = self.size_rows(grid, counted, contents, dir, p, cx);
@@ -267,6 +274,33 @@ impl Properties {
         };
         div().flex().flex_col().pt(px(4.0)).child(row(name, content, p))
     }
+}
+
+/// A drive: capacity, used and free space with a bar of how full it is ("…" until read).
+fn space_rows(
+    grid: Div,
+    space: Option<filemar_platform::DiskSpace>,
+    selection: &gpui::Entity<selectable::Selectable>,
+    p: &Palette,
+    cx: &gpui::App,
+) -> Div {
+    let Some(space) = space else {
+        return grid.child(row(t("Capacity"), "…", p));
+    };
+    let used = space.total.saturating_sub(space.free);
+    let mut text = String::new();
+    let mut grid = grid;
+    for (id, label, bytes) in
+        [("capacity", "Capacity", space.total), ("used", "Used space", used), ("free", "Free space", space.free)]
+    {
+        size_text(bytes, &mut text);
+        grid = grid.child(row(t(label), selectable::label(selection, id, text.clone(), p, cx), p));
+    }
+    let fraction = if space.total > 0 { used as f32 / space.total as f32 } else { 0.0 };
+    grid.child(
+        row("", controls::progress_bar(fraction, m::PROPERTIES_WIDTH - m::PROPERTIES_LABEL_WIDTH - 72.0, p), p)
+            .items_center(),
+    )
 }
 
 /// Created, Modified, Accessed and Changed; unknown times are left out.

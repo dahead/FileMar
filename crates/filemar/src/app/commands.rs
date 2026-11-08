@@ -157,10 +157,12 @@ impl Root {
                 if let Some(list) = list {
                     let list = list.read(cx);
                     let mut paths = list.selected_paths();
+                    // The items of This PC are drives.
+                    let volumes = !paths.is_empty() && filemar_core::virtual_folder::is_this_pc(list.folder());
                     if paths.is_empty() {
                         paths.push(list.folder().to_path_buf());
                     }
-                    self.open_properties(paths, window, cx);
+                    self.open_properties(paths, volumes, window, cx);
                 }
             }
             // A single selected folder, else the shown one.

@@ -4,6 +4,10 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     // Properties
     ("Calculate", "Berechnen"),
     ("Path", "Pfad"),
+    ("Capacity", "Kapazität"),
+    ("Used space", "Belegter Speicher"),
+    ("Free space", "Freier Speicher"),
+    ("Collapse", "Zuklappen"),
     ("Accessed", "Letzter Zugriff"),
     ("Changed", "Geändert (Metadaten)"),
     ("Summary", "Übersicht"),

@@ -159,14 +159,15 @@ impl Root {
         );
     }
 
-    /// Properties of `paths` (the selected items, or the shown folder when nothing is selected).
-    pub fn open_properties(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Properties of `paths` (the selected items, or the shown folder when nothing is selected); `volumes`: they are
+    /// drives (capacity and free space instead of counting their files).
+    pub fn open_properties(&mut self, paths: Vec<PathBuf>, volumes: bool, window: &mut Window, cx: &mut Context<Self>) {
         if paths.is_empty() {
             return;
         }
         let shared = Shared::get(cx);
         let (platform, algorithm) = (shared.platform, shared.settings.hash_algorithm);
-        let dialog = cx.new(|cx| Properties::new(platform, paths, algorithm, cx));
+        let dialog = cx.new(|cx| Properties::new(platform, paths, volumes, algorithm, cx));
         self.show_dialog(
             dialog,
             Kind::Other,
