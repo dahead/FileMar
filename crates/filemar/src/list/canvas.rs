@@ -19,6 +19,10 @@ use gpui::{
     Window, canvas,
 };
 
+/// GPUI reports a wheel notch as 3 lines (Linux: its `SCROLL_LINES`; Windows: the system's "lines per notch",
+/// 3 by default); filemar's own setting (rows per notch) replaces that.
+const GPUI_LINES_PER_NOTCH: f32 = 3.0;
+
 /// Where the content is on screen in this paint.
 #[derive(Clone, Copy)]
 pub(super) struct Frame {
@@ -220,14 +224,17 @@ fn listen(this: gpui::WeakEntity<FileList>, hitbox: Hitbox, window: &mut Window)
         if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
             return;
         }
-        let line = f32::from(window.line_height()) * 3.0;
-        let d = e.delta.pixel_delta(gpui::px(line));
-        let lines = match e.delta {
-            ScrollDelta::Lines(l) => l.y,
+        // Wheel notches (zoom counts them too); touchpads report pixels.
+        let notches = match e.delta {
+            ScrollDelta::Lines(l) => l.y / GPUI_LINES_PER_NOTCH,
             ScrollDelta::Pixels(p) => f32::from(p.y) / 50.0,
         };
-        let delta = v2(f32::from(d.x), f32::from(d.y));
-        let _ = this.update(cx, |l, cx| l.wheel(delta, lines, e.modifiers, cx));
+        let _ = this.update(cx, |l, cx| {
+            // A notch moves the rows set in the settings; touchpads keep their own pixel distance.
+            let notch = l.layout.notch(Shared::get(cx).settings.scroll_lines);
+            let d = e.delta.pixel_delta(gpui::px(notch / GPUI_LINES_PER_NOTCH));
+            l.wheel(v2(f32::from(d.x), f32::from(d.y)), notches, e.modifiers, cx);
+        });
         cx.stop_propagation();
     });
 }

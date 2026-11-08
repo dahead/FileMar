@@ -933,7 +933,7 @@ A. Lost in the GPUI port (the egui app had it):
   so a press over the second list acts on it).
 - [x] F2 / Rename with several items opens batch rename (`app/list_glue.rs` only handles one item; context menu and
   command bar hit the same path). Add a self-test that goes through `Cmd::Rename`.
-- [ ] Settings → Scroll speed (`settings.scroll_lines`) is applied again (`list/canvas.rs` hard-codes 3 lines).
+- [x] Settings → Scroll speed (`settings.scroll_lines`) is applied again (`list/canvas.rs` hard-codes 3 lines).
 - [ ] "Reduce motion: Automatic": detect a software adapter (WARP / llvmpipe), tab bar animations at 20 frames/s
   (`theme::metrics::LOW_FRAME_RATE_INTERVAL`, unused), no menu/transition effects – as the help text promises.
 - [ ] Open in new window opens the *selected* folders (now the shown folder, `app/commands.rs` comment).

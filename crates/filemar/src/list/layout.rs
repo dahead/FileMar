@@ -138,6 +138,17 @@ impl Layout {
         }
     }
 
+    /// Distance of one mouse wheel notch with `lines` rows per notch (Settings → Scroll speed): rows of the
+    /// details and list views; the icon views move one row of cells per three rows, so the default of 3 moves one
+    /// row of cells like Explorer.
+    pub fn notch(&self, lines: u32) -> f32 {
+        let lines = lines.max(1) as f32;
+        match *self {
+            Layout::Details { row_h, .. } | Layout::List { row_h, .. } => row_h * lines,
+            Layout::Grid { cell, .. } => (cell.y + GAP) * lines / 3.0,
+        }
+    }
+
     /// Rows per page for Page Up / Page Down.
     pub fn page(&self, viewport: V2) -> usize {
         match *self {
