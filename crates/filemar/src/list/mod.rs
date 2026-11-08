@@ -36,6 +36,7 @@ mod search_live;
 mod selection;
 mod show;
 mod text;
+mod trash;
 mod unreachable;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
@@ -106,6 +107,8 @@ pub struct FileList {
     order: Vec<u32>,
     /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
     labels: Vec<(String, String)>,
+    /// In the trash: each item's id, original place and real path, by item index (from its last read).
+    trash: Vec<filemar_platform::TrashEntry>,
     /// Shown items in order (hidden and filtered items removed).
     view: Vec<u32>,
     sel: Selection,
@@ -236,6 +239,7 @@ impl FileList {
             listing: Listing::default(),
             order: Vec::new(),
             labels: Vec::new(),
+            trash: Vec::new(),
             view: Vec::new(),
             sel: Selection::default(),
             sort: settings.sort,

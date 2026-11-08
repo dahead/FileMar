@@ -28,6 +28,8 @@ pub enum Msg {
     },
     /// Display names of the items of a virtual folder by item name (drive labels in This PC).
     Labels(Vec<(String, String)>),
+    /// The items of the trash, by item index (sent before their listing).
+    Trash(Vec<filemar_platform::TrashEntry>),
     /// The read finished; `Err` holds a message for the user.
     Done(Result<(), String>),
 }
@@ -50,6 +52,11 @@ impl Loader {
                     .and_then(|real| filemar_core::archive::split_archive_path(&real))
             {
                 read_zip(&archive, &inner, sorted, &tx);
+                wake();
+                return;
+            }
+            if filemar_core::virtual_folder::is_trash(&folder) {
+                read_trash(sorted, &tx);
                 wake();
                 return;
             }
@@ -145,6 +152,36 @@ fn read_zip(archive: &std::path::Path, inner: &str, sorted: Option<SortOrder>, t
             let _ = tx.send(Msg::Done(Err(filemar_core::tf!("The archive cannot be read: {}", e))));
         }
     }
+}
+
+/// Lists the trash: items named as they were, dated when they were deleted (the "Date deleted" column).
+fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+    let entries = match filemar_platform::current().trash_items() {
+        Ok(entries) => entries,
+        Err(e) => {
+            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("The trash cannot be read: {}", e))));
+            return;
+        }
+    };
+    let mut listing = Listing::with_capacity(entries.len());
+    for e in &entries {
+        let attrs = if e.is_dir { filemar_core::listing::ATTR_DIRECTORY } else { 0 };
+        let meta = filemar_core::listing::ItemMeta { attrs, size: e.size, modified: e.deleted, created: 0 };
+        listing.push_os(&e.name, meta);
+    }
+    let _ = tx.send(Msg::Trash(entries));
+    match sorted {
+        Some(order_by) => {
+            let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+            sort::sort_indices(&listing, &mut order, order_by);
+            let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+        }
+        None if !listing.is_empty() => {
+            let _ = tx.send(Msg::Batch(listing));
+        }
+        None => {}
+    }
+    let _ = tx.send(Msg::Done(Ok(())));
 }
 
 /// A user-facing message for a failed folder read: what happened, in plain words.

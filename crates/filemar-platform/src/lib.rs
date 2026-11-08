@@ -13,6 +13,7 @@ pub mod preview_host;
 pub mod pty;
 pub mod thumbnail;
 pub mod trash;
+mod trash_folder;
 mod types;
 mod virtual_folders;
 
@@ -43,6 +44,25 @@ pub trait Platform: Send + Sync {
     /// Fast native folder enumeration with full attributes.
     fn dir_reader(&self) -> Arc<dyn DirReader>;
     fn trash(&self) -> Arc<dyn Trash>;
+    /// The US English name of the trash ("Recycle Bin" on Windows, "Trash" elsewhere).
+    fn trash_name(&self) -> &'static str {
+        "Trash"
+    }
+    /// Where the content of the trash item `id` lies (Windows: the id is that path; Linux: `files/` next to the
+    /// `info/*.trashinfo` the id names).
+    fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf;
+    /// The items of the trash, newest first. Blocking: call it from a worker.
+    fn trash_items(&self) -> io::Result<Vec<TrashEntry>> {
+        trash_folder::list(&|id| self.trash_content(id))
+    }
+    /// Restores the trash items `ids` to where they were. Blocking.
+    fn trash_restore(&self, ids: &[std::ffi::OsString]) -> Result<(), String> {
+        trash_folder::restore(ids)
+    }
+    /// Deletes the trash items `ids` for good (`None`: empties the trash). Blocking.
+    fn trash_purge(&self, ids: Option<&[std::ffi::OsString]>) -> Result<(), String> {
+        trash_folder::purge(ids)
+    }
 
     // ---- Icons and thumbnails (worker threads) --------------------------------------------------------------
     /// Icon of a file type (`ext` lowercase without dot, "" for none) or of a folder, about `size` px square.

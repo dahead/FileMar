@@ -138,7 +138,10 @@ impl Root {
             icon_color.a = 0.45;
         }
         let opacity = if row.dim { 0.45 } else { 1.0 };
+        let trash = filemar_core::virtual_folder::is_trash(&row.path);
         let icon = match cached {
+            _ if trash => crate::toolbar::glyphs::icon(crate::toolbar::glyphs::Glyph::Delete, p.text_secondary, false)
+                .into_any_element(),
             Some(icon) => gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element(),
             None if row.file => div().size(px(m::ICON_SMALL)).into_any_element(),
             None => glyphs::folder(m::ICON_SMALL, icon_color).into_any_element(),
@@ -149,7 +152,12 @@ impl Root {
             .size(px(m::ICON_SMALL))
             .child(icon)
             .when(row.unreachable, |d| d.child(unreachable_mark()));
-        let mut tip = row.path.to_string_lossy().into_owned();
+        // Virtual folders have no path worth showing: their name says it.
+        let mut tip = if filemar_core::virtual_folder::is_virtual(&row.path) {
+            row.name.to_string()
+        } else {
+            row.path.to_string_lossy().into_owned()
+        };
         if let Some((_, Some(remote))) = &row.network {
             tip.push('\n');
             tip.push_str(remote);
@@ -163,8 +171,8 @@ impl Root {
         }
         let (go, tab, menu_row) = (row.path.clone(), row.path.clone(), row.clone());
         let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
-        // A file drag over the entry drops into that folder (not into "This PC" or an unreachable location).
-        let drop_folder = (!row.unreachable && !row.file && !filemar_core::virtual_folder::is_this_pc(&row.path))
+        // A file drag over the entry drops into that folder (not into a virtual folder or an unreachable location).
+        let drop_folder = (!row.unreachable && !row.file && !filemar_core::virtual_folder::is_virtual(&row.path))
             .then(|| row.path.clone());
         let file = row.file;
         let el = div()

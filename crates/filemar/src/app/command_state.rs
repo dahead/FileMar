@@ -11,6 +11,7 @@ impl Root {
     pub fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
         if let Some(on) = self
             .shell_command_enabled(cmd)
+            .or_else(|| self.trash_command_enabled(cmd, cx))
             .or_else(|| self.preview_command_enabled(cmd, cx))
             .or_else(|| self.list_command_enabled(cmd, cx))
         {

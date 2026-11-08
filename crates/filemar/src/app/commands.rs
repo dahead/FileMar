@@ -21,6 +21,10 @@ impl Root {
             cx.notify();
             return;
         }
+        if self.run_trash_command(cmd, window, cx) {
+            cx.notify();
+            return;
+        }
         let list = self.active_list();
         match cmd {
             Cmd::Back | Cmd::Forward | Cmd::ParentFolder if self.second_has_focus() => {

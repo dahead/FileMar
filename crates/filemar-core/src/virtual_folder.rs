@@ -1,12 +1,22 @@
-//! Folders that are not folders on disk: "This PC" (the drives, `::ThisPC`) and a server's share list
-//! (`\\server`). The platform's [`crate::dir_reader::DirReader`] lists them; their items are named so that
-//! `folder.join(name)` is the item's real path (a drive root is absolute, so it replaces `::ThisPC`; a share
-//! name below `\\server` gives `\\server\share`). Nothing can be created, renamed or pasted in them.
+//! Folders that are not folders on disk: "This PC" (the drives, `::ThisPC`), the recycle bin / trash
+//! (`::Trash`, listed by the file list itself; its items carry their real paths) and a server's share list
+//! (`\\server`). The platform's [`crate::dir_reader::DirReader`] lists This PC and share lists; their items are
+//! named so that `folder.join(name)` is the item's real path (a drive root is absolute, so it replaces
+//! `::ThisPC`; a share name below `\\server` gives `\\server\share`). Nothing can be created, renamed or pasted in
+//! them.
 
 use std::path::Path;
 
 /// The path of "This PC".
 pub const THIS_PC: &str = "::ThisPC";
+
+/// The path of the recycle bin / trash.
+pub const TRASH: &str = "::Trash";
+
+/// Whether `path` is the recycle bin / trash.
+pub fn is_trash(path: &Path) -> bool {
+    path.as_os_str() == TRASH
+}
 
 /// Whether `path` is "This PC".
 pub fn is_this_pc(path: &Path) -> bool {
@@ -24,7 +34,7 @@ pub fn server_root(path: &Path) -> Option<&str> {
 
 /// Whether `path` is a virtual folder (read-only, not watched, no git status or folder sizes).
 pub fn is_virtual(path: &Path) -> bool {
-    is_this_pc(path) || server_root(path).is_some()
+    is_this_pc(path) || is_trash(path) || server_root(path).is_some()
 }
 
 /// The folder "Up" leads to: the parent folder; from a share its server's share list; from a drive root or the
@@ -86,6 +96,11 @@ mod tests {
     #[test]
     fn a_share_goes_up_to_its_server() {
         assert_eq!(parent(Path::new(r"\\nas\data"), true), Some(PathBuf::from(r"\\nas")));
+    }
+
+    #[test]
+    fn the_trash_is_virtual_without_parent() {
+        assert_eq!(parent(Path::new(TRASH), true), None);
     }
 
     #[test]
