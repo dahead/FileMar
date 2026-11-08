@@ -15,6 +15,7 @@ mod gdi;
 mod icons;
 mod links;
 mod locations;
+mod memory;
 mod network;
 mod pidl;
 mod pins;
@@ -236,11 +237,19 @@ impl Platform for WindowsPlatform {
     }
 
     fn memory_usage(&self) -> Option<(u64, u64)> {
-        update::memory_usage()
+        memory::memory_usage()
     }
 
     fn private_memory(&self) -> Option<u64> {
-        update::private_memory()
+        memory::private_memory()
+    }
+
+    fn named_memory(&self, _name: &str) -> Option<u64> {
+        None
+    }
+
+    fn limit_memory(&self) {
+        // Large pages need a privilege and are never used implicitly on Windows.
     }
 
     fn raw_command_line(&self) -> Option<String> {

@@ -75,10 +75,39 @@ fn extension_ranks_sort_alphabetically() {
 #[test]
 fn memory_per_item_stays_small() {
     // 100k items must stay below 20 MB including both name arenas (PLAN.md §1.4).
-    assert!(size_of::<FileItem>() <= 72, "FileItem is {} bytes", size_of::<FileItem>());
+    assert!(size_of::<FileItem>() <= 56, "FileItem is {} bytes", size_of::<FileItem>());
     let mut l = Listing::with_capacity(100_000);
     for i in 0..100_000 {
         l.push_str(&format!("report_{}_{i:05}.pdf", i % 100), file(i));
     }
     assert!(l.heap_bytes() < 20 << 20, "{} bytes", l.heap_bytes());
+}
+
+#[test]
+fn lowercase_that_changes_length_keeps_both_names() {
+    // "İ" (2 bytes) lowercases to "i̇" (3 bytes); the next item must still read its own names.
+    let mut l = Listing::default();
+    l.push_str("İSTANBUL.txt", file(0));
+    l.push_str("Next.md", file(1));
+    assert_eq!((l.name(0), l.lower(0)), ("İSTANBUL.txt", "i̇stanbul.txt"));
+    assert_eq!((l.name(1), l.lower(1), l.ext(1)), ("Next.md", "next.md", "md"));
+}
+
+#[test]
+fn appended_batches_keep_their_names() {
+    let mut a = Listing::default();
+    a.push_str("A.txt", file(0));
+    let mut b = Listing::default();
+    b.push_str("B.PNG", file(1));
+    a.append(b);
+    assert_eq!((a.name(1), a.lower(1), a.ext(1)), ("B.PNG", "b.png", "png"));
+}
+
+#[test]
+fn overlong_name_is_cut_at_a_character_boundary() {
+    let mut l = Listing::default();
+    l.push_str(&"ä".repeat(40_000), file(0));
+    l.push_str("after", file(1));
+    assert!(l.name(0).len() <= u16::MAX as usize && l.name(0).chars().all(|c| c == 'ä'));
+    assert_eq!(l.name(1), "after");
 }

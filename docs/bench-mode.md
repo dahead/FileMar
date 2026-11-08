@@ -8,6 +8,7 @@ update checks are off in this mode.
 |---|---|
 | `FILEMAR_BENCH=<log>` | run the self-test, append the results to `<log>` (also printed to stderr) |
 | `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `search`, and the functional self-tests below (only when named); start and the first load always run |
+| `MIMALLOC_*` | mimalloc's own options (e.g. `MIMALLOC_SHOW_STATS=1` prints its statistics at the end) |
 | `FILEMAR_BENCH_SHELLS=1` | the `exit` self-test opens shells as well |
 | `FILEMAR_BENCH_DIR=<folder>` | folder with 100,000 files; created when missing (not timed), default `<temp>/filemar-bench-100k` |
 | `FILEMAR_CONFIG_DIR=<folder>` | measure with another configuration |
@@ -41,6 +42,7 @@ checks) and `bench/checks/`.
 | `typeahead` | type-ahead in large icons, details and list: prefix, pause, cycling one letter, Esc |
 | `network` | network monitor in time, "This PC" fast and complete, an unreadable folder fails at once; a network location reported offline (simulated) is marked, opening it shows a message, it comes back |
 | `shell` | every detected shell below the list and as a tab: time on the UI thread, prompt, a command's output, longest frame, closing |
+| `memory` | the memory budget for listings not on screen (`list/budget.rs`): the 100k folder in six new tabs – the oldest drops its listing in the background, the most recent keeps it; shown again, it is read again with its selection |
 | `show` | screenshots: item and background context menu (Shift+F10), menu bar, command palette, every settings page |
 | `windows` | new window, a tab moved to a new window, a window closed and reopened, the session; as the last test: closing every window exits filemar |
 | `exit` | uses filemar (large icons with thumbnails, quick look, shells with `FILEMAR_BENCH_SHELLS=1`), then quits; passes when the exit finishes within 8 s (as the last test) |
@@ -66,11 +68,19 @@ format, so older logs compare line by line. What differs from the egui version:
   the tab to the end of the paint of the frame that shows them.
 - **Renderer:** GPUI always renders on the GPU (Vulkan / DirectX 11; software drivers where there is none). The start
   line names the GPU and driver.
-- **Memory budget** (`PLAN.md` phase 17): next to "Memory after start" / "Memory at the end" (working set / RSS)
-  the log has a "Private memory (…)" line – Linux `RssAnon`, Windows the private working set
-  (`Platform::private_memory`) – checked against 100 MB (`OK` / `FAILED`, with the RSS and whether thumbnails and
-  reduce motion are on), and a summary line `OK` / `FAILED Memory budget: private memory at most … MB` at the end.
-  A failed budget does not stop the other measurements.
+- **Memory budget** (`PLAN.md` phase 17): after "Memory after start" / "Memory at the end" (working set / RSS)
+  come "Private memory …" (Linux `RssAnon`, Windows the private working set: the GPU driver's allocations
+  included) and "Own memory …", checked against 100 MB (`OK` / `FAILED`, with whether thumbnails and reduce motion
+  are on), and a summary line `OK` / `FAILED Memory budget: own memory at most … MB` at the end. Own memory is
+  what filemar's allocator holds (`allocator::own_memory`): on Linux the resident pages of the mappings mimalloc
+  names `mimalloc` (`Platform::named_memory`), on Windows mimalloc's committed memory. The GPU driver and the C
+  libraries allocate through the system allocator and are not part of it (with llvmpipe they are ~65 MB of the
+  private memory). Without mimalloc the private memory is checked. A failed budget does not stop the other
+  measurements.
+- **Heap profile:** a build with `--no-default-features --features dhat-heap` (and symbols:
+  `CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`) writes `dhat-heap.json` into
+  the current folder when the self-test ends; `python3 scripts/dhat_top.py dhat-heap.json [end|gmax|total]` lists
+  the largest allocation sites (`allocator.rs`).
 - **No screenshots:** GPUI cannot copy its frame, so no PNGs are written; `show` checks that each menu, the menu bar,
   the palette and every settings page opened instead, and the other tests note it. On Linux,
   `scripts/headless.sh shot` photographs the headless window from outside.

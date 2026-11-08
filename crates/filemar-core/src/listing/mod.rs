@@ -1,5 +1,5 @@
-//! Compact folder listing: all names live in two string arenas (original and lowercase), items are small
-//! fixed-size structs and extensions are interned. No heap allocation per item.
+//! Compact folder listing: all names live in one string arena (each name followed by its lowercase form), items
+//! are small fixed-size structs and extensions are interned. No heap allocation per item.
 
 pub mod changes;
 mod extensions;
@@ -28,15 +28,14 @@ pub const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
 /// stay in the arena but leave every index vector.
 pub const ATTR_REMOVED: u32 = 0x8000_0000;
 
-/// One item of a folder. Names are offsets into the arenas of the owning [`Listing`].
+/// One item of a folder (56 bytes: a 100k folder's items take 5.6 MB). The name is at `text_off` in the arena of
+/// the owning [`Listing`], its lowercase form right after it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileItem {
-    pub name_off: u32,
-    pub name_len: u32,
-    pub lower_off: u32,
-    pub lower_len: u32,
-    /// Byte offset of the extension (after the last dot) within the lowercase name; `== lower_len` if none.
-    pub ext_start: u32,
+    text_off: u32,
+    /// Bytes of the name and of its lowercase form (file names have at most 255 UTF-16 units / bytes).
+    name_len: u16,
+    lower_len: u16,
     /// Interned lowercase extension, see [`Extensions`]; 0 = none.
     pub ext_id: u16,
     pub attrs: u32,
@@ -77,10 +76,13 @@ pub struct ItemMeta {
     pub created: i64,
 }
 
+/// Longest name kept (bytes); longer ones (only possible inside ZIP files) are cut at a character boundary.
+const MAX_NAME: usize = u16::MAX as usize;
+
 #[derive(Default, Clone)]
 pub struct Listing {
-    names: String,
-    lower: String,
+    /// Every item's name followed by its lowercase form.
+    text: String,
     items: Vec<FileItem>,
     extensions: Extensions,
     /// Original names that are not valid Unicode (Linux only, rare), by item index. `names` holds a lossy copy.
@@ -89,12 +91,7 @@ pub struct Listing {
 
 impl Listing {
     pub fn with_capacity(items: usize) -> Self {
-        Self {
-            names: String::with_capacity(items * 16),
-            lower: String::with_capacity(items * 16),
-            items: Vec::with_capacity(items),
-            ..Default::default()
-        }
+        Self { text: String::with_capacity(items * 32), items: Vec::with_capacity(items), ..Default::default() }
     }
 
     pub fn len(&self) -> usize {
@@ -120,13 +117,15 @@ impl Listing {
     /// Display name (lossy for names that are not valid Unicode).
     pub fn name(&self, i: usize) -> &str {
         let e = &self.items[i];
-        &self.names[e.name_off as usize..(e.name_off + e.name_len) as usize]
+        let start = e.text_off as usize;
+        &self.text[start..start + e.name_len as usize]
     }
 
     /// Lowercase name, used for sorting, filtering and type-ahead.
     pub fn lower(&self, i: usize) -> &str {
         let e = &self.items[i];
-        &self.lower[e.lower_off as usize..(e.lower_off + e.lower_len) as usize]
+        let start = e.text_off as usize + e.name_len as usize;
+        &self.text[start..start + e.lower_len as usize]
     }
 
     /// Lowercase extension without the dot ("" for folders and files without one).
@@ -148,9 +147,9 @@ impl Listing {
 
     /// Appends an item whose name is valid UTF-8.
     pub fn push_str(&mut self, name: &str, meta: ItemMeta) {
-        let name_off = self.names.len() as u32;
-        self.names.push_str(name);
-        self.finish_push(name_off, meta);
+        let text_off = self.text.len() as u32;
+        self.text.push_str(name);
+        self.finish_push(text_off, meta);
     }
 
     /// Appends an item from an OS file name; names that are not valid Unicode are kept exactly.
@@ -166,42 +165,53 @@ impl Listing {
 
     /// Appends an item whose name is UTF-16 (Windows), decoded straight into the arena.
     pub fn push_utf16(&mut self, name: &[u16], meta: ItemMeta) {
-        let name_off = self.names.len() as u32;
+        let text_off = self.text.len() as u32;
         if name.iter().all(|&c| c < 0x80) {
-            self.names.extend(name.iter().map(|&c| c as u8 as char));
+            self.text.extend(name.iter().map(|&c| c as u8 as char));
         } else {
             for c in char::decode_utf16(name.iter().copied()) {
-                self.names.push(c.unwrap_or(char::REPLACEMENT_CHARACTER));
+                self.text.push(c.unwrap_or(char::REPLACEMENT_CHARACTER));
             }
         }
-        self.finish_push(name_off, meta);
+        self.finish_push(text_off, meta);
     }
 
-    fn finish_push(&mut self, name_off: u32, meta: ItemMeta) {
-        let name = &self.names[name_off as usize..];
-        let lower_off = self.lower.len() as u32;
-        if name.is_ascii() {
-            self.lower.extend(name.bytes().map(|b| b.to_ascii_lowercase() as char));
+    /// Adds the lowercase form after the name that ends the arena (from `text_off`) and the item.
+    fn finish_push(&mut self, text_off: u32, meta: ItemMeta) {
+        let start = text_off as usize;
+        truncate_name(&mut self.text, start);
+        let lower_off = self.text.len();
+        let name_len = lower_off - start;
+        if self.text[start..].is_ascii() {
+            for i in start..lower_off {
+                let b = self.text.as_bytes()[i].to_ascii_lowercase();
+                self.text.push(b as char);
+            }
         } else {
-            for c in name.chars() {
-                self.lower.extend(c.to_lowercase());
+            // By index: the arena grows while the name in it is read.
+            let mut i = start;
+            while i < lower_off {
+                let c = self.text[i..].chars().next().unwrap_or_default();
+                i += c.len_utf8();
+                for l in c.to_lowercase() {
+                    self.text.push(l);
+                }
             }
         }
-        let lower_len = self.lower.len() as u32 - lower_off;
-        let lower = &self.lower[lower_off as usize..];
+        truncate_name(&mut self.text, lower_off);
+        let lower = &self.text[lower_off..];
         let is_dir = meta.attrs & ATTR_DIRECTORY != 0;
         let ext_start = match lower.rfind('.') {
-            Some(p) if p > 0 && !is_dir => p as u32 + 1,
-            _ => lower_len,
+            Some(p) if p > 0 && !is_dir => p + 1,
+            _ => lower.len(),
         };
-        let ext_id = self.extensions.intern(&lower[ext_start as usize..]);
+        let ext_id = self.extensions.intern(&lower[ext_start..]);
         let name_key = sort::natural_key(lower);
+        let lower_len = lower.len() as u16;
         self.items.push(FileItem {
-            name_off,
-            name_len: self.names.len() as u32 - name_off,
-            lower_off,
+            text_off,
+            name_len: name_len as u16,
             lower_len,
-            ext_start,
             ext_id,
             attrs: meta.attrs & !ATTR_REMOVED,
             size: meta.size,
@@ -213,15 +223,12 @@ impl Listing {
 
     /// Moves all items of `other` to the end of this listing (merging streamed batches).
     pub fn append(&mut self, other: Listing) {
-        let name_base = self.names.len() as u32;
-        let lower_base = self.lower.len() as u32;
+        let text_base = self.text.len() as u32;
         let index_base = self.items.len() as u32;
         let ext_map = self.extensions.merge(&other.extensions);
-        self.names.push_str(&other.names);
-        self.lower.push_str(&other.lower);
+        self.text.push_str(&other.text);
         self.items.extend(other.items.into_iter().map(|mut e| {
-            e.name_off += name_base;
-            e.lower_off += lower_base;
+            e.text_off += text_base;
             e.ext_id = ext_map[e.ext_id as usize];
             e
         }));
@@ -249,7 +256,18 @@ impl Listing {
 
     /// Approximate heap memory used by this listing in bytes.
     pub fn heap_bytes(&self) -> usize {
-        self.names.capacity() + self.lower.capacity() + self.items.capacity() * size_of::<FileItem>()
+        self.text.capacity() + self.items.capacity() * size_of::<FileItem>()
+    }
+}
+
+/// Cuts the name that ends `text` (from `start`) to at most [`MAX_NAME`] bytes, at a character boundary.
+fn truncate_name(text: &mut String, start: usize) {
+    if text.len() - start > MAX_NAME {
+        let mut end = start + MAX_NAME;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
     }
 }
 

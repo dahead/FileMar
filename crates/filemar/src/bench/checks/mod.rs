@@ -6,6 +6,7 @@ mod fileops;
 mod fileops_more;
 mod fs_util;
 mod groups;
+mod memory;
 mod network;
 mod rename;
 mod sessions;
@@ -30,6 +31,7 @@ pub static ALL: &[MakeCheck] = &[
     |_| Script::boxed("Network", network::State::default(), network::steps()),
     |_| Script::boxed("Embedded shells", shell::State::default(), shell::steps()),
     |_| Script::boxed("Screenshots", show::State::default(), show::steps()),
+    |_| Script::boxed("Memory budget", memory::State::default(), memory::steps()),
     |ends| Script::boxed("Windows", windows::State::new(ends), windows::steps()),
     |ends| Script::boxed("Exit", exit::State::new(ends), exit::steps()),
 ];

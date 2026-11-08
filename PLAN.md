@@ -29,7 +29,7 @@ newer than this plan go into the phase whose area they belong to.
 | 14 – Feature list gaps | **done** (2026-11-06) except "This PC" and `\\server` share lists (open, see phase 14); Linux checked headless, Windows-only parts clippy clean, not run |
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
 | 16 – Remaining FileMan features | **done** (2026-11-07): close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes, scroll speed, larger zoom; Linux checked headless, Windows parts clippy clean, not run |
-| 17 – GPUI and 100 MB memory limit | GPUI part **done** (2026-11-08): the UI is GPUI, egui and the own runner/renderers are deleted; Linux checked headless, Windows not built yet. **Next:** the memory part (self-test ends at 258 MB private, budget 100 MB) |
+| 17 – GPUI and 100 MB memory limit | GPUI part **done** (2026-11-08): the UI is GPUI, egui and the own runner/renderers are deleted; Linux checked headless, Windows not built yet. Memory part **done on Linux** (2026-11-08): own memory 12 MB after start, 30 MB at the end of the self-test (was 258 MB private); Windows numbers pending |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -864,7 +864,7 @@ bar, shell strip (single shell) and search box (address bar full width), "Reduce
 functional animations on software rendering (tab bar at 20 frames/s; egui's menu/collapse effects off).
 
 
-### Phase 17 – GPUI and a 100 MB memory limit (GPUI done, memory next)
+### Phase 17 – GPUI and a 100 MB memory limit (done on Linux; Windows build and numbers pending)
 User decision of 2026-11-07; the GPUI part was started by the user on 2026-11-07 and finished on 2026-11-08.
 
 - [x] **UI toolkit: from egui to GPUI** (2026-11-08). The GPUI app grew in its own crate next to the egui app (own
@@ -886,25 +886,38 @@ User decision of 2026-11-07; the GPUI part was started by the user on 2026-11-07
     GPUI's `WindowControlArea` does it). Remove them once the Windows build confirms GPUI covers both.
   - First release self-test numbers (headless sway on llvmpipe, indicative only): first frame 91 ms, 100k folder
     first rows 46 ms (new tab 20 ms, tab cache 2.2 ms), sort 1.9 ms, filter 2.8 ms, details frame 1.4 ms.
-- [ ] **Memory: at most 100 MB RAM per instance with minimal settings** (no thumbnails, no effects / animations).
+- [x] **Memory: at most 100 MB RAM per instance with minimal settings** (no thumbnails, no effects / animations).
+  Done on Linux 2026-11-08 (headless sway, llvmpipe, release, default self-test with 7 tabs of the 100k folder,
+  thumbnails on): own memory 12.5 MB after start, 30 MB at the end; private memory (driver included) 86 / 96 MB,
+  RSS 343 / 352 MB. Before: private 134 / 308 MB, own memory 87 MB at the end even after the allocator fix.
+  Not measured yet: Windows (WARP on the VM is not representative; the user's hardware).
   The egui self-test ended at 300–350 MB (7 tabs with 100k folders). The GPUI self-test (release, 2026-11-08): private
   memory 81–86 MB after start, 258 MB at the end (RSS 337 / 519 MB). Steps:
-  - [ ] Define the measurement first: scenario (start, a few folders, a 100k folder, tabs; thumbnails off, reduce
+  - [x] Define the measurement first: scenario (start, a few folders, a 100k folder, tabs; thumbnails off, reduce
     motion on). **The limit is the application's own memory, not the GPU driver** (user, 2026-11-07): the driver's
     libraries and its allocations do not count. Number: the process' private memory (Linux `RssAnon`, Windows
     private working set) without the driver's share, cross-checked with the allocator's bytes in use; add it to the
     self-test as a budget check that fails > 100 MB (and log the full RSS next to it).
     Done in the GPUI self-test (2026-11-08): "Private memory after start / at the end" lines
     (`Platform::private_memory`) with `OK` / `FAILED` against 100 MB, the RSS beside them, and a summary line.
-    Still open: the driver's anonymous allocations are counted (not separable in `RssAnon`), no allocator
-    cross-check yet, and the default run is heavier than the scenario above (7 tabs of 100k, settings as
-    configured – the line tells whether thumbnails and reduce motion are on).
-  - [ ] Find where the memory goes: listings and the per-tab folder cache (several 100k snapshots per tab),
-    search results, icon/thumbnail caches, fonts and glyph atlases, GPU driver and textures, allocator retention
-    (mimalloc), thread stacks.
-  - [ ] Cut it: limits for the folder caches of background tabs (drop or shrink listings of inactive tabs),
-    smaller caches, no GPU driver where it is not needed, give memory back after big folders.
-  - [ ] Keep the performance targets of §1.4 (no regression > 10 %).
+    Refined the same day: the budget line is **own memory** = what mimalloc holds (`allocator::own_memory`; Linux:
+    resident pages of its `[anon:mimalloc]` mappings, Windows: its committed memory, exact there). The driver and
+    the C libraries use glibc `malloc` / the process heaps and are left out (`mallinfo2` was tried and dropped: its
+    arena figure counts untouched reserves and exceeded the private memory). Cross-check: a dhat heap profile
+    (feature `dhat-heap`, `scripts/dhat_top.py`) agreed with the figure. The default run stays heavier than the
+    scenario (7 tabs of 100k, settings as configured).
+  - [x] Find where the memory goes (dhat + smaps, `load` run with 6 tabs of 100k): allocator retention was the
+    biggest share – mimalloc purged freed memory only after 1 s, and with THP `always` its arenas were backed by
+    2 MiB pages (private 308 MB vs 93 MB live heap). The live heap was ~12 MB per 100k listing (72-byte items,
+    two name arenas, order and view vectors), times six tabs; llvmpipe holds ~65 MB of the private memory itself.
+  - [x] Cut it: mimalloc purges after 10 ms (`allocator.rs`), no transparent huge pages for the process
+    (`Platform::limit_memory`, Linux `PR_SET_THP_DISABLE`); `FileItem` 72 → 56 bytes (one arena: name followed by
+    its lowercase form, 16-bit lengths, unused `ext_start` gone); a process-wide budget of 32 MB for listings not on
+    screen (`list/budget.rs`: folder caches and background tabs, least recently shown first; a background tab keeps
+    folder, selection and scroll position and reads the folder again when shown; self-test `memory`).
+  - [x] Keep the performance targets of §1.4: criterion on this Linux machine (no baseline file for it yet) against
+    the previous commit: sort ±3 %, filter −6…−20 %, enumerate 100k −13 %; self-test timings unchanged. Windows
+    benchmarks: the user's hardware.
 
 ---
 

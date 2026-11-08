@@ -11,6 +11,7 @@ mod dnd;
 mod fonts;
 mod icons;
 mod locations;
+mod memory;
 mod mime;
 mod pty;
 mod shell;
@@ -230,11 +231,20 @@ impl Platform for LinuxPlatform {
     }
 
     fn memory_usage(&self) -> Option<(u64, u64)> {
-        update::memory_usage()
+        memory::memory_usage()
     }
 
     fn private_memory(&self) -> Option<u64> {
-        update::private_memory()
+        memory::private_memory()
+    }
+
+    fn named_memory(&self, name: &str) -> Option<u64> {
+        memory::named_memory(name)
+    }
+
+    fn limit_memory(&self) {
+        // Applies to the whole process (every thread, every mapping) from the next page fault on.
+        let _ = rustix::thread::disable_transparent_huge_pages(true);
     }
 
     fn raw_command_line(&self) -> Option<String> {

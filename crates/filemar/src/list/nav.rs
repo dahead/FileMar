@@ -28,6 +28,15 @@ pub(super) struct Snapshot {
     sel: Selection,
     scroll: V2,
     disk: Option<DiskSpace>,
+    /// When it was stashed (the memory budget drops the oldest first, `budget.rs`).
+    pub(super) stashed: std::time::Instant,
+}
+
+impl Snapshot {
+    /// Heap bytes it keeps.
+    pub(super) fn heap_bytes(&self) -> usize {
+        self.listing.heap_bytes() + self.order.capacity() * size_of::<u32>()
+    }
 }
 
 impl FileList {
@@ -48,6 +57,8 @@ impl FileList {
             self.folder = PathBuf::new();
         }
         self.reset_find();
+        self.forget_unloaded();
+        self.scroll.after_load = None;
         self.stash();
         let case = self.platform.path_case();
         self.mode = Shared::get(cx).settings.view_for(&folder, case, None);
@@ -111,6 +122,7 @@ impl FileList {
             sel: std::mem::take(&mut self.sel),
             scroll: self.scroll.offset,
             disk: self.disk,
+            stashed: std::time::Instant::now(),
         });
         self.view.clear();
         self.reset_names();
@@ -123,6 +135,10 @@ impl FileList {
 
     /// Reads the folder again, keeping the items on screen, the selection and the scroll position.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        if self.is_unloaded() {
+            // Read when shown (`reload_if_stale`).
+            return;
+        }
         if let Some(r) = &self.search {
             let (scope, query) = (r.scope, r.query.clone());
             self.run_search(scope, &query);
@@ -141,8 +157,8 @@ impl FileList {
     /// ([`Self::apply_changes`]). A folder still loading, or a whole-folder change, reloads instead – a list that is
     /// not shown reloads when it is shown again.
     pub fn folder_changed(&mut self, changed: Changed, cx: &mut Context<Self>) {
-        if self.search.is_some() {
-            return; // the results stay as found
+        if self.search.is_some() || self.is_unloaded() {
+            return; // the results stay as found; an unloaded list reads the folder when shown
         }
         let names = match changed {
             Changed::Entries(names) if self.loader.is_none() && self.error.is_none() => names,
@@ -191,14 +207,14 @@ impl FileList {
 
     /// Called when the list is painted: reloads a folder that changed while it could not be merged.
     pub(super) fn reload_if_stale(&mut self, cx: &mut Context<Self>) {
-        if self.stale && self.loader.is_none() {
+        if self.stale && self.loader.is_none() && !self.reload_unloaded() {
             self.stale = false;
             self.refresh(cx);
         }
     }
 
     /// Starts reading the folder; `keep` leaves the current items on screen until the new listing is complete.
-    fn start_loading(&mut self, keep: bool) {
+    pub(super) fn start_loading(&mut self, keep: bool) {
         if keep && self.loader.is_some() && !self.reloading {
             // A first load is still streaming: it will show the current state anyway.
             return;

@@ -198,6 +198,13 @@ pub trait Platform: Send + Sync {
     /// Private memory of this process in bytes (what it allocated itself, without mapped files and libraries):
     /// Linux `RssAnon`, Windows the private working set. The self-test checks it against the memory budget.
     fn private_memory(&self) -> Option<u64>;
+    /// Resident private memory in the mappings named `name` (Linux: `[anon:<name>]` in `/proc/self/smaps`, the
+    /// name an allocator gives its arenas). `None` where mappings carry no names (Windows). The self-test reads
+    /// filemar's own heap this way, apart from the GPU driver's memory.
+    fn named_memory(&self, name: &str) -> Option<u64>;
+    /// Keeps the process' memory small (called first thing in `main`): on Linux, no transparent huge pages – with
+    /// THP "always", every touched 4 KiB of the allocator's arenas can pull in a 2 MiB page. Nothing on Windows.
+    fn limit_memory(&self);
 
     // ---- Embedded shells ------------------------------------------------------------------------------------
     /// Installed shells, the default one first. Looks at the disk: call it from a worker.

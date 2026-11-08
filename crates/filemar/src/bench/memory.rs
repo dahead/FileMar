@@ -1,7 +1,9 @@
-//! Memory lines of the self-test and the 100 MB budget (`PLAN.md` phase 17): the process' private memory (Linux
-//! `RssAnon`, Windows private working set, [`Platform::private_memory`]) must stay at or below [`BUDGET_MB`]; the
-//! full working set / RSS (which includes the mapped GPU driver libraries) is logged next to it. A failed budget is
-//! reported, it does not stop the other measurements.
+//! Memory lines of the self-test and the 100 MB budget (`PLAN.md` phase 17). The budget is filemar's own memory,
+//! not the GPU driver's (user decision, 2026-11-07): what filemar's allocator holds ([`crate::allocator::own_memory`],
+//! all Rust code including GPUI) must stay at or below [`BUDGET_MB`]. Logged next to it: the working set / RSS (with
+//! the mapped libraries) and the private memory (Linux `RssAnon`, Windows private working set – the GPU driver's
+//! and the C libraries' allocations included). Without a figure for the allocator the private memory is checked. A
+//! failed budget is reported, it does not stop the other measurements.
 
 use filemar_core::settings::Settings;
 use filemar_platform::Platform;
@@ -14,7 +16,7 @@ fn mb(bytes: u64) -> f64 {
     bytes as f64 / (1024.0 * 1024.0)
 }
 
-/// The largest private memory seen and whether it stayed within the budget.
+/// The largest checked figure seen and whether it stayed within the budget.
 #[derive(Default)]
 pub struct Budget {
     max_mb: f64,
@@ -22,27 +24,37 @@ pub struct Budget {
 }
 
 impl Budget {
-    /// Logs the working set / RSS (with its peak) and the private memory against the budget, as `what`.
+    /// Logs the working set / RSS (with its peak), the private memory and filemar's own memory against the budget,
+    /// as `what` ("Memory after start", …).
     pub fn log(&mut self, out: &mut String, platform: &dyn Platform, settings: &Settings, what: &str) {
-        let rss = platform.memory_usage();
-        if let Some((now, peak)) = rss {
+        if let Some((now, peak)) = platform.memory_usage() {
             let _ = writeln!(out, "{what:<44} {:7.1} MB   (peak {:.1} MB)", mb(now), mb(peak));
         }
-        let Some(private) = platform.private_memory() else {
-            let _ = writeln!(out, "{:<44} not available here", what.replacen("Memory", "Private memory", 1));
-            return;
+        let private_what = what.replacen("Memory", "Private memory", 1);
+        let private = platform.private_memory().map(mb);
+        let checked = match (crate::allocator::own_memory(platform).map(mb), private) {
+            (Some(own), private) => {
+                if let Some(private) = private {
+                    let _ = writeln!(out, "{private_what:<44} {private:7.1} MB   (GPU driver included)");
+                }
+                Some((what.replacen("Memory", "Own memory", 1), own))
+            }
+            (None, Some(private)) => Some((private_what, private)),
+            (None, None) => {
+                let _ = writeln!(out, "{private_what:<44} not available here");
+                None
+            }
         };
-        let private = mb(private);
-        self.max_mb = self.max_mb.max(private);
-        self.measured = true;
-        let verdict = if private <= BUDGET_MB { "OK" } else { "FAILED" };
-        let rss = rss.map_or(String::new(), |(now, _)| format!(", RSS {:.1} MB", mb(now)));
-        let _ = writeln!(
-            out,
-            "{:<44} {private:7.1} MB   {verdict} (budget {BUDGET_MB:.0} MB{rss}; {})",
-            what.replacen("Memory", "Private memory", 1),
-            minimal(settings)
-        );
+        if let Some((label, value)) = checked {
+            self.max_mb = self.max_mb.max(value);
+            self.measured = true;
+            let verdict = if value <= BUDGET_MB { "OK" } else { "FAILED" };
+            let _ = writeln!(
+                out,
+                "{label:<44} {value:7.1} MB   {verdict} (budget {BUDGET_MB:.0} MB; {})",
+                minimal(settings)
+            );
+        }
     }
 
     /// The summary line at the end of the run.
@@ -51,8 +63,7 @@ impl Budget {
             return;
         }
         let (mark, cmp) = if self.max_mb <= BUDGET_MB { ("OK    ", "<=") } else { ("FAILED", ">") };
-        let _ =
-            writeln!(out, "{mark} Memory budget: private memory at most {:.1} MB {cmp} {BUDGET_MB:.0} MB", self.max_mb);
+        let _ = writeln!(out, "{mark} Memory budget: own memory at most {:.1} MB {cmp} {BUDGET_MB:.0} MB", self.max_mb);
     }
 }
 

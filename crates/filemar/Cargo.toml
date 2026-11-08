@@ -10,6 +10,9 @@ publish = false
 [features]
 # mimalloc as the global allocator; needs a C compiler. Off for cross checks without one.
 default = ["mimalloc"]
+mimalloc = ["dep:mimalloc", "dep:libmimalloc-sys"]
+# Heap profile of the self-test (`docs/bench-mode.md`): build with `--no-default-features --features dhat-heap`.
+dhat-heap = ["dep:dhat"]
 
 [dependencies]
 filemar-core.workspace = true
@@ -17,6 +20,9 @@ filemar-platform.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 mimalloc = { workspace = true, optional = true }
+# mimalloc's options and statistics (`allocator.rs`); the version mimalloc itself uses.
+libmimalloc-sys = { version = "0.1.49", features = ["extended"], optional = true }
+dhat = { version = "0.3", optional = true }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 futures = "0.3"
 unicode-segmentation = "1"

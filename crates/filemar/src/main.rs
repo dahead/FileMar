@@ -12,6 +12,7 @@
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod allocator;
 mod anim;
 mod app;
 mod archive;
@@ -49,16 +50,14 @@ use filemar_core::settings::Settings;
 use gpui::App;
 use std::path::Path;
 
-#[cfg(feature = "mimalloc")]
-#[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
-
 fn main() {
     let launched = std::time::Instant::now();
+    allocator::configure();
     trace::init(launched);
     // The self-test runs on its own, next to a running filemar, and writes nothing.
     let bench = bench::log_path();
     let platform = filemar_platform::current();
+    platform.limit_memory();
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let settings = Settings::load(&config_dir, platform.path_case());

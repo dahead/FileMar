@@ -98,7 +98,7 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
         cx,
     );
     // No renderer choice: GPUI always renders through the graphics API (the system's software driver without a
-    // graphics card). `Settings::renderer` stays for the egui app until the switch.
+    // graphics card). `Settings::renderer` stays in the settings file but has no UI.
 }
 
 /// A check box for a setting kept by the OS, disabled until its state is known.
