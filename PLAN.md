@@ -939,7 +939,7 @@ A. Lost in the GPUI port (the egui app had it):
 - [x] Open in new window opens the *selected* folders (now the shown folder, `app/commands.rs` comment).
 - [x] Custom command buttons in the command bar: program icon, disabled when the command does not apply to the
   selection (egui `custom_applies`).
-- [ ] Selectable values in Properties (location, sizes, dates, owner) and in operation errors.
+- [x] Selectable values in Properties (location, sizes, dates, owner) and in operation errors.
 - [ ] Tooltips: full text of truncated settings labels, path of each tab in "List all tabs".
 - [ ] Windows: DWM border in the folder color (`WindowChrome::set_border_color`), dropping virtual files (RDP,
   Outlook attachments) – both depended on `attach_dnd` / `attach_chrome`.

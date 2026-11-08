@@ -50,6 +50,8 @@ pub struct Properties {
     _pump: Task<()>,
     _subs: Vec<Subscription>,
     pub(super) focus: FocusHandle,
+    /// Selection of the values (they can be selected and copied).
+    pub(super) selection: Entity<crate::widgets::selectable::Selectable>,
     /// Type name of a single item (looked up by the window's icon cache).
     pub(super) type_name: Option<String>,
     /// Algorithm of the hash on click (setting).
@@ -100,6 +102,7 @@ impl Properties {
             _pump: task,
             _subs: Vec::new(),
             focus: cx.focus_handle(),
+            selection: cx.new(crate::widgets::selectable::Selectable::new),
             type_name,
             hash_algorithm,
         }

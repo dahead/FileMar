@@ -5,12 +5,13 @@ use super::task::Task;
 use super::{Operations, progress};
 use crate::list::format;
 use crate::theme::{Palette, metrics as m};
+use crate::widgets::selectable::{self, Selectable};
 use crate::widgets::{Tooltip, button, flat_button};
 use filemar_core::file_ops::Phase;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{
-    AnyElement, App, BorrowAppContext as _, ClipboardItem, FontWeight, InteractiveElement as _, IntoElement,
+    AnyElement, App, BorrowAppContext as _, ClipboardItem, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use std::fmt::Write as _;
@@ -42,7 +43,8 @@ pub(super) fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
     });
 }
 
-pub fn card(task: &Task, p: &Palette, reduced: bool) -> AnyElement {
+/// The card of one operation; error texts can be selected through `selection`.
+pub fn card(task: &Task, p: &Palette, reduced: bool, selection: &Entity<Selectable>, cx: &App) -> AnyElement {
     let id = task.id;
     let title = div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(task.title().to_owned());
     let header = div().flex().items_center().gap(px(8.0)).child(title).children(buttons(task, p));
@@ -69,7 +71,7 @@ pub fn card(task: &Task, p: &Palette, reduced: bool) -> AnyElement {
         card = card.child(super::conflict::view(id, pending, p));
     }
     if task.error_count() > 0 {
-        card = card.child(errors(task, p));
+        card = card.child(errors(task, p, selection, cx));
     }
     card.into_any_element()
 }
@@ -160,7 +162,7 @@ fn duration(secs: f64) -> String {
     }
 }
 
-fn errors(task: &Task, p: &Palette) -> impl IntoElement {
+fn errors(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
     let id = task.id;
     let label = match (task.errors_open, task.error_count()) {
         (true, _) => t("Hide errors").to_owned(),
@@ -192,10 +194,24 @@ fn errors(task: &Task, p: &Palette) -> impl IntoElement {
                     .bg(p.layer)
                     .text_size(px(m::FONT_MONO))
                     .text_color(p.text_secondary)
-                    .children(task.errors_text.lines().take(MAX_ERROR_LINES).map(|line| div().child(line.to_owned())))
+                    .child(selectable::label(selection, format!("op-errors-{id}"), shown_errors(task), p, cx))
                     .when(task.error_count() > MAX_ERROR_LINES, |d| {
                         d.child(div().child(tf!("… {} more (Copy shows all)", task.error_count() - MAX_ERROR_LINES)))
                     }),
             )
         })
+}
+
+/// The first [`MAX_ERROR_LINES`] lines of the errors (one selectable text).
+fn shown_errors(task: &Task) -> String {
+    if task.error_count() <= MAX_ERROR_LINES {
+        return task.errors_text.trim_end().to_owned();
+    }
+    let mut out = String::new();
+    for line in task.errors_text.lines().take(MAX_ERROR_LINES) {
+        out.push_str(line);
+        out.push('\n');
+    }
+    out.truncate(out.trim_end().len());
+    out
 }

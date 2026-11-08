@@ -11,6 +11,7 @@ pub mod modal;
 pub mod number_field;
 pub mod pen;
 pub mod scroll;
+pub mod selectable;
 pub mod slider;
 pub mod text_element;
 pub mod text_input;

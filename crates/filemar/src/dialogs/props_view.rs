@@ -7,6 +7,7 @@ use crate::list::format;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, error_color, good_color};
+use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
 use filemar_core::i18n::t;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE};
@@ -33,12 +34,17 @@ impl Render for Properties {
             [one] => one.file_name().map_or_else(|| one.to_string_lossy(), |n| n.to_string_lossy()).into_owned(),
             many => filemar_core::tf!("{} items", many.len()),
         };
-        let mut body = div().flex().flex_col().gap(px(6.0)).child(self.facts(p));
+        let mut body = div().flex().flex_col().gap(px(6.0)).child(self.facts(p, cx));
         if let Some(details) = &self.details {
             let entity = cx.entity();
-            body = body.child(super::props_details::view(details, self.mode_error.as_deref(), p, move |mode, cx| {
-                entity.update(cx, |d, _| d.set_mode(mode));
-            }));
+            let on_mode = move |mode, cx: &mut gpui::App| entity.update(cx, |d, _| d.set_mode(mode));
+            body = body.child(super::props_details::view(
+                details,
+                self.mode_error.as_deref(),
+                (&self.selection, cx),
+                p,
+                on_mode,
+            ));
         }
         if self.is_single_file() {
             body = body.child(self.hash_section(p, window, cx));
@@ -46,7 +52,11 @@ impl Render for Properties {
         modal::dialog_frame(m::PROPERTIES_WIDTH, p)
             .id("properties")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
+                if selectable::handle_key(&this.selection, e, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 if matches!(e.keystroke.key.as_str(), "escape" | "enter") {
                     cx.stop_propagation();
                     cx.emit(DialogEvent::Close);
@@ -62,13 +72,14 @@ impl Render for Properties {
 
 impl Properties {
     /// Type, location, size, contents, dates and attributes.
-    fn facts(&self, p: &Palette) -> Div {
+    fn facts(&self, p: &Palette, cx: &gpui::App) -> Div {
+        let sel = |id: &'static str, text: String| selectable::label(&self.selection, id, text, p, cx);
         let mut grid = div().flex().flex_col().gap(px(6.0));
         if let ([_], Some(name)) = (&self.paths[..], &self.type_name) {
-            grid = grid.child(row(t("Type"), name.clone(), p));
+            grid = grid.child(row(t("Type"), sel("type", name.clone()), p));
         }
         let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-        grid = grid.child(row(t("Location"), location, p));
+        grid = grid.child(row(t("Location"), sel("location", location), p));
         let Some(metas) = &self.metas else {
             return grid.child(row(t("Size"), "…", p));
         };
@@ -93,23 +104,23 @@ impl Properties {
         if computing {
             buf.push_str(t("  (counting …)"));
         }
-        grid = grid.child(row(t("Size"), buf, p));
+        grid = grid.child(row(t("Size"), sel("size", buf), p));
         if nfolders > 0 || self.paths.len() > 1 {
             let mut contains = String::new();
             format::thousands(nfiles, &mut contains);
             contains.push_str(if nfiles == 1 { t(" file, ") } else { t(" files, ") });
             format::thousands(nfolders, &mut contains);
             contains.push_str(if nfolders == 1 { t(" folder") } else { t(" folders") });
-            grid = grid.child(row(t("Contains"), contains, p));
+            grid = grid.child(row(t("Contains"), sel("contains", contains), p));
         }
         if let [Some(meta)] = &metas[..] {
             let mut date = String::new();
             format::date(meta.created, &mut date);
             if !date.is_empty() {
-                grid = grid.child(row(t("Created"), date.clone(), p));
+                grid = grid.child(row(t("Created"), sel("created", date.clone()), p));
             }
             format::date(meta.modified, &mut date);
-            grid = grid.child(row(t("Modified"), date, p));
+            grid = grid.child(row(t("Modified"), sel("modified", date), p));
             let mut attrs = Vec::new();
             if meta.attrs & ATTR_READONLY != 0 {
                 attrs.push(t("Read-only"));
@@ -178,7 +189,7 @@ impl Properties {
                                     .min_w_0()
                                     .text_size(px(m::FONT_MONO))
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(hex.clone()),
+                                    .child(selectable::label(&self.selection, "hash", hex.clone(), p, cx)),
                             )
                             .child(
                                 button("copy-hash", t("Copy"), p).tooltip(Tooltip::text(t("Copy the hash"))).on_click(
