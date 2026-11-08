@@ -112,6 +112,15 @@ Setting "Rendering: Automatic / GPU / CPU" to override. `FILEMAR_RENDERER=cpu|gp
 | Tray icon | Windows: own `Shell_NotifyIconW` on a tray thread; Linux: StatusNotifierItem via `ksni` (GNOME needs the AppIndicator extension) |
 | DWM caption colors | own drawn title bar on both platforms |
 
+Deliberate differences from FileMan's behavior (not caused by Linux; `docs/fileman-features.md` stays FileMan's
+text):
+
+| FileMan | filemar | Why |
+|---|---|---|
+| Zoom (Ctrl+wheel, Ctrl+Plus/Minus) cycles the views List – Details – Tiles – medium – large icons | Zoom changes the icon size of the current view (details/list 16–96 px, tiles up to 256, medium up to 128, large up to 512 px); the view is chosen in View | the user's decision (2026-11-07): zooming should not switch the layout |
+| Settings page "System" | its contents are on the other pages (Replace Explorer and autostart under General, export/import under About filemar) | fewer pages, each setting where it is looked for |
+| Sidebar sections Pinned, Favorites, Quick access, OneDrive, This PC | the same, plus Bookmarks (GTK bookmarks, Linux) and Network (mounts and network drives) | Linux has both kinds of locations |
+
 ### 1.3 Crates
 
 | Crate | Use |
@@ -962,8 +971,8 @@ B. FileMan features missing or partial:
   `Platform::register_restart` (`RegisterApplicationRestart` with the restart switch, not after crashes or hangs,
   like FileMan); at the end of a Windows session GPUI quits the app without closing the windows one by one, so
   the quit handler saves every window. Windows: clippy clean, not run.
-- [ ] Document the deliberate differences in `docs/`: zoom changes the icon size instead of cycling the views; no
-  separate "System" settings page.
+- [x] Document the deliberate differences (PLAN.md §1.2): zoom changes the icon size instead of cycling the views;
+  no separate "System" settings page.
 - [ ] Shortcuts to folders open directly: resolve `.lnk` (Windows, IShellLink) and navigate into the target folder.
 - [ ] Favorites for files as well (Ctrl+D on a selection), shown as file rows in the sidebar (FileMan does).
 
