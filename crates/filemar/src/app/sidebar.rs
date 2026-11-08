@@ -208,7 +208,8 @@ impl Root {
             .when_some(fill, |d, f| d.bg(f))
             .when(!current, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.08))))
             .when(focused, |d| d.border_1().border_color(p.accent))
-            .tooltip(Tooltip::text(tip))
+            // No path tooltip over an open context menu.
+            .when(self.menu.is_none(), |d| d.tooltip(Tooltip::text(tip)))
             .when(!current, |d| {
                 d.on_click(cx.listener(move |root, _, window, cx| {
                     let action = if file { SideAction::OpenFile(go.clone()) } else { SideAction::Go(go.clone()) };
@@ -246,7 +247,7 @@ impl Root {
     }
 
     /// Whether `row` can expand into its subfolders (real folders not known to have none).
-    fn expandable(&self, row: &Row) -> bool {
+    pub(super) fn expandable(&self, row: &Row) -> bool {
         !row.file
             && !row.dim
             && !row.unreachable

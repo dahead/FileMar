@@ -35,6 +35,7 @@ mod overlay;
 mod palette;
 mod preview;
 mod second;
+mod side_row_menu;
 mod sidebar;
 mod sidebar_menu;
 mod tab_actions;

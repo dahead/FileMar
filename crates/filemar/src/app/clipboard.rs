@@ -22,14 +22,27 @@ impl Root {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
         let paths = list.selected_paths();
+        // Items inside a ZIP file can only be copied (they are extracted first).
+        let cut = cut && !list.is_read_only();
+        let shown = list.folder().to_path_buf();
+        self.put_on_clipboard(paths, cut, shown, window, cx);
+    }
+
+    /// `paths` go to the clipboard (with `cut` marked for moving; `shown` is the folder when a path has no parent).
+    pub(super) fn put_on_clipboard(
+        &mut self,
+        paths: Vec<PathBuf>,
+        cut: bool,
+        shown: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if paths.is_empty() {
             return;
         }
         let count = paths.len();
-        // Items inside a ZIP file can only be copied (they are extracted first).
-        let cut = cut && !list.is_read_only();
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
-        let folder = paths[0].parent().map_or_else(|| list.folder().to_path_buf(), |p| p.to_path_buf());
+        let folder = paths[0].parent().map_or(shown, |p| p.to_path_buf());
         CutMark::set(cut.then_some((folder, names)), cx);
         let what = if count == 1 { t("1 item").to_owned() } else { tf!("{} items", count) };
         let message =

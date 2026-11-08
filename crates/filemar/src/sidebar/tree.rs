@@ -97,6 +97,7 @@ impl Sidebar {
                 unreachable: false,
                 network: None,
                 file: false,
+                sub: true,
             };
             self.push_tree(child, out);
         }
@@ -111,6 +112,7 @@ impl Sidebar {
                 unreachable: false,
                 network: None,
                 file: false,
+                sub: true,
             };
             out.push(row);
         }

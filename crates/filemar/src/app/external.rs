@@ -114,6 +114,11 @@ impl Root {
             return;
         }
         let folder = list.folder().to_path_buf();
+        self.open_folder_externally(folder, cx);
+    }
+
+    /// Opens `folder` with the system's file manager (on a worker; errors in the status bar).
+    pub(super) fn open_folder_externally(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
         on_worker("open-external", cx, move || {
             let result = platform.open(&folder, ParentWindow(0));
@@ -132,6 +137,11 @@ impl Root {
             [(path, true)] => path.clone(),
             _ => list.folder().to_path_buf(),
         };
+        self.terminal_at(dir, cx);
+    }
+
+    /// Opens the system's terminal in `dir`.
+    pub(super) fn terminal_at(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
         on_worker("open-terminal", cx, move || {
             platform.open_terminal(&dir).err().map(|e| tf!("Cannot open a terminal: {}", e))
@@ -192,11 +202,16 @@ impl Root {
         if paths.is_empty() {
             paths.push(list.read(cx).folder().to_path_buf());
         }
+        self.native_menu_for(&paths, window, cx);
+    }
+
+    /// The system's context menu for `paths` at the pointer (Windows only).
+    pub(super) fn native_menu_for(&mut self, paths: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
         let scale = window.scale_factor();
         let at = window.bounds().origin + window.mouse_position();
         let at = ((f32::from(at.x) * scale).round() as i32, (f32::from(at.y) * scale).round() as i32);
         let platform = Shared::get(cx).platform;
-        if let Err(e) = platform.show_native_menu(&paths, ParentWindow::default(), at) {
+        if let Err(e) = platform.show_native_menu(paths, ParentWindow::default(), at) {
             self.show_message(tf!("Cannot show the system menu: {}", e), true, cx);
         }
     }
