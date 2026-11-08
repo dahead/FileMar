@@ -1057,9 +1057,13 @@ not run.
   - Two or more files: brainstorm the design first – e.g. two files side by side (columns, differences
     highlighted; ties in with "Compare two selected files" above), or one dialog per file opened by a shortcut,
     or a pager (previous/next file) in one dialog. Today several files give one summary.
-- [ ] Sidebar: let the user sort and group the sections and hide/show each of them. Favorites and Bookmarks are
-  the same thing to the user: keep one (filemar's favorites; GTK bookmarks become an import or merge into it).
-  Quick access stays separate (it is the system's own list on Windows/Linux).
+- [ ] Sidebar: let the user sort and group the sections and hide/show each of them. Today there are three lists of
+  folders the user picked: Pinned (`settings.pinned_folders`, filemar's own, reorderable, importable from
+  Explorer's Quick access / GTK bookmarks), Favorites (`settings.favorites` + `favorite_files`, Ctrl+D, also files)
+  and Bookmarks (Linux only, read live from `~/.config/gtk-3.0/bookmarks`, the list Nautilus and the GTK file
+  dialog show). One list of the user's own folders should be enough – which one stays and what happens to the
+  others is still to decide with the user. "Quick access" (Home, Desktop, Documents, Downloads … – the system's
+  user folders) stays.
 - [ ] Every dialog gets a close button (X) at the top right (mouse), in addition to Esc and the footer buttons.
 - [ ] Tab titles optionally show the full path instead of the folder name (setting; long paths shortened in the
   middle, the folder name stays visible).
