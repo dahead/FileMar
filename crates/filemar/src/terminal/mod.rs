@@ -1,12 +1,14 @@
-//! Embedded shells. A [`TermSession`] is one shell with its emulator ([`filemar_core::terminal::Term`]) and the
-//! threads that connect them ([`io`]); [`view`] draws it, [`input`] turns keys, mouse and clipboard into input,
-//! [`area`] is the terminal area of a tab (session strip and view), [`tab`] the terminals a tab owns.
+//! Embedded shells. A [`TermSession`] (a GPUI entity) is one shell with its emulator
+//! ([`filemar_core::terminal::Term`]) and the threads that connect them ([`io`]); [`view`] paints it, [`input`]
+//! turns keys, mouse and clipboard into input, [`ime`] takes typed and composed text, [`area`] is the terminal area
+//! of a tab (session strip and view), [`tab`] the terminals a tab owns.
 //!
 //! A session starts its shell only when it is first shown (restored sessions cost nothing until then). Sessions
-//! moving to another window are parked here between the windows ([`park`], [`unpark`]) so the shells keep running.
+//! moving to another window are parked between the windows ([`park`], [`unpark`]) so the shells keep running.
 
 pub mod area;
 mod colors;
+mod ime;
 pub mod input;
 mod io;
 pub mod tab;
@@ -16,6 +18,10 @@ use filemar_core::terminal::shell::{self, ShellFamily, ShellInfo};
 use filemar_core::terminal::{DEFAULT_SCROLLBACK, Modes, Term};
 use filemar_platform::Platform;
 use filemar_platform::pty::PtySize;
+use gpui::{
+    App, AppContext as _, Context, CursorStyle, Entity, EventEmitter, FocusHandle, Global, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, Render, Styled as _, Task, Window, div,
+};
 use io::{Ctl, IoShared};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,6 +29,14 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+/// Called by the I/O threads when there is new output (or the shell ended).
+pub type Wake = Arc<dyn Fn() + Send + Sync>;
+
+/// What a session tells the window: its title changed or its shell ended (the strip and tabs follow).
+pub enum TermEvent {
+    Changed,
+}
 
 pub struct TermSession {
     pub id: u64,
@@ -35,41 +49,70 @@ pub struct TermSession {
     shared: Arc<IoShared>,
     tx: Option<Sender<Ctl>>,
     pub view: view::ViewState,
+    pub focus: FocusHandle,
+    wake: Wake,
+    /// Title and exit state last reported to the window.
+    reported: (String, bool),
+    /// Text being composed by an input method (shown at the cursor).
+    pub(crate) marked: Option<String>,
+    _pump: Task<()>,
 }
 
+impl EventEmitter<TermEvent> for TermSession {}
+
 impl TermSession {
-    pub fn new(shell_id: &str, dir: PathBuf) -> TermSession {
+    pub fn new(shell_id: &str, dir: PathBuf, cx: &mut Context<Self>) -> TermSession {
+        use futures::StreamExt as _;
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
+        let wake: Wake = Arc::new(move || {
+            let _ = tx.unbounded_send(());
+        });
+        // Output wakes this task; wake-ups that piled up while a frame was drawn are merged into one redraw.
+        let pump = cx.spawn(async move |this, cx| {
+            while rx.next().await.is_some() {
+                while rx.try_recv().is_ok() {}
+                if this.update(cx, |s, cx| s.output_arrived(cx)).is_err() {
+                    break;
+                }
+            }
+        });
         TermSession {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             shell_id: shell_id.to_owned(),
             shell: None,
             dir,
             term: Arc::new(Mutex::new(Term::new(80, 24, DEFAULT_SCROLLBACK))),
-            shared: IoShared::new(),
+            shared: IoShared::new(wake.clone()),
             tx: None,
             view: Default::default(),
+            focus: cx.focus_handle(),
+            wake,
+            reported: (String::new(), false),
+            marked: None,
+            _pump: pump,
         }
     }
 
-    /// Widget id of the session's view (keyboard focus).
-    pub fn widget_id(&self) -> egui::Id {
-        egui::Id::unique(("terminal", self.id))
+    /// A new session entity for `shell_id` (empty: the default shell) in `dir`.
+    pub fn create(shell_id: &str, dir: PathBuf, cx: &mut App) -> Entity<TermSession> {
+        cx.new(|cx| TermSession::new(shell_id, dir, cx))
+    }
+
+    fn output_arrived(&mut self, cx: &mut Context<Self>) {
+        let now = (self.title(), self.exited());
+        if now != self.reported {
+            self.reported = now;
+            cx.emit(TermEvent::Changed);
+        }
+        cx.notify();
     }
 
     pub fn started(&self) -> bool {
         self.tx.is_some() || self.shared.failed.load(Ordering::Acquire)
     }
 
-    /// Starts the shell once the shells are known and the view has its size. Called every frame the session is
-    /// shown; repaints go to `ctx`.
-    pub fn ensure_started(
-        &mut self,
-        ctx: &egui::Context,
-        platform: &'static dyn Platform,
-        shells: Option<&[ShellInfo]>,
-        size: PtySize,
-    ) {
-        self.rebind(ctx);
+    /// Starts the shell once the shells are known and the view has its size (called when the view is laid out).
+    pub fn ensure_started(&mut self, platform: &'static dyn Platform, shells: Option<&[ShellInfo]>, size: PtySize) {
         if self.started() {
             return;
         }
@@ -148,42 +191,76 @@ impl TermSession {
         }
     }
 
-    /// Ends the shell and starts a new one of the same kind in its folder.
-    pub fn restart(&mut self) {
-        let mut fresh = TermSession::new(&self.shell_id, self.folder());
-        fresh.id = self.id;
-        *self = fresh; // dropping the old session ends its shell
+    /// Ends the shell and starts a new one of the same kind in its folder (when it is shown next).
+    pub fn restart(&mut self, cx: &mut Context<Self>) {
+        self.kill();
+        self.dir = self.folder();
+        self.shell = None;
+        self.term = Arc::new(Mutex::new(Term::new(80, 24, DEFAULT_SCROLLBACK)));
+        self.shared = IoShared::new(self.wake.clone());
+        self.view = Default::default();
+        self.marked = None;
+        cx.notify();
     }
 
-    /// Repaints go to the window `ctx` belongs to (it changes when the tab moves to another window).
-    pub fn rebind(&mut self, ctx: &egui::Context) {
-        if let Ok(mut c) = self.shared.ctx.lock() {
-            *c = Some(ctx.clone());
-        }
+    /// Empties the history (Clear scrollback).
+    pub fn clear_history(&mut self, cx: &mut Context<Self>) {
+        self.view.scroll = 0;
+        self.view.selection = None;
+        self.term().clear_history();
+        cx.notify();
     }
-}
 
-impl Drop for TermSession {
-    fn drop(&mut self) {
-        if let Some(tx) = &self.tx {
+    fn kill(&mut self) {
+        if let Some(tx) = self.tx.take() {
             let _ = tx.send(Ctl::Kill);
         }
     }
 }
 
+impl Render for TermSession {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = crate::theme::palette(crate::shared::Shared::get(cx).settings.theme, window);
+        let focused = self.focus.is_focused(window);
+        let tracker = self.drag_tracker(cx);
+        div()
+            .id(("terminal", self.id))
+            .size_full()
+            .track_focus(&self.focus)
+            .key_context("Terminal")
+            .cursor(CursorStyle::IBeam)
+            .on_key_down(cx.listener(Self::key_down))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_down(MouseButton::Middle, cx.listener(Self::mouse_down))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::mouse_down))
+            .on_mouse_move(cx.listener(Self::mouse_move))
+            .on_scroll_wheel(cx.listener(Self::scroll_wheel))
+            .child(view::TerminalElement { session: cx.entity(), palette: p, focused })
+            .children(tracker)
+    }
+}
+
+impl Drop for TermSession {
+    fn drop(&mut self) {
+        self.kill();
+    }
+}
+
 /// Sessions between two windows (a tab is being moved).
-static PARKED: Mutex<Vec<TermSession>> = Mutex::new(Vec::new());
+#[derive(Default)]
+struct Parked(Vec<Entity<TermSession>>);
+
+impl Global for Parked {}
 
 /// Keeps `session` running while its tab moves to another window; returns the key to pick it up with.
-pub fn park(session: TermSession) -> u64 {
-    let id = session.id;
-    PARKED.lock().unwrap_or_else(|e| e.into_inner()).push(session);
+pub fn park(session: Entity<TermSession>, cx: &mut App) -> u64 {
+    let id = session.read(cx).id;
+    cx.default_global::<Parked>().0.push(session);
     id
 }
 
 /// Takes a parked session back (in the window that received its tab).
-pub fn unpark(id: u64) -> Option<TermSession> {
-    let mut parked = PARKED.lock().unwrap_or_else(|e| e.into_inner());
-    let i = parked.iter().position(|s| s.id == id)?;
-    Some(parked.swap_remove(i))
+pub fn unpark(id: u64, cx: &mut App) -> Option<Entity<TermSession>> {
+    let i = cx.try_global::<Parked>()?.0.iter().position(|s| s.read(cx).id == id)?;
+    Some(cx.global_mut::<Parked>().0.swap_remove(i))
 }

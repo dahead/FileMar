@@ -1,28 +1,31 @@
-//! Icon, thumbnail and type name cache of the UI. Lookups never block: a missing entry is requested from the
-//! worker threads ([`worker`]) and shows up a few frames later. Keys are 64-bit hashes, so a lookup for a visible
-//! row allocates nothing.
+//! Icon, thumbnail and type name cache, one per process (a GPUI global shared by all windows). Lookups never block:
+//! a missing entry is requested from the worker threads ([`worker`]) and shows up a little later – the lists that
+//! missed something are notified when results arrive. Keys are 64-bit hashes, so a lookup for a visible row
+//! allocates nothing. Images are GPUI [`RenderImage`]s made on the workers; GPUI uploads each to the window's
+//! sprite atlas once and keeps it there until it is evicted here.
 //!
 //! Type icons and type names stay for the whole session. Item icons and thumbnails are keyed by folder and name: they
 //! stay when another folder or tab is shown, so switching back shows them at once; only the waiting requests of the
-//! old folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond [`MAX_THUMBNAILS`] and
-//! [`MAX_ITEM_ICONS`] textures.
+//! left folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond [`MAX_THUMBNAILS`] and
+//! [`MAX_ITEM_ICONS`] images.
 
 mod worker;
 
-use egui::{ColorImage, TextureHandle, TextureId, TextureOptions, Vec2};
+use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
 use filemar_platform::Platform;
+use futures::StreamExt as _;
+use gpui::{App, Global, RenderImage, WeakEntity, Window};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::ffi::OsStr;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
-use worker::{Done, Job, Output, Queue, Request};
+use worker::{Done, Job, Live, Output, Queue, Request};
 
-/// Thumbnail textures kept at most, counted in units of up to 256 × 256 pixels (a 512 px thumbnail counts four);
+/// Thumbnail images kept at most, counted in units of up to 256 × 256 pixels (a 512 px thumbnail counts four);
 /// the least recently shown go first.
 const MAX_THUMBNAILS: usize = 400;
 /// Pixels of one unit of [`MAX_THUMBNAILS`].
@@ -30,11 +33,12 @@ const THUMBNAIL_UNIT: usize = 256 * 256;
 const MAX_ITEM_ICONS: usize = 2000;
 
 enum Slot {
-    Pending,
+    /// Requested for this folder generation (0: any folder).
+    Pending(u64),
     Missing,
     /// `cost`: units of the thumbnail budget (1 for icons).
     Ready {
-        texture: TextureHandle,
+        icon: Icon,
         last_used: u64,
         per_folder: bool,
         thumbnail: bool,
@@ -42,83 +46,129 @@ enum Slot {
     },
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Icon {
-    pub id: TextureId,
+    pub image: Arc<RenderImage>,
     /// Size in pixels.
-    pub size: Vec2,
+    pub width: u32,
+    pub height: u32,
 }
 
 pub struct Icons {
-    ctx: egui::Context,
     queue: Arc<Queue>,
     /// Thumbnails wait in a queue of their own (slow, see [`worker`]).
     thumbs: Arc<Queue>,
     rx: Receiver<Done>,
-    current: Arc<AtomicU64>,
-    generation: u64,
+    live: Live,
+    next_generation: u64,
+    /// Bumped once per drain; "last used" of the images for eviction.
     frame: u64,
     slots: HashMap<u64, Slot>,
     names: HashMap<u64, Option<String>>,
     thumbnails: usize,
     /// Ready item icons (per file, e.g. programs and shortcuts on Windows).
     item_icons: usize,
+    /// Lists that looked up something not ready yet: notified when results arrive.
+    waiting: Vec<WeakEntity<FileList>>,
+    /// Windows (tab and navigation pane icons) waiting the same way.
+    waiting_windows: Vec<WeakEntity<crate::app::Root>>,
+    /// A lookup since [`Icons::take_missed`] found nothing ready.
+    missed: bool,
+    /// Evicted images still in a window's sprite atlas (dropped by the next list that paints).
+    evicted: Vec<Arc<RenderImage>>,
 }
 
+impl Global for Icons {}
+
 impl Icons {
-    pub fn new(ctx: egui::Context, platform: &'static dyn Platform) -> Self {
+    /// The process's cache, started on first use (worker threads and the task that takes their results).
+    pub fn ensure(cx: &mut App) {
+        if cx.has_global::<Icons>() {
+            return;
+        }
+        let platform = crate::shared::Shared::get(cx).platform;
+        let (wake_tx, mut wake_rx) = futures::channel::mpsc::unbounded::<()>();
+        let wake: worker::Wake = Arc::new(move || {
+            let _ = wake_tx.unbounded_send(());
+        });
+        let icons = Icons::new(platform, wake);
+        cx.set_global(icons);
+        cx.spawn(async move |cx| {
+            while wake_rx.next().await.is_some() {
+                while wake_rx.try_recv().is_ok() {}
+                let (waiting, windows) = cx.update_global::<Icons, _>(|icons, _| {
+                    let lists = icons.receive();
+                    (lists, std::mem::take(&mut icons.waiting_windows))
+                });
+                cx.update(|cx| {
+                    for list in waiting {
+                        let _ = list.update(cx, |_, cx| cx.notify());
+                    }
+                    for window in windows {
+                        let _ = window.update(cx, |_, cx| cx.notify());
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn new(platform: &'static dyn Platform, wake: worker::Wake) -> Self {
         let queue = Arc::new(Queue::default());
         let thumbs = Arc::new(Queue::default());
-        let current = Arc::new(AtomicU64::new(1));
+        let live = Live::default();
         let (tx, rx) = channel();
         let (n, t) = (worker::ICON_WORKERS, worker::THUMB_WORKERS);
-        worker::spawn("icons", n, platform, queue.clone(), current.clone(), tx.clone(), ctx.clone());
-        worker::spawn("thumbs", t, platform, thumbs.clone(), current.clone(), tx, ctx.clone());
+        worker::spawn("icons", n, platform, queue.clone(), live.clone(), tx.clone(), wake.clone());
+        worker::spawn("thumbs", t, platform, thumbs.clone(), live.clone(), tx, wake);
         Self {
-            ctx,
             queue,
             thumbs,
             rx,
-            current,
-            generation: 1,
+            live,
+            next_generation: 1,
             frame: 0,
             slots: HashMap::new(),
             names: HashMap::new(),
             thumbnails: 0,
             item_icons: 0,
+            waiting: Vec::new(),
+            waiting_windows: Vec::new(),
+            missed: false,
+            evicted: Vec::new(),
         }
     }
 
-    /// Takes finished work from the workers. Call once per frame before drawing.
-    pub fn begin_frame(&mut self) {
+    /// Takes finished work from the workers; returns the lists waiting for it.
+    fn receive(&mut self) -> Vec<WeakEntity<FileList>> {
         self.frame += 1;
         while let Ok(done) = self.rx.try_recv() {
-            if done.generation != 0 && done.generation != self.generation {
-                continue;
-            }
             match done.out {
                 Output::Name(name) => {
                     self.names.insert(done.key, name);
                 }
                 Output::Skipped => {
-                    self.slots.remove(&done.key);
+                    if matches!(self.slots.get(&done.key), Some(Slot::Pending(g)) if *g == done.generation) {
+                        self.slots.remove(&done.key);
+                    }
                 }
                 Output::Image(None) => {
                     self.slots.insert(done.key, Slot::Missing);
                 }
-                Output::Image(Some(image)) => {
-                    let (w, h) = (image.width as usize, image.height as usize);
-                    let color = ColorImage::from_rgba_unmultiplied([w, h], &image.rgba);
-                    let texture = self.ctx.load_texture("icon", color, TextureOptions::LINEAR);
+                Output::Image(Some((image, width, height))) => {
                     let thumbnail = done.key & 0xF == KIND_THUMB;
-                    let per_folder = done.generation != 0;
-                    let cost = if thumbnail { (w * h).div_ceil(THUMBNAIL_UNIT).max(1) } else { 1 };
+                    let per_folder = is_per_folder(done.key);
+                    let pixels = width as usize * height as usize;
+                    let cost = if thumbnail { pixels.div_ceil(THUMBNAIL_UNIT).max(1) } else { 1 };
                     if thumbnail {
                         self.thumbnails += cost;
                     }
                     self.item_icons += (per_folder && !thumbnail) as usize;
-                    let slot = Slot::Ready { texture, last_used: self.frame, per_folder, thumbnail, cost };
-                    self.slots.insert(done.key, slot);
+                    let icon = Icon { image, width, height };
+                    let slot = Slot::Ready { icon, last_used: self.frame, per_folder, thumbnail, cost };
+                    if let Some(Slot::Ready { icon, .. }) = self.slots.insert(done.key, slot) {
+                        self.evicted.push(icon.image);
+                    }
                 }
             }
         }
@@ -129,16 +179,58 @@ impl Icons {
         if self.item_icons > MAX_ITEM_ICONS {
             self.item_icons -= self.evict(false, self.item_icons - MAX_ITEM_ICONS * 3 / 4);
         }
+        std::mem::take(&mut self.waiting)
     }
 
-    /// Another folder (or tab) is shown: the waiting requests of the old one are skipped; what is ready stays.
-    pub fn new_folder(&mut self) {
-        self.generation += 1;
-        self.current.store(self.generation, Ordering::Relaxed);
-        self.queue.retain_generation(self.generation);
-        self.thumbs.retain_generation(self.generation);
-        // Skipped requests are asked for again when their folder is shown again.
-        self.slots.retain(|key, slot| !matches!(slot, Slot::Pending) || !is_per_folder(*key));
+    /// A list shows another folder: `old` (its previous generation, 0 for none) is dropped with its waiting
+    /// requests; returns the generation for the new folder's requests. What is ready stays.
+    pub fn new_folder(&mut self, old: u64) -> u64 {
+        let generation = self.next_generation;
+        self.next_generation += 1;
+        {
+            let mut live = self.live.lock().unwrap_or_else(|e| e.into_inner());
+            live.remove(&old);
+            live.insert(generation);
+        }
+        if old != 0 {
+            self.queue.drop_generation(old);
+            self.thumbs.drop_generation(old);
+            // Skipped requests are asked for again when their folder is shown again.
+            self.slots.retain(|_, slot| !matches!(slot, Slot::Pending(g) if *g == old));
+        }
+        generation
+    }
+
+    /// The list owning generation `generation` went away.
+    pub fn release(&mut self, generation: u64) {
+        self.live.lock().unwrap_or_else(|e| e.into_inner()).remove(&generation);
+        self.queue.drop_generation(generation);
+        self.thumbs.drop_generation(generation);
+    }
+
+    /// Whether a lookup since the last call found nothing ready (the caller registers with [`Self::wait`]).
+    pub fn take_missed(&mut self) -> bool {
+        std::mem::take(&mut self.missed)
+    }
+
+    pub fn wait(&mut self, list: WeakEntity<FileList>) {
+        if !self.waiting.iter().any(|w| w.entity_id() == list.entity_id()) {
+            self.waiting.push(list);
+        }
+    }
+
+    /// A window drew an icon that is not ready yet: it is drawn again when results arrive.
+    pub fn wait_window(&mut self, window: WeakEntity<crate::app::Root>) {
+        if !self.waiting_windows.iter().any(|w| w.entity_id() == window.entity_id()) {
+            self.waiting_windows.push(window);
+        }
+    }
+
+    /// Frees the sprite atlas space of evicted images in `window`.
+    pub fn drop_evicted(&mut self, window: &mut Window) {
+        for image in self.evicted.drain(..) {
+            let _ = window.drop_image(image);
+        }
     }
 
     pub fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
@@ -146,20 +238,32 @@ impl Icons {
         self.lookup(key, 0, || Job::Type { ext: ext.to_owned(), dir, px })
     }
 
-    pub fn item_icon(&mut self, folder: &Path, name: &OsStr, px: u32) -> Option<Icon> {
+    pub fn item_icon(&mut self, folder: &Path, name: &OsStr, px: u32, generation: u64) -> Option<Icon> {
         let key = hash_key(KIND_ITEM, |h| (folder, name, px).hash(h));
-        self.lookup(key, self.generation, || Job::Item { path: folder.join(name), px })
+        self.lookup(key, generation, || Job::Item { path: folder.join(name), px })
     }
 
-    pub fn thumbnail(&mut self, folder: &Path, name: &OsStr, px: u32) -> Option<Icon> {
+    pub fn thumbnail(&mut self, folder: &Path, name: &OsStr, px: u32, generation: u64) -> Option<Icon> {
         let key = hash_key(KIND_THUMB, |h| (folder, name, px).hash(h));
-        self.lookup(key, self.generation, || Job::Thumb { path: folder.join(name), px })
+        self.lookup(key, generation, || Job::Thumb { path: folder.join(name), px })
     }
 
     /// The folder icon painted in `color` (folder colors).
     pub fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
         let key = hash_key(KIND_FOLDER, |h| (color, px).hash(h));
         self.lookup(key, 0, || Job::Folder { color, px })
+    }
+
+    /// The folder icon (painted in `color`, else the plain one) if it is ready – without asking for it.
+    pub fn ready_folder_icon(&self, color: Option<Rgb>, px: u32) -> Option<Icon> {
+        let key = match color {
+            Some(color) => hash_key(KIND_FOLDER, |h| (color, px).hash(h)),
+            None => hash_key(KIND_TYPE, |h| ("", true, px).hash(h)),
+        };
+        match self.slots.get(&key) {
+            Some(Slot::Ready { icon, .. }) => Some(icon.clone()),
+            _ => None,
+        }
     }
 
     /// Display name of a file type ("Text Document"); `None` while loading or if the system has none.
@@ -169,6 +273,7 @@ impl Icons {
             Entry::Occupied(e) => e.into_mut().as_deref(),
             Entry::Vacant(e) => {
                 e.insert(None);
+                self.missed = true;
                 self.queue.push(Request { key, job: Job::TypeName { ext: ext.to_owned(), dir }, generation: 0 });
                 None
             }
@@ -178,14 +283,19 @@ impl Icons {
     fn lookup(&mut self, key: u64, generation: u64, job: impl FnOnce() -> Job) -> Option<Icon> {
         match self.slots.entry(key) {
             Entry::Occupied(e) => match e.into_mut() {
-                Slot::Ready { texture, last_used, .. } => {
+                Slot::Ready { icon, last_used, .. } => {
                     *last_used = self.frame;
-                    Some(Icon { id: texture.id(), size: texture.size_vec2() })
+                    Some(icon.clone())
                 }
-                Slot::Pending | Slot::Missing => None,
+                Slot::Pending(_) => {
+                    self.missed = true;
+                    None
+                }
+                Slot::Missing => None,
             },
             Entry::Vacant(e) => {
-                e.insert(Slot::Pending);
+                e.insert(Slot::Pending(generation));
+                self.missed = true;
                 let queue = if key & 0xF == KIND_THUMB { &self.thumbs } else { &self.queue };
                 queue.push(Request { key, job: job(), generation });
                 None
@@ -193,16 +303,17 @@ impl Icons {
         }
     }
 
-    /// Drops up to `excess` per-folder textures (thumbnails or item icons) not drawn this frame, least recently used
-    /// first; returns how many went.
     /// Drops the least recently used thumbnails (or item icons) until `excess` units are free; returns the units.
+    /// Only waiting lists repaint after a batch, so an image shown by an idle list may go – it is asked for again
+    /// when that list paints next.
     fn evict(&mut self, thumbnails: bool, excess: usize) -> usize {
         let mut ages: Vec<(u64, u64, usize)> = self
             .slots
             .iter()
             .filter_map(|(k, s)| match s {
                 Slot::Ready { thumbnail, per_folder: true, last_used, cost, .. }
-                    if *thumbnail == thumbnails && *last_used < self.frame =>
+                    // Not drawn since the previous batch of results (visible ones are drawn after every batch).
+                    if *thumbnail == thumbnails && *last_used + 1 < self.frame =>
                 {
                     Some((*last_used, *k, *cost))
                 }
@@ -215,7 +326,9 @@ impl Icons {
             if removed >= excess {
                 break;
             }
-            self.slots.remove(&key);
+            if let Some(Slot::Ready { icon, .. }) = self.slots.remove(&key) {
+                self.evicted.push(icon.image);
+            }
             removed += cost;
         }
         removed

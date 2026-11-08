@@ -19,15 +19,15 @@ impl Tabs {
     }
 
     /// The groups in tab bar order with their tab counts (for the other windows).
-    pub fn group_infos(&self) -> Vec<crate::app::GroupInfo> {
-        let mut infos: Vec<crate::app::GroupInfo> = Vec::new();
+    pub fn group_infos(&self) -> Vec<crate::windows::GroupInfo> {
+        let mut infos: Vec<crate::windows::GroupInfo> = Vec::new();
         for tab in &self.tabs {
             let Some(id) = tab.group.as_deref() else { continue };
             match infos.last_mut() {
                 Some(last) if last.id == id => last.tabs += 1,
                 _ => {
                     if let Some(g) = self.group(id) {
-                        infos.push(crate::app::GroupInfo {
+                        infos.push(crate::windows::GroupInfo {
                             id: g.id.clone(),
                             name: g.name.clone(),
                             color: g.color,

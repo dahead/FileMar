@@ -1,55 +1,67 @@
-//! `FILEMAR_BENCH_ONLY=show`: screenshots next to the log, without any outside input – the item and background
-//! context menus (opened with Shift+F10 like a keyboard user does), the menu bar, the command palette and every
-//! settings page. Needs the CPU renderer (it can copy its frame).
+//! `FILEMAR_BENCH_ONLY=show`: what the egui version photographed, opened without any outside input – the item and
+//! background context menus (Shift+F10 like a keyboard user), the menu bar (F10), the command palette and every
+//! settings page – each checked to be open and given a few frames. GPUI has no frame copy, so no PNGs are written;
+//! `scripts/headless.sh shot` photographs the headless window from outside.
 
 use super::super::check::{Env, StepFn, act, frames, loaded};
 use super::fs_util;
 use crate::commands::Cmd;
 use crate::prefs::Page;
-use egui::{Key, Modifiers};
 use std::path::PathBuf;
 
 #[derive(Default)]
 pub struct State {
     root: PathBuf,
-    saved: usize,
+    shown: usize,
 }
 
-/// Steps that let the window settle and save a screenshot as `<name>.png`.
-fn shot(name: &'static str) -> Vec<StepFn<State>> {
+/// Steps that let the window settle and check that `what` is open (`open` reads the window).
+fn shown(what: &'static str, open: fn(&Env) -> bool) -> Vec<StepFn<State>> {
     vec![
         frames(6),
-        act(|_, e: &mut Env| {
-            e.request_capture();
-        }),
-        frames(1),
         act(move |s: &mut State, e: &mut Env| {
-            if e.save_capture(name) {
-                s.saved += 1;
+            let ok = open(e);
+            if ok {
+                s.shown += 1;
             }
+            e.check(&format!("Shown: {what}"), ok, "");
         }),
     ]
 }
 
+fn context_menu(e: &Env) -> bool {
+    e.read(|r, _| r.bench_popups().0)
+}
+
+fn menu_bar(e: &Env) -> bool {
+    e.read(|r, _| r.bench_popups().1)
+}
+
+fn palette(e: &Env) -> bool {
+    e.read(|r, _| r.bench_popups().2)
+}
+
+fn dialog(e: &Env) -> bool {
+    e.read(|r, _| r.has_dialog())
+}
+
 const PAGES: [(Page, &str); 10] = [
-    (Page::General, "settings-general"),
-    (Page::Appearance, "settings-appearance"),
-    (Page::Files, "settings-files"),
-    (Page::Shell, "settings-shell"),
-    (Page::Windows, "settings-windows"),
-    (Page::Shortcuts, "settings-shortcuts"),
-    (Page::Groups, "settings-groups"),
-    (Page::Commands, "settings-commands"),
-    (Page::Updates, "settings-updates"),
-    (Page::About, "settings-about"),
+    (Page::General, "settings: General"),
+    (Page::Appearance, "settings: Appearance"),
+    (Page::Files, "settings: Files"),
+    (Page::Shell, "settings: Shell"),
+    (Page::Windows, "settings: Windows"),
+    (Page::Shortcuts, "settings: Shortcuts"),
+    (Page::Groups, "settings: Tab groups"),
+    (Page::Commands, "settings: Commands"),
+    (Page::Updates, "settings: Updates"),
+    (Page::About, "settings: About"),
 ];
 
 pub fn steps() -> Vec<StepFn<State>> {
     let mut steps = vec![
         act(|s: &mut State, e| {
-            if !e.request_capture() {
-                e.note("screenshots need the CPU renderer (FILEMAR_RENDERER=cpu)");
-            }
+            e.note_no_capture();
             s.root = fs_util::fresh_root("show");
             for dir in ["Documents", "Pictures"] {
                 let _ = std::fs::create_dir_all(s.root.join(dir));
@@ -58,46 +70,43 @@ pub fn steps() -> Vec<StepFn<State>> {
                 let _ = std::fs::write(s.root.join(file), file);
             }
             e.sort_by_name();
-            e.app.bench_open_tab(s.root.clone());
+            e.open_tab(s.root.clone());
         }),
         loaded(),
         act(|_, e| {
-            e.discard_capture(); // requested above only to learn whether the renderer can capture
             e.select(&["Documents"]);
-            e.key(Key::F10, Modifiers::SHIFT);
+            e.key("shift-f10");
         }),
     ];
-    steps.extend(shot("menu-item"));
+    steps.extend(shown("item context menu (Shift+F10)", context_menu));
     steps.push(act(|_, e| {
-        e.key(Key::Escape, Modifiers::NONE);
+        e.key("escape");
         e.select(&[]);
     }));
     steps.push(frames(2));
-    steps.push(act(|_, e| e.key(Key::F10, Modifiers::SHIFT)));
-    steps.extend(shot("menu-background"));
-    steps.push(act(|_, e| {
-        e.key(Key::Escape, Modifiers::NONE);
-    }));
+    steps.push(act(|_, e| e.key("shift-f10")));
+    steps.extend(shown("background context menu (Shift+F10)", context_menu));
+    steps.push(act(|_, e| e.key("escape")));
     steps.push(frames(2));
-    steps.push(act(|_, e| e.key(Key::F10, Modifiers::NONE)));
-    steps.extend(shot("menu-bar"));
+    steps.push(act(|_, e| e.key("f10")));
+    steps.extend(shown("menu bar (F10)", menu_bar));
     steps.push(act(|_, e| {
-        e.key(Key::F10, Modifiers::NONE);
+        e.key("f10");
+        e.key("escape");
         e.run(Cmd::CommandPalette);
     }));
-    steps.extend(shot("command-palette"));
+    steps.extend(shown("command palette", palette));
     steps.push(act(|_, e| e.run(Cmd::CommandPalette)));
-    for (page, name) in PAGES {
+    for (page, what) in PAGES {
         steps.push(act(move |_, e| {
-            let ctx = e.ctx.clone();
-            e.app.bench_open_settings(&ctx, page, e.shared);
+            e.root(|r, window, cx| r.bench_open_settings(page, window, cx));
         }));
-        steps.extend(shot(name));
+        steps.extend(shown(what, dialog));
     }
     steps.push(act(|s: &mut State, e| {
-        e.app.bench_close_dialog();
+        e.root(|r, window, cx| r.bench_close_dialog(window, cx));
         let expected = 4 + PAGES.len();
-        e.check("Screenshots saved", s.saved == expected, format!("{} of {expected}", s.saved));
+        e.check("Everything shown", s.shown == expected, format!("{} of {expected}", s.shown));
         fs_util::remove_tree(&s.root);
     }));
     steps

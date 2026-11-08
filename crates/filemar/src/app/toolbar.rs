@@ -3,23 +3,19 @@
 //! hidden-items toggles, the shell button with its menu, and the settings. Every button runs a registry command, so
 //! enabled and checked states are the same as in the menus.
 
-use super::menu_bar::{ShellPick, shell_menus};
-use super::{App, Shared};
+use super::Root;
 use crate::commands::{Cmd, Command, Menu};
-use crate::theme::{self, metrics as m};
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m};
 use crate::toolbar::{self, Glyph, Item};
-use egui::{Rect, Ui, pos2, vec2};
+use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::ViewMode;
-
-/// What a click in the command bar asks for (applied after drawing, when `self` is free again).
-enum BarAction {
-    Run(Cmd),
-    Custom(usize),
-    Shell(ShellPick),
-    QuickFilters,
-}
+use gpui::{
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div, px,
+};
 
 const NEW_MENU: &[Option<Cmd>] =
     &[Some(Cmd::NewFolder), Some(Cmd::NewTextDocument), None, Some(Cmd::NewTab), Some(Cmd::NewWindow)];
@@ -52,200 +48,167 @@ const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::CompareLists),
 ];
 
-impl App {
-    pub(super) fn command_bar(&mut self, ui: &mut Ui, shared: &mut Shared) {
-        let ctx = ui.ctx().clone();
-        let p = theme::palette(shared.settings.theme, ui);
-        let full = ui.max_rect();
-        let cy = full.center().y;
-        let compact = full.width() < m::COMMAND_BAR_COMPACT;
-        let mut action = None;
+/// The drop-down menu open under a command bar button.
+pub type ToolMenu = Option<(&'static str, Entity<PopupMenu>, Subscription)>;
 
-        // ---- Right side first (it never shrinks), placed from the right edge.
-        let mut right = full.right() - 8.0;
-        let item = Item::icon("settings", Glyph::Gear);
-        let r = from_right(&mut right, item.width(ui), cy);
-        let resp = toolbar::button(ui, r, &item, p).on_hover_text(toolbar::tooltip(t("Settings"), Some(Cmd::Settings)));
-        if resp.clicked() {
-            action = Some(BarAction::Run(Cmd::Settings));
-        }
-        // The shell button and its narrow menu arrow stand together.
-        let item = Item::icon("shell_menu", Glyph::Chevron);
-        let r = from_right(&mut right, m::TOOL_CHEVRON + 4.0, cy);
-        right += 2.0;
-        let resp =
-            toolbar::button(ui, r, &item, p).on_hover_text(t("Shell menu: open a shell, as a tab, default shell"));
-        egui::Popup::menu(&resp).width(m::MENU_MIN_WIDTH).show(|ui| {
-            let mut clicked = None;
-            self.menu_items(ui, &ctx, shared, Menu::Shell, &mut clicked);
-            let mut pick = None;
-            shell_menus(ui, shared, &mut pick);
-            if let Some(cmd) = clicked {
-                action = Some(BarAction::Run(cmd));
-            }
-            if let Some(pick) = pick {
-                action = Some(BarAction::Shell(pick));
-                ui.close();
-            }
-        });
-        let toggles = [
-            ("shell", Glyph::Terminal, Cmd::ToggleShell, "Show or hide the shell"),
-            ("hidden", Glyph::Eye, Cmd::HiddenItems, "Show hidden items"),
-            ("favorite", Glyph::Star, Cmd::ToggleFavorite, "Add to favorites"),
-        ];
-        for (id, glyph, cmd, tip) in toggles {
-            let checked = cmd != Cmd::ToggleShell && self.command_checked(&ctx, cmd, shared) == Some(true);
-            let item = Item::icon(id, glyph).checked(checked).enabled(self.command_enabled(cmd, shared));
-            let r = from_right(&mut right, item.width(ui), cy);
-            if toolbar::button(ui, r, &item, p).on_hover_text(toolbar::tooltip(t(tip), Some(cmd))).clicked() {
-                action = Some(BarAction::Run(cmd));
-            }
-        }
-        right -= 5.0;
-        toolbar::divider(ui, right, cy, p);
-        right -= 7.0;
-        let filtered = self.tabs.active_list().is_some_and(|l| !l.find().quick.is_empty());
-        let item = Item::icon("quick_filters", Glyph::Filter).dropdown().checked(self.find.bar_pinned || filtered);
-        let r = from_right(&mut right, item.width(ui), cy);
-        if toolbar::button(ui, r, &item, p).on_hover_text(t("Quick filters: size, date, type")).clicked() {
-            action = Some(BarAction::QuickFilters);
-        }
+/// Which drop-down a button opens.
+#[derive(Clone, Copy)]
+enum DropDown {
+    Commands(&'static [Option<Cmd>]),
+    Menu(Menu),
+}
 
-        // ---- Left side, clipped where it meets the right side.
-        let left_area = full.with_max_x(right - 4.0);
-        let mut left_ui = ui.new_child(egui::UiBuilder::new().max_rect(left_area));
-        let ui = &mut left_ui;
-        ui.set_clip_rect(left_area);
-        let mut x = full.left() + 6.0;
-        let mut item = Item::icon("new", Glyph::New).dropdown();
-        item.label = (!compact).then(|| t("New"));
-        let r = from_left(&mut x, item.width(ui), cy);
-        let resp = toolbar::button(ui, r, &item, p).on_hover_text(t("New: folder, text document, tab, window"));
-        self.command_menu(&ctx, &resp, NEW_MENU, shared, &mut action);
-        x += 5.0;
-        toolbar::divider(ui, x, cy, p);
-        x += 7.0;
-        let edits = [
+impl Root {
+    pub(super) fn command_bar(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let compact = window.viewport_size().width < px(m::COMMAND_BAR_COMPACT);
+        let label = |text: &'static str| (!compact).then(|| t(text));
+        let mut left = div().flex().flex_1().min_w_0().overflow_hidden().items_center().gap(px(2.0));
+        let new = Item::icon("new", Glyph::New).dropdown().label(label("New"));
+        left = left.child(self.drop_down(
+            "new",
+            new.tooltip(t("New: folder, text document, tab, window")),
+            DropDown::Commands(NEW_MENU),
+            p,
+            cx,
+        ));
+        left = left.child(toolbar::divider(p));
+        for (id, glyph, cmd) in [
             ("cut", Glyph::Cut, Cmd::Cut),
             ("copy", Glyph::Copy, Cmd::Copy),
             ("paste", Glyph::Paste, Cmd::Paste),
             ("rename", Glyph::Rename, Cmd::Rename),
             ("delete", Glyph::Delete, Cmd::Delete),
-        ];
-        for (id, glyph, cmd) in edits {
-            let item = Item::icon(id, glyph).enabled(self.command_enabled(cmd, shared));
-            let r = from_left(&mut x, item.width(ui), cy);
-            let tip = toolbar::tooltip(Command::get(cmd).text(), Some(cmd));
-            if toolbar::button(ui, r, &item, p).on_hover_text(tip).clicked() {
-                action = Some(BarAction::Run(cmd));
-            }
+        ] {
+            let item = Item::icon(id, glyph)
+                .enabled(self.command_enabled(cmd, cx))
+                .tooltip(toolbar::tooltip(Command::get(cmd).text(), Some(cmd)));
+            left = left.child(self.run_button(item, cmd, p, cx));
         }
-        x += 5.0;
-        toolbar::divider(ui, x, cy, p);
-        x += 7.0;
-        for (id, glyph, label, entries) in
-            [("sort", Glyph::Sort, "Sort", SORT_MENU), ("view", Glyph::View, "View", VIEW_MENU)]
-        {
-            let mut item = Item::icon(id, glyph).dropdown();
-            item.label = (!compact).then(|| t(label));
-            let r = from_left(&mut x, item.width(ui), cy);
-            let tip = if id == "view" { t("View (Ctrl+mouse wheel)") } else { t("Sort") };
-            let resp = toolbar::button(ui, r, &item, p).on_hover_text(tip);
-            self.command_menu(&ctx, &resp, entries, shared, &mut action);
-        }
-        self.custom_buttons(ui, &mut x, cy, shared, p, &mut action);
-
-        match action {
-            Some(BarAction::Run(cmd)) => self.run_command(&ctx, cmd, shared),
-            Some(BarAction::Custom(index)) => self.run_custom_command(index, shared),
-            Some(BarAction::Shell(pick)) => self.apply_shell_pick(&ctx, pick, shared),
-            Some(BarAction::QuickFilters) => self.find.bar_pinned = !self.find.bar_pinned,
-            None => {}
-        }
-    }
-
-    /// The drop-down of New, Sort or View: registry commands with check marks, `None` = separator.
-    fn command_menu(
-        &self,
-        ctx: &egui::Context,
-        resp: &egui::Response,
-        entries: &[Option<Cmd>],
-        shared: &Shared,
-        action: &mut Option<BarAction>,
-    ) {
-        egui::Popup::menu(resp).width(m::MENU_MIN_WIDTH).show(|ui| {
-            let mut clicked = None;
-            for entry in entries {
-                match entry {
-                    Some(cmd) if Command::get(*cmd).shown() => {
-                        self.menu_item(ui, ctx, shared, Command::get(*cmd), true, &mut clicked);
-                    }
-                    Some(_) => {}
-                    None => {
-                        ui.separator();
-                    }
-                }
-            }
-            if let Some(cmd) = clicked {
-                *action = Some(BarAction::Run(cmd));
-            }
-        });
-    }
-
-    /// Custom commands marked "Show as a button": the program's icon (its name when there is none).
-    fn custom_buttons(
-        &mut self,
-        ui: &mut Ui,
-        x: &mut f32,
-        cy: f32,
-        shared: &Shared,
-        p: &theme::Palette,
-        action: &mut Option<BarAction>,
-    ) {
-        let commands = &shared.settings.custom_commands;
-        if !commands.iter().any(|c| c.on_toolbar && !c.program.trim().is_empty()) {
-            return;
-        }
-        let px = (m::ICON_SMALL * ui.ctx().pixels_per_point()).round() as u32;
-        for (i, command) in commands.iter().enumerate() {
+        left = left.child(toolbar::divider(p));
+        let sort = Item::icon("sort", Glyph::Sort).dropdown().label(label("Sort")).tooltip(t("Sort"));
+        left = left.child(self.drop_down("sort", sort, DropDown::Commands(SORT_MENU), p, cx));
+        let view =
+            Item::icon("view", Glyph::View).dropdown().label(label("View")).tooltip(t("View (Ctrl+mouse wheel)"));
+        left = left.child(self.drop_down("view", view, DropDown::Commands(VIEW_MENU), p, cx));
+        for (i, command) in Shared::get(cx).settings.custom_commands.iter().enumerate() {
             if !command.on_toolbar || command.program.trim().is_empty() {
                 continue;
             }
-            let program = std::path::Path::new(command.program.trim());
-            let icon = self.icons.as_mut().and_then(|icons| match (program.parent(), program.file_name()) {
-                (Some(dir), Some(name)) if program.is_absolute() => icons.item_icon(dir, name, px),
-                _ => {
-                    let ext = program.extension().and_then(|e| e.to_str()).unwrap_or("exe");
-                    icons.type_icon(ext, false, px)
-                }
-            });
-            let enabled = self.list().is_some_and(|l| l.custom_applies(command));
-            let id = format!("custom{i}");
-            let mut item = Item::icon(&id, Glyph::New).enabled(enabled);
+            let mut item = Item::icon(("custom", i), Glyph::New).tooltip(command.name.clone());
             item.glyph = None;
-            match icon {
-                Some(icon) => item.image = Some(icon.id),
-                None => item.label = Some(&command.name),
-            }
-            let r = from_left(x, item.width(ui), cy);
-            if toolbar::button(ui, r, &item, p).on_hover_text(&command.name).clicked() {
-                *action = Some(BarAction::Custom(i));
-            }
+            item.label = Some(command.name.clone().into());
+            left = left.child(toolbar::button(item, p).on_click(cx.listener(move |root, _, _, cx| {
+                root.run_custom_command(i, cx);
+            })));
         }
+
+        let mut right = div().flex().flex_none().items_center().gap(px(2.0));
+        let filtered = self.tabs.active_list().is_some_and(|l| !l.read(cx).find().quick.is_empty());
+        let quick = Item::icon("quick_filters", Glyph::Filter)
+            .dropdown()
+            .checked(self.find.bar_pinned || filtered)
+            .tooltip(t("Quick filters: size, date, type"));
+        right = right.child(toolbar::button(quick, p).on_click(cx.listener(|root, _, window, cx| {
+            root.toggle_quick_filters(window, cx);
+        })));
+        right = right.child(toolbar::divider(p));
+        for (id, glyph, cmd, tip) in [
+            ("favorite", Glyph::Star, Cmd::ToggleFavorite, "Add to favorites"),
+            ("hidden", Glyph::Eye, Cmd::HiddenItems, "Show hidden items"),
+            ("shell", Glyph::Terminal, Cmd::ToggleShell, "Show or hide the shell"),
+        ] {
+            let checked = cmd != Cmd::ToggleShell && self.command_checked(cmd, window, cx) == Some(true);
+            let item = Item::icon(id, glyph)
+                .checked(checked)
+                .enabled(self.command_enabled(cmd, cx))
+                .tooltip(toolbar::tooltip(t(tip), Some(cmd)));
+            right = right.child(self.run_button(item, cmd, p, cx));
+        }
+        let mut shell_menu =
+            Item::icon("shell_menu", Glyph::Chevron).tooltip(t("Shell menu: open a shell, as a tab, default shell"));
+        shell_menu.glyph = None;
+        shell_menu.dropdown = true;
+        right = right.child(
+            self.drop_down("shell_menu", shell_menu, DropDown::Menu(Menu::Shell), p, cx)
+                .min_w(px(m::TOOL_CHEVRON + 8.0)),
+        );
+        let gear = Item::icon("settings", Glyph::Gear).tooltip(toolbar::tooltip(t("Settings"), Some(Cmd::Settings)));
+        right = right.child(self.run_button(gear, Cmd::Settings, p, cx));
+
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(m::COMMAND_BAR_HEIGHT))
+            .px(px(6.0))
+            .gap(px(8.0))
+            .bg(p.layer)
+            .child(left)
+            .child(right)
     }
-}
 
-/// The next button slot of width `w`, left to right from `x`.
-fn from_left(x: &mut f32, w: f32, cy: f32) -> Rect {
-    let r = Rect::from_min_size(pos2(*x, cy - m::TOOL_BUTTON / 2.0), vec2(w, m::TOOL_BUTTON));
-    *x += w + 2.0;
-    r
-}
+    fn run_button(&self, item: Item, cmd: Cmd, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let enabled = item.enabled;
+        toolbar::button(item, p)
+            .on_click(cx.listener(move |root, _, window, cx| {
+                if enabled {
+                    root.run_command(cmd, window, cx);
+                }
+            }))
+            .into_any_element()
+    }
 
-/// The next button slot of width `w`, right to left from `right`.
-fn from_right(right: &mut f32, w: f32, cy: f32) -> Rect {
-    *right -= w;
-    let r = Rect::from_min_size(pos2(*right, cy - m::TOOL_BUTTON / 2.0), vec2(w, m::TOOL_BUTTON));
-    *right -= 2.0;
-    r
+    /// A button with a drop-down menu shown right under it.
+    fn drop_down(
+        &self,
+        id: &'static str,
+        item: Item,
+        menu: DropDown,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let open = self.tool_menu.as_ref().filter(|(i, _, _)| *i == id).map(|(_, e, _)| e.clone());
+        toolbar::button(item, p)
+            .relative()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |root, _, window, cx| {
+                    cx.stop_propagation();
+                    if root.tool_menu.as_ref().is_some_and(|(i, _, _)| *i == id) {
+                        root.tool_menu = None;
+                    } else {
+                        root.open_tool_menu(id, menu, window, cx);
+                    }
+                    cx.notify();
+                }),
+            )
+            .children(open.map(|entity| {
+                div()
+                    .absolute()
+                    .top(px(m::TOOL_BUTTON))
+                    .left_0()
+                    .child(deferred(anchored().snap_to_window().child(entity)).with_priority(1))
+            }))
+    }
+
+    fn open_tool_menu(&mut self, id: &'static str, menu: DropDown, window: &mut Window, cx: &mut Context<Self>) {
+        let entries = match menu {
+            DropDown::Menu(menu) => self.menu_entries(menu, window, cx),
+            DropDown::Commands(cmds) => cmds
+                .iter()
+                .filter(|c| c.is_none_or(|c| Command::get(c).shown()))
+                .map(|c| match c {
+                    Some(cmd) => self.command_entry(*cmd, window, cx),
+                    None => MenuEntry::Separator,
+                })
+                .collect(),
+        };
+        let popup = PopupMenu::open(entries, window, cx);
+        let sub = cx.subscribe_in(&popup, window, |root, _, _: &MenuEvent, window, cx| {
+            root.tool_menu = None;
+            root.focus_list(window, cx);
+            cx.notify();
+        });
+        self.tool_menu = Some((id, popup, sub));
+    }
 }

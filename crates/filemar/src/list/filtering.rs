@@ -5,11 +5,12 @@
 use super::FileList;
 use super::search::Scope;
 use filemar_core::listing::filter::{self, Filter, QuickFilter};
-use filemar_core::settings::Settings;
+use gpui::Context;
+use std::time::{Duration, Instant};
 
 /// Delay after the last keystroke before a search starts (a filter applies at once).
-const SEARCH_DELAY: f64 = 0.25;
-const CONTENT_SEARCH_DELAY: f64 = 0.45;
+const SEARCH_DELAY: Duration = Duration::from_millis(250);
+const CONTENT_SEARCH_DELAY: Duration = Duration::from_millis(450);
 
 #[derive(Default)]
 pub struct FindState {
@@ -19,7 +20,7 @@ pub struct FindState {
     /// Give the search box the keyboard in the next frame.
     pub focus_request: bool,
     /// Time of the last edit that has not started a search yet.
-    pending_since: Option<f64>,
+    pending_since: Option<Instant>,
 }
 
 impl FindState {
@@ -35,25 +36,27 @@ impl FileList {
     }
 
     /// Focuses the search box with `scope` (Ctrl+F, Ctrl+Shift+F, Ctrl+Shift+I).
-    pub fn focus_find(&mut self, scope: Scope, settings: &Settings) {
+    pub fn focus_find(&mut self, scope: Scope, cx: &mut Context<Self>) {
         self.find.focus_request = true;
         if self.find.scope != scope {
-            self.set_find_scope(scope, settings);
+            self.set_find_scope(scope, cx);
         }
+        cx.notify();
     }
 
     pub fn take_find_focus(&mut self) -> bool {
         std::mem::take(&mut self.find.focus_request)
     }
 
-    pub fn set_find_scope(&mut self, scope: Scope, settings: &Settings) {
+    pub fn set_find_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
         self.find.scope = scope;
         self.find.pending_since = None;
-        self.apply_find(settings);
+        self.find_timer = None;
+        self.apply_find(cx);
     }
 
-    /// The search box text changed at time `now`.
-    pub fn set_find_text(&mut self, text: &str, now: f64, settings: &Settings) {
+    /// The search box text changed: a filter applies at once, a search starts after a short pause in typing.
+    pub fn set_find_text(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.find.text == text {
             return;
         }
@@ -61,34 +64,40 @@ impl FileList {
         self.find.text.push_str(text);
         match self.find.scope {
             Scope::Folder => self.rebuild_view(),
-            _ if text.trim().is_empty() => self.leave_search(settings),
-            _ => {
-                self.find.pending_since = Some(now);
-                self.ctx.request_repaint_after(std::time::Duration::from_secs_f64(CONTENT_SEARCH_DELAY));
+            _ if text.trim().is_empty() => self.leave_search(cx),
+            scope => {
+                self.find.pending_since = Some(Instant::now());
+                let delay = if scope == Scope::Contents { CONTENT_SEARCH_DELAY } else { SEARCH_DELAY };
+                self.find_timer = Some(cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(delay).await;
+                    let _ = this.update(cx, |list, cx| list.poll_find(cx));
+                }));
             }
         }
+        cx.notify();
     }
 
     /// Enter in the search box: search now instead of after the delay.
-    pub fn submit_find(&mut self, settings: &Settings) {
+    pub fn submit_find(&mut self, cx: &mut Context<Self>) {
         self.find.pending_since = None;
-        self.apply_find(settings);
+        self.find_timer = None;
+        self.apply_find(cx);
     }
 
-    /// Starts a search whose delay has passed; called every frame.
-    pub(super) fn poll_find(&mut self, now: f64, settings: &Settings) {
+    /// Starts a search whose delay has passed (the timer of [`Self::set_find_text`]).
+    fn poll_find(&mut self, cx: &mut Context<Self>) {
         let Some(since) = self.find.pending_since else { return };
         let delay = if self.find.scope == Scope::Contents { CONTENT_SEARCH_DELAY } else { SEARCH_DELAY };
-        if now - since >= delay {
+        if since.elapsed() >= delay {
             self.find.pending_since = None;
-            self.apply_find(settings);
+            self.apply_find(cx);
         }
     }
 
-    fn apply_find(&mut self, settings: &Settings) {
+    fn apply_find(&mut self, cx: &mut Context<Self>) {
         match self.find.scope {
             Scope::Folder => {
-                self.leave_search(settings);
+                self.leave_search(cx);
                 self.rebuild_view();
             }
             scope => {
@@ -96,24 +105,28 @@ impl FileList {
                 if self.search.as_ref().is_some_and(|r| r.scope == scope && r.query == text && !r.is_running()) {
                     return;
                 }
-                self.start_search(scope, &text, settings);
+                self.start_search(scope, &text, cx);
             }
         }
+        cx.notify();
     }
 
     /// Esc in the search box: clears the text and the quick filters, shows the folder again.
-    pub fn clear_find(&mut self, settings: &Settings) {
+    pub fn clear_find(&mut self, cx: &mut Context<Self>) {
         self.find.text.clear();
         self.find.quick = QuickFilter::default();
         self.find.pending_since = None;
-        self.leave_search(settings);
+        self.find_timer = None;
+        self.leave_search(cx);
         self.rebuild_view();
+        cx.notify();
     }
 
-    pub fn set_quick(&mut self, quick: QuickFilter) {
+    pub fn set_quick(&mut self, quick: QuickFilter, cx: &mut Context<Self>) {
         if self.find.quick != quick {
             self.find.quick = quick;
             self.rebuild_view();
+            cx.notify();
         }
     }
 
@@ -152,14 +165,16 @@ impl FileList {
     }
 
     /// Down arrow in the search box: the list takes over with the first item focused.
-    pub fn focus_items(&mut self) {
+    pub fn focus_items(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
         if self.sel.cursor.is_none()
             && let Some(&first) = self.view.first()
         {
             self.sel.select_only(first);
-            self.scroll_to = Some(first);
+            self.scroll.to_item = Some(first);
         }
         self.keyboard_focus = true;
+        window.focus(&self.focus, cx);
+        cx.notify();
     }
 
     /// Items before filtering (for "12 of 340 items").

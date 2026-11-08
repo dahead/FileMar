@@ -19,21 +19,21 @@ pub struct State {
 }
 
 fn locations(e: &Env, group: LocationGroup) -> Vec<filemar_platform::Location> {
-    e.shared.locations.get().map(|l| l.iter().filter(|l| l.group == group).cloned().collect()).unwrap_or_default()
+    e.shared().locations.get().map(|l| l.iter().filter(|l| l.group == group).cloned().collect()).unwrap_or_default()
 }
 
 fn reachable(e: &Env, path: &PathBuf) -> Option<bool> {
-    e.shared.network.snapshot().states.get(path).map(|s| s.reachable)
+    e.shared().network.snapshot().states.get(path).map(|s| s.reachable)
 }
 
 pub fn steps() -> Vec<StepFn<State>> {
     vec![
         step(|_, e| {
-            let ready = e.shared.network.snapshot().ready && e.shared.locations.get().is_some();
+            let ready = e.shared().network.snapshot().ready && e.shared().locations.get().is_some();
             if e.wait_while(!ready, Duration::from_secs(8)) { Flow::Wait } else { Flow::Next }
         }),
         act(|s: &mut State, e| {
-            let snap = e.shared.network.snapshot();
+            let snap = e.shared().network.snapshot();
             let list: Vec<String> = snap
                 .locations
                 .iter()
@@ -45,7 +45,7 @@ pub fn steps() -> Vec<StepFn<State>> {
                 .collect();
             e.check("The network monitor checked every network location in time", snap.ready, list.join(", "));
             s.started = Some(Instant::now());
-            e.app.bench_open_tab(PathBuf::from(THIS_PC));
+            e.open_tab(PathBuf::from(THIS_PC));
         }),
         loaded(),
         act(|s: &mut State, e| {
@@ -60,7 +60,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             );
             s.root = fs_util::fresh_root("network");
             s.started = Some(Instant::now());
-            e.app.bench_open_tab(s.root.join("missing"));
+            e.open_tab(s.root.join("missing"));
         }),
         loaded(),
         act(|s: &mut State, e| {
@@ -73,7 +73,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             );
             s.offline = locations(e, LocationGroup::Network).first().map(|l| l.path.clone());
             match &s.offline {
-                Some(path) => e.shared.network.simulate_offline(path, true),
+                Some(path) => e.shared().network.simulate_offline(path, true),
                 None => e.note("no network drive or mount here: the offline checks are skipped"),
             }
         }),
@@ -83,9 +83,9 @@ pub fn steps() -> Vec<StepFn<State>> {
         }),
         act(|s: &mut State, e| {
             let Some(path) = s.offline.clone() else { return };
-            let marked = e.shared.network.unreachable(&path);
+            let marked = e.shared().network.unreachable(&path);
             e.check(&format!("Offline {}: marked unreachable", path.display()), marked, "");
-            e.app.bench_go_location(path, e.shared);
+            e.root(|r, window, cx| r.bench_go_location(path, window, cx));
         }),
         frames(2),
         act(|s: &mut State, e| {
@@ -94,7 +94,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             let stayed = e.active_path() != path;
             let ok = stayed && text.contains("not reachable");
             e.check(&format!("Offline {}: opening it shows a message instead of waiting", path.display()), ok, text);
-            e.shared.network.simulate_offline(&path, false);
+            e.shared().network.simulate_offline(&path, false);
         }),
         step(|s: &mut State, e| {
             let waiting = s.offline.as_ref().is_some_and(|p| reachable(e, p) != Some(true));

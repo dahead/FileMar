@@ -2,27 +2,27 @@
 //! shown – its own [`FileList`] (the per-tab cache: switching tabs shows the list at once). Tabs restored from the
 //! session read their folder only when they are first shown.
 //!
-//! Group members always stand together. Tab-bar painting and interaction are in [`bar`], group operations in
-//! [`groups`], conversion to and from the session in [`session`].
+//! Group members always stand together. The tab bar's layout and animation state is in [`bar`], its elements in
+//! [`paint`] (the window wires them up in `app/tab_bar.rs`), group operations in [`groups`], conversion to and from the session in [`session`].
 
 pub mod bar;
-mod drag;
+pub mod drag;
+pub mod group_name;
 pub mod groups;
-mod hover;
-mod list_menu;
+pub mod hover;
+pub mod list_menu;
 pub mod menu;
-mod paint;
+pub mod paint;
 pub mod session;
 #[cfg(test)]
 mod tests;
 
 use crate::list::FileList;
-use crate::terminal::TermSession;
-use crate::terminal::tab::TabTerminals;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::history::History;
 use filemar_core::session::{TabGroup, TabState};
 use filemar_core::settings::ViewMode;
+use gpui::{App, Entity};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -46,39 +46,48 @@ pub struct Tab {
     pub pinned: bool,
     /// View from the restored session, used when the list is created.
     pub view: Option<ViewMode>,
-    pub list: Option<FileList>,
-    /// Embedded shells of the tab.
-    pub terms: TabTerminals,
+    pub list: Option<Entity<FileList>>,
+    /// Embedded shells of the tab (`terminal::tab`).
+    pub terms: crate::terminal::tab::TabTerminals,
     /// Item to select once the list exists and has read the folder (`/select` from the command line).
     pub pending_select: Option<String>,
+    /// The rest of the saved state this port does not model yet (sort, terminals): kept as it was, so a session
+    /// survives a round trip unchanged.
+    pub saved: TabState,
 }
 
 impl Tab {
     pub fn new(path: PathBuf) -> Self {
-        let terms = TabTerminals::default();
-        let history = History::default();
-        let (group, view, list, pending_select) = (None, None, None, None);
-        Self { id: new_tab_id(), path, history, group, pinned: false, view, list, terms, pending_select }
+        Self {
+            id: new_tab_id(),
+            path,
+            history: History::default(),
+            group: None,
+            pinned: false,
+            view: None,
+            list: None,
+            pending_select: None,
+            saved: TabState::default(),
+            terms: Default::default(),
+        }
     }
 
-    /// A tab with only a shell in `path`.
-    pub fn shell(path: PathBuf, session: TermSession) -> Self {
-        let mut tab = Tab::new(path);
-        tab.terms.shell_tab = true;
-        tab.terms.add(session);
-        tab
-    }
-
-    /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`); a shell tab shows its shell.
-    pub fn title(&self) -> Cow<'_, str> {
+    /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`); a shell tab shows its shell's
+    /// title.
+    pub fn title(&self, cx: &App) -> Cow<'_, str> {
         match self.terms.active_session() {
-            Some(session) if self.terms.shell_tab => Cow::Owned(session.title()),
+            Some(session) if self.terms.shell_tab => Cow::Owned(session.read(cx).title()),
             _ => folder_title(&self.path),
         }
     }
 
-    pub fn is_loading(&self) -> bool {
-        self.list.as_ref().is_some_and(FileList::is_loading)
+    /// The folder's display name (the title of a folder tab), without the shell's title.
+    pub fn folder_title(&self) -> Cow<'_, str> {
+        folder_title(&self.path)
+    }
+
+    pub fn is_loading(&self, cx: &App) -> bool {
+        self.list.as_ref().is_some_and(|l| l.read(cx).is_loading())
     }
 }
 
@@ -124,7 +133,7 @@ pub struct Tabs {
     pub groups: Vec<Group>,
     pub active: usize,
     closed: Vec<ClosedTab>,
-    /// Painting, animation and drag state of the tab bar.
+    /// Layout, animation and drag state of the tab bar.
     pub bar: bar::BarState,
     /// The tabs changed (open, close, move, group): the session should be saved.
     pub changed: bool,
@@ -155,12 +164,8 @@ impl Tabs {
         &mut self.tabs[self.active]
     }
 
-    pub fn active_list(&self) -> Option<&FileList> {
+    pub fn active_list(&self) -> Option<&Entity<FileList>> {
         self.tabs[self.active].list.as_ref()
-    }
-
-    pub fn active_list_mut(&mut self) -> Option<&mut FileList> {
-        self.tabs[self.active].list.as_mut()
     }
 
     pub fn group(&self, id: &str) -> Option<&Group> {
@@ -169,6 +174,11 @@ impl Tabs {
 
     pub fn group_mut(&mut self, id: &str) -> Option<&mut Group> {
         self.groups.iter_mut().find(|g| g.id == id)
+    }
+
+    /// The group of tab `index`, if it has one.
+    pub fn group_of(&self, index: usize) -> Option<&Group> {
+        self.tabs.get(index).and_then(|t| t.group.as_deref()).and_then(|g| self.group(g))
     }
 
     /// Shows tab `index` (expanding its group if it is collapsed).

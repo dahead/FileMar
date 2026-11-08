@@ -8,7 +8,7 @@ use filemar_core::control::Control;
 use filemar_core::listing::Listing;
 use filemar_core::listing::filter::TextFilter;
 use filemar_core::search::{self, SearchOptions};
-use filemar_core::settings::Settings;
+use gpui::Context;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -99,12 +99,14 @@ impl FileList {
     }
 
     /// Starts (or restarts) a search below the shown folder; an empty query leaves the search.
-    pub fn start_search(&mut self, scope: Scope, query: &str, settings: &Settings) {
+    pub fn start_search(&mut self, scope: Scope, query: &str, cx: &mut Context<Self>) {
         if scope == Scope::Folder || query.trim().is_empty() {
-            self.leave_search(settings);
+            self.leave_search(cx);
             return;
         }
         self.run_search(scope, query);
+        self.watch_folder(cx);
+        cx.notify();
     }
 
     /// Starts a search for a non-empty query (hidden items as shown in the list).
@@ -125,7 +127,7 @@ impl FileList {
         self.message = None;
         self.rename = None;
         self.load_generation += 1;
-        self.scroll_reset = Some(egui::Vec2::ZERO);
+        self.scroll.reset_to = Some(super::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
         let options = SearchOptions { include_hidden: self.show_hidden, ..Default::default() };
@@ -144,13 +146,13 @@ impl FileList {
     }
 
     /// Shows the folder again instead of the search results (from the cache, at once); the search box keeps its text.
-    pub fn leave_search(&mut self, settings: &Settings) {
+    pub fn leave_search(&mut self, cx: &mut Context<Self>) {
         if self.search.is_none() {
             return;
         }
         let find = std::mem::take(&mut self.find);
         let folder = self.folder.clone();
-        self.show_folder(folder, settings);
+        self.show_folder(folder, cx);
         self.find = find;
         self.rebuild_view();
     }
@@ -162,10 +164,10 @@ impl FileList {
         }
     }
 
-    /// Takes the hits found since the last frame.
-    pub(super) fn receive_search(&mut self) {
-        let Some(r) = &mut self.search else { return };
-        let Some(rx) = &r.rx else { return };
+    /// Takes the hits found since the last call; returns whether anything changed.
+    pub(super) fn receive_search(&mut self) -> bool {
+        let Some(r) = &mut self.search else { return false };
+        let Some(rx) = &r.rx else { return false };
         let mut changed = false;
         loop {
             match rx.try_recv() {
@@ -192,6 +194,7 @@ impl FileList {
         if changed {
             self.resort();
         }
+        changed
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
@@ -241,7 +244,7 @@ struct Collector {
     batch: Batch,
     last_send: Instant,
     tx: Sender<Msg>,
-    ctx: egui::Context,
+    wake: super::loader::Wake,
 }
 
 impl Collector {
@@ -269,7 +272,7 @@ impl Collector {
         }
         let batch = std::mem::take(&mut self.batch);
         if self.tx.send(Msg::Hits(Box::new(batch))).is_ok() {
-            self.ctx.request_repaint();
+            (self.wake)();
         }
         self.last_send = Instant::now();
     }
@@ -278,7 +281,7 @@ impl Collector {
 fn spawn(list: &FileList, scope: Scope, query: String, options: SearchOptions, control: Control, tx: Sender<Msg>) {
     let reader = list.platform.dir_reader();
     let root = list.folder.clone();
-    let ctx = list.ctx.clone();
+    let wake = list.wake.clone();
     let _ = std::thread::Builder::new().name("search".into()).spawn(move || {
         let collector = Arc::new(Mutex::new(Collector {
             root: root.clone(),
@@ -286,7 +289,7 @@ fn spawn(list: &FileList, scope: Scope, query: String, options: SearchOptions, c
             batch: Batch::default(),
             last_send: Instant::now(),
             tx: tx.clone(),
-            ctx: ctx.clone(),
+            wake: wake.clone(),
         }));
         let lock = || collector.lock().unwrap_or_else(|e| e.into_inner());
         match scope {
@@ -306,6 +309,6 @@ fn spawn(list: &FileList, scope: Scope, query: String, options: SearchOptions, c
         }
         lock().flush();
         let _ = tx.send(Msg::Done);
-        ctx.request_repaint();
+        wake();
     });
 }

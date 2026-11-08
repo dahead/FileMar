@@ -1,11 +1,14 @@
-//! What the commands do with the list: open, go up, select, change the view, folder colors, copy paths.
+//! What the commands do with the list: open, go up, select, change the view and zoom, folder colors, copy paths.
 
-use super::{Async, FileList};
+use super::receive::Async;
+use super::{FileList, ListEvent};
+use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::naming::unique_name;
 use filemar_core::rename::RenameSource;
-use filemar_core::settings::{Settings, ViewMode};
+use filemar_core::settings::ViewMode;
 use filemar_platform::ParentWindow;
+use gpui::{BorrowAppContext as _, Context};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -31,7 +34,7 @@ impl FileList {
             .count()
     }
 
-    /// Items inside a ZIP file cannot be changed.
+    /// Items inside a ZIP file (and virtual folders) cannot be changed.
     pub fn is_read_only(&self) -> bool {
         crate::archive::in_zip(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)
     }
@@ -41,29 +44,25 @@ impl FileList {
         self.sel.in_order(&self.view).filter(|&i| self.listing.item(i as usize).is_dir()).count()
     }
 
-    /// Enter / double-click: a single folder is opened in the list, files with their default application.
-    pub fn open_selected(&mut self, settings: &Settings) {
-        self.open_items(settings, false);
+    /// Enter / double-click: a single folder (or ZIP file) is opened in the list, files with their default
+    /// application. Opening many files at once emits [`ListEvent::ConfirmOpen`] first.
+    pub fn open_selected(&mut self, cx: &mut Context<Self>) {
+        self.open_items(false, cx);
     }
 
     /// Opens the selection after the user confirmed opening many files.
-    pub fn open_selected_confirmed(&mut self, settings: &Settings) {
-        self.open_items(settings, true);
+    pub fn open_selected_confirmed(&mut self, cx: &mut Context<Self>) {
+        self.open_items(true, cx);
     }
 
-    /// The number of files waiting for confirmation, once (the window shows the question).
-    pub fn take_open_confirmation(&mut self) -> Option<usize> {
-        self.confirm_open.take()
-    }
-
-    fn open_items(&mut self, settings: &Settings, confirmed: bool) {
+    fn open_items(&mut self, confirmed: bool, cx: &mut Context<Self>) {
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
         if let [item] = items[..]
             && (self.listing.item(item as usize).is_dir()
                 || crate::archive::is_zip_name(self.listing.name(item as usize)))
         {
             let path = self.item_path(item as usize);
-            self.navigate(path, settings);
+            self.navigate(path, cx);
             return;
         }
         let files: Vec<_> = items
@@ -75,49 +74,42 @@ impl FileList {
             return;
         }
         if files.len() > MAX_OPEN_AT_ONCE && !confirmed {
-            self.confirm_open = Some(files.len());
+            cx.emit(ListEvent::ConfirmOpen(files.len()));
             return;
         }
         if !self.is_read_only() {
             // Files inside a ZIP file have no lasting path: they are not remembered.
-            self.requests.push(super::ListRequest::Opened(files.clone()));
+            cx.emit(ListEvent::Opened(files.clone()));
         }
         self.open_files(files);
     }
 
     /// Opens `files` with their default applications on a worker (items of a ZIP file are extracted first);
     /// errors show in the status bar.
-    pub fn open_files(&self, files: Vec<std::path::PathBuf>) {
-        let platform = self.platform;
-        let tx = self.async_tx.clone();
-        let ctx = self.ctx.clone();
+    pub fn open_files(&self, files: Vec<PathBuf>) {
+        let (platform, send) = (self.platform, self.sender());
         let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
-            // Items inside a ZIP file are extracted to a temporary folder first.
             let files = match crate::archive::materialize(&files) {
                 Ok(files) => files,
-                Err(e) => {
-                    let _ = tx.send(Async::Error(filemar_core::tf!("Cannot extract from the ZIP file: {}", e)));
-                    ctx.request_repaint();
-                    return;
-                }
+                Err(e) => return send(Async::Error(filemar_core::tf!("Cannot extract from the ZIP file: {}", e))),
             };
             for path in files {
                 if let Err(e) = platform.open(&path, ParentWindow::default()) {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    let _ = tx.send(Async::Error(filemar_core::tf!("Cannot open “{}”: {}", name, e)));
-                    ctx.request_repaint();
+                    send(Async::Error(filemar_core::tf!("Cannot open “{}”: {}", name, e)));
                 }
             }
         });
     }
 
-    /// Where a context menu opened with the keyboard appears: below the start of the cursor item, if it is in
-    /// view.
-    pub fn context_anchor(&self) -> Option<egui::Pos2> {
+    /// Where a context menu opened with the keyboard appears (window coordinates): below the start of the cursor
+    /// item, if it is in view.
+    pub fn context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
         let cursor = self.sel.cursor?;
         let row = super::selection::row_of(&self.view, cursor)?;
-        let rect = self.layout.item_rect(row).translate(self.origin.to_vec2());
-        Some(rect.left_bottom() + egui::vec2(24.0, 0.0))
+        let rect = self.layout.item_rect(row).translate(self.origin);
+        let at = super::geom::v2(rect.left() + 24.0, rect.bottom());
+        self.body.contains(at).then(|| at.to_point())
     }
 
     /// The focused item for previews: the cursor if it is selected, else the first selected item.
@@ -160,60 +152,57 @@ impl FileList {
     }
 
     /// Shows a message in the status bar (`error`: in the error color).
-    pub fn show_message(&mut self, text: String, error: bool) {
+    pub fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
         self.message = Some((text, error));
+        cx.notify();
     }
 
     /// Creates "New folder" (or "New text document.txt" with `folder = false`) with the first free name on a
     /// worker; the new item is then selected and renamed.
     pub fn create_new(&mut self, folder: bool) {
-        let dir = self.folder.clone();
-        let tx = self.async_tx.clone();
-        let ctx = self.ctx.clone();
+        let (dir, send) = (self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
             let name = filemar_core::i18n::t(if folder { "New folder" } else { "New text document.txt" });
             let path = unique_name(&dir, name, folder, "");
             let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
             let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let _ = tx.send(match result {
+            send(match result {
                 Ok(()) => Async::Created(created),
                 Err(e) => Async::Error(filemar_core::tf!("Cannot create “{}”: {}", created, e)),
             });
-            ctx.request_repaint();
         });
     }
 
-    /// Ctrl+Enter: the selected folders open in new tabs.
-    pub fn open_selected_in_new_tabs(&mut self) {
-        let folders: Vec<_> = self
-            .sel
-            .in_order(&self.view)
-            .filter(|&i| self.listing.item(i as usize).is_dir())
-            .map(|i| self.item_path(i as usize))
-            .collect();
-        self.requests.extend(folders.into_iter().map(super::ListRequest::OpenInNewTab));
+    /// Ctrl+Enter: the selected folders open in new tabs ([`ListEvent::OpenInNewTab`] each).
+    pub fn open_selected_in_new_tabs(&mut self, cx: &mut Context<Self>) {
+        for path in self.selected_folder_paths() {
+            cx.emit(ListEvent::OpenInNewTab(path));
+        }
     }
 
     /// Shows the parent folder with the folder we came from selected.
-    pub fn go_up(&mut self, settings: &Settings) {
+    pub fn go_up(&mut self, cx: &mut Context<Self>) {
         let Some(parent) = filemar_core::virtual_folder::parent(&self.folder, true) else { return };
         // In "This PC" a drive's item is named by its whole root path.
         let child = match self.folder.file_name() {
-            Some(name) if !filemar_core::virtual_folder::is_this_pc(&parent) => {
-                Some(name.to_string_lossy().into_owned())
-            }
-            _ => Some(self.folder.to_string_lossy().into_owned()),
+            Some(name) if !filemar_core::virtual_folder::is_this_pc(&parent) => name.to_string_lossy().into_owned(),
+            _ => self.folder.to_string_lossy().into_owned(),
         };
-        self.navigate(parent, settings);
-        self.reselect = child.map(|c| vec![c]);
+        self.navigate(parent, cx);
+        self.reselect = Some(vec![child]);
+        if self.loader.is_none() {
+            self.apply_reselect(cx);
+        }
     }
 
-    pub fn select_all(&mut self) {
+    pub fn select_all(&mut self, cx: &mut Context<Self>) {
         self.sel.select_all(&self.view);
+        cx.notify();
     }
 
-    pub fn invert_selection(&mut self) {
+    pub fn invert_selection(&mut self, cx: &mut Context<Self>) {
         self.sel.invert(&self.view);
+        cx.notify();
     }
 
     /// The selected items' paths (or the folder itself if nothing is selected) as text in `format`.
@@ -227,23 +216,56 @@ impl FileList {
         filemar_core::copy_path::format_paths(paths.iter().map(String::as_str), format, style)
     }
 
-    /// Switches the view and remembers it for this folder.
-    pub fn set_mode(&mut self, mode: ViewMode, settings: &mut Settings) {
-        self.mode = mode;
-        settings.set_folder_view(&self.folder, self.platform.path_case(), mode);
-        if let Some(item) = self.sel.cursor {
-            self.scroll_to = Some(item);
-        }
+    /// Copies the selected paths in `format` to the clipboard.
+    pub fn copy_paths(&self, format: filemar_core::copy_path::PathFormat, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(self.selected_paths_as(format)));
     }
 
-    /// Sets (or with `None` removes) the color of the selected folders.
-    pub fn set_folder_color(&mut self, color: Option<Rgb>, settings: &mut Settings) {
-        let folders: Vec<u32> =
-            self.sel.in_order(&self.view).filter(|&i| self.listing.item(i as usize).is_dir()).collect();
-        for item in folders {
-            let path = self.item_path(item as usize);
-            settings.folder_colors.set(&path, color);
+    /// Switches the view and remembers it for this folder (saved in the settings).
+    pub fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
+        self.mode = mode;
+        let (folder, case) = (self.folder.clone(), self.platform.path_case());
+        cx.update_global::<Shared, _>(|s, _| {
+            s.settings.set_folder_view(&folder, case, mode);
+            s.save_settings();
+        });
+        if let Some(item) = self.sel.cursor {
+            self.scroll.to_item = Some(item);
         }
-        self.update_colors(settings);
+        cx.notify();
+    }
+
+    /// The view the tab had (restored session): applies unless the folder has a view of its own.
+    pub fn restore_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
+        self.mode = Shared::get(cx).settings.view_for(&self.folder, self.platform.path_case(), Some(view));
+        cx.notify();
+    }
+
+    /// One zoom step of the current view (`true` = larger icons and rows); saved in the settings.
+    pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
+        let mode = self.mode;
+        let size = Shared::get(cx).settings.icon_size(mode);
+        let Some(size) = filemar_core::zoom::step(mode, size, larger) else { return };
+        cx.update_global::<Shared, _>(|s, _| {
+            s.settings.set_icon_size(mode, size);
+            s.save_settings();
+        });
+        if let Some(item) = self.sel.cursor {
+            self.scroll.to_item = Some(item);
+        }
+        cx.notify();
+    }
+
+    /// Sets (or with `None` removes) the color of the selected folders (saved in the settings).
+    pub fn set_folder_color(&mut self, color: Option<Rgb>, cx: &mut Context<Self>) {
+        let paths: Vec<PathBuf> = self.selected_folder_paths();
+        cx.update_global::<Shared, _>(|s, _| {
+            for path in &paths {
+                s.settings.folder_colors.set(path, color);
+            }
+            s.save_settings();
+        });
+        self.update_colors(cx);
+        cx.notify();
     }
 }

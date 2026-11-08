@@ -2,14 +2,22 @@
 //! one (Esc cancels); a shortcut already in use shows which command has it and can take it over. Changed
 //! shortcuts can be reset one by one or all at once.
 
-use super::rows::{Rows, label_column};
-use crate::app::Shared;
+use super::SettingsDialog;
+use super::rows::{Rows, update_settings};
+use crate::commands::key::{Key, KeyboardShortcut};
 use crate::commands::{COMMANDS, Cmd, Command, Menu, keymap};
-use crate::theme::metrics as m;
-use egui::{Event, Key, KeyboardShortcut, Modifiers, RichText, Sense, Stroke, Ui, vec2};
+use crate::theme::{Palette, metrics as m, mix};
+use crate::widgets::controls::{label_column, small_button, warn_color};
+use crate::widgets::{Tooltip, button};
 use filemar_core::i18n::t;
+use filemar_core::settings::Settings;
 use filemar_core::tf;
+use gpui::{
+    App, Context, Div, FontWeight, InteractiveElement as _, Keystroke, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+};
 
+#[derive(Clone, Copy)]
 struct Conflict {
     cmd: Cmd,
     shortcut: KeyboardShortcut,
@@ -28,193 +36,194 @@ impl Editor {
     pub fn recording(&self) -> bool {
         self.recording.is_some()
     }
-
-    pub fn ui(&mut self, r: &mut Rows, ui: &mut Ui, shared: &mut Shared) -> bool {
-        let mut changed = self.capture(ui, shared);
-        if !r.searching() {
-            let intro = tf!(
-                "Click a shortcut to change it, then press the new keys (Esc cancels). Every function is also in the menu bar (Alt) and in the command list ({}).",
-                Command::get(Cmd::CommandPalette).shortcut_label().unwrap_or_default()
-            );
-            ui.label(RichText::new(intro).color(r.palette.text_secondary));
-            // Always there (disabled without changes), so the rows below never move when it becomes useful.
-            ui.add_space(4.0);
-            let any = !shared.settings.shortcuts.is_empty();
-            if ui.add_enabled(any, egui::Button::new(t("Reset all shortcuts"))).clicked() {
-                shared.settings.shortcuts.clear();
-                keymap::apply(&shared.settings.shortcuts);
-                self.conflict = None;
-                changed = true;
-            }
-        }
-        for menu in Menu::ALL {
-            r.section(ui, menu.label());
-            for command in COMMANDS.iter().filter(|c| c.shown() && c.menu == menu) {
-                changed |= self.row(r, ui, shared, command);
-            }
-        }
-        other_keys(r, ui);
-        changed
-    }
-
-    /// Takes the next key press while recording.
-    fn capture(&mut self, ui: &mut Ui, shared: &mut Shared) -> bool {
-        let Some(cmd) = self.recording else { return false };
-        let pressed = ui.input_mut(|i| {
-            let found = i.events.iter().find_map(|e| match e {
-                Event::Key { key, pressed: true, repeat: false, modifiers, .. } => Some((*key, *modifiers)),
-                _ => None,
-            });
-            if found.is_some() {
-                i.events.retain(|e| !matches!(e, Event::Key { .. } | Event::Text(_)));
-            }
-            found
-        });
-        let Some((key, modifiers)) = pressed else { return false };
-        self.recording = None;
-        if key == Key::Escape && modifiers.is_none() {
-            return false;
-        }
-        let mods = Modifiers {
-            alt: modifiers.alt,
-            shift: modifiers.shift,
-            command: modifiers.command || modifiers.ctrl,
-            ..Modifiers::NONE
-        };
-        let shortcut = KeyboardShortcut::new(mods, key);
-        let plain = !mods.command && !mods.alt;
-        if plain && is_typing_key(key) {
-            self.refused = Some((cmd, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.")));
-            return false;
-        }
-        match keymap::command_for(shortcut).filter(|c| c.id != cmd) {
-            Some(other) => {
-                self.conflict = Some(Conflict { cmd, shortcut, other: other.id });
-                false
-            }
-            None => {
-                assign(shared, cmd, Some(shortcut));
-                true
-            }
-        }
-    }
-
-    fn row(&mut self, r: &mut Rows, ui: &mut Ui, shared: &mut Shared, command: &'static Command) -> bool {
-        let current = keymap::shortcut(command.id);
-        let current_label = current.map(keymap::label);
-        let label = match command.submenu_text() {
-            Some(sub) => format!("{sub} › {}", command.text()),
-            None => command.text().to_owned(),
-        };
-        if !r.visible(ui, &[&label, command.label, current_label.as_deref().unwrap_or("")]) {
-            return false;
-        }
-        let mut changed = false;
-        let recording = self.recording == Some(command.id);
-        let changed_from_default = current != command.default_shortcut;
-        ui.horizontal(|ui| {
-            label_column(ui, &label, m::SETTINGS_LABEL_WIDTH + 60.0, m::MENU_ITEM_HEIGHT);
-            if keycap(ui, current_label.as_deref(), recording, r.palette).clicked() {
-                self.recording = if recording { None } else { Some(command.id) };
-                self.conflict = None;
-                self.refused = None;
-            }
-            if current.is_some() {
-                let remove = ui.add(egui::Button::new("✕").frame(false)).on_hover_text(t("Remove shortcut"));
-                if remove.clicked() {
-                    assign(shared, command.id, None);
-                    changed = true;
-                }
-            }
-            if changed_from_default {
-                let tip = match command.default_shortcut {
-                    Some(s) => tf!("Reset to {}", keymap::label(s)),
-                    None => t("Reset (no shortcut)").to_owned(),
-                };
-                if ui.add(egui::Button::new("↺").frame(false)).on_hover_text(tip).clicked() {
-                    shared.settings.shortcuts.remove(&keymap::id(command.id));
-                    changed = true;
-                }
-            }
-        });
-        if let Some((cmd, why)) = self.refused
-            && cmd == command.id
-        {
-            ui.label(RichText::new(why).small().color(ui.visuals().warn_fg_color));
-        }
-        if let Some(conflict) = self.conflict.as_ref().filter(|c| c.cmd == command.id) {
-            let text = tf!(
-                "{} is already used by “{}”.",
-                keymap::label(conflict.shortcut),
-                Command::get(conflict.other).text()
-            );
-            let (shortcut, other) = (conflict.shortcut, conflict.other);
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(text).small().color(ui.visuals().warn_fg_color));
-                if ui.small_button(t("Use it here instead")).clicked() {
-                    assign(shared, other, None);
-                    assign(shared, command.id, Some(shortcut));
-                    self.conflict = None;
-                    changed = true;
-                }
-                if ui.small_button(t("Cancel")).clicked() {
-                    self.conflict = None;
-                }
-            });
-        }
-        changed
-    }
 }
 
-/// Sets the shortcut of `cmd` (`None` = none); a value equal to the default removes the override.
-fn assign(shared: &mut Shared, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
-    let id = keymap::id(cmd);
-    if shortcut == Command::get(cmd).default_shortcut {
-        shared.settings.shortcuts.remove(&id);
-    } else {
-        shared.settings.shortcuts.insert(id, shortcut.map(keymap::format).unwrap_or_default());
+/// Takes a key press while recording; returns true when it ended the recording.
+pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
+    let Some(cmd) = editor.recording else { return false };
+    if ks.key == "escape" && !ks.modifiers.modified() {
+        editor.recording = None;
+        return true;
     }
-    // The keymap must know the change before the next key is recorded (conflict check).
-    keymap::apply(&shared.settings.shortcuts);
+    // Keys commands never use (and the platform key) keep the recorder waiting.
+    let Some(shortcut) = KeyboardShortcut::from_keystroke(ks) else { return false };
+    editor.recording = None;
+    let mods = shortcut.modifiers;
+    if !mods.command && !mods.alt && is_typing_key(shortcut.logical_key) {
+        editor.refused = Some((cmd, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.")));
+        return true;
+    }
+    match keymap::command_for(shortcut).filter(|c| c.id != cmd) {
+        Some(other) => editor.conflict = Some(Conflict { cmd, shortcut, other: other.id }),
+        None => assign(cx, cmd, Some(shortcut)),
+    }
+    true
+}
+
+/// Sets the shortcut of `cmd` (`None` = none); a value equal to the default removes the override. Saving applies
+/// the keymap, so the next recording already checks against the change.
+fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
+    let id = keymap::id(cmd);
+    update_settings(cx, |s| {
+        if shortcut == Command::get(cmd).default_shortcut {
+            s.shortcuts.remove(&id);
+        } else {
+            s.shortcuts.insert(id, shortcut.map(keymap::format).unwrap_or_default());
+        }
+    });
 }
 
 /// Keys that type text when pressed without Ctrl/Alt (type-ahead in the list, text fields).
 fn is_typing_key(key: Key) -> bool {
     let name = key.name();
-    (name.len() == 1 && name.chars().all(|c| c.is_ascii_alphanumeric()))
-        || matches!(key, Key::Num0 | Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4)
-        || matches!(key, Key::Num5 | Key::Num6 | Key::Num7 | Key::Num8 | Key::Num9)
+    name.len() == 1 && name.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+pub fn rows(
+    d: &mut SettingsDialog,
+    r: &mut Rows,
+    s: &Settings,
+    _window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
+    let p = r.p;
+    if !r.searching() {
+        let intro = tf!(
+            "Click a shortcut to change it, then press the new keys (Esc cancels). Every function is also in the menu bar (Alt) and in the command list ({}).",
+            Command::get(Cmd::CommandPalette).shortcut_label().unwrap_or_default()
+        );
+        r.add(div().text_color(p.text_secondary).child(intro));
+        // Always there (disabled without changes), so the rows below never move when it becomes useful.
+        let reset = button("reset-all", t("Reset all shortcuts"), p);
+        let reset = if s.shortcuts.is_empty() {
+            crate::widgets::controls::disabled_button("reset-all", t("Reset all shortcuts"), p)
+        } else {
+            reset.on_click(cx.listener(|this, _, _, cx| {
+                this.shortcuts.conflict = None;
+                update_settings(cx, |s| s.shortcuts.clear());
+            }))
+        };
+        r.add(div().flex().pt(px(4.0)).child(reset));
+    }
+    for menu in Menu::ALL {
+        r.section(menu.label());
+        for command in COMMANDS.iter().filter(|c| c.shown() && c.menu == menu) {
+            row(d, r, command, p, cx);
+        }
+    }
+    other_keys(r);
+}
+
+fn row(
+    d: &mut SettingsDialog,
+    r: &mut Rows,
+    command: &'static Command,
+    p: &'static Palette,
+    cx: &mut Context<SettingsDialog>,
+) {
+    let current = keymap::shortcut(command.id);
+    let current_label = current.map(keymap::label);
+    let label = match command.submenu_text() {
+        Some(sub) => format!("{sub} › {}", command.text()),
+        None => command.text().to_owned(),
+    };
+    if !r.visible(&[&label, command.label, current_label.as_deref().unwrap_or("")]) {
+        return;
+    }
+    let editor = &d.shortcuts;
+    let cmd = command.id;
+    let recording = editor.recording == Some(cmd);
+    let key = keymap::id(cmd);
+    let mut line =
+        div().flex().items_center().gap(px(4.0)).child(label_column(label, m::SETTINGS_LABEL_WIDTH + 60.0)).child(
+            keycap(&key, current_label.as_deref(), recording, p).on_click(cx.listener(move |this, _, window, cx| {
+                let editor = &mut this.shortcuts;
+                editor.recording = if recording { None } else { Some(cmd) };
+                editor.conflict = None;
+                editor.refused = None;
+                window.focus(&this.focus, cx);
+                cx.notify();
+            })),
+        );
+    if current.is_some() {
+        line = line.child(
+            small_button(SharedString::from(format!("remove-{key}")), "✕", true, p)
+                .tooltip(Tooltip::text(t("Remove shortcut")))
+                .on_click(move |_, _, cx| assign(cx, cmd, None)),
+        );
+    }
+    if current != command.default_shortcut {
+        let tip = match command.default_shortcut {
+            Some(s) => tf!("Reset to {}", keymap::label(s)),
+            None => t("Reset (no shortcut)").to_owned(),
+        };
+        let id = key.clone();
+        line = line.child(
+            small_button(SharedString::from(format!("reset-{key}")), "↺", true, p)
+                .tooltip(Tooltip::text(tip))
+                .on_click(move |_, _, cx| update_settings(cx, |s| _ = s.shortcuts.remove(&id))),
+        );
+    }
+    r.add(line);
+    if let Some((refused, why)) = editor.refused
+        && refused == cmd
+    {
+        r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(why));
+    }
+    if let Some(conflict) = editor.conflict.filter(|c| c.cmd == cmd) {
+        let text =
+            tf!("{} is already used by “{}”.", keymap::label(conflict.shortcut), Command::get(conflict.other).text());
+        r.add(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(text))
+                .child(small_button("take-over", t("Use it here instead"), true, p).on_click(cx.listener(
+                    move |this, _, _, cx| {
+                        assign(cx, conflict.other, None);
+                        assign(cx, conflict.cmd, Some(conflict.shortcut));
+                        this.shortcuts.conflict = None;
+                        cx.notify();
+                    },
+                )))
+                .child(small_button("keep", t("Cancel"), true, p).on_click(cx.listener(|this, _, _, cx| {
+                    this.shortcuts.conflict = None;
+                    cx.notify();
+                }))),
+        );
+    }
 }
 
 /// The shortcut as a key cap; while recording it asks for the keys.
-fn keycap(ui: &mut Ui, label: Option<&str>, recording: bool, p: &crate::theme::Palette) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(m::KEYCAP_WIDTH, m::MENU_ITEM_HEIGHT - 2.0), Sense::click());
-    let visuals = ui.visuals();
-    let state = if resp.is_pointer_button_down_on() {
-        &visuals.widgets.active
-    } else if resp.hovered() {
-        &visuals.widgets.hovered
-    } else {
-        &visuals.widgets.inactive
-    };
-    let stroke = if recording { Stroke::new(1.5, p.accent) } else { state.bg_stroke };
-    ui.painter().rect(rect, m::RADIUS_CONTROL, state.weak_bg_fill, stroke, egui::StrokeKind::Inside);
+fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> gpui::Stateful<Div> {
     let (text, color) = match (recording, label) {
-        (true, _) => (t("Press keys …"), p.accent),
-        (false, Some(l)) => (l, p.text),
-        (false, None) => ("—", p.text_tertiary),
+        (true, _) => (t("Press keys …").to_owned(), p.accent),
+        (false, Some(l)) => (l.to_owned(), p.text),
+        (false, None) => ("—".to_owned(), p.text_tertiary),
     };
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, text, font, color);
-    if recording {
-        ui.ctx().request_repaint();
-    }
-    resp.on_hover_text(t("Click and press the new keys"))
+    div()
+        .id(SharedString::from(format!("keycap-{key}")))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .w(px(m::KEYCAP_WIDTH))
+        .h(px(m::MENU_ITEM_HEIGHT - 2.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .bg(mix(p.layer, p.text, 0.04))
+        .border_1()
+        .border_color(mix(p.divider, p.text, 0.12))
+        .when(recording, |d| d.border_color(p.accent).border_2())
+        .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
+        .text_color(color)
+        .child(text)
+        .tooltip(Tooltip::text(t("Click and press the new keys")))
 }
 
 /// Keys that are not commands (fixed).
-fn other_keys(r: &mut Rows, ui: &mut Ui) {
-    r.section(ui, t("Other keys"));
+fn other_keys(r: &mut Rows) {
+    r.section(t("Other keys"));
     let rows: [(&str, &str); 6] = [
         ("Alt | F10", t("Show or hide the menu bar")),
         ("A … Z", t("Type a name: jumps to the matching item")),
@@ -224,12 +233,15 @@ fn other_keys(r: &mut Rows, ui: &mut Ui) {
         (t("Ctrl+C in a shell"), t("Copy the selection, without one: interrupt the program")),
     ];
     for (keys, text) in rows {
-        if !r.visible(ui, &[keys, text]) {
-            continue;
+        if r.visible(&[keys, text]) {
+            r.add(
+                div()
+                    .flex()
+                    .items_center()
+                    .h(px(m::MENU_ITEM_HEIGHT))
+                    .child(label_column(text, m::SETTINGS_LABEL_WIDTH + 60.0))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(keys)),
+            );
         }
-        ui.horizontal(|ui| {
-            label_column(ui, text, m::SETTINGS_LABEL_WIDTH + 60.0, m::MENU_ITEM_HEIGHT);
-            ui.label(RichText::new(keys).strong());
-        });
     }
 }

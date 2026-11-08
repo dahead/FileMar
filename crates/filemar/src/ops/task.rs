@@ -1,6 +1,8 @@
 //! One file operation as the UI sees it: the running engine operation, its progress snapshot, transfer rate, a
 //! pending conflict with the optional content comparison, and the outcome once it has finished.
 
+use super::Wake;
+use super::progress::Glide;
 use filemar_core::control::Control;
 use filemar_core::file_ops::{
     Conflict, ConflictRequest, Decision, OpKind, OpOutcome, Operation, Phase, Progress, ProgressSnapshot, Resolution,
@@ -39,6 +41,10 @@ pub struct Task {
     rate: Rate,
     /// The error list is expanded.
     pub errors_open: bool,
+    /// Folders the operation changes (target and the sources' folders): lists showing them reload when it ends.
+    pub folders: Vec<PathBuf>,
+    /// The progress bar's shown value, gliding to the reported one.
+    pub glide: Glide,
     /// The panel was opened for this task because it took long (once per task).
     pub(super) auto_opened: bool,
     /// Since when the task wants the panel to be shown (long-running or a new conflict), until a window shows it.
@@ -78,6 +84,14 @@ impl Task {
         let (title_running, title_done) =
             titles(op.request.kind, &op.request.sources, op.request.target.as_deref(), trash);
         let detail = detail(&op.request.sources, op.request.target.as_deref());
+        let mut folders: Vec<PathBuf> = op.request.target.iter().cloned().collect();
+        // A copy leaves its sources' folders as they are.
+        let sources = if op.request.kind == OpKind::Copy { &[][..] } else { &op.request.sources[..] };
+        for parent in sources.iter().filter_map(|s| s.parent()) {
+            if !folders.iter().any(|f| f == parent) {
+                folders.push(parent.to_path_buf());
+            }
+        }
         Self {
             id,
             origin,
@@ -96,6 +110,8 @@ impl Task {
             started: Instant::now(),
             rate: Rate::default(),
             errors_open: false,
+            folders,
+            glide: Glide::default(),
             auto_opened: false,
             wants_panel: None,
         }
@@ -134,6 +150,7 @@ impl Task {
             return None;
         }
         self.snapshot = self.progress.snapshot();
+        self.glide.set(self.snapshot.fraction(), now);
         self.measure_rate(now);
         if let Some(c) = &mut self.conflict {
             c.poll_compare();
@@ -211,21 +228,26 @@ impl Task {
 
 impl PendingConflict {
     /// Starts comparing the contents of both files on a worker.
-    pub fn start_compare(&mut self, ctx: &egui::Context) {
+    pub fn start_compare(&mut self, wake: &Wake) {
         if !matches!(self.compare, Compare::None) {
             return;
         }
         let control = Control::new();
         let (tx, rx) = channel();
-        let (a, b, c, ctx) = (self.conflict.source.clone(), self.conflict.target.clone(), control.clone(), ctx.clone());
+        let (a, b, c, wake) =
+            (self.conflict.source.clone(), self.conflict.target.clone(), control.clone(), wake.clone());
         let spawned = std::thread::Builder::new().name("compare".into()).spawn(move || {
             let _ = tx.send(same_content(&a, &b, &c).map_err(|e| e.to_string()));
-            ctx.request_repaint();
+            let _ = wake.unbounded_send(());
         });
         self.compare = match spawned {
             Ok(_) => Compare::Running(control, rx),
             Err(e) => Compare::Done(Err(e.to_string())),
         };
+    }
+
+    pub(super) fn is_comparing(&self) -> bool {
+        matches!(self.compare, Compare::Running(..))
     }
 
     fn poll_compare(&mut self) {

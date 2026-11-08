@@ -3,7 +3,8 @@
 //! the hits are checked on a worker and the ones that are gone (deleted, moved away) leave the list. Cut items are
 //! faded like in a folder.
 
-use super::{Async, FileList};
+use super::FileList;
+use super::receive::Async;
 use filemar_core::listing::ItemMeta;
 use std::path::{Path, PathBuf};
 
@@ -49,12 +50,12 @@ impl FileList {
             return;
         }
         let hits: Vec<(u32, PathBuf)> = self.order.iter().map(|&i| (i, self.item_path(i as usize))).collect();
-        let (tx, ctx, generation) = (self.async_tx.clone(), self.ctx.clone(), self.load_generation);
+        let (send, generation) = (self.sender(), self.load_generation);
         let _ = std::thread::Builder::new().name("search-recheck".into()).spawn(move || {
             let gone: Vec<u32> =
                 hits.into_iter().filter(|(_, p)| p.symlink_metadata().is_err()).map(|(i, _)| i).collect();
-            if !gone.is_empty() && tx.send(Async::ResultsGone(generation, gone)).is_ok() {
-                ctx.request_repaint();
+            if !gone.is_empty() {
+                send(Async::ResultsGone(generation, gone));
             }
         });
     }

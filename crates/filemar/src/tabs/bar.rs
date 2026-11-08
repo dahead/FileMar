@@ -1,71 +1,46 @@
-//! The tab bar in the title bar: layout with animated positions and widths (keyed by tab id, so tabs slide instead
-//! of jumping), interaction (activate on press, middle click and close button close, drag to reorder or detach,
-//! context menus) and the new-tab button. After closing a tab with the pointer, the tabs keep their width until the
-//! pointer leaves the bar, so the next close button lands under the pointer (`filemar-ui` §3).
+//! Layout of the tab bar: target positions and widths of every chip and tab, animated towards them (keyed by tab
+//! id, so tabs slide instead of jumping), the gap for dragged tabs, scrolling of tabs that do not fit, and the
+//! dragged ghost. After closing a tab with the pointer, the tabs keep their width until the pointer leaves the bar,
+//! so the next close button lands under the pointer (`filemar-ui` §3). The layout is computed once per frame into
+//! reusable buffers; the elements are built from it in [`super::view`].
 
 use super::Tabs;
-use super::drag::{self, Drag, Unit};
-use super::list_menu;
-use super::menu::{self, TabCmd};
-use super::paint::{self, CloseLook, TabLook};
+use super::drag::{self, Drag, Pending, Unit};
 use crate::anim::Anim;
-use crate::icons::Icons;
-use crate::theme::{Palette, metrics as m};
-use egui::{PointerButton, Pos2, Rect, Sense, Ui, pos2, vec2};
-use filemar_core::settings::Settings;
+use crate::theme::metrics as m;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-/// What the tab bar asks of its window.
-pub enum BarAction {
-    /// The last tab was closed.
-    CloseWindow,
-    /// A new tab was opened with Ctrl+T or "+": the address bar takes the focus.
-    FocusAddress,
-    /// Tabs moving to a new window; groups all of whose tabs move go along (see `Tabs::take_bundle`).
-    MoveToNewWindow { ids: Vec<u64> },
-    /// Tabs (a group) moving to the window with this session id.
-    MoveToWindow { ids: Vec<u64>, window: String },
-    /// Closing these tabs needs the user's confirmation first.
-    ConfirmClose(Vec<u64>),
-    /// Tabs dragged out of the bar and released at `pointer` (window coordinates).
-    Detach { ids: Vec<u64>, pointer: Pos2 },
-    /// Ask for a group's name and color (`new`: it was just created).
-    NameGroup { group: String, new: bool },
-    /// Folder color of a tab's folder (the tab shows it).
-    FolderColor { path: std::path::PathBuf, color: Option<filemar_core::folder_colors::Rgb> },
-    /// Every tab was dragged out: the window joins the one under the pointer.
-    MergeWindow(Pos2),
-    /// A tab drag left the window (the system may take it over).
-    LeftWindow,
+/// The tab strip in window points.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Strip {
+    pub left: f32,
+    pub right: f32,
+    pub top: f32,
+    pub bottom: f32,
 }
 
-pub struct BarEnv<'a> {
-    pub icons: &'a mut Icons,
-    pub palette: &'static Palette,
-    pub settings: &'a Settings,
-    pub reduced_motion: bool,
-    /// Animate at [`m::LOW_FRAME_RATE_INTERVAL`] (software rendering without a GPU).
-    pub low_frame_rate: bool,
-    /// The open windows (a group can move to another one).
-    pub windows: menu::Windows<'a>,
+impl Strip {
+    pub fn width(&self) -> f32 {
+        self.right - self.left
+    }
 }
 
-#[derive(Clone, Copy)]
-enum Kind {
+#[derive(Clone, Copy, Debug)]
+pub enum Kind {
     /// Group index.
     Chip(usize),
     /// Tab index.
     Tab(usize),
 }
 
-#[derive(Clone, Copy)]
-struct Item {
-    kind: Kind,
-    key: u64,
-    unit: usize,
-    x: f32,
-    w: f32,
+#[derive(Clone, Copy, Debug)]
+pub struct Item {
+    pub kind: Kind,
+    pub key: u64,
+    pub unit: usize,
+    pub x: f32,
+    pub w: f32,
 }
 
 struct Slot {
@@ -74,36 +49,48 @@ struct Slot {
     frame: u64,
 }
 
+/// One dragged item painted under the pointer.
+#[derive(Clone, Copy, Debug)]
+pub struct GhostItem {
+    pub kind: Kind,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+}
+
 #[derive(Default)]
 pub struct BarState {
     slots: HashMap<u64, Slot>,
-    items: Vec<Item>,
-    pub(super) units: Vec<Unit>,
-    chip_widths: Vec<f32>,
-    frozen_width: Option<f32>,
-    pub(super) drag: Option<Drag>,
+    pub items: Vec<Item>,
+    pub units: Vec<Unit>,
+    pub chip_widths: Vec<f32>,
+    /// Tab width kept after closing a tab with the pointer, until the pointer leaves the bar.
+    pub frozen_width: Option<f32>,
+    pub pending: Option<Pending>,
+    pub drag: Option<Drag>,
     initialized: bool,
     frame: u64,
-    tab_width: f32,
+    pub tab_width: f32,
     /// Tabs that do not fit are scrolled by this much (points).
-    pub(super) scroll: f32,
+    pub scroll: f32,
     /// The tab the bar last scrolled into view (it follows the active tab only when that changes).
     scrolled_to: Option<u64>,
-    /// Open the "List all tabs" menu in the next frame (command).
-    pub(super) open_list: bool,
-    /// Tab under a file drag and since when (it is shown after a moment, "spring-loaded").
-    pub(super) spring: Option<(u64, f64)>,
     /// Tabs from another window hovering at this x, and how many (a gap opens there).
-    pub(super) incoming: Option<(f32, usize)>,
+    pub incoming: Option<(f32, usize)>,
     /// The tab strip of the last frame.
-    pub(super) strip: Option<Rect>,
-}
-
-impl BarState {
-    /// Opens the "List all tabs" menu.
-    pub fn open_list(&mut self) {
-        self.open_list = true;
-    }
+    pub strip: Strip,
+    /// Some slot is still moving: the window asks for another frame.
+    pub animating: bool,
+    /// Ghost items of the drag (reused buffer).
+    pub ghost: Vec<GhostItem>,
+    /// The tab or chip under the pointer (its close button shows).
+    pub hovered: Option<u64>,
+    /// The pointer is over the tab strip (tabs keep their width after a close until it leaves).
+    pub pointer_in: bool,
+    /// A drag just ended on a chip: its click does not toggle the group.
+    pub suppress_click: bool,
+    /// The tab under a file drag and since when ([`crate::anim::now`]): it is shown after a moment.
+    pub spring: Option<(u64, f64)>,
 }
 
 impl BarState {
@@ -111,184 +98,29 @@ impl BarState {
     pub fn tab_index_at(&self, tabs_len: usize, x: f32) -> usize {
         self.units.iter().find(|u| x < (u.x0 + u.x1) / 2.0).map_or(tabs_len, |u| u.first_tab)
     }
+
+    /// Keeps the current tab width until the pointer leaves the bar (a tab was closed with the pointer).
+    pub fn freeze_width(&mut self) {
+        self.frozen_width = Some(self.tab_width);
+    }
 }
 
-fn chip_key(group_id: &str) -> u64 {
+pub fn chip_key(group_id: &str) -> u64 {
     let mut h = DefaultHasher::new();
     group_id.hash(&mut h);
     h.finish() | 1 << 63
 }
 
-/// Shows the tab bar in `strip`; window-level results go to `out`.
-pub fn show(tabs: &mut Tabs, ui: &mut Ui, strip: Rect, env: &mut BarEnv, out: &mut Vec<BarAction>) {
-    let ctx = ui.ctx().clone();
-    let now = ctx.input(|i| i.time);
-    let dur = if env.reduced_motion { 0.0 } else { m::MOTION_MOVE };
-    let mut cmds: Vec<TabCmd> = Vec::new();
-    // "List all tabs" at the right end; the tabs and "+" use the rest.
-    let list = Rect::from_min_max(pos2(strip.right() - m::NEW_TAB_BUTTON, strip.top()), strip.max);
-    list_menu::button(ui, list, tabs, env.palette, &mut cmds);
-    let strip = Rect::from_min_max(strip.min, pos2(list.left() - 4.0, strip.bottom()));
-    tabs.bar.strip = Some(strip);
-    let hovered = ctx.pointer_hover_pos().is_some_and(|p| strip.contains(p));
-    if hovered && tabs.bar.drag.is_none() {
-        // The wheel scrolls tabs that do not fit.
-        let delta = ctx.input(|i| i.smooth_scroll_delta);
-        tabs.bar.scroll -= delta.x + delta.y;
-    }
-    drag::update(tabs, &ctx, strip, out);
-    layout(tabs, ui, strip, now, dur);
-    let clip = Rect::from_min_max(strip.min, pos2(strip.right() - m::NEW_TAB_BUTTON - 4.0, strip.bottom()));
-    let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(strip));
-    sui.set_clip_rect(clip.intersect(ui.clip_rect()));
-    let sui = &mut sui;
-
-    let items = std::mem::take(&mut tabs.bar.items);
-    let pressed = ctx.input(|i| i.pointer.primary_pressed());
-    let dragging = tabs.bar.drag.is_some();
-    let tab_top = strip.top() + m::TAB_TOP_GAP;
-    for (n, item) in items.iter().enumerate() {
-        if item.w < 1.0 {
-            continue;
-        }
-        let rect = Rect::from_min_max(pos2(item.x, tab_top), pos2(item.x + item.w, strip.bottom()));
-        match item.kind {
-            Kind::Chip(g) => chip(tabs, sui, rect, g, dragging, env.windows, &mut cmds),
-            Kind::Tab(i) => {
-                let id = sui.scope_id().with(("tab", tabs.tabs[i].id));
-                let resp = sui.interact(rect, id, Sense::click_and_drag());
-                let active = i == tabs.active;
-                let file_drop = drag::file_drop_on_tab(tabs, &ctx, rect, i, &mut cmds);
-                let hovered = (resp.hovered() && !dragging) || file_drop;
-                let pinned = tabs.tabs[i].pinned;
-                let show_close =
-                    !pinned && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
-                let close = show_close.then(|| {
-                    let r = paint::close_rect(rect);
-                    let c = sui.interact(r, id.with("close"), Sense::click());
-                    (r, c)
-                });
-                let next_plain = items.get(n + 1).is_some_and(|x| matches!(x.kind, Kind::Tab(j) if j != tabs.active));
-                let look = TabLook {
-                    active,
-                    hovered,
-                    close: close.as_ref().map(|(r, c)| CloseLook {
-                        rect: *r,
-                        hovered: c.hovered(),
-                        pressed: c.is_pointer_button_down_on(),
-                    }),
-                    group: tabs.tabs[i].group.as_deref().and_then(|g| tabs.group(g)).map(|g| menu::rgb(g.color)),
-                    separator: !active && !hovered && next_plain,
-                    opacity: 1.0,
-                };
-                paint::tab(sui, rect, &tabs.tabs[i], &look, env.icons, env.palette, env.settings);
-                let close_hovered = close.as_ref().is_some_and(|(_, c)| c.hovered());
-                if close.as_ref().is_some_and(|(_, c)| c.clicked()) || resp.clicked_by(PointerButton::Middle) {
-                    tabs.bar.frozen_width = Some(tabs.bar.tab_width);
-                    cmds.push(TabCmd::Close(i));
-                } else if pressed && hovered && !close_hovered {
-                    cmds.push(TabCmd::Activate(i));
-                }
-                if resp.drag_started_by(PointerButton::Primary) {
-                    let origin = ctx.input(|inp| inp.pointer.press_origin()).unwrap_or(rect.min);
-                    let width = if pinned { m::TAB_PINNED_WIDTH } else { tabs.bar.tab_width };
-                    let ids = vec![tabs.tabs[i].id];
-                    tabs.bar.drag = Some(Drag {
-                        ids,
-                        group: None,
-                        grab: origin - rect.min,
-                        pointer: origin,
-                        detached: false,
-                        width,
-                        left_window: false,
-                        native: false,
-                    });
-                }
-                resp.context_menu(|ui| menu::tab_menu(ui, tabs, i, env.windows, &mut cmds));
-                if !dragging {
-                    super::hover::card(resp, &tabs.tabs[i], tabs, env.palette);
-                }
-            }
-        }
-    }
-    group_lines(tabs, sui, &items, strip);
-    paint_ghost(tabs, ui, strip, env);
-    let end = items.iter().map(|i| i.x + i.w).fold(strip.left(), f32::max);
-    let x = (end + 4.0).min(strip.right() - m::NEW_TAB_BUTTON);
-    let button = Rect::from_center_size(
-        pos2(x + m::NEW_TAB_BUTTON / 2.0, (tab_top + strip.bottom()) / 2.0),
-        vec2(m::NEW_TAB_BUTTON, m::NEW_TAB_BUTTON),
-    );
-    if paint::new_tab_button(ui, button, env.palette) {
-        cmds.push(TabCmd::NewTab);
-    }
-    tabs.bar.items = items;
-
-    if ctx.pointer_hover_pos().is_none_or(|p| !strip.contains(p)) {
-        tabs.bar.frozen_width = None;
-    }
-    for cmd in cmds {
-        menu::apply(tabs, cmd, out);
-    }
-    let moving = tabs.bar.slots.values().any(|s| s.x.is_moving(now, dur) || s.w.is_moving(now, dur));
-    if tabs.bar.drag.is_some() {
-        ctx.request_repaint();
-    } else if moving && env.low_frame_rate {
-        // Time-based animation: fewer frames only make it coarser, never slower.
-        ctx.request_repaint_after(m::LOW_FRAME_RATE_INTERVAL);
-    } else if moving {
-        ctx.request_repaint();
-    }
-}
-
-fn chip(
-    tabs: &mut Tabs,
-    ui: &mut Ui,
-    rect: Rect,
-    g: usize,
-    dragging: bool,
-    windows: menu::Windows,
-    cmds: &mut Vec<TabCmd>,
-) {
-    let group = &tabs.groups[g];
-    let gid = group.id.clone();
-    let resp = ui.interact(rect, ui.scope_id().with(("chip", &gid)), Sense::click_and_drag());
-    let count = tabs.group_span(&gid).len();
-    paint::chip(ui, rect, group, count, resp.hovered() && !dragging, 1.0);
-    if resp.clicked() {
-        cmds.push(TabCmd::ToggleGroup(gid.clone()));
-    }
-    if resp.drag_started_by(PointerButton::Primary) {
-        let origin = ui.ctx().input(|i| i.pointer.press_origin()).unwrap_or(rect.min);
-        let collapsed = tabs.groups[g].collapsed;
-        let width = rect.width() + if collapsed { 0.0 } else { count as f32 * tabs.bar.tab_width };
-        let ids = tabs.group_tab_ids(&gid);
-        tabs.bar.drag = Some(Drag {
-            ids,
-            group: Some(gid.clone()),
-            grab: origin - rect.min,
-            pointer: origin,
-            detached: false,
-            width,
-            left_window: false,
-            native: false,
-        });
-    }
-    resp.context_menu(|ui| menu::group_menu(ui, tabs, &gid, windows, cmds));
-    if !dragging {
-        let name = menu::group_label(&tabs.groups[g].name);
-        let tip = if count == 1 {
-            filemar_core::tf!("{} – 1 tab", name)
-        } else {
-            filemar_core::tf!("{} – {} tabs", name, count)
-        };
-        resp.on_hover_text(tip);
-    }
-}
-
 /// Computes the target position of every chip and tab (with a gap where dragged tabs would land) and animates
-/// towards it.
-fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
+/// towards it. `chip_width` measures a group's chip (with its margins) for its member count.
+pub fn layout(
+    tabs: &mut Tabs,
+    strip: Strip,
+    now: f64,
+    dur: f32,
+    chip_width: &mut dyn FnMut(&super::Group, usize) -> f32,
+) {
+    tabs.bar.strip = strip;
     let mut items = std::mem::take(&mut tabs.bar.items);
     let mut units = std::mem::take(&mut tabs.bar.units);
     let mut chip_widths = std::mem::take(&mut tabs.bar.chip_widths);
@@ -296,9 +128,9 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
     units.clear();
     chip_widths.clear();
     for group in &tabs.groups {
-        chip_widths.push(paint::chip_width(ui, group, tabs.group_span(&group.id).len()));
+        chip_widths.push(chip_width(group, tabs.group_span(&group.id).len()));
     }
-    let collapsed = |i: usize| tabs.tabs[i].group.as_deref().and_then(|g| tabs.group(g)).is_some_and(|g| g.collapsed);
+    let collapsed = |i: usize| tabs.group_of(i).is_some_and(|g| g.collapsed);
     let pinned = tabs.pinned_count();
     let visible = (pinned..tabs.tabs.len()).filter(|&i| !collapsed(i)).count().max(1);
     let chips: f32 = chip_widths.iter().sum();
@@ -310,7 +142,7 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
     let drag = tabs.bar.drag.as_ref();
     let dragged = |id: u64| drag.is_some_and(|d| d.ids.contains(&id));
     let group_drag = drag.is_some_and(|d| d.group.is_some());
-    let mut x = strip.left();
+    let mut x = strip.left;
     let mut rest = 0usize;
     let mut prev_group: Option<&str> = None;
     for (i, tab) in tabs.tabs.iter().enumerate() {
@@ -347,31 +179,22 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
         rest += 1;
     }
     let active = tabs.tabs[tabs.active].id;
-    let view = ScrollView { scroll: &mut tabs.bar.scroll, scrolled_to: &mut tabs.bar.scrolled_to, active };
-    scroll_into_view(view, &mut items, &mut units, strip);
+    scroll_into_view(&mut tabs.bar.scroll, &mut tabs.bar.scrolled_to, active, &mut items, &mut units, strip);
     // The gap for dragged tabs.
     if let Some(d) = drag.filter(|d| !d.detached) {
         let k = drag::insertion(&units, d.probe(strip));
-        for item in &mut items {
-            if item.unit >= k {
-                item.x += d.width;
-            }
-        }
+        open_gap(&mut items, k, d.width);
     }
     // The gap for tabs from another window hovering here.
     if let Some((x, count)) = tabs.bar.incoming {
         let k = drag::insertion(&units, x);
-        let w = tab_w * count.clamp(1, 3) as f32;
-        for item in &mut items {
-            if item.unit >= k {
-                item.x += w;
-            }
-        }
+        open_gap(&mut items, k, tab_w * count.clamp(1, 3) as f32);
     }
     tabs.bar.frame += 1;
     let frame = tabs.bar.frame;
     let first = !tabs.bar.initialized;
     tabs.bar.initialized = true;
+    let mut moving = false;
     for item in &mut items {
         let slot = tabs.bar.slots.entry(item.key).or_insert_with(|| Slot {
             x: Anim::new(item.x),
@@ -383,116 +206,101 @@ fn layout(tabs: &mut Tabs, ui: &Ui, strip: Rect, now: f64, dur: f32) {
         slot.w.set(item.w, now, dur);
         item.x = slot.x.get(now, dur);
         item.w = slot.w.get(now, dur);
+        moving |= slot.x.is_moving(now, dur) || slot.w.is_moving(now, dur);
     }
-    let keep: Vec<u64> = drag.map(|d| d.ids.clone()).unwrap_or_default();
-    tabs.bar.slots.retain(|key, s| s.frame == frame || keep.contains(key));
+    let keep = |key: &u64| drag.is_some_and(|d| d.ids.contains(key));
+    tabs.bar.slots.retain(|key, s| s.frame == frame || keep(key));
+    tabs.bar.animating = moving;
     tabs.bar.items = items;
     tabs.bar.units = units;
     tabs.bar.chip_widths = chip_widths;
+    ghost(tabs, strip);
+}
+
+fn open_gap(items: &mut [Item], k: usize, width: f32) {
+    for item in items {
+        if item.unit >= k {
+            item.x += width;
+        }
+    }
 }
 
 /// Scrolls tabs that do not fit, so that a newly activated tab is visible; shifts items and units by the scroll.
-struct ScrollView<'a> {
-    scroll: &'a mut f32,
-    scrolled_to: &'a mut Option<u64>,
+fn scroll_into_view(
+    scroll: &mut f32,
+    scrolled_to: &mut Option<u64>,
     active: u64,
-}
-
-fn scroll_into_view(view: ScrollView, items: &mut [Item], units: &mut [Unit], strip: Rect) {
-    let right = strip.right() - m::NEW_TAB_BUTTON - 8.0;
-    let end = items.iter().map(|i| i.x + i.w).fold(strip.left(), f32::max);
-    let mut scroll = view.scroll.clamp(0.0, (end - right).max(0.0));
-    let active = view.active;
-    if *view.scrolled_to != Some(active) {
-        *view.scrolled_to = Some(active);
+    items: &mut [Item],
+    units: &mut [Unit],
+    strip: Strip,
+) {
+    let right = strip.right - m::NEW_TAB_BUTTON - 8.0;
+    let end = items.iter().map(|i| i.x + i.w).fold(strip.left, f32::max);
+    let mut s = scroll.clamp(0.0, (end - right).max(0.0));
+    if *scrolled_to != Some(active) {
+        *scrolled_to = Some(active);
         if let Some(a) = items.iter().find(|i| i.key == active) {
-            if a.x - scroll < strip.left() {
-                scroll = a.x - strip.left();
-            } else if a.x + a.w - scroll > right {
-                scroll = (a.x + a.w - right).max(0.0);
+            if a.x - s < strip.left {
+                s = a.x - strip.left;
+            } else if a.x + a.w - s > right {
+                s = (a.x + a.w - right).max(0.0);
             }
         }
     }
-    *view.scroll = scroll;
+    *scroll = s;
     for item in items {
-        item.x -= scroll;
+        item.x -= s;
     }
     for unit in units {
-        unit.x0 -= scroll;
-        unit.x1 -= scroll;
+        unit.x0 -= s;
+        unit.x1 -= s;
     }
 }
 
-/// The colored line under each group's chip and members.
-fn group_lines(tabs: &Tabs, ui: &Ui, items: &[Item], strip: Rect) {
-    let mut i = 0;
-    while i < items.len() {
-        let Kind::Chip(g) = items[i].kind else {
-            i += 1;
-            continue;
+/// The dragged tabs: in the bar at the pointer, or – detached – floating under the pointer. Their slots follow the
+/// ghost, so on release they glide from where they were dropped into their place.
+fn ghost(tabs: &mut Tabs, strip: Strip) {
+    let mut ghost = std::mem::take(&mut tabs.bar.ghost);
+    ghost.clear();
+    if let Some(drag) = tabs.bar.drag.as_ref() {
+        let top = strip.top + m::TAB_TOP_GAP;
+        let (mut x, y) = if drag.detached {
+            (drag.pointer.x - drag.grab.x, drag.pointer.y - drag.grab.y)
+        } else {
+            (drag.ghost_x(strip), top)
         };
-        let x0 = items[i].x;
-        let mut x1 = items[i].x + items[i].w - m::GROUP_CHIP_MARGIN;
-        i += 1;
-        while i < items.len()
-            && matches!(items[i].kind, Kind::Tab(t) if tabs.tabs[t].group.as_deref() == Some(tabs.groups[g].id.as_str()))
+        let tab_w = tabs.bar.tab_width;
+        let mut tabs_follow = true;
+        if let Some(gid) = &drag.group
+            && let Some(g) = tabs.groups.iter().position(|x| &x.id == gid)
         {
-            x1 = x1.max(items[i].x + items[i].w);
-            i += 1;
+            let w = tabs.bar.chip_widths.get(g).copied().unwrap_or(m::GROUP_CHIP_DOT);
+            ghost.push(GhostItem { kind: Kind::Chip(g), x, y, w });
+            if let Some(slot) = tabs.bar.slots.get_mut(&chip_key(gid)) {
+                slot.x.snap(x);
+            }
+            x += w;
+            tabs_follow = !tabs.groups[g].collapsed;
         }
-        paint::group_line(ui, x0, x1, strip.bottom(), menu::rgb(tabs.groups[g].color));
+        if tabs_follow {
+            for &id in &drag.ids {
+                let Some(i) = tabs.position_of(id) else { continue };
+                let w = if tabs.tabs[i].pinned { m::TAB_PINNED_WIDTH } else { tab_w };
+                ghost.push(GhostItem { kind: Kind::Tab(i), x, y, w });
+                if let Some(slot) = tabs.bar.slots.get_mut(&id) {
+                    slot.x.snap(x);
+                    slot.w.snap(w);
+                }
+                x += w;
+            }
+        }
     }
+    tabs.bar.ghost = ghost;
 }
 
-/// The dragged tabs: in the bar at the pointer, or – detached – floating under the pointer.
-fn paint_ghost(tabs: &mut Tabs, ui: &Ui, strip: Rect, env: &mut BarEnv) {
-    let Some(drag) = tabs.bar.drag.as_ref().filter(|d| !d.native) else { return };
-    let top = strip.top() + m::TAB_TOP_GAP;
-    let (mut x, y, opacity) = if drag.detached {
-        (drag.pointer.x - drag.grab.x, drag.pointer.y - drag.grab.y, 0.75)
-    } else {
-        (drag.ghost_x(strip), top, 1.0)
-    };
-    let tab_w = tabs.bar.tab_width;
-    let height = strip.bottom() - top;
-    let ghost_left = x;
-    // A single tab in the bar shows the group it would land in, so joining or leaving a group is visible before
-    // the drop; group members and detached tabs keep their own group.
-    let target = (drag.group.is_none() && !drag.detached).then(|| {
-        let k = drag::insertion(&tabs.bar.units, drag.probe(strip));
-        let g = drag::target_group(tabs, drag.ids[0], &tabs.bar.units, k);
-        g.and_then(|g| tabs.group(g)).map(|g| menu::rgb(g.color))
-    });
-    if let Some(gid) = &drag.group
-        && let Some(g) = tabs.groups.iter().position(|x| &x.id == gid)
-    {
-        let w = tabs.bar.chip_widths.get(g).copied().unwrap_or(m::GROUP_CHIP_DOT);
-        let count = drag.ids.len();
-        paint::chip(ui, Rect::from_min_size(pos2(x, y), vec2(w, height)), &tabs.groups[g], count, true, opacity);
-        if let Some(slot) = tabs.bar.slots.get_mut(&chip_key(gid)) {
-            slot.x.snap(x);
-        }
-        x += w;
-        if tabs.groups[g].collapsed {
-            return;
-        }
-    }
-    for id in drag.ids.clone() {
-        let Some(i) = tabs.position_of(id) else { continue };
-        let tab_w = if tabs.tabs[i].pinned { m::TAB_PINNED_WIDTH } else { tab_w };
-        let rect = Rect::from_min_size(pos2(x, y), vec2(tab_w, height));
-        let own = || tabs.tabs[i].group.as_deref().and_then(|g| tabs.group(g)).map(|g| menu::rgb(g.color));
-        let group = target.unwrap_or_else(own);
-        let active = i == tabs.active;
-        let look = TabLook { active, hovered: false, close: None, group, separator: false, opacity };
-        paint::tab(ui, rect, &tabs.tabs[i], &look, env.icons, env.palette, env.settings);
-        if let Some(color) = group {
-            paint::group_line(ui, ghost_left, x + tab_w, rect.bottom(), color.gamma_multiply(opacity));
-        }
-        if let Some(slot) = tabs.bar.slots.get_mut(&id) {
-            slot.x.snap(x);
-            slot.w.snap(tab_w);
-        }
-        x += tab_w;
-    }
+/// The group a single tab dragged in the bar would land in (its color is shown on the ghost before the drop).
+pub fn ghost_target_group(tabs: &Tabs) -> Option<Option<&super::Group>> {
+    let drag = tabs.bar.drag.as_ref().filter(|d| d.group.is_none() && !d.detached)?;
+    let k = drag::insertion(&tabs.bar.units, drag.probe(tabs.bar.strip));
+    Some(drag::target_group(tabs, drag.ids[0], &tabs.bar.units, k).and_then(|g| tabs.group(g)))
 }

@@ -8,25 +8,27 @@ repository.workspace = true
 publish = false
 
 [features]
+# mimalloc as the global allocator; needs a C compiler. Off for cross checks without one.
 default = ["mimalloc"]
 
 [dependencies]
 filemar-core.workspace = true
 filemar-platform.workspace = true
-egui.workspace = true
-egui-winit.workspace = true
-egui-wgpu.workspace = true
-winit.workspace = true
-softbuffer.workspace = true
-filemar-egui-software.workspace = true
-pollster.workspace = true
-memmap2 = "0.9.12"
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+gpui.workspace = true
+gpui_platform.workspace = true
 mimalloc = { workspace = true, optional = true }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+futures = "0.3"
+unicode-segmentation = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Preview images and icons go to GPUI as `image` frames (same version as GPUI uses); folder watcher.
+image = { version = "0.25.10", default-features = false }
+smallvec = "1"
+raw-window-handle = "0.6"
 notify = "8.2.0"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
 
+# Icon, version info and manifest of filemar.exe (`build.rs`).
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 

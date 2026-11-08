@@ -1,102 +1,98 @@
 //! Rows of the details view: icon and name, then one cell per shown column.
 
-use super::paint::{self, ItemState};
-use super::show::Frame;
-use super::{Env, FileList, format};
+use super::canvas::Frame;
+use super::geom::{Rect, v2};
+use super::paint::{self, IconCtx, ItemState};
+use super::text::{Align, Painter, Size, faded};
+use super::{FileList, format};
+use crate::icons::Icons;
 use crate::theme::metrics as m;
-use egui::{Align2, Rect, Sense, Ui, pos2, vec2};
 use filemar_core::settings::Column;
 
 /// Smallest zoomed icon of the details and list views that shows thumbnails.
 pub(super) const THUMBNAIL_MIN: f32 = 32.0;
 
-pub(super) fn paint(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut Env) {
-    let p = env.palette;
-    let painter = ui.painter().with_clip_rect(frame.clip);
-    let font = egui::TextStyle::Body.resolve(ui.style());
+pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, icon_size: f32) {
+    let p = ic.palette;
     let cols = std::mem::take(&mut list.header.cols);
     let cloud = list.is_cloud();
-    let icon_size = env.settings.icon_size(filemar_core::settings::ViewMode::Details) as f32;
-    // Zoomed rows are tall enough for a recognizable thumbnail.
-    let thumbnails = env.settings.show_thumbnails && icon_size >= THUMBNAIL_MIN;
-    let mut tooltip = None;
-    let mut git_tip = None;
     for row in frame.layout.visible(frame.viewport, list.view.len()) {
         let item = list.view[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st: ItemState = list.item_state(item, row);
-        paint::background(&painter, rect.shrink2(vec2(0.0, 1.0)), st, p);
-        super::compare::bar(&painter, rect, list.compare_mark(item), p);
+        let under = paint::background(painter, rect.shrink2(v2(0.0, 1.0)), st, p);
+        super::compare::bar(painter, rect, list.compare_mark(item), p);
         let it = *list.listing.item(item as usize);
         let fade = list.fade(item, &it);
         for &(c, x, w) in &cols {
-            let cell = Rect::from_min_size(pos2(rect.left() + x, rect.top()), vec2(w, rect.height()));
-            let clip = cell.shrink2(vec2(1.0, 0.0)).intersect(frame.clip);
+            let cell = Rect::from_min_size(v2(rect.left() + x, rect.top()), v2(w, rect.height()));
+            let clip = cell.shrink2(v2(1.0, 0.0)).intersect(frame.clip);
             if !clip.is_positive() {
                 continue;
             }
-            let cell_painter = painter.with_clip_rect(clip);
-            let text_left = pos2(cell.left() + m::CELL_PAD, cell.center().y);
+            let cy = cell.center().y;
             match c {
                 Column::Name => {
                     let icon = Rect::from_center_size(
-                        pos2(cell.left() + m::CELL_PAD + icon_size / 2.0, cell.center().y),
-                        vec2(icon_size, icon_size),
+                        v2(cell.left() + m::CELL_PAD + icon_size / 2.0, cy),
+                        v2(icon_size, icon_size),
                     );
-                    paint::icon(list, env.icons, ui, icon, item, icon_size, thumbnails);
+                    painter.clipped(clip, |pt| paint::icon(list, pt, ic, icon, item, icon_size, under));
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
                     let name = list.display_name(item as usize);
-                    let (galley, short) = paint::name_galley(ui, name, &font, p.text.gamma_multiply(fade), max);
-                    let pos = pos2(x0, cell.center().y - galley.size().y / 2.0);
+                    let (line, short) = painter.name_line(name, faded(p.text, fade), max);
                     if short && st.hovered {
-                        tooltip = Some((Rect::from_min_size(pos, galley.size()), item));
+                        let size = v2(f32::from(line.width()), rect.height());
+                        list.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
                     }
-                    cell_painter.galley(pos, galley, p.text);
+                    painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
                 }
                 Column::Git => {
                     if let Some(state) = list.git_state(item) {
-                        let color = super::git::color(state, p, ui.visuals().error_fg_color);
-                        cell_painter.text(cell.center(), Align2::CENTER_CENTER, state.letter(), font.clone(), color);
-                        if st.hovered && ui.rect_contains_pointer(cell) {
-                            git_tip = Some((cell, state));
+                        let color = super::git::color(state, p, paint::ERROR);
+                        painter.clipped(clip, |pt| {
+                            pt.text(cell.center(), Align::Center, state.letter(), Size::Body, color)
+                        });
+                        if st.hovered && cell.contains(list.pointer.pos) {
+                            list.pointer.git_tip = Some((cell, filemar_core::i18n::t(state.label())));
                         }
                     }
                 }
                 Column::Status => {
                     if cloud {
-                        paint::cloud_status(&cell_painter, cell.center(), &it, p, &font);
+                        painter.clipped(clip, |pt| paint::cloud_status(pt, cell.center(), &it, p));
                     }
                 }
                 _ => {
-                    let align = cell_text(list, env, c, item, &it);
+                    let right = cell_text(list, ic.icons, c, item, &it);
                     if list.buf.is_empty() {
                         continue;
                     }
-                    let color = p.text_secondary.gamma_multiply(fade);
-                    let (pos, anchor) = if align {
-                        (pos2(cell.right() - m::CELL_PAD, cell.center().y), Align2::RIGHT_CENTER)
+                    let color = faded(p.text_secondary, fade);
+                    let (pos, align) = if right {
+                        (v2(cell.right() - m::CELL_PAD, cy), Align::Right)
                     } else {
-                        (text_left, Align2::LEFT_CENTER)
+                        (v2(cell.left() + m::CELL_PAD, cy), Align::Left)
                     };
-                    cell_painter.text(pos, anchor, &list.buf, font.clone(), color);
+                    let text = std::mem::take(&mut list.buf);
+                    painter.clipped(clip, |pt| pt.text(pos, align, &text, Size::Body, color));
+                    list.buf = text;
                 }
             }
         }
     }
     list.header.cols = cols;
-    if let Some((rect, state)) = git_tip {
-        let tip = filemar_core::i18n::t(state.label());
-        ui.interact(rect, ui.scope_id().with("git_tip"), Sense::hover()).on_hover_text(tip);
-    }
-    if let Some((rect, item)) = tooltip {
-        let name = list.display_name(item as usize).to_owned();
-        ui.interact(rect, ui.scope_id().with("name_tip"), Sense::hover()).on_hover_text(name);
-    }
 }
 
 /// Formats the text of column `c` into `list.buf`; returns true for right-aligned columns.
-fn cell_text(list: &mut FileList, env: &mut Env, c: Column, item: u32, it: &filemar_core::listing::FileItem) -> bool {
+fn cell_text(
+    list: &mut FileList,
+    icons: &mut Icons,
+    c: Column,
+    item: u32,
+    it: &filemar_core::listing::FileItem,
+) -> bool {
     let buf = &mut list.buf;
     match c {
         Column::Modified => format::date(it.modified, buf),
@@ -112,7 +108,7 @@ fn cell_text(list: &mut FileList, env: &mut Env, c: Column, item: u32, it: &file
         Column::Type => {
             let ext = list.listing.ext(item as usize);
             buf.clear();
-            match env.icons.type_name(ext, it.is_dir()) {
+            match icons.type_name(ext, it.is_dir()) {
                 Some(name) => buf.push_str(name),
                 None => type_fallback(ext, it.is_dir(), buf),
             }

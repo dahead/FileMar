@@ -2,8 +2,8 @@
 //! run at a time; changes during a run start one more afterwards). Shown as the Git column and the branch in the
 //! status bar, only inside a repository.
 
-use super::{Async, FileList};
-use egui::Color32;
+use super::FileList;
+use super::receive::Async;
 use filemar_core::git::{self, FolderStatus, GitState};
 use std::path::PathBuf;
 
@@ -27,12 +27,10 @@ impl FileList {
             return;
         }
         self.git.running = true;
-        let (platform, folder, tx, ctx) = (self.platform, self.folder.clone(), self.async_tx.clone(), self.ctx.clone());
+        let (platform, folder, send) = (self.platform, self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("git-status".into()).spawn(move || {
             let status = read_status(platform, &folder);
-            if tx.send(Async::Git(folder, status)).is_ok() {
-                ctx.request_repaint();
-            }
+            send(Async::Git(folder, status));
         });
     }
 
@@ -70,10 +68,10 @@ fn read_status(platform: &'static dyn filemar_platform::Platform, folder: &std::
 }
 
 /// Color of a state's letter in the Git column.
-pub(super) fn color(state: GitState, p: &crate::theme::Palette, error: Color32) -> Color32 {
+pub(super) fn color(state: GitState, p: &crate::theme::Palette, error: gpui::Rgba) -> gpui::Rgba {
     match state {
-        GitState::Modified => Color32::from_rgb(0xD2, 0x99, 0x22),
-        GitState::Added | GitState::Untracked => Color32::from_rgb(0x3C, 0xA0, 0x5A),
+        GitState::Modified => gpui::rgb(0xD29922),
+        GitState::Added | GitState::Untracked => gpui::rgb(0x3CA05A),
         GitState::Renamed => p.accent,
         GitState::Deleted | GitState::Conflicted => error,
         GitState::Ignored => p.text_tertiary,

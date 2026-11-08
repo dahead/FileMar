@@ -2,10 +2,12 @@
 //! the other list's folder, items that are the same faded, totals in the status bar, and "Select differences".
 
 use super::FileList;
+use super::geom::{Rect, v2};
+use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
-use egui::{Color32, Painter, Rect, pos2};
 use filemar_core::compare::{self, CompareMark};
 use filemar_core::listing::Listing;
+use gpui::Rgba;
 
 impl FileList {
     /// Changes whenever other items are shown (navigation, reload, watcher changes, sorting, filtering).
@@ -18,8 +20,9 @@ impl FileList {
     }
 
     /// Sets (or with `None` removes) the compare marks, indexed like the listing.
-    pub fn set_compare(&mut self, marks: Option<Vec<CompareMark>>) {
+    pub fn set_compare(&mut self, marks: Option<Vec<CompareMark>>, cx: &mut gpui::Context<Self>) {
         self.compare = marks;
+        cx.notify();
     }
 
     pub fn is_comparing(&self) -> bool {
@@ -31,7 +34,7 @@ impl FileList {
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
-    pub fn select_differences(&mut self) {
+    pub fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = &self.compare else { return };
         let items: Vec<u32> =
             self.view.iter().copied().filter(|&i| marks.get(i as usize).is_some_and(|k| k.differs())).collect();
@@ -39,6 +42,7 @@ impl FileList {
         for item in items {
             self.sel.set(item, true);
         }
+        cx.notify();
     }
 
     /// "Compare: 2 only here · 1 newer" for the status bar, or "Compare: same contents".
@@ -62,19 +66,19 @@ impl FileList {
 }
 
 /// Color of a compare mark (none for items that are the same).
-pub(super) fn color(mark: CompareMark, p: &Palette) -> Option<Color32> {
+pub(super) fn color(mark: CompareMark, p: &Palette) -> Option<Rgba> {
     match mark {
         CompareMark::Same => None,
-        CompareMark::OnlyHere => Some(Color32::from_rgb(0x3C, 0xA0, 0x5A)),
+        CompareMark::OnlyHere => Some(gpui::rgb(0x3CA05A)),
         CompareMark::Newer => Some(p.accent),
         CompareMark::Older => Some(p.text_tertiary),
-        CompareMark::Different => Some(Color32::from_rgb(0xD2, 0x99, 0x22)),
+        CompareMark::Different => Some(gpui::rgb(0xD29922)),
     }
 }
 
 /// The bar at the left edge of an item that differs.
-pub(super) fn bar(painter: &Painter, rect: Rect, mark: Option<CompareMark>, p: &Palette) {
+pub(super) fn bar(painter: &mut Painter, rect: Rect, mark: Option<CompareMark>, p: &Palette) {
     let Some(color) = mark.and_then(|k| color(k, p)) else { return };
-    let r = Rect::from_min_max(pos2(rect.left() + 1.0, rect.top() + 4.0), pos2(rect.left() + 4.0, rect.bottom() - 4.0));
-    painter.rect_filled(r, m::RADIUS_CONTROL as f32 / 2.0, color);
+    let r = Rect::from_min_max(v2(rect.left() + 1.0, rect.top() + 4.0), v2(rect.left() + 4.0, rect.bottom() - 4.0));
+    painter.rect(r, m::RADIUS_CONTROL as f32 / 2.0, color);
 }

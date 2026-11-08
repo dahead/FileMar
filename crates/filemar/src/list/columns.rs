@@ -1,30 +1,65 @@
 //! Columns of the details view: arrangement from the settings, and the header – click sorts, dragging a border
-//! resizes, dragging a header reorders (the others show the insertion point), right-click shows/hides columns.
+//! resizes, dragging a header reorders (the others show the insertion point), right-click shows/hides columns
+//! ([`ListEvent::ColumnMenu`] with [`FileList::column_menu_entries`]).
 
-use super::show::Frame;
-use super::{Env, FileList, Scope};
-use crate::theme::{metrics as m, mix};
-use egui::{Align2, Checkbox, CursorIcon, Rect, Sense, Stroke, Ui, pos2, vec2};
+use super::geom::{Rect, V2, v2};
+use super::text::{Align, Painter, Size};
+use super::{FileList, ListEvent, Scope};
+use crate::shared::Shared;
+use crate::theme::{Palette, metrics as m, mix};
+use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Column, Settings};
+use gpui::{BorrowAppContext as _, Context};
+
+/// Pointer movement before a pressed header starts moving.
+const DRAG_THRESHOLD: f32 = 4.0;
 
 #[derive(Default)]
 pub(super) struct HeaderState {
     /// Shown columns: (column, x offset from the left content edge, width).
     pub cols: Vec<(Column, f32, f32)>,
+    /// Column pressed (x where it was pressed, pointer offset inside it), until released or dragged.
+    press: Option<(Column, f32, f32)>,
     /// Column being dragged to a new position, with the pointer offset inside it.
     drag: Option<(Column, f32)>,
+    /// Column whose right border is dragged (pointer x and width at the start).
+    resize: Option<(Column, f32, f32)>,
+    /// The header bar in window coordinates and the x of the content's left edge (last paint).
+    pub bar: Rect,
+    left: f32,
 }
 
 impl HeaderState {
     pub fn total_width(&self) -> f32 {
         self.cols.last().map_or(0.0, |&(_, x, w)| x + w)
     }
+
+    /// The pointer is busy with the header (resize or move): the body ignores it.
+    pub fn is_busy(&self) -> bool {
+        self.press.is_some() || self.drag.is_some() || self.resize.is_some()
+    }
+
+    fn grip_at(&self, p: V2) -> Option<(Column, f32)> {
+        self.cols.iter().rev().find_map(|&(c, x, w)| {
+            let edge = self.left + x + w;
+            ((p.x - edge).abs() <= m::COLUMN_GRIP).then_some((c, w))
+        })
+    }
+
+    fn column_at(&self, p: V2) -> Option<(Column, f32)> {
+        self.cols.iter().find_map(|&(c, x, w)| (p.x >= self.left + x && p.x < self.left + x + w).then_some((c, x)))
+    }
+
+    /// Whether the pointer at `p` is on a border grip (resize cursor).
+    pub fn on_grip(&self, p: V2) -> bool {
+        self.resize.is_some() || (self.bar.contains(p) && self.grip_at(p).is_some())
+    }
 }
 
-/// Lays out the visible columns (the status column only in cloud folders; search results get "Folder" and, for a
-/// full-text search, "Match" right after the name).
+/// Lays out the visible columns (the status column only in cloud folders, Git only in repositories; search results
+/// get "Folder" and, for a full-text search, "Match" right after the name).
 pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, cloud: bool, git: bool, search: Option<Scope>) {
     h.cols.clear();
     let mut x = 0.0;
@@ -89,101 +124,173 @@ fn sort_key(c: Column) -> Option<SortKey> {
     }
 }
 
-/// Draws the sticky header at the top of the visible area and handles its interaction.
-pub(super) fn header(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut Env) {
-    let p = env.palette;
-    let top = frame.clip.min.y - m::LIST_HEADER_HEIGHT;
-    let bar = Rect::from_x_y_ranges(frame.clip.x_range(), top..=frame.clip.min.y);
-    let painter = ui.painter().with_clip_rect(bar);
-    painter.rect_filled(bar, 0, p.content);
-    painter.hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0, p.divider));
-    let left = frame.origin.x + m::LIST_MARGIN;
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let id = ui.scope_id().with("list_header");
+/// Draws the sticky header above the body: `bar` in window coordinates, `left` = x of the content's left edge.
+pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left: f32, pointer: V2, sort: SortKey) {
+    let p: &Palette = list.palette;
+    let h = &mut list.header;
+    h.bar = bar;
+    h.left = left;
+    painter.rect(bar, 0.0, p.content);
+    painter.rect(Rect::from_min_max(v2(bar.left(), bar.bottom() - 1.0), bar.max), 0.0, p.divider);
+    let descending = list.sort.descending;
+    let hover = (bar.contains(pointer) && h.drag.is_none() && h.resize.is_none()).then(|| h.column_at(pointer));
+    painter.clipped(bar, |pt| {
+        for &(c, x, w) in &h.cols {
+            let rect = Rect::from_min_size(v2(left + x, bar.top()), v2(w, m::LIST_HEADER_HEIGHT));
+            let pressed = h.press.is_some_and(|(pc, ..)| pc == c) || h.drag.is_some_and(|(d, _)| d == c);
+            let fill = if pressed {
+                Some(mix(p.content, p.text, 0.10))
+            } else if hover.flatten().is_some_and(|(hc, _)| hc == c) {
+                Some(mix(p.content, p.text, 0.05))
+            } else {
+                None
+            };
+            if let Some(fill) = fill {
+                pt.rect(rect.shrink2(v2(1.0, 2.0)), m::RADIUS_CONTROL as f32, fill);
+            }
+            let text_clip = rect.shrink2(v2(2.0, 0.0)).intersect(bar);
+            pt.clipped(text_clip, |pt| {
+                pt.text(
+                    v2(rect.left() + m::CELL_PAD, rect.center().y),
+                    Align::Left,
+                    label(c),
+                    Size::Body,
+                    p.text_secondary,
+                )
+            });
+            if sort_key(c) == Some(sort) {
+                sort_arrow(pt, v2(rect.center().x, rect.top() + 6.0), descending, p);
+            }
+            let line =
+                Rect::from_min_max(v2(rect.right() - 1.0, rect.top() + 7.0), v2(rect.right(), rect.bottom() - 7.0));
+            pt.rect(line, 0.0, p.divider);
+        }
+        if let Some((c, grab)) = h.drag {
+            let slot = h.cols.iter().take_while(|&&(_, x, w)| left + x + w / 2.0 < pointer.x).count();
+            let marker = h.cols.get(slot).map_or(left + h.total_width(), |&(_, x, _)| left + x);
+            pt.rect(Rect::from_min_max(v2(marker - 1.0, bar.top()), v2(marker + 1.0, bar.bottom())), 0.0, p.accent);
+            let w = h.cols.iter().find(|e| e.0 == c).map_or(100.0, |e| e.2);
+            let ghost = Rect::from_min_size(v2(pointer.x - grab, bar.top() + 2.0), v2(w, m::LIST_HEADER_HEIGHT - 4.0));
+            pt.rect(ghost, m::RADIUS_CONTROL as f32, super::text::faded(p.popup, 0.92));
+            pt.stroke(ghost, m::RADIUS_CONTROL as f32, 1.0, p.divider);
+            pt.text(v2(ghost.left() + m::CELL_PAD, ghost.center().y), Align::Left, label(c), Size::Body, p.text);
+        }
+    });
+}
 
-    // Free space right of the columns: the column menu.
-    let used = left + list.header.total_width();
-    if used < bar.right() {
-        let rest = Rect::from_x_y_ranges(used..=bar.right(), bar.y_range());
-        ui.interact(rest, id.with("rest"), Sense::click()).context_menu(|ui| column_menu(ui, env));
+/// Explorer-style sort indicator: a small chevron at the top center of the header cell.
+fn sort_arrow(painter: &mut Painter, center: V2, descending: bool, p: &Palette) {
+    let dy = if descending { 2.0 } else { -2.0 };
+    let points = [center + v2(-4.0, -dy), center + v2(0.0, dy), center + v2(4.0, -dy)];
+    painter.polyline(&points, 1.2, p.text_tertiary);
+}
+
+impl FileList {
+    /// Primary press on the header at window position `p`; returns whether the header took it.
+    pub(super) fn header_down(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
+        let h = &mut self.header;
+        if !h.bar.contains(p) {
+            return false;
+        }
+        if let Some((c, w)) = h.grip_at(p) {
+            h.resize = Some((c, p.x, w));
+        } else if let Some((c, x)) = h.column_at(p) {
+            h.press = Some((c, p.x, p.x - (h.left + x)));
+        }
+        cx.notify();
+        true
     }
 
-    let cols = list.header.cols.clone();
-    let mut reorder = None;
-    for &(c, x, w) in &cols {
-        let rect = Rect::from_min_size(pos2(left + x, top), vec2(w, m::LIST_HEADER_HEIGHT));
-        let resp = ui.interact(rect.intersect(bar), id.with(c.id()), Sense::click_and_drag());
-        let dragging = list.header.drag.is_some_and(|(d, _)| d == c);
-        let fill = if dragging || resp.is_pointer_button_down_on() {
-            Some(mix(p.content, p.text, 0.10))
-        } else if resp.hovered() {
-            Some(mix(p.content, p.text, 0.05))
-        } else {
-            None
-        };
-        if let Some(fill) = fill {
-            painter.rect_filled(rect.shrink2(vec2(1.0, 2.0)), m::RADIUS_CONTROL, fill);
+    /// Right press on the header: the column menu.
+    pub(super) fn header_menu(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
+        if !self.header.bar.contains(p) {
+            return false;
         }
-        let text_pos = pos2(rect.left() + m::CELL_PAD, rect.center().y);
-        let text_clip = painter.with_clip_rect(rect.shrink2(vec2(2.0, 0.0)).intersect(bar));
-        text_clip.text(text_pos, Align2::LEFT_CENTER, label(c), font.clone(), p.text_secondary);
-        let key = sort_key(c);
-        if key.is_some_and(|k| k == env.settings.sort.key) {
-            sort_arrow(&painter, pos2(rect.center().x, rect.top() + 6.0), env.settings.sort.descending, p);
-        }
-        painter.vline(rect.right() - 0.5, (rect.top() + 7.0)..=(rect.bottom() - 7.0), Stroke::new(1.0, p.divider));
+        cx.emit(ListEvent::ColumnMenu(p.to_point()));
+        true
+    }
 
-        if resp.clicked()
-            && let Some(key) = key
+    /// Pointer moved with the primary button down; returns whether the header has the pointer.
+    pub(super) fn header_drag(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
+        let h = &mut self.header;
+        if let Some((c, x0, w0)) = h.resize {
+            let width = (w0 + p.x - x0).max(m::COLUMN_MIN_WIDTH);
+            // Live while dragging; written to disk on release.
+            cx.update_global::<Shared, _>(|s, _| {
+                s.settings.column_widths.insert(c.id().to_owned(), width);
+            });
+            cx.notify();
+            return true;
+        }
+        if let Some((c, x0, grab)) = h.press
+            && (p.x - x0).abs() >= DRAG_THRESHOLD
         {
-            env.settings.sort = env.settings.sort.clicked(key);
-            env.settings_changed = true;
+            h.press = None;
+            h.drag = Some((c, grab));
         }
-        if resp.drag_started() {
-            let grab = resp.interact_pointer_pos().map_or(0.0, |pos| pos.x - rect.left());
-            list.header.drag = Some((c, grab));
+        if h.drag.is_some() || h.press.is_some() {
+            cx.notify();
+            return true;
         }
-        if dragging && resp.drag_stopped() {
-            reorder = Some(c);
-        }
-        resp.context_menu(|ui| column_menu(ui, env));
+        false
     }
 
-    // Border grips after the cells, so they win the pointer.
-    for &(c, x, w) in &cols {
-        let edge = left + x + w;
-        let grip = Rect::from_x_y_ranges((edge - m::COLUMN_GRIP)..=(edge + m::COLUMN_GRIP), bar.y_range());
-        let resp = ui.interact(grip.intersect(bar), id.with(("grip", c.id())), Sense::drag());
-        if resp.hovered() || resp.dragged() {
-            ui.ctx().set_cursor_icon(CursorIcon::ResizeColumn);
+    /// Primary release: a click sorts, a moved column lands in its new place, a resize is saved.
+    pub(super) fn header_up(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
+        let h = &mut self.header;
+        if h.resize.take().is_some() {
+            cx.update_global::<Shared, _>(|s, _| s.save_settings());
+            return true;
         }
-        if resp.dragged() {
-            let width = (w + resp.drag_delta().x).max(m::COLUMN_MIN_WIDTH);
-            env.settings.column_widths.insert(c.id().to_owned(), width);
+        if let Some((c, ..)) = h.press.take() {
+            if let Some(key) = sort_key(c) {
+                cx.update_global::<Shared, _>(|s, _| {
+                    s.settings.sort = s.settings.sort.clicked(key);
+                    s.save_settings();
+                });
+            }
+            return true;
         }
-        if resp.drag_stopped() {
-            env.settings_changed = true;
+        if let Some((c, _)) = h.drag.take() {
+            let left = h.left;
+            let slot = h.cols.iter().take_while(|&&(_, x, w)| left + x + w / 2.0 < p.x).count();
+            let cols = h.cols.clone();
+            cx.update_global::<Shared, _>(|s, _| {
+                move_column(&mut s.settings, &cols, c, slot);
+                s.save_settings();
+            });
+            cx.notify();
+            return true;
         }
+        false
     }
 
-    if let Some((c, grab)) = list.header.drag {
-        let pointer = ui.ctx().pointer_latest_pos().unwrap_or_default().x;
-        let slot = cols.iter().take_while(|&&(_, x, w)| left + x + w / 2.0 < pointer).count();
-        let marker = cols.get(slot).map_or(left + list.header.total_width(), |&(_, x, _)| left + x);
-        painter.vline(marker, bar.y_range(), Stroke::new(2.0, p.accent));
-        let w = cols.iter().find(|e| e.0 == c).map_or(100.0, |e| e.2);
-        let ghost = Rect::from_min_size(pos2(pointer - grab, top + 2.0), vec2(w, m::LIST_HEADER_HEIGHT - 4.0));
-        painter.rect_filled(ghost, m::RADIUS_CONTROL, p.popup.gamma_multiply(0.92));
-        painter.rect_stroke(ghost, m::RADIUS_CONTROL, Stroke::new(1.0, p.divider), egui::StrokeKind::Inside);
-        let pos = pos2(ghost.left() + m::CELL_PAD, ghost.center().y);
-        painter.text(pos, Align2::LEFT_CENTER, label(c), font, p.text);
-        if let Some(c) = reorder {
-            move_column(env.settings, &cols, c, slot);
-            env.settings_changed = true;
-            list.header.drag = None;
-        } else if !ui.input(|i| i.pointer.any_down()) {
-            list.header.drag = None;
-        }
+    /// Entries of the column menu (right click on the header): every column with a check mark; Name stays.
+    pub fn column_menu_entries(&self, cx: &gpui::App) -> Vec<MenuEntry> {
+        let settings = &Shared::get(cx).settings;
+        Column::ALL
+            .iter()
+            .map(|&c| {
+                let on = settings.columns.contains(&c);
+                let text = match c {
+                    Column::Status => t("Status (cloud folders)"),
+                    Column::Git => t("Git (repositories)"),
+                    _ => label(c),
+                };
+                MenuEntry::item(text, move |_, cx| {
+                    cx.update_global::<Shared, _>(|s, _| {
+                        if on {
+                            s.settings.columns.retain(|&x| x != c);
+                        } else {
+                            s.settings.columns.push(c);
+                        }
+                        s.save_settings();
+                    });
+                })
+                .checked(on)
+                .enabled(c != Column::Name)
+            })
+            .collect()
     }
 }
 
@@ -196,32 +303,5 @@ fn move_column(settings: &mut Settings, shown: &[(Column, f32, f32)], c: Column,
     match before.and_then(|b| settings.columns.iter().position(|&x| x == b)) {
         Some(pos) => settings.columns.insert(pos, c),
         None => settings.columns.push(c),
-    }
-}
-
-/// Explorer-style sort indicator: a small chevron at the top center of the header cell.
-fn sort_arrow(painter: &egui::Painter, center: egui::Pos2, descending: bool, p: &crate::theme::Palette) {
-    let dy = if descending { 2.0 } else { -2.0 };
-    let stroke = Stroke::new(1.2, p.text_tertiary);
-    painter.line_segment([center + vec2(-4.0, -dy), center + vec2(0.0, dy)], stroke);
-    painter.line_segment([center + vec2(0.0, dy), center + vec2(4.0, -dy)], stroke);
-}
-
-fn column_menu(ui: &mut Ui, env: &mut Env) {
-    for c in Column::ALL {
-        let mut on = env.settings.columns.contains(&c);
-        let text = match c {
-            Column::Status => t("Status (cloud folders)"),
-            Column::Git => t("Git (repositories)"),
-            _ => label(c),
-        };
-        if ui.add_enabled(c != Column::Name, Checkbox::new(&mut on, text)).changed() {
-            if on {
-                env.settings.columns.push(c);
-            } else {
-                env.settings.columns.retain(|&x| x != c);
-            }
-            env.settings_changed = true;
-        }
     }
 }

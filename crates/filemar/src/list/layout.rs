@@ -2,8 +2,8 @@
 //! is, which rows are visible, which row is under the pointer, and where the arrow keys lead. Everything is
 //! computed from the row number – no per-item layout state – so 100,000 items cost nothing until they are seen.
 
+use super::geom::{Rect, V2, v2};
 use crate::theme::metrics as m;
-use egui::{Pos2, Rect, Vec2, pos2, vec2};
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug)]
@@ -13,7 +13,7 @@ pub enum Layout {
     /// Columns filled top to bottom, scrolling sideways (Explorer's list view).
     List { row_h: f32, col_w: f32, rows: usize },
     /// Cells filled left to right, scrolling down (tiles, icons).
-    Grid { cell: Vec2, cols: usize },
+    Grid { cell: V2, cols: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +39,7 @@ impl Layout {
     }
 
     /// List columns for icons of `icon` points (zoom).
-    pub fn list(viewport: Vec2, icon: f32) -> Layout {
+    pub fn list(viewport: V2, icon: f32) -> Layout {
         let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ITEM_HEIGHT);
         let col_w = m::LIST_COLUMN_WIDTH + (icon - m::ICON_SMALL).max(0.0) * 4.0;
         let rows = (((viewport.y - 2.0 * M) / row_h).floor() as usize).max(1);
@@ -47,37 +47,37 @@ impl Layout {
     }
 
     /// Tiles for icons of `icon` points (zoom).
-    pub fn tiles(viewport: Vec2, icon: f32) -> Layout {
+    pub fn tiles(viewport: V2, icon: f32) -> Layout {
         let w = m::TILE_WIDTH + (icon - m::TILE_ICON) * 2.0;
         let h = (icon + 2.0 * m::ZOOM_ROW_PAD).max(m::TILE_HEIGHT);
-        Layout::grid(vec2(w, h), viewport)
+        Layout::grid(v2(w, h), viewport)
     }
 
-    pub fn grid(cell: Vec2, viewport: Vec2) -> Layout {
+    pub fn grid(cell: V2, viewport: V2) -> Layout {
         let cols = (((viewport.x - 2.0 * M + GAP) / (cell.x + GAP)).floor() as usize).max(1);
         Layout::Grid { cell, cols }
     }
 
-    pub fn content_size(&self, n: usize, viewport: Vec2) -> Vec2 {
+    pub fn content_size(&self, n: usize, viewport: V2) -> V2 {
         match *self {
-            Layout::Details { row_h, top, width } => vec2(width + 2.0 * M, top + n as f32 * row_h + M),
-            Layout::List { col_w, rows, .. } => vec2(n.div_ceil(rows) as f32 * col_w + 2.0 * M, viewport.y),
-            Layout::Grid { cell, cols } => vec2(viewport.x, n.div_ceil(cols) as f32 * (cell.y + GAP) + 2.0 * M),
+            Layout::Details { row_h, top, width } => v2(width + 2.0 * M, top + n as f32 * row_h + M),
+            Layout::List { col_w, rows, .. } => v2(n.div_ceil(rows) as f32 * col_w + 2.0 * M, viewport.y),
+            Layout::Grid { cell, cols } => v2(viewport.x, n.div_ceil(cols) as f32 * (cell.y + GAP) + 2.0 * M),
         }
     }
 
     pub fn item_rect(&self, row: usize) -> Rect {
         match *self {
             Layout::Details { row_h, top, width } => {
-                Rect::from_min_size(pos2(M, top + row as f32 * row_h), vec2(width, row_h))
+                Rect::from_min_size(v2(M, top + row as f32 * row_h), v2(width, row_h))
             }
             Layout::List { row_h, col_w, rows } => {
                 let (col, line) = (row / rows, row % rows);
-                Rect::from_min_size(pos2(M + col as f32 * col_w, M + line as f32 * row_h), vec2(col_w - GAP, row_h))
+                Rect::from_min_size(v2(M + col as f32 * col_w, M + line as f32 * row_h), v2(col_w - GAP, row_h))
             }
             Layout::Grid { cell, cols } => {
                 let (line, col) = (row / cols, row % cols);
-                Rect::from_min_size(pos2(M + col as f32 * (cell.x + GAP), M + line as f32 * (cell.y + GAP)), cell)
+                Rect::from_min_size(v2(M + col as f32 * (cell.x + GAP), M + line as f32 * (cell.y + GAP)), cell)
             }
         }
     }
@@ -97,7 +97,7 @@ impl Layout {
     }
 
     /// The row under `p`, if any.
-    pub fn hit(&self, p: Pos2, n: usize) -> Option<usize> {
+    pub fn hit(&self, p: V2, n: usize) -> Option<usize> {
         let row = match *self {
             Layout::Details { row_h, top, width } => {
                 if p.y < top || p.x < M || p.x > M + width {
@@ -139,7 +139,7 @@ impl Layout {
     }
 
     /// Rows per page for Page Up / Page Down.
-    pub fn page(&self, viewport: Vec2) -> usize {
+    pub fn page(&self, viewport: V2) -> usize {
         match *self {
             Layout::Details { row_h, top, .. } => (((viewport.y - top) / row_h).floor() as usize).max(1),
             Layout::List { rows, .. } => rows,

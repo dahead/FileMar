@@ -1,9 +1,10 @@
 //! "Open file location" (search results), "Create shortcut" and "Open in terminal" of the list.
 
-use super::{Async, FileList};
+use super::FileList;
+use super::receive::Async;
 
 use filemar_core::naming::unique_name;
-use filemar_core::settings::Settings;
+use gpui::Context;
 use std::path::PathBuf;
 
 impl FileList {
@@ -13,22 +14,22 @@ impl FileList {
     }
 
     /// Shows the folder of the selected search result with the item selected.
-    pub fn open_file_location(&mut self, settings: &Settings) {
+    pub fn open_file_location(&mut self, cx: &mut Context<Self>) {
         let Some(i) = self.sel.in_order(&self.view).next() else { return };
         let (folder, name) = (self.item_folder(i as usize), self.listing.name(i as usize).to_owned());
-        self.navigate(folder, settings);
+        self.navigate(folder, cx);
         self.reselect = Some(vec![name]);
     }
 
     /// The folder was opened from outside in this tab: shows it unfiltered (reading it again) and selects `select`
     /// once it is read.
-    pub fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, settings: &Settings) {
-        if self.search.is_some() {
-            self.navigate(folder, settings);
+    pub fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, cx: &mut Context<Self>) {
+        if self.search.is_some() || folder != self.folder {
+            self.navigate(folder, cx);
         } else {
             self.reset_find();
             self.rebuild_view();
-            self.refresh();
+            self.refresh(cx);
         }
         if let Some(name) = select {
             self.reselect = Some(vec![name]);
@@ -42,7 +43,7 @@ impl FileList {
         if targets.is_empty() || self.is_read_only() {
             return;
         }
-        let (platform, dir, tx, ctx) = (self.platform, self.folder.clone(), self.async_tx.clone(), self.ctx.clone());
+        let (platform, dir, send) = (self.platform, self.folder.clone(), self.sender());
         let lnk = platform.capabilities().shell_links;
         let _ = std::thread::Builder::new().name("create-link".into()).spawn(move || {
             for target in targets {
@@ -53,9 +54,7 @@ impl FileList {
                     unique_name(&dir, &filemar_core::tf!("Link to {}", name), target.is_dir(), "")
                 };
                 if let Err(e) = platform.create_link(&target, &link) {
-                    let _ = tx.send(Async::Error(filemar_core::tf!("Cannot create a shortcut to “{}”: {}", name, e)));
-                    ctx.request_repaint();
-                    return;
+                    return send(Async::Error(filemar_core::tf!("Cannot create a shortcut to “{}”: {}", name, e)));
                 }
             }
         });
@@ -76,11 +75,10 @@ impl FileList {
             [one] => one.clone(),
             _ => self.folder.clone(),
         };
-        let (platform, tx, ctx) = (self.platform, self.async_tx.clone(), self.ctx.clone());
+        let (platform, send) = (self.platform, self.sender());
         let _ = std::thread::Builder::new().name("open-terminal".into()).spawn(move || {
             if let Err(e) = platform.open_terminal(&dir) {
-                let _ = tx.send(Async::Error(filemar_core::tf!("Cannot open a terminal: {}", e)));
-                ctx.request_repaint();
+                send(Async::Error(filemar_core::tf!("Cannot open a terminal: {}", e)));
             }
         });
     }

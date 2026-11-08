@@ -148,15 +148,16 @@ pub fn steps() -> Vec<StepFn<State>> {
             let file = s.root.join("trash-test.txt");
             let trashed = task(e, s.task).and_then(|t| t.outcome.as_ref()).map_or(0, |o| o.trashed.len());
             let gone = !file.exists() && trashed == 1;
-            let restored = gone && e.shared.platform.trash().restore(&file).is_ok() && file.exists();
+            let restored = gone && e.shared().platform.trash().restore(&file).is_ok() && file.exists();
             let (_, text) = errors(e, s.task);
             e.check(
                 "Trash: moved there and restored",
                 gone && restored,
                 format!("trashed={gone} restored={restored} {text}"),
             );
-            let summary = e.shared.ops.summary();
-            e.check("No operation left running", e.shared.ops.active_count() == 0, summary);
+            let ops = crate::ops::Operations::get(e.cx);
+            let (summary, active) = (ops.summary(), ops.active_count());
+            e.check("No operation left running", active == 0, summary);
             fs_util::remove_tree(&s.root);
         }),
     ]

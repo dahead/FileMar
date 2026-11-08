@@ -1,5 +1,5 @@
 //! `FILEMAR_BENCH_ONLY=zip`: ZIP folders through the window – compress the selection, browse inside the archive
-//! (read-only, Up leaves it), a missing folder inside it, extract here twice ("(2)"); a screenshot of the ZIP view.
+//! (read-only, Up leaves it), a missing folder inside it, extract here twice ("(2)").
 //! Zip slip and "never overwrite" are covered by the core tests (`zip_archive::tests`). Test files in
 //! `<temp>/filemar-ziptest`.
 
@@ -45,7 +45,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             let _ = std::fs::write(src.join("docs").join("manual.md"), "# Manual");
             let _ = std::fs::write(src.join("docs").join("deep").join("data.json"), "{}");
             e.sort_by_name();
-            e.app.bench_open_tab(src);
+            e.open_tab(src);
         }),
         loaded(),
         act(|_, e| {
@@ -66,20 +66,13 @@ pub fn steps() -> Vec<StepFn<State>> {
                 .as_ref()
                 .is_ok_and(|x| x == "docs/,docs/deep/,docs/deep/data.json,docs/manual.md,empty/,readme.txt");
             e.check("Compress: files, subfolders and the empty folder", ok, format!("{entries:?}"));
-            e.app.bench_open_tab(s.zip().join("docs"));
+            e.open_tab(s.zip().join("docs"));
         }),
         loaded(),
         act(|_, e| {
             let shown = e.list_names().0.join(",");
-            let read_only = e.app.bench_tabs().active_list().is_some_and(|l| l.is_read_only());
+            let read_only = e.read(|r, cx| r.active_list().is_some_and(|l| l.read(cx).is_read_only()));
             e.check("Browse a folder inside the ZIP (read-only)", shown == "deep,manual.md" && read_only, shown);
-            if !e.request_capture() {
-                e.note("screenshots need the CPU renderer");
-            }
-        }),
-        frames(1),
-        act(|_, e| {
-            e.save_capture("zip-view");
             e.run(Cmd::ParentFolder);
         }),
         loaded(),
@@ -92,13 +85,13 @@ pub fn steps() -> Vec<StepFn<State>> {
         act(|s: &mut State, e| {
             let left = e.active_path() == s.source();
             e.check("Up from the ZIP's root: the folder holding it", left, e.active_path().display().to_string());
-            e.app.bench_open_tab(s.zip().join("missing"));
+            e.open_tab(s.zip().join("missing"));
         }),
         loaded(),
         act(|s: &mut State, e| {
             let (_, error) = e.list_messages();
             e.check("A missing folder inside the ZIP is an error", error.is_some(), format!("{error:?}"));
-            e.app.bench_open_tab(s.source());
+            e.open_tab(s.source());
         }),
         loaded(),
         act(|_, e| {

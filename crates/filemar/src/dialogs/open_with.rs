@@ -1,117 +1,144 @@
 //! "Open with …" where the system has no dialog of its own (Linux): the applications that can open the file (from
-//! the desktop entries, read on a worker), the default one first and selected; Enter or a double click opens.
+//! the desktop entries, read on a worker), the default one first and selected; Up/Down choose, Enter or a double
+//! click opens, Esc cancels.
 
-use crate::theme::{Palette, metrics as m};
-use egui::{RichText, Sense, Ui, vec2};
+use super::{DialogEvent, spawn_worker};
+use crate::shared::Shared;
+use crate::theme::{metrics as m, mix};
+use crate::widgets::controls::{self, on_accent};
+use crate::widgets::{button, modal, primary_button};
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_platform::{AppInfo, ParentWindow, Platform};
+use gpui::{
+    App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Task, Window, div,
+    prelude::FluentBuilder as _, px,
+};
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
 
 pub struct OpenWith {
     platform: &'static dyn Platform,
     path: PathBuf,
     apps: Option<Vec<AppInfo>>,
-    rx: Option<Receiver<Vec<AppInfo>>>,
     selected: usize,
+    focus: FocusHandle,
+    _task: Task<()>,
+}
+
+impl EventEmitter<DialogEvent> for OpenWith {}
+
+impl Focusable for OpenWith {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
 }
 
 impl OpenWith {
-    pub fn open(platform: &'static dyn Platform, path: PathBuf, ctx: &egui::Context) -> Self {
-        let (tx, rx) = channel();
-        let (file, ctx) = (path.clone(), ctx.clone());
-        let _ = std::thread::Builder::new().name("open-with".into()).spawn(move || {
+    pub fn new(platform: &'static dyn Platform, path: PathBuf, cx: &mut Context<Self>) -> Self {
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let file = path.clone();
+        spawn_worker("open-with", move || {
             let mut apps = platform.apps_for(&file);
             apps.sort_by_key(|a| (!a.is_default, a.name.to_lowercase()));
             let _ = tx.send(apps);
-            ctx.request_repaint();
         });
-        Self { platform, path, apps: None, rx: Some(rx), selected: 0 }
+        let task = cx.spawn(async move |this, cx| {
+            let Ok(apps) = rx.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                this.apps = Some(apps);
+                cx.notify();
+            });
+        });
+        OpenWith { platform, path, apps: None, selected: 0, focus: cx.focus_handle(), _task: task }
     }
 
-    /// Draws the dialog; returns true when it is done (opened or cancelled).
-    pub fn ui(&mut self, ui: &mut Ui, p: &Palette) -> bool {
-        if let Some(apps) = self.rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
-            self.apps = Some(apps);
-            self.rx = None;
-        }
-        ui.set_width(m::DIALOG_WIDTH);
-        let name = self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        ui.label(RichText::new(tf!("Open “{}” with", name)).size(m::FONT_HEADING).strong());
-        ui.add_space(8.0);
-        let mut open = None;
-        match &self.apps {
-            None => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(RichText::new(t("Looking for applications …")).color(p.text_secondary));
-                });
-            }
-            Some(apps) if apps.is_empty() => {
-                ui.label(RichText::new(t("No application for this file type was found.")).color(p.text_secondary));
-            }
-            Some(apps) => {
-                let (up, down, enter) = ui.input(|i| {
-                    (
-                        i.key_pressed(egui::Key::ArrowUp),
-                        i.key_pressed(egui::Key::ArrowDown),
-                        i.key_pressed(egui::Key::Enter),
-                    )
-                });
-                if up {
-                    self.selected = self.selected.saturating_sub(1);
-                }
-                if down {
-                    self.selected = (self.selected + 1).min(apps.len() - 1);
-                }
-                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                    for (i, app) in apps.iter().enumerate() {
-                        let size = vec2(ui.available_width(), m::MENU_ITEM_HEIGHT);
-                        let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-                        let visuals = ui.visuals();
-                        if i == self.selected {
-                            ui.painter().rect_filled(rect, m::RADIUS_CONTROL, visuals.selection.bg_fill);
-                        } else if resp.hovered() {
-                            ui.painter().rect_filled(rect, m::RADIUS_CONTROL, visuals.widgets.hovered.weak_bg_fill);
-                        }
-                        let label = if app.is_default { tf!("{} (default)", app.name) } else { app.name.clone() };
-                        let font = egui::TextStyle::Body.resolve(ui.style());
-                        let at = rect.left_center() + vec2(10.0, 0.0);
-                        ui.painter().text(at, egui::Align2::LEFT_CENTER, label, font, p.text);
-                        if resp.clicked() {
-                            self.selected = i;
-                        }
-                        if resp.double_clicked() {
-                            open = Some(i);
-                        }
-                    }
-                });
-                if enter {
-                    open = Some(self.selected);
-                }
-            }
-        }
-        ui.add_space(12.0);
-        let mut done = false;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button(t("Cancel")).clicked() {
-                done = true;
-            }
-            let ready = self.apps.as_ref().is_some_and(|a| !a.is_empty());
-            if ui.add_enabled(ready, egui::Button::new(t("Open"))).clicked() {
-                open = Some(self.selected);
+    /// Opens the file with application `index` (on a worker) and closes the dialog.
+    fn open(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(app) = self.apps.as_ref().and_then(|a| a.get(index)).cloned() else { return };
+        let (platform, path) = (self.platform, self.path.clone());
+        spawn_worker("open-with", move || {
+            if let Err(e) = platform.open_with(&path, Some(&app), ParentWindow(0)) {
+                eprintln!("cannot open {} with {}: {e}", path.display(), app.name);
             }
         });
-        if let Some(app) = open.and_then(|i| self.apps.as_ref()?.get(i).cloned()) {
-            let (platform, path) = (self.platform, self.path.clone());
-            let _ = std::thread::Builder::new().name("open-with".into()).spawn(move || {
-                if let Err(e) = platform.open_with(&path, Some(&app), ParentWindow(0)) {
-                    eprintln!("cannot open {} with {}: {e}", path.display(), app.name);
-                }
-            });
-            done = true;
+        cx.emit(DialogEvent::Close);
+    }
+
+    fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let count = self.apps.as_ref().map_or(0, Vec::len);
+        match e.keystroke.key.as_str() {
+            "up" => self.selected = self.selected.saturating_sub(1),
+            "down" => self.selected = (self.selected + 1).min(count.saturating_sub(1)),
+            "enter" => self.open(self.selected, cx),
+            "escape" => cx.emit(DialogEvent::Close),
+            _ => return,
         }
-        done
+        cx.stop_propagation();
+        cx.notify();
+    }
+}
+
+impl Render for OpenWith {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let name = self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let body = match &self.apps {
+            None => div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .child(controls::busy_indicator("apps", 80.0, p))
+                .child(div().text_color(p.text_secondary).child(t("Looking for applications …"))),
+            Some(apps) if apps.is_empty() => {
+                div().text_color(p.text_secondary).child(t("No application for this file type was found."))
+            }
+            Some(apps) => {
+                let mut list = div().id("apps").flex().flex_col().max_h(px(320.0)).overflow_y_scroll();
+                for (i, app) in apps.iter().enumerate() {
+                    let selected = i == self.selected;
+                    let label = if app.is_default { tf!("{} (default)", app.name) } else { app.name.clone() };
+                    list = list.child(
+                        div()
+                            .id(("app", i))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .h(px(m::MENU_ITEM_HEIGHT))
+                            .px(px(10.0))
+                            .rounded(px(m::RADIUS_CONTROL as f32))
+                            .when(selected, |d| d.bg(p.accent).text_color(on_accent(p)))
+                            .when(!selected, |d| d.hover(|s| s.bg(mix(p.popup, p.text, 0.08))))
+                            .child(label)
+                            .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
+                                this.selected = i;
+                                if e.click_count() >= 2 {
+                                    this.open(i, cx);
+                                }
+                                cx.notify();
+                            })),
+                    );
+                }
+                div().child(list)
+            }
+        };
+        let ready = self.apps.as_ref().is_some_and(|a| !a.is_empty());
+        let open = if ready {
+            primary_button("open", t("Open"), p).on_click(cx.listener(|this, _, _, cx| this.open(this.selected, cx)))
+        } else {
+            crate::widgets::controls::disabled_button("open", t("Open"), p)
+        };
+        modal::dialog_frame(m::DIALOG_WIDTH, p)
+            .id("open-with")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .child(controls::heading(tf!("Open “{}” with", name), m::FONT_HEADING).mb(px(8.0)))
+            .child(body)
+            .child(modal::button_row([
+                open.into_any_element(),
+                button("cancel", t("Cancel"), p)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Close)))
+                    .into_any_element(),
+            ]))
     }
 }

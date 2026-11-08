@@ -1,56 +1,125 @@
 //! Batch rename (F2 with several items selected): search and replace (literal or regex), a name pattern with
-//! `{name}`, `{n}`, `{date}`, `{today}`, case conversion, and a live preview that marks conflicts. The renames run on
-//! a worker and become one undo step.
+//! `{name}`, `{n}`, `{date}`, `{today}`, case conversion, and a live preview that marks conflicts. The preview is
+//! computed on the UI thread from names in memory (no I/O); the renames run on a worker and come back as one
+//! [`RenameOutcome::Done`] for the undo stack. The drawing is in `rename_view`.
 
-use crate::theme::{Palette, metrics as m};
+use super::{cycle_focus, spawn_worker};
+use crate::widgets::number_field::{NumberEvent, NumberField};
+use crate::widgets::{InputEvent, TextInput};
 use chrono::{Local, TimeZone};
-use egui::{RichText, Ui};
 use filemar_core::i18n::t;
-use filemar_core::rename::{
-    self, CaseChange, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource, Scope,
-};
+use filemar_core::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource};
 use filemar_platform::Platform;
+use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window};
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
 
 pub enum RenameOutcome {
-    /// Still open.
-    Open,
     Cancelled,
-    /// Renames done (for the undo stack and the status bar), in `folder`.
+    /// Renames done (for the undo stack and the status bar), in `folder`; `options` are remembered for next time.
     Done {
         folder: PathBuf,
         result: RenameResult,
+        options: RenameOptions,
     },
 }
 
 pub struct BatchRename {
     platform: &'static dyn Platform,
     folder: PathBuf,
-    sources: Vec<RenameSource>,
+    pub(super) sources: Vec<RenameSource>,
     /// Name keys (case rules of the platform) of everything in the folder.
     existing: HashSet<String>,
     pub options: RenameOptions,
     computed: Option<RenameOptions>,
-    previews: Vec<RenamePreview>,
-    running: Option<Receiver<RenameResult>>,
-    first_frame: bool,
+    pub(super) previews: Vec<RenamePreview>,
+    pub(super) running: bool,
+    _task: Option<Task<()>>,
+    pub(super) search: Entity<TextInput>,
+    pub(super) replace: Entity<TextInput>,
+    pub(super) pattern: Entity<TextInput>,
+    pub(super) start: Entity<NumberField>,
+    pub(super) digits: Entity<NumberField>,
+    pub(super) focus: FocusHandle,
+    _subs: Vec<Subscription>,
+}
+
+impl EventEmitter<RenameOutcome> for BatchRename {}
+
+/// The dialog opens with the Find field focused.
+impl Focusable for BatchRename {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.search.read(cx).focus_handle(cx)
+    }
 }
 
 fn date(unix: i64) -> String {
     Local.timestamp_opt(unix, 0).single().map(|t| t.format("%Y-%m-%d").to_string()).unwrap_or_default()
 }
 
+/// Which text field an input belongs to.
+#[derive(Clone, Copy)]
+enum Field {
+    Search,
+    Replace,
+    Pattern,
+}
+
 impl BatchRename {
+    /// Renames `sources` in `folder`; `existing` holds the name keys of everything in the folder (conflicts),
+    /// `options` the last used options.
     pub fn new(
         platform: &'static dyn Platform,
         folder: PathBuf,
         sources: Vec<RenameSource>,
         existing: HashSet<String>,
         options: RenameOptions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> Self {
-        Self {
+        let mut subs = Vec::new();
+        let mut input = |text: &str, placeholder: &str, field: Field, cx: &mut Context<Self>| {
+            let placeholder = placeholder.to_owned();
+            let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
+            input.update(cx, |i, cx| i.set_text(text, cx));
+            subs.push(cx.subscribe(&input, move |this, input, e: &InputEvent, cx| match e {
+                InputEvent::Changed => {
+                    let text = input.read(cx).text().to_owned();
+                    match field {
+                        Field::Search => this.options.search = text,
+                        Field::Replace => this.options.replace = text,
+                        Field::Pattern => this.options.pattern = text,
+                    }
+                    this.recompute();
+                    cx.notify();
+                }
+                InputEvent::Submit => this.start(cx),
+                InputEvent::Cancel => cx.emit(RenameOutcome::Cancelled),
+                _ => {}
+            }));
+            input
+        };
+        let search = input(&options.search, t("e.g. IMG_"), Field::Search, cx);
+        let replace = input(&options.replace, t("e.g. Holiday "), Field::Replace, cx);
+        let pattern = input(&options.pattern, "{name}_{n}", Field::Pattern, cx);
+        let start = cx.new(|cx| NumberField::new(i64::from(options.start), 0, 1_000_000, window, cx));
+        let digits = cx.new(|cx| NumberField::new(i64::from(options.digits), 1, 10, window, cx));
+        for (field, is_start) in [(&start, true), (&digits, false)] {
+            subs.push(cx.subscribe(field, move |this, _, e: &NumberEvent, cx| match e {
+                NumberEvent::Changed(v) => {
+                    if is_start {
+                        this.options.start = *v as u32;
+                    } else {
+                        this.options.digits = *v as u8;
+                    }
+                    this.recompute();
+                    cx.notify();
+                }
+                NumberEvent::Submit => this.start(cx),
+                NumberEvent::Cancel => cx.emit(RenameOutcome::Cancelled),
+            }));
+        }
+        let mut this = BatchRename {
             platform,
             folder,
             sources,
@@ -58,12 +127,22 @@ impl BatchRename {
             options,
             computed: None,
             previews: Vec::new(),
-            running: None,
-            first_frame: true,
-        }
+            running: false,
+            _task: None,
+            search,
+            replace,
+            pattern,
+            start,
+            digits,
+            focus: cx.focus_handle(),
+            _subs: subs,
+        };
+        this.recompute();
+        this
     }
 
-    fn recompute(&mut self) {
+    /// Recomputes the preview when the options changed.
+    pub(super) fn recompute(&mut self) {
         if self.computed.as_ref() == Some(&self.options) {
             return;
         }
@@ -80,188 +159,65 @@ impl BatchRename {
         self.computed = Some(self.options.clone());
     }
 
-    pub fn ui(&mut self, ui: &mut Ui, p: &Palette) -> RenameOutcome {
-        if let Some(rx) = &self.running {
-            return match rx.try_recv() {
-                Ok(result) => RenameOutcome::Done { folder: self.folder.clone(), result },
-                Err(_) => {
-                    ui.set_width(m::RENAME_DIALOG_WIDTH);
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(t("Renaming …"));
-                    });
-                    RenameOutcome::Open
-                }
-            };
+    /// Changes an option from a check box or choice and updates the preview.
+    pub(super) fn change(&mut self, f: impl FnOnce(&mut RenameOptions), cx: &mut Context<Self>) {
+        f(&mut self.options);
+        self.recompute();
+        cx.notify();
+    }
+
+    pub(super) fn changes(&self) -> usize {
+        self.previews.iter().filter(|r| r.is_change()).count()
+    }
+
+    /// The fields in Tab order.
+    pub(super) fn focus_order(&self, cx: &App) -> Vec<FocusHandle> {
+        vec![
+            self.search.read(cx).focus_handle(cx),
+            self.replace.read(cx).focus_handle(cx),
+            self.pattern.read(cx).focus_handle(cx),
+            self.start.read(cx).focus_handle(cx),
+            self.digits.read(cx).focus_handle(cx),
+        ]
+    }
+
+    pub(super) fn tab(&self, back: bool, window: &mut Window, cx: &mut App) {
+        cycle_focus(&self.focus_order(cx), back, window, cx);
+    }
+
+    /// The preview for the current options (self-test).
+    pub fn bench_previews(&mut self) -> &[RenamePreview] {
+        self.recompute();
+        &self.previews
+    }
+
+    /// "Rename n items" (self-test).
+    pub fn bench_start(&mut self, cx: &mut Context<Self>) {
+        self.start(cx);
+    }
+
+    /// Starts the renames on a worker ("Rename n items" or Enter); does nothing without changes.
+    pub(super) fn start(&mut self, cx: &mut Context<Self>) {
+        self.recompute();
+        if self.running || self.changes() == 0 {
+            return;
         }
-        self.recompute();
-        ui.set_width(m::RENAME_DIALOG_WIDTH);
-        ui.label(
-            RichText::new(filemar_core::tf!("Rename {} items", self.sources.len())).size(m::FONT_HEADING).strong(),
-        );
-        ui.add_space(10.0);
-        self.fields(ui, p);
-        ui.add_space(10.0);
-        self.preview_table(ui, p);
-        ui.add_space(10.0);
-
-        let changes = self.previews.iter().filter(|r| r.is_change()).count();
-        let problems = self.previews.iter().filter(|r| r.problem.is_some()).count();
-        let mut outcome = RenameOutcome::Open;
-        let (enter, escape) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
-        ui.horizontal(|ui| {
-            let mut summary = filemar_core::tf!("{} of {} will be renamed", changes, self.sources.len());
-            if problems > 0 {
-                summary.push_str(&filemar_core::tf!(" · {} with problems (skipped)", problems));
-            }
-            ui.label(RichText::new(summary).color(if problems > 0 {
-                ui.visuals().warn_fg_color
-            } else {
-                p.text_secondary
-            }));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(t("Cancel")).clicked() || escape {
-                    outcome = RenameOutcome::Cancelled;
-                }
-                let label = if changes == 1 {
-                    t("Rename 1 item").to_owned()
-                } else {
-                    filemar_core::tf!("Rename {} items", changes)
-                };
-                let button = ui.add_enabled(changes > 0, egui::Button::new(RichText::new(label).strong()));
-                let button =
-                    if changes == 0 { button.on_disabled_hover_text(t("No name changes yet")) } else { button };
-                if button.clicked() || (enter && changes > 0) {
-                    self.start(ui.ctx().clone());
-                }
-            });
-        });
-        outcome
-    }
-
-    fn fields(&mut self, ui: &mut Ui, p: &Palette) {
-        let o = &mut self.options;
-        egui::Grid::new("rename_fields").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-            ui.label(t("Find"));
-            ui.horizontal(|ui| {
-                let find =
-                    ui.add(egui::TextEdit::singleline(&mut o.search).hint_text(t("e.g. IMG_")).desired_width(220.0));
-                if self.first_frame {
-                    find.request_focus();
-                    self.first_frame = false;
-                }
-                ui.label(t("Replace with"));
-                ui.add(egui::TextEdit::singleline(&mut o.replace).hint_text(t("e.g. Holiday ")).desired_width(200.0));
-            });
-            ui.end_row();
-            ui.label("");
-            ui.horizontal(|ui| {
-                ui.checkbox(&mut o.use_regex, t("Regular expression"))
-                    .on_hover_text(t("Replace may use $1, ${name} for groups"));
-                ui.checkbox(&mut o.match_case, t("Match case"));
-                ui.checkbox(&mut o.replace_all, t("Replace all matches"));
-            });
-            ui.end_row();
-            ui.label(t("Apply to"));
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut o.scope, Scope::NameOnly, t("Name"));
-                ui.selectable_value(&mut o.scope, Scope::ExtensionOnly, t("Extension"));
-                ui.selectable_value(&mut o.scope, Scope::NameAndExtension, t("Name and extension"));
-            });
-            ui.end_row();
-            ui.label(t("New name"));
-            ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut o.pattern).hint_text("{name}_{n}").desired_width(220.0));
-                ui.label(RichText::new("{name} {n} {date} {today}").color(p.text_tertiary).monospace());
-            });
-            ui.end_row();
-            ui.label(t("Counter"));
-            ui.horizontal(|ui| {
-                ui.label(t("start at"));
-                ui.add(egui::DragValue::new(&mut o.start).range(0..=1_000_000));
-                ui.label(t("digits"));
-                ui.add(egui::DragValue::new(&mut o.digits).range(1..=10));
-            });
-            ui.end_row();
-            ui.label(t("Case"));
-            ui.horizontal(|ui| {
-                for (case, label) in [
-                    (CaseChange::Unchanged, t("Unchanged")),
-                    (CaseChange::Lower, t("lowercase")),
-                    (CaseChange::Upper, t("UPPERCASE")),
-                    (CaseChange::Title, t("Title Case")),
-                ] {
-                    ui.selectable_value(&mut o.case, case, label);
-                }
-            });
-            ui.end_row();
-        });
-    }
-
-    fn preview_table(&self, ui: &mut Ui, p: &Palette) {
-        let row_height = m::LIST_ITEM_HEIGHT;
-        let half = (m::RENAME_DIALOG_WIDTH - 24.0) / 2.0;
-        egui::Frame::NONE.fill(p.content).corner_radius(m::RADIUS_CONTROL).inner_margin(6).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    [half, 18.0],
-                    egui::Label::new(RichText::new(t("Current name")).small().color(p.text_secondary)),
-                );
-                ui.add_sized(
-                    [half, 18.0],
-                    egui::Label::new(RichText::new(t("New name")).small().color(p.text_secondary)),
-                );
-            });
-            egui::ScrollArea::vertical().max_height(280.0).auto_shrink([false, true]).show_rows(
-                ui,
-                row_height,
-                self.previews.len(),
-                |ui, rows| {
-                    for r in &self.previews[rows] {
-                        ui.horizontal(|ui| {
-                            ui.add_sized([half, row_height], egui::Label::new(&r.old).truncate());
-                            let (text, color) = match r.problem {
-                                Some(problem) => {
-                                    (format!("{}  –  {}", r.new, problem.message()), ui.visuals().error_fg_color)
-                                }
-                                None if r.new == r.old => (r.new.clone(), p.text_tertiary),
-                                None => (r.new.clone(), p.text),
-                            };
-                            ui.add_sized(
-                                [half, row_height],
-                                egui::Label::new(RichText::new(text).color(color)).truncate(),
-                            );
-                        });
-                    }
-                },
-            );
-        });
-    }
-
-    /// The preview of the current options (self-test).
-    pub fn bench_previews(&mut self) -> Vec<RenamePreview> {
-        self.recompute();
-        self.previews.clone()
-    }
-
-    /// Presses "Rename" (self-test); the result arrives like after the button.
-    pub fn bench_start(&mut self, ctx: egui::Context) {
-        self.recompute();
-        self.start(ctx);
-    }
-
-    fn start(&mut self, ctx: egui::Context) {
         let pairs: Vec<(String, String)> =
             self.previews.iter().filter(|r| r.is_change()).map(|r| (r.old.clone(), r.new.clone())).collect();
-        let (tx, rx) = channel();
+        let (tx, rx) = futures::channel::oneshot::channel();
         let folder = self.folder.clone();
         let case = self.platform.path_case();
-        let spawned = std::thread::Builder::new().name("batch-rename".into()).spawn(move || {
+        spawn_worker("batch-rename", move || {
             let _ = tx.send(rename::execute(&folder, &pairs, case));
-            ctx.request_repaint();
         });
-        if spawned.is_ok() {
-            self.running = Some(rx);
-        }
+        self.running = true;
+        self._task = Some(cx.spawn(async move |this, cx| {
+            let Ok(result) = rx.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                let (folder, options) = (this.folder.clone(), this.options.clone());
+                cx.emit(RenameOutcome::Done { folder, result, options });
+            });
+        }));
+        cx.notify();
     }
 }

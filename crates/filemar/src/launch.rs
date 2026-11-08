@@ -1,0 +1,153 @@
+//! The start of the process before GPUI runs: the command line read like Explorer's (`filemar_core::launch`), the
+//! single instance (later instances hand their command line to the first one and quit) and the windows to open.
+
+use filemar_core::launch::{self, Target};
+use filemar_core::session::{Session, TabState, WindowSession};
+use filemar_core::settings::Settings;
+use filemar_platform::instance::{self, Primary, Role};
+use std::path::{Path, PathBuf};
+
+/// Name of the single instance's socket. The GPUI port runs next to the egui app (`filemar`) until the switch, so
+/// it has its own name; at the switch this becomes `filemar_core::APP_NAME`.
+const INSTANCE_NAME: &str = filemar_core::APP_NAME;
+
+/// How long a restarted process (update, administrator rights) waits for the old one to quit.
+const RESTART_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// The command line, read and resolved.
+pub struct CommandLine {
+    pub args: launch::Args,
+    pub target: Target,
+}
+
+impl CommandLine {
+    pub fn has_switch(&self, switch: &str) -> bool {
+        self.args.has_switch(switch)
+    }
+
+    /// A restart (update, administrator rights): wait for the old process, bring back its tabs.
+    pub fn restart(&self) -> bool {
+        self.has_switch(filemar_platform::RESTART_SWITCH)
+    }
+
+    /// The folder the command line asks for (it opens as a tab in the most recent window).
+    pub fn folder(&self) -> Option<PathBuf> {
+        match &self.target {
+            Target::Folder { folder, .. } => Some(folder.clone()),
+            _ => None,
+        }
+    }
+
+    /// What a running instance needs: the resolved target and the switches.
+    fn forward(&self) -> Vec<String> {
+        let mut forward = self.target.to_forward();
+        forward.extend(self.args.switches.iter().cloned());
+        if self.args.new_window {
+            forward.push(launch::NEW_WINDOW_SWITCH.to_owned());
+        }
+        forward
+    }
+}
+
+/// The command line, read like Explorer's and resolved; `None` when it was handed to the system's file manager
+/// (Control Panel and other locations filemar cannot show), so this process ends.
+pub fn command_line(platform: &dyn filemar_platform::Platform) -> Option<CommandLine> {
+    let raw = platform.raw_command_line();
+    let argv = || std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());
+    let tokens = match &raw {
+        Some(raw) => launch::from_raw(raw),
+        None => launch::from_argv(argv()),
+    };
+    let args = launch::parse(tokens);
+    let shell_folder = |name: &str| platform.shell_folder(name);
+    let is_file = |path: &Path| path.is_file();
+    let style = filemar_core::copy_path::PathStyle::native();
+    let target = launch::resolve(&args, &launch::Lookup { style, shell_folder: &shell_folder, is_file: &is_file });
+    if target != Target::HandOff {
+        return Some(CommandLine { args, target });
+    }
+    let raw = raw.unwrap_or_else(|| argv().collect::<Vec<_>>().join(" "));
+    match platform.hand_off_command_line(&raw) {
+        Ok(()) => None,
+        Err(e) => {
+            eprintln!("cannot show {raw:?}: {e}");
+            Some(CommandLine { args, target: Target::None })
+        }
+    }
+}
+
+/// What the single instance decided.
+pub enum Instance {
+    /// This process is the single instance: later ones hand their command line to it.
+    Primary(Primary),
+    /// Runs on its own (single instance off, self-test, or the socket is unavailable).
+    Alone,
+    /// Another instance took the command line: this process ends.
+    Handed,
+}
+
+/// Becomes the single instance, or hands the command line to the running one. A restart waits for the old process
+/// to quit and takes its place instead.
+pub fn single_instance(command_line: &CommandLine, config_dir: &Path) -> Instance {
+    let name = instance_name(config_dir);
+    let role = if command_line.restart() {
+        instance::acquire_after_exit(&name, RESTART_WAIT)
+    } else {
+        instance::acquire(&name, &command_line.forward())
+    };
+    match role {
+        Ok(Role::Secondary) => Instance::Handed,
+        Ok(Role::Primary(primary)) => Instance::Primary(primary),
+        Err(e) => {
+            eprintln!("single instance unavailable ({e}), running on its own");
+            Instance::Alone
+        }
+    }
+}
+
+/// The socket name: with its own config folder (`FILEMAR_CONFIG_DIR`) filemar is another instance, so a test run
+/// never hands its folders to the filemar on the desktop. FNV-1a keeps the name the same across builds.
+fn instance_name(config_dir: &Path) -> String {
+    if std::env::var_os("FILEMAR_CONFIG_DIR").is_none_or(|d| d.is_empty()) {
+        return INSTANCE_NAME.to_owned();
+    }
+    let hash = config_dir
+        .to_string_lossy()
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    format!("{INSTANCE_NAME}-{hash:016x}")
+}
+
+/// Whether another filemar process with this config folder runs (single instance off): then this one is not part
+/// of the session (like FileMan).
+pub fn another_process_runs(config_dir: &Path) -> bool {
+    let dir = config_dir.join("peers");
+    filemar_platform::peers::peer_ids(&dir)
+        .into_iter()
+        .any(|pid| filemar_platform::peers::alive(filemar_core::APP_NAME, &dir, pid))
+}
+
+/// The windows to open: the saved ones (with `folder` as a new tab in the most recent one), or one window. A
+/// restart brings back the tabs even when they are not restored otherwise.
+pub fn start_windows(
+    settings: &Settings,
+    session: &Session,
+    folder: Option<PathBuf>,
+    restart: bool,
+) -> Vec<WindowSession> {
+    let tab = |path: PathBuf| TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
+    let mut windows = if settings.restore_tabs || restart { session.windows.clone() } else { Vec::new() };
+    windows.retain(|w| !w.tabs.is_empty());
+    match (windows.last_mut(), folder) {
+        (Some(last), Some(folder)) => {
+            last.tabs.push(tab(folder));
+            last.active_tab = last.tabs.len() - 1;
+        }
+        (Some(_), None) => {}
+        (None, folder) => {
+            let path = folder.or_else(std::env::home_dir).unwrap_or_else(|| PathBuf::from("/"));
+            windows.push(WindowSession { tabs: vec![tab(path)], ..Default::default() });
+        }
+    }
+    windows
+}

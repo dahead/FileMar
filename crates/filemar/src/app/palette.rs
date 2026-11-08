@@ -3,8 +3,14 @@
 //! Esc or a click outside closes. A typed path that exists as text ("~/x", "C:\x") can be opened directly.
 
 use crate::commands::{COMMANDS, Cmd, Command};
-use crate::theme::metrics as m;
-use egui::{Align2, Key, Sense, Ui, vec2};
+use crate::shared::Shared;
+use crate::theme::{self, metrics as m, mix};
+use crate::widgets::{InputEvent, TextInput, text_field};
+use filemar_core::i18n::t;
+use gpui::{
+    AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
+};
 use std::path::PathBuf;
 
 const WIDTH: f32 = 600.0;
@@ -28,6 +34,12 @@ pub enum PaletteAction {
     Custom(usize),
 }
 
+/// What the palette tells the window: run something, or it closed.
+pub enum PaletteEvent {
+    Action(PaletteAction),
+    Closed,
+}
+
 /// What quick jump offers besides the commands.
 #[derive(Default)]
 pub struct JumpSources {
@@ -41,76 +53,70 @@ pub struct JumpSources {
     pub custom: Vec<(usize, String)>,
 }
 
-#[derive(Default)]
+/// Which list the palette shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PaletteMode {
+    Jump,
+    Commands,
+    Files,
+}
+
 pub struct CommandPalette {
-    open: bool,
-    query: String,
+    pub mode: PaletteMode,
+    input: Entity<TextInput>,
     selected: usize,
     /// Lowercase search text per entry, built when the palette opens.
     haystack: Vec<(String, Entry)>,
     matches: Vec<usize>,
-    just_opened: bool,
-    commands_only: bool,
-    /// Recent files only (Go → Recent files).
-    files_only: bool,
+    _input_sub: Subscription,
 }
 
+impl EventEmitter<PaletteEvent> for CommandPalette {}
+
 impl CommandPalette {
-    /// Ctrl+Shift+P: commands only.
-    pub fn toggle(&mut self, custom: Vec<(usize, String)>) {
-        self.open_with(JumpSources { custom, ..Default::default() }, true);
+    pub fn new(mode: PaletteMode, sources: JumpSources, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let hint = match mode {
+            PaletteMode::Commands => t("Type a command, e.g. theme dark"),
+            PaletteMode::Files => t("Recently opened files – type to filter"),
+            PaletteMode::Jump => t("Go to a tab, folder or command – or type a path"),
+        };
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new(window, cx).with_placeholder(hint);
+            input.forward_keys = true;
+            input
+        });
+        let sub = cx.subscribe_in(&input, window, Self::input_event);
+        TextInput::focus(&input, window, cx);
+        let mut palette =
+            CommandPalette { mode, input, selected: 0, haystack: Vec::new(), matches: Vec::new(), _input_sub: sub };
+        palette.fill(sources);
+        palette.refilter(cx);
+        palette
     }
 
-    /// Ctrl+P: tabs, folders and commands.
-    pub fn toggle_jump(&mut self, sources: JumpSources) {
-        self.files_only = false;
-        self.open_with(sources, false);
-    }
-
-    /// Go → Recent files: the recently opened files only.
-    pub fn toggle_files(&mut self, files: Vec<String>) {
-        if self.open && self.files_only {
-            self.open = false;
-            return;
-        }
-        self.open = false;
-        self.files_only = true;
-        self.open_with(JumpSources { files, ..Default::default() }, false);
-    }
-
-    fn open_with(&mut self, sources: JumpSources, commands_only: bool) {
-        if self.open && self.commands_only == commands_only {
-            self.open = false;
-            return;
-        }
-        if commands_only {
-            self.files_only = false;
-        }
-        self.open = true;
-        self.commands_only = commands_only;
-        self.just_opened = true;
-        self.query.clear();
-        self.selected = 0;
-        self.haystack.clear();
+    fn fill(&mut self, sources: JumpSources) {
         for (index, title, path) in sources.tabs {
             let text = format!("tab {title} {path}").to_lowercase();
             self.haystack.push((text, Entry::Tab { index, title, path }));
         }
         for (path, kind) in sources.folders {
-            let text = format!("{} {} {path}", kind, filemar_core::i18n::t(kind)).to_lowercase();
+            let text = format!("{} {} {path}", kind, t(kind)).to_lowercase();
             self.haystack.push((text, Entry::Folder { path, kind }));
         }
-        let kind = filemar_core::i18n::t("Recent file");
+        let kind = t("Recent file");
         for path in sources.files {
             let text = format!("recent file {kind} {path}").to_lowercase();
             self.haystack.push((text, Entry::File { path }));
         }
-        let kind = filemar_core::i18n::t("Custom command");
+        let kind = t("Custom command");
         for (index, name) in sources.custom {
             let text = format!("tools custom command {kind} {name}").to_lowercase();
             self.haystack.push((text, Entry::Custom { index, name }));
         }
-        for c in COMMANDS.iter().filter(|c| c.shown() && !self.files_only) {
+        if self.mode == PaletteMode::Files {
+            return;
+        }
+        for c in COMMANDS.iter().filter(|c| c.shown()) {
             let text = format!(
                 "{} {} {} {} {}",
                 c.menu.label(),
@@ -122,13 +128,12 @@ impl CommandPalette {
             .to_lowercase();
             self.haystack.push((text, Entry::Command(c)));
         }
-        self.refilter();
     }
 
-    fn refilter(&mut self) {
-        let query = self.query.to_lowercase();
-        self.matches.clear();
+    fn refilter(&mut self, cx: &Context<Self>) {
+        let query = self.input.read(cx).text().to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
+        self.matches.clear();
         self.matches.extend(
             self.haystack
                 .iter()
@@ -140,141 +145,117 @@ impl CommandPalette {
     }
 
     /// A typed absolute path or `~/…` (opened as a folder with Enter when nothing else matches).
-    fn typed_path(&self) -> Option<PathBuf> {
-        let q = self.query.trim();
+    fn typed_path(&self, cx: &Context<Self>) -> Option<PathBuf> {
+        let text = self.input.read(cx).text();
+        let q = text.trim();
         let path = match q.strip_prefix('~') {
             Some(rest) => std::env::home_dir()?.join(rest.trim_start_matches(['/', '\\'])),
             None => PathBuf::from(q),
         };
-        (!self.commands_only && path.is_absolute()).then_some(path)
+        (self.mode != PaletteMode::Commands && path.is_absolute()).then_some(path)
     }
 
-    /// Shows the palette if open; returns what to do.
-    pub fn show(&mut self, ctx: &egui::Context) -> Option<PaletteAction> {
-        if !self.open {
-            return None;
+    fn input_event(&mut self, _: &Entity<TextInput>, e: &InputEvent, _: &mut Window, cx: &mut Context<Self>) {
+        match e {
+            InputEvent::Changed => {
+                self.selected = 0;
+                self.refilter(cx);
+            }
+            InputEvent::Submit => self.run_selected(cx),
+            InputEvent::Cancel => cx.emit(PaletteEvent::Closed),
+            InputEvent::Key("down") if self.selected + 1 < self.matches.len() => self.selected += 1,
+            InputEvent::Key("up") => self.selected = self.selected.saturating_sub(1),
+            InputEvent::Key("pagedown") => {
+                self.selected = (self.selected + MAX_ROWS).min(self.matches.len().saturating_sub(1))
+            }
+            InputEvent::Key("pageup") => self.selected = self.selected.saturating_sub(MAX_ROWS),
+            _ => {}
         }
-        let mut run = None;
-        let (up, down, enter, escape) = ctx.input_mut(|i| {
-            (
-                i.consume_key(egui::Modifiers::NONE, Key::ArrowUp),
-                i.consume_key(egui::Modifiers::NONE, Key::ArrowDown),
-                i.consume_key(egui::Modifiers::NONE, Key::Enter),
-                i.consume_key(egui::Modifiers::NONE, Key::Escape),
-            )
-        });
-        if escape {
-            self.open = false;
-            return None;
-        }
-        if down && self.selected + 1 < self.matches.len() {
-            self.selected += 1;
-        }
-        if up {
-            self.selected = self.selected.saturating_sub(1);
-        }
-        if enter {
-            run = match self.matches.get(self.selected) {
-                Some(&i) => Some(action(&self.haystack[i].1)),
-                None => self.typed_path().map(PaletteAction::Folder),
-            };
-        }
-
-        let area = egui::Area::new(egui::Id::unique("command_palette"))
-            .order(egui::Order::Foreground)
-            .anchor(Align2::CENTER_TOP, vec2(0.0, m::TITLE_BAR_HEIGHT + 16.0))
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).inner_margin(8).show(ui, |ui| {
-                    ui.set_width(WIDTH);
-                    self.contents(ui, &mut run);
-                });
-            });
-        // Click outside closes (not on the click that opened it).
-        if !self.just_opened && area.response.clicked_elsewhere() {
-            self.open = false;
-        }
-        self.just_opened = false;
-        if run.is_some() {
-            self.open = false;
-        }
-        run
+        cx.notify();
     }
 
-    fn contents(&mut self, ui: &mut Ui, run: &mut Option<PaletteAction>) {
-        let hint = if self.commands_only {
-            filemar_core::i18n::t("Type a command, e.g. theme dark")
-        } else if self.files_only {
-            filemar_core::i18n::t("Recently opened files – type to filter")
-        } else {
-            filemar_core::i18n::t("Go to a tab, folder or command – or type a path")
+    fn run_selected(&mut self, cx: &mut Context<Self>) {
+        let action = match self.matches.get(self.selected) {
+            Some(&i) => Some(action(&self.haystack[i].1)),
+            None => self.typed_path(cx).map(PaletteAction::Folder),
         };
-        let edit = egui::TextEdit::singleline(&mut self.query)
-            .hint_text(hint)
-            .desired_width(f32::INFINITY)
-            .margin(vec2(8.0, 7.0));
-        let response = ui.add(edit);
-        if self.just_opened {
-            response.request_focus();
+        if let Some(action) = action {
+            cx.emit(PaletteEvent::Action(action));
         }
-        if response.changed() {
-            self.selected = 0;
-            self.refilter();
+    }
+
+    /// Prefix (menu path, kind), label and right-aligned text of an entry.
+    fn texts(entry: &Entry) -> (String, String, Option<String>) {
+        match entry {
+            Entry::Command(cmd) => {
+                let path = match cmd.submenu {
+                    Some(_) => format!("{} › {} › ", cmd.menu.label(), cmd.submenu_text().unwrap_or("")),
+                    None => format!("{} › ", cmd.menu.label()),
+                };
+                (path, cmd.text().to_owned(), cmd.shortcut_label())
+            }
+            Entry::Tab { title, path, .. } => (format!("{} › ", t("Tab")), title.clone(), Some(path.clone())),
+            Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
+            Entry::Custom { name, .. } => (format!("{} › ", t("Custom command")), name.clone(), None),
+            Entry::File { path } => {
+                let (folder, name) = match path.rfind(['/', '\\']) {
+                    Some(i) => (&path[..i], &path[i + 1..]),
+                    None => ("", path.as_str()),
+                };
+                (format!("{} › ", t("Recent file")), name.to_owned(), Some(folder.to_owned()))
+            }
         }
-        ui.add_space(4.0);
+    }
+}
+
+impl Render for CommandPalette {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = theme::palette(Shared::get(cx).settings.theme, window);
+        let mut list = div().flex().flex_col().mt(px(4.0));
         if self.matches.is_empty() {
-            match self.typed_path() {
-                Some(path) => ui.weak(filemar_core::tf!("Enter opens {}", path.display())),
-                None => ui.weak(filemar_core::i18n::t("Nothing found")),
+            let text = match self.typed_path(cx) {
+                Some(path) => filemar_core::tf!("Enter opens {}", path.display()),
+                None => t("Nothing found").to_owned(),
             };
-            return;
+            list = list.child(div().px(px(8.0)).py(px(6.0)).text_color(p.text_secondary).child(text));
         }
         let first = self.selected.saturating_sub(MAX_ROWS - 1);
         for (row, &index) in self.matches.iter().enumerate().skip(first).take(MAX_ROWS) {
+            let (prefix, label, right) = Self::texts(&self.haystack[index].1);
             let selected = row == self.selected;
-            let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), m::MENU_ITEM_HEIGHT), Sense::click());
-            let visuals = ui.visuals();
-            if selected || resp.hovered() {
-                let fill = if selected { visuals.selection.bg_fill } else { visuals.widgets.hovered.weak_bg_fill };
-                ui.painter().rect_filled(rect, m::RADIUS_CONTROL, fill);
-            }
-            let text_color = visuals.text_color();
-            let weak = visuals.weak_text_color();
-            let font = egui::TextStyle::Body.resolve(ui.style());
-            let left = rect.left_center() + vec2(8.0, 0.0);
-            let painter = ui.painter().with_clip_rect(rect.shrink2(vec2(4.0, 0.0)));
-            let entry = &self.haystack[index].1;
-            let (prefix, label, right) = match entry {
-                Entry::Command(cmd) => {
-                    let path = match cmd.submenu {
-                        Some(_) => format!("{} › {} › ", cmd.menu.label(), cmd.submenu_text().unwrap_or("")),
-                        None => format!("{} › ", cmd.menu.label()),
-                    };
-                    (path, cmd.text().to_owned(), cmd.shortcut_label())
-                }
-                Entry::Tab { title, path, .. } => {
-                    (format!("{} › ", filemar_core::i18n::t("Tab")), title.clone(), Some(path.clone()))
-                }
-                Entry::Folder { path, kind } => (format!("{} › ", filemar_core::i18n::t(kind)), path.clone(), None),
-                Entry::Custom { name, .. } => {
-                    (format!("{} › ", filemar_core::i18n::t("Custom command")), name.clone(), None)
-                }
-                Entry::File { path } => {
-                    let (folder, name) = match path.rfind(['/', '\\']) {
-                        Some(i) => (&path[..i], &path[i + 1..]),
-                        None => ("", path.as_str()),
-                    };
-                    (format!("{} › ", filemar_core::i18n::t("Recent file")), name.to_owned(), Some(folder.to_owned()))
-                }
-            };
-            let prefix_rect = painter.text(left, Align2::LEFT_CENTER, prefix, font.clone(), weak);
-            painter.text(prefix_rect.right_center(), Align2::LEFT_CENTER, label, font.clone(), text_color);
-            if let Some(right) = right {
-                painter.text(rect.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, right, font, weak);
-            }
-            if resp.clicked() {
-                *run = Some(action(entry));
-            }
+            list = list.child(
+                div()
+                    .id(row)
+                    .flex()
+                    .items_center()
+                    .h(px(m::MENU_ITEM_HEIGHT))
+                    .px(px(8.0))
+                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .when(selected, |d| d.bg(mix(p.popup, p.accent, 0.25)))
+                    .when(!selected, |d| d.hover(|s| s.bg(mix(p.popup, p.text, 0.06))))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.selected = row;
+                        this.run_selected(cx);
+                    }))
+                    .child(div().flex_none().text_color(p.text_secondary).child(prefix))
+                    .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().child(label))
+                    .children(right.map(|r| div().pl(px(16.0)).flex_none().text_color(p.text_secondary).child(r))),
+            );
         }
+        div()
+            .id("palette")
+            .occlude()
+            .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(PaletteEvent::Closed)))
+            .w(px(WIDTH))
+            .p(px(8.0))
+            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .bg(p.popup)
+            .border_1()
+            .border_color(mix(p.divider, p.text, 0.2))
+            .shadow_lg()
+            .text_color(p.text)
+            .child(text_field(&self.input, p, window, cx))
+            .child(list)
     }
 }
 
@@ -286,4 +267,96 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { index, .. } => PaletteAction::Custom(*index),
     }
+}
+
+impl super::Root {
+    /// Opens the palette in `mode`, or closes it when it already shows that mode.
+    pub(super) fn toggle_palette(&mut self, mode: PaletteMode, window: &mut Window, cx: &mut Context<Self>) {
+        if self.palette.as_ref().is_some_and(|(p, _)| p.read(cx).mode == mode) {
+            self.close_palette(window, cx);
+            return;
+        }
+        let sources = match mode {
+            PaletteMode::Commands => JumpSources { custom: custom_names(cx), ..Default::default() },
+            PaletteMode::Files => {
+                let files = Shared::get(cx).session.recent_files.0.iter().take(30).cloned().collect();
+                JumpSources { files, ..Default::default() }
+            }
+            PaletteMode::Jump => self.jump_sources(cx),
+        };
+        let palette = cx.new(|cx| CommandPalette::new(mode, sources, window, cx));
+        let sub = cx.subscribe_in(&palette, window, |root, _, event: &PaletteEvent, window, cx| {
+            root.close_palette(window, cx);
+            if let PaletteEvent::Action(action) = event {
+                root.palette_action(action, window, cx);
+            }
+        });
+        self.palette = Some((palette, sub));
+        cx.notify();
+    }
+
+    fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.palette = None;
+        self.focus_list(window, cx);
+        cx.notify();
+    }
+
+    fn jump_sources(&self, cx: &Context<Self>) -> JumpSources {
+        let shared = Shared::get(cx);
+        let mut sources = JumpSources::default();
+        for (i, tab) in self.tabs.tabs.iter().enumerate() {
+            sources.tabs.push((i, tab.title(cx).into_owned(), tab.path.to_string_lossy().into_owned()));
+        }
+        let s = &shared.settings;
+        sources.folders.extend(s.favorites.iter().map(|f| (f.clone(), "Favorite")));
+        sources.folders.extend(s.pinned_folders.iter().map(|f| (f.clone(), "Pinned")));
+        let current = self.tabs.active_tab().path.to_string_lossy();
+        let case = shared.platform.path_case();
+        sources
+            .folders
+            .extend(shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), "Recent")));
+        sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
+        sources.custom = custom_names(cx);
+        sources
+    }
+
+    fn palette_action(&mut self, action: &PaletteAction, window: &mut Window, cx: &mut Context<Self>) {
+        match action {
+            PaletteAction::Run(cmd) => self.run_command(*cmd, window, cx),
+            PaletteAction::Tab(index) => self.activate_tab(*index, window, cx),
+            PaletteAction::Folder(path) => {
+                if let Some(list) = self.active_list() {
+                    list.update(cx, |l, cx| l.navigate(path.clone(), cx));
+                }
+            }
+            PaletteAction::File(path) => {
+                let (platform, path) = (Shared::get(cx).platform, path.clone());
+                // Opening may block (file associations); never on the UI thread.
+                std::thread::spawn(move || {
+                    if let Err(e) = platform.open(&path, filemar_platform::ParentWindow(0)) {
+                        eprintln!("cannot open {}: {e}", path.display());
+                    }
+                });
+            }
+            PaletteAction::Custom(index) => self.run_custom_command(*index, cx),
+        }
+    }
+}
+
+/// Custom commands with a program: (index, name).
+fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
+    let commands = &Shared::get(cx).settings.custom_commands;
+    commands
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !c.program.trim().is_empty())
+        .map(|(i, c)| (i, c.name.clone()))
+        .collect()
+}
+
+/// Shows the palette centered below the title bar.
+pub(super) fn overlay(palette: &Entity<CommandPalette>, window: &Window) -> impl IntoElement {
+    let x = (window.viewport_size().width - px(WIDTH)) / 2.0;
+    gpui::deferred(gpui::anchored().position(gpui::point(x, px(m::TITLE_BAR_HEIGHT + 16.0))).child(palette.clone()))
+        .with_priority(1)
 }

@@ -1,6 +1,6 @@
 //! `FILEMAR_BENCH_ONLY=typeahead`: typing in the large icons, details and list views jumps to the matching item;
-//! repeating a letter cycles, a pause or Esc starts a new input. The keys go into this window only (egui input
-//! events, one character per frame like a fast typist). Test folder `<temp>/filemar-typeahead`.
+//! repeating a letter cycles, a pause or Esc starts a new input. The keys go into this window only (dispatched
+//! keystrokes, one character per frame like a fast typist). Test folder `<temp>/filemar-typeahead`.
 
 use super::super::check::{Env, Flow, StepFn, act, frames, loaded, sleep, step};
 use super::fs_util;
@@ -65,7 +65,7 @@ fn view_steps(view: ViewMode) -> Vec<StepFn<State>> {
         type_text("r"),
         frames(1),
         expect(view, "\"rrr\" cycles to repos", "repos"),
-        act(|_, e| e.key(egui::Key::Escape, egui::Modifiers::NONE)),
+        act(|_, e| e.key("escape")),
         frames(1),
         type_text("file 1"),
         frames(1),
@@ -86,7 +86,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             }
             let _ = std::fs::write(s.root.join("zebra notes.txt"), "");
             e.sort_by_name();
-            e.app.bench_open_tab(s.root.clone());
+            e.open_tab(s.root.clone());
         }),
         loaded(),
     ];

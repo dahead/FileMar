@@ -1,5 +1,5 @@
 //! The threads of one shell: a starter that spawns the shell and then writes input and applies resizes, and a
-//! reader that feeds the shell's output into the emulator and asks the window for a repaint.
+//! reader that feeds the shell's output into the emulator (parsing stays off the UI thread) and wakes the session.
 
 use filemar_core::terminal::Term;
 use filemar_core::terminal::shell::ShellInfo;
@@ -20,8 +20,8 @@ pub enum Ctl {
 
 /// State shared between a session and its threads.
 pub struct IoShared {
-    /// The context of the window showing the session (changes when a tab moves to another window).
-    pub ctx: Mutex<Option<egui::Context>>,
+    /// Wakes the session on the UI thread (it merges wake-ups and redraws once).
+    wake: super::Wake,
     /// The shell's output ended (it exited or was killed).
     pub exited: AtomicBool,
     /// The shell could not be started; the terminal shows why.
@@ -29,16 +29,12 @@ pub struct IoShared {
 }
 
 impl IoShared {
-    pub fn new() -> Arc<IoShared> {
-        Arc::new(IoShared { ctx: Mutex::new(None), exited: AtomicBool::new(false), failed: AtomicBool::new(false) })
+    pub fn new(wake: super::Wake) -> Arc<IoShared> {
+        Arc::new(IoShared { wake, exited: AtomicBool::new(false), failed: AtomicBool::new(false) })
     }
 
     pub fn repaint(&self) {
-        if let Ok(ctx) = self.ctx.lock()
-            && let Some(ctx) = ctx.as_ref()
-        {
-            ctx.request_repaint();
-        }
+        (self.wake)();
     }
 }
 

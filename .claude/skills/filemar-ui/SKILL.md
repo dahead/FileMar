@@ -104,7 +104,7 @@ tab drag & drop, tab/group reordering, group collapse/expand, moving items, prog
   `F5` refresh, `Del`/`Shift+Del`, `Ctrl+Shift+N` new folder, type-ahead in the list.
 - Full keyboard operability with a visible focus ring; `Tab` order follows the visual order.
 
-## 7. Implementation rules (egui app and its GPUI port)
+## 7. Implementation rules (GPUI)
 
 - Layout geometry (tab positions, widths) is computed once per frame into reusable buffers – no per-item allocation;
   animated values live in small per-item state keyed by stable ids, not by index.

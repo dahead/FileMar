@@ -2,147 +2,169 @@
 //! elsewhere renames, Esc cancels. Invalid names are reported next to the field while typing; the rename itself
 //! runs on a worker thread.
 
+use super::FileList;
+use super::geom::{Rect, v2};
+use super::receive::Async;
 use super::selection::row_of;
-use super::show::Frame;
-use super::{Async, Env, FileList};
+use crate::shared::Shared;
 use crate::theme::metrics as m;
-use egui::text::{CCursor, CCursorRange};
-use egui::{Key, Rect, TextEdit, Ui, pos2, vec2};
+use crate::widgets::{InputEvent, TextInput};
 use filemar_core::naming::split_name;
 use filemar_core::settings::{Column, ViewMode};
+use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
 
 pub(super) struct Rename {
     item: u32,
-    text: String,
     original: String,
-    /// Characters selected when the field opens (the name without extension).
-    stem_chars: usize,
-    started: bool,
+    /// Created on the next render (it needs the window); until then only the request exists.
+    pub input: Option<(Entity<TextInput>, Subscription)>,
+    /// Why the current text is not a valid name.
+    pub problem: Option<&'static str>,
+    /// The field got the keyboard (a blur before that is not the user leaving it).
+    focused: bool,
 }
 
 impl FileList {
     /// Starts renaming the focused (or first selected) item.
-    pub fn begin_rename(&mut self) {
+    pub fn begin_rename(&mut self, cx: &mut Context<Self>) {
         if self.is_read_only() {
             return;
         }
         let item =
             self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next());
         let Some(item) = item else { return };
-        let name = self.listing.name(item as usize);
-        let (stem, _) = split_name(name, self.listing.item(item as usize).is_dir());
-        self.rename = Some(Rename {
-            item,
-            text: name.to_owned(),
-            original: name.to_owned(),
-            stem_chars: stem.chars().count(),
-            started: false,
-        });
-        self.scroll_to = Some(item);
+        let name = self.listing.name(item as usize).to_owned();
+        self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false });
+        self.scroll.to_item = Some(item);
+        cx.notify();
     }
 
-    fn commit_rename(&mut self, r: Rename) {
-        let rules = self.platform.name_rules();
-        let new = rules.clean(&r.text).to_owned();
-        if new == r.original || rules.problem(&new).is_some() {
+    /// Ends a rename whose item is no longer shown (filtered out, deleted).
+    pub(super) fn drop_lost_rename(&mut self) {
+        if self.rename.as_ref().is_some_and(|r| row_of(&self.view, r.item).is_none()) {
+            self.rename = None;
+        }
+    }
+
+    /// Creates the text field of a requested rename (called while rendering).
+    pub(super) fn ensure_rename_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(r) = &self.rename else { return };
+        if r.input.is_some() {
             return;
         }
-        let folder = self.item_folder(r.item as usize);
-        let from = self.item_path(r.item as usize);
+        let (name, is_dir) = (r.original.clone(), self.listing.item(r.item as usize).is_dir());
+        let stem = split_name(&name, is_dir).0.len();
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new(window, cx);
+            input.set_text(name, cx);
+            input.select(0..stem, cx);
+            input
+        });
+        let sub = cx.subscribe_in(&input, window, |list, _, event: &InputEvent, window, cx| match event {
+            InputEvent::Submit => list.finish_rename(true, window, cx),
+            InputEvent::Cancel => list.finish_rename(false, window, cx),
+            // Switching to another window keeps the rename open (like Explorer); the field has the keyboard
+            // again when the window comes back.
+            InputEvent::Blur => {
+                if list.rename.as_ref().is_some_and(|r| r.focused) && window.is_window_active() {
+                    list.finish_rename(true, window, cx);
+                }
+            }
+            InputEvent::Changed => list.check_rename(cx),
+            InputEvent::Key(_) => {}
+        });
+        // Focused once the field is part of the drawn frame.
+        let focus = input.read(cx).focus_handle(cx);
+        let list = cx.entity().downgrade();
+        window.on_next_frame(move |window, cx| {
+            window.focus(&focus, cx);
+            let _ = list.update(cx, |l, _| {
+                if let Some(r) = &mut l.rename {
+                    r.focused = true;
+                }
+            });
+        });
+        if let Some(r) = &mut self.rename {
+            r.input = Some((input, sub));
+        }
+    }
+
+    fn check_rename(&mut self, cx: &mut Context<Self>) {
+        let rules = self.platform.name_rules();
+        let Some(r) = &mut self.rename else { return };
+        let Some((input, _)) = &r.input else { return };
+        let text = input.read(cx).text();
+        r.problem = rules.problem(rules.clean(text)).map(|p| p.message());
+        cx.notify();
+    }
+
+    /// Ends the rename: `commit` renames (unless the name is invalid – then Enter keeps editing), else cancels.
+    pub(super) fn finish_rename(&mut self, commit: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(r) = &self.rename else { return };
+        let text = r.input.as_ref().map(|(input, _)| input.read(cx).text().to_owned());
+        if commit && r.problem.is_some() && r.input.as_ref().is_some_and(|(i, _)| i.read(cx).is_focused(window)) {
+            return; // Enter with an invalid name: keep editing, the reason is shown.
+        }
+        let Some(r) = self.rename.take() else { return };
+        if commit && let Some(text) = text {
+            self.commit_rename(r.item, r.original, &text);
+        }
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    fn commit_rename(&mut self, item: u32, original: String, text: &str) {
+        let rules = self.platform.name_rules();
+        let new = rules.clean(text).to_owned();
+        if new == original || rules.problem(&new).is_some() {
+            return;
+        }
+        let folder = self.item_folder(item as usize);
+        let from = self.item_path(item as usize);
         let to = folder.join(&new);
-        let case_only = self.platform.path_case().eq(&new, &r.original);
-        let tx = self.async_tx.clone();
-        let ctx = self.ctx.clone();
+        let case_only = self.platform.path_case().eq(&new, &original);
+        let send = self.sender();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
             let result = if !case_only && to.symlink_metadata().is_ok() {
                 Err(filemar_core::tf!("Cannot rename: “{}” already exists in this folder.", new))
             } else {
-                std::fs::rename(&from, &to).map_err(|e| filemar_core::tf!("Cannot rename “{}”: {}", r.original, e))
+                std::fs::rename(&from, &to).map_err(|e| filemar_core::tf!("Cannot rename “{}”: {}", original, e))
             };
-            let _ = tx.send(match result {
-                Ok(()) => Async::Renamed { folder, old: r.original, new },
+            send(match result {
+                Ok(()) => Async::Renamed { folder, old: original, new },
                 Err(e) => Async::Error(e),
             });
-            ctx.request_repaint();
         });
     }
-}
 
-pub(super) fn show(list: &mut FileList, ui: &mut Ui, frame: &Frame, env: &mut Env) {
-    let Some(r) = list.rename.as_ref() else { return };
-    let Some(row) = row_of(&list.view, r.item) else {
-        list.rename = None;
-        return;
-    };
-    let rect = field_rect(list, frame, row, env);
-    let Some(r) = list.rename.as_mut() else { return };
-    let id = ui.scope_id().with("rename_field");
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let edit = TextEdit::singleline(&mut r.text).id(id).font(font).margin(vec2(4.0, 2.0)).desired_width(rect.width());
-    let resp = ui.put(rect, edit);
-    if !r.started {
-        r.started = true;
-        resp.request_focus();
-        if let Some(mut state) = TextEdit::load_state(ui.ctx(), id) {
-            let range = CCursorRange::two(CCursor::new(0), CCursor::new(r.stem_chars));
-            state.cursor.set_char_range(Some(range));
-            state.store(ui.ctx(), id);
-        }
-    }
-    let rules = list.platform.name_rules();
-    let problem = rules.problem(rules.clean(&r.text)).map(|p| p.message());
-    if let Some(problem) = problem {
-        let pos = pos2(rect.left(), rect.bottom() + 2.0);
-        let small = egui::TextStyle::Small.resolve(ui.style());
-        let painter = ui.painter();
-        let galley = painter.layout_no_wrap(problem.to_owned(), small, ui.visuals().error_fg_color);
-        let bg = Rect::from_min_size(pos, galley.size() + vec2(12.0, 6.0));
-        painter.rect_filled(bg, m::RADIUS_CONTROL, env.palette.popup);
-        painter.galley(bg.min + vec2(6.0, 3.0), galley, env.palette.text);
-    }
-    let (enter, escape) = ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
-    if escape {
-        list.rename = None;
-        return;
-    }
-    if resp.lost_focus() {
-        if enter && problem.is_some() {
-            resp.request_focus(); // Enter with an invalid name: keep editing, the reason is shown.
-            return;
-        }
-        if let Some(r) = list.rename.take() {
-            list.commit_rename(r);
-        }
-    }
-}
-
-/// Where the text field goes: over the name of the item in `row`.
-fn field_rect(list: &FileList, frame: &Frame, row: usize, env: &Env) -> Rect {
-    let item = frame.screen_rect(frame.layout.item_rect(row));
-    let icon = env.settings.icon_size(list.mode) as f32;
-    let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
-    let h = m::LIST_ROW_HEIGHT - 4.0;
-    match list.mode {
-        ViewMode::Details => {
-            let (x, w) = list.header.cols.iter().find(|c| c.0 == Column::Name).map_or((0.0, 200.0), |c| (c.1, c.2));
-            let left = item.left() + x + text_left;
-            Rect::from_min_max(
-                pos2(left, item.center().y - h / 2.0),
-                pos2(item.left() + x + w - 4.0, item.center().y + h / 2.0),
-            )
-        }
-        ViewMode::List => Rect::from_min_max(
-            pos2(item.left() + text_left, item.center().y - h / 2.0),
-            pos2(item.right() - 2.0, item.center().y + h / 2.0),
-        ),
-        ViewMode::Tiles => {
-            let left = item.left() + m::CELL_PAD + icon + m::ICON_GAP - 2.0;
-            let top = (item.center().y - h * 1.5).max(item.top() + 4.0);
-            Rect::from_min_max(pos2(left, top), pos2(item.right() - 4.0, top + h))
-        }
-        ViewMode::MediumIcons | ViewMode::LargeIcons => {
-            let top = item.top() + 6.0 + icon + 2.0;
-            Rect::from_min_max(pos2(item.left() + 2.0, top), pos2(item.right() - 2.0, top + h))
-        }
+    /// Where the text field goes (window coordinates): over the name of the renamed item; `None` when it is not
+    /// shown (the rename ends then).
+    pub(super) fn rename_rect(&self, cx: &gpui::App) -> Option<Rect> {
+        let r = self.rename.as_ref()?;
+        let row = row_of(&self.view, r.item)?;
+        let item = self.layout.item_rect(row).translate(self.origin);
+        let icon = Shared::get(cx).settings.icon_size(self.mode) as f32;
+        let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
+        let h = m::LIST_ROW_HEIGHT - 4.0;
+        let cy = item.center().y;
+        Some(match self.mode {
+            ViewMode::Details => {
+                let (x, w) = self.header.cols.iter().find(|c| c.0 == Column::Name).map_or((0.0, 200.0), |c| (c.1, c.2));
+                let left = item.left() + x + text_left;
+                Rect::from_min_max(v2(left, cy - h / 2.0), v2(item.left() + x + w - 4.0, cy + h / 2.0))
+            }
+            ViewMode::List => {
+                Rect::from_min_max(v2(item.left() + text_left, cy - h / 2.0), v2(item.right() - 2.0, cy + h / 2.0))
+            }
+            ViewMode::Tiles => {
+                let left = item.left() + m::CELL_PAD + icon + m::ICON_GAP - 2.0;
+                let top = (cy - h * 1.5).max(item.top() + 4.0);
+                Rect::from_min_max(v2(left, top), v2(item.right() - 4.0, top + h))
+            }
+            ViewMode::MediumIcons | ViewMode::LargeIcons => {
+                let top = item.top() + 6.0 + icon + 2.0;
+                Rect::from_min_max(v2(item.left() + 2.0, top), v2(item.right() - 2.0, top + h))
+            }
+        })
     }
 }

@@ -1,55 +1,67 @@
 //! Properties dialog (Alt+Enter): type, location, size (folders counted on a worker), dates and attributes of the
-//! selected items; for a single file the hash on click (algorithm from the settings), with a field to compare it
-//! against a pasted hash.
+//! selected items; for a single item owner, permissions (changeable), access list, version and signature where the
+//! platform has them; for a single file the hash on click (algorithm from the settings), with a field to compare
+//! it against a pasted hash. Everything is read on workers; the drawing is in `props_view`.
 
-use crate::list::format;
-use crate::theme::{Palette, metrics as m};
-use egui::{RichText, Ui};
+use super::{DialogEvent, pump, spawn_worker};
+use crate::widgets::{InputEvent, TextInput};
 use filemar_core::control::Control;
 use filemar_core::folder_sizes::{self, FolderSize};
-use filemar_core::i18n::t;
-use filemar_core::listing::{ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
-use filemar_platform::Platform;
+use filemar_core::hash::HashAlgorithm;
+use filemar_core::listing::{ATTR_DIRECTORY, ItemMeta};
+use filemar_platform::{FileDetails, Platform};
+use futures::channel::mpsc::UnboundedSender;
+use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window};
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
 
-enum Msg {
+pub(super) enum Msg {
     Meta(Vec<Option<ItemMeta>>),
     /// Running or final totals of the selected folders' contents.
     Contents(FolderSize, bool),
+    HashProgress(u64),
     Hash(Result<String, String>),
     /// Owner, permissions, version and signature of a single item.
-    Details(filemar_platform::FileDetails),
+    Details(FileDetails),
     /// The permission bits were changed (new bits) or could not be.
     Mode(Result<u32, String>),
 }
 
-enum Hash {
+pub(super) enum Hash {
     Idle,
-    Running(Arc<AtomicU64>, Control),
+    /// Bytes read so far, and the cancel switch.
+    Running(u64, Control),
     Done(String),
     Failed(String),
 }
 
 pub struct Properties {
-    platform: &'static dyn Platform,
-    paths: Vec<PathBuf>,
-    details: Option<filemar_platform::FileDetails>,
-    mode_error: Option<String>,
-    metas: Option<Vec<Option<ItemMeta>>>,
-    contents: Option<(FolderSize, bool)>,
-    hash: Hash,
-    compare: String,
+    pub(super) platform: &'static dyn Platform,
+    pub(super) paths: Vec<PathBuf>,
+    pub(super) details: Option<FileDetails>,
+    pub(super) mode_error: Option<String>,
+    pub(super) metas: Option<Vec<Option<ItemMeta>>>,
+    pub(super) contents: Option<(FolderSize, bool)>,
+    pub(super) hash: Hash,
+    pub(super) compare: Option<Entity<TextInput>>,
     control: Control,
-    tx: Sender<Msg>,
-    rx: Receiver<Msg>,
-    /// Type names per item, looked up by the window (icon cache).
-    pub type_names: Vec<String>,
+    tx: UnboundedSender<Msg>,
+    _pump: Task<()>,
+    _subs: Vec<Subscription>,
+    pub(super) focus: FocusHandle,
+    /// Type name of a single item (looked up by the window's icon cache).
+    pub(super) type_name: Option<String>,
     /// Algorithm of the hash on click (setting).
-    pub hash_algorithm: filemar_core::hash::HashAlgorithm,
+    pub(super) hash_algorithm: HashAlgorithm,
+}
+
+impl EventEmitter<DialogEvent> for Properties {}
+
+impl Focusable for Properties {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
 }
 
 impl Drop for Properties {
@@ -62,53 +74,19 @@ impl Drop for Properties {
 }
 
 impl Properties {
-    pub fn open(platform: &'static dyn Platform, paths: Vec<PathBuf>, ctx: &egui::Context) -> Self {
-        let (tx, rx) = channel();
+    /// Properties of `paths` (at least one); `type_name` is the type of a single item ("Text document").
+    pub fn new(
+        platform: &'static dyn Platform,
+        paths: Vec<PathBuf>,
+        type_name: Option<String>,
+        hash_algorithm: HashAlgorithm,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let (tx, task) = pump(cx, Self::apply);
         let control = Control::new();
-        let (worker_tx, worker_paths, worker_control, worker_ctx) =
-            (tx.clone(), paths.clone(), control.clone(), ctx.clone());
-        let _ = std::thread::Builder::new().name("properties".into()).spawn(move || {
-            let reader = platform.dir_reader();
-            let mut metas = Vec::with_capacity(worker_paths.len());
-            for path in &worker_paths {
-                let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-                    metas.push(None);
-                    continue;
-                };
-                let mut meta = None;
-                reader.stat_names(dir, &[OsString::from(name)], &mut |_, m| meta = m);
-                metas.push(meta);
-            }
-            let dirs: Vec<PathBuf> = worker_paths
-                .iter()
-                .zip(&metas)
-                .filter(|(_, m)| m.is_some_and(|m| m.attrs & filemar_core::listing::ATTR_DIRECTORY != 0))
-                .map(|(p, _)| p.clone())
-                .collect();
-            let _ = worker_tx.send(Msg::Meta(metas));
-            worker_ctx.request_repaint();
-            if let [one] = &worker_paths[..] {
-                let _ = worker_tx.send(Msg::Details(platform.file_details(one)));
-                worker_ctx.request_repaint();
-            }
-            if dirs.is_empty() {
-                return;
-            }
-            let mut total = FolderSize::default();
-            for dir in dirs {
-                let base = total;
-                let result = folder_sizes::compute(&dir, reader.as_ref(), &worker_control, &mut |s| {
-                    let running = add(base, s);
-                    let _ = worker_tx.send(Msg::Contents(running, false));
-                    worker_ctx.request_repaint();
-                });
-                let Ok(size) = result else { return };
-                total = add(base, size);
-            }
-            let _ = worker_tx.send(Msg::Contents(total, true));
-            worker_ctx.request_repaint();
-        });
-        Self {
+        let (worker_tx, worker_paths, worker_control) = (tx.clone(), paths.clone(), control.clone());
+        spawn_worker("properties", move || read_all(platform, worker_paths, worker_control, worker_tx));
+        Properties {
             platform,
             paths,
             details: None,
@@ -116,61 +94,69 @@ impl Properties {
             metas: None,
             contents: None,
             hash: Hash::Idle,
-            hash_algorithm: Default::default(),
-            compare: String::new(),
+            compare: None,
             control,
             tx,
-            rx,
-            type_names: Vec::new(),
+            _pump: task,
+            _subs: Vec::new(),
+            focus: cx.focus_handle(),
+            type_name,
+            hash_algorithm,
         }
     }
 
-    pub fn paths(&self) -> &[PathBuf] {
-        &self.paths
-    }
-
-    fn poll(&mut self) {
-        while let Ok(msg) = self.rx.try_recv() {
-            match msg {
-                Msg::Meta(metas) => self.metas = Some(metas),
-                Msg::Contents(size, done) => self.contents = Some((size, done)),
-                Msg::Hash(Ok(hex)) => self.hash = Hash::Done(hex),
-                Msg::Hash(Err(e)) if e.is_empty() => self.hash = Hash::Idle,
-                Msg::Hash(Err(e)) => self.hash = Hash::Failed(e),
-                Msg::Details(details) => self.details = Some(details),
-                Msg::Mode(Ok(mode)) => {
-                    self.mode_error = None;
-                    if let Some(d) = &mut self.details {
-                        d.mode = Some(mode);
-                    }
+    fn apply(&mut self, msg: Msg, cx: &mut Context<Self>) {
+        match msg {
+            Msg::Meta(metas) => self.metas = Some(metas),
+            Msg::Contents(size, done) => self.contents = Some((size, done)),
+            Msg::HashProgress(done) => {
+                if let Hash::Running(progress, _) = &mut self.hash {
+                    *progress = done;
                 }
-                Msg::Mode(Err(e)) => self.mode_error = Some(e),
             }
+            Msg::Hash(Ok(hex)) => self.hash = Hash::Done(hex),
+            Msg::Hash(Err(e)) if e.is_empty() => self.hash = Hash::Idle,
+            Msg::Hash(Err(e)) => self.hash = Hash::Failed(e),
+            Msg::Details(details) => self.details = Some(details),
+            Msg::Mode(Ok(mode)) => {
+                self.mode_error = None;
+                if let Some(d) = &mut self.details {
+                    d.mode = Some(mode);
+                }
+            }
+            Msg::Mode(Err(e)) => self.mode_error = Some(e),
         }
+        cx.notify();
+    }
+
+    /// True when the single selected item is a file (the hash section is shown).
+    pub(super) fn is_single_file(&self) -> bool {
+        matches!(self.metas.as_deref(), Some([Some(m)]) if m.attrs & ATTR_DIRECTORY == 0)
     }
 
     /// Changes the permission bits on a worker (the check boxes follow when it is done).
-    fn set_mode(&mut self, ctx: &egui::Context, mode: u32) {
-        let (platform, tx, path, ctx) = (self.platform, self.tx.clone(), self.paths[0].clone(), ctx.clone());
-        let _ = std::thread::Builder::new().name("chmod".into()).spawn(move || {
+    pub(super) fn set_mode(&mut self, mode: u32) {
+        let (platform, tx, path) = (self.platform, self.tx.clone(), self.paths[0].clone());
+        spawn_worker("chmod", move || {
             let result = platform
                 .set_permissions(&path, mode)
                 .map(|()| mode)
                 .map_err(|e| filemar_core::tf!("Cannot change the permissions: {}", e));
-            let _ = tx.send(Msg::Mode(result));
-            ctx.request_repaint();
+            let _ = tx.unbounded_send(Msg::Mode(result));
         });
     }
 
-    fn start_hash(&mut self, ctx: &egui::Context) {
-        let progress = Arc::new(AtomicU64::new(0));
+    pub(super) fn start_hash(&mut self, cx: &mut Context<Self>) {
         let control = Control::new();
-        self.hash = Hash::Running(progress.clone(), control.clone());
-        let (tx, path, ctx) = (self.tx.clone(), self.paths[0].clone(), ctx.clone());
-        let algorithm = self.hash_algorithm;
-        let _ = std::thread::Builder::new().name("file-hash".into()).spawn(move || {
+        self.hash = Hash::Running(0, control.clone());
+        let (tx, path, algorithm) = (self.tx.clone(), self.paths[0].clone(), self.hash_algorithm);
+        spawn_worker("file-hash", move || {
+            let mut last = Instant::now();
             let result = filemar_core::hash::file_hash(&path, algorithm, &control, &mut |done| {
-                progress.store(done, Ordering::Relaxed);
+                if last.elapsed() >= Duration::from_millis(100) {
+                    last = Instant::now();
+                    let _ = tx.unbounded_send(Msg::HashProgress(done));
+                }
             })
             .map_err(|e| {
                 if e.kind() == std::io::ErrorKind::Interrupted {
@@ -179,184 +165,66 @@ impl Properties {
                     filemar_core::tf!("Cannot read the file: {}", e)
                 }
             });
-            let _ = tx.send(Msg::Hash(result));
-            ctx.request_repaint();
+            let _ = tx.unbounded_send(Msg::Hash(result));
         });
+        cx.notify();
     }
 
-    /// Draws the dialog contents; returns true when it should close.
-    pub fn ui(&mut self, ui: &mut Ui, p: &Palette) -> bool {
-        self.poll();
-        ui.set_width(m::PROPERTIES_WIDTH);
-        let title = match &self.paths[..] {
-            [one] => one.file_name().map_or_else(|| one.to_string_lossy(), |n| n.to_string_lossy()).into_owned(),
-            many => filemar_core::tf!("{} items", many.len()),
+    /// The compare field below a finished hash (created when first shown).
+    pub(super) fn compare_field(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextInput> {
+        if let Some(field) = &self.compare {
+            return field.clone();
+        }
+        let placeholder = filemar_core::i18n::t("Paste a hash to compare");
+        let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
+        let sub = cx.subscribe(&field, |_, _, e: &InputEvent, cx| match e {
+            InputEvent::Cancel | InputEvent::Submit => cx.emit(DialogEvent::Close),
+            _ => cx.notify(),
+        });
+        self._subs.push(sub);
+        self.compare = Some(field.clone());
+        field
+    }
+}
+
+/// The worker: metadata of every item, details of a single one, then the folders' contents.
+fn read_all(platform: &'static dyn Platform, paths: Vec<PathBuf>, control: Control, tx: UnboundedSender<Msg>) {
+    let reader = platform.dir_reader();
+    let mut metas = Vec::with_capacity(paths.len());
+    for path in &paths {
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+            metas.push(None);
+            continue;
         };
-        ui.add(egui::Label::new(RichText::new(title).size(m::FONT_HEADING).strong()).truncate());
-        ui.add_space(10.0);
-        let mut buf = String::new();
-        egui::Grid::new("props").num_columns(2).min_col_width(m::PROPERTIES_LABEL_WIDTH).spacing([16.0, 6.0]).show(
-            ui,
-            |ui| {
-                let row = |ui: &mut Ui, label: &str, value: &str| {
-                    ui.label(RichText::new(label).color(p.text_secondary));
-                    ui.add(egui::Label::new(value).selectable(true).truncate());
-                    ui.end_row();
-                };
-                if let [_] = &self.paths[..]
-                    && let Some(name) = self.type_names.first()
-                {
-                    row(ui, t("Type"), name);
-                }
-                let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-                row(ui, t("Location"), &location);
-                let Some(metas) = &self.metas else {
-                    row(ui, t("Size"), "…");
-                    return;
-                };
-                let files: u64 = metas
-                    .iter()
-                    .flatten()
-                    .filter(|m| m.attrs & filemar_core::listing::ATTR_DIRECTORY == 0)
-                    .map(|m| m.size)
-                    .sum();
-                let (mut bytes, mut nfiles, mut nfolders) = (files, 0u64, 0u64);
-                for m in metas.iter().flatten() {
-                    if m.attrs & filemar_core::listing::ATTR_DIRECTORY != 0 {
-                        nfolders += 1;
-                    } else {
-                        nfiles += 1;
-                    }
-                }
-                let mut computing = false;
-                if let Some((size, done)) = self.contents {
-                    bytes += size.bytes;
-                    nfiles += size.files;
-                    nfolders += size.folders;
-                    computing = !done;
-                } else if nfolders > 0 {
-                    computing = true;
-                }
-                size_text(bytes, &mut buf);
-                if computing {
-                    buf.push_str(t("  (counting …)"));
-                }
-                row(ui, t("Size"), &buf);
-                if nfolders > 0 || self.paths.len() > 1 {
-                    let mut contains = String::new();
-                    format::thousands(nfiles, &mut contains);
-                    contains.push_str(if nfiles == 1 { t(" file, ") } else { t(" files, ") });
-                    format::thousands(nfolders, &mut contains);
-                    contains.push_str(if nfolders == 1 { t(" folder") } else { t(" folders") });
-                    row(ui, t("Contains"), &contains);
-                }
-                if let [Some(meta)] = &metas[..] {
-                    format::date(meta.created, &mut buf);
-                    if !buf.is_empty() {
-                        row(ui, t("Created"), &buf);
-                    }
-                    format::date(meta.modified, &mut buf);
-                    row(ui, t("Modified"), &buf);
-                    let mut attrs = Vec::new();
-                    if meta.attrs & ATTR_READONLY != 0 {
-                        attrs.push(t("Read-only"));
-                    }
-                    if meta.attrs & ATTR_HIDDEN != 0 {
-                        attrs.push(t("Hidden"));
-                    }
-                    if meta.attrs & ATTR_REPARSE != 0 {
-                        attrs.push(t("Link"));
-                    }
-                    if !attrs.is_empty() {
-                        row(ui, t("Attributes"), &attrs.join(", "));
-                    }
-                }
-            },
-        );
-        if let Some(details) = &self.details
-            && let Some(mode) = super::props_details::ui(ui, details, self.mode_error.as_deref(), p)
-        {
-            self.set_mode(ui.ctx(), mode);
-        }
-        self.hash_section(ui, p);
-        ui.add_space(14.0);
-        let mut close = false;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            close = ui.button(t("   Close   ")).clicked();
+        let mut meta = None;
+        reader.stat_names(dir, &[OsString::from(name)], &mut |_, m| meta = m);
+        metas.push(meta);
+    }
+    let dirs: Vec<PathBuf> = paths
+        .iter()
+        .zip(&metas)
+        .filter(|(_, m)| m.is_some_and(|m| m.attrs & ATTR_DIRECTORY != 0))
+        .map(|(p, _)| p.clone())
+        .collect();
+    let _ = tx.unbounded_send(Msg::Meta(metas));
+    if let [one] = &paths[..] {
+        let _ = tx.unbounded_send(Msg::Details(platform.file_details(one)));
+    }
+    if dirs.is_empty() {
+        return;
+    }
+    let mut total = FolderSize::default();
+    for dir in dirs {
+        let base = total;
+        let result = folder_sizes::compute(&dir, reader.as_ref(), &control, &mut |s| {
+            let _ = tx.unbounded_send(Msg::Contents(add(base, s), false));
         });
-        close
+        let Ok(size) = result else { return };
+        total = add(base, size);
     }
-
-    fn hash_section(&mut self, ui: &mut Ui, p: &Palette) {
-        let is_file =
-            matches!(self.metas.as_deref(), Some([Some(m)]) if m.attrs & filemar_core::listing::ATTR_DIRECTORY == 0);
-        if !is_file {
-            return;
-        }
-        ui.add_space(12.0);
-        ui.separator();
-        let name = self.hash_algorithm.name();
-        ui.label(RichText::new(name).color(p.text_secondary));
-        let size = self.metas.as_ref().and_then(|m| m[0]).map_or(0, |m| m.size);
-        let ctx = ui.ctx().clone();
-        match &self.hash {
-            Hash::Idle => {
-                if ui.button(filemar_core::tf!("Calculate {}", name)).clicked() {
-                    self.start_hash(&ctx);
-                }
-            }
-            Hash::Running(progress, control) => {
-                let done = progress.load(Ordering::Relaxed);
-                let fraction = if size > 0 { done as f32 / size as f32 } else { 0.0 };
-                ui.horizontal(|ui| {
-                    ui.add(egui::ProgressBar::new(fraction).desired_width(m::PROPERTIES_WIDTH - 90.0));
-                    if ui.button(t("Cancel")).clicked() {
-                        control.cancel();
-                    }
-                });
-                ctx.request_repaint_after(std::time::Duration::from_millis(100));
-            }
-            Hash::Failed(e) => {
-                ui.colored_label(ui.visuals().error_fg_color, e);
-            }
-            Hash::Done(hex) => {
-                let hex = hex.clone();
-                ui.horizontal(|ui| {
-                    ui.add(egui::Label::new(RichText::new(&hex).monospace()).selectable(true).wrap());
-                    if ui.button(t("Copy")).on_hover_text(t("Copy the hash")).clicked() {
-                        ui.ctx().copy_text(hex.clone());
-                    }
-                });
-                ui.add_space(4.0);
-                let field = egui::TextEdit::singleline(&mut self.compare)
-                    .hint_text(t("Paste a hash to compare"))
-                    .desired_width(f32::INFINITY);
-                ui.add(field);
-                let wanted = self.compare.trim();
-                if !wanted.is_empty() {
-                    let (text, color) = if wanted.eq_ignore_ascii_case(&hex) {
-                        (t("✔ The hashes match."), egui::Color32::from_rgb(0x3C, 0xA0, 0x5A))
-                    } else {
-                        (t("✖ The hashes differ."), ui.visuals().error_fg_color)
-                    };
-                    ui.colored_label(color, text);
-                }
-            }
-        }
-    }
+    let _ = tx.unbounded_send(Msg::Contents(total, true));
 }
 
 fn add(a: FolderSize, b: FolderSize) -> FolderSize {
     FolderSize { bytes: a.bytes + b.bytes, files: a.files + b.files, folders: a.folders + b.folders }
-}
-
-/// "1.4 MB (1,468,006 bytes)".
-fn size_text(bytes: u64, out: &mut String) {
-    out.clear();
-    format::size_human(bytes, out);
-    let mut exact = String::new();
-    format::thousands(bytes, &mut exact);
-    out.push_str(" (");
-    out.push_str(&exact);
-    out.push_str(t(" bytes)"));
 }
