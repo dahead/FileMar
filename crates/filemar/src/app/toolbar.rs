@@ -90,15 +90,22 @@ impl Root {
         let view =
             Item::icon("view", Glyph::View).dropdown().label(label("View")).tooltip(t("View (Ctrl+mouse wheel)"));
         left = left.child(self.drop_down("view", view, DropDown::Commands(VIEW_MENU), p, cx));
-        for (i, command) in Shared::get(cx).settings.custom_commands.iter().enumerate() {
-            if !command.on_toolbar || command.program.trim().is_empty() {
-                continue;
-            }
-            let mut item = Item::icon(("custom", i), Glyph::New).tooltip(command.name.clone());
+        for (i, name, program, enabled) in self.custom_buttons(cx) {
+            let mut item = Item::icon(("custom", i), Glyph::New).tooltip(name.clone()).enabled(enabled);
             item.glyph = None;
-            item.label = Some(command.name.clone().into());
+            // The program's icon; its name when there is none.
+            match custom_icon(&program, window, cx) {
+                Some(icon) => {
+                    let opacity = if enabled { 1.0 } else { 0.45 };
+                    item.image =
+                        Some(gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element());
+                }
+                None => item.label = Some(name.into()),
+            }
             left = left.child(toolbar::button(item, p).on_click(cx.listener(move |root, _, _, cx| {
-                root.run_custom_command(i, cx);
+                if enabled {
+                    root.run_custom_command(i, cx);
+                }
             })));
         }
 
@@ -145,6 +152,17 @@ impl Root {
             .bg(p.layer)
             .child(left)
             .child(right)
+    }
+
+    /// Custom commands shown as buttons: index, name, program and whether the command applies to the selection.
+    fn custom_buttons(&self, cx: &gpui::App) -> Vec<(usize, String, String, bool)> {
+        let commands = &Shared::get(cx).settings.custom_commands;
+        commands
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.on_toolbar && !c.program.trim().is_empty())
+            .map(|(i, c)| (i, c.name.clone(), c.program.trim().to_owned(), self.custom_applies(c, cx)))
+            .collect()
     }
 
     fn run_button(&self, item: Item, cmd: Cmd, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -211,4 +229,19 @@ impl Root {
         });
         self.tool_menu = Some((id, popup, sub));
     }
+}
+
+/// The icon of a custom command's program from the icon cache (`Platform::program_icon`); `None` while it is being
+/// made (the window is drawn again) or when there is none.
+fn custom_icon(program: &str, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
+    crate::icons::Icons::ensure(cx);
+    let px = (m::ICON_SMALL * window.scale_factor()).round() as u32;
+    let weak = cx.weak_entity();
+    gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
+        let icon = icons.program_icon(program, px);
+        if icon.is_none() {
+            icons.wait_window(weak);
+        }
+        icon
+    })
 }

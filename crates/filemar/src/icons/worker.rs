@@ -29,6 +29,7 @@ pub type Live = Arc<Mutex<HashSet<u64>>>;
 pub enum Job {
     Type { ext: String, dir: bool, px: u32 },
     Item { path: PathBuf, px: u32 },
+    Program { program: String, px: u32 },
     Thumb { path: PathBuf, px: u32 },
     Folder { color: Rgb, px: u32 },
     TypeName { ext: String, dir: bool },
@@ -127,6 +128,7 @@ fn run(platform: &dyn Platform, job: Job) -> Output {
     let image = match job {
         Job::Type { ext, dir, px } => platform.type_icon(&ext, dir, px),
         Job::Item { path, px } => platform.item_icon(&path, px),
+        Job::Program { program, px } => platform.program_icon(&program, px),
         Job::Thumb { path, px } => platform.thumbnail(&path, px),
         Job::Folder { color, px } => platform.type_icon("", true, px).map(|i| recolor(i, color)),
         Job::TypeName { ext, dir } => return Output::Name(platform.type_name(&ext, dir)),
