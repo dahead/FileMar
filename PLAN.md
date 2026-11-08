@@ -1046,6 +1046,32 @@ not run.
     `ChangeTime` from `FILE_BASIC_INFO`, absent from `FindFirstFile` data – read it only when the column is shown,
     on a worker, like Dimensions). Show all four times in Properties; sortable and groupable like Modified.
     Check that Created is filled on Linux (`statx` birth time, missing on some file systems → empty, not 1970).
+- [ ] View buttons in the command bar for Navigation pane, Preview pane and the command bar itself (checked state
+  like Hidden items), with shortcuts where missing: today only Preview pane has one (Alt+P); Navigation pane
+  (`Cmd::Sidebar`) has none, and a command bar toggle does not exist yet (once hidden, it comes back through the
+  menu bar / command palette / shortcut).
+- [ ] Properties dialog:
+  - The full path of the item (not only "Location"), selectable and with a Copy button.
+  - The hash section names the algorithm twice (label "SHA-256" above a button "Calculate SHA-256"): one is enough.
+  - Much more compact overall (less vertical space between groups, permissions grid smaller).
+  - Two or more files: brainstorm the design first – e.g. two files side by side (columns, differences
+    highlighted; ties in with "Compare two selected files" above), or one dialog per file opened by a shortcut,
+    or a pager (previous/next file) in one dialog. Today several files give one summary.
+- [ ] Sidebar: let the user sort and group the sections and hide/show each of them. Favorites and Bookmarks are
+  the same thing to the user: keep one (filemar's favorites; GTK bookmarks become an import or merge into it).
+  Quick access stays separate (it is the system's own list on Windows/Linux).
+- [ ] Every dialog gets a close button (X) at the top right (mouse), in addition to Esc and the footer buttons.
+- [ ] Tab titles optionally show the full path instead of the folder name (setting; long paths shortened in the
+  middle, the folder name stays visible).
+- [ ] Tab list drop-down (chevron next to "+"): all entries must be flush – entries with a color dot (group/tint)
+  are indented differently from entries without one, and the check mark column shifts the text. Reserve one fixed
+  column for check mark and dot so every label starts at the same x.
+- [ ] Shell button in the command bar must toggle: a second click hides the shell again (today it only opens one;
+  `Cmd::ToggleShell` is wired to `toggle_shell`, so find out why the button does not close). Show it checked while
+  the shell is visible.
+- [ ] Shell drop-down menu: when the current tab has no shell, hide (not only disable) the entries that need one –
+  Restart shell, Clear scrollback, Move shell to new tab, Move shell to folder tab, Close shell (and their
+  separator). Today they are shown and most of them even look enabled.
 
 ---
 
