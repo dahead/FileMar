@@ -217,9 +217,20 @@ pub fn busy_indicator(id: impl Into<ElementId>, width: f32, p: &Palette) -> AnyE
         .into_any_element()
 }
 
-/// A left-aligned label in a column of fixed width; a label that does not fit ends in "…".
-pub fn label_column(text: impl Into<SharedString>, width: f32) -> Div {
-    div().flex_none().w(px(width)).pr(px(8.0)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(text.into())
+/// A left-aligned label in a column of fixed width; a label that does not fit ends in "…" and shows itself in full
+/// as a tooltip.
+pub fn label_column(text: impl Into<SharedString>, width: f32) -> Stateful<Div> {
+    let text = text.into();
+    div()
+        .id(SharedString::from(format!("label:{text}")))
+        .flex_none()
+        .w(px(width))
+        .pr(px(8.0))
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .tooltip(super::Tooltip::if_truncated(text.clone(), width - 8.0, m::FONT_BODY))
+        .child(text)
 }
 
 /// Secondary text below a setting or field (wraps).

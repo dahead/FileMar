@@ -98,6 +98,7 @@ fn main() {
             cx.global::<shared::Shared>().update.start(Box::new(move || repaint()));
         }
         theme::load_system_accent(platform, cx);
+        theme::set_ui_font(font.clone());
         windows::init(font, cx);
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         cx.activate(true);

@@ -940,7 +940,7 @@ A. Lost in the GPUI port (the egui app had it):
 - [x] Custom command buttons in the command bar: program icon, disabled when the command does not apply to the
   selection (egui `custom_applies`).
 - [x] Selectable values in Properties (location, sizes, dates, owner) and in operation errors.
-- [ ] Tooltips: full text of truncated settings labels, path of each tab in "List all tabs".
+- [x] Tooltips: full text of truncated settings labels, path of each tab in "List all tabs".
 - [ ] Windows: DWM border in the folder color (`WindowChrome::set_border_color`), dropping virtual files (RDP,
   Outlook attachments) – both depended on `attach_dnd` / `attach_chrome`.
 - [ ] File operations panel movable and resizable (egui window), not pinned bottom right.
