@@ -14,6 +14,8 @@ use std::path::PathBuf;
 /// Results of background work started by the list.
 pub(super) enum Async {
     Error(String),
+    /// An opened shortcut points to this folder: show it (`true`: in a new tab, several files were opened).
+    OpenFolder(PathBuf, bool),
     /// Text for the clipboard (hashes), with the message for the status bar.
     Copy(String, String),
     Renamed {
@@ -62,6 +64,8 @@ impl FileList {
     fn receive_async(&mut self, msg: Async, cx: &mut Context<Self>) {
         match msg {
             Async::Error(e) => self.message = Some((e, true)),
+            Async::OpenFolder(folder, true) => cx.emit(ListEvent::OpenInNewTab(folder)),
+            Async::OpenFolder(folder, false) => self.navigate(folder, cx),
             Async::Copy(text, message) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
                 self.message = Some((message, false));

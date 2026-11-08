@@ -2,8 +2,8 @@
 
 use super::util::ensure_com;
 use std::io;
-use std::path::Path;
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
+use std::path::{Path, PathBuf};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile, STGM_READ};
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 use windows::core::{HSTRING, Interface};
 
@@ -21,6 +21,23 @@ pub fn create_shortcut(target: &Path, link: &Path) -> io::Result<()> {
         file.Save(&HSTRING::from(link.as_os_str()), true)?;
     }
     Ok(())
+}
+
+/// The target of the shell link `link` (environment variables expanded); `None` if it cannot be read or points to
+/// no file system path (a link to a virtual item). Blocking: call it from a worker.
+pub fn shortcut_target(link: &Path) -> Option<PathBuf> {
+    ensure_com();
+    let mut buf = [0u16; 1024];
+    // SAFETY: plain COM calls on interfaces created here; `buf` outlives the call and its length is passed.
+    unsafe {
+        let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file: IPersistFile = shell_link.cast().ok()?;
+        file.Load(&HSTRING::from(link.as_os_str()), STGM_READ).ok()?;
+        // Flags 0: the path with environment variables expanded (not SLGP_RAWPATH).
+        shell_link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
+    }
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    (len > 0).then(|| PathBuf::from(String::from_utf16_lossy(&buf[..len])))
 }
 
 /// Opens Windows Terminal in `dir`, or PowerShell where it is not installed.
