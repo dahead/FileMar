@@ -72,8 +72,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("a.txt");
         std::fs::write(&source, "x").unwrap();
-        let out =
-            create_links(&[source.clone()], dir.path(), LinkKind::Symbolic, &|_, link| std::fs::write(link, "link"));
-        assert_ne!(out.created, vec![source]);
+        let out = create_links(std::slice::from_ref(&source), dir.path(), LinkKind::Symbolic, &|_, link| {
+            std::fs::write(link, "link")
+        });
+        assert_ne!(out.created, vec![source.clone()]);
     }
 }
