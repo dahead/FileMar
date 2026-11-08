@@ -30,8 +30,8 @@ newer than this plan go into the phase whose area they belong to.
 | 15 – Bugs, polish, virtual folders | **done** (2026-11-07), Linux checked headless; Windows parts (shares, shell thumbnails) clippy clean, not run |
 | 16 – Remaining FileMan features | **done** (2026-11-07): close confirmation, groups across windows, folder-tinted tabs, drive labels, Explorer command line, This PC in "Open folders with filemar", Windows preview handlers in quick look, tabs between processes, scroll speed, larger zoom; Linux checked headless, Windows parts clippy clean, not run |
 | 17 – GPUI and 100 MB memory limit | GPUI part **done** (2026-11-08): the UI is GPUI, egui and the own runner/renderers are deleted; Linux checked headless, Windows not built yet. Memory part **done on Linux** (2026-11-08): own memory 12 MB after start, 30 MB at the end of the self-test (was 258 MB private); Windows numbers pending |
-| 18 – Port losses and FileMan gaps | **in progress** (audit of 2026-11-08) |
-| 19 – File manager basics | open, after phase 18 |
+| 18 – Port losses and FileMan gaps | **done** (2026-11-08), Linux checked headless; Windows parts (DWM border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`) clippy clean, not run; network drives in This PC not checked with a real drive |
+| 19 – File manager basics | open, next phase |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -931,7 +931,7 @@ User decision of 2026-11-07; the GPUI part was started by the user on 2026-11-07
     benchmarks: the user's hardware.
 
 
-### Phase 18 – Port losses and FileMan gaps (open)
+### Phase 18 – Port losses and FileMan gaps (done 2026-11-08)
 Audit of 2026-11-08: the GPUI app against the egui app (`3692785`) and `docs/fileman-features.md` (FileMan still at
 6d7ce24, unchanged). Worked through in the order below (user, 2026-11-08). Windows parts follow FileMan's code and
 are tested by the user later; the GPUI crate cannot be built for Windows from Linux. Phase 17's Windows build and
@@ -976,7 +976,10 @@ B. FileMan features missing or partial:
 - [x] Shortcuts to folders open directly: `Platform::shortcut_target` resolves `.lnk` (Windows, IShellLink) on the
   open worker; a folder target is shown in the list (in new tabs when several files were opened). Windows: clippy
   clean, not run.
-- [ ] Favorites for files as well (Ctrl+D on a selection), shown as file rows in the sidebar (FileMan does).
+- [x] Favorites for files as well, shown as file rows in the sidebar (FileMan does): "Add to favorites" /
+  "Remove from favorites" in the item menu and the Favorites menu (selected files and folders; Ctrl+D stays the
+  shown folder, like FileMan); files are `settings.favorite_files`, after the favorite folders; a click opens the
+  file, its menu has Open, Open file location, Remove from favorites.
 
 ### Phase 19 – File manager basics filemar lacks (after phase 18)
 Practical, no overkill (audit of 2026-11-08):

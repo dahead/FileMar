@@ -9,7 +9,7 @@ use filemar_core::settings::Settings;
 use filemar_platform::{Location, LocationGroup, LocationKind};
 use gpui::SharedString;
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
 pub enum SideAction {
@@ -19,6 +19,10 @@ pub enum SideAction {
     Pin(PathBuf),
     Unpin(PathBuf),
     RemoveFavorite(PathBuf),
+    /// A favorite file: open it, show it in its folder, remove it from the favorites.
+    OpenFile(PathBuf),
+    ShowInFolder(PathBuf),
+    RemoveFavoriteFile(PathBuf),
     /// Connect a remembered network drive (path, share).
     Reconnect(PathBuf, String),
     /// Disconnect a network drive or unmount a network mount.
@@ -58,6 +62,8 @@ pub struct Row {
     pub unreachable: bool,
     /// Network locations: whether connected, and the share (`\\\\server\\share`).
     pub network: Option<(bool, Option<String>)>,
+    /// A favorite file (opens with its application; no drop target).
+    pub file: bool,
 }
 
 /// A header or a row of the pane.
@@ -100,11 +106,26 @@ impl Sidebar {
         let folder_row = |section, p: &String| {
             let path = PathBuf::from(p);
             let name = crate::tabs::folder_title(&path).into_owned().into();
-            Row { section, name, path, indent: 0, dim: false, unreachable: false, network: None }
+            Row { section, name, path, indent: 0, dim: false, unreachable: false, network: None, file: false }
         };
         let pinned: Vec<Row> = settings.pinned_folders.iter().map(|p| folder_row(Section::Pinned, p)).collect();
         self.push_section(Section::Pinned, pinned);
-        let favorites: Vec<Row> = settings.favorites.iter().map(|p| folder_row(Section::Favorites, p)).collect();
+        let files = settings.favorite_files.iter().map(|p| {
+            let path = PathBuf::from(p);
+            let name = path.file_name().map_or_else(|| p.clone(), |n| n.to_string_lossy().into_owned()).into();
+            Row {
+                section: Section::Favorites,
+                name,
+                path,
+                indent: 0,
+                dim: false,
+                unreachable: false,
+                network: None,
+                file: true,
+            }
+        });
+        let favorites: Vec<Row> =
+            settings.favorites.iter().map(|p| folder_row(Section::Favorites, p)).chain(files).collect();
         self.push_section(Section::Favorites, favorites);
         let Some(locations) = locations else { return };
         for group in [
@@ -124,6 +145,7 @@ impl Sidebar {
                 dim: false,
                 unreachable: false,
                 network: None,
+                file: false,
             });
             // Network locations come from the monitor once it has checked them (drives mapped later included).
             let source = if group == LocationGroup::Network && net.ready { &net.locations[..] } else { locations };
@@ -140,6 +162,7 @@ impl Sidebar {
                     dim: !connected || unreachable,
                     unreachable,
                     network: (group == LocationGroup::Network).then(|| (connected, l.remote.clone())),
+                    file: false,
                 }
             }));
             let rows: Vec<Row> = rows.collect();
@@ -183,9 +206,9 @@ impl Sidebar {
     }
 
     /// The path of the highlighted row.
-    pub fn focused_path(&self) -> Option<&Path> {
+    pub fn focused_row(&self) -> Option<&Row> {
         let focus = self.focus?;
-        self.visible_rows().nth(focus).map(|r| r.path.as_path())
+        self.visible_rows().nth(focus)
     }
 }
 
@@ -224,6 +247,6 @@ mod tests {
         assert_eq!(side.focus, Some(1));
         side.move_focus(Some(-5), false);
         assert_eq!(side.focus, Some(0));
-        assert_eq!(side.focused_path(), Some(std::path::Path::new("/a")));
+        assert_eq!(side.focused_row().map(|r| r.path.as_path()), Some(std::path::Path::new("/a")));
     }
 }

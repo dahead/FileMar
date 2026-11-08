@@ -129,8 +129,9 @@ impl Root {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let color = Shared::get(cx).settings.folder_colors.get(&row.path);
-        let cached = cached_folder_icon(color, window, cx);
+        let color = if row.file { None } else { Shared::get(cx).settings.folder_colors.get(&row.path) };
+        let cached =
+            if row.file { cached_file_icon(&row.path, window, cx) } else { cached_folder_icon(color, window, cx) };
         let folder = color.map(crate::tabs::menu::rgb);
         let mut icon_color = folder.unwrap_or_else(glyphs::folder_color);
         if row.dim {
@@ -139,6 +140,7 @@ impl Root {
         let opacity = if row.dim { 0.45 } else { 1.0 };
         let icon = match cached {
             Some(icon) => gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element(),
+            None if row.file => div().size(px(m::ICON_SMALL)).into_any_element(),
             None => glyphs::folder(m::ICON_SMALL, icon_color).into_any_element(),
         };
         let icon = div()
@@ -162,8 +164,9 @@ impl Root {
         let (go, tab, menu_row) = (row.path.clone(), row.path.clone(), row.clone());
         let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
         // A file drag over the entry drops into that folder (not into "This PC" or an unreachable location).
-        let drop_folder =
-            (!row.unreachable && !filemar_core::virtual_folder::is_this_pc(&row.path)).then(|| row.path.clone());
+        let drop_folder = (!row.unreachable && !row.file && !filemar_core::virtual_folder::is_this_pc(&row.path))
+            .then(|| row.path.clone());
+        let file = row.file;
         let el = div()
             .id(("side_row", index))
             .flex()
@@ -181,14 +184,19 @@ impl Root {
             .when(focused, |d| d.border_1().border_color(p.accent))
             .tooltip(Tooltip::text(tip))
             .when(!current, |d| {
-                d.on_click(
-                    cx.listener(move |root, _, window, cx| root.side_action(SideAction::Go(go.clone()), window, cx)),
+                d.on_click(cx.listener(move |root, _, window, cx| {
+                    let action = if file { SideAction::OpenFile(go.clone()) } else { SideAction::Go(go.clone()) };
+                    root.side_action(action, window, cx)
+                }))
+            })
+            .when(!file, |d| {
+                d.on_mouse_up(
+                    MouseButton::Middle,
+                    cx.listener(move |root, _, window, cx| {
+                        root.side_action(SideAction::GoNewTab(tab.clone()), window, cx)
+                    }),
                 )
             })
-            .on_mouse_up(
-                MouseButton::Middle,
-                cx.listener(move |root, _, window, cx| root.side_action(SideAction::GoNewTab(tab.clone()), window, cx)),
-            )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
@@ -219,6 +227,14 @@ impl Root {
             })
         };
         let path = row.path.clone();
+        if row.file {
+            return vec![
+                item("Open", SideAction::OpenFile(path.clone())),
+                item("Open file location", SideAction::ShowInFolder(path.clone())),
+                MenuEntry::Separator,
+                item("Remove from favorites", SideAction::RemoveFavoriteFile(path)),
+            ];
+        }
         let case = Shared::get(cx).platform.path_case();
         let pinned = Shared::get(cx).settings.pinned_folders.iter().any(|x| case.eq(x, &path.to_string_lossy()));
         let mut entries = vec![
@@ -266,8 +282,10 @@ impl Root {
             "home" => side.move_focus(None, false),
             "end" => side.move_focus(None, true),
             "enter" | "space" => {
-                if let Some(path) = side.focused_path().map(|p| p.to_path_buf()) {
-                    self.side_action(SideAction::Go(path), window, cx);
+                if let Some(row) = side.focused_row() {
+                    let path = row.path.clone();
+                    let action = if row.file { SideAction::OpenFile(path) } else { SideAction::Go(path) };
+                    self.side_action(action, window, cx);
                 }
             }
             "escape" => {
@@ -296,6 +314,21 @@ pub(super) fn cached_folder_icon(
             Some(color) => icons.folder_icon(color, px),
             None => icons.type_icon("", true, px),
         };
+        if icon.is_none() {
+            icons.wait_window(weak);
+        }
+        icon
+    })
+}
+
+/// The icon of a favorite file (its type's icon) from the icon cache; `None` while it is being made.
+fn cached_file_icon(path: &std::path::Path, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
+    crate::icons::Icons::ensure(cx);
+    let px = (m::ICON_SMALL * window.scale_factor()).round() as u32;
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let weak = cx.weak_entity();
+    gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
+        let icon = icons.type_icon(&ext, false, px);
         if icon.is_none() {
             icons.wait_window(weak);
         }

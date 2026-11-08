@@ -158,6 +158,8 @@ pub struct Settings {
     pub show_sidebar: bool,
     pub show_status_bar: bool,
     pub favorites: Vec<String>,
+    /// Files among the favorites (the navigation pane shows them after the favorite folders; a click opens them).
+    pub favorite_files: Vec<String>,
     pub pinned_folders: Vec<String>,
 
     // Startup and windows
@@ -216,6 +218,7 @@ impl Default for Settings {
             show_sidebar: true,
             show_status_bar: true,
             favorites: Vec::new(),
+            favorite_files: Vec::new(),
             pinned_folders: Vec::new(),
             restore_tabs: true,
             single_instance: true,

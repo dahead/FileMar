@@ -219,6 +219,13 @@ impl MenuBuilder<'_> {
             self.entry(2, Cmd::CopyToSecondList);
             self.entry(2, Cmd::MoveToSecondList);
         }
+        // Like FileMan: one favorite item offers its removal, anything else is added.
+        let (selected, favorites) = self.root.selected_favorites(self.cx);
+        if selected == 1 && favorites == 1 {
+            self.entry(3, Cmd::RemoveFromFavorites);
+        } else {
+            self.entry(3, Cmd::AddToFavorites);
+        }
         if folders > 0 && folders == count {
             self.submenu(3, "Folder color");
         }

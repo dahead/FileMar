@@ -183,6 +183,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::CloseShell, Shell, 3, "Close shell", None, true),
     // ---- Favorites, Tools, Help
     c(Cmd::ToggleFavorite, Favorites, 0, "Favorite", ctrl(Key::D), true),
+    c(Cmd::AddToFavorites, Favorites, 1, "Add to favorites", None, true),
+    c(Cmd::RemoveFromFavorites, Favorites, 1, "Remove from favorites", None, true),
     c(Cmd::Settings, Tools, 0, "Settings …", ctrl(Key::Comma), true),
     c(Cmd::DiskUsage, Tools, 0, "Disk usage …", None, true),
     c(Cmd::EditCustomCommands, Tools, 1, "Custom commands …", None, true),

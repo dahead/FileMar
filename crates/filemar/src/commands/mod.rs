@@ -143,6 +143,9 @@ pub enum Cmd {
     ClearScrollback,
     // Favorites, Tools, Help
     ToggleFavorite,
+    /// The selected files and folders become favorites / stop being favorites.
+    AddToFavorites,
+    RemoveFromFavorites,
     Settings,
     /// Settings → Custom commands.
     EditCustomCommands,
