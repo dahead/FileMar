@@ -34,6 +34,8 @@ pub(super) enum Async {
     Changes(PathBuf, Vec<Change>),
     /// Search hits (of this load generation) that no longer exist.
     ResultsGone(u64, Vec<u32>),
+    /// Media facts of items (load generation, (item, facts)).
+    Media(u64, Vec<(u32, filemar_core::media::MediaInfo)>),
     /// Total size of folder item (load generation, item, bytes).
     FolderSize(u64, u32, u64),
     /// Git status of a folder (None: not in a repository).
@@ -103,6 +105,7 @@ impl FileList {
             Async::Git(folder, status) => self.receive_git(folder, status),
             Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
             Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),
+            Async::Media(generation, read) => self.set_media(generation, read),
         }
     }
 

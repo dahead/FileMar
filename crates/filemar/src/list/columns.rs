@@ -108,6 +108,8 @@ fn default_width(c: Column) -> f32 {
         Column::Folder => 260.0,
         Column::Match => 360.0,
         Column::Git => 44.0,
+        Column::Dimensions => 110.0,
+        Column::Duration => 80.0,
     }
 }
 
@@ -123,6 +125,8 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Folder => t("Folder"),
         Column::Match => t("Match"),
         Column::Git => t("Git"),
+        Column::Dimensions => t("Dimensions"),
+        Column::Duration => t("Duration"),
     }
 }
 
@@ -142,7 +146,13 @@ fn sort_key(c: Column) -> Option<SortKey> {
         Column::Type => Some(SortKey::Type),
         Column::Size => Some(SortKey::Size),
         Column::Created => Some(SortKey::Created),
-        Column::Attributes | Column::Status | Column::Folder | Column::Match | Column::Git => None,
+        Column::Attributes
+        | Column::Status
+        | Column::Folder
+        | Column::Match
+        | Column::Git
+        | Column::Dimensions
+        | Column::Duration => None,
     }
 }
 

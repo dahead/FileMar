@@ -16,7 +16,8 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
     let p = ic.palette;
     let cols = std::mem::take(&mut list.header.cols);
     let cloud = list.is_cloud();
-    for row in frame.layout.visible(frame.viewport, list.view.len()) {
+    let rows = frame.layout.visible(frame.viewport, list.view.len());
+    for row in rows.clone() {
         let item = list.view[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st: ItemState = list.item_state(item, row);
@@ -83,6 +84,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
         }
     }
     list.header.cols = cols;
+    list.request_media(rows);
 }
 
 /// Formats the text of column `c` into `list.buf`; returns true for right-aligned columns.
@@ -124,6 +126,22 @@ fn cell_text(
             text.clear();
             text.push_str(list.result_match(item as usize));
             list.buf = text;
+        }
+        Column::Dimensions => {
+            let dimensions = list.media_info(item).and_then(|m| m.dimensions);
+            list.buf.clear();
+            if let Some((w, h)) = dimensions {
+                use std::fmt::Write as _;
+                let _ = write!(list.buf, "{w} × {h}");
+            }
+        }
+        Column::Duration => {
+            let duration = list.media_info(item).and_then(|m| m.duration);
+            list.buf.clear();
+            if let Some(seconds) = duration {
+                filemar_core::media::format_duration(seconds, &mut list.buf);
+            }
+            return true;
         }
         Column::Name | Column::Status | Column::Git => buf.clear(),
     }
