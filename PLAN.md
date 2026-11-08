@@ -1261,8 +1261,10 @@ folder. A disabled plugin leaves no trace in the UI.
   `LocationKind::OpticalDrive`, sidebar and This PC) and offers "Play with mpv" / "Play with VLC" in their context
   menu, which starts the program on the drive (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`); only
   the players that are installed are offered.
-- [ ] Tab titles optionally show the full path instead of the folder name (setting; long paths shortened in the
-  middle, the folder name stays visible).
+- [x] Tab titles optionally show the full path instead of the folder name (2026-11-08: Settings → Windows and tray → Tabs
+  "Show the full path in tab titles"; `tabs/title.rs` shortens a path that does not fit in the middle, the folder
+  name stays visible; window title and "List all tabs" follow, hover card and palette keep the folder name next to
+  the path). Linux checked headless.
 
 ---
 

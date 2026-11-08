@@ -327,7 +327,7 @@ impl super::Root {
         let shared = Shared::get(cx);
         let mut sources = JumpSources::default();
         for (i, tab) in self.tabs.tabs.iter().enumerate() {
-            sources.tabs.push((i, tab.title(cx).into_owned(), tab.path.to_string_lossy().into_owned()));
+            sources.tabs.push((i, tab.short_title(cx).into_owned(), tab.path.to_string_lossy().into_owned()));
         }
         let s = &shared.settings;
         sources.folders.extend(s.favorites.iter().map(|f| (f.clone(), "Favorite")));

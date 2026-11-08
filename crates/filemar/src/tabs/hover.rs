@@ -47,7 +47,7 @@ pub fn card(tabs: &Tabs, tab: &Tab, cx: &App) -> impl Fn(&mut Window, &mut App) 
     let group =
         tab.group.as_deref().and_then(|g| tabs.group(g)).map(|g| (menu::group_label(&g.name), menu::rgb(g.color)));
     let card = TabCard {
-        title: tab.title(cx).into_owned().into(),
+        title: tab.short_title(cx).into_owned().into(),
         path: tab.path.to_string_lossy().into_owned().into(),
         group,
         pinned: tab.pinned,

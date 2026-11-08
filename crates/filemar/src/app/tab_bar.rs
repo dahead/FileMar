@@ -169,6 +169,17 @@ impl Root {
         let dragging = self.tabs.bar.drag.is_some();
         let hovered = !dragging && self.tabs.bar.hovered == Some(id);
         let h = height - m::TAB_TOP_GAP;
+        let show_close =
+            !tab.pinned && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
+        let title = tab.title(cx);
+        let title = match tab.shows_full_path(cx) && !tab.pinned {
+            true => {
+                let close = if show_close { m::TAB_CLOSE_SIZE } else { 0.0 };
+                let room = item.w - 2.0 * m::TAB_PAD - m::ICON_SMALL - m::ICON_GAP - close;
+                crate::tabs::title::fit_path(window, self.font.as_ref(), &title, room).map_or(title, Into::into)
+            }
+            false => title,
+        };
         let look = paint::TabLook {
             active,
             hovered,
@@ -177,10 +188,8 @@ impl Root {
             loading: tab.is_loading(cx),
             icon,
             shell: tab.terms.shell_tab,
-            title: tab.title(cx).into_owned().into(),
+            title: title.into_owned().into(),
         };
-        let show_close =
-            !tab.pinned && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
         let settings = &Shared::get(cx).settings;
         let body = paint::tab(tab, &look, item.w, h, p, settings);
         let close = show_close.then(|| {

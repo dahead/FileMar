@@ -16,6 +16,7 @@ pub mod paint;
 pub mod session;
 #[cfg(test)]
 mod tests;
+pub mod title;
 
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
@@ -72,13 +73,28 @@ impl Tab {
         }
     }
 
-    /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`); a shell tab shows its shell's
-    /// title.
+    /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`) and with the setting "Show the
+    /// full path in tab titles"; a shell tab shows its shell's title.
     pub fn title(&self, cx: &App) -> Cow<'_, str> {
         match self.terms.active_session() {
             Some(session) if self.terms.shell_tab => Cow::Owned(session.read(cx).title()),
+            _ if self.shows_full_path(cx) => self.path.to_string_lossy(),
             _ => folder_title(&self.path),
         }
+    }
+
+    /// Whether [`Self::title`] is the folder's full path (virtual folders keep their names).
+    pub fn shows_full_path(&self, cx: &App) -> bool {
+        !self.terms.shell_tab
+            && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings.tab_title_full_path)
+            && !filemar_core::virtual_folder::is_this_pc(&self.path)
+            && !filemar_core::virtual_folder::is_trash(&self.path)
+    }
+
+    /// The title next to the full path (hover card, command palette): [`Self::title`] but the folder name where
+    /// that is the path.
+    pub fn short_title(&self, cx: &App) -> Cow<'_, str> {
+        if self.shows_full_path(cx) { self.folder_title() } else { self.title(cx) }
     }
 
     /// The folder's display name (the title of a folder tab), without the shell's title.
