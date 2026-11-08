@@ -1018,6 +1018,15 @@ not run.
 - [x] Optional: columns "Dimensions" (images, MP4/MOV video) and "Duration" (MP4/MOV/M4A, WAV, FLAC, MP3), read
   from the headers of the painted rows only, on a worker.
 
+### Backlog (ideas without a phase yet)
+
+- [ ] Compare two selected files: with exactly two files selected (in one list, or one in each of the two lists),
+  a command "Compare files" (registry, context menu, Edit or Tools menu) opens a dialog that compares them by
+  checksum (algorithm as in Properties, core `hash`; both hashes shown side by side) and, if the user asks for
+  it, byte by byte (core `file_ops::same_content`, stops at the first difference; could also report its offset).
+  Runs on a worker with progress and Cancel; different sizes are reported at once without reading. Open
+  question: always show the dialog, or compare right away and show only the result (setting or a checkbox).
+
 ---
 
 ## 4. Risks
