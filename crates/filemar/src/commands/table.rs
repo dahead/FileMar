@@ -201,6 +201,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Settings, Tools, 0, "Settings …", ctrl(Key::Comma), true),
     c(Cmd::DiskUsage, Tools, 0, "Disk usage …", None, true),
     c(Cmd::EditCustomCommands, Tools, 1, "Custom commands …", None, true),
+    c(Cmd::ConnectToServer, Tools, 2, "Connect to server …", None, true),
     c(Cmd::MapNetworkDrive, Tools, 2, "Map network drive …", None, true),
     c(Cmd::DisconnectNetworkDrive, Tools, 2, "Disconnect network drive …", None, true),
     c(Cmd::KeyboardShortcuts, Help, 0, "Keyboard shortcuts", key(Key::F1), true),

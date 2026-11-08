@@ -154,6 +154,9 @@ impl Element for TextElement {
         let p = self.palette;
         let (text, color) = if input.content.is_empty() {
             (input.placeholder.clone(), p.text_tertiary.into())
+        } else if input.masked {
+            // One star per byte keeps every cursor position of the text a position of the stars.
+            ("*".repeat(input.content.len()).into(), style.color)
         } else {
             (input.content.clone().into(), style.color)
         };

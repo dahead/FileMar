@@ -1,5 +1,5 @@
 //! Modal dialogs of a window: properties, batch rename, disk usage, open with, tab sessions, group name and the
-//! confirmation questions, select by pattern. Each dialog is an entity the window shows over a dimmed backdrop
+//! confirmation questions, select by pattern, connect to server. Each dialog is an entity the window shows over a dimmed backdrop
 //! (`widgets::modal::overlay`, hosted by `app/dialog.rs`); it handles Esc (cancel), Enter (default button) and Tab
 //! (focus moves between its fields, never out of the dialog) itself and reports its answer as an event.
 //! Background work (sizes, hashes, scans) runs on worker threads that send messages to a foreground task
@@ -7,6 +7,7 @@
 
 pub mod batch_rename;
 pub mod confirm;
+pub mod connect_server;
 pub mod disk_usage;
 pub mod open_with;
 pub mod pattern_select;

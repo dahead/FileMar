@@ -63,6 +63,7 @@ impl Platform for WindowsPlatform {
             shell_links: true,
             system_border: true,
             mount_volumes: false,
+            connect_server: false,
         }
     }
 
