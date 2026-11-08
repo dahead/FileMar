@@ -194,6 +194,8 @@ pub struct Settings {
     pub keep_running_in_tray: bool,
     /// Ask before closing three or more tabs at once (close other tabs, tabs to the right, close group).
     pub confirm_close_tabs: bool,
+    /// The file operations panel closes by itself shortly after all operations are done (not after errors).
+    pub ops_panel_auto_close: bool,
 
     // Terminal
     /// Shell id as detected by the platform layer ("" = platform default).
@@ -255,6 +257,7 @@ impl Default for Settings {
             start_minimized: false,
             keep_running_in_tray: false,
             confirm_close_tabs: false,
+            ops_panel_auto_close: true,
             default_shell: String::new(),
             terminal_below: true,
             terminal_follows_folder: false,

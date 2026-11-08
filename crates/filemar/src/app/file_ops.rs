@@ -55,6 +55,16 @@ pub struct FileOpsState {
     pub panel_place: crate::ops::panel::Place,
     /// A move or resize of the panel in progress.
     pub panel_drag: Option<crate::ops::panel::PanelDrag>,
+    /// The panel shows only its header (kept while the window is open).
+    pub panel_minimized: bool,
+    /// The pointer is over the panel (it does not close by itself then).
+    pub panel_hovered: bool,
+    /// Operations were running at the last look (their end starts the automatic close).
+    was_active: bool,
+    /// The panel closes once the delay is over and the pointer is not on it.
+    close_pending: bool,
+    /// The cards' collapse animations.
+    pub card_anims: crate::ops::card::CardAnims,
 }
 
 impl FileOpsState {
@@ -74,6 +84,11 @@ impl FileOpsState {
             selection: cx.new(crate::widgets::selectable::Selectable::new),
             panel_place: Default::default(),
             panel_drag: None,
+            panel_minimized: false,
+            panel_hovered: false,
+            was_active: false,
+            close_pending: false,
+            card_anims: Default::default(),
         }
     }
 }
@@ -93,6 +108,13 @@ impl Root {
         let ops = Operations::get(cx);
         let (finished, has_undo, wants, moved) =
             (ops.finished, ops.has_undo_for(&id), ops.wants_panel(&id), !ops.moved.is_empty());
+        let active = ops.active_count() > 0;
+        if active {
+            self.fops.close_pending = false;
+        } else if self.fops.was_active && self.fops.panel_open && Shared::get(cx).settings.ops_panel_auto_close {
+            self.schedule_auto_close(cx);
+        }
+        self.fops.was_active = active;
         // The folder watcher brings the changes into the lists; search results check on a worker which hits are
         // gone (results are not watched).
         if finished != self.fops.finished_seen {
@@ -122,7 +144,41 @@ impl Root {
         }
         if wants && cx.update_global::<Operations, _>(|ops, _| ops.claim_panel(&id)) {
             self.fops.panel_open = true;
+            // A conflict needs its buttons: a minimized panel shows its cards again.
+            if Operations::get(cx).any_conflict() {
+                self.fops.panel_minimized = false;
+            }
         }
+        cx.notify();
+    }
+
+    /// All operations are done: the panel closes after `metrics::OPS_AUTO_CLOSE` (time to see the result).
+    fn schedule_auto_close(&mut self, cx: &mut Context<Self>) {
+        self.fops.close_pending = true;
+        cx.spawn(async move |root, cx| {
+            cx.background_executor().timer(crate::theme::metrics::OPS_AUTO_CLOSE).await;
+            let _ = root.update(cx, |root, cx| root.try_auto_close(cx));
+        })
+        .detach();
+    }
+
+    /// Closes the panel if the automatic close is due: nothing runs, nothing failed, no conflict waits, the setting
+    /// allows it and the pointer is not on the panel (leaving it tries again).
+    pub(super) fn try_auto_close(&mut self, cx: &mut Context<Self>) {
+        if !self.fops.close_pending {
+            return;
+        }
+        let ops = Operations::get(cx);
+        let keep = ops.active_count() > 0 || ops.any_conflict() || ops.error_count() > 0;
+        if keep || !Shared::get(cx).settings.ops_panel_auto_close || !self.fops.panel_open {
+            self.fops.close_pending = false;
+            return;
+        }
+        if self.fops.panel_hovered {
+            return;
+        }
+        self.fops.close_pending = false;
+        self.fops.panel_open = false;
         cx.notify();
     }
 

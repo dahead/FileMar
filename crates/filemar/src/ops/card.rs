@@ -1,8 +1,12 @@
 //! One operation in the panel: title, source/target, progress bar, state and numbers, the current item, a pending
-//! conflict (both files side by side, decided right here, [`super::conflict`]) and the errors (copyable).
+//! conflict (both files side by side, decided right here, [`super::conflict`]) and the errors (copyable). With several
+//! operations a card collapses to one line (title, small progress bar and percentage, or how it ended) and expands
+//! again, its height animated; finished cards without errors collapse by themselves.
 
 use super::task::Task;
 use super::{Operations, progress};
+use crate::anim::Anim;
+use crate::glyphs::{self, Glyph};
 use crate::list::format;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::selectable::{self, Selectable};
@@ -12,9 +16,13 @@ use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Entity, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, canvas, div, prelude::FluentBuilder as _,
+    px,
 };
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::fmt::Write as _;
+use std::rc::Rc;
 
 /// Error lines shown in a card (all of them are copied).
 const MAX_ERROR_LINES: usize = 200;
@@ -43,37 +51,154 @@ pub(super) fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
     });
 }
 
-/// The card of one operation; error texts can be selected through `selection`.
-pub fn card(task: &Task, p: &Palette, reduced: bool, selection: &Entity<Selectable>, cx: &App) -> AnyElement {
-    let id = task.id;
+/// The open state of a card (0 = one line, 1 = everything) as it animates, and the height of everything below its
+/// header, measured while painting (the height the animation grows to).
+pub struct CardAnim {
+    open: Anim,
+    natural: Rc<Cell<f32>>,
+}
+
+/// The cards' animations by task id (kept by the window; the panel is drawn from a shared reference).
+pub type CardAnims = RefCell<HashMap<u64, CardAnim>>;
+
+/// Before the first measurement a card is assumed this tall below its header.
+const ESTIMATED_BODY: f32 = 72.0;
+
+/// What every card of the panel needs.
+pub struct CardCtx<'a> {
+    pub p: &'a Palette,
+    pub reduced: bool,
+    /// Error texts can be selected through it.
+    pub selection: &'a Entity<Selectable>,
+    /// Several operations: cards can collapse to one line.
+    pub collapsible: bool,
+    pub anims: &'a CardAnims,
+    /// [`anim::now`] and the collapse duration (0 with reduced motion).
+    pub now: f64,
+    pub duration: f32,
+}
+
+/// The card of one operation; the flag says whether it is still animating (the panel asks for frames).
+pub fn card(task: &Task, ctx: &CardCtx, cx: &App) -> (AnyElement, bool) {
+    let (id, p) = (task.id, ctx.p);
+    let collapsed = ctx.collapsible && task.is_collapsed();
+    let (open, moving, natural) = {
+        let mut anims = ctx.anims.borrow_mut();
+        let target = if collapsed { 0.0 } else { 1.0 };
+        let a = anims.entry(id).or_insert_with(|| CardAnim { open: Anim::new(target), natural: Rc::default() });
+        a.open.set(target, ctx.now, ctx.duration);
+        (a.open.get(ctx.now, ctx.duration), a.open.is_moving(ctx.now, ctx.duration), a.natural.clone())
+    };
     let title = div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(task.title().to_owned());
-    let header = div().flex().items_center().gap(px(8.0)).child(title).children(buttons(task, p));
+    let mut header = div().flex().items_center().gap(px(8.0));
+    if ctx.collapsible {
+        let glyph = glyphs::glyph(if collapsed { Glyph::Right } else { Glyph::Down }, 12.0, p.text_secondary);
+        let tip = if collapsed { t("Show details") } else { t("Hide details") };
+        // The chevron and the title toggle the card (a pending conflict keeps it open).
+        let toggle = div()
+            .id(("op-toggle", id))
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .gap(px(6.0))
+            .cursor_pointer()
+            .tooltip(Tooltip::text(tip))
+            .on_click(move |_, _, cx| with_task(id, cx, |t| t.collapsed = Some(!t.is_collapsed())))
+            .child(glyph)
+            .child(title);
+        header = header.child(toggle);
+    } else {
+        header = header.child(title);
+    }
+    header = if collapsed { header.children(compact(task, p, ctx.reduced)) } else { header.children(buttons(task, p)) };
     let mut card = div()
         .flex()
         .flex_col()
-        .gap(px(4.0))
         .p(px(12.0))
         .rounded(px(m::RADIUS_OVERLAY as f32))
         .bg(p.content)
         .border_1()
         .border_color(p.divider)
-        .child(header)
+        .child(header);
+    if open > 0.0 || moving {
+        let body = body(task, ctx, natural.clone(), cx);
+        card = if moving {
+            // Growing or shrinking: the body is clipped to the animated share of its measured height.
+            let full = if natural.get() > 0.0 { natural.get() } else { ESTIMATED_BODY };
+            card.child(div().flex_none().overflow_hidden().h(px(full * open)).child(body))
+        } else {
+            card.child(body)
+        };
+    }
+    (card.into_any_element(), moving)
+}
+
+/// Everything below the header; measures its own height into `natural` while painting.
+fn body(task: &Task, ctx: &CardCtx, natural: Rc<Cell<f32>>, cx: &App) -> gpui::Div {
+    let (id, p) = (task.id, ctx.p);
+    let measure = canvas(move |bounds, _, _| natural.set(f32::from(bounds.size.height)), |_, _, _, _| {})
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full();
+    let mut body = div()
+        .relative()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .pt(px(4.0))
+        .child(measure)
         .child(small(task.detail.clone(), p.text_secondary));
     if !task.is_finished() {
         let indeterminate = task.snapshot.phase == Phase::Scanning;
-        card = card.child(div().py(px(4.0)).child(progress::bar(&task.glide, indeterminate, 4.0, p, reduced)));
+        body = body.child(div().py(px(4.0)).child(progress::bar(&task.glide, indeterminate, 4.0, p, ctx.reduced)));
     }
-    card = card.child(state_line(task, p));
+    body = body.child(state_line(task, p));
     if !task.is_finished() && !task.snapshot.current.as_os_str().is_empty() {
-        card = card.child(small(task.snapshot.current.to_string_lossy().into_owned(), p.text_tertiary));
+        body = body.child(small(task.snapshot.current.to_string_lossy().into_owned(), p.text_tertiary));
     }
     if let Some(pending) = &task.conflict {
-        card = card.child(super::conflict::view(id, pending, p));
+        body = body.child(super::conflict::view(id, pending, p));
     }
     if task.error_count() > 0 {
-        card = card.child(errors(task, p, selection, cx));
+        body = body.child(errors(task, p, ctx.selection, cx));
     }
-    card.into_any_element()
+    body
+}
+
+/// The one-line state of a collapsed card: a small progress bar with the percentage while it runs, else how it
+/// ended.
+fn compact(task: &Task, p: &Palette, reduced: bool) -> Vec<AnyElement> {
+    if task.is_finished() {
+        let (state, color) = final_state(task, p);
+        return vec![div().flex_none().text_color(color).child(state).into_any_element()];
+    }
+    let indeterminate = task.snapshot.phase == Phase::Scanning;
+    let bar = div().flex_none().w(px(m::OPS_MINI_BAR_WIDTH)).child(progress::bar(
+        &task.glide,
+        indeterminate,
+        4.0,
+        p,
+        reduced,
+    ));
+    let percent = div()
+        .flex_none()
+        .min_w(px(36.0))
+        .text_size(px(m::FONT_SMALL))
+        .text_color(p.text_secondary)
+        .child(format!("{} %", (task.fraction() * 100.0).floor() as u32));
+    vec![bar.into_any_element(), percent.into_any_element()]
+}
+
+/// How a finished operation ended, in words and color.
+fn final_state(task: &Task, p: &Palette) -> (&'static str, Rgba) {
+    match task.outcome.as_ref().map(|o| (o.cancelled, o.errors.len())) {
+        Some((true, _)) => (t("Cancelled"), p.text_secondary),
+        Some((false, 0)) | None => (t("Done"), success(p)),
+        Some((false, _)) => (t("Done with errors"), error(p)),
+    }
 }
 
 fn small(text: String, color: Rgba) -> gpui::Div {
@@ -104,12 +229,8 @@ fn buttons(task: &Task, p: &Palette) -> Vec<AnyElement> {
 /// "Copying · 1.2 GB of 3.4 GB · 120 of 300 items · 45 MB/s · 1 min left", or the final state.
 fn state_line(task: &Task, p: &Palette) -> impl IntoElement {
     let s = &task.snapshot;
-    let (state, color) = if let Some(outcome) = &task.outcome {
-        match (outcome.cancelled, outcome.errors.len()) {
-            (true, _) => (t("Cancelled"), p.text_secondary),
-            (false, 0) => (t("Done"), success(p)),
-            (false, _) => (t("Done with errors"), error(p)),
-        }
+    let (state, color) = if task.is_finished() {
+        final_state(task, p)
     } else if task.conflict.is_some() {
         (t("Waiting for your decision"), warn(p))
     } else if task.is_paused() {

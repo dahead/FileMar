@@ -33,6 +33,8 @@ pub struct Task {
     op: Option<Operation>,
     conflicts: Receiver<ConflictRequest>,
     pub conflict: Option<PendingConflict>,
+    /// Collapsed or expanded by the user (`None`: automatic, see [`Task::is_collapsed`]).
+    pub collapsed: Option<bool>,
     pub outcome: Option<OpOutcome>,
     /// Errors as "path: message" lines (selectable and copyable), built once at the end.
     pub errors_text: String,
@@ -105,6 +107,7 @@ impl Task {
             op: Some(op),
             conflicts,
             conflict: None,
+            collapsed: None,
             outcome: None,
             errors_text: String::new(),
             started: Instant::now(),
@@ -130,12 +133,26 @@ impl Task {
         self.progress.snapshot()
     }
 
+    /// Whether the card shows one line only: as the user chose, else finished without errors. A pending conflict
+    /// always shows (it needs a decision).
+    pub fn is_collapsed(&self) -> bool {
+        self.conflict.is_none() && self.collapsed.unwrap_or(self.is_finished() && self.error_count() == 0)
+    }
+
     pub fn is_paused(&self) -> bool {
         self.control.is_paused()
     }
 
     pub fn error_count(&self) -> usize {
         self.outcome.as_ref().map_or(0, |o| o.errors.len())
+    }
+
+    /// Progress of this operation (0..=1), by bytes where known, else by items.
+    pub fn fraction(&self) -> f32 {
+        let s = &self.snapshot;
+        let (done, total) =
+            if s.total_bytes > 0 { (s.done_bytes, s.total_bytes) } else { (s.done_items, s.total_items) };
+        if total == 0 { 0.0 } else { (done as f64 / total as f64).min(1.0) as f32 }
     }
 
     /// Bytes per second while copying, once measured.

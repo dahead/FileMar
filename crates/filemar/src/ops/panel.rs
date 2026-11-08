@@ -1,9 +1,13 @@
 //! The "File operations" panel: a floating card inside the app window (at the bottom right until the user moves it)
 //! with the overall progress at the top and one card per operation below, newest first. Closing it never stops
 //! anything; it opens again from the status bar, Edit → Show file operations, by itself after 1.5 s, or for a
-//! conflict. The window owns the open state ([`panel`] gets a close callback).
+//! conflict, and closes by itself shortly after everything is done (the window decides, `app/file_ops.rs`). It can
+//! be minimized to its header (summary and overall progress). The window owns this state ([`panel`] gets callbacks).
 
+use super::card::{CardAnims, CardCtx};
 use super::{Operations, card, progress};
+use crate::anim;
+use crate::glyphs::{self, Glyph};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::selectable::Selectable;
 use crate::widgets::{Tooltip, button, flat_button};
@@ -11,7 +15,7 @@ use filemar_core::i18n::t;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, CursorStyle, Entity, FontWeight, InteractiveElement as _,
     IntoElement, MouseButton, MouseMoveEvent, ParentElement as _, Pixels, Point, Size, StatefulInteractiveElement as _,
-    Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
@@ -77,57 +81,73 @@ impl PanelDrag {
 type Close = Rc<dyn Fn(&mut Window, &mut App)>;
 type GrabAt = Rc<dyn Fn(Grab, Point<Pixels>, &mut App)>;
 type Moved = Rc<dyn Fn(&MouseMoveEvent, &mut Window, &mut App)>;
+type Hover = Rc<dyn Fn(bool, &mut App)>;
 
 /// What the window does for its panel.
 pub struct Actions {
     /// Hides the panel (the operations keep running).
     pub close: Close,
+    /// Minimizes the panel to its header, or expands it again.
+    pub minimize: Close,
     /// Starts moving or resizing it at a pointer position.
     pub grab: GrabAt,
     /// The pointer moved over the panel (a move or resize in progress follows it).
     pub moved: Moved,
+    /// The pointer entered (true) or left the panel (it does not close by itself under the pointer).
+    pub hover: Hover,
 }
 
-/// The panel for one window at `place`.
+/// The window's state of its panel.
+pub struct View<'a> {
+    pub place: Place,
+    /// Only the header: summary and overall progress.
+    pub minimized: bool,
+    pub selection: &'a Entity<Selectable>,
+    pub anims: &'a CardAnims,
+}
+
+/// The panel for one window.
 pub fn panel(
     p: &'static Palette,
     reduced: bool,
-    selection: &Entity<Selectable>,
-    place: Place,
+    view: View,
     actions: Actions,
     window: &mut Window,
     cx: &App,
 ) -> AnyElement {
     let ops = Operations::get(cx);
-    let Actions { close, grab, moved } = actions;
+    let View { place, minimized, selection, anims } = view;
+    let Actions { close, minimize, grab, moved, hover } = actions;
     // As tall as its cards need (or as set), up to the space above it (a conflict shows its buttons at once).
     let free = f32::from(window.viewport_size().height) - m::TITLE_BAR_HEIGHT - place.bottom - 12.0;
     let max_height = free.max(MIN_HEIGHT);
     let move_grab = grab.clone();
+    let (min_glyph, min_tip) = if minimized { (Glyph::Restore, t("Expand")) } else { (Glyph::Minimize, t("Minimize")) };
+    let expand = minimize.clone();
     let title_row = div()
         .id("ops-title")
         .cursor(CursorStyle::OpenHand)
         .on_mouse_down(MouseButton::Left, move |e, _, cx| move_grab(Grab::Move, e.position, cx))
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(px(4.0))
         .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child(t("File operations")))
+        .child(
+            flat_button("ops-minimize", p)
+                .tooltip(Tooltip::text(min_tip))
+                .child(glyphs::glyph(min_glyph, 14.0, p.text))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(move |_, window, cx| minimize(window, cx)),
+        )
         .child(
             flat_button("ops-close", p)
                 .tooltip(Tooltip::text(t("Close (the operations keep running)")))
                 .child("✕")
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(move |_, window, cx| close(window, cx)),
         );
-    let mut cards =
-        div().id("ops-cards").flex().flex_col().gap(px(8.0)).p(px(12.0)).overflow_y_scroll().flex_1().min_h_0();
-    if ops.tasks.is_empty() {
-        cards = cards.child(div().text_color(p.text_secondary).child(t("No file operations")));
-    }
-    // Newest first: what the user just started is at the top.
-    for task in ops.tasks.iter().rev() {
-        cards = cards.child(card::card(task, p, reduced, selection, cx));
-    }
-    div()
+    let top = div().flex().flex_col().gap(px(6.0)).px(px(12.0)).py(px(10.0)).child(title_row);
+    let mut panel = div()
         .id("ops-panel")
         .occlude()
         .absolute()
@@ -136,7 +156,6 @@ pub fn panel(
         .w(px(place.width))
         .min_w(px(m::OPS_PANEL_MIN_WIDTH))
         .max_h(px(max_height))
-        .when_some(place.height, |d, h| d.h(px(h.min(max_height))))
         .flex()
         .flex_col()
         .rounded(px(m::RADIUS_OVERLAY as f32))
@@ -145,20 +164,49 @@ pub fn panel(
         .border_color(mix(p.divider, p.text, 0.2))
         .shadow_lg()
         .text_color(p.text)
+        .on_hover(move |hovered, _, cx| hover(*hovered, cx))
         .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
-        .on_mouse_move(move |e, window, cx| moved(e, window, cx))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(6.0))
-                .px(px(12.0))
-                .py(px(10.0))
-                .border_b_1()
-                .border_color(p.divider)
-                .child(title_row)
-                .child(header(ops, p, reduced)),
-        )
+        .on_mouse_move(move |e, window, cx| moved(e, window, cx));
+    if minimized {
+        // One clickable line under the title: what runs and how far it is; a click shows the cards again.
+        let summary = div()
+            .id("ops-mini")
+            .cursor_pointer()
+            .tooltip(Tooltip::text(t("Show the file operations")))
+            .on_click(move |_, window, cx| expand(window, cx))
+            .child(header(ops, p, reduced, false));
+        return panel.child(top.child(summary)).into_any_element();
+    }
+    let ctx = CardCtx {
+        p,
+        reduced,
+        selection,
+        collapsible: ops.tasks.len() > 1,
+        anims,
+        now: anim::now(),
+        duration: anim::duration(m::MOTION_COLLAPSE, &crate::shared::Shared::get(cx).settings),
+    };
+    anims.borrow_mut().retain(|id, _| ops.tasks.iter().any(|t| t.id == *id));
+    let mut cards =
+        div().id("ops-cards").flex().flex_col().gap(px(8.0)).p(px(12.0)).overflow_y_scroll().flex_1().min_h_0();
+    if ops.tasks.is_empty() {
+        cards = cards.child(div().text_color(p.text_secondary).child(t("No file operations")));
+    }
+    let mut animating = false;
+    // Newest first: what the user just started is at the top.
+    for task in ops.tasks.iter().rev() {
+        let (element, moving) = card::card(task, &ctx, cx);
+        animating |= moving;
+        cards = cards.child(element);
+    }
+    if animating {
+        // Next frame while a card grows or shrinks (asked for while painting).
+        cards = cards
+            .child(canvas(|_, _, _| {}, |_, _, window, cx| anim::request_frame(window, cx)).absolute().size(px(0.0)));
+    }
+    panel = panel
+        .when_some(place.height, |d, h| d.h(px(h.min(max_height))))
+        .child(top.border_b_1().border_color(p.divider).child(header(ops, p, reduced, true)))
         .child(cards)
         .child(
             // The resize corner (top left: the panel sits at the bottom right).
@@ -173,15 +221,16 @@ pub fn panel(
                     cx.stop_propagation();
                     grab(Grab::Resize, e.position, cx);
                 }),
-        )
-        .into_any_element()
+        );
+    panel.into_any_element()
 }
 
-fn header(ops: &Operations, p: &Palette, reduced: bool) -> impl IntoElement {
+/// Summary and overall progress; with `buttons` also Pause / Cancel all, Copy all errors and Remove finished.
+fn header(ops: &Operations, p: &Palette, reduced: bool, buttons: bool) -> impl IntoElement {
     let active = ops.active_count();
     let summary = div().flex_1().min_w_0().truncate().text_size(px(m::FONT_BODY + 1.0)).child(ops.summary());
     let mut row = div().flex().items_center().gap(px(8.0)).child(summary);
-    if active > 0 {
+    if active > 0 && buttons {
         let pause = if ops.all_paused() { t("Resume all") } else { t("Pause all") };
         row = row
             .child(button("ops-pause-all", pause, p).on_click(|_, _, cx| {
@@ -191,8 +240,8 @@ fn header(ops: &Operations, p: &Palette, reduced: bool) -> impl IntoElement {
                 cx.update_global::<Operations, _>(|ops, _| ops.cancel_all());
             }));
     }
-    let errors = ops.error_count() > 0;
-    let finished = ops.tasks.iter().any(|t| t.is_finished());
+    let errors = buttons && ops.error_count() > 0;
+    let finished = buttons && ops.tasks.iter().any(|t| t.is_finished());
     div()
         .flex()
         .flex_col()

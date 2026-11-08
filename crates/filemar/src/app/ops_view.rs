@@ -94,13 +94,28 @@ impl Root {
     ) -> Vec<AnyElement> {
         let mut layers = Vec::new();
         if self.fops.panel_open {
-            let (e1, e2, e3) = (cx.entity(), cx.entity(), cx.entity());
+            let (e1, e2, e3, e4, e5) = (cx.entity(), cx.entity(), cx.entity(), cx.entity(), cx.entity());
             let actions = panel::Actions {
                 close: Rc::new(move |window, cx| {
                     e1.update(cx, |root, cx| {
                         root.fops.panel_open = false;
+                        root.fops.panel_hovered = false;
                         root.focus_list(window, cx);
                         cx.notify();
+                    })
+                }),
+                minimize: Rc::new(move |_, cx| {
+                    e4.update(cx, |root, cx| {
+                        root.fops.panel_minimized = !root.fops.panel_minimized;
+                        cx.notify();
+                    })
+                }),
+                hover: Rc::new(move |hovered, cx| {
+                    e5.update(cx, |root, cx| {
+                        root.fops.panel_hovered = hovered;
+                        if !hovered {
+                            root.try_auto_close(cx);
+                        }
                     })
                 }),
                 grab: Rc::new(move |grab, at, cx| {
@@ -111,8 +126,13 @@ impl Root {
                 }),
                 moved: Rc::new(move |e, window, cx| e3.update(cx, |root, cx| root.ops_panel_drag(e, window, cx))),
             };
-            let (reduced, place) = (Self::reduced_motion(cx), self.fops.panel_place);
-            layers.push(panel::panel(p, reduced, &self.fops.selection, place, actions, window, cx));
+            let view = panel::View {
+                place: self.fops.panel_place,
+                minimized: self.fops.panel_minimized,
+                selection: &self.fops.selection,
+                anims: &self.fops.card_anims,
+            };
+            layers.push(panel::panel(p, Self::reduced_motion(cx), view, actions, window, cx));
         }
         if let Some(dialog) = &self.fops.dialog {
             layers.push(self.ops_dialog(dialog, p, window, cx));
