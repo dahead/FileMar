@@ -40,6 +40,7 @@ impl Root {
             .detach();
         }
         let case = shared.platform.path_case();
+        self.read_tree_folders(cx);
         let current = self.tabs.active_tab().path.to_string_lossy().into_owned();
         let focused = self.chrome.sidebar_focus.is_focused(window);
         let mut list = div().id("sidebar_rows").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().pt(px(6.0));
@@ -152,6 +153,7 @@ impl Root {
             .size(px(m::ICON_SMALL))
             .child(icon)
             .when(row.unreachable, |d| d.child(unreachable_mark()));
+        let expander = self.expander(row, index, p, cx);
         // Virtual folders have no path worth showing: their name says it.
         let mut tip = if filemar_core::virtual_folder::is_virtual(&row.path) {
             row.name.to_string()
@@ -184,7 +186,7 @@ impl Root {
             .h(px(m::SIDEBAR_ROW_HEIGHT - 2.0))
             .mx(px(4.0))
             .my(px(1.0))
-            .pl(px(12.0 + row.indent as f32 * m::SIDEBAR_INDENT))
+            .pl(px(2.0 + row.indent as f32 * m::SIDEBAR_INDENT))
             .pr(px(6.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .when_some(fill, |d, f| d.bg(f))
@@ -212,6 +214,7 @@ impl Root {
                     root.open_menu(entries, e.position, window, cx);
                 }),
             )
+            .child(expander)
             .child(icon)
             .child(
                 div()
@@ -224,6 +227,60 @@ impl Root {
                     .child(row.name.clone()),
             );
         crate::drop::target(el, drop_folder, mix(p.content, p.accent, 0.28)).into_any_element()
+    }
+
+    /// Whether `row` can expand into its subfolders (real folders not known to have none).
+    fn expandable(&self, row: &Row) -> bool {
+        !row.file
+            && !row.dim
+            && !row.unreachable
+            && !filemar_core::virtual_folder::is_virtual(&row.path)
+            && !self.chrome.sidebar.tree.is_leaf(&row.path)
+    }
+
+    /// The chevron in front of a folder row that expands or collapses its subfolders.
+    fn expander(&self, row: &Row, index: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let slot = div().id(("side_expand", index)).flex().flex_none().items_center().justify_center().size(px(12.0));
+        if !self.expandable(row) {
+            return slot.into_any_element();
+        }
+        let open = self.chrome.sidebar.tree.is_expanded(row.section, &row.path);
+        let (section, path) = (row.section, row.path.clone());
+        slot.rounded(px(3.0))
+            .hover(|s| s.bg(mix(p.content, p.text, 0.12)))
+            .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0, p.text_secondary))
+            .on_click(cx.listener(move |root, _, _, cx| {
+                cx.stop_propagation();
+                root.chrome.sidebar.tree.toggle(section, &path);
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
+    /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
+    fn read_tree_folders(&mut self, cx: &mut Context<Self>) {
+        let shared = Shared::get(cx);
+        let (reader, hidden) = (shared.platform.dir_reader(), shared.settings.show_hidden);
+        let wanted = self.chrome.sidebar.tree.take_wanted(hidden);
+        if wanted.is_empty() {
+            return;
+        }
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let _ = std::thread::Builder::new().name("folder-tree".into()).spawn(move || {
+            let read: Vec<_> =
+                wanted.into_iter().map(|f| (crate::sidebar::read_subfolders(reader.as_ref(), &f, hidden), f)).collect();
+            let _ = tx.send(read);
+        });
+        cx.spawn(async move |root, cx| {
+            let Ok(read) = rx.await else { return };
+            let _ = root.update(cx, |root, cx| {
+                for (names, folder) in read {
+                    root.chrome.sidebar.tree.set_children(folder, names);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn side_menu(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
@@ -288,6 +345,15 @@ impl Root {
             "pagedown" => side.move_focus(Some(10), false),
             "pageup" => side.move_focus(Some(-10), false),
             "home" => side.move_focus(None, false),
+            // Explorer: Right expands the highlighted folder, Left collapses it.
+            "right" | "left" => {
+                let open = e.keystroke.key == "right";
+                if let Some(row) = side.focused_row().cloned()
+                    && (!open || self.expandable(&row))
+                {
+                    self.chrome.sidebar.tree.set_expanded(row.section, &row.path, open);
+                }
+            }
             "end" => side.move_focus(None, true),
             "enter" | "space" => {
                 if let Some(row) = side.focused_row() {
