@@ -70,7 +70,7 @@ pub enum Cmd {
     FolderColor(u8),
     // View
     View(ViewMode),
-    /// One zoom step (`true` = larger): through the views, then the size of the large icons.
+    /// One zoom step (`true` = larger): the icon size of the current view (FileMan cycles the views, PLAN.md §1.2).
     Zoom(bool),
     HiddenItems,
     ShowThumbnails,
