@@ -112,10 +112,16 @@ pub(super) fn icon(
                 // GPUI images have no opacity of their own: blend towards what is below.
                 painter.rect(target, 0.0, faded(under, 1.0 - opacity));
             }
+            if list.is_unreachable(item) {
+                super::unreachable::mark(painter, target);
+            }
         }
         None => {
             let folder = color.map(|c| gpui::rgb(u32::from_be_bytes([0, c.0, c.1, c.2])));
             fallback(painter, rect, size, it.is_dir(), folder, c.palette.text_tertiary, opacity);
+            if list.is_unreachable(item) {
+                super::unreachable::mark(painter, Rect::from_center_size(rect.center(), v2(size, size)));
+            }
         }
     }
 }
