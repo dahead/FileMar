@@ -211,6 +211,33 @@ impl FileList {
         cx.notify();
     }
 
+    /// How many shown items match `patterns`.
+    pub fn count_pattern(&self, patterns: &filemar_core::listing::filter::NamePatterns) -> usize {
+        self.view.iter().filter(|&&i| patterns.matches(self.listing.lower(i as usize))).count()
+    }
+
+    /// Selects (or with `select = false` deselects) the shown items whose names match `patterns`. The cursor moves to the first match, so it is in view.
+    pub fn select_by_pattern(
+        &mut self,
+        patterns: &filemar_core::listing::filter::NamePatterns,
+        select: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let mut first = None;
+        for &item in &self.view {
+            if patterns.matches(self.listing.lower(item as usize)) {
+                self.sel.set(item, select);
+                first.get_or_insert(item);
+            }
+        }
+        if let (Some(item), true) = (first, select) {
+            self.sel.cursor = Some(item);
+            self.sel.anchor = Some(item);
+            self.scroll.to_item = Some(item);
+        }
+        cx.notify();
+    }
+
     /// The selected items' paths (or the folder itself if nothing is selected) as text in `format`.
     pub fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
         let mut paths: Vec<String> =

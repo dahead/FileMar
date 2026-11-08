@@ -21,6 +21,17 @@ fn text_filter_modes() {
     assert!(TextFilter::new("   ").is_none());
 }
 
+#[test]
+fn name_patterns_match_any_part() {
+    let patterns = NamePatterns::new("*.JPG; *.png ;").unwrap();
+    assert!(patterns.matches("a.png") && patterns.matches("b.jpg") && !patterns.matches("c.gif"));
+}
+
+#[test]
+fn name_patterns_need_a_pattern() {
+    assert!(NamePatterns::new(" ; ").is_none());
+}
+
 fn sample() -> Listing {
     let mut l = Listing::default();
     let now = Local::now().timestamp();

@@ -8,11 +8,13 @@ use crate::dialogs::batch_rename::{BatchRename, RenameOutcome};
 use crate::dialogs::confirm::{Chosen, Confirm};
 use crate::dialogs::disk_usage::{DiskUsage, UsageAction};
 use crate::dialogs::open_with::OpenWith;
+use crate::dialogs::pattern_select::{PatternEvent, PatternSelect};
 use crate::dialogs::tab_sessions::{SessionAction, TabSessions};
 use crate::dialogs::{DialogEvent, Properties};
 use crate::prefs::{Page, SettingsDialog, SettingsEvent};
 use crate::shared::Shared;
 use crate::theme::Palette;
+use filemar_core::listing::filter::NamePatterns;
 use filemar_core::rename::{RenameOptions, RenameResult, RenameSource};
 use gpui::{
     AnyView, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Subscription,
@@ -27,6 +29,8 @@ pub struct Dialogs {
     slot: Option<Slot>,
     /// Batch rename starts with the options used last (per window, like the egui app).
     rename_options: RenameOptions,
+    /// The pattern of the last "Select by pattern" (per window).
+    pattern: String,
 }
 
 struct Slot {
@@ -243,6 +247,28 @@ impl Root {
             Kind::Other,
             true,
             |root, _: &DialogEvent, window, cx| root.close_dialog(window, cx),
+            window,
+            cx,
+        );
+    }
+
+    /// Edit → Select / Deselect by pattern for the active list; the status bar shows the new selection.
+    pub(super) fn open_pattern_select(&mut self, select: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(list) = self.active_list() else { return };
+        let last = self.dialogs.pattern.clone();
+        let dialog = cx.new(|cx| PatternSelect::new(list, select, &last, window, cx));
+        self.show_dialog(
+            dialog,
+            Kind::Other,
+            true,
+            |root, e: &PatternEvent, window, cx| {
+                root.close_dialog(window, cx);
+                let PatternEvent::Apply { pattern, select } = e else { return };
+                root.dialogs.pattern = pattern.clone();
+                let (Some(list), Some(patterns)) = (root.active_list(), NamePatterns::new(pattern)) else { return };
+                // The status bar shows the new selection count.
+                list.update(cx, |l, cx| l.select_by_pattern(&patterns, *select, cx));
+            },
             window,
             cx,
         );

@@ -1,5 +1,6 @@
 //! German texts, keyed by the US English wording. One file per area of the UI (each below the line limit).
 
+mod basics;
 mod commands;
 mod dialogs;
 mod dialogs2;
@@ -36,4 +37,5 @@ pub(super) static TABLES: &[&[(&str, &str)]] = &[
     port_chrome::TEXTS,
     port_ops::TEXTS,
     port_runner::TEXTS,
+    basics::TEXTS,
 ];

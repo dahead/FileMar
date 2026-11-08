@@ -75,6 +75,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::ShowFileOperations, Edit, 3, "Show file operations …", None, true),
     c(Cmd::SelectAll, Edit, 4, "Select all", ctrl(Key::A), true),
     c(Cmd::InvertSelection, Edit, 4, "Invert selection", None, true),
+    c(Cmd::SelectByPattern, Edit, 4, "Select by pattern …", None, true),
+    c(Cmd::DeselectByPattern, Edit, 4, "Deselect by pattern …", None, true),
     c(Cmd::SelectDifferences, Edit, 4, "Select differences", None, true),
     c(Cmd::CopyPath, Edit, 4, "Copy path", ctrl_shift(Key::C), true),
     sub(Cmd::CopyPathAs(PathFormat::Name), Edit, 4, "Copy path as", "Name", true),
