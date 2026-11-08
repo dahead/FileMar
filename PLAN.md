@@ -958,7 +958,10 @@ B. FileMan features missing or partial:
   not only every 90 s. Not checked with a real network drive (none on the test machine); Windows not run.
 - [x] Folder color in the address bar; the sidebar's "Folders" section is called "Quick access" like FileMan's.
 - [x] Focus cycle with Tab as well as F6 (FileMan `MainWindow.Input.cs`: Tab outside the shell and the rename box).
-- [ ] Windows: restore the session after a Windows restart ("Restart apps after signing in").
+- [x] Windows: restore the session after a Windows restart ("Restart apps after signing in"):
+  `Platform::register_restart` (`RegisterApplicationRestart` with the restart switch, not after crashes or hangs,
+  like FileMan); at the end of a Windows session GPUI quits the app without closing the windows one by one, so
+  the quit handler saves every window. Windows: clippy clean, not run.
 - [ ] Document the deliberate differences in `docs/`: zoom changes the icon size instead of cycling the views; no
   separate "System" settings page.
 - [ ] Shortcuts to folders open directly: resolve `.lnk` (Windows, IShellLink) and navigate into the target folder.

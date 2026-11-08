@@ -141,6 +141,16 @@ impl Platform for WindowsPlatform {
         netwatch::watch(changed);
     }
 
+    fn register_restart(&self) {
+        use windows::Win32::System::Recovery::{RESTART_NO_CRASH, RESTART_NO_HANG, RegisterApplicationRestart};
+        let args = windows::core::HSTRING::from(crate::RESTART_SWITCH);
+        // SAFETY: a valid NUL-terminated string; only restarts after a system restart or update, not after a
+        // crash or hang (like FileMan).
+        if let Err(e) = unsafe { RegisterApplicationRestart(&args, RESTART_NO_CRASH | RESTART_NO_HANG) } {
+            eprintln!("cannot register for restart after a Windows restart: {e}");
+        }
+    }
+
     fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
         use std::os::windows::process::CommandExt;
         // CREATE_NO_WINDOW: a console tool started from the GUI must not flash a console window.
