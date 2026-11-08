@@ -1,6 +1,7 @@
 //! filemar core logic: settings, session, listing model, sorting, filtering, file operation engine.
 //! No UI and no platform-specific code; everything here is unit-tested.
 
+pub mod archive;
 pub mod compare;
 pub mod control;
 pub mod copy_path;
@@ -29,7 +30,6 @@ pub mod terminal;
 pub mod undo;
 pub mod update;
 pub mod virtual_folder;
-pub mod zip_archive;
 pub mod zoom;
 
 /// Application name, used for the window title, config folder and binary.

@@ -247,7 +247,7 @@ impl Root {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
         let paths = list.selected_paths();
-        if paths.is_empty() || crate::archive::in_zip(&target) {
+        if paths.is_empty() || crate::archive::in_archive(&target) {
             return;
         }
         if list.is_read_only() {

@@ -100,7 +100,7 @@ impl FileList {
     pub(super) fn watch_folder(&self, cx: &mut Context<Self>) {
         let f = &self.folder;
         let watchable = !f.as_os_str().is_empty()
-            && !crate::archive::in_zip(f)
+            && !crate::archive::in_archive(f)
             && !filemar_core::virtual_folder::is_virtual(f)
             && self.search.is_none();
         FolderWatch::show(cx.entity().downgrade(), watchable.then_some(f.as_path()), cx);

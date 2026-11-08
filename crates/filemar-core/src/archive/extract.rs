@@ -1,7 +1,7 @@
 //! Extracting archives. Entries that would land outside the target folder (zip slip: `../x`, absolute
 //! paths) are skipped. Without `overwrite`, existing files are kept.
 
-use super::{ZipIndex, normalize};
+use super::{ArchiveIndex, normalize};
 use crate::control::Control;
 use crate::naming::unique_name;
 use filetime::FileTime;
@@ -29,7 +29,7 @@ pub fn extract(
     overwrite: bool,
     control: &Control,
 ) -> io::Result<ExtractResult> {
-    let index = ZipIndex::open(archive)?;
+    let index = ArchiveIndex::open(archive)?;
     let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(io::Error::other)?;
     fs::create_dir_all(target)?;
     let root = fs::canonicalize(target)?;

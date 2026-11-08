@@ -4,11 +4,11 @@
 use super::Root;
 use super::file_ops::OpsDialog;
 use crate::widgets::InputEvent;
+use filemar_core::archive;
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_core::undo::UndoEntry;
-use filemar_core::zip_archive;
 use gpui::{AppContext as _, Context, Window};
 use std::path::{Path, PathBuf};
 
@@ -30,7 +30,9 @@ impl Root {
         let list = list.read(cx);
         list.selected_items()
             .into_iter()
-            .filter(|(p, dir)| !dir && p.file_name().and_then(|n| n.to_str()).is_some_and(crate::archive::is_zip_name))
+            .filter(|(p, dir)| {
+                !dir && p.file_name().and_then(|n| n.to_str()).is_some_and(crate::archive::is_archive_name)
+            })
             .map(|(p, _)| p)
             .collect()
     }
@@ -58,7 +60,7 @@ impl Root {
             let control = Control::new();
             let mut done = ArchiveDone::new();
             for archive in &archives {
-                match zip_archive::extract_here(archive, &control) {
+                match archive::extract_here(archive, &control) {
                     Ok((_, result)) => {
                         done.created.extend(result.created);
                         if let Some((name, e)) = result.errors.first() {
@@ -107,7 +109,7 @@ impl Root {
             let control = Control::new();
             let mut done = ArchiveDone::new();
             for archive in &archives {
-                match zip_archive::extract(archive, &[], &target, false, &control) {
+                match archive::extract(archive, &[], &target, false, &control) {
                     Ok(result) => {
                         done.created.extend(result.created);
                         if !result.skipped.is_empty() {
@@ -140,8 +142,8 @@ impl Root {
         }
         self.show_message(t("Compressing …").to_owned(), false, cx);
         self.spawn_archive_job(cx, move || {
-            let target = zip_archive::archive_name(&dir, &sources);
-            match zip_archive::compress(&sources, &target, &Control::new()) {
+            let target = archive::archive_name(&dir, &sources);
+            match archive::compress(&sources, &target, &Control::new()) {
                 Ok(()) => {
                     ArchiveDone {
                         message: tf!("Created “{}”", name_of(&target)), created: vec![target], error: false

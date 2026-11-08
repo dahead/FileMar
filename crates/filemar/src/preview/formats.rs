@@ -61,7 +61,7 @@ pub fn folder(platform: &dyn Platform, path: &Path) -> Loaded {
 
 /// The paths inside a ZIP file with their sizes.
 pub fn zip(path: &Path) -> Loaded {
-    let index = match filemar_core::zip_archive::ZipIndex::open(path) {
+    let index = match filemar_core::archive::ArchiveIndex::open(path) {
         Ok(index) => index,
         Err(e) => return Loaded::Message(filemar_core::tf!("Cannot read the ZIP file: {}", e)),
     };
