@@ -1068,10 +1068,22 @@ list repaints.
   (Windows COM/handles, PTYs), `unwrap`/`expect` reachable from user input, and races between workers and the UI.
   Long-running check: the self-test (`FILEMAR_BENCH`) in a loop, own memory must stay flat; dhat heap profile.
 - [ ] Plugin API: let plugins add preview formats (e.g. Markdown) and move optional features out of the core app,
-  e.g. the Git status column (core `git`). To decide first: in-process (Rust dylib, no stable ABI) vs. separate
-  processes or WASM (stable, sandboxed, slower), what a plugin may do (preview pane content, list columns /
-  overlays, commands in the registry), how plugins are found, enabled and updated on Windows and Linux, and the
-  performance and memory budget a plugin must not break (§1.4, the 100 MB limit).
+  e.g. the Git status column (core `git`). Decided (user, 2026-11-08):
+  - Plugins are written by third parties; filemar publishes a documented, versioned API, and the example plugins
+    (below) are built only against that public API, with no access to filemar's internals.
+  - A plugin is a `.dll` (Windows) / `.so` (Linux) with a C ABI (Rust has no stable ABI; an SDK crate wraps it so
+    plugins can be written in Rust, other languages use the C header).
+  - Plugins never run inside filemar: a separate plugin host process (`filemar-plugin-host`) loads them and talks to
+    filemar over IPC (pipe / Unix socket). **A plugin crash must never crash filemar**: if the host dies or hangs
+    (every request has a timeout), filemar carries on without the plugin's data, restarts the host, and disables a
+    plugin that keeps crashing (with a message naming it). filemar never waits for a plugin on the UI thread.
+  - The API works per folder / per request, never per row: filemar asks once (e.g. "marks for these names in this
+    folder"), caches the answer and paints from the cache, so the frame and listing targets (§1.4) hold and IPC cost
+    does not matter. The host's memory is outside filemar's own 100 MB but must stay small.
+  Open: one host for all plugins or one per plugin (a crash takes down only that plugin; costs a few MB each);
+  what a native third-party plugin may do (it runs with the user's rights – a sandbox would need WASM in the host
+  instead of native libraries); how plugins are found, installed, enabled and updated on Windows and Linux; the
+  IPC format and API versioning.
   The three plugins below are the reference cases; the API must cover what they need: context menu entries for
   items and drives, item marks / row colors in every view (painted from data the plugin hands over, no per-row
   calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
