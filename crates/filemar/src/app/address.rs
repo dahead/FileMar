@@ -53,12 +53,15 @@ impl Root {
                 edit.completion.step(matches!(e, InputEvent::Key("down")))
             }
             InputEvent::Key("tab") => {
-                // Takes the chosen folder and goes on with its subfolders.
+                // Takes the chosen folder and goes on with its subfolders; without a suggestion Tab moves on to
+                // the next pane.
                 if let Some(chosen) = edit.completion.chosen().cloned() {
                     let mut text = chosen.to_string_lossy().into_owned();
                     text.push(MAIN_SEPARATOR);
                     edit.input.update(cx, |input, cx| input.set_text(text, cx));
                     self.update_completion(second, cx);
+                } else {
+                    self.cycle_focus(true, window, cx);
                 }
             }
             InputEvent::Submit => {
