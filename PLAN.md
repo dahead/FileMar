@@ -1072,6 +1072,25 @@ list repaints.
   processes or WASM (stable, sandboxed, slower), what a plugin may do (preview pane content, list columns /
   overlays, commands in the registry), how plugins are found, enabled and updated on Windows and Linux, and the
   performance and memory budget a plugin must not break (§1.4, the 100 MB limit).
+  The three plugins below are the reference cases; the API must cover what they need: context menu entries for
+  items and drives, item marks / row colors in every view (painted from data the plugin hands over, no per-row
+  calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
+  bar's Sort / quick filter menus while the plugin is installed and enabled, sidebar entries (locations), starting
+  external programs, and per-plugin storage in the config folder. A disabled plugin leaves no trace in the UI.
+- [ ] Plugin "File tags" (the example plugin): tag (label) files and folders from the context menu (assign, remove,
+  new tag with name and color); a view of all tagged files and folders (virtual folder, also a sidebar entry per tag),
+  in which they can be opened, shown in their folder and untagged; filter by tag and sort by tag in the normal command
+  bar (Sort ▾, quick filters) while the plugin is installed and enabled; tags shown as colored marks in the lists.
+  Open: where tags are stored (own database keyed by path – breaks on rename/move outside filemar – vs. NTFS
+  alternate data streams / Linux xattrs `user.xdg.tags`, which travel with the file), and following renames and moves
+  done inside filemar.
+- [ ] Git as a plugin: move the Git status (core `git`, `list/git.rs`, the Git column, the branch in the status bar)
+  out of the app into a plugin. Inside a repository the items are colored / marked by their state (modified, new,
+  ignored, …; folders by the most important state below them). The plugin API needs item marks and colors for this.
+- [ ] Plugin "Blu-ray" (small helper): shows Blu-ray / optical drives with a disc icon (drives of kind
+  `LocationKind::OpticalDrive`, sidebar and This PC) and offers "Play with mpv" / "Play with VLC" in their context
+  menu, which starts the program on the drive (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`); only
+  the players that are installed are offered.
 - [ ] Tab titles optionally show the full path instead of the folder name (setting; long paths shortened in the
   middle, the folder name stays visible).
 
