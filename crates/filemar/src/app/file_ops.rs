@@ -51,6 +51,10 @@ pub struct FileOpsState {
     pub(super) drag_out_tried: usize,
     /// Selected error text in the operations panel (Ctrl+C copies it; any click elsewhere drops it).
     pub selection: Entity<crate::widgets::selectable::Selectable>,
+    /// Where the panel is (moved / resized by the user, kept while the window is open).
+    pub panel_place: crate::ops::panel::Place,
+    /// A move or resize of the panel in progress.
+    pub panel_drag: Option<crate::ops::panel::PanelDrag>,
 }
 
 impl FileOpsState {
@@ -68,6 +72,8 @@ impl FileOpsState {
             open_with: HashMap::new(),
             drag_out_tried: 0,
             selection: cx.new(crate::widgets::selectable::Selectable::new),
+            panel_place: Default::default(),
+            panel_drag: None,
         }
     }
 }

@@ -50,6 +50,8 @@ impl Render for Root {
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| {
                 root.fops.selection.update(cx, |s, cx| s.clear(cx));
             }))
+            .on_mouse_move(cx.listener(Self::ops_panel_drag))
+            .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.fops.panel_drag = None))
             // Mouse back / forward buttons; a press over the second list focuses it first (its capture handler),
             // so Back / Forward act on that list.
             .on_mouse_down(

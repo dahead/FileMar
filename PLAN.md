@@ -945,7 +945,7 @@ A. Lost in the GPUI port (the egui app had it):
   dropping virtual files (RDP, Outlook attachments: `Platform::accept_virtual_files` puts a target in front of
   GPUI's, which offers them as `CF_HDROP` paths in a temporary folder and writes them on the drop). Windows: clippy
   clean, not run.
-- [ ] File operations panel movable and resizable (egui window), not pinned bottom right.
+- [x] File operations panel movable and resizable (egui window), not pinned bottom right.
 - [x] "Items from several folders cannot be renamed together." when batch rename gets search results from
   several folders (now silently nothing).
 
