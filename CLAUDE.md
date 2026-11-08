@@ -95,8 +95,8 @@ over again (instructions in the file header). Before implementing a feature, che
   batch rename, disk usage and the other dialogs, `prefs/` the settings window, `widgets/` shared controls (text
   field, menus, buttons, drop-down, slider, …, `pen.rs` line icons), `toolbar/` the command bar's buttons and
   glyphs, `commands/` the command registry (`Cmd` + table; `keymap.rs` = shortcuts in effect, user overrides from the
-  settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` maps GPUI keystrokes to the
-  key names the settings store), `anim.rs` the interruptible ease-out animation, `network.rs` the
+  settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` keys and shortcuts with GPUI's
+  key names; the settings store shortcuts in GPUI's keystroke notation, "ctrl-shift-t"), `anim.rs` the interruptible ease-out animation, `network.rs` the
   network monitor, `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
   budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
   delay, own-memory figure, optional dhat heap profile), `theme/` palettes, metrics (all sizes/durations),

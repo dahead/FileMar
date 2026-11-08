@@ -628,7 +628,7 @@ Result (2026-11-06; builds and clippy clean for Linux and Windows, start-up smok
 - Keyboard shortcuts page (also F1): every ready command by menu; click a key cap and press the new keys (Esc
   cancels), conflicts name the other command and can take its shortcut over, letters/digits need Ctrl or Alt;
   reset per command or all; fixed keys (Alt/F10, type-ahead, F5/F6, middle click) listed below. Overrides are stored
-  as `settings.shortcuts` (command id = `Debug` of `Cmd`, e.g. `View(Details)` → "Ctrl+Shift+6");
+  as `settings.shortcuts` (command id = `Debug` of `Cmd`, e.g. `View(Details)` → "ctrl-shift-6", GPUI's keystroke notation since 2026-11-08);
   `commands::keymap` holds the shortcuts in effect for the process, menus/tooltips/palette read it, and shortcut
   texts are localized ("Strg+Umschalt+T"). Help → About opens the About page (version, platform, renderer,
   settings folder).

@@ -315,10 +315,10 @@ pub(crate) const fn key(k: Key) -> Option<KeyboardShortcut> {
     Some(KeyboardShortcut::new(Modifiers::NONE, k))
 }
 pub(crate) const fn ctrl(k: Key) -> Option<KeyboardShortcut> {
-    Some(KeyboardShortcut::new(Modifiers::COMMAND, k))
+    Some(KeyboardShortcut::new(Modifiers::CTRL, k))
 }
 pub(crate) const fn ctrl_shift(k: Key) -> Option<KeyboardShortcut> {
-    Some(KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), k))
+    Some(KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::SHIFT), k))
 }
 pub(crate) const fn alt(k: Key) -> Option<KeyboardShortcut> {
     Some(KeyboardShortcut::new(Modifiers::ALT, k))

@@ -80,17 +80,15 @@ impl Root {
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         // While typing into a text field, plain keys (Space, letters, Delete …) are text, not commands.
         let m = shortcut.modifiers;
-        let function_key = shortcut.logical_key.name().starts_with('F') && shortcut.logical_key.name().len() > 1;
-        let text_key = matches!(
-            shortcut.logical_key,
-            Key::A | Key::C | Key::X | Key::V | Key::Z | Key::ArrowLeft | Key::ArrowRight
-        );
+        let function_key = shortcut.key.is_function_key();
+        let text_key =
+            matches!(shortcut.key, Key::A | Key::C | Key::X | Key::V | Key::Z | Key::ArrowLeft | Key::ArrowRight);
         let Some(command) = keymap::command_for(shortcut).or_else(|| crate::commands::alias_command(shortcut)) else {
             return;
         };
         // F6 leaves a text field as well (focus cycle).
         let pane = matches!(command.id, Cmd::FocusNextPane | Cmd::FocusPreviousPane);
-        if typing(window) && !pane && ((!m.command && !m.alt && !function_key) || (!m.shift && text_key)) {
+        if typing(window) && !pane && ((!m.ctrl && !m.alt && !function_key) || (!m.shift && text_key)) {
             return;
         }
         cx.stop_propagation();

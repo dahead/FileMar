@@ -192,7 +192,8 @@ pub struct Settings {
     pub custom_commands: Vec<crate::custom_commands::CustomCommand>,
 
     // Keyboard
-    /// Changed shortcuts: command id -> shortcut ("Ctrl+Shift+T"; "" = none). Others keep their default.
+    /// Changed shortcuts: command id -> shortcut in GPUI's keystroke notation ("ctrl-shift-t"; "" = none). Others keep
+    /// their default.
     pub shortcuts: BTreeMap<String, String>,
 
     // Updates
