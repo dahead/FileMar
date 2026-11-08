@@ -47,6 +47,8 @@ pub struct Capabilities {
     pub system_border: bool,
     /// Volumes can be mounted and unmounted by the user ([`crate::Platform::mount`], Linux UDisks2).
     pub mount_volumes: bool,
+    /// Servers can be connected by address ([`crate::Platform::connect_server`], Linux GVFS).
+    pub connect_server: bool,
 }
 
 /// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.

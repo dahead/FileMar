@@ -37,6 +37,8 @@ pub struct TextInput {
     selecting: bool,
     /// Report Up/Down/Tab instead of ignoring them.
     pub forward_keys: bool,
+    /// A password: shown as stars, never copied.
+    pub masked: bool,
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -62,6 +64,7 @@ impl TextInput {
             last_bounds: None,
             selecting: false,
             forward_keys: false,
+            masked: false,
         }
     }
 
@@ -241,7 +244,7 @@ impl TextInput {
     }
 
     fn copy(&self, cx: &mut Context<Self>) {
-        if !self.selected.is_empty() {
+        if !self.selected.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(self.content[self.selected.clone()].to_owned()));
         }
     }
