@@ -131,6 +131,9 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                         live.plugins.retain(|_, slot| slot.state != State::Failed);
                     }
                     self.reconcile();
+                    if self.live.is_none() {
+                        self.emit(HostEvent::Idle);
+                    }
                 }
                 Input::Invoke { call, plugin, invocation } => self.invoke(call, &plugin, invocation),
                 Input::Host(generation, message) if self.is_current(generation) => self.on_message(message),

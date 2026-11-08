@@ -1,13 +1,17 @@
 //! filemar's side of the plugins (`docs/plugins.md`): the installed plugins and their state, the plugin host that
 //! runs them (`filemar_plugin_host::client::PluginHost`, started only while a plugin should run) and what they
 //! contributed ([`registry`]). The UI glue – events to the UI thread, messages – is [`pump`]; running a command and
-//! the menu entries are `app/plugin_glue.rs`.
+//! the menu entries are `app/plugin_glue.rs`. Installing, replacing and removing plugins is [`manage`] (files:
+//! [`package`]), updates [`updates`]; Settings → Plugins is `prefs/plugins.rs`.
 //!
 //! Folders: `<config>/plugins/<folder>/` holds a plugin (manifest and library), `<config>/plugin-data/<id>/` its
 //! data.
 
+pub mod manage;
+pub mod package;
 pub mod pump;
 pub mod registry;
+pub mod updates;
 
 use filemar_core::settings::PluginOff;
 use filemar_plugin_host::client::{CallId, HostConfig, HostEvent, Invocation, LogLevel, LossCause, PluginHost};
@@ -52,8 +56,20 @@ impl Plugin {
         }
     }
 
-    fn id(&self) -> Option<&str> {
+    /// The manifest's id (none if the manifest cannot be read).
+    pub fn id(&self) -> Option<&str> {
         self.manifest.as_ref().ok().map(|m| m.id.as_str())
+    }
+}
+
+/// Why a plugin cannot run in this filemar, for the user.
+pub fn incompatible_text(why: Incompatible) -> String {
+    match why {
+        Incompatible::NeedsNewerApi { major, minor } => {
+            filemar_core::tf!("Needs a newer filemar (plugin API {}.{}).", major, minor)
+        }
+        Incompatible::ApiTooOld { major } => filemar_core::tf!("Made for an older filemar (plugin API {}.x).", major),
+        Incompatible::Platform => filemar_core::i18n::t("Not made for this operating system.").to_owned(),
     }
 }
 
@@ -73,6 +89,8 @@ pub enum Notice {
     CallFailed { window: String, text: String },
     /// For the most recently used window's status bar.
     Status { text: String, error: bool },
+    /// The host stopped for queued plugin changes ([`manage`]): run them.
+    RunChanges,
 }
 
 /// A command that runs: the window it was run from, its plugin and title, and how many lines the plugin had logged
@@ -106,6 +124,12 @@ pub struct Plugins {
     host: Option<PluginHost>,
     /// Hands the host's events to the UI thread ([`pump`]); `None`: plugins are off in this process (self-test).
     events: Option<pump::EventSender>,
+    /// Installs and removals waiting for the host to stop, or running.
+    pub changes: manage::Changes,
+    /// The result of the last change, for Settings → Plugins: text and whether it is an error.
+    pub message: Option<(String, bool)>,
+    /// What is known about updates, by plugin id.
+    pub updates: HashMap<String, updates::UpdateState>,
 }
 
 impl Plugins {
@@ -119,17 +143,29 @@ impl Plugins {
             calls: HashMap::new(),
             host: None,
             events: None,
+            changes: manage::Changes::default(),
+            message: None,
+            updates: HashMap::new(),
         }
+    }
+
+    /// Where the data of plugin `id` lives.
+    pub fn data_dir(&self, id: &str) -> PathBuf {
+        self.data_folder.join(id)
+    }
+
+    /// The installed plugin with id `id`.
+    pub fn plugin(&self, id: &str) -> Option<&Plugin> {
+        self.installed.iter().find(|p| p.id() == Some(id))
     }
 
     /// The name of plugin `id` for messages.
     pub fn name(&self, id: &str) -> String {
-        self.installed.iter().find(|p| p.id() == Some(id)).map_or_else(|| id.to_owned(), Plugin::name)
+        self.plugin(id).map_or_else(|| id.to_owned(), Plugin::name)
     }
 
     /// The log of plugin `id`, oldest line first.
-    #[cfg_attr(not(test), expect(dead_code, reason = "Settings → Plugins shows it (next step of phase 22)"))]
-    pub fn log(&self, id: &str) -> impl Iterator<Item = &LogLine> {
+    pub fn log(&self, id: &str) -> impl DoubleEndedIterator<Item = &LogLine> {
         self.logs.get(id).into_iter().flat_map(|log| &log.lines)
     }
 
@@ -145,6 +181,7 @@ impl Plugins {
                 Plugin { dir, manifest: manifest.map_err(|e| e.to_string()), state }
             })
             .collect();
+        self.prune_updates();
         self.sync(off);
     }
 
@@ -164,6 +201,9 @@ impl Plugins {
                 plugin.state = State::Loading;
             }
             specs.push(filemar_plugin_host::client::PluginSpec::new(manifest, &plugin.dir, &self.data_folder));
+        }
+        if self.changes.holds_host() {
+            return;
         }
         if self.host.is_none() && !specs.is_empty() {
             self.host = self.start_host();
@@ -250,6 +290,7 @@ impl Plugins {
                 self.set_state(&plugin, State::Off(why));
                 return Some(Notice::Disabled { name: self.name(&plugin), id: plugin, cause });
             }
+            HostEvent::Idle => return self.host_idle(),
             HostEvent::Stopped { reason } => {
                 self.contributions.clear();
                 self.set_running_state(State::Stopped(reason.clone()));
@@ -280,7 +321,7 @@ impl Plugins {
     }
 
     fn state_of(&self, id: &str) -> Option<&State> {
-        self.installed.iter().find(|p| p.id() == Some(id)).map(|p| &p.state)
+        self.plugin(id).map(|p| &p.state)
     }
 
     fn set_state(&mut self, id: &str, state: State) {

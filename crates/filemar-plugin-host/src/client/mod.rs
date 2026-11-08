@@ -136,6 +136,9 @@ pub enum HostEvent {
     Stopped {
         reason: String,
     },
+    /// Answer to a [`PluginHost::set_plugins`] that left no host process running (an empty list, or the host cannot
+    /// start): the plugins' files are no longer in use and may be replaced or deleted.
+    Idle,
 }
 
 /// filemar's handle to the plugin host. Dropping it shuts the host down in the background.
@@ -153,8 +156,9 @@ impl PluginHost {
         Ok(PluginHost { inbox, next_call: AtomicU64::new(1) })
     }
 
-    /// The plugins that should run: missing ones are loaded, others unloaded; an empty list stops the host. Also
-    /// gives disabled plugins and failed loads in the list a new chance.
+    /// The plugins that should run: missing ones are loaded, others unloaded; an empty list stops the host (waiting
+    /// until its process is gone, then [`HostEvent::Idle`]). Also gives disabled plugins and failed loads in the list
+    /// a new chance.
     pub fn set_plugins(&self, plugins: Vec<PluginSpec>) {
         let _ = self.inbox.send(Input::SetPlugins(plugins));
     }

@@ -31,6 +31,7 @@ pub fn start(cx: &mut App) {
     });
     let (scan_tx, scan_rx) = futures::channel::oneshot::channel();
     let spawned = std::thread::Builder::new().name("plugin scan".into()).spawn(move || {
+        super::package::clean_leftovers(&folder);
         let _ = scan_tx.send(filemar_plugin_host::manifest::scan(&folder));
     });
     if let Err(e) = spawned {
@@ -40,7 +41,13 @@ pub fn start(cx: &mut App) {
     cx.spawn(async move |cx| {
         let Ok(scanned) = scan_rx.await else { return };
         cx.update(|cx| {
-            cx.update_global::<Shared, _>(|s, _| s.plugins.set_installed(scanned, &s.settings.plugins_off));
+            let check = cx.update_global::<Shared, _>(|s, _| {
+                s.plugins.set_installed(scanned, &s.settings.plugins_off);
+                s.settings.check_plugin_updates
+            });
+            if check {
+                super::updates::check(None, true, cx);
+            }
         });
         while let Some(event) = rx.next().await {
             cx.update(|cx| handle(event, cx));
@@ -57,6 +64,17 @@ pub fn turn_on(id: &str, cx: &mut App) {
         }
         s.plugins.sync(&s.settings.plugins_off);
     });
+    cx.refresh_windows();
+}
+
+/// Turns plugin `id` off (Settings → Plugins); it stays off across restarts.
+pub fn turn_off(id: &str, cx: &mut App) {
+    cx.update_global::<Shared, _>(|s, _| {
+        s.settings.plugins_off.insert(id.to_owned(), PluginOff::User);
+        s.save_settings();
+        s.plugins.sync(&s.settings.plugins_off);
+    });
+    cx.refresh_windows();
 }
 
 fn handle(event: HostEvent, cx: &mut App) {
@@ -72,7 +90,13 @@ fn handle(event: HostEvent, cx: &mut App) {
         }
         notice
     });
-    let Some(notice) = notice else { return };
+    if let Some(notice) = notice {
+        show(notice, cx);
+    }
+}
+
+/// Shows `notice` in the window it concerns (else the most recently used one).
+pub fn show(notice: Notice, cx: &mut App) {
     let windows = Windows::get(cx);
     let recent = windows.focus_order.last().and_then(|id| windows.handle_of(id));
     match notice {
@@ -91,5 +115,6 @@ fn handle(event: HostEvent, cx: &mut App) {
                 let _ = handle.update(cx, |root, _, cx| root.show_message(text, error, cx));
             }
         }
+        Notice::RunChanges => super::manage::run(cx),
     }
 }

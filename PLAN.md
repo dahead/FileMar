@@ -34,7 +34,7 @@ newer than this plan go into the phase whose area they belong to.
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
-| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI 0.1, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Linux checked headless; next: Settings → Plugins |
+| 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI 0.1, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; next: API 0.2+ for the reference plugins |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1100,11 +1100,20 @@ Steps:
   Windows ZIP, Linux tarball / release ZIP, AppImage, `.deb` and `install.sh`; the update manifest lists it under
   `companions` and the self-update swaps program and host together (undone if a swap fails halfway). Checked
   headless on Linux with the fault plugin (palette, context menu, failed command, crash, hang, turn on again, Tools
-  menu); Windows packaging (deploy.ps1) not run. Open: the shortcut settings page does not list plugin commands
-  yet (Settings → Plugins step); a successful plugin command shows no feedback until API 0.2 brings status
-  messages.
-- [ ] Settings → Plugins: list (version, author, description, URL), add from a file (warning about full rights),
-  delete, enable / disable, log, disabled-after-crash state; plugin updates (check at start, Check all / Check).
+  menu); Windows packaging (deploy.ps1) not run. Open: a successful plugin command shows no feedback until API 0.2
+  brings status messages.
+- [x] Settings → Plugins (2026-11-08): list with on / off, version, state (running, off, turned off after a crash
+  or hang, not compatible, did not start, damaged), details (description, author, web site link, folders,
+  commands with shortcuts, log newest first); "Add plugin …" through the system's file dialog (ZIP package or
+  `plugin.toml`), unpacked and checked on a worker, then an offer card with author, URL and the full-rights
+  warning ("Install" / "Replace version x"); "Remove" to the trash (data kept). Files are swapped with the host
+  stopped (`HostEvent::Idle`, `plugins/manage.rs`), filemar keeps running. Updates: `update_url` names a JSON
+  with a ZIP per target and its SHA-256 (core `update::plugin`); "Check for updates" (all / one), the setting
+  `check_plugin_updates` (check once after the start, status bar message), "Update to x" downloads, verifies and
+  swaps. Plugin commands on the keyboard shortcuts page (record, conflicts with built-in and plugin commands,
+  reset). Checked headless on Linux (install from ZIP through the GTK file dialog, update, off / on, shortcut,
+  crash state, log, remove); Windows not run. `scripts/headless.sh` now runs filemar on a D-Bus session of its
+  own, so portals (file dialogs) open in the headless compositor, never on the desktop.
 - [ ] API 0.2+ for the reference plugins: item marks / row colors per folder (cached, no per-row calls), list
   columns, sort keys, group-by and quick filters, sidebar sections and entries, status bar items, virtual folders,
   starting programs, events (folder loaded, selection, files changed, tab, theme / language, start / exit),

@@ -12,6 +12,8 @@ mod files;
 pub mod groups;
 mod pages;
 mod pinned;
+mod plugin_details;
+mod plugins;
 mod rows;
 mod shortcuts;
 mod theme_card;
@@ -23,8 +25,8 @@ use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::i18n::t;
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollHandle, Subscription, Task,
-    Window,
+    App, AppContext as _, BorrowAppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollHandle,
+    Subscription, Task, Window,
 };
 use std::rc::Rc;
 
@@ -38,17 +40,19 @@ pub enum Page {
     Shortcuts,
     Groups,
     Commands,
+    Plugins,
     Updates,
     About,
 }
 
 impl Page {
-    const ALL: [Page; 10] = [
+    const ALL: [Page; 11] = [
         Page::General,
         Page::Appearance,
         Page::Files,
         Page::Groups,
         Page::Commands,
+        Page::Plugins,
         Page::Shell,
         Page::Windows,
         Page::Shortcuts,
@@ -65,6 +69,7 @@ impl Page {
             Page::Windows => "Windows and tray",
             Page::Groups => "Tab groups",
             Page::Commands => "Custom commands",
+            Page::Plugins => "Plugins",
             Page::Shortcuts => "Keyboard shortcuts",
             Page::Updates => "Updates",
             Page::About => "About filemar",
@@ -82,6 +87,7 @@ pub enum Msg {
     DefaultFm(Result<bool, String>),
     Backup(backup::Done),
     Pinned(Vec<std::path::PathBuf>),
+    PluginStaged(Result<Box<crate::plugins::package::Staged>, String>),
 }
 
 pub struct SettingsDialog {
@@ -95,6 +101,7 @@ pub struct SettingsDialog {
     custom: custom::CustomPage,
     backup: backup::Backup,
     pinned: pinned::PinnedPage,
+    plugins: plugins::PluginsPage,
     /// The pattern field of a custom date format (created when first shown).
     date_pattern: dates::PatternField,
     autostart: autostart::OsSwitch,
@@ -148,6 +155,8 @@ impl SettingsDialog {
             }
             _ => {}
         });
+        // The result of the last plugin change belongs to the visit of the page it was made on.
+        cx.update_global::<Shared, _>(|s, _| s.plugins.message = None);
         // Settings changed elsewhere (menus, another window, an import) show at once.
         let observe = cx.observe_global::<Shared>(|_, cx| cx.notify());
         let platform = Shared::get(cx).platform;
@@ -162,6 +171,7 @@ impl SettingsDialog {
             custom: Default::default(),
             backup: Default::default(),
             pinned: Default::default(),
+            plugins: Default::default(),
             date_pattern: None,
             autostart: autostart::OsSwitch::autostart(platform, tx.clone()),
             default_fm: autostart::OsSwitch::default_file_manager(platform, tx.clone()),
@@ -182,6 +192,7 @@ impl SettingsDialog {
             Msg::DefaultFm(result) => self.default_fm.answer(result),
             Msg::Backup(done) => self.backup.done(done, cx),
             Msg::Pinned(found) => self.pinned.found(found, cx),
+            Msg::PluginStaged(staged) => self.plugins.staged(staged),
         }
         cx.notify();
     }

@@ -3,8 +3,8 @@
 # own Wayland socket, no window on any monitor, input only reaches the headless session.
 #
 #   scripts/headless.sh start [WxH]     start the headless compositor (default 1600x1000)
-#   scripts/headless.sh run [--fresh] [args]  start target/debug/filemar in it (config copy, single instance off;
-#                                       --fresh: without the saved windows and tabs)
+#   scripts/headless.sh run [--fresh] [args]  start target/debug/filemar in it (config copy, single instance off,
+#                                       own D-Bus session; --fresh: without the saved windows and tabs)
 #   scripts/headless.sh shot [file]     screenshot (default: $STATE/shot.png), prints the path
 #   scripts/headless.sh key <wtype args>  keys, e.g. key -M ctrl -k comma -m ctrl   or   key "text"
 #   scripts/headless.sh click X Y [right]  move the pointer to X,Y (pixels) and click
@@ -69,8 +69,12 @@ run)
     else
         echo 'single_instance = false' >> "$config/settings.toml"
     fi
+    # A session bus of its own: desktop portals (file dialogs) and other D-Bus services of the desktop must not
+    # open anything on the user's screen.
+    dbus=()
+    command -v dbus-run-session > /dev/null && dbus=(dbus-run-session --)
     WAYLAND_DISPLAY="$(socket)" DISPLAY= FILEMAR_CONFIG_DIR="$config" \
-        setsid "${FILEMAR_HEADLESS_BIN:-$ROOT/target/debug/filemar}" "$@" > "$STATE/filemar.log" 2>&1 &
+        setsid "${dbus[@]}" "${FILEMAR_HEADLESS_BIN:-$ROOT/target/debug/filemar}" "$@" > "$STATE/filemar.log" 2>&1 &
     echo $! > "$STATE/filemar.pid"
     echo "filemar started (log: $STATE/filemar.log, config: $config)"
     ;;
@@ -97,7 +101,8 @@ move | click | pointer)
     WAYLAND_DISPLAY="$(socket)" "$vp" $size "${cmds[@]}"
     ;;
 kill)
-    [[ -f "$STATE/filemar.pid" ]] && kill "$(cat "$STATE/filemar.pid")" 2>/dev/null || true
+    # The whole process group: filemar, its plugin host and the session bus.
+    [[ -f "$STATE/filemar.pid" ]] && kill -- "-$(cat "$STATE/filemar.pid")" 2>/dev/null || true
     rm -f "$STATE/filemar.pid"
     ;;
 stop)

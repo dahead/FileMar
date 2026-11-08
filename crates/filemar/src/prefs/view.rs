@@ -3,7 +3,7 @@
 //! moves between the search box and the page, a recorded shortcut takes every key first.
 
 use super::rows::Rows;
-use super::{Page, SettingsDialog, SettingsEvent, about, custom, dates, files, pages, shortcuts, updates};
+use super::{Page, SettingsDialog, SettingsEvent, about, custom, dates, files, pages, plugins, shortcuts, updates};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{help_text, nav_item};
@@ -142,6 +142,7 @@ impl SettingsDialog {
             Page::Shortcuts => shortcuts::rows(self, r, &settings, window, cx),
             Page::Updates => updates::rows(r, &settings, self.update_host.clone(), self, window, cx),
             Page::Commands => custom::rows(self, r, &settings, window, cx),
+            Page::Plugins => plugins::rows(self, r, &settings, cx),
             Page::Groups => {
                 let host = self.group_host.clone();
                 self.groups.rows(r, host, window, cx);

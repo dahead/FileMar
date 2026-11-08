@@ -129,11 +129,15 @@ pub struct Installed {
 }
 
 /// Lists the plugin folders below `plugins_dir`, sorted by folder name; a missing folder means no plugins.
-/// Folders whose manifest repeats an id seen before get [`ManifestError::InvalidId`].
+/// Folders whose names start with a dot are skipped (filemar's unfinished installs). Folders whose manifest repeats
+/// an id seen before get [`ManifestError::InvalidId`].
 pub fn scan(plugins_dir: &Path) -> Vec<Installed> {
     let Ok(entries) = std::fs::read_dir(plugins_dir) else { return Vec::new() };
-    let mut dirs: Vec<PathBuf> =
-        entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect();
+    let mut dirs: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && !e.file_name().to_string_lossy().starts_with('.'))
+        .map(|e| e.path())
+        .collect();
     dirs.sort_unstable();
     let mut seen = std::collections::HashSet::new();
     dirs.into_iter()
@@ -197,5 +201,12 @@ mod tests {
         }
         let found = scan(root.path());
         assert!(found[0].manifest.is_ok() && found[1].manifest.is_err());
+    }
+
+    #[test]
+    fn scan_skips_hidden_folders() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join(".staging-1")).unwrap();
+        assert!(scan(root.path()).is_empty());
     }
 }

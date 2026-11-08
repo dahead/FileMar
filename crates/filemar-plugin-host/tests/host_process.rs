@@ -111,6 +111,16 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
 }
 
 #[test]
+fn emptying_the_list_ends_the_host_and_answers_idle() {
+    let h = Harness::new(Timeouts::default());
+    h.host.set_plugins(vec![h.spec("faults", "faults")]);
+    h.until_loaded("faults");
+    h.host.set_plugins(Vec::new());
+    let events = h.until(|e| *e == HostEvent::Idle);
+    assert!(events.contains(&HostEvent::Unloaded { plugin: "faults".into() }), "{events:#?}");
+}
+
+#[test]
 fn crashing_plugin_is_disabled_and_the_others_load_again() {
     let h = Harness::new(Timeouts::default());
     h.host.set_plugins(vec![h.spec("bad", "bad"), h.spec("good", "good")]);

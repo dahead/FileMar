@@ -81,3 +81,35 @@ fn the_log_keeps_the_newest_lines() {
     let lines: Vec<&str> = p.log("a").map(|l| l.text.as_str()).collect();
     assert_eq!((lines.len(), lines[0]), (LOG_LINES, "5"));
 }
+
+#[test]
+fn idle_without_a_queued_change_does_nothing() {
+    let mut p = plugins(&["a"]);
+    assert_eq!(p.apply(HostEvent::Idle), None);
+    assert!(!p.changes.holds_host());
+}
+
+#[test]
+fn a_new_scan_forgets_installed_updates() {
+    use filemar_core::update::Version;
+    use filemar_core::update::plugin::{PluginPackage, PluginRelease};
+    use updates::UpdateState;
+    let release = |v: &str| {
+        let version = Version::parse(v).unwrap();
+        UpdateState::Available(PluginRelease { version, notes: String::new(), package: PluginPackage::default() })
+    };
+    let mut p = plugins(&["a", "b"]);
+    p.updates.insert("a".into(), release("1.0"));
+    p.updates.insert("b".into(), release("2.0"));
+    p.updates.insert("gone".into(), UpdateState::UpToDate);
+    p.set_installed(
+        vec![
+            Installed { dir: "/p/a".into(), manifest: Ok(manifest("a", "0.1")) },
+            Installed { dir: "/p/b".into(), manifest: Ok(manifest("b", "0.1")) },
+        ],
+        &BTreeMap::new(),
+    );
+    let mut left: Vec<&String> = p.updates.keys().collect();
+    left.sort();
+    assert_eq!(left, ["b"]);
+}

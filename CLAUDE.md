@@ -54,7 +54,8 @@ over again (instructions in the file header). Before implementing a feature, che
 - **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
   representative. Benchmarks and performance numbers come from the user's real Windows and Linux hardware.
 - Checking the app on Linux without touching the desktop: `scripts/headless.sh` runs filemar in a headless sway
-  (own Wayland socket, copied config, single instance off; `FILEMAR_HEADLESS_BIN` picks another binary): `start`,
+  (own Wayland socket and D-Bus session – desktop portals such as the file dialog open in the headless sway –,
+  copied config, single instance off; `FILEMAR_HEADLESS_BIN` picks another binary): `start`,
   `run`, `shot`, `key` (wtype), `click`/`move`/`pointer` (`tools/vpointer`, a standalone virtual-pointer helper), `stop`. Never launch it on the user's desktop.
 - Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
 
@@ -103,7 +104,8 @@ over again (instructions in the file header). Before implementing a feature, che
   glyphs, `commands/` the command registry (`Cmd` + table; `keymap.rs` = shortcuts in effect, user overrides from the
   settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` keys and shortcuts with GPUI's
   key names; the settings store shortcuts in GPUI's keystroke notation, "ctrl-shift-t"), `anim.rs` the interruptible ease-out animation, `network.rs` the
-  network monitor, `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
+  network monitor, `update/` the self-update, `plugins/` the installed plugins, their host and contributions,
+  installing / updating them (`docs/plugins.md`; Settings → Plugins is `prefs/plugins.rs`), `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
   budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
   delay, own-memory figure, optional dhat heap profile), `theme/` palettes, metrics (all sizes/durations),
   monospace font. `machine.toml` (core `machine`) caches the UI font family; no migration code for any file format.

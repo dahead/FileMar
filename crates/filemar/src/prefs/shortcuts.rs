@@ -1,11 +1,12 @@
-//! Keyboard shortcuts page (also F1): every command by menu with its shortcut. Clicking a shortcut records a new
-//! one (Esc cancels); a shortcut already in use shows which command has it and can take it over. Changed
-//! shortcuts can be reset one by one or all at once.
+//! Keyboard shortcuts page (also F1): every command by menu with its shortcut, then the commands of the running
+//! plugins. Clicking a shortcut records a new one (Esc cancels); a shortcut already in use shows which command has
+//! it and can take it over. Changed shortcuts can be reset one by one or all at once.
 
 use super::SettingsDialog;
 use super::rows::{Rows, update_settings};
 use crate::commands::key::{Key, KeyboardShortcut};
 use crate::commands::{COMMANDS, Cmd, Command, Menu, keymap};
+use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::controls::{label_column, small_button, warn_color};
 use crate::widgets::{Tooltip, button};
@@ -17,19 +18,58 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
-#[derive(Clone, Copy)]
+/// A command whose shortcut can be set: built in, or of a plugin (filemar's id `plugin.<plugin>.<command>`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Target {
+    Cmd(Cmd),
+    Plugin(String),
+}
+
+impl Target {
+    /// The id in the settings' `shortcuts`.
+    fn key(&self) -> String {
+        match self {
+            Target::Cmd(cmd) => keymap::id(*cmd),
+            Target::Plugin(key) => key.clone(),
+        }
+    }
+
+    /// The shortcut without the user's change.
+    fn default_shortcut(&self, cx: &App) -> Option<KeyboardShortcut> {
+        match self {
+            Target::Cmd(cmd) => Command::get(*cmd).default_shortcut,
+            Target::Plugin(key) => Shared::get(cx).plugins.contributions.command(key)?.default_shortcut,
+        }
+    }
+
+    /// The command's name for messages.
+    fn text(&self, cx: &App) -> String {
+        match self {
+            Target::Cmd(cmd) => Command::get(*cmd).text().to_owned(),
+            Target::Plugin(key) => {
+                let plugins = &Shared::get(cx).plugins;
+                plugins
+                    .contributions
+                    .command(key)
+                    .map_or_else(|| key.clone(), |c| format!("{} › {}", plugins.name(&c.plugin), c.title))
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
 struct Conflict {
-    cmd: Cmd,
+    target: Target,
     shortcut: KeyboardShortcut,
-    other: Cmd,
+    other: Target,
 }
 
 #[derive(Default)]
 pub struct Editor {
-    recording: Option<Cmd>,
+    recording: Option<Target>,
     conflict: Option<Conflict>,
     /// Why the last recorded keys were refused.
-    refused: Option<(Cmd, &'static str)>,
+    refused: Option<(Target, &'static str)>,
 }
 
 impl Editor {
@@ -40,7 +80,7 @@ impl Editor {
 
 /// Takes a key press while recording; returns true when it ended the recording.
 pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
-    let Some(cmd) = editor.recording else { return false };
+    let Some(target) = editor.recording.clone() else { return false };
     if ks.key == "escape" && !ks.modifiers.modified() {
         editor.recording = None;
         return true;
@@ -50,22 +90,32 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
     editor.recording = None;
     let mods = shortcut.modifiers;
     if !mods.ctrl && !mods.alt && is_typing_key(shortcut.key) {
-        editor.refused = Some((cmd, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.")));
+        editor.refused = Some((target, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.")));
         return true;
     }
-    match keymap::command_for(shortcut).filter(|c| c.id != cmd) {
-        Some(other) => editor.conflict = Some(Conflict { cmd, shortcut, other: other.id }),
-        None => assign(cx, cmd, Some(shortcut)),
+    match owner(shortcut, cx).filter(|other| *other != target) {
+        Some(other) => editor.conflict = Some(Conflict { target, shortcut, other }),
+        None => assign(cx, &target, Some(shortcut)),
     }
     true
 }
 
-/// Sets the shortcut of `cmd` (`None` = none); a value equal to the default removes the override. Saving applies
+/// The command that `shortcut` runs now: a built-in one first, as the keyboard does.
+fn owner(shortcut: KeyboardShortcut, cx: &App) -> Option<Target> {
+    if let Some(command) = keymap::command_for(shortcut) {
+        return Some(Target::Cmd(command.id));
+    }
+    let shared = Shared::get(cx);
+    let command = shared.plugins.contributions.command_for(shortcut, &shared.settings.shortcuts)?;
+    Some(Target::Plugin(command.key.clone()))
+}
+
+/// Sets the shortcut of `target` (`None` = none); a value equal to the default removes the override. Saving applies
 /// the keymap, so the next recording already checks against the change.
-fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
-    let id = keymap::id(cmd);
+fn assign(cx: &mut App, target: &Target, shortcut: Option<KeyboardShortcut>) {
+    let (id, default) = (target.key(), target.default_shortcut(cx));
     update_settings(cx, |s| {
-        if shortcut == Command::get(cmd).default_shortcut {
+        if shortcut == default {
             s.shortcuts.remove(&id);
         } else {
             s.shortcuts.insert(id, shortcut.map(keymap::format).unwrap_or_default());
@@ -108,37 +158,80 @@ pub fn rows(
     for menu in Menu::ALL {
         r.section(menu.label());
         for command in COMMANDS.iter().filter(|c| c.shown() && c.menu == menu) {
-            row(d, r, command, p, cx);
+            let label = match command.submenu_text() {
+                Some(sub) => format!("{sub} › {}", command.text()),
+                None => command.text().to_owned(),
+            };
+            let current = keymap::shortcut(command.id);
+            let spec = Spec { target: Target::Cmd(command.id), label, search: command.label, current };
+            row(d, r, spec, s, p, cx);
         }
     }
+    plugin_rows(d, r, s, p, cx);
     other_keys(r);
+}
+
+/// The commands of the running plugins (Settings → Plugins lists the plugins themselves).
+fn plugin_rows(
+    d: &mut SettingsDialog,
+    r: &mut Rows,
+    s: &Settings,
+    p: &'static Palette,
+    cx: &mut Context<SettingsDialog>,
+) {
+    let plugins = &Shared::get(cx).plugins;
+    let specs: Vec<Spec> = plugins
+        .contributions
+        .commands()
+        .iter()
+        .map(|c| Spec {
+            target: Target::Plugin(c.key.clone()),
+            label: format!("{} › {}", plugins.name(&c.plugin), c.title),
+            search: "",
+            current: plugins.contributions.shortcut(c, &s.shortcuts),
+        })
+        .collect();
+    if specs.is_empty() {
+        return;
+    }
+    r.section(t("Plugins"));
+    for spec in specs {
+        row(d, r, spec, s, p, cx);
+    }
+}
+
+/// One row of the page.
+struct Spec {
+    target: Target,
+    label: String,
+    /// More text the search finds the row by.
+    search: &'static str,
+    /// The shortcut in effect.
+    current: Option<KeyboardShortcut>,
 }
 
 fn row(
     d: &mut SettingsDialog,
     r: &mut Rows,
-    command: &'static Command,
+    spec: Spec,
+    s: &Settings,
     p: &'static Palette,
     cx: &mut Context<SettingsDialog>,
 ) {
-    let current = keymap::shortcut(command.id);
+    let Spec { target, label, search, current } = spec;
     let current_label = current.map(keymap::label);
-    let label = match command.submenu_text() {
-        Some(sub) => format!("{sub} › {}", command.text()),
-        None => command.text().to_owned(),
-    };
-    if !r.visible(&[&label, command.label, current_label.as_deref().unwrap_or("")]) {
+    if !r.visible(&[&label, search, current_label.as_deref().unwrap_or("")]) {
         return;
     }
     let editor = &d.shortcuts;
-    let cmd = command.id;
-    let recording = editor.recording == Some(cmd);
-    let key = keymap::id(cmd);
+    let recording = editor.recording.as_ref() == Some(&target);
+    let key = target.key();
+    let click = target.clone();
     let mut line =
         div().flex().items_center().gap(px(4.0)).child(label_column(label, m::SETTINGS_LABEL_WIDTH + 60.0)).child(
             keycap(&key, current_label.as_deref(), recording, p).on_click(cx.listener(move |this, _, window, cx| {
                 let editor = &mut this.shortcuts;
-                editor.recording = if recording { None } else { Some(cmd) };
+                editor.recording = if recording { None } else { Some(click.clone()) };
                 editor.conflict = None;
                 editor.refused = None;
                 window.focus(&this.focus, cx);
@@ -146,14 +239,20 @@ fn row(
             })),
         );
     if current.is_some() {
+        let remove = target.clone();
         line = line.child(
             small_button(SharedString::from(format!("remove-{key}")), "✕", true, p)
                 .tooltip(Tooltip::text(t("Remove shortcut")))
-                .on_click(move |_, _, cx| assign(cx, cmd, None)),
+                .on_click(move |_, _, cx| assign(cx, &remove, None)),
         );
     }
-    if current != command.default_shortcut {
-        let tip = match command.default_shortcut {
+    let default = target.default_shortcut(cx);
+    let changed = match &target {
+        Target::Cmd(_) => current != default,
+        Target::Plugin(key) => s.shortcuts.contains_key(key),
+    };
+    if changed {
+        let tip = match default {
             Some(s) => tf!("Reset to {}", keymap::label(s)),
             None => t("Reset (no shortcut)").to_owned(),
         };
@@ -165,14 +264,13 @@ fn row(
         );
     }
     r.add(line);
-    if let Some((refused, why)) = editor.refused
-        && refused == cmd
+    if let Some((refused, why)) = &editor.refused
+        && *refused == target
     {
-        r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(why));
+        r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(*why));
     }
-    if let Some(conflict) = editor.conflict.filter(|c| c.cmd == cmd) {
-        let text =
-            tf!("{} is already used by “{}”.", keymap::label(conflict.shortcut), Command::get(conflict.other).text());
+    if let Some(conflict) = editor.conflict.clone().filter(|c| c.target == target) {
+        let text = tf!("{} is already used by “{}”.", keymap::label(conflict.shortcut), conflict.other.text(cx));
         r.add(
             div()
                 .flex()
@@ -181,8 +279,8 @@ fn row(
                 .child(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(text))
                 .child(small_button("take-over", t("Use it here instead"), true, p).on_click(cx.listener(
                     move |this, _, _, cx| {
-                        assign(cx, conflict.other, None);
-                        assign(cx, conflict.cmd, Some(conflict.shortcut));
+                        assign(cx, &conflict.other, None);
+                        assign(cx, &conflict.target, Some(conflict.shortcut));
                         this.shortcuts.conflict = None;
                         cx.notify();
                     },

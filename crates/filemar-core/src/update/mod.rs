@@ -8,6 +8,7 @@
 //! (the plugin host) with theirs. Package addresses are relative to the manifest.
 
 mod install;
+pub mod plugin;
 mod tar;
 #[cfg(test)]
 mod tests;
