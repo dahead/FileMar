@@ -235,12 +235,18 @@ fn hanging_call_kills_the_host_and_disables_the_plugin() {
 }
 
 #[test]
-fn crash_and_hang_while_loading_disable_the_plugin() {
-    let h = Harness::new(quick());
+fn crash_while_loading_disables_the_plugin() {
+    // Default timeouts: on Windows `abort` goes through Windows Error Reporting, which keeps the dying host alive
+    // for longer than `quick`'s load timeout, so the crash would be taken for a hang.
+    let h = Harness::new(Timeouts::default());
     h.host.set_plugins(vec![h.spec("crashy", "crash-on-load")]);
     let events = h.until(|e| matches!(e, HostEvent::Disabled { .. }));
     assert_eq!(events.last(), Some(&HostEvent::Disabled { plugin: "crashy".into(), cause: LossCause::Crash }));
+}
 
+#[test]
+fn hang_while_loading_disables_the_plugin() {
+    let h = Harness::new(quick());
     h.host.set_plugins(vec![h.spec("stuck", "hang-on-load")]);
     let events = h.until(|e| matches!(e, HostEvent::Disabled { .. }));
     assert_eq!(events.last(), Some(&HostEvent::Disabled { plugin: "stuck".into(), cause: LossCause::Hang }));
