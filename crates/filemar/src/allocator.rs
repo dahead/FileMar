@@ -44,12 +44,12 @@ pub fn configure() {
 
 /// filemar's own memory in bytes: what mimalloc holds for all Rust code (GPUI included), without the GPU driver and
 /// the C libraries. Linux: the resident pages of mimalloc's mappings (it names them `mimalloc`); elsewhere, or on
-/// kernels without mapping names, mimalloc's committed memory (exact on Windows, an upper bound on Linux). `None`
-/// with another allocator.
+/// kernels without mapping names, mimalloc's own committed memory (exact on Windows, an upper bound on Linux).
+/// `None` with another allocator.
 pub fn own_memory(platform: &dyn filemar_platform::Platform) -> Option<u64> {
     #[cfg(feature = "mimalloc")]
     {
-        platform.named_memory("mimalloc").filter(|&b| b > 0).or_else(|| Some(committed()))
+        platform.named_memory("mimalloc").filter(|&b| b > 0).or_else(committed)
     }
     #[cfg(not(feature = "mimalloc"))]
     {
@@ -58,24 +58,33 @@ pub fn own_memory(platform: &dyn filemar_platform::Platform) -> Option<u64> {
     }
 }
 
+/// mimalloc's own committed memory, from its statistics (kept in every build). Not `mi_process_info`: on Windows
+/// that reports the commit charge of the whole process (`PagefileUsage`: GPU driver, system heaps and all).
+/// Allocates the JSON text, so only for the self-test.
 #[cfg(feature = "mimalloc")]
-fn committed() -> u64 {
-    let (mut elapsed, mut user, mut system, mut rss, mut peak_rss) = (0, 0, 0, 0, 0);
-    let (mut commit, mut peak_commit, mut faults) = (0, 0, 0);
-    // SAFETY: every pointer refers to a live local `usize`, as the function expects.
-    unsafe {
-        libmimalloc_sys::mi_process_info(
-            &mut elapsed,
-            &mut user,
-            &mut system,
-            &mut rss,
-            &mut peak_rss,
-            &mut commit,
-            &mut peak_commit,
-            &mut faults,
-        );
-    }
-    commit as u64
+fn committed() -> Option<u64> {
+    // SAFETY: with no buffer mimalloc allocates the NUL-terminated text itself (or returns null); it is read here and
+    // freed exactly once with `mi_free`.
+    let text = unsafe {
+        let json = libmimalloc_sys::mi_stats_get_json(0, std::ptr::null_mut());
+        if json.is_null() {
+            return None;
+        }
+        let text = std::ffi::CStr::from_ptr(json).to_string_lossy().into_owned();
+        libmimalloc_sys::mi_free(json.cast());
+        text
+    };
+    current_of(&text, "committed")
+}
+
+/// The `current` value of the statistic `name` in mimalloc's JSON statistics
+/// (`"name": { "total": 1, "peak": 2, "current": 3 }`).
+#[cfg(feature = "mimalloc")]
+fn current_of(json: &str, name: &str) -> Option<u64> {
+    let entry = &json[json.find(&format!("\"{name}\":"))?..];
+    let entry = &entry[..entry.find('}')?];
+    let value = &entry[entry.find("\"current\":")? + "\"current\":".len()..];
+    value.trim().parse().ok()
 }
 
 /// Writes the heap profile (feature `dhat-heap`); the self-test calls it before quitting with `exit`, which skips
@@ -96,5 +105,15 @@ mod tests {
         // SAFETY: a plain option getter.
         let delay = unsafe { libmimalloc_sys::mi_option_get(super::OPTION_PURGE_DELAY) };
         assert_eq!(delay, 1000);
+    }
+
+    #[test]
+    fn own_committed_memory_comes_from_mimalloc_statistics() {
+        let json = r#"{ "page_committed": { "total": 1, "peak": 2, "current": 3 },
+  "committed": { "total": 10, "peak": 20, "current": 30 }, "reset": { "total": 0, "peak": 0, "current": 0 } }"#;
+        assert_eq!(super::current_of(json, "committed"), Some(30));
+        assert_eq!(super::current_of(json, "missing"), None);
+        // The real statistics: something is committed once the test runs.
+        assert!(super::committed().is_some_and(|b| b > 0));
     }
 }
