@@ -124,6 +124,8 @@ impl Bench {
 
     /// The first selected group after `after` (in the fixed order), or the end of the test.
     fn next_group(&mut self, after: Option<Group>, cx: &App) -> Step {
+        // Each group's results reach the log as soon as it is done (not timed: between groups).
+        self.flush();
         let order = |g: &Group| scenarios::NAMES.iter().position(|(_, n)| n == g);
         let from = after.as_ref().and_then(order);
         match self.groups.iter().copied().find(|g| order(g) > from) {
@@ -185,7 +187,9 @@ impl Bench {
                     let ms = (f.painted - self.launched).as_secs_f64() * 1000.0;
                     let _ = writeln!(self.out, "{:<44} {ms:7.1} ms", "Start until active tab loaded");
                     self.memory(cx, "Memory after start");
-                    Step::Preparing(folder::prepare())
+                    // What was measured so far goes out now: preparing the folder can take minutes.
+                    self.flush();
+                    Step::Preparing(folder::prepare(self.log.clone()))
                 }
             },
             Step::Preparing(rx) => match rx.try_recv() {
@@ -382,6 +386,8 @@ impl Bench {
 
     /// Appends what was logged so far to the log file (and stderr).
     fn flush(&mut self) {
-        append_log(&self.log, &std::mem::take(&mut self.out));
+        if !self.out.is_empty() {
+            append_log(&self.log, &std::mem::take(&mut self.out));
+        }
     }
 }
