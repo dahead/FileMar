@@ -120,7 +120,7 @@ over again (instructions in the file header). Before implementing a feature, che
 - GPUI: background threads never touch GPUI state – they send a message and wake a foreground task (`cx.spawn`);
   `window.request_animation_frame()` only while painting (from event handlers use `window.refresh()`); a plain-key
   shortcut never fires while a text field has the focus (`app/keyboard.rs` `typing`).
-- Windows resources (icon, PerMonitorV2/long-path manifest) are embedded by `crates/filemar/build.rs` via `winresource`
+- Windows resources (icon, version info) are embedded by `crates/filemar/build.rs` via `winresource`
   from `assets/windows/`; Linux `.desktop` file and icon are in `assets/linux/`.
 
 ## Where we are
