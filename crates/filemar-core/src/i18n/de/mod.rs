@@ -7,6 +7,7 @@ mod dialogs2;
 mod features;
 mod list;
 mod list2;
+mod places;
 mod plugins;
 mod port_chrome;
 mod port_dialogs;
@@ -23,6 +24,7 @@ mod update;
 pub(super) static TABLES: &[&[(&str, &str)]] = &[
     commands::TEXTS,
     settings::TEXTS,
+    places::TEXTS,
     list::TEXTS,
     list2::TEXTS,
     dialogs::TEXTS,

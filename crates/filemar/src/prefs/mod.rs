@@ -11,11 +11,12 @@ mod dates;
 mod files;
 pub mod groups;
 mod pages;
-mod pinned;
+mod places;
 mod plugin_details;
 mod plugin_settings;
 mod plugins;
 pub(crate) mod rows;
+mod sections;
 mod shortcuts;
 mod theme_card;
 pub mod updates;
@@ -36,6 +37,10 @@ pub enum Page {
     General,
     Appearance,
     Files,
+    /// The lists of the navigation pane's sections ("Manage …" in their header menu).
+    Pinned,
+    Favorites,
+    Bookmarks,
     Shell,
     Windows,
     Shortcuts,
@@ -47,10 +52,13 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 11] = [
+    const ALL: [Page; 14] = [
         Page::General,
         Page::Appearance,
         Page::Files,
+        Page::Pinned,
+        Page::Favorites,
+        Page::Bookmarks,
         Page::Groups,
         Page::Commands,
         Page::Plugins,
@@ -66,6 +74,9 @@ impl Page {
             Page::General => "General",
             Page::Appearance => "Appearance",
             Page::Files => "Files and folders",
+            Page::Pinned => "Pinned",
+            Page::Favorites => "Favorites",
+            Page::Bookmarks => "Bookmarks",
             Page::Shell => "Shell",
             Page::Windows => "Windows and tray",
             Page::Groups => "Tab groups",
@@ -75,6 +86,22 @@ impl Page {
             Page::Updates => "Updates",
             Page::About => "About filemar",
         })
+    }
+
+    /// The page that manages the list of a navigation pane section (Pinned, Favorites, Bookmarks).
+    pub fn managing(section: filemar_core::sidebar::SidebarSection) -> Option<Page> {
+        use filemar_core::sidebar::SidebarSection as S;
+        match section {
+            S::Pinned => Some(Page::Pinned),
+            S::Favorites => Some(Page::Favorites),
+            S::Bookmarks => Some(Page::Bookmarks),
+            S::QuickAccess | S::Cloud | S::Drives | S::Network | S::Plugins => None,
+        }
+    }
+
+    /// Whether the page exists on this platform (Bookmarks: only where the system has a bookmarks file).
+    fn available(self, caps: filemar_platform::Capabilities) -> bool {
+        self != Page::Bookmarks || caps.bookmarks
     }
 }
 
@@ -88,6 +115,7 @@ pub enum Msg {
     DefaultFm(Result<bool, String>),
     Backup(backup::Done),
     Pinned(Vec<std::path::PathBuf>),
+    Places(places::transfer::Done),
     PluginStaged(Result<Box<crate::plugins::package::Staged>, String>),
 }
 
@@ -101,7 +129,7 @@ pub struct SettingsDialog {
     groups: groups::GroupsPage,
     custom: custom::CustomPage,
     backup: backup::Backup,
-    pinned: pinned::PinnedPage,
+    places: places::PlacesPage,
     plugins: plugins::PluginsPage,
     /// The pattern field of a custom date format (created when first shown).
     date_pattern: dates::PatternField,
@@ -161,6 +189,7 @@ impl SettingsDialog {
         // Settings changed elsewhere (menus, another window, an import) show at once.
         let observe = cx.observe_global::<Shared>(|_, cx| cx.notify());
         let platform = Shared::get(cx).platform;
+        refresh_page(page, cx);
         SettingsDialog {
             page,
             search,
@@ -171,7 +200,7 @@ impl SettingsDialog {
             groups: Default::default(),
             custom: Default::default(),
             backup: Default::default(),
-            pinned: Default::default(),
+            places: Default::default(),
             plugins: Default::default(),
             date_pattern: None,
             autostart: autostart::OsSwitch::autostart(platform, tx.clone()),
@@ -192,7 +221,8 @@ impl SettingsDialog {
             Msg::Autostart(result) => self.autostart.answer(result),
             Msg::DefaultFm(result) => self.default_fm.answer(result),
             Msg::Backup(done) => self.backup.done(done, cx),
-            Msg::Pinned(found) => self.pinned.found(found, cx),
+            Msg::Pinned(found) => self.places.found(found, cx),
+            Msg::Places(done) => self.places.done(done, cx),
             Msg::PluginStaged(staged) => self.plugins.staged(staged),
         }
         cx.notify();
@@ -201,6 +231,7 @@ impl SettingsDialog {
     /// Shows `page` (the window is already open).
     pub fn show_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.page = page;
+        refresh_page(page, cx);
         self.search.update(cx, |s, cx| s.set_text("", cx));
         self.scroll.set_offset(gpui::Point::default());
         if page == Page::Shortcuts {
@@ -212,5 +243,12 @@ impl SettingsDialog {
     /// True while a shortcut is being recorded: keys and clicks belong to the recorder then, not to the window.
     pub fn captures_keys(&self) -> bool {
         self.shortcuts.recording()
+    }
+}
+
+/// Lists another program may have changed are read again when their page opens (the GTK bookmarks).
+fn refresh_page(page: Page, cx: &App) {
+    if page == Page::Bookmarks {
+        Shared::get(cx).bookmarks.refresh();
     }
 }

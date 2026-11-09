@@ -1275,7 +1275,14 @@ folder. A disabled plugin leaves no trace in the UI.
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
   (Windows COM/handles, PTYs), `unwrap`/`expect` reachable from user input, and races between workers and the UI.
   Long-running check: the self-test (`FILEMAR_BENCH`) in a loop, own memory must stay flat; dhat heap profile.
-- [ ] "Manage …" in the header menu of the Pinned, Favorites and Bookmarks sections (today: Move up / down, Hide,
+- [x] (2026-11-09) Done as below: header menu "Manage …" opens Settings → Pinned, → Favorites (folders and
+  files), → Bookmarks (Linux only); per entry show / hide (`Settings::hidden_places`, core `places`), remove with
+  Undo, up / down and drag to reorder (not for Explorer's pins), import / export as a text file (core
+  `places::{parse_path_list, format_path_list}`). Bookmarks are read and edited through `Platform::bookmarks` /
+  `edit_bookmarks` (`linux/bookmarks.rs`, labels and other schemes kept) by `sidebar::SystemBookmarks` on a
+  worker. Tested: core and the bookmarks file edits; builds and clippy clean on Linux. Not run: no headless check
+  (sway missing on this machine), Windows (Quick access remove / import) not run, Windows clippy not run.
+  Original plan: "Manage …" in the header menu of the Pinned, Favorites and Bookmarks sections (today: Move up / down, Hide,
   Sections ▸): opens the settings on that list's page – Settings → Pinned, → Favorites, → Bookmarks (one page or
   section per list; today only Linux has a Pinned list under Files and folders). Each page lists the entries with
   show/hide per entry (shown in the navigation pane or not, kept in the list), delete, move up / down (drag to

@@ -2,6 +2,7 @@
 
 mod accent;
 mod autostart;
+mod bookmarks;
 mod clipboard;
 mod connect;
 mod default_fm;
@@ -60,6 +61,7 @@ impl Platform for LinuxPlatform {
             mount_volumes: true,
             connect_server: true,
             system_pins: false,
+            bookmarks: true,
         }
     }
 
@@ -245,6 +247,14 @@ impl Platform for LinuxPlatform {
 
     fn set_system_pinned(&self, _path: &Path, _pin: bool) -> io::Result<()> {
         Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn bookmarks(&self) -> Vec<Location> {
+        locations::bookmarks()
+    }
+
+    fn edit_bookmarks(&self, edit: &crate::BookmarkEdit) -> io::Result<()> {
+        bookmarks::edit(edit)
     }
 
     fn locations(&self) -> Vec<Location> {

@@ -6,13 +6,17 @@
 //! resizable and saved with the window's session. The rows are built once per change (settings, locations), the
 //! window draws them (`app/sidebar.rs`).
 
+mod bookmarks;
 mod pins;
 mod tree;
 
+pub use bookmarks::{BookmarkState, SystemBookmarks};
 pub use pins::{PinState, SystemPins};
 pub use tree::{Tree, read_subfolders};
 
 use filemar_core::i18n::t;
+use filemar_core::paths::PathCase;
+use filemar_core::places::PlaceList;
 use filemar_core::settings::Settings;
 use filemar_platform::{Location, LocationGroup, LocationKind};
 use gpui::SharedString;
@@ -35,6 +39,8 @@ pub enum SideAction {
     MoveSection(Section, isize),
     /// Show (false) or hide (true) a section.
     HideSection(Section, bool),
+    /// Open the settings page that manages the section's list (Pinned, Favorites, Bookmarks).
+    Manage(Section),
     /// Connect a remembered network drive (path, share).
     Reconnect(PathBuf, String),
     /// Disconnect a network drive or unmount a network mount.
@@ -98,6 +104,22 @@ pub enum Entry {
     Row(Row),
 }
 
+/// See [`Sidebar::built`].
+type BuiltFrom = (u64, bool, usize, u64, (u64, u64), u64);
+
+/// What the pane's rows are built from besides the settings.
+#[derive(Clone, Copy)]
+pub struct Sources<'a> {
+    /// The locations read at start (`None` while they are read).
+    pub locations: Option<&'a [Location]>,
+    pub net: &'a std::sync::Arc<crate::network::NetSnapshot>,
+    pub pins: &'a PinState,
+    /// The system's bookmarks, where the platform has them.
+    pub bookmarks: Option<&'a BookmarkState>,
+    pub places: &'a crate::plugins::places::Places,
+    pub case: PathCase,
+}
+
 #[derive(Default)]
 pub struct Sidebar {
     pub collapsed: HashSet<Section>,
@@ -106,8 +128,9 @@ pub struct Sidebar {
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     pub focus: Option<usize>,
     /// What the entries were built from: settings version, whether the locations were known, the network
-    /// monitor's snapshot, the tree's version, the system pins' version and the plugins' sections' version.
-    built: Option<(u64, bool, usize, u64, u64, u64)>,
+    /// monitor's snapshot, the tree's version, the system pins' and bookmarks' versions and the plugins' sections'
+    /// version.
+    built: Option<BuiltFrom>,
     pub entries: Vec<Entry>,
     /// This window asked to pin or unpin a folder: it shows the error if that fails.
     pub pin_pending: bool,
@@ -122,18 +145,12 @@ pub struct Sidebar {
 }
 
 impl Sidebar {
-    /// Rebuilds the entries when the settings, the locations or the system's pinned folders changed.
-    pub fn sync(
-        &mut self,
-        settings: &Settings,
-        version: u64,
-        locations: Option<&[Location]>,
-        net: &std::sync::Arc<crate::network::NetSnapshot>,
-        pins: &PinState,
-        places: &crate::plugins::places::Places,
-    ) {
+    /// Rebuilds the entries when the settings, the locations, the system's pinned folders or bookmarks changed.
+    pub fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
+        let Sources { locations, net, pins, bookmarks, places, case } = *sources;
         let net_key = std::sync::Arc::as_ptr(net) as usize;
-        let key = (version, locations.is_some(), net_key, self.tree.version, pins.version, places.generation);
+        let systems = (pins.version, bookmarks.map_or(0, |b| b.version));
+        let key = (version, locations.is_some(), net_key, self.tree.version, systems, places.generation);
         if self.built == Some(key) {
             return;
         }
@@ -148,12 +165,34 @@ impl Sidebar {
                 self.push_plugin_sections(settings, places);
                 continue;
             }
+            let hidden = &settings.hidden_places;
+            let shown =
+                |list: PlaceList, path: &std::path::Path| !hidden.is_hidden(list, &path.to_string_lossy(), case);
             let rows = match section {
                 Section::Pinned => match &pins.folders {
-                    Some(folders) => folders.iter().map(|p| folder_row(section, p.clone())).collect(),
-                    None => settings.pinned_folders.iter().map(|p| folder_row(section, PathBuf::from(p))).collect(),
+                    Some(folders) => folders
+                        .iter()
+                        .filter(|p| shown(PlaceList::Pinned, p))
+                        .map(|p| folder_row(section, p.clone()))
+                        .collect(),
+                    None => settings
+                        .pinned_folders
+                        .iter()
+                        .map(PathBuf::from)
+                        .filter(|p| shown(PlaceList::Pinned, p))
+                        .map(|p| folder_row(section, p))
+                        .collect(),
                 },
-                Section::Favorites => favorite_rows(settings),
+                Section::Favorites => favorite_rows(settings, case),
+                // The bookmarks are read again after every change (the start's locations are a single reading).
+                Section::Bookmarks => match bookmarks {
+                    Some(b) => {
+                        let shown_marks: Vec<Location> =
+                            b.entries.iter().filter(|l| shown(PlaceList::Bookmarks, &l.path)).cloned().collect();
+                        location_rows(section, LocationGroup::Bookmarks, &shown_marks, net)
+                    }
+                    None => Vec::new(),
+                },
                 _ => match (locations, location_group(section)) {
                     (Some(locations), Some(group)) => location_rows(section, group, locations, net),
                     _ => Vec::new(),
@@ -278,14 +317,16 @@ fn folder_row(section: Section, path: PathBuf) -> Row {
     plain_row(section, name, path)
 }
 
-/// Favorite folders, then favorite files.
-fn favorite_rows(settings: &Settings) -> Vec<Row> {
-    let files = settings.favorite_files.iter().map(|p| {
+/// Favorite folders, then favorite files (without the ones hidden in the navigation pane).
+fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
+    let shown = |p: &&String| !settings.hidden_places.is_hidden(PlaceList::Favorites, p, case);
+    let files = settings.favorite_files.iter().filter(shown).map(|p| {
         let path = PathBuf::from(p);
         let name = path.file_name().map_or_else(|| p.clone(), |n| n.to_string_lossy().into_owned()).into();
         Row { file: true, ..plain_row(Section::Favorites, name, path) }
     });
-    settings.favorites.iter().map(|p| folder_row(Section::Favorites, PathBuf::from(p))).chain(files).collect()
+    let folders = settings.favorites.iter().filter(shown).map(|p| folder_row(Section::Favorites, PathBuf::from(p)));
+    folders.chain(files).collect()
 }
 
 /// The platform's locations of `group`.
@@ -356,7 +397,16 @@ mod tests {
         settings.favorites.add_folder("/a", case);
         settings.favorites.add_folder("/b", case);
         let mut side = Sidebar::default();
-        side.sync(&settings, 0, Some(&[]), &Default::default(), &Default::default(), &Default::default());
+        let (net, pins, places) = (Default::default(), Default::default(), Default::default());
+        let sources = super::Sources {
+            locations: Some(&[]),
+            net: &net,
+            pins: &pins,
+            bookmarks: None,
+            places: &places,
+            case: filemar_core::paths::PathCase::Sensitive,
+        };
+        side.sync(&settings, 0, &sources);
         // Two favorites, and "This PC" and the trash leading the drives.
         assert_eq!(side.visible_rows().count(), 4);
         side.toggle(Section::Favorites);
@@ -371,7 +421,16 @@ mod tests {
         let case = filemar_core::paths::PathCase::Sensitive;
         settings.favorites.add_folder("/a", case);
         let mut side = Sidebar::default();
-        side.sync(&settings, 0, Some(&[]), &Default::default(), &Default::default(), &Default::default());
+        let (net, pins, places) = (Default::default(), Default::default(), Default::default());
+        let sources = super::Sources {
+            locations: Some(&[]),
+            net: &net,
+            pins: &pins,
+            bookmarks: None,
+            places: &places,
+            case: filemar_core::paths::PathCase::Sensitive,
+        };
+        side.sync(&settings, 0, &sources);
         side.move_focus(Some(5), false);
         assert_eq!(side.focus, Some(2));
         side.move_focus(Some(-5), false);

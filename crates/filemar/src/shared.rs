@@ -43,6 +43,8 @@ pub struct Shared {
     pub network: crate::network::NetworkMonitor,
     /// The system's pinned folders (Windows: Explorer's Quick access) for the navigation pane.
     pub pins: crate::sidebar::SystemPins,
+    /// The system's bookmarks (Linux: the GTK bookmarks) for the navigation pane and the settings.
+    pub bookmarks: crate::sidebar::SystemBookmarks,
     /// The installed plugins, the plugin host and what the plugins contributed.
     pub plugins: crate::plugins::Plugins,
 }
@@ -96,7 +98,8 @@ impl Shared {
             update,
             plugins,
             network: crate::network::NetworkMonitor::start(platform, repaint.clone()),
-            pins: crate::sidebar::SystemPins::start(platform, repaint),
+            pins: crate::sidebar::SystemPins::start(platform, repaint.clone()),
+            bookmarks: crate::sidebar::SystemBookmarks::start(platform, repaint),
         }
     }
 

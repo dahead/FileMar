@@ -80,6 +80,9 @@ pub trait FolderList {
     fn remove_folder(&mut self, path: &str, case: PathCase) -> bool;
     /// Moves an entry up (`-1`) or down (`+1`); returns false at the ends.
     fn move_folder(&mut self, index: usize, delta: isize) -> bool;
+    /// Moves the entry at `from` to position `to` (the entries between shift by one, drag and drop); false when
+    /// either is out of range or they are the same.
+    fn move_to(&mut self, from: usize, to: usize) -> bool;
 }
 
 impl FolderList for Vec<String> {
@@ -103,6 +106,15 @@ impl FolderList for Vec<String> {
             return false;
         }
         self.swap(index, target);
+        true
+    }
+
+    fn move_to(&mut self, from: usize, to: usize) -> bool {
+        if from == to || from >= self.len() || to >= self.len() {
+            return false;
+        }
+        let entry = self.remove(from);
+        self.insert(to, entry);
         true
     }
 }
@@ -156,5 +168,16 @@ mod tests {
         assert!(!f.move_folder(0, -1));
         assert!(f.remove_folder("/B", CASE));
         assert_eq!(f, ["/a"]);
+    }
+
+    #[test]
+    fn move_to_shifts_the_entries_between() {
+        let mut f: Vec<String> = ["/a", "/b", "/c", "/d"].map(String::from).to_vec();
+        assert!(f.move_to(0, 2));
+        assert_eq!(f, ["/b", "/c", "/a", "/d"]);
+        assert!(f.move_to(3, 0));
+        assert_eq!(f, ["/d", "/b", "/c", "/a"]);
+        assert!(!f.move_to(1, 1));
+        assert!(!f.move_to(0, 4));
     }
 }

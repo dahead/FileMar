@@ -205,6 +205,8 @@ pub struct Settings {
     /// Files among the favorites (the navigation pane shows them after the favorite folders; a click opens them).
     pub favorite_files: Vec<String>,
     pub pinned_folders: Vec<String>,
+    /// Entries of Pinned, Favorites and Bookmarks the navigation pane leaves out (Settings → Pinned …).
+    pub hidden_places: crate::places::HiddenPlaces,
     /// Order and visibility of the navigation pane's sections.
     pub sidebar_sections: crate::sidebar::SectionLayout,
 
@@ -288,6 +290,7 @@ impl Default for Settings {
             favorites: Vec::new(),
             favorite_files: Vec::new(),
             pinned_folders: Vec::new(),
+            hidden_places: Default::default(),
             sidebar_sections: Default::default(),
             restore_tabs: true,
             single_instance: true,
