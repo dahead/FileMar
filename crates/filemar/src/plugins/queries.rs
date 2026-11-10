@@ -1,14 +1,12 @@
 //! Answering the plugins' queries on the UI thread: the information queries (`info.rs`), the clipboard (its files
 //! read on a worker, the platform's clipboard may block) and selecting (`select.rs`, answered once the list is
-//! loaded), and the file operations' cancel, undo and redo.
-//!
-//! Until work package 8 of `docs/plugin-api-0.5-plan.md`, its queries answer `UNSUPPORTED`.
+//! loaded), the file operations' cancel, undo and redo, and the tab, window, command, terminal and favorite calls
+//! (`act_tabs.rs`).
 
-use super::info;
-use super::targets::recent_window;
+use super::targets::window_named;
+use super::{act_tabs, info};
 use crate::ops::Operations;
 use crate::shared::Shared;
-use crate::windows::Windows;
 use filemar_plugin_host::client::{Clipboard, Query, QueryId, Reply};
 use gpui::{App, BorrowAppContext as _};
 
@@ -41,7 +39,11 @@ pub fn answer(plugin: &str, query: QueryId, request: Query, cx: &mut App) {
         }
         Query::Undo(window) => undo(&window, false, cx),
         Query::Redo(window) => undo(&window, true, cx),
-        _ => Reply::UNSUPPORTED,
+        Query::TabAction(action) => act_tabs::tab_action(plugin, action, cx),
+        Query::WindowAction { window, kind } => act_tabs::window_action(&window, kind, cx),
+        Query::RunCommand { window, id } => act_tabs::run_command(&window, &id, cx),
+        Query::TerminalSend { list, text } => act_tabs::terminal_send(&list, text, cx),
+        Query::Favorite { path, kind, on } => act_tabs::favorite(path, kind, on, cx),
     };
     replier.reply(query, reply);
 }
@@ -49,7 +51,7 @@ pub fn answer(plugin: &str, query: QueryId, request: Query, cx: &mut App) {
 /// Starts undo (or redo) in `window` (empty: the window the user works in); `NOT_FOUND` when there is no such
 /// window or nothing to undo.
 fn undo(window: &str, redo: bool, cx: &mut App) -> Reply {
-    let handle = if window.is_empty() { recent_window(cx) } else { Windows::get(cx).handle_of(window) };
-    let started = handle.and_then(|h| h.update(cx, |root, window, cx| root.plugin_undo(redo, window, cx)).ok());
+    let started =
+        window_named(window, cx).and_then(|h| h.update(cx, |root, window, cx| root.plugin_undo(redo, window, cx)).ok());
     if started == Some(true) { Reply::ok(0) } else { Reply::NOT_FOUND }
 }

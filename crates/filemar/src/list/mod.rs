@@ -31,6 +31,7 @@ mod paint;
 pub use paint::ERROR;
 mod plugin_info;
 mod plugin_order;
+mod plugin_tab;
 mod plugin_view;
 mod pointer;
 mod receive;
@@ -129,6 +130,8 @@ pub struct FileList {
     view: Vec<u32>,
     /// "Group by" (from the settings) and the groups of the view with their first rows.
     group_by: filemar_core::listing::group::GroupBy,
+    /// A plugin set this list's grouping (`TAB_SET_GROUP_BY`): the settings' grouping does not apply to it.
+    group_override: bool,
     groups: Vec<filemar_core::listing::group::GroupHead>,
     group_rows: Arc<[u32]>,
     /// The view was grouped when it was built (follows view changes).
@@ -277,6 +280,7 @@ impl FileList {
             sort: settings.sort,
             show_hidden: settings.show_hidden,
             group_by: settings.group_by,
+            group_override: false,
             groups: Vec::new(),
             group_rows: Arc::from(Vec::new()),
             grouped: false,
@@ -358,12 +362,14 @@ impl FileList {
         self.loader.is_some() || self.unloaded.is_some()
     }
 
-    /// Follows settings changed elsewhere (menu, other windows): hidden items. The sort order is the list's own
-    /// (per tab, like FileMan); the settings only hold the order new tabs start with.
+    /// Follows settings changed elsewhere (menu, other windows): hidden items and the grouping (unless a plugin set
+    /// the list's own). The sort order is the list's own (per tab, like FileMan); the settings only hold the order
+    /// new tabs start with.
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
         let s = &Shared::get(cx).settings;
-        let (show_hidden, group_by) = (s.show_hidden, s.group_by);
-        if self.group_by_plugin != s.group_by_plugin {
+        let group_by = if self.group_override { self.group_by } else { s.group_by };
+        let show_hidden = s.show_hidden;
+        if !self.group_override && self.group_by_plugin != s.group_by_plugin {
             self.group_by_plugin.clone_from(&s.group_by_plugin);
             self.plugins.order.dirty = true;
         }

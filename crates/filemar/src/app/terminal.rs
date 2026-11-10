@@ -197,16 +197,7 @@ impl Root {
 
     /// Folder for a new shell: the tab's folder (outside a ZIP file; home for virtual folders).
     pub(super) fn shell_folder(&self) -> std::path::PathBuf {
-        let mut dir = self.tabs.active_tab().path.clone();
-        if filemar_core::virtual_folder::is_virtual(&dir) {
-            return std::env::home_dir().unwrap_or(dir);
-        }
-        while crate::archive::in_archive(&dir) {
-            if !dir.pop() {
-                break;
-            }
-        }
-        dir
+        shell_dir(self.tabs.active_tab().path.clone())
     }
 
     /// Shells of the active tab follow its folder when the setting is on (called after the list navigated).
@@ -233,4 +224,17 @@ impl Root {
         self.tabs.changed = true;
         true
     }
+}
+
+/// Folder for a shell showing `dir`: outside a ZIP file; home for virtual folders.
+pub(super) fn shell_dir(mut dir: std::path::PathBuf) -> std::path::PathBuf {
+    if filemar_core::virtual_folder::is_virtual(&dir) {
+        return std::env::home_dir().unwrap_or(dir);
+    }
+    while crate::archive::in_archive(&dir) {
+        if !dir.pop() {
+            break;
+        }
+    }
+    dir
 }

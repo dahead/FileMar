@@ -1,9 +1,10 @@
-//! Carrying out what plugins ask (API 0.3), on the UI thread, in the window the user works in: navigation,
-//! selection, refresh, open, the clipboard, file operations through filemar's engine (with its panel, conflict
-//! questions and undo), notifications, progress cards, dialogs, status bar items and their settings. This file only
-//! dispatches; the work is in `act_ops` (file operations) and `act_general` (clipboard, dialogs, notifications).
+//! Carrying out what plugins ask, on the UI thread, in the window the user works in (or the list they name):
+//! navigation, refresh, open, the clipboard, file operations through filemar's engine (with its panel, conflict
+//! questions and undo), notifications, progress cards, dialogs, status bar items and their settings, searching,
+//! Properties, Open with, terminals and the preview. This file only dispatches; the work is in `act_ops` (file
+//! operations), `act_general` (clipboard, dialogs, notifications, searching) and the window (`app/plugin_*.rs`).
 
-use super::act_general::{expire_notes_later, set_clipboard, show_dialog};
+use super::act_general::{expire_notes_later, set_clipboard, show_dialog, start_search};
 use super::act_ops::file_operation;
 use super::notes::NoteLevel;
 use super::targets::recent_window;
@@ -65,12 +66,19 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
                 s.save_settings();
             }
         }),
-        // Work package 8 of `docs/plugin-api-0.5-plan.md` carries these out.
-        Action::StartSearch(_)
-        | Action::ShowProperties(_)
-        | Action::OpenWith(_)
-        | Action::OpenTerminal { .. }
-        | Action::ShowPreview { .. } => {}
+        Action::StartSearch(search) => start_search(search, cx),
+        Action::ShowProperties(paths) => on_window(cx, move |root, window, cx| {
+            root.plugin_properties(paths.into_iter().map(PathBuf::from).collect(), window, cx);
+        }),
+        Action::OpenWith(path) => {
+            on_window(cx, move |root, window, cx| root.plugin_open_with(PathBuf::from(path), window, cx));
+        }
+        Action::OpenTerminal { folder, place } => {
+            on_window(cx, move |root, window, cx| root.plugin_open_terminal(folder, place, window, cx));
+        }
+        Action::ShowPreview { path, place } => {
+            on_window(cx, move |root, _, cx| root.plugin_show_preview(PathBuf::from(path), place, cx));
+        }
     }
     cx.refresh_windows();
 }

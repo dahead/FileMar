@@ -18,7 +18,7 @@ use gpui::{Context, Window};
 use std::path::{Path, PathBuf};
 
 /// Runs `work` on a worker; an error text it returns is shown in the window's status bar.
-fn on_worker(name: &str, cx: &mut Context<Root>, work: impl FnOnce() -> Option<String> + Send + 'static) {
+pub(super) fn on_worker(name: &str, cx: &mut Context<Root>, work: impl FnOnce() -> Option<String> + Send + 'static) {
     let (tx, rx) = futures::channel::oneshot::channel();
     let _ = std::thread::Builder::new().name(name.into()).spawn(move || {
         if let Some(error) = work() {
@@ -54,7 +54,13 @@ impl Root {
     /// Open with …: the system's dialog where there is one; otherwise a menu of the applications for the file
     /// type at `at` (default: the pointer), read on a worker the first time.
     pub(super) fn open_with(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = self.single_selected_file(cx) else { return };
+        if let Some(path) = self.single_selected_file(cx) {
+            self.open_with_path(path, window, cx);
+        }
+    }
+
+    /// Open with … for the file `path`: the system's dialog where there is one, else filemar's.
+    pub(super) fn open_with_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
         if platform.capabilities().open_with_dialog {
             on_worker("open-with", cx, move || {

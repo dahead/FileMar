@@ -14,6 +14,11 @@ pub fn recent_window(cx: &App) -> Option<WindowHandle<Root>> {
     windows.focus_order.last().and_then(|id| windows.handle_of(id)).or_else(|| windows.list.first().map(|w| w.handle))
 }
 
+/// The window with session id `id`; empty: the window the user works in.
+pub fn window_named(id: &str, cx: &App) -> Option<WindowHandle<Root>> {
+    if id.is_empty() { recent_window(cx) } else { Windows::get(cx).handle_of(id) }
+}
+
 /// The window `list` names: its `window` id; without one the window holding its `tab`; without both the window
 /// the user works in. `None` when there is no such window or tab.
 pub fn window_of(list: &ListRef, cx: &App) -> Option<WindowHandle<Root>> {

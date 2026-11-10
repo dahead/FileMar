@@ -45,6 +45,18 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let dir = self.shell_folder();
+        self.open_shell_in(shell, as_tab, dir, window, cx);
+    }
+
+    /// [`Self::open_shell`] in the folder `dir`.
+    pub(super) fn open_shell_in(
+        &mut self,
+        shell: Option<&str>,
+        as_tab: bool,
+        dir: std::path::PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let settings = &Shared::get(cx).settings;
         let (default, below) = (settings.default_shell.clone(), settings.terminal_below);
         let session = TermSession::create(shell.unwrap_or(&default), dir, cx);

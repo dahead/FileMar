@@ -1,10 +1,12 @@
-//! Smaller plugin actions: the clipboard, dialogs and expiring notifications.
+//! Smaller plugin actions: the clipboard, dialogs, expiring notifications and searching a list.
 
-use super::targets::recent_window;
+use super::targets::{recent_window, window_of};
 use crate::dialogs::plugin_dialog::PluginDialog;
+use crate::list::search::Scope;
 use crate::shared::Shared;
 use filemar_core::i18n::t;
-use filemar_plugin_host::client::{Clipboard, Dialog, Event};
+use filemar_plugin_api::abi::{SEARCH_CONTENTS, SEARCH_SUBFOLDERS};
+use filemar_plugin_host::client::{Clipboard, Dialog, Event, Search};
 use gpui::{App, AppContext as _, BorrowAppContext as _, ClipboardItem};
 use std::path::PathBuf;
 
@@ -66,4 +68,25 @@ pub(super) fn expire_notes_later(cx: &mut App) {
         });
     })
     .detach();
+}
+
+/// Searches the list `search` names: it shows `folder` first (if given and another), then filters or searches it
+/// like the search box. A tab without a list (never shown, a terminal) is left alone.
+pub(super) fn start_search(search: Search, cx: &mut App) {
+    let (tab, pane) = (search.list.tab, search.list.pane);
+    let list = window_of(&search.list, cx)
+        .and_then(|handle| handle.read_with(cx, |root, _| root.plugin_list_entity(tab, pane)).ok().flatten());
+    let Some(list) = list else { return };
+    let scope = match search.scope {
+        SEARCH_SUBFOLDERS => Scope::Subfolders,
+        SEARCH_CONTENTS => Scope::Contents,
+        _ => Scope::Folder,
+    };
+    let case = Shared::get(cx).platform.path_case();
+    list.update(cx, |l, cx| {
+        if !search.folder.is_empty() && !case.eq(&search.folder, &l.folder().to_string_lossy()) {
+            l.navigate(PathBuf::from(&search.folder), cx);
+        }
+        l.find_for_plugin(scope, &search.query, cx);
+    });
 }

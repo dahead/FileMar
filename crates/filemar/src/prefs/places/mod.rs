@@ -6,7 +6,7 @@
 //! bookmarks on Linux (edited in place).
 
 mod entries;
-mod ops;
+pub mod ops;
 pub mod transfer;
 
 use super::rows::Rows;

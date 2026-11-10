@@ -12,6 +12,7 @@ mod files;
 pub mod groups;
 mod pages;
 mod places;
+pub use places::ops as place_ops;
 mod plugin_details;
 mod plugin_settings;
 mod plugins;

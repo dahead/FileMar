@@ -71,7 +71,10 @@ impl Root {
                 Some(s.favorites.iter().any(|f| case.eq(f, &path)))
             }
             Cmd::SortBy(_) => self.list_command_checked(cmd, cx),
-            Cmd::GroupBy(by) => Some(s.group_by_plugin.is_empty() && s.group_by == by),
+            Cmd::GroupBy(by) => Some(match self.active_list() {
+                Some(list) => list.read(cx).grouping() == (by, ""),
+                None => s.group_by_plugin.is_empty() && s.group_by == by,
+            }),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::SwitchTab(k) => Some(if k == 9 {
                 self.tabs.active + 1 == self.tabs.tabs.len()

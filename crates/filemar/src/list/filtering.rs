@@ -77,6 +77,18 @@ impl FileList {
         cx.notify();
     }
 
+    /// A plugin filters (`Scope::Folder`) or searches the list for `text` at once, as if typed into the search box
+    /// and confirmed with Enter; an empty `text` ends the filter or search.
+    pub fn find_for_plugin(&mut self, scope: Scope, text: &str, cx: &mut Context<Self>) {
+        self.find.scope = scope;
+        self.find.text.clear();
+        self.find.text.push_str(text);
+        self.find.pending_since = None;
+        self.find_timer = None;
+        self.apply_find(cx);
+        cx.notify();
+    }
+
     /// Enter in the search box: search now instead of after the delay.
     pub fn submit_find(&mut self, cx: &mut Context<Self>) {
         self.find.pending_since = None;

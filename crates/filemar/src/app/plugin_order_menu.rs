@@ -30,10 +30,14 @@ pub(super) fn sort_entries(root: &Root, cx: &mut Context<Root>) -> Vec<MenuEntry
         .collect()
 }
 
-/// "Group by" entries of the plugins' groupable columns.
-pub(super) fn group_entries(cx: &App) -> Vec<MenuEntry> {
+/// "Group by" entries of the plugins' groupable columns (checked: the active list's grouping).
+pub(super) fn group_entries(root: &Root, cx: &App) -> Vec<MenuEntry> {
     let shared = Shared::get(cx);
-    let chosen = &shared.settings.group_by_plugin;
+    let list = root.active_list();
+    let chosen = match &list {
+        Some(l) => l.read(cx).grouping().1,
+        None => shared.settings.group_by_plugin.as_str(),
+    };
     shared
         .plugins
         .view
@@ -43,7 +47,11 @@ pub(super) fn group_entries(cx: &App) -> Vec<MenuEntry> {
         .map(|c| {
             let key = c.key.clone();
             let checked = *chosen == key;
+            let list = list.clone();
             MenuEntry::item(c.title.clone(), move |_, cx| {
+                if let Some(list) = &list {
+                    list.update(cx, |l, cx| l.end_own_grouping(cx));
+                }
                 crate::prefs::rows::update_settings(cx, |s| s.group_by_plugin.clone_from(&key));
             })
             .checked(checked)
@@ -55,7 +63,7 @@ pub(super) fn group_entries(cx: &App) -> Vec<MenuEntry> {
 pub(super) fn submenu_entries(root: &Root, submenu: &str, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     match submenu {
         "Sort by" => sort_entries(root, cx),
-        "Group by" => group_entries(cx),
+        "Group by" => group_entries(root, cx),
         _ => Vec::new(),
     }
 }

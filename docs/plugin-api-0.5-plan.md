@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 7 done (2026-11-10); next is work package 8. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 8 done (2026-11-10); next is work package 9. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -409,6 +409,30 @@ every UI package.
 8. **filemar: tabs, windows, general**: `tab_action` (including the per-list group override that `sync_settings`
    respects), `window_action`, `run_command`, `start_search`, properties, open with, terminal, favorites, and the
    Quick Look pinned target.
+
+   Done as: `plugins/act_tabs.rs` answers `TabAction`, `WindowAction`, `RunCommand`, `TerminalSend` and `Favorite`
+   (column names: `sort_key`, `group_by`, `view_mode`, reusable for the virtual folder defaults of package 9; a
+   `plugin:` column must be one of the caller's with `COLUMN_SORT` / `COLUMN_GROUP`, else `NOT_FOUND`, as is an
+   unknown built-in name and grouping by "name"). The window applies them (`app/plugin_tabs.rs`, `TabChange`):
+   group ids are found again by `chip_key`; activate and close go through `tab_cmd` like the tab bar's (closing the
+   last tab closes the window), pin and the group changes call `Tabs` directly (no group name dialog);
+   `TAB_NEW_GROUP` returns the new group's `chip_key`. A list change on a tab without a list is `NOT_FOUND`.
+   `TAB_SET_VIEW` is `FileList::set_mode` (remembered for the folder, as the user's view command);
+   `TAB_SET_SORT` sorts only that list (not the settings' order for new tabs). The group override is
+   `FileList::group_override` (`list/plugin_tab.rs`): `sync_settings` keeps the list's grouping while it is set;
+   the user's View → Group by (built-in or a plugin column) ends it for the active list, and the menus' check marks
+   show the active list's grouping. `TAB_SET_FILTER` and `start_search` use `FileList::find_for_plugin` (scope and
+   text as typed, applied at once); `start_search` navigates first when `folder` is another folder. `run_command`
+   looks the id up in `COMMANDS` (also commands the palette hides), `FAILED` while an overlay or a dialog is open.
+   `WINDOW_CLOSE` is the close button's path (the last window may ask, quit or go into the tray).
+   `terminal_send` is `NOT_FOUND` without a session, `FAILED` while its shell has not started or has ended.
+   Favorites go through Settings → Places' operations (`prefs::place_ops`: system pins where the platform has
+   them). The actions (`app/plugin_general.rs`): Properties and filemar's Open with dialog are not shown while
+   another dialog is open (the status bar says so); terminals in an empty `folder` use the focused list's folder,
+   outside archives, home for virtual folders. `show_preview` finds out on a worker whether the path is a folder,
+   then pins it in quick look or the pane (`app/preview.rs` `Pinned`, the pane is switched on in the settings when
+   hidden) until the active list or its selection (version, focused item) changes or quick look closes. No new
+   UI texts. Not run in the app: this host has no sway/wtype for `scripts/headless.sh` (package 12 tests these).
 9. **filemar: plugin UI additions** (UI rules): status bar progress, `MARK_TINT_ROW`, cell texts
    (`list/plugin_view.rs`, `plugin_order.rs`, group headers), and the virtual folder extensions (editable, refresh
    after operations, `reason`, `selected`, default sort/group/view).

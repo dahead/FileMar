@@ -1,20 +1,36 @@
 //! The window's previews: the preview pane right of the tab's content (Alt+P, shown while `show_preview` is set)
-//! and quick look over everything (Space). Both follow the active list's focused item.
+//! and quick look over everything (Space). Both follow the active list's focused item – unless a plugin asked one
+//! of them to show a file (API 0.5 `show_preview`): that one stays until the user moves the focus in the list (or
+//! closes quick look).
 
 use super::Root;
 use crate::commands::Cmd;
 use crate::preview::{PreviewPane, QuickLook, QuickLookEvent};
 use crate::shared::Shared;
 use gpui::{
-    AnyElement, AppContext as _, BorrowAppContext as _, Context, Entity, IntoElement, KeyDownEvent, Subscription,
-    Window,
+    AnyElement, AppContext as _, BorrowAppContext as _, Context, Entity, EntityId, IntoElement, KeyDownEvent,
+    Subscription, Window,
 };
+use std::path::PathBuf;
 
 pub struct Previews {
     pane: Option<Entity<PreviewPane>>,
     quick_look: Entity<QuickLook>,
     _quick_look_events: Subscription,
+    pinned: Option<Pinned>,
 }
+
+/// A file a plugin asked a preview to show.
+struct Pinned {
+    /// Path and whether it is a folder.
+    target: (PathBuf, bool),
+    /// Quick look, else the pane.
+    quick_look: bool,
+    /// The active list and its selection (version and focused item) when it was asked: a change ends it.
+    list: Option<ListKey>,
+}
+
+type ListKey = (EntityId, u64, Option<u32>);
 
 impl Previews {
     pub fn new(window: &mut Window, cx: &mut Context<Root>) -> Self {
@@ -26,7 +42,7 @@ impl Previews {
                 root.run_command(Cmd::Open, window, cx);
             }
         });
-        Previews { pane: None, quick_look, _quick_look_events: sub }
+        Previews { pane: None, quick_look, _quick_look_events: sub, pinned: None }
     }
 }
 
@@ -44,20 +60,52 @@ impl Root {
             _ => {}
         }
         let quick_look_open = self.previews.quick_look.read(cx).is_open();
+        let key = self.list_key(cx);
+        if let Some(p) = &self.previews.pinned
+            && (p.list != key || (p.quick_look && !quick_look_open))
+        {
+            self.previews.pinned = None;
+        }
         if self.previews.pane.is_none() && !quick_look_open {
             return;
         }
         let list = self.active_list();
         let target = list.as_ref().and_then(|l| l.read(cx).current_item());
-        if quick_look_open && target.is_none() {
+        let pinned = |quick_look: bool, root: &Self| {
+            root.previews.pinned.as_ref().filter(|p| p.quick_look == quick_look).map(|p| p.target.clone())
+        };
+        let look_target = pinned(true, self).or_else(|| target.clone());
+        if quick_look_open && look_target.is_none() {
             // The selection went away (folder changed, Esc in the list): nothing left to show.
             self.close_quick_look(cx);
         }
         if let Some(pane) = self.previews.pane.clone() {
-            let target = target.clone();
+            let target = pinned(false, self).or(target);
             pane.update(cx, |pane, cx| pane.set_target(target, cx));
         }
-        self.previews.quick_look.update(cx, |q, cx| q.set_target(target, cx));
+        self.previews.quick_look.update(cx, |q, cx| q.set_target(look_target, cx));
+    }
+
+    /// What ends a plugin's preview: the active list and its selection.
+    fn list_key(&self, cx: &gpui::App) -> Option<ListKey> {
+        let list = self.active_list()?;
+        let (version, focused, _) = list.read(cx).selection_key();
+        Some((list.entity_id(), version, focused))
+    }
+
+    /// A plugin shows `target` (path, folder) in quick look or in the preview pane (shown if it is hidden).
+    pub fn plugin_preview(&mut self, target: (PathBuf, bool), quick_look: bool, cx: &mut Context<Self>) {
+        let list = self.list_key(cx);
+        self.previews.pinned = Some(Pinned { target, quick_look, list });
+        if quick_look {
+            self.previews.quick_look.update(cx, |q, cx| q.set_open(true, cx));
+        } else if !Shared::get(cx).settings.show_preview {
+            cx.update_global::<Shared, _>(|s, _| {
+                s.settings.show_preview = true;
+                s.save_settings();
+            });
+        }
+        cx.notify();
     }
 
     /// The pane for the slot right of the tab's content, while it is shown.
