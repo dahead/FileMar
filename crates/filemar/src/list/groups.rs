@@ -45,6 +45,31 @@ impl FileList {
         self.group_rows.clone()
     }
 
+    /// Appends the name of a group to `out`; `type_name` names an extension's file type (`None`: not known).
+    pub(super) fn push_group_label<'a>(
+        &self,
+        label: GroupLabel,
+        type_name: impl FnOnce(&str) -> Option<&'a str>,
+        out: &mut String,
+    ) {
+        match label {
+            GroupLabel::Text(label) => out.push_str(t(label)),
+            GroupLabel::Custom(i) => out.push_str(self.plugin_group_label(i)),
+            GroupLabel::Extension(id) => {
+                let ext = self.listing.extensions().name(id);
+                match type_name(ext) {
+                    Some(name) => out.push_str(name),
+                    None => super::details::type_fallback(ext, false, out),
+                }
+            }
+        }
+    }
+
+    /// The groups of the view (empty: not grouped).
+    pub(super) fn group_heads(&self) -> &[group::GroupHead] {
+        &self.groups
+    }
+
     /// Paints the visible group headers: name and count, with a line to the right (Explorer).
     pub(super) fn paint_group_heads(&mut self, painter: &mut Painter, frame: &Frame, icons: &mut Icons, p: &Palette) {
         let width = self.header.total_width();
@@ -59,17 +84,8 @@ impl FileList {
                 break;
             }
             text.clear();
-            match head.label {
-                GroupLabel::Text(label) => text.push_str(t(label)),
-                GroupLabel::Custom(i) => text.push_str(self.plugin_group_label(i)),
-                GroupLabel::Extension(id) => {
-                    let ext = self.listing.extensions().name(id);
-                    match icons.type_name(ext, false) {
-                        Some(name) => text.push_str(name),
-                        None => super::details::type_fallback(ext, false, &mut text),
-                    }
-                }
-            }
+            let names = &mut *icons;
+            self.push_group_label(head.label, move |ext| names.type_name(ext, false), &mut text);
             let _ = write!(text, " ({})", head.rows);
             let y = rect.bottom() - 12.0;
             let x = rect.left() + m::CELL_PAD;

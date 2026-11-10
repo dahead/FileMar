@@ -1,29 +1,22 @@
-//! What a window tells plugins and does for them (API 0.3): its lists and tabs for queries, and the actions that
-//! act on its lists – navigate, select, refresh, open.
+//! What a window tells plugins and does for them (API 0.3): its tabs for queries (its lists:
+//! `plugin_targets.rs`), and the actions that act on its lists – navigate, select, refresh, open.
 
 use super::Root;
+use crate::plugins::targets::view_code;
 use crate::shared::Shared;
+use filemar_core::virtual_folder;
 use filemar_plugin_api::abi::{
-    NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, PANE_SECOND, PANE_TAB, TAB_KIND_FOLDER, TAB_KIND_TERMINAL, VIEW_DEFAULT,
+    NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, TAB_KIND_FOLDER, TAB_KIND_TERMINAL, TAB_KIND_VIRTUAL,
 };
-use filemar_plugin_host::client::{ListInfo, TabInfo, WindowInfo};
+use filemar_plugin_host::client::{TabInfo, WindowInfo};
 use gpui::{App, Context, Window};
 use std::path::PathBuf;
 
 impl Root {
-    /// The state of a list (`PANE_ACTIVE`, `PANE_SECOND`) for a plugin; `None` when there is no such list.
-    pub fn plugin_list(&self, which: u32, cx: &App) -> Option<ListInfo> {
-        let second = which == PANE_SECOND || self.second_has_focus();
-        let list = if which == PANE_SECOND { self.second.as_ref()?.list.clone() } else { self.active_list()? };
-        let mut info = list.read(cx).plugin_list_info();
-        (info.window, info.tab) = (self.id.clone(), self.tabs.active_tab().id);
-        info.pane = if second { PANE_SECOND } else { PANE_TAB };
-        Some(info)
-    }
-
     /// The window and its tabs for a plugin (`focused`: it is the window the user works in).
     pub fn plugin_window(&self, focused: bool, cx: &App) -> WindowInfo {
         let active = self.tabs.active_tab().id;
+        let default_view = Shared::get(cx).settings.default_view;
         let tabs = self
             .tabs
             .tabs
@@ -40,10 +33,15 @@ impl Root {
                     .unwrap_or_default(),
                 active: t.id == active,
                 pinned: t.pinned,
-                // The group id and the view are filled by work package 5 (`docs/plugin-api-0.5-plan.md`).
-                group_id: 0,
-                view: VIEW_DEFAULT,
-                kind: if t.terms.shell_tab { TAB_KIND_TERMINAL } else { TAB_KIND_FOLDER },
+                group_id: t.group.as_deref().map_or(0, crate::tabs::bar::chip_key),
+                view: view_code(t.list.as_ref().map_or(t.view.unwrap_or(default_view), |l| l.read(cx).mode())),
+                kind: if t.terms.shell_tab {
+                    TAB_KIND_TERMINAL
+                } else if virtual_folder::is_trash(&t.path) || virtual_folder::plugin_folder(&t.path).is_some() {
+                    TAB_KIND_VIRTUAL
+                } else {
+                    TAB_KIND_FOLDER
+                },
             })
             .collect();
         let second_folder =

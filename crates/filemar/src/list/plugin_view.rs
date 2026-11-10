@@ -1,7 +1,7 @@
 //! What plugins show in the list (`docs/plugins.md`): the marks of the shown folder's items (column cells, name
 //! colors, icons, overlays) and the status bar texts, read from the plugins' folder data at the start of a paint
 //! (only when it changed); icons of drives in This PC; the folder events that make plugins send that data; and
-//! the list's state for a plugin's query.
+//! selecting by name for a plugin (until package 6 of `docs/plugin-api-0.5-plan.md`).
 
 use super::FileList;
 use crate::icons::Icon;
@@ -114,48 +114,6 @@ impl FileList {
 }
 
 impl FileList {
-    /// The list's state for a plugin (window and tab are the caller's): the shown items in view order, the
-    /// selection as indexes into them, the focused item.
-    pub fn plugin_list_info(&self) -> filemar_plugin_host::client::ListInfo {
-        use filemar_core::listing::{ATTR_HIDDEN, ATTR_READONLY, ATTR_SYSTEM};
-        use filemar_plugin_api::abi::{ITEM_DIRECTORY, ITEM_HIDDEN, ITEM_LINK, ITEM_READONLY, ITEM_SYSTEM};
-        let mut items = Vec::with_capacity(self.view.len());
-        let (mut selected, mut focused) = (Vec::new(), None);
-        for (row, &i) in self.view.iter().enumerate() {
-            let it = self.listing.item(i as usize);
-            let flag = |on: bool, f: u32| if on { f } else { 0 };
-            let flags = flag(it.is_dir(), ITEM_DIRECTORY)
-                | flag(it.is_link(), ITEM_LINK)
-                | flag(it.attrs & ATTR_HIDDEN != 0, ITEM_HIDDEN)
-                | flag(it.attrs & ATTR_READONLY != 0, ITEM_READONLY)
-                | flag(it.attrs & ATTR_SYSTEM != 0, ITEM_SYSTEM);
-            items.push(filemar_plugin_host::client::Item {
-                name: self.listing.name(i as usize).to_owned(),
-                // Filled by work package 5 (`docs/plugin-api-0.5-plan.md`).
-                path: String::new(),
-                group: String::new(),
-                size: it.size,
-                modified: it.modified,
-                created: it.created,
-                flags,
-            });
-            let row = u32::try_from(row).unwrap_or(u32::MAX);
-            if self.sel.is_selected(i) {
-                selected.push(row);
-            }
-            if self.sel.cursor == Some(i) {
-                focused = Some(row);
-            }
-        }
-        filemar_plugin_host::client::ListInfo {
-            folder: self.folder.to_string_lossy().into_owned(),
-            items,
-            selected,
-            focused,
-            ..Default::default()
-        }
-    }
-
     /// Selects the items named `names` (the others are deselected) and focuses `focus` (else the first); returns
     /// how many matched.
     pub fn select_names(&mut self, names: &[String], focus: Option<&str>, cx: &mut gpui::Context<Self>) -> u64 {

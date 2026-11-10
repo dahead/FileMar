@@ -6,7 +6,7 @@
 use super::act_general::{expire_notes_later, set_clipboard, show_dialog};
 use super::act_ops::file_operation;
 use super::notes::NoteLevel;
-use super::queries::recent_window;
+use super::targets::recent_window;
 use crate::shared::Shared;
 use filemar_plugin_api::abi::{LOG_ERROR, LOG_WARN, PROGRESS_CANCELLABLE};
 use filemar_plugin_host::client::Action;

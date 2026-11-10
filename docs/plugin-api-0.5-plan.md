@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 4 done (2026-11-10); next is work package 5. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 5 done (2026-11-10); next is work package 6. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -344,8 +344,8 @@ every UI package.
    asking; existence (lists, tabs, groups, columns, commands) is filemar's to check. Tests:
    `runtime/api05_tests.rs` (every call, field and refusal) and the fault plugin's `query` (a data and a status
    reply over the real socket). `PROTOCOL_REVISION` stays 5.
-   Interim on filemar's side until the later packages: `Query::List` and `Query::Select` name only the lists of the
-   window the user works in, and `Select` only replaces the active list's selection by the paths' names (5, 6);
+   Interim on filemar's side until the later packages: `Query::List` (done in 5) and `Query::Select` name only the
+   lists of the window the user works in, and `Select` only replaces the active list's selection by the paths' names (5, 6);
    `Item.path`/`group` and `TabInfo.group_id`/`view` are empty (5); the other new queries answer `UNSUPPORTED`
    (5–8); file operations other than the 0.4 kinds without options end with `RESULT_FAILED` (7); the new actions
    are ignored (8); selection events come for the active list only, without the focused item (6); status bar
@@ -353,6 +353,19 @@ every UI package.
    not used yet (9).
 5. **filemar: targets and information**: `ListRef` resolution (window id → handle, tab id → `position_of`, pane),
    `get_list`/`get_selection`/`get_selections`/`get_commands`/`get_trash`, `FmItem.path`, and `FmTabInfo` additions.
+
+   Done as: `plugins/targets.rs` resolves the window (`window_of`: id, else the window holding the tab, else the
+   window the user works in; also `recent_window`, `view_code`), `app/plugin_targets.rs` the tab and pane inside it.
+   `PANE_ACTIVE` with a tab other than the active one means that tab's own list (the second list belongs to the
+   active tab's view). A tab whose list does not exist yet (restored, never activated) or a terminal tab reports its
+   folder (empty for a terminal tab) with no items and no selection. The answers are in `plugins/info.rs`;
+   `FileList::plugin_list_info` / `plugin_selection_info` moved to `list/plugin_info.rs` and fill `Item.path`
+   (`item_path`: search hits, trash and virtual folders give the real path) and `Item.group` (only while the view
+   is grouped; "Group by type" names types from the icon cache without asking for them, else like the header's
+   fallback, "TXT File"). `get_commands` lists the commands the palette shows, `enabled` as in the window the user
+   works in; `get_trash` lists on a worker and answers `FAILED` when the trash cannot be read. `TabInfo.group_id`
+   is `tabs::bar::chip_key` of the group's string id, `view` the list's view (else the restored or the default
+   view), `kind` `TAB_KIND_VIRTUAL` for the trash and plugins' virtual folders. Still interim: `Select` (6).
 6. **filemar: selection**: public `FileList::select_paths(mode, &[PathBuf])`. Matching without per-item
    allocation: in a real folder, keep the requested paths whose parent equals the list's folder (compared with
    `PathCase`) and match their file names against `listing.name(i)` through one name → index map; only virtual

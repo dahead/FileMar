@@ -3,7 +3,7 @@
 use super::FmStr;
 
 /// [`FmListRef::pane`]: the list that has the focus in the tab's window: the tab's own list, or the second list
-/// when that one is focused.
+/// when that one is focused. For a tab other than the window's active one it is that tab's own list.
 pub const PANE_ACTIVE: u32 = 0;
 /// The tab's own list (the left one in dual pane).
 pub const PANE_TAB: u32 = 1;

@@ -1,7 +1,7 @@
 //! File operations a plugin asks for: copy, move, trash and delete through filemar's engine (with its panel,
 //! conflict questions and undo), and renaming.
 
-use super::queries::recent_window;
+use super::targets::recent_window;
 use crate::dialogs::confirm::Confirm;
 use crate::ops::JobSpec;
 use crate::shared::Shared;

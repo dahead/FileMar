@@ -301,6 +301,11 @@ impl Icons {
         }
     }
 
+    /// Display name of a file type if it is known already; unlike [`Icons::type_name`] it never asks for it.
+    pub fn known_type_name(&self, ext: &str, dir: bool) -> Option<&str> {
+        self.names.get(&hash_key(KIND_NAME, |h| (ext, dir).hash(h))).and_then(|n| n.as_deref())
+    }
+
     /// Display name of a file type ("Text Document"); `None` while loading or if the system has none.
     pub fn type_name(&mut self, ext: &str, dir: bool) -> Option<&str> {
         let key = hash_key(KIND_NAME, |h| (ext, dir).hash(h));

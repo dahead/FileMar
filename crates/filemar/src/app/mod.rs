@@ -37,6 +37,7 @@ mod plugin_chips;
 pub mod plugin_glue;
 mod plugin_info;
 mod plugin_order_menu;
+mod plugin_targets;
 mod plugin_ui;
 mod preview;
 mod second;

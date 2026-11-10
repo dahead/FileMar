@@ -1,0 +1,91 @@
+//! Answers to the plugins' information queries (API 0.5): a list, its selection, every selection, the windows,
+//! filemar's commands and the trash (read on a worker: listing it may block).
+
+use super::targets::{recent_window, window_of};
+use crate::commands::{COMMANDS, keymap};
+use crate::shared::Shared;
+use crate::windows::Windows;
+use filemar_plugin_host::client::{CommandInfo, ListRef, QueryId, Replier, Reply, TrashItem};
+use gpui::App;
+
+/// The state of the list `list` names.
+pub fn list(list: &ListRef, cx: &App) -> Reply {
+    window_of(list, cx)
+        .and_then(|h| h.read_with(cx, |root, cx| root.plugin_list(list.tab, list.pane, cx)).ok().flatten())
+        .map_or(Reply::NOT_FOUND, Reply::List)
+}
+
+/// The selection of the list `list` names.
+pub fn selection(list: &ListRef, cx: &App) -> Reply {
+    let Some(handle) = window_of(list, cx) else { return Reply::NOT_FOUND };
+    let recent = recent_window(cx) == Some(handle);
+    handle
+        .read_with(cx, |root, cx| root.plugin_selection(list.tab, list.pane, recent, cx))
+        .ok()
+        .flatten()
+        .map_or(Reply::NOT_FOUND, |s| Reply::Selections(vec![s]))
+}
+
+/// The selections of every list of every window, windows in the order they were opened.
+pub fn selections(cx: &App) -> Reply {
+    let recent = recent_window(cx);
+    let mut out = Vec::new();
+    for handle in handles(cx) {
+        let _ = handle.read_with(cx, |root, cx| root.plugin_selections(recent == Some(handle), &mut out, cx));
+    }
+    Reply::Selections(out)
+}
+
+/// Every window with its tabs.
+pub fn windows(cx: &App) -> Reply {
+    let recent = recent_window(cx);
+    let infos = handles(cx)
+        .into_iter()
+        .filter_map(|h| h.read_with(cx, |root, cx| root.plugin_window(recent == Some(h), cx)).ok());
+    Reply::Windows(infos.collect())
+}
+
+fn handles(cx: &App) -> Vec<gpui::WindowHandle<crate::app::Root>> {
+    Windows::get(cx).list.iter().map(|w| w.handle).collect()
+}
+
+/// filemar's commands as the command palette offers them, enabled as in the window the user works in.
+pub fn commands(cx: &App) -> Reply {
+    let window = recent_window(cx);
+    let commands = COMMANDS
+        .iter()
+        .filter(|c| c.shown())
+        .map(|c| CommandInfo {
+            id: keymap::id(c.id),
+            title: c.text().to_owned(),
+            shortcut: keymap::shortcut(c.id).map(keymap::format).unwrap_or_default(),
+            enabled: window
+                .and_then(|h| h.read_with(cx, |root, cx| root.command_enabled(c.id, cx)).ok())
+                .unwrap_or(false),
+        })
+        .collect();
+    Reply::Commands(commands)
+}
+
+/// Lists the trash on a worker and replies from there: `FAILED` when it cannot be read.
+pub fn trash(query: QueryId, replier: Replier, cx: &App) {
+    let platform = Shared::get(cx).platform;
+    crate::dialogs::spawn_worker("plugin trash", move || {
+        let reply = match platform.trash_items() {
+            Ok(entries) => Reply::Trash(
+                entries
+                    .into_iter()
+                    .map(|e| TrashItem {
+                        id: platform.trash_id_text(&e.id),
+                        original_path: crate::list::path_text(e.original),
+                        deleted: e.deleted,
+                        size: e.size,
+                        directory: e.is_dir,
+                    })
+                    .collect(),
+            ),
+            Err(_) => Reply::FAILED,
+        };
+        replier.reply(query, reply);
+    });
+}

@@ -1,6 +1,6 @@
 //! Smaller plugin actions: the clipboard, dialogs and expiring notifications.
 
-use super::queries::recent_window;
+use super::targets::recent_window;
 use crate::dialogs::plugin_dialog::PluginDialog;
 use crate::shared::Shared;
 use filemar_core::i18n::t;
