@@ -13,6 +13,7 @@ pub mod pty;
 pub mod thumbnail;
 pub mod trash;
 mod trash_folder;
+mod trash_id;
 mod types;
 mod virtual_folders;
 
@@ -25,6 +26,7 @@ pub use types::*;
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::file_ops::Trash;
+use filemar_core::file_ops::attrs::Attributes;
 use filemar_core::machine::FontFace;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
@@ -68,6 +70,14 @@ pub trait Platform: Send + Sync {
     fn trash_purge(&self, ids: Option<&[std::ffi::OsString]>) -> Result<(), String> {
         trash_folder::purge(ids)
     }
+    /// The trash id `id` as text, losslessly (valid UTF-8 as it is, anything else escaped), so plugins can hand
+    /// it back; [`Platform::trash_id_from_text`] reverses it.
+    fn trash_id_text(&self, id: &std::ffi::OsStr) -> String;
+    /// The trash id a text from [`Platform::trash_id_text`] stands for; `None` when the text is malformed.
+    fn trash_id_from_text(&self, text: &str) -> Option<std::ffi::OsString>;
+    /// Reads and changes the read-only / hidden flags and the times of items (set attributes and its undo).
+    /// Blocking: call it from a worker.
+    fn attributes(&self) -> Arc<dyn Attributes>;
 
     // ---- Icons and thumbnails (worker threads) --------------------------------------------------------------
     /// Icon of a file type (`ext` lowercase without dot, "" for none) or of a folder, about `size` px square.

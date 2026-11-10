@@ -1,6 +1,7 @@
 //! Linux implementation of the [`Platform`] trait.
 
 mod accent;
+mod attributes;
 mod autostart;
 mod bookmarks;
 mod clipboard;
@@ -87,6 +88,18 @@ impl Platform for LinuxPlatform {
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Sensitive))).clone()
+    }
+
+    fn trash_id_text(&self, id: &std::ffi::OsStr) -> String {
+        attributes::trash_id_text(id)
+    }
+
+    fn trash_id_from_text(&self, text: &str) -> Option<std::ffi::OsString> {
+        attributes::trash_id_from_text(text)
+    }
+
+    fn attributes(&self) -> Arc<dyn filemar_core::file_ops::attrs::Attributes> {
+        Arc::new(attributes::UnixAttributes)
     }
 
     fn type_icon(&self, ext: &str, is_dir: bool, size: u32) -> Option<Image> {

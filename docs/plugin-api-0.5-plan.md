@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 and 1 done (2026-11-10); next is work package 2. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0, 1 and 2 done (2026-11-10); next is work package 3. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -298,6 +298,15 @@ every UI package.
 2. **Platform**: `Platform::set_attributes(path, &AttrChange)` for Windows (`SetFileAttributesW`; times through
    `File::set_times` with `FileTimesExt::set_created`, folders opened with `FILE_FLAG_BACKUP_SEMANTICS`) and Linux
    (mode bits, `File::set_times`), with tests for files and folders. Lossless encoding/decoding of trash ids.
+
+   Done as: `Platform::attributes() -> Arc<dyn file_ops::attrs::Attributes>` (core's trait, read + apply) instead of
+   a bare `set_attributes`, so undo and the job use the same object; filemar's undo now passes it instead of
+   `NoAttributes`. Linux (`linux/attributes.rs`): times through `utimensat` (also for unreadable files), read-only
+   clears all write bits and clearing it gives back the owner's (`chmod u+w`); hidden and created time return
+   `Unsupported`; links are followed. Windows (`windows/attributes.rs`): `SetFileAttributesW`, times through
+   `File::set_times` opened with `FILE_WRITE_ATTRIBUTES` and backup semantics; links are changed themselves. Trash ids:
+   `Platform::trash_id_text` / `trash_id_from_text` (shared `trash_id.rs`: UTF-8 as is, else `hex:` + code units).
+   The Windows tests were not run (only `clippy --lib` for the Windows target from Linux).
 3. **ABI and SDK 0.5**: every struct, constant and function in §3, `API_MINOR = 4 → 5`, docs,
    and SDK wrappers with tests.
 4. **Protocol and host runtime**: the messages, the `FmHostApi` table, size checks, and tests in
