@@ -141,12 +141,12 @@ impl Root {
         }
         let shared = Shared::get(cx);
         let notes = &shared.plugins.notes;
-        if notes.notes.is_empty() && notes.progress.is_empty() {
+        if notes.notes.is_empty() && notes.cards().next().is_none() {
             return None;
         }
         let reduced = shared.settings.reduce_motion == ReduceMotion::On;
         let mut stack = div().flex().flex_col().gap(px(8.0)).w(px(m::CONFIRM_WIDTH * 0.8));
-        for card in &notes.progress {
+        for card in notes.cards() {
             let (plugin, id) = (card.plugin.clone(), card.id);
             let bar = progress::bar(&card.glide, card.fraction.is_none(), 4.0, p, reduced);
             let cancel = (card.cancellable && !card.cancelled).then(|| {

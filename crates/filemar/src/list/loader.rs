@@ -30,11 +30,18 @@ pub enum Msg {
     Labels(Vec<(String, String)>),
     /// The items of the trash, by item index (sent before their listing).
     Trash(Vec<filemar_platform::TrashEntry>),
-    /// A plugin's virtual folder: the items' real paths by item index (sent before their listing) and the plugin's
-    /// status bar text.
-    Real(Vec<PathBuf>, String),
+    /// A plugin's virtual folder (sent before its listing).
+    Real(PluginListed),
     /// The read finished; `Err` holds a message for the user.
     Done(Result<(), String>),
+}
+
+/// What a plugin's virtual folder lists: the items' real paths by item index, the plugin's status bar text and the
+/// paths it wants selected.
+pub struct PluginListed {
+    pub real: Vec<PathBuf>,
+    pub status: String,
+    pub selected: Vec<String>,
 }
 
 pub struct Loader {
@@ -44,7 +51,14 @@ pub struct Loader {
 
 impl Loader {
     /// Starts reading `folder`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
-    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<SortOrder>) -> Loader {
+    /// `reason` is what a plugin's virtual folder is asked with (`PROVIDE_FIRST` / `PROVIDE_REFRESH`).
+    pub fn start(
+        folder: PathBuf,
+        reader: Arc<dyn DirReader>,
+        wake: Wake,
+        sorted: Option<SortOrder>,
+        reason: u32,
+    ) -> Loader {
         let (tx, rx) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
@@ -64,7 +78,7 @@ impl Loader {
                 return;
             }
             if filemar_core::virtual_folder::plugin_folder(&folder).is_some() {
-                read_plugin(&folder, sorted, &tx, &stop);
+                read_plugin(&folder, reason, sorted, &tx, &stop);
                 wake();
                 return;
             }
@@ -201,17 +215,19 @@ fn send_whole(listing: Listing, sorted: Option<SortOrder>, tx: &std::sync::mpsc:
 /// here; paths that do not exist (any more) are left out.
 fn read_plugin(
     folder: &std::path::Path,
+    reason: u32,
     sorted: Option<SortOrder>,
     tx: &std::sync::mpsc::Sender<Msg>,
     stop: &AtomicBool,
 ) {
-    let (paths, status) = match crate::plugins::virtual_folders::list(folder) {
-        Ok(listed) => listed,
-        Err(e) => {
-            let _ = tx.send(Msg::Done(Err(e)));
-            return;
-        }
-    };
+    let crate::plugins::virtual_folders::Listed { paths, status, selected } =
+        match crate::plugins::virtual_folders::list(folder, reason) {
+            Ok(listed) => listed,
+            Err(e) => {
+                let _ = tx.send(Msg::Done(Err(e)));
+                return;
+            }
+        };
     let mut listing = Listing::with_capacity(paths.len());
     let mut real = Vec::with_capacity(paths.len());
     for path in paths.into_iter().map(PathBuf::from) {
@@ -229,7 +245,7 @@ fn read_plugin(
         listing.push_os(name, item);
         real.push(path);
     }
-    let _ = tx.send(Msg::Real(real, status));
+    let _ = tx.send(Msg::Real(PluginListed { real, status, selected }));
     send_whole(listing, sorted, tx);
 }
 

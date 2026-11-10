@@ -9,6 +9,9 @@ use crate::theme::{Palette, metrics as m, mix};
 use filemar_core::listing::{ATTR_PINNED, FileItem};
 use gpui::Rgba;
 
+/// How strongly a selected row is tinted with the accent color (plugins' row tints use it too).
+const SELECTED_TINT: f32 = 0.20;
+
 /// Error text (Fluent's critical red; the palettes have no error color yet).
 pub const ERROR: Rgba = Rgba { r: 0.77, g: 0.17, b: 0.11, a: 1.0 };
 
@@ -21,6 +24,8 @@ pub(super) struct ItemState {
     pub focused: bool,
     /// A drag is over this folder and would drop into it.
     pub drop_target: bool,
+    /// A plugin's mark tints the row with this color (API 0.5, `MARK_TINT_ROW`).
+    pub tint: Option<Rgba>,
 }
 
 impl FileList {
@@ -31,19 +36,21 @@ impl FileList {
             pressed: self.pointer.pressed == Some(row),
             focused: self.keyboard_focus && self.sel.cursor == Some(item),
             drop_target: self.drop_row == Some(row),
+            tint: self.plugin_row_tint(item),
         }
     }
 }
 
-/// Fill and focus ring of an item (Explorer: subtle hover, accent-tinted selection, darker while pressed); returns
-/// the color under the item (for fading its icon).
+/// Fill and focus ring of an item (Explorer: subtle hover, accent-tinted selection, darker while pressed; a plugin's
+/// row tint as strong as the selection's); returns the color under the item (for fading its icon).
 pub(super) fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &Palette) -> Rgba {
     let radius = m::RADIUS_CONTROL as f32;
+    let base = st.tint.map(|c| mix(p.content, Rgba { a: 1.0, ..c }, SELECTED_TINT));
     let tint = match (st.selected || st.drop_target, st.hovered || st.pressed || st.drop_target) {
-        (true, false) => Some(mix(p.content, p.accent, 0.20)),
+        (true, false) => Some(mix(p.content, p.accent, SELECTED_TINT)),
         (true, true) => Some(mix(p.content, p.accent, 0.28)),
-        (false, true) => Some(mix(p.content, p.text, 0.06)),
-        (false, false) => None,
+        (false, true) => Some(mix(base.unwrap_or(p.content), p.text, 0.06)),
+        (false, false) => base,
     };
     let tint = if st.pressed { tint.map(|c| mix(c, p.text, 0.05)) } else { tint };
     if let Some(fill) = tint {

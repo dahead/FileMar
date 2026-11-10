@@ -144,6 +144,7 @@ impl Root {
         let list = self.active_list()?;
         let l = list.read(cx);
         let ro = l.is_read_only();
+        let no_new = !l.accepts_new_items();
         Some(match cmd {
             Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
             Cmd::RenameMultiple => l.selected_count() > 1 && !ro,
@@ -153,15 +154,16 @@ impl Root {
             | Cmd::NewFolder
             | Cmd::NewTextDocument
             | Cmd::PasteIntoFolder
-                if ro =>
+                if no_new =>
             {
                 false
             }
             Cmd::FolderColor(_) => l.selected_folders() > 0 && !ro,
             Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0,
             Cmd::OpenWith | Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
-            Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => !ro,
-            Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !ro,
+            Cmd::CalculateFolderSizes => !ro,
+            Cmd::OpenInSystemFileManager | Cmd::DiskUsage | Cmd::OpenInTerminal => !no_new,
+            Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !no_new,
             Cmd::Open | Cmd::Copy => l.has_selection(),
             Cmd::SelectDifferences => l.is_comparing(),
             Cmd::CopyHash => l.selected_files() > 0 && !ro,

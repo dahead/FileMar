@@ -83,7 +83,7 @@ impl Root {
             return;
         }
         let Some(list) = self.active_list() else { return };
-        if into.is_none() && list.read(cx).is_read_only() {
+        if into.is_none() && !list.read(cx).accepts_new_items() {
             return;
         }
         let paste_into = into.is_some();

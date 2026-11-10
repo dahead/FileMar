@@ -61,7 +61,8 @@ impl FileList {
         self.scroll.after_load = None;
         self.stash();
         let case = self.platform.path_case();
-        self.mode = Shared::get(cx).settings.view_for(&folder, case, None);
+        let plugin_view = super::plugin_folder::default_view(&folder);
+        self.mode = Shared::get(cx).settings.view_for(&folder, case, plugin_view);
         self.reselect = None;
         self.cloud = None;
         self.stale = false;
@@ -87,6 +88,7 @@ impl FileList {
             self.folder = folder;
             self.disk = None;
             self.scroll.reset_to = Some(V2::ZERO);
+            self.apply_plugin_defaults(cx);
             self.start_loading(false);
             self.fetch_disk_space();
             self.notify_plugins(super::plugin_view::FOLDER_SHOWN, cx);
@@ -150,10 +152,16 @@ impl FileList {
             cx.notify();
             return;
         }
-        let names: Vec<String> =
-            self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
+        self.apply_plugin_defaults(cx);
+        let names: Vec<String> = if self.in_plugin_folder() {
+            Vec::new()
+        } else {
+            self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect()
+        };
         self.start_loading(true);
-        self.reselect = Some(names);
+        if !self.keep_plugin_selection() {
+            self.reselect = Some(names);
+        }
         self.notify_plugins(super::plugin_view::FOLDER_REFRESHED, cx);
         cx.notify();
     }
@@ -242,7 +250,8 @@ impl FileList {
         }
         let reader = self.platform.dir_reader();
         let sorted = keep.then_some(self.sort);
-        self.loader = Some(Loader::start(self.folder.clone(), reader, self.wake.clone(), sorted));
+        let reason = self.plugin_reason();
+        self.loader = Some(Loader::start(self.folder.clone(), reader, self.wake.clone(), sorted, reason));
     }
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).

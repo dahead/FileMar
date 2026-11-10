@@ -9,7 +9,7 @@ use super::act_ops::file_operation;
 use super::notes::NoteLevel;
 use super::targets::recent_window;
 use crate::shared::Shared;
-use filemar_plugin_api::abi::{LOG_ERROR, LOG_WARN, PROGRESS_CANCELLABLE};
+use filemar_plugin_api::abi::{LOG_ERROR, LOG_WARN, PROGRESS_CANCELLABLE, PROGRESS_STATUS_BAR};
 use filemar_plugin_host::client::Action;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
@@ -49,9 +49,8 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
             expire_notes_later(cx);
         }
         Action::ProgressStart { id, title, flags } => {
-            // `PROGRESS_STATUS_BAR` is shown in the status bar from work package 9 on.
-            let cancellable = flags & PROGRESS_CANCELLABLE != 0;
-            cx.update_global::<Shared, _>(|s, _| s.plugins.notes.start(&plugin, id, title, cancellable));
+            let (cancellable, status_bar) = (flags & PROGRESS_CANCELLABLE != 0, flags & PROGRESS_STATUS_BAR != 0);
+            cx.update_global::<Shared, _>(|s, _| s.plugins.notes.start(&plugin, id, title, cancellable, status_bar));
         }
         Action::ProgressUpdate { id, fraction, text } => {
             cx.update_global::<Shared, _>(|s, _| s.plugins.notes.update(&plugin, id, fraction, text));

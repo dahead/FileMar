@@ -1,5 +1,6 @@
 //! Notifications and progress cards of the plugins (API 0.3), shown in the window the user works in: notifications
-//! stay a few seconds, progress cards until the plugin ends them (with Cancel when the plugin allows it).
+//! stay a few seconds, progress cards until the plugin ends them (with Cancel when the plugin allows it). A progress
+//! started with `PROGRESS_STATUS_BAR` (API 0.5) shows in the status bar of every window instead of as a card.
 
 use crate::ops::progress::Glide;
 use std::time::{Duration, Instant};
@@ -38,12 +39,16 @@ pub struct ProgressCard {
     /// The user pressed Cancel (the button is gone, the plugin decides when the card ends).
     pub cancelled: bool,
     pub glide: Glide,
+    /// Shown in the status bar instead of as a card.
+    pub status_bar: bool,
 }
 
 #[derive(Default)]
 pub struct Notes {
     pub notes: Vec<Note>,
     pub progress: Vec<ProgressCard>,
+    /// The status bar's bar over every status bar progress (the mean of the known fractions).
+    pub status_glide: Glide,
     next: u64,
 }
 
@@ -66,8 +71,11 @@ impl Notes {
         self.notes.iter().map(|n| NOTE_LIFETIME.saturating_sub(now.duration_since(n.shown))).min()
     }
 
-    pub fn start(&mut self, plugin: &str, id: u64, title: String, cancellable: bool) {
+    pub fn start(&mut self, plugin: &str, id: u64, title: String, cancellable: bool, status_bar: bool) {
         self.progress.retain(|p| !(p.plugin == plugin && p.id == id));
+        if status_bar && !self.in_status_bar().any(|_| true) {
+            self.status_glide.reset();
+        }
         let card = ProgressCard {
             plugin: plugin.to_owned(),
             id,
@@ -77,8 +85,36 @@ impl Notes {
             cancellable,
             cancelled: false,
             glide: Glide::default(),
+            status_bar,
         };
         self.progress.push(card);
+        self.update_status_glide();
+    }
+
+    /// The progresses shown as cards.
+    pub fn cards(&self) -> impl Iterator<Item = &ProgressCard> {
+        self.progress.iter().filter(|p| !p.status_bar)
+    }
+
+    /// The progresses shown in the status bar.
+    pub fn in_status_bar(&self) -> impl Iterator<Item = &ProgressCard> {
+        self.progress.iter().filter(|p| p.status_bar)
+    }
+
+    /// Whether the status bar's bar has no known value: some progress there does not know how far it is.
+    pub fn status_indeterminate(&self) -> bool {
+        self.in_status_bar().any(|p| p.fraction.is_none())
+    }
+
+    fn update_status_glide(&mut self) {
+        let (mut sum, mut n) = (0.0, 0);
+        for p in self.in_status_bar() {
+            sum += p.fraction.unwrap_or(0.0);
+            n += 1;
+        }
+        if n > 0 {
+            self.status_glide.set(sum / n as f32, Instant::now());
+        }
     }
 
     pub fn update(&mut self, plugin: &str, id: u64, fraction: f32, text: String) {
@@ -91,6 +127,9 @@ impl Notes {
         }
         if !text.is_empty() {
             card.text = text;
+        }
+        if card.status_bar {
+            self.update_status_glide();
         }
     }
 
@@ -117,13 +156,29 @@ mod tests {
     #[test]
     fn progress_never_moves_back_and_cancels_once() {
         let mut notes = Notes::default();
-        notes.start("p", 1, "Work".into(), true);
+        notes.start("p", 1, "Work".into(), true, false);
         notes.update("p", 1, 0.6, "a".into());
         notes.update("p", 1, 0.4, String::new());
         assert_eq!((notes.progress[0].fraction, notes.progress[0].text.as_str()), (Some(0.6), "a"));
         assert!(notes.cancel("p", 1) && !notes.cancel("p", 1));
         notes.remove_plugin("p");
         assert!(notes.progress.is_empty());
+    }
+
+    #[test]
+    fn status_bar_progress_is_kept_apart_from_the_cards() {
+        let mut notes = Notes::default();
+        notes.start("p", 1, "Card".into(), false, false);
+        notes.start("p", 2, "Bar".into(), true, true);
+        notes.start("q", 3, "Bar too".into(), false, true);
+        assert_eq!(notes.cards().map(|c| c.id).collect::<Vec<_>>(), [1]);
+        assert_eq!(notes.in_status_bar().map(|c| c.id).collect::<Vec<_>>(), [2, 3]);
+        assert!(notes.status_indeterminate());
+        notes.update("p", 2, 0.5, String::new());
+        notes.update("q", 3, 1.0, String::new());
+        assert!(!notes.status_indeterminate());
+        let later = Instant::now() + Duration::from_secs(5);
+        assert!((notes.status_glide.shown(later, false) - 0.75).abs() < 1e-4, "the mean of the known values");
     }
 
     #[test]

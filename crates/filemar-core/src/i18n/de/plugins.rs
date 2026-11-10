@@ -105,6 +105,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ),
     ("OK", "OK"),
     ("Cancelling …", "Wird abgebrochen …"),
+    ("{} tasks", "{} Aufgaben"),
     ("Toolbars", "Symbolleisten"),
     ("Enter a number.", "Geben Sie eine Zahl ein."),
     ("Enter a number from {} to {}.", "Geben Sie eine Zahl von {} bis {} ein."),

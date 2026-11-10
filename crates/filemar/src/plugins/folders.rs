@@ -2,10 +2,15 @@
 //! text. A plugin hands it over for a whole folder at once; it is kept here and the lists paint, sort, group and
 //! filter from it – nothing is asked per row. The data of a folder is shared with the lists showing it ([`Arc`]); a
 //! change replaces only the changed plugin's part. In a plugin's virtual folder the items are named by their paths.
+//! Per-item cell texts (API 0.5) and what a column's value of an item is are in [`cells`].
+
+mod cells;
+
+pub use cells::ColumnValue;
 
 use super::view::{PluginMark, ViewContributions};
 use filemar_plugin_host::client::FolderData;
-use gpui::Rgba;
+use gpui::{Rgba, SharedString};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -47,6 +52,10 @@ pub struct PluginFolder {
     pub status: String,
     /// Some mark has an icon or an overlay.
     icons: bool,
+    /// Some mark tints its item's row.
+    tints: bool,
+    /// Column id → item name → the item's cell text there (API 0.5).
+    cells: HashMap<String, HashMap<String, SharedString>>,
 }
 
 /// Every plugin's data of one folder.
@@ -74,21 +83,6 @@ impl FolderMarks {
         data.and_then(|d| d.items.get(name)).is_some_and(|m| m.all().iter().any(|m| m.id == mark))
     }
 
-    /// The distinct marks of `plugin`'s column `column` in the folder with the number of items having each, in the
-    /// order of their labels.
-    pub fn column_marks(&self, plugin: &str, column: &str) -> Vec<(Arc<PluginMark>, usize)> {
-        let Some(data) = self.plugins.iter().find(|p| p.plugin == plugin) else { return Vec::new() };
-        let mut out: Vec<(Arc<PluginMark>, usize)> = Vec::new();
-        for mark in data.items.values().flat_map(Marks::all).filter(|m| m.column == column) {
-            match out.iter_mut().find(|(m, _)| Arc::ptr_eq(m, mark)) {
-                Some((_, n)) => *n += 1,
-                None => out.push((mark.clone(), 1)),
-            }
-        }
-        out.sort_by(|a, b| filemar_core::listing::sort::natural_cmp(&a.0.sort_label(), &b.0.sort_label()));
-        out
-    }
-
     /// The color of item `name`'s name: from the first mark (of the first plugin) that asks for it.
     pub fn name_color(&self, name: &str, dark: bool) -> Option<Rgba> {
         self.item_marks(name).find(|m| m.color_name).and_then(|m| m.color(dark))
@@ -99,6 +93,16 @@ impl FolderMarks {
         let icon = self.item_marks(name).find_map(|m| m.icon.as_ref());
         let overlay = self.item_marks(name).find_map(|m| m.overlay.as_ref());
         (icon, overlay)
+    }
+
+    /// The row tint of item `name`: the color of its first mark (of the first plugin) that tints the row.
+    pub fn row_tint(&self, name: &str, dark: bool) -> Option<Rgba> {
+        self.item_marks(name).find(|m| m.tint_row).and_then(|m| m.color(dark))
+    }
+
+    /// Whether any mark here tints rows (the lists skip the lookups otherwise).
+    pub fn has_tints(&self) -> bool {
+        self.plugins.iter().any(|p| p.tints)
     }
 
     /// Every plugin's marks of item `name`.
@@ -145,7 +149,10 @@ impl FolderCache {
             }
         }
         let icons = items.values().flat_map(Marks::all).any(|m| m.icon.is_some() || m.overlay.is_some());
-        let part = Arc::new(PluginFolder { plugin: plugin.to_owned(), items, status: data.status, icons });
+        let tints = items.values().flat_map(Marks::all).any(|m| m.tint_row);
+        let cells = cells::by_column(data.cells);
+        let part =
+            Arc::new(PluginFolder { plugin: plugin.to_owned(), items, status: data.status, icons, tints, cells });
         self.generation += 1;
         let generation = self.generation;
         let folder = PathBuf::from(data.folder);
@@ -252,8 +259,8 @@ mod tests {
         assert_eq!(texts, ["M", "B"], "in order, a repeated mark once");
         assert!(marks.has_mark("tags", "blue", "b") && !marks.has_mark("tags", "red", "b"));
         let counts: Vec<(String, usize)> =
-            marks.column_marks("tags", "c").into_iter().map(|(m, n)| (m.id.clone(), n)).collect();
-        assert_eq!(counts, [("blue".to_owned(), 2), ("red".to_owned(), 1)]);
+            marks.column_values("tags", "c").into_iter().map(|v| (v.label.to_string(), v.count)).collect();
+        assert_eq!(counts, [("B".to_owned(), 2), ("Modified".to_owned(), 1)]);
     }
 
     #[test]

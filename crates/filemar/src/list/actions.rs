@@ -34,9 +34,10 @@ impl FileList {
             .count()
     }
 
-    /// Items inside a ZIP file (and virtual folders) cannot be changed.
+    /// Items inside a ZIP file and in virtual folders cannot be changed, except in a plugin's editable one
+    /// ([`Self::accepts_new_items`]: nothing can be created in any virtual folder).
     pub fn is_read_only(&self) -> bool {
-        crate::archive::in_archive(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)
+        crate::archive::in_archive(&self.folder) || self.read_only_virtual()
     }
 
     /// Number of selected folders (folder colors apply to folders only).

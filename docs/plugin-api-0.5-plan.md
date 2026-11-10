@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 8 done (2026-11-10); next is work package 9. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 9 done (2026-11-10); next is work package 10. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -436,6 +436,26 @@ every UI package.
 9. **filemar: plugin UI additions** (UI rules): status bar progress, `MARK_TINT_ROW`, cell texts
    (`list/plugin_view.rs`, `plugin_order.rs`, group headers), and the virtual folder extensions (editable, refresh
    after operations, `reason`, `selected`, default sort/group/view).
+
+   Done as: status bar progress (`app/plugin_progress.rs`, `plugins/notes.rs` `status_bar`): one progress shows
+   "title – text" with a slim bar and a ✕ when cancellable; several show "{} tasks" with one bar over the mean of the
+   known fractions (`Notes::status_glide`, indeterminate while one is unknown) and a tooltip listing them; cards
+   show only the other progresses. `MARK_TINT_ROW` is `PluginMark::tint_row`; `ItemState::tint` mixes the mark's
+   color into the row at the selection's strength (0.20) in every view, hover is drawn over it, selection replaces
+   it. Cells live per plugin, column and item in `plugins/folders/cells.rs`: a cell text is drawn instead of the
+   marks (in the secondary text color, the column's alignment); sorting uses it (`sort_text`), groups are named by
+   it (`item_label`; a cell and a mark with the same label share a group) and the chips list cell texts and marks
+   (`column_values`, natural case-insensitive order). Core `MarkFilter.mark` became `value: MarkValue { Mark(id),
+   Cell { column, text } }`. Virtual folders (`list/plugin_folder.rs`): `is_read_only` is false in an editable
+   plugin folder; the new `FileList::accepts_new_items` keeps New, Paste, links, Compress, drops, Open in terminal /
+   system file manager, Disk usage and custom commands off in every virtual folder. `PROVIDE_FIRST` the first time
+   a list shows a folder whose plugin runs (a list remembers 64), else `PROVIDE_REFRESH`; the defaults (sort through
+   `act_tabs::sort_change`, group override, view as the fallback of the folder's own view) apply then, also on the
+   refresh after a restored tab's plugin started. A refresh keeps the selection by real path; `selected` replaces
+   it (also on a refresh). Every finished operation re-reads plugin folders with an item under a changed folder
+   (`recheck_plugin_folder`, from `Operations::changed`). An inline rename in a plugin folder renames the item in
+   place like in search results (a refresh would lose it: the plugin does not know the new path). New UI text:
+   "{} tasks". Not run in the app: this host has no sway/wtype (package 12).
 10. **Port the existing plugins**: git, tags, bluray and the fault plugin move to API 0.5. `plugin.toml`/`Cargo.toml`
     versions are bumped (minor, because they need filemar with 0.5).
 11. **Duplicate finder plugin**: details are settled first (§4), then implemented on the general API.

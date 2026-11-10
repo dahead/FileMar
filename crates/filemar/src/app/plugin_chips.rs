@@ -1,6 +1,6 @@
 //! Quick filter chips of the plugins' filterable columns (API 0.4), after the built-in chips: a chip per column
-//! with data in the shown folder. Its menu lists the marks the shown items have (with their counts and colors);
-//! picking one shows only the items with that mark. Like the other chips it is reset when the folder changes.
+//! with data in the shown folder. Its menu lists the values the shown folder's items have in the column – cell texts
+//! and marks (with their counts and colors); picking one shows only the items with that value. Like the other chips it is reset when the folder changes.
 
 use super::Root;
 use super::chips::chip_frame;
@@ -106,8 +106,8 @@ impl Root {
     ) {
         let (marks, chosen) = {
             let l = list.read(cx);
-            let chosen = l.find().quick.marks.iter().find(|f| f.column == column.key).map(|f| f.mark.clone());
-            (l.plugin_column_marks(&column.plugin, &column.id), chosen)
+            let chosen = l.find().quick.marks.iter().find(|f| f.column == column.key).map(|f| f.value.clone());
+            (l.plugin_column_values(&column.plugin, &column.id), chosen)
         };
         let dark = crate::theme::palette(Shared::get(cx).settings.theme, window).dark;
         let choose = |filter: Option<MarkFilter>| {
@@ -125,17 +125,17 @@ impl Root {
         if marks.is_empty() {
             entries.push(MenuEntry::item(t("None here"), |_, _| {}).enabled(false));
         }
-        for (mark, count) in marks {
-            let label = mark.sort_label();
+        for value in marks {
             let filter = MarkFilter {
                 column: column.key.clone(),
                 plugin: column.plugin.clone(),
-                mark: mark.id.clone(),
-                label: label.to_string(),
+                value: value.filter_value(&column.id),
+                label: value.label.to_string(),
             };
-            let checked = chosen.as_deref() == Some(mark.id.as_str());
-            let mut entry = MenuEntry::item(format!("{label}   ({count})"), choose(Some(filter))).checked(checked);
-            if let Some(color) = mark.color(dark) {
+            let checked = chosen.as_ref() == Some(&filter.value);
+            let entry = MenuEntry::item(format!("{}   ({})", value.label, value.count), choose(Some(filter)));
+            let mut entry = entry.checked(checked);
+            if let Some(color) = value.color(dark) {
                 entry = entry.dot(color);
             }
             entries.push(entry);

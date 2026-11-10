@@ -1,10 +1,11 @@
-//! Sorting, grouping and filtering by plugins' columns (API 0.4): the values are the texts of the items' marks in
-//! the plugins' folder data ([`crate::plugins::folders`]), read once per change – never per row while painting.
+//! Sorting, grouping and filtering by plugins' columns (API 0.4): the values are the items' cell texts (API 0.5),
+//! else the texts of their marks, in the plugins' folder data ([`crate::plugins::folders`]), read once per change –
+//! never per row while painting.
 //! The columns are named by their settings key (`plugin.<plugin id>.<column id>`); [`FileList::sync_plugins`]
 //! resolves the keys at the start of a paint and orders the list again when the folder data changed.
 
 use super::FileList;
-use crate::plugins::folders::FolderMarks;
+use crate::plugins::folders::ColumnValue;
 use crate::plugins::view::ViewContributions;
 use filemar_core::i18n::t;
 use filemar_core::listing::custom;
@@ -107,29 +108,16 @@ impl FileList {
     pub(super) fn sort_by_plugin(&mut self) -> bool {
         let Some(col) = self.plugins.order.sort.clone() else { return false };
         let marks = self.plugins.marks.clone().unwrap_or_default();
-        let keys: Vec<Option<String>> =
-            (0..self.listing.len() as u32).map(|i| self.column_text(&marks, &col, i)).collect();
+        let keys: Vec<Option<String>> = (0..self.listing.len() as u32)
+            .map(|i| marks.sort_text(&col.plugin, &col.column, &self.plugin_key(i)))
+            .collect();
         let mut order = std::mem::take(&mut self.order);
         custom::sort_by_text(&self.listing, &mut order, |i| keys[i as usize].as_deref(), self.sort.descending);
         self.order = order;
         true
     }
 
-    /// The lowercase texts of item `item`'s marks in column `col`, joined; `None` without marks.
-    fn column_text(&self, marks: &FolderMarks, col: &ColumnRef, item: u32) -> Option<String> {
-        let key = self.plugin_key(item);
-        let mut out: Option<String> = None;
-        for mark in marks.marks(&col.plugin, &col.column, &key) {
-            let text = out.get_or_insert_with(String::new);
-            if !text.is_empty() {
-                text.push_str(", ");
-            }
-            text.push_str(&mark.text.to_lowercase());
-        }
-        out
-    }
-
-    /// Drops the shown items that lack a mark the plugins' filter chips ask for.
+    /// Drops the shown items that lack a value the plugins' filter chips ask for.
     pub(super) fn apply_plugin_filters(&mut self) {
         if self.find.quick.marks.is_empty() {
             return;
@@ -142,7 +130,7 @@ impl FileList {
         let mut view = std::mem::take(&mut self.view);
         view.retain(|&i| {
             let key = self.plugin_key(i);
-            filters.iter().all(|f| marks.has_mark(&f.plugin, &f.mark, &key))
+            filters.iter().all(|f| marks.has_value(&f.plugin, &f.value, &key))
         });
         self.view = view;
     }
@@ -151,17 +139,23 @@ impl FileList {
     pub(super) fn plugin_groups(&mut self) -> Option<Vec<GroupHead>> {
         let col = self.plugins.order.group.clone()?;
         let marks = self.plugins.marks.clone().unwrap_or_default();
-        let present = marks.column_marks(&col.plugin, &col.column);
-        let mut labels: Vec<SharedString> = present.iter().map(|(m, _)| m.sort_label()).collect();
-        let ranks: HashMap<&str, u32> =
-            present.iter().enumerate().map(|(r, (m, _))| (m.id.as_str(), r as u32)).collect();
+        let present = marks.column_values(&col.plugin, &col.column);
+        // Values with the same label (a cell text named like a mark) form one group.
+        let mut labels: Vec<SharedString> = Vec::with_capacity(present.len() + 1);
+        let mut ranks: HashMap<&str, u32> = HashMap::with_capacity(present.len());
+        for v in &present {
+            ranks.entry(v.label.as_ref()).or_insert_with(|| {
+                labels.push(v.label.clone());
+                labels.len() as u32 - 1
+            });
+        }
         let none = labels.len() as u32;
         labels.push(t("Unspecified").into());
         let mut view = std::mem::take(&mut self.view);
         let heads = group::group_with(&mut view, |i| {
             let key = self.plugin_key(i);
-            let rank = marks.marks(&col.plugin, &col.column, &key).find_map(|m| ranks.get(m.id.as_str()).copied());
-            let rank = rank.unwrap_or(none);
+            let label = marks.item_label(&col.plugin, &col.column, &key);
+            let rank = label.and_then(|l| ranks.get(l.as_ref()).copied()).unwrap_or(none);
             (rank, GroupLabel::Custom(rank))
         });
         self.view = view;
@@ -181,12 +175,8 @@ impl FileList {
         self.plugins.marks.as_ref().is_some_and(|m| m.has(plugin))
     }
 
-    /// The marks of a plugin column the shown items have, with their counts (a filter chip's choices).
-    pub fn plugin_column_marks(
-        &self,
-        plugin: &str,
-        column: &str,
-    ) -> Vec<(std::sync::Arc<crate::plugins::view::PluginMark>, usize)> {
-        self.plugins.marks.as_ref().map(|m| m.column_marks(plugin, column)).unwrap_or_default()
+    /// The values of a plugin column the shown folder's items have, with their counts (a filter chip's choices).
+    pub fn plugin_column_values(&self, plugin: &str, column: &str) -> Vec<ColumnValue> {
+        self.plugins.marks.as_ref().map(|m| m.column_values(plugin, column)).unwrap_or_default()
     }
 }

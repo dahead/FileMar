@@ -164,14 +164,22 @@ pub struct QuickFilter {
     pub marks: Vec<MarkFilter>,
 }
 
-/// A plugin column's chip: the column's settings key, its plugin, the chosen mark's id and its label (the chip's
-/// text).
+/// A plugin column's chip: the column's settings key, its plugin, the chosen value and its label (the chip's text).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MarkFilter {
     pub column: String,
     pub plugin: String,
-    pub mark: String,
+    pub value: MarkValue,
     pub label: String,
+}
+
+/// What a plugin column's chip keeps: items with a mark, or items with a cell text in the column.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MarkValue {
+    /// The mark's id.
+    Mark(String),
+    /// The column's id (without the plugin) and the text.
+    Cell { column: String, text: String },
 }
 
 impl QuickFilter {

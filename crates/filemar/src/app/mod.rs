@@ -38,6 +38,7 @@ mod plugin_general;
 pub mod plugin_glue;
 mod plugin_info;
 mod plugin_order_menu;
+mod plugin_progress;
 mod plugin_selection;
 pub mod plugin_tabs;
 mod plugin_targets;

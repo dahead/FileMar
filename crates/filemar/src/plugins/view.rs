@@ -7,7 +7,7 @@ use crate::icons::Icon;
 use filemar_platform::LocationKind;
 use filemar_plugin_api::abi::{
     ALIGN_CENTER, ALIGN_RIGHT, COLUMN_FILTER, COLUMN_GROUP, COLUMN_SORT, DRIVE_FIXED, DRIVE_NETWORK, DRIVE_OPTICAL,
-    DRIVE_REMOVABLE, MARK_COLOR_NAME,
+    DRIVE_REMOVABLE, MARK_COLOR_NAME, MARK_TINT_ROW,
 };
 use filemar_plugin_host::client::{Column, Icon as IconData, Mark};
 use gpui::{Rgba, SharedString};
@@ -55,6 +55,8 @@ pub struct PluginMark {
     color_dark: Option<Rgba>,
     /// The item's name is drawn in the mark's color.
     pub color_name: bool,
+    /// The item's row is tinted with the mark's color (API 0.5).
+    pub tint_row: bool,
     /// Drawn instead of the item's icon.
     pub icon: Option<Icon>,
     /// Drawn small over the item's icon.
@@ -156,6 +158,7 @@ impl ViewContributions {
             color: argb(m.color),
             color_dark: argb(m.color_dark),
             color_name: m.flags & MARK_COLOR_NAME != 0,
+            tint_row: m.flags & MARK_TINT_ROW != 0,
             icon: self.icon(plugin, &m.icon).cloned(),
             overlay: self.icon(plugin, &m.overlay).cloned(),
         }));

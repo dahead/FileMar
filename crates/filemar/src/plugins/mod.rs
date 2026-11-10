@@ -13,7 +13,7 @@
 
 mod act_general;
 mod act_ops;
-mod act_tabs;
+pub mod act_tabs;
 pub mod actions;
 mod apply;
 pub mod events;

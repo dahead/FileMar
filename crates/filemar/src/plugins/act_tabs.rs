@@ -44,14 +44,8 @@ fn change(plugin: &str, kind: u32, group: u64, text: String, value: u32, cx: &Ap
         TAB_RENAME_GROUP => TabChange::RenameGroup(group, text),
         TAB_SET_VIEW => TabChange::View(view_mode(value).ok_or(Reply::UNSUPPORTED)?),
         TAB_SET_SORT => {
-            let descending = value == SORT_DESCENDING;
-            match column(plugin, &text, cx, |c| c.sort)? {
-                Column::BuiltIn(name) => {
-                    let key = sort_key(name).ok_or(Reply::NOT_FOUND)?;
-                    TabChange::Sort(SortOrder { key, descending }, None)
-                }
-                Column::Plugin(key) => TabChange::Sort(SortOrder { key: SortKey::Name, descending }, Some(key)),
-            }
+            let (sort, column) = sort_change(plugin, &text, value == SORT_DESCENDING, cx)?;
+            TabChange::Sort(sort, column)
         }
         TAB_SET_GROUP_BY => match column(plugin, &text, cx, |c| c.group)? {
             Column::BuiltIn(name) => TabChange::Group(group_by(name).ok_or(Reply::NOT_FOUND)?, String::new()),
@@ -59,6 +53,15 @@ fn change(plugin: &str, kind: u32, group: u64, text: String, value: u32, cx: &Ap
         },
         TAB_SET_FILTER => TabChange::Filter(text),
         _ => return Err(Reply::UNSUPPORTED),
+    })
+}
+
+/// The order sort column `text` names for `plugin` (`TAB_SET_SORT`, a virtual folder's sort): a built-in key, or
+/// one of the plugin's sortable columns (its settings key; the order then names only the direction).
+pub fn sort_change(plugin: &str, text: &str, descending: bool, cx: &App) -> Result<(SortOrder, Option<String>), Reply> {
+    Ok(match column(plugin, text, cx, |c| c.sort)? {
+        Column::BuiltIn(name) => (SortOrder { key: sort_key(name).ok_or(Reply::NOT_FOUND)?, descending }, None),
+        Column::Plugin(key) => (SortOrder { key: SortKey::Name, descending }, Some(key)),
     })
 }
 

@@ -1,0 +1,172 @@
+//! A plugin's virtual folder in the list (API 0.5 additions): whether it is editable (`VIRTUAL_EDITABLE`: Delete,
+//! Cut, Rename and dragging out act on the items' real paths), which reason the plugin is asked with
+//! (`PROVIDE_FIRST` the first time this list shows the folder, else `PROVIDE_REFRESH`), the folder's sort, grouping
+//! and view for its first show, the plugin's preselection, keeping the user's selection by real path over a
+//! refresh, and reading the folder again after file operations that touched its items' real paths.
+
+use super::FileList;
+use super::loader::PluginListed;
+use crate::plugins::virtual_folders;
+use crate::shared::Shared;
+use filemar_core::listing::group::GroupBy;
+use filemar_core::settings::ViewMode;
+use filemar_core::virtual_folder;
+use filemar_plugin_api::abi::{PROVIDE_FIRST, PROVIDE_REFRESH, SORT_DESCENDING};
+use gpui::Context;
+use std::path::{Path, PathBuf};
+
+/// Plugin folders a list remembers having shown; the oldest is forgotten first.
+const SEEN: usize = 64;
+
+#[derive(Default)]
+pub(super) struct PluginFolderState {
+    /// What the running read listed, until its listing arrives.
+    pub next: Option<PluginListed>,
+    /// Real paths to select once the running read is done: the plugin's preselection, else the selection before
+    /// a refresh.
+    reselect: Option<Vec<String>>,
+    /// The shown folder is editable (read when its loading starts).
+    editable: bool,
+    /// The plugin folders this list showed.
+    seen: Vec<PathBuf>,
+}
+
+/// The view a list shows plugin folder `folder` in when the folder has no view of its own: the plugin's.
+pub(super) fn default_view(folder: &Path) -> Option<ViewMode> {
+    let view = virtual_folders::info(folder)?.view;
+    crate::plugins::act_tabs::view_mode(view)
+}
+
+impl FileList {
+    /// The shown folder is a virtual one whose items cannot be changed (every virtual folder but a plugin's
+    /// editable one).
+    pub(super) fn read_only_virtual(&self) -> bool {
+        virtual_folder::is_virtual(&self.folder) && !(self.vfolder.editable && self.in_plugin_folder())
+    }
+
+    /// Whether new items can go into the shown folder (new folder, paste, links): never into a virtual folder.
+    pub fn accepts_new_items(&self) -> bool {
+        !self.is_read_only() && !virtual_folder::is_virtual(&self.folder)
+    }
+
+    /// Before the folder's loading starts: whether it is editable, and the reason the plugin is asked with (0 for
+    /// other folders). A folder counts as shown once its plugin runs (a restored tab may show it before).
+    pub(super) fn plugin_reason(&mut self) -> u32 {
+        if !self.in_plugin_folder() {
+            self.vfolder.editable = false;
+            return 0;
+        }
+        let Some(info) = virtual_folders::info(&self.folder) else {
+            self.vfolder.editable = false;
+            return PROVIDE_FIRST;
+        };
+        self.vfolder.editable = info.editable;
+        let state = &mut self.vfolder;
+        if state.seen.contains(&self.folder) {
+            return PROVIDE_REFRESH;
+        }
+        if state.seen.len() == SEEN {
+            state.seen.remove(0);
+        }
+        state.seen.push(self.folder.clone());
+        PROVIDE_FIRST
+    }
+
+    /// Showing (or reading again) a plugin folder this list has not shown before: the plugin's sort, grouping and
+    /// view for it (the view only while the folder has none of its own).
+    pub(super) fn apply_plugin_defaults(&mut self, cx: &mut Context<Self>) {
+        if !self.in_plugin_folder() || self.vfolder.seen.contains(&self.folder) {
+            return;
+        }
+        let Some(info) = virtual_folders::info(&self.folder) else { return };
+        if let Some(view) = crate::plugins::act_tabs::view_mode(info.view) {
+            self.mode = Shared::get(cx).settings.view_for(&self.folder, self.platform.path_case(), Some(view));
+        }
+        if !info.sort.is_empty() {
+            let descending = info.sort_order == SORT_DESCENDING;
+            if let Ok((sort, column)) = crate::plugins::act_tabs::sort_change(&info.plugin, &info.sort, descending, cx)
+            {
+                self.sort_for_plugin(sort, column, cx);
+            }
+        }
+        if !info.group_by.is_empty() {
+            let key = format!("{}{}.{}", crate::plugins::registry::COMMAND_PREFIX, info.plugin, info.group_by);
+            if Shared::get(cx).plugins.view.column(&key).is_some_and(|c| c.group) {
+                self.set_own_grouping(GroupBy::None, key, cx);
+            }
+        }
+    }
+
+    /// A refresh starts: the selection is kept by the items' real paths (names are ambiguous in virtual folders).
+    /// False when the shown folder is no plugin folder.
+    pub(super) fn keep_plugin_selection(&mut self) -> bool {
+        if !self.in_plugin_folder() {
+            return false;
+        }
+        let paths = self.sel.in_order(&self.view).map(|i| self.item_path(i as usize).to_string_lossy().into_owned());
+        self.vfolder.reselect = Some(paths.collect());
+        self.reselect = None;
+        true
+    }
+
+    /// Takes what the running read listed together with its listing; the plugin's preselection replaces the
+    /// selection to restore.
+    pub(super) fn take_plugin_listed(&mut self) {
+        let Some(listed) = self.vfolder.next.take() else { return };
+        (self.real, self.virtual_status) = (listed.real, listed.status);
+        if !listed.selected.is_empty() {
+            self.vfolder.reselect = Some(listed.selected);
+            self.reselect = None;
+        }
+    }
+
+    /// The read is done: selects the paths kept for it (items that are gone are left out).
+    pub(super) fn apply_plugin_reselect(&mut self) {
+        let Some(paths) = self.vfolder.reselect.take() else { return };
+        if !self.in_plugin_folder() {
+            return;
+        }
+        let items = self.items_at(&paths);
+        self.sel.clear();
+        for &item in &items {
+            self.sel.set(item, true);
+        }
+        let first = items.first().copied();
+        (self.sel.cursor, self.sel.anchor, self.scroll.to_item) = (first, first, first);
+    }
+
+    /// File operations ended that changed `folders`: a shown plugin folder with items there is read again (the
+    /// plugin answers with its current items).
+    pub fn recheck_plugin_folder(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
+        if folders.is_empty() || !self.in_plugin_folder() || self.is_unloaded() {
+            return;
+        }
+        if self.real.iter().any(|p| folders.iter().any(|f| p.starts_with(f))) {
+            self.refresh(cx);
+        }
+    }
+
+    /// An item renamed inline in a plugin folder keeps its place under its new name (the plugin does not know the
+    /// new path, so a refresh would lose it). False when the shown folder is no plugin folder.
+    pub(super) fn rename_in_plugin_folder(&mut self, folder: &Path, old: &str, new: &str) -> bool {
+        if !self.in_plugin_folder() {
+            return false;
+        }
+        let from = folder.join(old);
+        let Some(i) = self.real.iter().position(|p| *p == from) else { return true };
+        let meta = self.listing.meta(i);
+        self.listing.mark_removed(i);
+        self.listing.push_str(new, meta);
+        self.real.resize(self.listing.len() - 1, PathBuf::new());
+        self.real.push(folder.join(new));
+        let new_i = (self.listing.len() - 1) as u32;
+        self.order.retain(|&x| x as usize != i);
+        self.order.push(new_i);
+        self.sel.resize(self.listing.len());
+        self.sel.clear();
+        self.sel.set(new_i, true);
+        (self.sel.cursor, self.sel.anchor) = (Some(new_i), Some(new_i));
+        self.resort();
+        true
+    }
+}

@@ -116,7 +116,7 @@ impl Root {
     pub(super) fn open_in_system_file_manager(&mut self, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.accepts_new_items() {
             return;
         }
         let folder = list.folder().to_path_buf();
@@ -136,7 +136,7 @@ impl Root {
     pub(super) fn open_in_terminal(&mut self, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.accepts_new_items() {
             return;
         }
         let dir = match &list.selected_items()[..] {
@@ -160,7 +160,7 @@ impl Root {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
         let targets = list.selected_items();
-        if targets.is_empty() || list.is_read_only() {
+        if targets.is_empty() || !list.accepts_new_items() {
             return;
         }
         let dir = list.folder().to_path_buf();
@@ -228,7 +228,7 @@ impl Root {
         let list = list.read(cx);
         let targets =
             list.selected_items().into_iter().map(|(p, dir)| (p.to_string_lossy().into_owned(), dir)).collect();
-        (targets, list.folder().to_string_lossy().into_owned(), list.is_read_only())
+        (targets, list.folder().to_string_lossy().into_owned(), !list.accepts_new_items())
     }
 
     /// Whether `command` can run on the selection (or the shown folder).

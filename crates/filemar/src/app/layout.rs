@@ -168,6 +168,7 @@ impl Root {
             .children(self.ops_message(p))
             .child(div().flex_1())
             .children(self.plugin_status_items(p, cx))
+            .children(self.plugin_progress_status(p, cx))
             .children(self.ops_status(p, cx))
             .children(self.update_status(p, cx))
             // Room for the resize grip in the corner.

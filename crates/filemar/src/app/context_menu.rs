@@ -173,6 +173,7 @@ impl Root {
         let Some(list) = self.active_list() else { return true };
         let list = list.read(cx);
         let read_only = list.is_read_only();
+        let no_new = !list.accepts_new_items();
         match cmd {
             Cmd::Undo => self.can_undo(),
             Cmd::Redo => self.can_redo(),
@@ -184,14 +185,14 @@ impl Root {
             | Cmd::NewTextDocument
             | Cmd::FolderColor(_)
             | Cmd::PasteIntoFolder
-                if read_only =>
+                if no_new =>
             {
                 false
             }
             Cmd::ExtractHere | Cmd::ExtractTo => list.selected_archives() > 0,
             Cmd::OpenWith | Cmd::RunAsAdmin => list.selected_count() == 1 && list.selected_folders() == 0 && !read_only,
-            Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !read_only,
-            Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !read_only,
+            Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !no_new,
+            Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !no_new,
             Cmd::Copy | Cmd::Open => list.has_selection(),
             Cmd::CopyToSecondList => self.second_list_folder(cx).is_some() && list.has_selection(),
             Cmd::MoveToSecondList => self.second_list_folder(cx).is_some() && list.has_selection() && !read_only,

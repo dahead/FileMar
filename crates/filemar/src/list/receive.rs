@@ -80,7 +80,7 @@ impl FileList {
                 self.message = Some((message, false));
             }
             Async::Renamed { folder, old, new } => {
-                if !self.rename_in_results(&folder, &old, &new) {
+                if !self.rename_in_results(&folder, &old, &new) && !self.rename_in_plugin_folder(&folder, &old, &new) {
                     self.refresh(cx);
                     self.reselect = Some(vec![new.clone()]);
                 }
@@ -106,13 +106,6 @@ impl FileList {
         }
     }
 
-    /// The real paths of a plugin's virtual folder that came with the listing being taken.
-    fn take_real_next(&mut self) {
-        if let Some((real, status)) = self.real_next.take() {
-            (self.real, self.virtual_status) = (real, status);
-        }
-    }
-
     /// Takes streamed batches of the folder read; returns whether anything changed.
     fn receive_listing(&mut self, cx: &mut Context<Self>) -> bool {
         let mut changed = false;
@@ -120,7 +113,7 @@ impl FileList {
         while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
             match msg {
                 Msg::Batch(batch) => {
-                    self.take_real_next();
+                    self.take_plugin_listed();
                     let start = self.listing.len() as u32;
                     self.listing.append(batch);
                     self.reset_names();
@@ -129,7 +122,7 @@ impl FileList {
                     changed = true;
                 }
                 Msg::Complete { listing, order, sort } => {
-                    self.take_real_next();
+                    self.take_plugin_listed();
                     self.listing = listing;
                     self.reset_names();
                     self.order = order;
@@ -143,7 +136,7 @@ impl FileList {
                 Msg::Labels(labels) => self.labels = labels,
                 Msg::Trash(entries) => self.trash = entries,
                 // Applied together with the listing it belongs to (a reload keeps the old items until then).
-                Msg::Real(real, status) => self.real_next = Some((real, status)),
+                Msg::Real(listed) => self.vfolder.next = Some(listed),
                 Msg::Done(result) => {
                     done = Some(result);
                     break;
@@ -151,7 +144,7 @@ impl FileList {
             }
         }
         if let Some(result) = done {
-            self.take_real_next();
+            self.take_plugin_listed();
             self.loader = None;
             super::budget::check(cx);
             self.error = result.err();
@@ -163,6 +156,7 @@ impl FileList {
                 self.scroll.reset_to = Some(to);
             }
             self.apply_reselect(cx);
+            self.apply_plugin_reselect();
             self.answer_pending_selects(cx);
             if std::mem::take(&mut self.stale) {
                 // Changes arrived during the read: read once more (keeps the items on screen).

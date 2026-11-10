@@ -81,6 +81,12 @@ impl FileList {
         marks.name_color(&self.plugin_key(item), self.palette.dark)
     }
 
+    /// The color a plugin tints `item`'s row with, if any (cheap when no mark in this folder tints rows).
+    pub(super) fn plugin_row_tint(&self, item: u32) -> Option<Rgba> {
+        let marks = self.plugins.marks.as_ref().filter(|m| m.has_tints())?;
+        marks.row_tint(&self.plugin_key(item), self.palette.dark)
+    }
+
     /// The icon and the overlay plugins give `item` (cheap when no plugin gives any in this folder).
     pub(super) fn plugin_icons(&self, item: u32) -> (Option<Icon>, Option<Icon>) {
         match self.plugins.marks.as_ref().filter(|m| m.has_icons()) {

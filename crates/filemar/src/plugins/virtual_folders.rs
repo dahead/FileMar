@@ -1,10 +1,11 @@
 //! The plugins' virtual folders (API 0.4, `::Plugin:<plugin>/<folder>[/<argument>]`): which exist, what they are
 //! called (tabs, address bar, window title) and listing them – the list's loader asks the plugin for the items'
 //! paths on its worker thread (`PROVIDER_FOLDER`), never on the UI thread. The table is process-wide like the
-//! providers', so workers and title code read it without the UI.
+//! providers', so workers and title code read it without the UI. Since API 0.5 a folder can be editable
+//! (`VIRTUAL_EDITABLE`), preselect items and name a sort, grouping and view for its first show.
 
 use filemar_core::virtual_folder::{self, PluginFolder};
-use filemar_plugin_api::abi::{PROVIDER_FOLDER, VIRTUAL_FOLDER_COLUMN};
+use filemar_plugin_api::abi::{PROVIDER_FOLDER, VIRTUAL_EDITABLE, VIRTUAL_FOLDER_COLUMN};
 use filemar_plugin_host::client::{ProvideRequest, Provided, VirtualFolder};
 use std::path::Path;
 use std::sync::{PoisonError, RwLock};
@@ -52,6 +53,14 @@ pub struct Info {
     pub icon: String,
     /// The list shows the "Folder" column.
     pub folder_column: bool,
+    /// The items can be changed (deleted, cut, renamed) through their real paths.
+    pub editable: bool,
+    /// First show: sort column as `TAB_SET_SORT` names it (empty: unchanged), `SORT_*`, the id of a plugin column to
+    /// group by (empty: unchanged) and `VIEW_*` (`VIEW_DEFAULT`: unchanged).
+    pub sort: String,
+    pub sort_order: u32,
+    pub group_by: String,
+    pub view: u32,
 }
 
 impl Info {
@@ -76,8 +85,24 @@ pub fn info(path: &Path) -> Option<Info> {
             argument: parts.argument.to_owned(),
             icon: e.folder.icon.clone(),
             folder_column: e.folder.flags & VIRTUAL_FOLDER_COLUMN != 0,
+            editable: e.folder.flags & VIRTUAL_EDITABLE != 0,
+            sort: e.folder.sort.clone(),
+            sort_order: e.folder.sort_order,
+            group_by: e.folder.group_by.clone(),
+            view: e.folder.view,
         })
     })
+}
+
+/// What a plugin lists in its virtual folder.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Listed {
+    /// The items' full paths.
+    pub paths: Vec<String>,
+    /// The status bar text.
+    pub status: String,
+    /// Full paths to select after loading (replacing the selection); empty: none.
+    pub selected: Vec<String>,
 }
 
 /// Whether the list shows the "Folder" column in virtual folder `path`.
@@ -102,9 +127,10 @@ pub fn icon(path: &Path, cx: &gpui::App) -> Option<crate::icons::Icon> {
     crate::shared::Shared::get(cx).plugins.view.icon(&info.plugin, &info.icon).cloned()
 }
 
-/// The items of virtual folder `path` (full paths) and its status bar text, from its plugin. Blocks the calling
-/// worker until the plugin answered or its call timed out.
-pub fn list(path: &Path) -> Result<(Vec<String>, String), String> {
+/// The items of virtual folder `path`, from its plugin (`reason`: `PROVIDE_FIRST` when the list shows the folder for
+/// the first time, else `PROVIDE_REFRESH`). Blocks the calling worker until the plugin answered or its call timed
+/// out.
+pub fn list(path: &Path, reason: u32) -> Result<Listed, String> {
     let Some(parts) = virtual_folder::plugin_folder(path) else { return Err(String::new()) };
     let registered = read(|t| find(t, &parts).is_some());
     let client = super::providers::client();
@@ -116,11 +142,11 @@ pub fn list(path: &Path) -> Result<(Vec<String>, String), String> {
         kind: PROVIDER_FOLDER,
         path: path.to_string_lossy().into_owned(),
         argument: parts.argument.to_owned(),
+        reason,
         ..ProvideRequest::default()
     };
     match client.provide(parts.plugin, request) {
-        // The preselection (`selected`) is applied from work package 9 on.
-        Some(Provided::Items { paths, status, .. }) => Ok((paths, status)),
+        Some(Provided::Items { paths, status, selected }) => Ok(Listed { paths, status, selected }),
         _ => Err(filemar_core::tf!("The plugin “{}” did not list this folder.", parts.plugin)),
     }
 }
@@ -137,6 +163,10 @@ mod tests {
         assert_eq!((info.name(), info.title.as_str()), ("2026", "Tag"));
         let plain = super::info(Path::new("::Plugin:tags-test/tag-view")).unwrap();
         assert_eq!(plain.name(), "Tag");
+        assert!(!plain.editable);
+        let flags = VIRTUAL_EDITABLE;
+        add("tags-test", VirtualFolder { id: "edit".into(), title: "E".into(), flags, ..VirtualFolder::default() });
+        assert!(super::info(Path::new("::Plugin:tags-test/edit/x")).is_some_and(|i| i.editable));
         remove("tags-test", None);
         assert!(super::info(Path::new("::Plugin:tags-test/tag-view")).is_none());
     }

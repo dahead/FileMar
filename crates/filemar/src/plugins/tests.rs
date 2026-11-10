@@ -176,7 +176,7 @@ fn ui_contributions_settings_and_progress_go_with_their_plugin() {
     p.apply(HostEvent::Contributed { plugin: "a".into(), contribution: Contribution::Setting(setting) });
     assert_eq!(p.ui.command_bar().count(), 1);
     assert!(p.settings.has("a"));
-    p.notes.start("a", 1, "Work".into(), false);
+    p.notes.start("a", 1, "Work".into(), false, false);
     let action = Action::Refresh(String::new());
     let notice = p.apply(HostEvent::Action { plugin: "a".into(), action: action.clone() });
     assert_eq!(notice, Some(Notice::Action { plugin: "a".into(), action }));

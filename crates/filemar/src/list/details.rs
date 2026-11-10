@@ -86,8 +86,8 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
     list.request_media(rows);
 }
 
-/// The cell of a plugin column: the texts of the item's marks in their colors (", " between them), their labels as
-/// tooltip.
+/// The cell of a plugin column: the item's cell text (API 0.5), else the texts of its marks in their colors (", "
+/// between them), their labels as tooltip.
 fn plugin_cell(
     list: &mut FileList,
     painter: &mut Painter,
@@ -100,9 +100,19 @@ fn plugin_cell(
     let (Some(marks), Some(column)) = (list.plugins.marks.as_ref(), list.header.plugin(serial)) else { return };
     let in_plugin = list.in_plugin_folder();
     let key = super::plugin_order::key_of(&list.listing, &list.real, in_plugin, item);
+    let cy = cell.center().y;
+    let at = |align: CellAlign| match align {
+        CellAlign::Left => (v2(cell.left() + m::CELL_PAD, cy), Align::Left),
+        CellAlign::Center => (cell.center(), Align::Center),
+        CellAlign::Right => (v2(cell.right() - m::CELL_PAD, cy), Align::Right),
+    };
+    if let Some(text) = marks.cell(&column.plugin, &column.id, &key) {
+        let (pos, align) = at(column.align);
+        painter.clipped(clip, |pt| pt.text(pos, align, text, Size::Body, p.text_secondary));
+        return;
+    }
     let mut shown = marks.marks(&column.plugin, &column.id, &key).peekable();
     let Some(first) = shown.next() else { return };
-    let cy = cell.center().y;
     let color = |m: &crate::plugins::view::PluginMark| m.color(p.dark).unwrap_or(p.text_secondary);
     let several = shown.peek().is_some();
     if several {
@@ -116,11 +126,7 @@ fn plugin_cell(
             }
         });
     } else {
-        let (pos, align) = match column.align {
-            CellAlign::Left => (v2(cell.left() + m::CELL_PAD, cy), Align::Left),
-            CellAlign::Center => (cell.center(), Align::Center),
-            CellAlign::Right => (v2(cell.right() - m::CELL_PAD, cy), Align::Right),
-        };
+        let (pos, align) = at(column.align);
         painter.clipped(clip, |pt| pt.text(pos, align, &first.text, Size::Body, color(first)));
     }
     if !hovered || !cell.contains(list.pointer.pos) {

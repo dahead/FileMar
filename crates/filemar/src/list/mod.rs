@@ -29,6 +29,7 @@ mod nav;
 mod ops_api;
 mod paint;
 pub use paint::ERROR;
+mod plugin_folder;
 mod plugin_info;
 mod plugin_order;
 mod plugin_tab;
@@ -120,8 +121,8 @@ pub struct FileList {
     /// In a plugin's virtual folder: each item's real path by item index, and the plugin's status bar text.
     real: Vec<PathBuf>,
     virtual_status: String,
-    /// The real paths of a running read, until its listing arrives.
-    real_next: Option<(Vec<PathBuf>, String)>,
+    /// A plugin's virtual folder: what a running read listed, the selection to restore, the folders shown.
+    vfolder: plugin_folder::PluginFolderState,
     /// Sorted by this plugin column (settings key) while it exists; `sort` gives the direction.
     plugin_sort: Option<String>,
     /// "Group by" a plugin column (from the settings).
@@ -272,7 +273,7 @@ impl FileList {
             trash: Vec::new(),
             real: Vec::new(),
             virtual_status: String::new(),
-            real_next: None,
+            vfolder: Default::default(),
             plugin_sort: None,
             group_by_plugin: settings.group_by_plugin.clone(),
             view: Vec::new(),

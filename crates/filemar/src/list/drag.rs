@@ -82,7 +82,7 @@ impl FileList {
     }
 
     fn find_drop_target(&mut self, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
-        if !self.body.contains(p) || self.is_read_only() {
+        if !self.body.contains(p) || !self.accepts_new_items() {
             return None;
         }
         self.drag_scroll(p);

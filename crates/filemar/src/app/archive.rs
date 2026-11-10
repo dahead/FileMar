@@ -59,7 +59,7 @@ impl Root {
     pub(super) fn compress_selected(&mut self, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.accepts_new_items() {
             return;
         }
         let sources = list.selected_paths();
