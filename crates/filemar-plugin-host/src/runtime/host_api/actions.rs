@@ -1,12 +1,9 @@
-//! Actions a plugin asks of filemar: they are sent at once and never answered directly (file operations and
-//! progress cards get an id here; their results come as events).
+//! Actions a plugin asks of filemar: they are sent at once and never answered directly (progress cards get an id
+//! here; their results come as events). File operations are in [`super::ops`].
 
 use super::{context, lock, read, status, text, texts};
 use crate::protocol::{Action, Clipboard};
-use filemar_plugin_api::abi::{
-    CONFLICT_ASK, FmClipboard, FmFileOperation, FmNavigate, FmStatus, FmStr, NAV_SECOND, OP_COPY, OP_DELETE, OP_MOVE,
-    OP_RENAME, PROGRESS_ALL, PROGRESS_CANCELLABLE,
-};
+use filemar_plugin_api::abi::{FmClipboard, FmNavigate, FmStatus, FmStr, NAV_SECOND, PROGRESS_ALL};
 use std::ffi::c_void;
 
 pub(super) unsafe extern "C" fn set_clipboard(host: *mut c_void, clipboard: *const FmClipboard) -> FmStatus {
@@ -64,32 +61,6 @@ pub(super) unsafe extern "C" fn open(host: *mut c_void, path: FmStr) -> FmStatus
     })
 }
 
-pub(super) unsafe extern "C" fn file_operation(host: *mut c_void, operation: *const FmFileOperation) -> u64 {
-    // SAFETY: as `set_clipboard`.
-    unsafe {
-        (|| {
-            let (ctx, o) = (context(host), read(operation)?);
-            // Until work package 4 only the kinds and options of API 0.4 run.
-            if o.conflict != CONFLICT_ASK || o.flags != 0 || o.targets.len != 0 {
-                return Err(FmStatus::UNSUPPORTED);
-            }
-            let (sources, target) = (texts(o.sources)?, text(o.target)?.to_owned());
-            let valid = match o.kind {
-                OP_COPY | OP_MOVE => !target.is_empty(),
-                OP_RENAME => sources.len() == 1 && !target.is_empty() && !target.contains(['/', '\\']),
-                _ => o.kind <= OP_DELETE && o.kind > 0,
-            };
-            if !valid || sources.is_empty() || sources.iter().any(String::is_empty) {
-                return Err(FmStatus::INVALID_ARGUMENT);
-            }
-            let id = ctx.shared.new_id();
-            ctx.act(Action::FileOperation { id, kind: o.kind, sources, target });
-            Ok(id)
-        })()
-    }
-    .unwrap_or(0)
-}
-
 pub(super) unsafe extern "C" fn notify(host: *mut c_void, level: u32, title: FmStr, message: FmStr) {
     // SAFETY: our pointer and borrowed strings (ABI contract).
     unsafe {
@@ -109,7 +80,7 @@ pub(super) unsafe extern "C" fn progress_start(host: *mut c_void, title: FmStr, 
         let ctx = context(host);
         let id = ctx.shared.new_id();
         let title = text(title).unwrap_or_default().to_owned();
-        ctx.act(Action::ProgressStart { id, title, cancellable: flags & PROGRESS_CANCELLABLE != 0 });
+        ctx.act(Action::ProgressStart { id, title, flags });
         id
     }
 }

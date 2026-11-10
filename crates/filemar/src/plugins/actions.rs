@@ -8,7 +8,7 @@ use super::act_ops::file_operation;
 use super::notes::NoteLevel;
 use super::queries::recent_window;
 use crate::shared::Shared;
-use filemar_plugin_api::abi::{LOG_ERROR, LOG_WARN};
+use filemar_plugin_api::abi::{LOG_ERROR, LOG_WARN, PROGRESS_CANCELLABLE};
 use filemar_plugin_host::client::Action;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
@@ -17,9 +17,6 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
     match action {
         Action::Navigate { path, target, select } => on_window(cx, move |root, window, cx| {
             root.plugin_navigate(PathBuf::from(path), target, select, window, cx);
-        }),
-        Action::Select { folder, names, focus } => on_window(cx, move |root, _, cx| {
-            root.plugin_select(&folder, names, focus, cx);
         }),
         Action::Refresh(folder) => match filemar_core::virtual_folder::plugin_folder(std::path::Path::new(&folder)) {
             // A plugin's virtual folder is refreshed in every window; without an argument with every argument.
@@ -37,7 +34,7 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
         },
         Action::Open(path) => on_window(cx, move |root, _, cx| root.plugin_open(PathBuf::from(path), cx)),
         Action::SetClipboard(clipboard) => set_clipboard(clipboard, cx),
-        Action::FileOperation { id, kind, sources, target } => file_operation(plugin, id, kind, sources, target, cx),
+        Action::FileOperation(operation) => file_operation(plugin, operation, cx),
         Action::Notify { level, title, text } => {
             let level = match level {
                 LOG_ERROR => NoteLevel::Error,
@@ -50,7 +47,9 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
             });
             expire_notes_later(cx);
         }
-        Action::ProgressStart { id, title, cancellable } => {
+        Action::ProgressStart { id, title, flags } => {
+            // `PROGRESS_STATUS_BAR` is shown in the status bar from work package 9 on.
+            let cancellable = flags & PROGRESS_CANCELLABLE != 0;
             cx.update_global::<Shared, _>(|s, _| s.plugins.notes.start(&plugin, id, title, cancellable));
         }
         Action::ProgressUpdate { id, fraction, text } => {
@@ -66,6 +65,12 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
                 s.save_settings();
             }
         }),
+        // Work package 8 of `docs/plugin-api-0.5-plan.md` carries these out.
+        Action::StartSearch(_)
+        | Action::ShowProperties(_)
+        | Action::OpenWith(_)
+        | Action::OpenTerminal { .. }
+        | Action::ShowPreview { .. } => {}
     }
     cx.refresh_windows();
 }

@@ -12,6 +12,8 @@ use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::{Tooltip, controls};
 use filemar_core::i18n::t;
 use filemar_core::settings::ReduceMotion;
+use filemar_plugin_api::abi::{PANE_SECOND, PANE_TAB};
+use filemar_plugin_host::client::Event;
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, img, prelude::FluentBuilder as _, px,
@@ -268,7 +270,17 @@ impl Root {
         let list = list.read(cx);
         let folder = list.folder().to_string_lossy().into_owned();
         let paths = list.selected_paths().iter().map(|p| p.to_string_lossy().into_owned()).collect();
-        Shared::get(cx).plugins.selection_changed(&self.id, &folder, paths);
+        let pane = if self.second_has_focus() { PANE_SECOND } else { PANE_TAB };
+        // Every list and the focused item: work package 6 (`docs/plugin-api-0.5-plan.md`).
+        let event = Event::Selection {
+            window: self.id.clone(),
+            tab: self.tabs.active_tab().id,
+            pane,
+            folder,
+            paths,
+            focused: String::new(),
+        };
+        Shared::get(cx).plugins.selection_changed(&event);
     }
 }
 

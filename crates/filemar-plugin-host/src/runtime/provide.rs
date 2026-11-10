@@ -29,8 +29,7 @@ pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provide
         pixels: request.pixels,
         paths: FmStrList::new(&paths),
         argument: FmStr::new(&request.argument),
-        // The protocol carries the reason from work package 4 on.
-        reason: 0,
+        reason: request.reason,
     };
     let mut out: Result<Option<Provided>, String> = Ok(None);
     // SAFETY: a live plugin table; `raw` and its strings live for the call; `out` is what `sink` writes to and
@@ -94,14 +93,14 @@ unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
             Ok(Some(Provided::Rows(rows)))
         }
         abi::DATA_ITEMS => {
-            if d.items.len > MAX_ITEMS {
+            if d.items.len > MAX_ITEMS || d.selected.len > MAX_ITEMS {
                 return Err(format!("more than {MAX_ITEMS} items"));
             }
-            // SAFETY: `len` strings (ABI contract).
-            let items = unsafe { d.items.as_slice() };
+            // SAFETY: `len` strings each (ABI contract).
+            let (items, selected) = unsafe { (d.items.as_slice(), d.selected.as_slice()) };
             let paths = items.iter().map(|&p| text(p)).collect::<Result<_, String>>()?;
-            // `selected` reaches filemar from work package 4 on.
-            Ok(Some(Provided::Items { paths, status: text(d.caption)? }))
+            let selected = selected.iter().map(|&p| text(p)).collect::<Result<_, String>>()?;
+            Ok(Some(Provided::Items { paths, status: text(d.caption)?, selected }))
         }
         abi::DATA_NONE => Ok(None),
         other => Err(format!("unknown kind {other}")),

@@ -10,9 +10,10 @@ mod session;
 mod supervisor;
 
 pub use crate::protocol::{
-    Action, Button, CallId, Clipboard, Column, Contribution, Dialog, DocLine, Event, FolderData, Icon, Invocation,
-    Item, ListInfo, LogLevel, Mark, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Setting, SidebarEntry,
-    StatusItem, TabInfo, Theme, VirtualFolder, WindowInfo,
+    Action, Attributes, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution, Dialog, DocLine, Event,
+    FileOperation, FolderData, Icon, Invocation, Item, ListInfo, ListRef, LogLevel, Mark, ProvideRequest, Provided,
+    Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, StatusItem, TabAction,
+    TabInfo, Theme, TrashItem, VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;

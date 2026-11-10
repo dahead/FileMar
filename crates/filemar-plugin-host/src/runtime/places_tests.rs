@@ -77,8 +77,12 @@ fn sections_entries_and_virtual_folders_reach_filemar() {
         flags: COLUMN_SORT | COLUMN_FILTER,
     };
     let section = Contribution::SidebarSection { id: "tag-list".into(), title: "Tags".into() };
-    let folder =
-        VirtualFolder { id: "tag".into(), title: "Tag".into(), icon: String::new(), flags: VIRTUAL_FOLDER_COLUMN };
+    let folder = VirtualFolder {
+        id: "tag".into(),
+        title: "Tag".into(),
+        flags: VIRTUAL_FOLDER_COLUMN,
+        ..VirtualFolder::default()
+    };
     for c in [Contribution::Column(column), section, Contribution::VirtualFolder(folder)] {
         assert!(sent.contains(&FromHost::Contribute { plugin: 1, contribution: c.clone() }), "{c:?} in {sent:?}");
     }
@@ -92,6 +96,7 @@ fn sections_entries_and_virtual_folders_reach_filemar() {
     let entries = FromHost::SidebarEntries { plugin: 1, section: "tag-list".into(), entries: vec![entry] };
     assert_eq!(sent.iter().filter(|m| matches!(m, FromHost::SidebarEntries { .. })).count(), 1);
     assert!(sent.contains(&entries));
-    let items = Provided::Items { paths: vec!["/files/Red.txt".into(), "places".into()], status: "2 tagged".into() };
+    let paths = vec!["/files/Red.txt".into(), "places".into()];
+    let items = Provided::Items { paths, status: "2 tagged".into(), selected: Vec::new() };
     assert!(sent.contains(&FromHost::Provided { call: 3, data: Some(items) }), "{sent:?}");
 }

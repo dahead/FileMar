@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Clipboard;
+use super::{Clipboard, ListRef};
 
 /// See `filemar_plugin_api::abi::FmDialog`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -30,33 +30,22 @@ pub enum Action {
         target: u32,
         select: String,
     },
-    /// `folder` empty: the active list.
-    Select {
-        folder: String,
-        names: Vec<String>,
-        focus: String,
-    },
     /// Empty: the active list.
     Refresh(String),
     Open(String),
     SetClipboard(Clipboard),
-    /// `kind`: `OP_*`.
-    FileOperation {
-        id: u64,
-        kind: u32,
-        sources: Vec<String>,
-        target: String,
-    },
+    FileOperation(FileOperation),
     /// `level`: `LOG_*`.
     Notify {
         level: u32,
         title: String,
         text: String,
     },
+    /// `flags`: `PROGRESS_*`.
     ProgressStart {
         id: u64,
         title: String,
-        cancellable: bool,
+        flags: u32,
     },
     /// `fraction` below 0: unknown; `text` empty: unchanged.
     ProgressUpdate {
@@ -78,4 +67,63 @@ pub enum Action {
         id: String,
         value: String,
     },
+    StartSearch(Search),
+    /// Full paths.
+    ShowProperties(Vec<String>),
+    OpenWith(String),
+    /// `folder` empty: the focused list's; `place`: `TERMINAL_*`.
+    OpenTerminal {
+        folder: String,
+        place: u32,
+    },
+    /// `place`: `PREVIEW_*`.
+    ShowPreview {
+        path: String,
+        place: u32,
+    },
+}
+
+/// See `filemar_plugin_api::abi::FmFileOperation`; `id` is the plugin's handle for its events.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FileOperation {
+    pub id: u64,
+    /// `OP_*`.
+    pub kind: u32,
+    pub sources: Vec<String>,
+    pub target: String,
+    pub targets: Vec<String>,
+    /// `CONFLICT_*`.
+    pub conflict: u32,
+    /// `OPF_*`.
+    pub flags: u32,
+    pub list: ListRef,
+    /// `ARCHIVE_*`.
+    pub format: u32,
+    /// 0–9 or `ARCHIVE_LEVEL_DEFAULT`.
+    pub level: u32,
+    pub attributes: Attributes,
+}
+
+/// See `filemar_plugin_api::abi::FmAttributes`.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Attributes {
+    /// `ATTR_*`.
+    pub set: u32,
+    pub clear: u32,
+    /// Seconds since the Unix epoch; `ATTR_TIME_KEEP`: unchanged.
+    pub modified: i64,
+    pub accessed: i64,
+    pub created: i64,
+}
+
+/// See `filemar_plugin_api::abi::FmSearch`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Search {
+    pub list: ListRef,
+    /// Empty: the list's folder.
+    pub folder: String,
+    /// Empty: ends a search.
+    pub query: String,
+    /// `SEARCH_*`.
+    pub scope: u32,
 }

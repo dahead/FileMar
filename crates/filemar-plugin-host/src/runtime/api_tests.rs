@@ -110,7 +110,7 @@ pub(super) fn linked(path: &Path) -> Option<Module> {
 }
 
 /// [`serve`] on a thread of its own, fed and read by the test.
-struct Live {
+pub(super) struct Live {
     input: Sender<Vec<u8>>,
     out: Receiver<FromHost>,
 }
@@ -138,7 +138,7 @@ impl Read for ChannelReader {
 }
 
 impl Live {
-    fn start() -> Live {
+    pub(super) fn start() -> Live {
         let (input, rx) = channel();
         let (out, out_rx) = channel();
         std::thread::spawn(move || {
@@ -147,14 +147,14 @@ impl Live {
         Live { input, out: out_rx }
     }
 
-    fn send(&self, message: &ToHost) {
+    pub(super) fn send(&self, message: &ToHost) {
         let mut wire = Vec::new();
         protocol::write_frame(&mut wire, message, &mut Vec::new()).unwrap();
         self.input.send(wire).unwrap();
     }
 
     /// Messages until `last` matches it (included).
-    fn until(&self, last: impl Fn(&FromHost) -> bool) -> Vec<FromHost> {
+    pub(super) fn until(&self, last: impl Fn(&FromHost) -> bool) -> Vec<FromHost> {
         let mut seen = Vec::new();
         loop {
             match self.out.recv_timeout(Duration::from_secs(5)) {
@@ -177,14 +177,14 @@ impl Live {
     }
 }
 
-fn logs(messages: &[FromHost]) -> Vec<&str> {
+pub(super) fn logs(messages: &[FromHost]) -> Vec<&str> {
     messages
         .iter()
         .filter_map(|m| if let FromHost::Log { text, .. } = m { Some(text.as_str()) } else { None })
         .collect()
 }
 
-fn actions(messages: &[FromHost]) -> Vec<&Action> {
+pub(super) fn actions(messages: &[FromHost]) -> Vec<&Action> {
     messages.iter().filter_map(|m| if let FromHost::Act { action, .. } = m { Some(action) } else { None }).collect()
 }
 
@@ -226,7 +226,7 @@ fn queries_wait_for_filemars_reply() {
         let asked = live.until(|m| matches!(m, FromHost::Query { .. }));
         seen.extend(asked.iter().cloned());
         let Some(FromHost::Query { query, request, .. }) = asked.last() else { unreachable!() };
-        assert_eq!(request, &Query::List(which));
+        assert_eq!(request, &Query::List(crate::protocol::ListRef { pane: which, ..Default::default() }));
         let reply = if which == abi::PANE_ACTIVE {
             let items = ["a", "b"].map(|n| crate::protocol::Item { name: n.into(), ..Default::default() }).to_vec();
             Reply::List(ListInfo {
@@ -237,7 +237,7 @@ fn queries_wait_for_filemars_reply() {
                 ..Default::default()
             })
         } else {
-            Reply::Failed
+            Reply::NOT_FOUND
         };
         live.send(&ToHost::Reply { query: *query, reply });
     }
@@ -257,9 +257,11 @@ fn actions_are_sent_and_answers_come_back_as_events() {
     assert!(
         matches!(acts[0], Action::Navigate { path, target: abi::NAV_NEW_TAB, select } if path == "/x" && select == "a")
     );
-    assert!(matches!(acts[1], Action::FileOperation { kind: abi::OP_RENAME, target, .. } if target == "b"));
+    assert!(matches!(acts[1], Action::FileOperation(op) if op.kind == abi::OP_RENAME && op.target == "b"));
     assert!(matches!(acts[2], Action::Notify { level: abi::LOG_WARN, .. }));
-    let Action::ProgressStart { id: progress, cancellable: true, .. } = acts[3] else { panic!("{:?}", acts[3]) };
+    let Action::ProgressStart { id: progress, flags: abi::PROGRESS_CANCELLABLE, .. } = acts[3] else {
+        panic!("{:?}", acts[3])
+    };
     assert!(matches!(acts[4], Action::ProgressUpdate { fraction, .. } if (*fraction - 0.5).abs() < 1e-6));
     let Action::Dialog { id: dialog, dialog: d } = acts[5] else { panic!("{:?}", acts[5]) };
     assert_eq!(d.buttons, ["Yes", "No"]);
@@ -272,7 +274,14 @@ fn actions_are_sent_and_answers_come_back_as_events() {
         Event::ProgressCancelled(*progress),
         Event::Setting { id: "flag".into(), value: "false".into() },
         Event::Theme(Theme { dark: true, ..Theme::default() }),
-        Event::Selection { window: "w".into(), folder: "/x".into(), paths: vec!["/x/a".into()] },
+        Event::Selection {
+            window: "w".into(),
+            tab: 1,
+            pane: abi::PANE_TAB,
+            folder: "/x".into(),
+            paths: vec!["/x/a".into()],
+            focused: String::new(),
+        },
         Event::Folder { folder: "/x".into(), reason: abi::FOLDER_SHOWN },
     ];
     for (call, event) in (10..).zip(events) {

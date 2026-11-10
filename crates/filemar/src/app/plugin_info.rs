@@ -3,7 +3,9 @@
 
 use super::Root;
 use crate::shared::Shared;
-use filemar_plugin_api::abi::{NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, PANE_SECOND};
+use filemar_plugin_api::abi::{
+    NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, PANE_SECOND, PANE_TAB, TAB_KIND_FOLDER, TAB_KIND_TERMINAL, VIEW_DEFAULT,
+};
 use filemar_plugin_host::client::{ListInfo, TabInfo, WindowInfo};
 use gpui::{App, Context, Window};
 use std::path::PathBuf;
@@ -11,14 +13,11 @@ use std::path::PathBuf;
 impl Root {
     /// The state of a list (`PANE_ACTIVE`, `PANE_SECOND`) for a plugin; `None` when there is no such list.
     pub fn plugin_list(&self, which: u32, cx: &App) -> Option<ListInfo> {
-        let (list, tab) = if which == PANE_SECOND {
-            (self.second.as_ref()?.list.clone(), 0)
-        } else {
-            let tab = if self.second_has_focus() { 0 } else { self.tabs.active_tab().id };
-            (self.active_list()?, tab)
-        };
+        let second = which == PANE_SECOND || self.second_has_focus();
+        let list = if which == PANE_SECOND { self.second.as_ref()?.list.clone() } else { self.active_list()? };
         let mut info = list.read(cx).plugin_list_info();
-        (info.window, info.tab) = (self.id.clone(), tab);
+        (info.window, info.tab) = (self.id.clone(), self.tabs.active_tab().id);
+        info.pane = if second { PANE_SECOND } else { PANE_TAB };
         Some(info)
     }
 
@@ -40,6 +39,11 @@ impl Root {
                     .map(|g| g.name.clone())
                     .unwrap_or_default(),
                 active: t.id == active,
+                pinned: t.pinned,
+                // The group id and the view are filled by work package 5 (`docs/plugin-api-0.5-plan.md`).
+                group_id: 0,
+                view: VIEW_DEFAULT,
+                kind: if t.terms.shell_tab { TAB_KIND_TERMINAL } else { TAB_KIND_FOLDER },
             })
             .collect();
         let second_folder =
@@ -88,14 +92,20 @@ impl Root {
         cx.notify();
     }
 
-    /// Selects `names` in the list commands act on, if it shows `folder` (empty: whatever it shows).
-    pub fn plugin_select(&mut self, folder: &str, names: Vec<String>, focus: String, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
+    /// Selects `names` in the list commands act on, if it shows `folder` (empty: whatever it shows); the number of
+    /// matched items, `None` when there is no list or it shows another folder.
+    pub fn plugin_select(
+        &mut self,
+        folder: &str,
+        names: &[String],
+        focus: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<u64> {
+        let list = self.active_list()?;
         list.update(cx, |l, cx| {
-            if folder.is_empty() || l.folder() == std::path::Path::new(folder) {
-                l.select_names(&names, (!focus.is_empty()).then_some(focus.as_str()), cx);
-            }
-        });
+            (folder.is_empty() || l.folder() == std::path::Path::new(folder))
+                .then(|| l.select_names(names, (!focus.is_empty()).then_some(focus), cx))
+        })
     }
 
     /// Reads the lists showing `folder` again (empty: the list commands act on).

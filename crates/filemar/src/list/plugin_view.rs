@@ -131,6 +131,9 @@ impl FileList {
                 | flag(it.attrs & ATTR_SYSTEM != 0, ITEM_SYSTEM);
             items.push(filemar_plugin_host::client::Item {
                 name: self.listing.name(i as usize).to_owned(),
+                // Filled by work package 5 (`docs/plugin-api-0.5-plan.md`).
+                path: String::new(),
+                group: String::new(),
                 size: it.size,
                 modified: it.modified,
                 created: it.created,
@@ -153,15 +156,17 @@ impl FileList {
         }
     }
 
-    /// Selects the items named `names` (the others are deselected) and focuses `focus` (else the first).
-    pub fn select_names(&mut self, names: &[String], focus: Option<&str>, cx: &mut gpui::Context<Self>) {
+    /// Selects the items named `names` (the others are deselected) and focuses `focus` (else the first); returns
+    /// how many matched.
+    pub fn select_names(&mut self, names: &[String], focus: Option<&str>, cx: &mut gpui::Context<Self>) -> u64 {
         self.sel.clear();
-        let (mut first, mut focused) = (None, None);
+        let (mut first, mut focused, mut matched) = (None, None, 0);
         for &i in &self.view {
             let name = self.listing.name(i as usize);
             if names.iter().any(|n| n == name) {
                 self.sel.set(i, true);
                 first.get_or_insert(i);
+                matched += 1;
             }
             if focus == Some(name) {
                 focused = Some(i);
@@ -170,6 +175,7 @@ impl FileList {
         let cursor = focused.or(first);
         (self.sel.cursor, self.sel.anchor, self.scroll.to_item) = (cursor, cursor, cursor);
         cx.notify();
+        matched
     }
 
     /// Changes with every change of the selection or the folder (plugins hear about selection changes).

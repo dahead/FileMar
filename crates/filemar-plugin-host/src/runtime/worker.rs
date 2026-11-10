@@ -160,7 +160,6 @@ fn deliver(running: &Running, event: &Event) -> bool {
         text: FmStr::EMPTY,
         name: FmStr::EMPTY,
         paths: FmStrList::EMPTY,
-        // The protocol carries the pane and operation progress from work package 4 on.
         pane: 0,
         fraction: 0.0,
         done_bytes: 0,
@@ -169,9 +168,10 @@ fn deliver(running: &Running, event: &Event) -> bool {
     let paths: Vec<FmStr>;
     match event {
         Event::Folder { folder, reason } => (raw.folder, raw.reason) = (FmStr::new(folder), *reason),
-        Event::Selection { window, folder, paths: selected } => {
+        Event::Selection { window, tab, pane, folder, paths: selected, focused } => {
             paths = selected.iter().map(|p| FmStr::new(p)).collect();
-            (raw.window, raw.folder, raw.paths) = (FmStr::new(window), FmStr::new(folder), FmStrList::new(&paths));
+            (raw.window, raw.tab, raw.pane) = (FmStr::new(window), *tab, *pane);
+            (raw.folder, raw.paths, raw.text) = (FmStr::new(folder), FmStrList::new(&paths), FmStr::new(focused));
         }
         Event::Tab { window, tab, folder } => {
             (raw.window, raw.tab, raw.folder) = (FmStr::new(window), *tab, FmStr::new(folder));
@@ -183,6 +183,11 @@ fn deliver(running: &Running, event: &Event) -> bool {
             (raw.id, raw.value, raw.text, raw.choice) = (*id, *button, FmStr::new(text), *choice);
         }
         Event::Operation { id, result, text } => (raw.id, raw.reason, raw.text) = (*id, *result, FmStr::new(text)),
+        Event::OperationProgress { id, fraction, text, done_bytes, total_bytes } => {
+            (raw.id, raw.fraction, raw.text) =
+                (*id, if fraction.is_finite() { *fraction } else { -1.0 }, FmStr::new(text));
+            (raw.done_bytes, raw.total_bytes) = (*done_bytes, *total_bytes);
+        }
         Event::ProgressCancelled(id) => raw.id = *id,
         Event::Setting { id, value } => (raw.name, raw.text) = (FmStr::new(id), FmStr::new(value)),
     }

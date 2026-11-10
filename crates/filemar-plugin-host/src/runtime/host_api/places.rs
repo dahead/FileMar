@@ -2,7 +2,10 @@
 
 use super::{context, id, optional_id, read, status, text};
 use crate::protocol::{Contribution, FromHost, SidebarEntry, VirtualFolder};
-use filemar_plugin_api::abi::{FmSidebarEntry, FmSidebarSection, FmStatus, FmStr, FmVirtualFolder, VIRTUAL_ALL};
+use filemar_plugin_api::abi::{
+    COLUMN_PLUGIN_PREFIX, FmSidebarEntry, FmSidebarSection, FmStatus, FmStr, FmVirtualFolder, SORT_DESCENDING,
+    VIEW_LARGE_ICONS, VIRTUAL_ALL,
+};
 use std::ffi::c_void;
 
 /// Most entries of one navigation pane section.
@@ -79,13 +82,33 @@ pub(super) unsafe extern "C" fn register_virtual_folder(host: *mut c_void, folde
             if !icon.is_empty() && !ctx.registry().is_icon(icon) {
                 return Err(FmStatus::NOT_FOUND);
             }
+            if f.sort_order > SORT_DESCENDING || f.view > VIEW_LARGE_ICONS {
+                return Err(FmStatus::UNSUPPORTED);
+            }
+            let sort = text(f.sort)?;
+            if !sort.is_empty() && !valid_column(sort) {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
             let folder = VirtualFolder {
                 id: id(f.id)?.to_owned(),
                 title: text(f.title)?.to_owned(),
                 icon: icon.to_owned(),
                 flags: f.flags,
+                sort: sort.to_owned(),
+                sort_order: f.sort_order,
+                group_by: optional_id(f.group_by)?.to_owned(),
+                view: f.view,
             };
             ctx.contribute(&[], Contribution::VirtualFolder(folder))
         })()
     })
+}
+
+/// A sort or group column's text: a built-in column or `plugin:` and a column id (whose existence filemar checks).
+pub(super) fn valid_column(column: &str) -> bool {
+    const BUILT_IN: [&str; 7] = ["name", "modified", "type", "size", "created", "accessed", "changed"];
+    match column.strip_prefix(COLUMN_PLUGIN_PREFIX) {
+        Some(id) => crate::valid_id(id),
+        None => BUILT_IN.contains(&column),
+    }
 }

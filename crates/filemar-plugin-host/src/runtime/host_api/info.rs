@@ -1,11 +1,11 @@
-//! Information for a plugin: lists and windows and the clipboard are asked of filemar (blocking, see
-//! [`super::HostContext::query`]); the theme is kept by the host.
+//! Information for a plugin: lists, windows, the clipboard and filemar's commands are asked of filemar (blocking,
+//! see [`super::HostContext::query`]); the theme is kept by the host.
 
-use super::{context, lock, read, text};
-use crate::protocol::{Clipboard, ListInfo, Query, Reply, WindowInfo};
+use super::{context, list_ref, lock, status};
+use crate::protocol::{Clipboard, CommandInfo, ListInfo, Query, Reply, WindowInfo};
 use filemar_plugin_api::abi::{
-    FmClipboard, FmClipboardSink, FmItem, FmListInfo, FmListRef, FmListSink, FmStatus, FmStr, FmStrList, FmTabInfo,
-    FmTheme, FmWindowInfo, FmWindowsSink, PANE_ACTIVE, PANE_SECOND, PANE_TAB, TAB_KIND_FOLDER, VIEW_DEFAULT,
+    FmClipboard, FmClipboardSink, FmCommandInfo, FmCommandsSink, FmItem, FmListInfo, FmListRef, FmListSink, FmStatus,
+    FmStr, FmStrList, FmTabInfo, FmTheme, FmWindowInfo, FmWindowsSink,
 };
 use std::ffi::c_void;
 
@@ -15,28 +15,16 @@ pub(super) unsafe extern "C" fn get_list(
     user: *mut c_void,
     sink: FmListSink,
 ) -> FmStatus {
-    // SAFETY: a struct valid for the call (ABI contract); `size` is checked by `read`. Null: the focused list.
-    let list = if list.is_null() { Ok(FmListRef::ACTIVE) } else { unsafe { read(list) } };
-    // Until work package 5 only the lists of the window the user works in can be named.
-    let pane = match list {
-        // SAFETY: a borrowed string (ABI contract).
-        Ok(l) if l.tab == 0 && unsafe { text(l.window) }.is_ok_and(str::is_empty) => l.pane,
-        Ok(_) => return FmStatus::UNSUPPORTED,
-        Err(e) => return e,
-    };
-    if pane != PANE_ACTIVE && pane != PANE_SECOND {
-        return FmStatus::UNSUPPORTED;
-    }
-    // SAFETY: our pointer (ABI contract).
-    let ctx = unsafe { context(host) };
-    match ctx.query(Query::List(pane)) {
-        Some(Reply::List(list)) => {
+    // SAFETY: our pointer and a reference valid for the call (ABI contract).
+    status(unsafe {
+        (|| {
+            let (ctx, list) = (context(host), list_ref(list)?);
+            let Reply::List(list) = ctx.fetch(Query::List(list))? else { return Err(FmStatus::FAILED) };
             // SAFETY: the sink and user pointer of the plugin; the list lives for the call.
-            unsafe { hand_list(&list, user, sink) };
-            FmStatus::OK
-        }
-        _ => FmStatus::FAILED,
-    }
+            hand_list(&list, user, sink);
+            Ok(())
+        })()
+    })
 }
 
 /// # Safety
@@ -47,9 +35,8 @@ unsafe fn hand_list(list: &ListInfo, user: *mut c_void, sink: FmListSink) {
         .iter()
         .map(|i| FmItem {
             name: FmStr::new(&i.name),
-            // Filled from work package 5 on.
-            path: FmStr::EMPTY,
-            group: FmStr::EMPTY,
+            path: FmStr::new(&i.path),
+            group: FmStr::new(&i.group),
             size: i.size,
             modified: i.modified,
             created: i.created,
@@ -60,7 +47,7 @@ unsafe fn hand_list(list: &ListInfo, user: *mut c_void, sink: FmListSink) {
         size: size_of::<FmListInfo>(),
         window: FmStr::new(&list.window),
         tab: list.tab,
-        pane: if list.tab == 0 { PANE_SECOND } else { PANE_TAB },
+        pane: list.pane,
         folder: FmStr::new(&list.folder),
         items: items.as_ptr(),
         item_count: items.len(),
@@ -75,7 +62,11 @@ unsafe fn hand_list(list: &ListInfo, user: *mut c_void, sink: FmListSink) {
 pub(super) unsafe extern "C" fn get_windows(host: *mut c_void, user: *mut c_void, sink: FmWindowsSink) -> FmStatus {
     // SAFETY: our pointer (ABI contract).
     let ctx = unsafe { context(host) };
-    let Some(Reply::Windows(windows)) = ctx.query(Query::Windows) else { return FmStatus::FAILED };
+    let windows = match ctx.fetch(Query::Windows) {
+        Ok(Reply::Windows(windows)) => windows,
+        Ok(_) => return FmStatus::FAILED,
+        Err(e) => return e,
+    };
     // SAFETY: the sink and user pointer of the plugin; everything lives for the call.
     unsafe { hand_windows(&windows, user, sink) };
     FmStatus::OK
@@ -95,11 +86,10 @@ unsafe fn hand_windows(windows: &[WindowInfo], user: *mut c_void, sink: FmWindow
                     folder: FmStr::new(&t.folder),
                     group: FmStr::new(&t.group),
                     active: u32::from(t.active),
-                    // Filled from work package 5 on.
-                    pinned: 0,
-                    group_id: 0,
-                    view: VIEW_DEFAULT,
-                    kind: TAB_KIND_FOLDER,
+                    pinned: u32::from(t.pinned),
+                    group_id: t.group_id,
+                    view: t.view,
+                    kind: t.kind,
                 })
                 .collect()
         })
@@ -150,7 +140,11 @@ pub(super) unsafe extern "C" fn get_theme(host: *mut c_void, out: *mut FmTheme) 
 pub(super) unsafe extern "C" fn get_clipboard(host: *mut c_void, user: *mut c_void, sink: FmClipboardSink) -> FmStatus {
     // SAFETY: our pointer (ABI contract).
     let ctx = unsafe { context(host) };
-    let Some(Reply::Clipboard(clipboard)) = ctx.query(Query::Clipboard) else { return FmStatus::FAILED };
+    let clipboard = match ctx.fetch(Query::Clipboard) {
+        Ok(Reply::Clipboard(clipboard)) => clipboard,
+        Ok(_) => return FmStatus::FAILED,
+        Err(e) => return e,
+    };
     // SAFETY: the sink and user pointer of the plugin; everything lives for the call.
     unsafe { hand_clipboard(&clipboard, user, sink) };
     FmStatus::OK
@@ -168,4 +162,33 @@ unsafe fn hand_clipboard(clipboard: &Clipboard, user: *mut c_void, sink: FmClipb
     };
     // SAFETY: guaranteed by the caller.
     unsafe { sink(user, &raw) };
+}
+
+pub(super) unsafe extern "C" fn get_commands(host: *mut c_void, user: *mut c_void, sink: FmCommandsSink) -> FmStatus {
+    // SAFETY: our pointer (ABI contract).
+    let ctx = unsafe { context(host) };
+    let commands = match ctx.fetch(Query::Commands) {
+        Ok(Reply::Commands(commands)) => commands,
+        Ok(_) => return FmStatus::FAILED,
+        Err(e) => return e,
+    };
+    // SAFETY: the sink and user pointer of the plugin; everything lives for the call.
+    unsafe { hand_commands(&commands, user, sink) };
+    FmStatus::OK
+}
+
+/// # Safety
+/// As [`hand_list`].
+unsafe fn hand_commands(commands: &[CommandInfo], user: *mut c_void, sink: FmCommandsSink) {
+    let raw: Vec<FmCommandInfo> = commands
+        .iter()
+        .map(|c| FmCommandInfo {
+            id: FmStr::new(&c.id),
+            title: FmStr::new(&c.title),
+            shortcut: FmStr::new(&c.shortcut),
+            enabled: u32::from(c.enabled),
+        })
+        .collect();
+    // SAFETY: guaranteed by the caller.
+    unsafe { sink(user, raw.as_ptr(), raw.len()) };
 }

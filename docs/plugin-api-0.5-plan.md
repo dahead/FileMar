@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 3 done (2026-11-10); next is work package 4. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 4 done (2026-11-10); next is work package 5. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -329,6 +329,28 @@ every UI package.
    5 (package 4 does not bump it again).
 4. **Protocol and host runtime**: the messages, the `FmHostApi` table, size checks, and tests in
    `runtime/api_tests.rs` and `tests/host_process.rs`.
+
+   Done as: new `Query` variants (`List(ListRef)`, `Selection`, `Selections`, `Commands`, `Trash`, `Select`,
+   `TabAction`, `WindowAction`, `RunCommand`, `Undo`, `Redo`, `CancelOperation`, `TerminalSend`, `Favorite`) in
+   `protocol/data/query.rs`; `Reply::Failed` is gone, every failure and every outcome is `Reply::Status(code,
+   value)` (`Reply::FAILED`, `NOT_FOUND`, `UNSUPPORTED`, `ok(v)`). `Action::Select` became a query;
+   `Action::FileOperation(FileOperation)` carries every field; `ProgressStart` carries the flags; new actions
+   `StartSearch`, `ShowProperties`, `OpenWith`, `OpenTerminal`, `ShowPreview`. `Event::Selection` has `tab`, `pane`,
+   `focused`; `Event::OperationProgress` is new (`Event`/`ToHost` lost `Eq` for its `f64`). `FolderData.cells`,
+   `VirtualFolder` sort/group/view, `ProvideRequest.reason`, `Provided::Items.selected`, `Item.path/group`,
+   `ListInfo.pane`, `TabInfo` pinned/group id/view/kind. The host (`runtime/host_api/{select,ops,tabs,general,args}.rs`,
+   `pending.rs` removed) checks what it can without filemar (kinds, flags, value ranges, required strings and
+   lists, pair counts, sort column syntax, cell column ids) and answers `INVALID_ARGUMENT` / `UNSUPPORTED` without
+   asking; existence (lists, tabs, groups, columns, commands) is filemar's to check. Tests:
+   `runtime/api05_tests.rs` (every call, field and refusal) and the fault plugin's `query` (a data and a status
+   reply over the real socket). `PROTOCOL_REVISION` stays 5.
+   Interim on filemar's side until the later packages: `Query::List` and `Query::Select` name only the lists of the
+   window the user works in, and `Select` only replaces the active list's selection by the paths' names (5, 6);
+   `Item.path`/`group` and `TabInfo.group_id`/`view` are empty (5); the other new queries answer `UNSUPPORTED`
+   (5–8); file operations other than the 0.4 kinds without options end with `RESULT_FAILED` (7); the new actions
+   are ignored (8); selection events come for the active list only, without the focused item (6); status bar
+   progress shows as a card, and cells, the virtual folder defaults, `selected` and `reason` (filemar sends 0) are
+   not used yet (9).
 5. **filemar: targets and information**: `ListRef` resolution (window id → handle, tab id → `position_of`, pane),
    `get_list`/`get_selection`/`get_selections`/`get_commands`/`get_trash`, `FmItem.path`, and `FmTabInfo` additions.
 6. **filemar: selection**: public `FileList::select_paths(mode, &[PathBuf])`. Matching without per-item

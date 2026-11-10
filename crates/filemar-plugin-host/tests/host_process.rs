@@ -2,7 +2,7 @@
 
 use filemar_plugin_host::client::{
     Contribution, Event, HostConfig, HostEvent, Invocation, ListInfo, LogLevel, LossCause, PluginHost, PluginSpec,
-    ProvideRequest, Provided, Query, Reply, Timeouts,
+    ProvideRequest, Provided, Query, Reply, SelectionInfo, Timeouts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -112,13 +112,16 @@ fn queries_are_answered_and_providers_hand_over_data() {
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     h.until_loaded("faults");
     let call = h.invoke("faults", "query");
-    for _ in 0..3 {
+    for _ in 0..5 {
         let events = h.until(|e| matches!(e, HostEvent::Query { .. }));
         let Some(HostEvent::Query { query, request, .. }) = events.last() else { unreachable!() };
         let reply = match request {
             Query::List(_) => Reply::List(ListInfo { folder: "/w".into(), selected: vec![0], ..ListInfo::default() }),
             Query::Windows => Reply::Windows(Vec::new()),
-            Query::Clipboard => Reply::Failed,
+            Query::Clipboard => Reply::FAILED,
+            Query::Selections => Reply::Selections(vec![SelectionInfo::default()]),
+            Query::Select(select) => Reply::ok(select.paths.len() as u64 + 1),
+            other => panic!("unexpected {other:?}"),
         };
         h.host.reply(*query, reply);
     }
@@ -127,7 +130,7 @@ fn queries_are_answered_and_providers_hand_over_data() {
     let status = events.iter().find_map(|e| if let HostEvent::Status { text, .. } = e { Some(text) } else { None });
     assert_eq!(
         status.map(String::as_str),
-        Some("0 items, 1 selected in /w · 0 windows, 0 tabs · clipboard 0 files · light theme")
+        Some("0 items, 1 selected in /w · 0 windows, 0 tabs · clipboard 0 files · light theme · 1 lists, 2 matched")
     );
 
     let file = h.storage.path().join("a.fault");

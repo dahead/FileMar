@@ -3,7 +3,8 @@
 use crate::ui::disc;
 use filemar_plugin_api::{
     AppEvent, Dialog, DocLine, Document, Event, FileOperation, FolderData, Host, Invocation, Level, LineStyle, ListRef,
-    NavTarget, OperationOptions, OperationResult, ProgressFlags, ProvideRequest, Provided, ProviderKind, SpanStyle,
+    NavTarget, OperationOptions, OperationResult, ProgressFlags, ProvideRequest, Provided, ProviderKind, Select,
+    SpanStyle,
 };
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
@@ -47,8 +48,12 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
             let tabs: usize = windows.iter().map(|w| w.tabs.len()).sum();
             let clipboard = host.clipboard().map(|c| c.files.len()).unwrap_or(0);
             let theme = host.theme().map_err(e)?;
+            // API 0.5: a data reply and a status reply.
+            let selections = host.selections().map_err(e)?.len();
+            let matched = host.select(&Select::paths(&["/w/a"])).map_err(e)?;
             let text = format!(
-                "{} items, {} selected in {} · {} windows, {} tabs · clipboard {} files · {} theme",
+                "{} items, {} selected in {} · {} windows, {} tabs · clipboard {} files · {} theme · {selections} \
+                 lists, {matched} matched",
                 list.items.len(),
                 list.selected.len(),
                 list.folder,

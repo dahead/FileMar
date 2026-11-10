@@ -13,6 +13,8 @@ pub struct ProvideRequest {
     pub paths: Vec<String>,
     /// `PROVIDER_FOLDER`: the virtual folder's argument.
     pub argument: String,
+    /// `PROVIDER_FOLDER`: `PROVIDE_FIRST` or `PROVIDE_REFRESH`; 0 for the other kinds.
+    pub reason: u32,
 }
 
 /// A line of a provided document: style, level and runs (text, `SPAN_*`).
@@ -38,10 +40,11 @@ pub enum Provided {
         caption: String,
     },
     Rows(Vec<(String, String)>),
-    /// A virtual folder's items (full paths) and its status bar text.
+    /// A virtual folder's items (full paths), its status bar text and the items to select (full paths).
     Items {
         paths: Vec<String>,
         status: String,
+        selected: Vec<String>,
     },
 }
 
@@ -51,7 +54,9 @@ impl std::fmt::Debug for Provided {
             Provided::Image { width, height, .. } => write!(f, "Image({width}x{height})"),
             Provided::Document { lines, .. } => write!(f, "Document({} lines)", lines.len()),
             Provided::Rows(rows) => write!(f, "Rows({rows:?})"),
-            Provided::Items { paths, .. } => write!(f, "Items({} paths)", paths.len()),
+            Provided::Items { paths, selected, .. } => {
+                write!(f, "Items({} paths, {} selected)", paths.len(), selected.len())
+            }
         }
     }
 }

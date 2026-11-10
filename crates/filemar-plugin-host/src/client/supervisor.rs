@@ -435,7 +435,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             }
             FromHost::Query { query, plugin, request } => match live.id_of(plugin) {
                 Some(plugin) => self.emit(HostEvent::Query { plugin, query, request }),
-                None => self.send_all(&[ToHost::Reply { query, reply: Reply::Failed }]),
+                None => self.send_all(&[ToHost::Reply { query, reply: Reply::FAILED }]),
             },
             FromHost::Act { plugin, action } => {
                 if let Some(plugin) = live.id_of(plugin) {

@@ -35,7 +35,7 @@ pub type CallId = u64;
 pub type QueryId = u64;
 
 /// filemar → host.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum ToHost {
     /// Loads a plugin library; answered by [`FromHost::Loaded`].
     Load(LoadSpec),

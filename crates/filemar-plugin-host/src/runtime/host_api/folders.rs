@@ -1,11 +1,11 @@
 //! Events a plugin subscribes to and the data it hands over per folder.
 
-use super::{context, read, status, text};
-use crate::protocol::{FolderData, FromHost};
+use super::{context, id, read, status, text};
+use crate::protocol::{Cell, FolderData, FromHost};
 use filemar_plugin_api::abi::{EVENT_ALL, FmFolderData, FmStatus, FmStr};
 use std::ffi::c_void;
 
-/// Most items one folder's data may name (a folder rarely has more; filemar's lists handle a few hundred thousand).
+/// Most items (and most cells) one folder's data may name (a folder rarely has more; filemar's lists handle a few hundred thousand).
 const MAX_ITEMS: usize = 1 << 20;
 
 pub(super) unsafe extern "C" fn subscribe(host: *mut c_void, events: u32) -> FmStatus {
@@ -37,7 +37,22 @@ pub(super) unsafe extern "C" fn set_folder_data(host: *mut c_void, data: *const 
                 .zip(marks)
                 .map(|(&name, &mark)| Ok((text(name)?.to_owned(), text(mark)?.to_owned())))
                 .collect::<Result<Vec<_>, FmStatus>>()?;
-            let data = FolderData { folder: folder.to_owned(), marks, status: text(d.status)?.to_owned() };
+            let (cell_names, cell_columns, cell_texts) =
+                (d.cell_names.as_slice(), d.cell_columns.as_slice(), d.cell_texts.as_slice());
+            let count = cell_names.len();
+            if cell_columns.len() != count || cell_texts.len() != count || count > MAX_ITEMS {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
+            let cells = (0..count)
+                .map(|i| {
+                    Ok(Cell {
+                        name: text(cell_names[i])?.to_owned(),
+                        column: id(cell_columns[i])?.to_owned(),
+                        text: text(cell_texts[i])?.to_owned(),
+                    })
+                })
+                .collect::<Result<Vec<_>, FmStatus>>()?;
+            let data = FolderData { folder: folder.to_owned(), marks, status: text(d.status)?.to_owned(), cells };
             ctx.send(FromHost::FolderData { plugin: ctx.plugin, data });
             Ok(())
         })()

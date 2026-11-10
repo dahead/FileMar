@@ -4,17 +4,21 @@ use serde::{Deserialize, Serialize};
 
 /// An event for a plugin; see `filemar_plugin_api::abi::FmEvent`. Theme, language and setting events also update
 /// what the host keeps for the plugin.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Event {
     /// `reason`: `FOLDER_*`.
     Folder {
         folder: String,
         reason: u32,
     },
+    /// `pane`: `PANE_TAB` / `PANE_SECOND`; `focused` empty: none.
     Selection {
         window: String,
+        tab: u64,
+        pane: u32,
         folder: String,
         paths: Vec<String>,
+        focused: String,
     },
     Tab {
         window: String,
@@ -38,6 +42,14 @@ pub enum Event {
         result: u32,
         text: String,
     },
+    /// `fraction` below 0: unknown; `text`: the current item.
+    OperationProgress {
+        id: u64,
+        fraction: f64,
+        text: String,
+        done_bytes: u64,
+        total_bytes: u64,
+    },
     ProgressCancelled(u64),
     Setting {
         id: String,
@@ -58,6 +70,7 @@ impl Event {
             Event::App(_) => EVENT_APP,
             Event::Dialog { .. } => EVENT_DIALOG,
             Event::Operation { .. } => EVENT_OPERATION,
+            Event::OperationProgress { .. } => EVENT_OPERATION_PROGRESS,
             Event::ProgressCancelled(_) => EVENT_PROGRESS,
             Event::Setting { .. } => EVENT_SETTING,
         }

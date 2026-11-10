@@ -144,6 +144,14 @@ pub struct VirtualFolder {
     pub icon: String,
     /// `VIRTUAL_*`.
     pub flags: u32,
+    /// Sort column on first show (`"name"`, `"plugin:<id>"`, …); empty: unchanged.
+    pub sort: String,
+    /// `SORT_*`.
+    pub sort_order: u32,
+    /// Id of one of the plugin's columns to group by on first show; empty: unchanged.
+    pub group_by: String,
+    /// `VIEW_*`; `VIEW_DEFAULT`: unchanged.
+    pub view: u32,
 }
 
 /// See `filemar_plugin_api::abi::FmSidebarEntry`.
@@ -165,4 +173,14 @@ pub struct FolderData {
     /// (item name, mark id); a name may come several times (several marks, in order).
     pub marks: Vec<(String, String)>,
     pub status: String,
+    /// Per-item cell texts.
+    pub cells: Vec<Cell>,
+}
+
+/// Item `name` (as in [`FolderData::marks`]) shows `text` in the plugin's column `column`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Cell {
+    pub name: String,
+    pub column: String,
+    pub text: String,
 }

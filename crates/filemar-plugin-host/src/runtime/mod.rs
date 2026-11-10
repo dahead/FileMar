@@ -112,6 +112,8 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
 }
 
 #[cfg(test)]
+mod api05_tests;
+#[cfg(test)]
 mod api_tests;
 #[cfg(test)]
 mod places_tests;

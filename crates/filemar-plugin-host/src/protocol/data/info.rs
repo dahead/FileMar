@@ -1,31 +1,16 @@
-//! Queries a plugin asks filemar and their replies: lists, windows and tabs, the clipboard.
+//! What filemar answers a plugin's queries with: lists, selections, windows and tabs, the clipboard, commands and
+//! the trash.
 
 use serde::{Deserialize, Serialize};
-
-/// What a plugin asks filemar (answered by a [`Reply`]).
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub enum Query {
-    /// `PANE_ACTIVE` or `PANE_SECOND` of the window the user works in (until work package 5 resolves every
-    /// `FmListRef`).
-    List(u32),
-    Windows,
-    Clipboard,
-}
-
-/// filemar's answer to a [`Query`].
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub enum Reply {
-    List(ListInfo),
-    Windows(Vec<WindowInfo>),
-    Clipboard(Clipboard),
-    /// Not available (no such list, the clipboard cannot be read).
-    Failed,
-}
 
 /// See `filemar_plugin_api::abi::FmItem`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
+    /// Full real path (also in search results and virtual folders).
+    pub path: String,
+    /// Group name when the list is grouped; empty otherwise.
+    pub group: String,
     pub size: u64,
     pub modified: i64,
     pub created: i64,
@@ -37,6 +22,8 @@ pub struct Item {
 pub struct ListInfo {
     pub window: String,
     pub tab: u64,
+    /// `PANE_TAB` or `PANE_SECOND`.
+    pub pane: u32,
     pub folder: String,
     pub items: Vec<Item>,
     pub selected: Vec<u32>,
@@ -51,6 +38,13 @@ pub struct TabInfo {
     pub folder: String,
     pub group: String,
     pub active: bool,
+    pub pinned: bool,
+    /// 0: none.
+    pub group_id: u64,
+    /// `VIEW_*`.
+    pub view: u32,
+    /// `TAB_KIND_*`.
+    pub kind: u32,
 }
 
 /// See `filemar_plugin_api::abi::FmWindowInfo`.
@@ -68,4 +62,38 @@ pub struct Clipboard {
     pub text: String,
     pub files: Vec<String>,
     pub cut: bool,
+}
+
+/// See `filemar_plugin_api::abi::FmSelectionInfo`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SelectionInfo {
+    pub window: String,
+    pub tab: u64,
+    /// `PANE_TAB` or `PANE_SECOND`.
+    pub pane: u32,
+    pub folder: String,
+    pub paths: Vec<String>,
+    /// Empty: none.
+    pub focused: String,
+    pub active: bool,
+}
+
+/// See `filemar_plugin_api::abi::FmCommandInfo`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CommandInfo {
+    pub id: String,
+    pub title: String,
+    pub shortcut: String,
+    pub enabled: bool,
+}
+
+/// See `filemar_plugin_api::abi::FmTrashItem`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TrashItem {
+    /// The platform's id as text (`Platform::trash_id_text`).
+    pub id: String,
+    pub original_path: String,
+    pub deleted: i64,
+    pub size: u64,
+    pub directory: bool,
 }

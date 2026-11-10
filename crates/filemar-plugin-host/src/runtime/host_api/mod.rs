@@ -1,19 +1,29 @@
 //! The host's side of the plugin ABI: the functions behind `FmHostApi`, one [`HostContext`] per plugin.
 //! Registering contributions is [`register`] and [`ui`] (ids in [`registry`]), events and folder data [`folders`],
 //! translations [`strings`], information [`info`], actions [`actions`], navigation pane sections and virtual folders
-//! [`places`].
+//! [`places`]; API 0.5's selection [`select`], file operations [`ops`], tabs and windows [`tabs`] and general
+//! actions [`general`].
 
 mod actions;
+mod args;
 mod folders;
+mod general;
 mod info;
-mod pending;
+mod ops;
 mod places;
 mod register;
 mod registry;
+mod select;
 mod strings;
+mod tabs;
 mod ui;
 
 pub use registry::Registry;
+
+pub(super) use args::read;
+use args::{
+    context, id, list_ref, list_ref_value, optional_id, required, required_texts, status, text, texts, write_out,
+};
 
 use crate::protocol::{Action, Contribution, FromHost, LogLevel, PluginKey, Query, QueryId, Reply, Theme};
 use filemar_plugin_api::abi::{
@@ -146,10 +156,10 @@ impl HostContext {
             get_clipboard: info::get_clipboard,
             set_clipboard: actions::set_clipboard,
             navigate: actions::navigate,
-            select: pending::select,
+            select: select::select,
             refresh: actions::refresh,
             open: actions::open,
-            file_operation: actions::file_operation,
+            file_operation: ops::file_operation,
             notify: actions::notify,
             progress_start: actions::progress_start,
             progress_update: actions::progress_update,
@@ -159,23 +169,23 @@ impl HostContext {
             register_sidebar_section: places::register_sidebar_section,
             set_sidebar_entries: places::set_sidebar_entries,
             register_virtual_folder: places::register_virtual_folder,
-            get_selection: pending::get_selection,
-            get_selections: pending::get_selections,
-            get_commands: pending::get_commands,
-            get_trash: pending::get_trash,
-            cancel_operation: pending::cancel_operation,
-            undo: pending::undo_redo,
-            redo: pending::undo_redo,
-            tab_action: pending::tab_action,
-            window_action: pending::window_action,
-            run_command: pending::run_command,
-            start_search: pending::start_search,
-            show_properties: pending::show_properties,
-            open_with: pending::path_only,
-            open_terminal: pending::path_and_place,
-            terminal_send: pending::terminal_send,
-            set_favorite: pending::set_favorite,
-            show_preview: pending::path_and_place,
+            get_selection: select::get_selection,
+            get_selections: select::get_selections,
+            get_commands: info::get_commands,
+            get_trash: ops::get_trash,
+            cancel_operation: ops::cancel_operation,
+            undo: ops::undo,
+            redo: ops::redo,
+            tab_action: tabs::tab_action,
+            window_action: tabs::window_action,
+            run_command: general::run_command,
+            start_search: general::start_search,
+            show_properties: general::show_properties,
+            open_with: general::open_with,
+            open_terminal: general::open_terminal,
+            terminal_send: general::terminal_send,
+            set_favorite: general::set_favorite,
+            show_preview: general::show_preview,
         }
     }
 
@@ -248,64 +258,26 @@ impl HostContext {
         lock(&self.shared.queries).remove(&query);
         reply
     }
-}
 
-/// # Safety
-/// `host` must be a pointer from [`HostContext::table`] whose context is alive.
-unsafe fn context<'a>(host: *mut c_void) -> &'a HostContext {
-    // SAFETY: guaranteed by the caller; the context lives until after the plugin's `shutdown`.
-    unsafe { &*host.cast::<HostContext>() }
-}
-
-/// # Safety
-/// As [`FmStr::as_str`].
-unsafe fn text<'a>(s: FmStr) -> Result<&'a str, FmStatus> {
-    // SAFETY: forwarded.
-    unsafe { s.as_str() }.map_err(|_| FmStatus::INVALID_ARGUMENT)
-}
-
-/// # Safety
-/// As [`FmStr::as_str`]; the id must also be valid ([`crate::valid_id`]).
-unsafe fn id<'a>(s: FmStr) -> Result<&'a str, FmStatus> {
-    // SAFETY: forwarded.
-    let id = unsafe { text(s) }?;
-    if crate::valid_id(id) { Ok(id) } else { Err(FmStatus::INVALID_ARGUMENT) }
-}
-
-/// # Safety
-/// As [`FmStr::as_str`]; empty or a valid id.
-unsafe fn optional_id<'a>(s: FmStr) -> Result<&'a str, FmStatus> {
-    // SAFETY: forwarded.
-    let id = unsafe { text(s) }?;
-    if id.is_empty() || crate::valid_id(id) { Ok(id) } else { Err(FmStatus::INVALID_ARGUMENT) }
-}
-
-/// # Safety
-/// As [`filemar_plugin_api::abi::FmStrList::as_slice`] with strings as [`FmStr::as_str`].
-unsafe fn texts(list: filemar_plugin_api::abi::FmStrList) -> Result<Vec<String>, FmStatus> {
-    // SAFETY: forwarded.
-    unsafe { list.as_slice().iter().map(|&s| text(s).map(str::to_owned)).collect() }
-}
-
-/// Copies a struct the plugin passed by pointer; its `size` (the first field) must cover the whole struct.
-///
-/// # Safety
-/// `ptr` must be null or point to `size` readable bytes starting with a `usize` size.
-pub(super) unsafe fn read<T: Copy>(ptr: *const T) -> Result<T, FmStatus> {
-    if ptr.is_null() {
-        return Err(FmStatus::INVALID_ARGUMENT);
-    }
-    // SAFETY: the caller guarantees a leading `usize`; the whole `T` is read only when `size` covers it.
-    unsafe {
-        if ptr.cast::<usize>().read_unaligned() < size_of::<T>() {
-            return Err(FmStatus::INVALID_ARGUMENT);
+    /// [`HostContext::query`] for data: a [`Reply::Status`] is its error (`FAILED` for `OK` without data), no reply
+    /// in time `FAILED`.
+    fn fetch(&self, request: Query) -> Result<Reply, FmStatus> {
+        match self.query(request) {
+            Some(Reply::Status(code, _)) => Err(if code == 0 { FmStatus::FAILED } else { FmStatus(code) }),
+            Some(reply) => Ok(reply),
+            None => Err(FmStatus::FAILED),
         }
-        Ok(ptr.read_unaligned())
     }
-}
 
-fn status(result: Result<(), FmStatus>) -> FmStatus {
-    result.err().unwrap_or(FmStatus::OK)
+    /// [`HostContext::query`] for an outcome: the value of a [`Reply::Status`] `OK`, else its status (`FAILED` for
+    /// another reply or none in time).
+    fn ask(&self, request: Query) -> Result<u64, FmStatus> {
+        match self.query(request) {
+            Some(Reply::Status(0, value)) => Ok(value),
+            Some(Reply::Status(code, _)) => Err(FmStatus(code)),
+            _ => Err(FmStatus::FAILED),
+        }
+    }
 }
 
 fn log_level(level: u32) -> LogLevel {

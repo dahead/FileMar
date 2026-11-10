@@ -119,7 +119,8 @@ pub fn list(path: &Path) -> Result<(Vec<String>, String), String> {
         ..ProvideRequest::default()
     };
     match client.provide(parts.plugin, request) {
-        Some(Provided::Items { paths, status }) => Ok((paths, status)),
+        // The preselection (`selected`) is applied from work package 9 on.
+        Some(Provided::Items { paths, status, .. }) => Ok((paths, status)),
         _ => Err(filemar_core::tf!("The plugin “{}” did not list this folder.", parts.plugin)),
     }
 }

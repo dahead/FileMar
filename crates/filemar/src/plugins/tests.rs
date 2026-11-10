@@ -87,7 +87,8 @@ fn a_disabled_plugin_leaves_no_columns_marks_or_folder_data() {
         assert_eq!(p.apply(HostEvent::Contributed { plugin: "git".into(), contribution }), Some(Notice::Repaint));
     }
     p.apply(HostEvent::Subscribed { plugin: "git".into(), events: filemar_plugin_api::abi::EVENT_FOLDER });
-    let data = FolderData { folder: "/w".into(), marks: vec![("a.rs".into(), "m".into())], status: "Git: main".into() };
+    let marks = vec![("a.rs".into(), "m".into())];
+    let data = FolderData { folder: "/w".into(), marks, status: "Git: main".into(), cells: Vec::new() };
     p.apply(HostEvent::FolderData { plugin: "git".into(), data });
     let marks = p.folders.get(Path::new("/w")).expect("folder data");
     assert_eq!(marks.marks("git", "state", "a.rs").next().map(|m| m.label.as_ref()), Some("Modified"));

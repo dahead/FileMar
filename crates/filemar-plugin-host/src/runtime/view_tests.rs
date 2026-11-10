@@ -109,8 +109,12 @@ fn columns_marks_icons_and_folder_data_reach_filemar() {
     let icon = Icon { id: "disc".into(), width: 2, height: 1, rgba: PIXELS.to_vec(), drive_kinds: DRIVE_OPTICAL };
     assert_eq!(contributions, [&Contribution::Column(column), &Contribution::Icon(icon), &Contribution::Mark(mark)]);
     assert!(sent.contains(&FromHost::Subscribe { plugin: 1, events: EVENT_FOLDER }));
-    let data =
-        FolderData { folder: "/w".into(), marks: vec![("a.txt".into(), "new".into())], status: "Marks: 1".into() };
+    let data = FolderData {
+        folder: "/w".into(),
+        marks: vec![("a.txt".into(), "new".into())],
+        status: "Marks: 1".into(),
+        cells: Vec::new(),
+    };
     let at = |m: &FromHost| sent.iter().position(|x| x == m).unwrap();
     let data_at = at(&FromHost::FolderData { plugin: 1, data });
     let status_at = at(&FromHost::Status { plugin: 1, error: false, text: "marked".into() });

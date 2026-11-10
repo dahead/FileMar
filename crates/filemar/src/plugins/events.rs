@@ -80,11 +80,10 @@ impl super::Plugins {
         self.view.subscribers(EVENT_SELECTION | EVENT_TAB).next().is_some()
     }
 
-    /// The selection of a list of window `window` changed (it rests now).
-    pub fn selection_changed(&self, window: &str, folder: &str, paths: Vec<String>) {
+    /// The selection of a list changed (it rests now); `event` is an [`Event::Selection`].
+    pub fn selection_changed(&self, event: &Event) {
         for plugin in self.view.subscribers(EVENT_SELECTION) {
-            let event = Event::Selection { window: window.to_owned(), folder: folder.to_owned(), paths: paths.clone() };
-            self.send_event(plugin, event);
+            self.send_event(plugin, event.clone());
         }
     }
 

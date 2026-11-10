@@ -11,7 +11,7 @@ use filemar_core::tf;
 use filemar_plugin_api::abi::{
     OP_COPY, OP_DELETE, OP_MOVE, OP_RENAME, OP_TRASH, RESULT_CANCELLED, RESULT_FAILED, RESULT_OK,
 };
-use filemar_plugin_host::client::Event;
+use filemar_plugin_host::client::{Event, FileOperation};
 use gpui::{App, AppContext as _};
 use std::path::PathBuf;
 
@@ -33,7 +33,21 @@ fn operation_ended(plugin: &str, id: u64, result: u32, text: String, cx: &App) {
     Shared::get(cx).plugins.send_event(plugin, Event::Operation { id, result, text });
 }
 
-pub(super) fn file_operation(plugin: String, id: u64, kind: u32, sources: Vec<String>, target: String, cx: &mut App) {
+pub(super) fn file_operation(plugin: String, operation: FileOperation, cx: &mut App) {
+    // Until work package 7 (`docs/plugin-api-0.5-plan.md`) only the kinds and options of API 0.4 run.
+    let plain = FileOperation {
+        id: operation.id,
+        kind: operation.kind,
+        sources: operation.sources.clone(),
+        target: operation.target.clone(),
+        ..FileOperation::default()
+    };
+    if operation != plain || !matches!(operation.kind, OP_COPY | OP_MOVE | OP_TRASH | OP_DELETE | OP_RENAME) {
+        let text = "This version of filemar does not run this operation yet.".to_owned();
+        operation_ended(&plugin, operation.id, RESULT_FAILED, text, cx);
+        return;
+    }
+    let FileOperation { id, kind, sources, target, .. } = operation;
     let Some(handle) = recent_window(cx) else {
         operation_ended(&plugin, id, RESULT_CANCELLED, String::new(), cx);
         return;

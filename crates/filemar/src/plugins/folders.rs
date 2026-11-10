@@ -226,7 +226,7 @@ mod tests {
 
     fn data(folder: &str, marks: &[(&str, &str)], status: &str) -> FolderData {
         let marks = marks.iter().map(|(n, m)| (n.to_string(), m.to_string())).collect();
-        FolderData { folder: folder.into(), marks, status: status.into() }
+        FolderData { folder: folder.into(), marks, status: status.into(), cells: Vec::new() }
     }
 
     #[test]
