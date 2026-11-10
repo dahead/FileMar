@@ -21,8 +21,8 @@ impl EventSender {
     }
 }
 
-/// Starts the plugins of this process: scans the plugin folder on a worker, then runs those that are on. Not called
-/// in the self-test, which runs without plugins.
+/// Starts the plugins of this process: scans the plugin folder on a worker, then runs those that are on. The
+/// self-test runs without plugins, except its group `plugins` (the fault plugin, `bench/plugin_setup.rs`).
 pub fn start(cx: &mut App) {
     let (tx, mut rx) = unbounded();
     let folder = cx.update_global::<Shared, _>(|s, _| {

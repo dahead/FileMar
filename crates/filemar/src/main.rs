@@ -108,6 +108,10 @@ fn main() {
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         if bench.is_none() {
             plugins::pump::start(cx);
+        } else if bench::with_plugins() {
+            // Only the fault plugin, from a plugin folder of the self-test's own.
+            bench::install_plugins(cx);
+            plugins::pump::start(cx);
         }
         cx.activate(true);
         if let Some(log) = bench.clone() {

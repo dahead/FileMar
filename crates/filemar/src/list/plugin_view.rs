@@ -120,6 +120,17 @@ impl FileList {
 }
 
 impl FileList {
+    /// Each shown item's name, whether a plugin tints its row and its cell text in `plugin`'s `column` (self-test).
+    pub fn bench_plugin_rows(&self, plugin: &str, column: &str) -> Vec<(String, bool, Option<String>)> {
+        let marks = self.plugins.marks.as_ref();
+        let row = |i: u32| {
+            let key = self.plugin_key(i);
+            let cell = marks.and_then(|m| m.cell(plugin, column, &key)).map(ToString::to_string);
+            (self.display_name(i as usize).to_owned(), self.plugin_row_tint(i).is_some(), cell)
+        };
+        self.view.iter().map(|&i| row(i)).collect()
+    }
+
     /// Changes with every change of the selection, the focused item or the shown folder (plugins hear about
     /// selection changes; compared every frame, so it is cheap).
     pub fn selection_key(&self) -> (u64, Option<u32>, u64) {

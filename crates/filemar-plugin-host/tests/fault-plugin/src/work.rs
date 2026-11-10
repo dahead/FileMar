@@ -129,7 +129,8 @@ pub fn event(host: Host, event: &Event<'_>) {
             let _ = std::fs::write(host.storage_dir().join("exited"), "exiting");
         }
         Event::Dialog { button, text, choice, .. } => answer(host, *button, text, *choice),
-        Event::Operation { result, .. } => {
+        Event::Operation { id, result } => {
+            crate::api::operation_ended(host, id.0, result);
             let text = match result {
                 OperationResult::Done => "Fault copy: done".to_owned(),
                 OperationResult::Failed(errors) => format!("Fault copy failed: {errors}"),

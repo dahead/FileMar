@@ -173,7 +173,7 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
     let commands = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::Command { .. }, .. }));
-    assert_eq!(commands.count(), 12);
+    assert_eq!(commands.count(), 13);
     let menu_items = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::MenuItem { .. }, .. }));
@@ -187,7 +187,7 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
             } | HostEvent::SidebarEntries { .. }
         )
     });
-    assert_eq!(places.count(), 3, "section, virtual folder and its entries");
+    assert_eq!(places.count(), 4, "section, two virtual folders and the section's entries");
     let folder = events.iter().find_map(|e| match e {
         HostEvent::Contributed { contribution: Contribution::VirtualFolder(f), .. } => Some(f),
         _ => None,

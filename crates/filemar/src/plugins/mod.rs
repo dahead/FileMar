@@ -172,7 +172,7 @@ pub struct Plugins {
     logs: HashMap<String, Log>,
     calls: HashMap<CallId, Call>,
     host: Option<PluginHost>,
-    /// Hands the host's events to the UI thread ([`pump`]); `None`: plugins are off in this process (self-test).
+    /// Hands the host's events to the UI thread ([`pump`]); `None`: plugins are off in this process (self-test without the group `plugins`).
     events: Option<pump::EventSender>,
     /// Installs and removals waiting for the host to stop, or running.
     pub changes: manage::Changes,
@@ -207,6 +207,12 @@ impl Plugins {
             message: None,
             updates: HashMap::new(),
         }
+    }
+
+    /// Plugins and their data in other folders (the self-test's own plugin folder).
+    pub fn use_folders(&mut self, plugins: PathBuf, data: PathBuf) {
+        self.folder = plugins;
+        self.data_folder = data;
     }
 
     /// Where the data of plugin `id` lives.

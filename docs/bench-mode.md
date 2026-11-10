@@ -14,6 +14,7 @@ log meanwhile, while the window just shows the usual start.
 | `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `search`, and the functional self-tests below (only when named); start and the first load always run |
 | `MIMALLOC_*` | mimalloc's own options (e.g. `MIMALLOC_SHOW_STATS=1` prints its statistics at the end) |
 | `FILEMAR_BENCH_SHELLS=1` | the `exit` self-test opens shells as well |
+| `FILEMAR_BENCH_FAULT=<library>` | the fault plugin's library for the `plugins` self-test; default `target/fault-plugin/debug/` next to the running build |
 | `FILEMAR_BENCH_DIR=<folder>` | folder with 100,000 files; created when missing (not timed), default `<temp>/filemar-bench-100k` |
 | `FILEMAR_CONFIG_DIR=<folder>` | measure with another configuration |
 
@@ -48,11 +49,24 @@ checks) and `bench/checks/`.
 | `shell` | every detected shell below the list and as a tab: time on the UI thread, prompt, a command's output, longest frame, closing |
 | `memory` | the memory budget for listings not on screen (`list/budget.rs`): the 100k folder in six new tabs – the oldest drops its listing in the background, the most recent keeps it; shown again, it is read again with its selection |
 | `show` | screenshots: item and background context menu (Shift+F10), menu bar, command palette, every settings page |
+| `plugins` | plugin API 0.5 with the fault plugin (below): selection modes, `navigate` directly followed by `select`, tab actions, `run_command`, every `OP_*` on a temp folder (conflict policies, `OPF_SELECT`, undo / redo, every archive format, the delete questions, `cancel_operation`; the trash is never emptied), status bar progress, tinted rows and cell texts, the editable virtual folder (preselection, default view and grouping, Delete, its refresh, Ctrl+Z / redo); benchmarks on a virtual folder of the 100k folder: listing it with a cell text per item, selecting every item by path and by pattern, own memory against the budget |
 | `windows` | new window, a tab moved to a new window, a window closed and reopened, the session; as the last test: closing every window exits filemar |
 | `exit` | uses filemar (large icons with thumbnails, quick look, shells with `FILEMAR_BENCH_SHELLS=1`), then quits; passes when the exit finishes within 8 s (as the last test) |
 
 ```sh
 FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=fileops,zip ./target/release/filemar
+```
+
+**Plugins.** The self-test runs without plugins, except the group `plugins`: it installs only the fault plugin
+(`crates/filemar-plugin-host/tests/fault-plugin`) into `<temp>/filemar-plugintest-config` and runs the plugin host
+(next to the binary, so build the workspace first); the user's plugins, their data and settings are not touched,
+plugin updates are not checked. The test drives the API through the plugin: it writes one call into the plugin's
+storage folder and runs its command `api`, the plugin makes the call through the real host process and writes the
+answer back (`fault-plugin/src/api.rs`). Build the plugin first:
+
+```sh
+cargo build --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml --target-dir target/fault-plugin
+FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=plugins scripts/headless.sh run
 ```
 On Linux without touching the desktop: run it inside `scripts/headless.sh` (`run` passes the environment on).
 

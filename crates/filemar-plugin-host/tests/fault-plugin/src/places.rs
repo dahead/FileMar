@@ -5,6 +5,9 @@
 //! API 0.5: the virtual folder is editable (delete, cut, copy, rename), sorts by the "Initial" column, groups by
 //! "Fault" and shows details the first time a list shows it, and preselects the names with an "e" then; its items
 //! get cell texts in "Initial".
+//!
+//! "All files" (for filemar's self-test, not in the navigation pane): every item of the folder the `api` call `all`
+//! named, with cell texts in "Initial" and the marks of the text files.
 
 use filemar_plugin_api::{
     Color, Error, FolderData, Host, ListColumn, MenuItem, MenuTargets, ProvideReason, Provided, SidebarEntry,
@@ -15,6 +18,8 @@ use std::sync::Mutex;
 
 /// The folders shown so far (folder events).
 static SEEN: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+/// The folder "All files" lists.
+static ALL: Mutex<String> = Mutex::new(String::new());
 
 pub fn register(host: &Host) -> Result<(), Error> {
     host.register_virtual_folder(&VirtualFolder {
@@ -26,6 +31,14 @@ pub fn register(host: &Host) -> Result<(), Error> {
         sort: Some((ListColumn::Plugin("initial"), false)),
         group_by: "fault",
         view: Some(View::Details),
+    })?;
+    host.register_virtual_folder(&VirtualFolder {
+        id: "all",
+        title: "All files",
+        icon: "disc",
+        folder_column: true,
+        view: Some(View::Details),
+        ..VirtualFolder::default()
     })?;
     host.register_sidebar_section(&SidebarSection { id: "places", title: "Fault places" })?;
     let texts = host.virtual_path("texts", "");
@@ -67,9 +80,42 @@ pub fn seen(host: Host, folder: &str) {
     }
 }
 
+/// "All files" lists `folder` from now on; lists showing it read it again.
+pub fn show_all(host: Host, folder: &str) {
+    if let Ok(mut all) = ALL.lock() {
+        folder.clone_into(&mut all);
+    }
+    let _ = host.refresh(Some(&host.virtual_path("all", "")));
+}
+
+/// The items of "All files": every item of its folder, cells for all, marks for the text files.
+fn list_all(host: Host, path: &str) -> Provided {
+    let folder = ALL.lock().map(|f| f.clone()).unwrap_or_default();
+    let mut paths: Vec<String> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(&folder) {
+        paths.extend(entries.flatten().map(|e| e.path().to_string_lossy().into_owned()));
+    }
+    let names: Vec<&str> = paths.iter().map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p)).collect();
+    let initials: Vec<String> = names.iter().map(|n| initial(n)).collect();
+    let cells: Vec<(&str, &str, &str)> =
+        paths.iter().zip(&initials).map(|(p, i)| (p.as_str(), "initial", i.as_str())).collect();
+    let marks: Vec<(&str, &str)> = paths
+        .iter()
+        .zip(&names)
+        .filter(|(_, n)| n.ends_with(".txt"))
+        .flat_map(|(p, n)| marks_of(n).iter().map(move |m| (p.as_str(), *m)))
+        .collect();
+    let _ = host.set_folder_data(&FolderData { folder: path, marks: &marks, status: "", cells: &cells });
+    let status = format!("Fault plugin: all {} items", paths.len());
+    Provided::Items { paths, status, selected: Vec::new() }
+}
+
 /// The items of the virtual folder; its marks and cells go along as folder data named by path. The first time a list
 /// shows it, the names with an "e" are selected.
 pub fn list(host: Host, path: &str, reason: Option<ProvideReason>) -> Provided {
+    if path.starts_with(&host.virtual_path("all", "")) {
+        return list_all(host, path);
+    }
     let folders: Vec<String> = SEEN.lock().map(|s| s.iter().cloned().collect()).unwrap_or_default();
     let mut paths: Vec<String> = Vec::new();
     for folder in folders {

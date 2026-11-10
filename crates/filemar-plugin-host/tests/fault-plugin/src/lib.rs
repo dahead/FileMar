@@ -17,7 +17,12 @@
 //! status bar progress" shows its progress in the status bar, names with an "e" tint their rows, the column
 //! "Initial" holds per-item cell texts, and the virtual folder is editable with a default sort, grouping, view and a
 //! preselection ([`places`]).
+//!
+//! filemar's self-test (`FILEMAR_BENCH_ONLY=plugins`) drives the API through the command `api` ([`api`]) and lists
+//! a whole folder in the virtual folder "All files" (100k items with cell texts).
 
+mod api;
+mod api_ops;
 mod places;
 mod ui;
 mod work;
@@ -60,6 +65,7 @@ impl Plugin for Faults {
             "fail" => Err("failed on purpose".into()),
             "crash" => std::process::abort(),
             "hang" => hang(),
+            "api" => api::run(self.host),
             other => work::run(self.host, other, invocation),
         }
     }

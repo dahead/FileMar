@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 11 done (2026-11-10); next is work package 12. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 12 done (2026-11-10; package 12's self-test is written but not run yet, see its "Done as"); next is work package 13. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -490,6 +490,22 @@ every UI package.
       folder with a preselection and tinted rows, Delete in it, the refresh afterwards, and Ctrl+Z / redo.
     - Benchmarks of selecting paths in a 100k-item virtual folder and of folder data (including cell texts) for
       100k items (memory budget ≤ 100 MB).
+
+    Done as: self-test group `plugins` (`bench/checks/plugins{,_tabs,_ops,_ui}.rs`). In bench mode only this group
+    starts plugins: `bench/plugin_setup.rs` installs the fault plugin (`FILEMAR_BENCH_FAULT`, else
+    `target/fault-plugin/debug/` next to the build) into `<temp>/filemar-plugintest-config` (`Plugins::use_folders`),
+    plugin updates off. The fault plugin got the command `api` (`api.rs`, `api_ops.rs`): the test writes one call
+    into its storage folder, the plugin makes it through the real host process and writes the answer (value, data
+    lines, its duration) and later each operation's result. The headless items are state checks in the same group
+    (status bar progress and no card, tinted rows and cells in a real folder, the "Text files" preselection, default
+    view and grouping, Delete with the refresh, Ctrl+Z / redo), so `scripts/headless.sh run` with
+    `FILEMAR_BENCH_ONLY=plugins` covers them; screenshots stay `headless.sh shot`. The benchmarks are part of the
+    group, not criterion benches: a new fault virtual folder "All files" lists the 100k folder with a cell text per
+    item; logged are the time until listed and until the cells show, `select` of all 100k paths and of a pattern
+    (the plugin's call time), and own memory against the budget. The trash is never emptied (the question is
+    cancelled); `cancel_operation` races a 256 MB copy and accepts "already done" when the cancel finds nothing.
+    **Not run**: this host (`dh-arch-sc`) has no sway/wtype/Xvfb; the first run on a Linux machine with sway (and on
+    Windows) will need fixes.
 13. **i18n and docs**: German entries for every new filemar text in `crates/filemar-core/src/i18n/de/*.rs`, the
     0.5 history line in `abi/mod.rs`, `docs/plugins.md` (status line and the 0.5 overview),
     `docs/fileman-features.md` (redo, compress formats) and

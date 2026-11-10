@@ -16,9 +16,11 @@ pub mod frame;
 mod log;
 mod measure;
 mod memory;
+mod plugin_setup;
 mod scenarios;
 
 pub(crate) use log::exited;
+pub(crate) use plugin_setup::{install as install_plugins, wanted as with_plugins};
 
 use crate::app::Root;
 use frame::Frame;

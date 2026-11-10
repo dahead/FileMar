@@ -33,7 +33,7 @@ fn dot(size: u32, rgb: [u8; 3]) -> Vec<u8> {
     rgba
 }
 
-const COMMANDS: [(&str, &str); 12] = [
+const COMMANDS: [(&str, &str); 13] = [
     ("ok", "ok"),
     ("fail", "fail"),
     ("crash", "crash"),
@@ -46,6 +46,7 @@ const COMMANDS: [(&str, &str); 12] = [
     ("navigate", "Fault navigate"),
     ("clipboard", "Fault copy names"),
     ("copy", "Fault copy to storage"),
+    ("api", "Fault API call"),
 ];
 
 pub fn register(host: &Host) -> Result<(), Error> {

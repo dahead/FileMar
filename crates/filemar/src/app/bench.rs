@@ -87,6 +87,11 @@ impl Root {
         self.bench_dialog()?.downcast::<BatchRename>().ok()
     }
 
+    /// Whether a question (`dialogs::confirm`) is open.
+    pub fn bench_confirm_open(&self) -> bool {
+        self.bench_dialog().is_some_and(|d| d.downcast::<crate::dialogs::confirm::Confirm>().is_ok())
+    }
+
     /// Carries out a tab sessions dialog action (save, open, update, delete).
     pub fn bench_tab_session(&mut self, action: SessionAction, window: &mut Window, cx: &mut Context<Self>) {
         self.tab_session_action(action, window, cx);
