@@ -114,31 +114,10 @@ impl FileList {
 }
 
 impl FileList {
-    /// Selects the items named `names` (the others are deselected) and focuses `focus` (else the first); returns
-    /// how many matched.
-    pub fn select_names(&mut self, names: &[String], focus: Option<&str>, cx: &mut gpui::Context<Self>) -> u64 {
-        self.sel.clear();
-        let (mut first, mut focused, mut matched) = (None, None, 0);
-        for &i in &self.view {
-            let name = self.listing.name(i as usize);
-            if names.iter().any(|n| n == name) {
-                self.sel.set(i, true);
-                first.get_or_insert(i);
-                matched += 1;
-            }
-            if focus == Some(name) {
-                focused = Some(i);
-            }
-        }
-        let cursor = focused.or(first);
-        (self.sel.cursor, self.sel.anchor, self.scroll.to_item) = (cursor, cursor, cursor);
-        cx.notify();
-        matched
-    }
-
-    /// Changes with every change of the selection or the folder (plugins hear about selection changes).
-    pub fn selection_key(&self) -> (u64, &std::path::Path) {
-        (self.sel.version, &self.folder)
+    /// Changes with every change of the selection, the focused item or the shown folder (plugins hear about
+    /// selection changes; compared every frame, so it is cheap).
+    pub fn selection_key(&self) -> (u64, Option<u32>, u64) {
+        (self.sel.version, self.sel.cursor, self.load_generation)
     }
 }
 

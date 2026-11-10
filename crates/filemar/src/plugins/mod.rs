@@ -26,6 +26,7 @@ pub mod providers;
 pub mod pump;
 pub mod queries;
 pub mod registry;
+mod select;
 pub mod settings;
 pub mod targets;
 pub mod ui;

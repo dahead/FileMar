@@ -163,6 +163,7 @@ impl FileList {
                 self.scroll.reset_to = Some(to);
             }
             self.apply_reselect(cx);
+            self.answer_pending_selects(cx);
             if std::mem::take(&mut self.stale) {
                 // Changes arrived during the read: read once more (keeps the items on screen).
                 self.refresh(cx);

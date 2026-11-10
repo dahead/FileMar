@@ -38,7 +38,8 @@ mod rename;
 mod scroll;
 pub mod search;
 mod search_live;
-mod selection;
+pub mod select_paths;
+pub mod selection;
 mod show;
 mod text;
 mod trash;
@@ -150,6 +151,8 @@ pub struct FileList {
     reselect: Option<Vec<String>>,
     /// Start renaming the reselected item (a new folder or file).
     rename_after_reselect: bool,
+    /// Plugins' selections waiting for the running load.
+    pending_selects: Vec<select_paths::PendingSelect>,
     colors: FolderColorMap,
     locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
@@ -286,6 +289,7 @@ impl FileList {
             media: Default::default(),
             reselect: None,
             rename_after_reselect: false,
+            pending_selects: Vec::new(),
             colors: FolderColorMap::default(),
             locations: Shared::get(cx).locations.clone(),
             cloud: None,

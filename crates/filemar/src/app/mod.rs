@@ -37,6 +37,7 @@ mod plugin_chips;
 pub mod plugin_glue;
 mod plugin_info;
 mod plugin_order_menu;
+mod plugin_selection;
 mod plugin_targets;
 mod plugin_ui;
 mod preview;
@@ -103,6 +104,7 @@ pub struct Root {
     compare: compare::CompareState,
     /// What the plugins last heard about this window (`plugin_ui.rs`).
     plugin_seen: plugin_ui::PluginSeen,
+    plugin_selections: plugin_selection::SeenSelections,
 }
 
 impl Root {
@@ -131,6 +133,7 @@ impl Root {
             second_focused: false,
             compare: Default::default(),
             plugin_seen: Default::default(),
+            plugin_selections: Default::default(),
         };
         root.init_file_ops(window, cx);
         root.restore_terminals(&saved_tabs, window, cx);

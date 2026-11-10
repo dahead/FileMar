@@ -1,5 +1,5 @@
 //! What a window tells plugins and does for them (API 0.3): its tabs for queries (its lists:
-//! `plugin_targets.rs`), and the actions that act on its lists – navigate, select, refresh, open.
+//! `plugin_targets.rs`), and the actions that act on its lists – navigate, refresh, open (selecting: `plugins/select.rs`).
 
 use super::Root;
 use crate::plugins::targets::view_code;
@@ -88,22 +88,6 @@ impl Root {
             }
         }
         cx.notify();
-    }
-
-    /// Selects `names` in the list commands act on, if it shows `folder` (empty: whatever it shows); the number of
-    /// matched items, `None` when there is no list or it shows another folder.
-    pub fn plugin_select(
-        &mut self,
-        folder: &str,
-        names: &[String],
-        focus: &str,
-        cx: &mut Context<Self>,
-    ) -> Option<u64> {
-        let list = self.active_list()?;
-        list.update(cx, |l, cx| {
-            (folder.is_empty() || l.folder() == std::path::Path::new(folder))
-                .then(|| l.select_names(names, (!focus.is_empty()).then_some(focus), cx))
-        })
     }
 
     /// Reads the lists showing `folder` again (empty: the list commands act on).

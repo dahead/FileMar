@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 5 done (2026-11-10); next is work package 6. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 6 done (2026-11-10); next is work package 7. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -372,6 +372,19 @@ every UI package.
    folders compare the items' stored real paths. Plus select none, the pattern mode, the `folder` check, deferring
    the answer while the list loads (§3.3), the selection generation counter, and selection events per list with a
    tab id.
+
+   Done as: `list/select_paths.rs` (`FileList::plugin_select(folder, SelectRequest, SelectAnswer)`, `items_at`)
+   with the pure `PathMatcher`: in a real folder only the names of requested paths directly below it are compared
+   with the listing's names; elsewhere the trash's and plugin folders' stored real paths are compared borrowed, and
+   search hits (or a virtual folder's own items) build their path only when their name was asked for. Hashing goes
+   through core `paths::CaseKey` (case-folded without copying). The modes are `Selection::apply(SelectMode, items)`.
+   A request waits while `loader` runs (a list unloaded for the budget is read again for it) and is answered after
+   the load's reselect; `folder` is checked again then. Dropping the answer (list closed) answers `NOT_FOUND`, as
+   does a tab without a list (never shown, terminal). Search results are not waited for: the hits so far count.
+   `SELECT_NONE` matches 0, `SELECT_INVERT` the number of shown items. The generation counter already existed
+   (`Selection::version`); `FileList::selection_key` is now (version, focused item, load generation), and
+   `app/plugin_selection.rs` keeps one key per list entity and sends `Event::Selection` with tab, pane and the
+   focused item for each changed list. `plugins/select.rs` resolves the `ListRef` (`Root::plugin_list_entity`).
 7. **filemar: file operation actions**: dispatch for every `OP_*`, confirmation dialogs for `OP_DELETE` and
    `OP_EMPTY_TRASH`, `cancel_operation`, progress events, and undo/redo (including `Cmd::Redo`, menu and keymap).
 8. **filemar: tabs, windows, general**: `tab_action` (including the per-list group override that `sync_settings`

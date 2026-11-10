@@ -1,6 +1,16 @@
 //! Selection of the file list, by item index (it survives sorting and filtering). The cursor is the focused item
 //! (keyboard navigation, type-ahead); the anchor is where Shift ranges start.
 
+/// How items a plugin names change the selection (`SELECT_REPLACE` … `SELECT_TOGGLE`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SelectMode {
+    /// The items become the selection.
+    Replace,
+    Add,
+    Remove,
+    Toggle,
+}
+
 #[derive(Default)]
 pub struct Selection {
     selected: Vec<bool>,
@@ -100,6 +110,25 @@ impl Selection {
         }
     }
 
+    /// Changes the selection by `items` as `mode` says; returns how many items there were and the first one.
+    pub fn apply(&mut self, mode: SelectMode, items: impl IntoIterator<Item = u32>) -> (u64, Option<u32>) {
+        if mode == SelectMode::Replace {
+            self.clear();
+        }
+        let (mut count, mut first) = (0, None);
+        for item in items {
+            let on = match mode {
+                SelectMode::Replace | SelectMode::Add => true,
+                SelectMode::Remove => false,
+                SelectMode::Toggle => !self.is_selected(item),
+            };
+            self.set(item, on);
+            first.get_or_insert(item);
+            count += 1;
+        }
+        (count, first)
+    }
+
     /// Selected items in `view` order.
     pub fn in_order<'a>(&'a self, view: &'a [u32]) -> impl Iterator<Item = u32> + 'a {
         view.iter().copied().filter(|&i| self.is_selected(i))
@@ -132,4 +161,48 @@ impl Selection {
 /// Row of `item` in `view` (linear; used for single lookups on key presses, not per frame for every row).
 pub fn row_of(view: &[u32], item: u32) -> Option<usize> {
     view.iter().position(|&i| i == item)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SelectMode, Selection};
+
+    fn selection(selected: &[u32]) -> Selection {
+        let mut sel = Selection::default();
+        sel.reset(6);
+        for &i in selected {
+            sel.set(i, true);
+        }
+        sel
+    }
+
+    fn selected(sel: &Selection) -> Vec<u32> {
+        (0..6).filter(|&i| sel.is_selected(i)).collect()
+    }
+
+    #[test]
+    fn modes_change_the_selection() {
+        let cases = [
+            (SelectMode::Replace, vec![1, 2, 3]),
+            (SelectMode::Add, vec![0, 1, 2, 3]),
+            (SelectMode::Remove, vec![0]),
+            (SelectMode::Toggle, vec![0, 2, 3]),
+        ];
+        for (mode, expected) in cases {
+            let mut sel = selection(&[0, 1]);
+            let version = sel.version;
+            assert_eq!(sel.apply(mode, [1, 2, 3]), (3, Some(1)), "{mode:?}");
+            assert_eq!(selected(&sel), expected, "{mode:?}");
+            assert_eq!(sel.count(), expected.len(), "{mode:?}");
+            assert_ne!(sel.version, version, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn nothing_to_apply_keeps_the_version() {
+        let mut sel = selection(&[]);
+        let version = sel.version;
+        assert_eq!(sel.apply(SelectMode::Replace, []), (0, None));
+        assert_eq!(sel.version, version);
+    }
 }

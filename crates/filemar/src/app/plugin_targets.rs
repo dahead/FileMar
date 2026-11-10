@@ -50,6 +50,11 @@ impl Root {
         target.second == self.second_has_focus() && target.tab == self.tabs.active_tab().id
     }
 
+    /// The list entity `tab` and `pane` mean; `None` also for a tab without a list (never shown, a terminal).
+    pub fn plugin_list_entity(&self, tab: u64, pane: u32) -> Option<Entity<FileList>> {
+        self.plugin_target(tab, pane)?.list
+    }
+
     /// The state of a list for a plugin; `None` when there is no such list.
     pub fn plugin_list(&self, tab: u64, pane: u32, cx: &App) -> Option<ListInfo> {
         let target = self.plugin_target(tab, pane)?;

@@ -42,6 +42,50 @@ impl PathCase {
     }
 }
 
+/// A path or name as a hash key under a [`PathCase`], without copying it: case-insensitive keys hash and compare
+/// the lowercase characters (as [`PathCase::key`] would produce them). Matching many items against a set of
+/// requested paths (a plugin's selection) needs no allocation per item.
+#[derive(Clone, Copy, Debug)]
+pub struct CaseKey<'a> {
+    text: &'a str,
+    fold: bool,
+}
+
+impl<'a> CaseKey<'a> {
+    pub fn new(case: PathCase, text: &'a str) -> Self {
+        CaseKey { text, fold: case == PathCase::Insensitive }
+    }
+
+    fn folded(&self) -> impl Iterator<Item = char> + 'a {
+        self.text.chars().flat_map(char::to_lowercase)
+    }
+}
+
+impl PartialEq for CaseKey<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        if self.fold || other.fold {
+            self.text.eq_ignore_ascii_case(other.text) || self.folded().eq(other.folded())
+        } else {
+            self.text == other.text
+        }
+    }
+}
+
+impl Eq for CaseKey<'_> {}
+
+impl std::hash::Hash for CaseKey<'_> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        if self.fold {
+            for c in self.folded() {
+                state.write_u32(c as u32);
+            }
+            state.write_u8(0xff);
+        } else {
+            self.text.hash(state);
+        }
+    }
+}
+
 /// Removes trailing separators: `C:\data\` -> `C:\data`, but `C:\` and `/` stay.
 pub fn trim_trailing_separator(path: &Path) -> PathBuf {
     path.components().collect()
@@ -69,6 +113,17 @@ pub fn normalize(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn case_keys_follow_the_path_case() {
+        use std::collections::HashSet;
+        let set: HashSet<CaseKey> = ["/a/Bär.TXT"].iter().map(|s| CaseKey::new(PathCase::Insensitive, s)).collect();
+        assert!(set.contains(&CaseKey::new(PathCase::Insensitive, "/A/bÄr.txt")));
+        assert!(!set.contains(&CaseKey::new(PathCase::Insensitive, "/a/bar.txt")));
+        let set: HashSet<CaseKey> = ["/a/B.txt"].iter().map(|s| CaseKey::new(PathCase::Sensitive, s)).collect();
+        assert!(set.contains(&CaseKey::new(PathCase::Sensitive, "/a/B.txt")));
+        assert!(!set.contains(&CaseKey::new(PathCase::Sensitive, "/a/b.txt")));
+    }
 
     #[test]
     fn normalize_resolves_dots() {

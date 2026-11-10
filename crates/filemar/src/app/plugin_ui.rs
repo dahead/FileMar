@@ -12,25 +12,15 @@ use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::{Tooltip, controls};
 use filemar_core::i18n::t;
 use filemar_core::settings::ReduceMotion;
-use filemar_plugin_api::abi::{PANE_SECOND, PANE_TAB};
-use filemar_plugin_host::client::Event;
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, img, prelude::FluentBuilder as _, px,
 };
-use std::time::Duration;
-
-/// A changed selection is told to the plugins once it rests this long.
-const SELECTION_REST: Duration = Duration::from_millis(250);
 
 /// What the plugins last heard about this window.
 #[derive(Default)]
 pub(super) struct PluginSeen {
     tab: u64,
-    /// The list commands act on, its selection version and folder.
-    selection: Option<(gpui::EntityId, u64, std::path::PathBuf)>,
-    /// A selection change waits to be told.
-    pending: bool,
 }
 
 impl Root {
@@ -227,7 +217,7 @@ impl Root {
     }
 
     /// Tells the plugins what changed in this window since the last frame: the theme, the active tab, the
-    /// selection (once it rests).
+    /// selections of its lists (once they rest, `plugin_selection.rs`).
     pub(super) fn sync_plugin_events(&mut self, p: &Palette, cx: &mut Context<Self>) {
         crate::plugins::events::check_theme(p, cx);
         if !Shared::get(cx).plugins.wants_view_events() {
@@ -242,45 +232,7 @@ impl Root {
                 Shared::get(cx).plugins.tab_changed(&self.id, tab.id, &folder);
             }
         }
-        let Some(list) = self.active_list() else { return };
-        let key = {
-            let (version, folder) = list.read(cx).selection_key();
-            (list.entity_id(), version, folder.to_path_buf())
-        };
-        if self.plugin_seen.selection.as_ref() == Some(&key) {
-            return;
-        }
-        let first = self.plugin_seen.selection.is_none();
-        self.plugin_seen.selection = Some(key);
-        if first || self.plugin_seen.pending {
-            return;
-        }
-        self.plugin_seen.pending = true;
-        cx.spawn(async move |root, cx| {
-            cx.background_executor().timer(SELECTION_REST).await;
-            let _ = root.update(cx, |root, cx| root.tell_selection(cx));
-        })
-        .detach();
-    }
-
-    /// The selection rested: the plugins hear it (again later if it changed meanwhile).
-    fn tell_selection(&mut self, cx: &mut Context<Self>) {
-        self.plugin_seen.pending = false;
-        let Some(list) = self.active_list() else { return };
-        let list = list.read(cx);
-        let folder = list.folder().to_string_lossy().into_owned();
-        let paths = list.selected_paths().iter().map(|p| p.to_string_lossy().into_owned()).collect();
-        let pane = if self.second_has_focus() { PANE_SECOND } else { PANE_TAB };
-        // Every list and the focused item: work package 6 (`docs/plugin-api-0.5-plan.md`).
-        let event = Event::Selection {
-            window: self.id.clone(),
-            tab: self.tabs.active_tab().id,
-            pane,
-            folder,
-            paths,
-            focused: String::new(),
-        };
-        Shared::get(cx).plugins.selection_changed(&event);
+        self.sync_selection_events(cx);
     }
 }
 
