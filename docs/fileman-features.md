@@ -3,6 +3,14 @@ Copied unchanged from FileMan (`../fileman/FEATURES.md`, commit 6d7ce24, FileMan
 filemar implements every feature listed here, for Windows and Linux; the product name is always "filemar".
 Windows-only features get a Linux counterpart or are offered on Windows only, see PLAN.md §1.2.
 To update: copy the new FileMan FEATURES.md over the part below this comment and adjust the commit above.
+
+filemar goes beyond this list (kept here, not in the copied text, so a new copy does not lose it):
+- Redo (Ctrl+Y, also Ctrl+Shift+Z; Edit menu) for every undoable operation; a partly failed undo can be redone for
+  the part it reverted.
+- Undo also covers new files, links, restoring from the trash, attribute changes, compressing and extracting.
+- Compressing (ZIP) and extracting run as tasks of the operations panel with progress and Cancel. The engine also
+  writes tar, tar.gz, tar.xz and tar.zst; so far only plugins use these (`OP_COMPRESS`).
+- Plugins (docs/plugins.md), API 0.5.
 -->
 
 # FileMan – Features

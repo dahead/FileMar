@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 12 done (2026-11-10); next is work package 13. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 13 done (2026-11-10): API 0.5 is complete. Open: running it on Windows. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -517,6 +517,18 @@ every UI package.
     0.5 history line in `abi/mod.rs`, `docs/plugins.md` (status line and the 0.5 overview),
     `docs/fileman-features.md` (redo, compress formats) and
     `docs/gpui-port.md` (plugin targets) where relevant.
+
+    Done as: one German entry was missing ("… {} more" of the folder tree, older than 0.5); the 0.5 texts and the
+    plugins' `i18n/de.toml` were complete (checked with a script over every `t(…)` / `tf!(…)` call and the plugins'
+    literals). The 0.5 line in `abi/mod.rs` existed since package 3. `docs/plugins.md`: status, version table (0.3
+    and 0.4 in order, a 0.5 row), 0.5 bullets in "In filemar" (addressing, blocking calls and their statuses,
+    information, selecting, file operations, tabs and windows, general, status bar progress, cells and tinted rows,
+    editable virtual folders), stale lines fixed (the self-test starts plugins, plugin columns sort since 0.4, `abi/`
+    is a folder), a 0.5 Rust example (compile-checked against the SDK outside the repo), the fault plugin's `api`
+    command and "All files", and the tests (`api05_tests.rs`, the self-test group). `docs/fileman-features.md` stays a
+    verbatim copy of FileMan's list: filemar's additions (redo, wider undo, compress / extract in the panel, the tar
+    writers only plugins use so far, plugins) are a list in its header comment. filemar's own Compress still writes
+    ZIP only. `docs/gpui-port.md`: "Plugin targets". `PLAN.md` phase 22 row names 0.5 and the Duplicate finder.
 
 ## 6. Risks and points to watch
 

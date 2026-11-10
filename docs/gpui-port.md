@@ -38,6 +38,13 @@ lists what the app must do.
   `button`, `primary_button`, `flat_button`, `checkbox`, `Tooltip::text("New tab  Ctrl+T")` for `.tooltip(..)`,
   `menu::{PopupMenu, MenuEntry, overlay}` for every popup menu. Add new shared controls here instead of styling
   them inline in several places.
+- **Plugin targets (API 0.5):** a plugin's `ListRef` is resolved in two steps: `plugins/targets.rs` `window_of`
+  finds the window (by id, else the window holding the tab, else `recent_window`, the one the user works in), then
+  that window's `Root` finds the tab and pane (`app/plugin_targets.rs`, `plugin_list_entity(tab, pane)`).
+  `plugins/actions.rs` only dispatches; queries and actions live in `plugins/{info,select,act_ops,act_tabs,
+  act_general}.rs` and are applied by the window in `app/plugin_*.rs`. A query must be answered exactly once: a
+  list that is still loading keeps the answer (`list/select_paths.rs` `SelectAnswer`) and answers after the load;
+  dropping it answers `NOT_FOUND`. Never block the UI thread on a plugin.
 - **Animations:** time-based, interruptible, ease-out, durations from `theme::metrics` (`MOTION_*`); request frames
   only while animating (`window.request_animation_frame()`); "Reduce motion" skips to the end state
   (`filemar-ui` skill §4).

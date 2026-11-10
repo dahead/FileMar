@@ -4,7 +4,7 @@ filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a 
 process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
 restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
 
-Status: phase 22 (see `PLAN.md`). API version **0.4** – unstable while the major is 0: the host loads only
+Status: phase 22 (see `PLAN.md`). API version **0.5** – unstable while the major is 0: the host loads only
 plugins built for exactly its version (no compatibility code for older minors). Done: the ABI, the Rust SDK, the host
 process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette, Tools → Plugins,
 shortcuts and the context menus, the message when a plugin is turned off, shipping the host, Settings → Plugins
@@ -15,15 +15,20 @@ Properties providers, a settings page per plugin, dialogs, information (lists, w
 actions (navigate, select, refresh, open, clipboard, file operations through filemar's engine, notifications,
 progress with Cancel), events (selection, tab, theme, language, start, exit), translations, filemar's version. API 0.4:
 sorting, grouping and quick filters by a plugin's column, several marks per item, navigation pane sections with entries,
-virtual folders, context menu entries for the plugin's own navigation pane entries, the plugin's id. filemar's own
-plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
+virtual folders, context menu entries for the plugin's own navigation pane entries, the plugin's id. API 0.5: any
+window, tab or list can be addressed; full paths, groups and selections of every list, filemar's commands and the
+trash; selecting by paths or patterns; every file operation of filemar's engine (conflict policies, progress, cancel,
+undo and redo); tab and window actions; running commands, searching, Properties, Open with, terminals, favorites and
+the preview; progress in the status bar, per-item cell texts, tinted rows and editable virtual folders. 0.5 is meant
+to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
 
 | Version | Adds |
 |---|---|
 | 0.1 | commands, context menu entries, log, storage folder, language |
 | 0.2 | `show_status`, `subscribe` + `FmPluginApi::event` (folder events), `register_column`, `register_mark`, `set_folder_data` / `clear_folder_data`, `register_icon` (drive icons), `FmMenuItem::drive_kinds` |
-| 0.4 | `FmColumn::flags` (`COLUMN_SORT`, `COLUMN_GROUP`, `COLUMN_FILTER`), several marks per item in `FmFolderData`, `register_sidebar_section` / `set_sidebar_entries`, `register_virtual_folder` + `PROVIDER_FOLDER` / `DATA_ITEMS` (`FmProvideRequest::argument`, `FmProvided::items`), `MENU_OWN_ENTRIES`, `plugin_id` |
 | 0.3 | `register_button` / `register_toolbar`, `register_menu_bar_item`, `register_status_item` / `set_status_item`, `FmMark::icon` / `overlay`, `register_provider` + `FmPluginApi::provide`, `register_setting` / `get_setting` / `set_setting`, `show_dialog`, `get_list` / `get_windows` / `get_theme` / `get_clipboard`, `set_clipboard`, `navigate`, `select`, `refresh`, `open`, `file_operation`, `notify`, `progress_*`, `translate`, `app_version`; events `EVENT_SELECTION`, `EVENT_TAB`, `EVENT_THEME`, `EVENT_LANGUAGE`, `EVENT_APP` and the answers `EVENT_DIALOG`, `EVENT_OPERATION`, `EVENT_PROGRESS`, `EVENT_SETTING` |
+| 0.4 | `FmColumn::flags` (`COLUMN_SORT`, `COLUMN_GROUP`, `COLUMN_FILTER`), several marks per item in `FmFolderData`, `register_sidebar_section` / `set_sidebar_entries`, `register_virtual_folder` + `PROVIDER_FOLDER` / `DATA_ITEMS` (`FmProvideRequest::argument`, `FmProvided::items`), `MENU_OWN_ENTRIES`, `plugin_id` |
+| 0.5 | `FmListRef` (`PANE_*`) for `get_list`, `select` and the tab calls; `FmItem::path` / `group`; `get_selection` / `get_selections`, `get_commands`, `get_trash`; `FmSelect` (`SELECT_*` modes and items, `folder`, `focus`); `FmFileOperation` with every `OP_*`, `CONFLICT_*`, `OPF_SELECT`, `ARCHIVE_*` and `FmAttributes`; `cancel_operation`, `undo`, `redo`, `EVENT_OPERATION_PROGRESS`; `tab_action` (`TAB_*`), `window_action` (`WINDOW_*`); `run_command`, `start_search`, `show_properties`, `open_with`, `open_terminal`, `terminal_send`, `set_favorite`, `show_preview`; `PROGRESS_STATUS_BAR`; `FmFolderData` cells; `MARK_TINT_ROW`; `FmVirtualFolder` `VIRTUAL_EDITABLE`, sort, group by and view; `FmProvideRequest::reason` (`PROVIDE_FIRST` / `PROVIDE_REFRESH`), `FmProvided::selected`; `EVENT_SELECTION` for every list (tab, pane, focused item); `FmTabInfo` pinned, group id, view, kind |
 
 ## Crates
 
@@ -37,7 +42,8 @@ plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
 - **Folders:** `<config>/plugins/<folder>/` holds an installed plugin, `<config>/plugin-data/<id>/` its data
   (`<config>` is filemar's config folder, `FILEMAR_CONFIG_DIR`). The plugin folder is read once at start, on a
   worker thread. The host process (`filemar-plugin-host`, next to the `filemar` program) starts only while at
-  least one plugin should run; the self-test (`FILEMAR_BENCH`) runs without plugins.
+  least one plugin should run; the self-test (`FILEMAR_BENCH`) starts plugins only for its group `plugins` (the
+  fault plugin, see Tests).
 - **Commands** get filemar's id `plugin.<plugin id>.<command id>`. They show in the command palette (Ctrl+P and
   Ctrl+Shift+P, `<plugin name> › <title>`) and in Tools → Plugins (a submenu per plugin when there are several).
   A plugin's default shortcut counts only where no built-in command, no shortcut the user set and no plugin loaded
@@ -65,7 +71,7 @@ plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
   after the built-in columns. The column menu (right click on the header) lists them below the built-in ones
   (hide / show: setting `hidden_plugin_columns`); dragging one puts it after the built-in column left of it
   (`plugin_column_after`); widths are kept like the built-in ones (`column_widths`, key
-  `plugin.<plugin id>.<column id>`). Plugin columns do not sort.
+  `plugin.<plugin id>.<column id>`). Sorting, grouping and filtering by them came with 0.4 (below).
 - **Drive icons (0.2):** an icon registered with `drive_kinds` replaces the folder icon of those drives in the
   navigation pane and in This PC (straight RGBA up to 256 × 256, scaled down; the first plugin icon for a kind
   wins).
@@ -174,13 +180,79 @@ plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
   filemar reads the items' metadata itself and leaves out paths that do not exist; the items keep their real paths,
   so opening, Quick look, Copy, Copy path, the Properties, "Open file location" (the item's folder with it selected)
   and plugin commands work on the real files. Nothing can be created, pasted, renamed, deleted or dropped in a
-  virtual folder (like the trash). The tab and window title show the argument's last part (else the folder's
+  virtual folder (like the trash), unless the plugin made it editable (0.5, below). The tab and window title show the argument's last part (else the folder's
   title), the address bar "<title> › <argument>", tab and address bar use the folder's icon; `VIRTUAL_FOLDER_COLUMN`
   adds the "Folder" column. Folder data for a virtual folder names its items by their full paths. A virtual folder
   is not cached (it is read each time it is shown) and gets no folder events; the plugin refreshes it with
   `refresh(<its path>)` – a path without an argument refreshes it with every argument, in every window. While the
   plugin does not run, the list says so; when it registers the folder, lists showing one of its virtual folders read
   it again.
+
+- **Addressing (0.5):** calls that act on a list, a tab or a window take an `FmListRef` (SDK `ListRef`): a window id
+  (`get_windows`; empty: the window the user works in, or the window of the tab), a tab id (0: the window's active
+  tab) and a pane – `PANE_ACTIVE` (the list with the focus; for a tab that is not active, that tab's own list),
+  `PANE_TAB` (the tab's own list), `PANE_SECOND` (the window's second list, reported with its window's active tab).
+  Tab ids are unique in the process and never 0. A tab whose list does not exist yet (restored, never shown) or a
+  terminal tab has no items and no selection; changing its list answers `NOT_FOUND`.
+- **Blocking calls (0.5):** the information queries, `select`, `cancel_operation`, `undo`, `redo`, `tab_action`,
+  `window_action`, `run_command`, `terminal_send` and `set_favorite` wait for filemar's answer (at most
+  `QUERY_TIMEOUT_MS`, 3 s) and return a real status: `NOT_FOUND` for a window, tab, list, group, column or command
+  that does not exist, `UNSUPPORTED` for what this filemar or platform cannot do, `INVALID_ARGUMENT` for what the
+  host refuses without asking filemar, `FAILED` otherwise (also while a dialog or overlay is open, for `run_command`).
+  Calling them from `invoke` blocks the plugin's thread, which is allowed.
+- **Information (0.5):** `get_list` items carry their full real `path` (also in search results, the trash and
+  virtual folders) and, while the view is grouped, their `group`. `get_selection` (one list) and `get_selections`
+  (every tab's list and every second list: window, tab, pane, folder, full paths in the shown order, the focused item,
+  which list is active) read selections; `get_windows`' tabs say whether they are pinned, their group id (stable
+  while the group exists), view and kind (folder, terminal, virtual). `get_commands` lists filemar's commands as the
+  command palette does (id, title, shortcut, enabled in the window the user works in); `get_trash` the trash (an
+  opaque id, original path, deletion time, size, folder or not; read on a worker).
+- **Selecting (0.5):** `select` replaces, adds to, removes from or toggles the selection of any list with items given
+  by full path (names are not accepted: they are ambiguous in virtual folders), all items, none, the inverse or name
+  patterns (`*.jpg;*.png`), and can focus an item. With `folder` set it answers `NOT_FOUND` unless the list shows
+  that folder. While the list loads (right after `navigate`, say) the answer waits for the load, so a plugin can
+  navigate and select without polling; a slow folder can reach the timeout. The answer says how many items matched.
+  Search results are not waited for. Matching in a real folder compares only names below it, without allocating per
+  item, so selecting 100,000 paths is fast. `EVENT_SELECTION` now comes for every list (tab, pane, the focused item).
+- **File operations (0.5):** `file_operation` runs every kind of filemar's engine as a task of the operations panel
+  in the window `list` names, on that window's undo stack: copy, move, copy to a new name (`OP_COPY_AS`, also a
+  duplicate in the same folder), trash, delete, rename one item or many in any folders (one undo step), compress
+  (zip, tar, tar.gz, tar.xz, tar.zst; level 0–9 – tar.zst stores at 0 and is zstd's "fastest" above), extract (every
+  format filemar reads), new folder / file at a full path, links (`OP_LINK`: shell links where the platform has them,
+  else symbolic links) and symbolic links, restore from the trash (ids from `get_trash`), empty the trash, set
+  attributes and times (`FmAttributes`; on Linux hidden and the creation time fail per item). Conflicts follow
+  `conflict`: ask (filemar's dialog), skip, replace or keep both. `OPF_SELECT` selects the results in `list` when
+  done (otherwise a plugin's operation never moves the user's selection). Permanent deletion and emptying the trash
+  always ask the user first; Cancel ends them `RESULT_CANCELLED`. Subscribers of `EVENT_OPERATION_PROGRESS` get the
+  progress (fraction, bytes, current item; at most 4 per second per operation); `EVENT_OPERATION` with the result
+  and errors always comes. `cancel_operation` cancels one of the plugin's operations. `undo` / `redo` act on a
+  window's undo stack like Ctrl+Z / Ctrl+Y (`NOT_FOUND` when there is nothing to revert or a revert runs). After every
+  operation, lists showing the trash and plugin folders with an item below a changed folder are read again.
+- **Tabs and windows (0.5):** `tab_action` activates, closes, pins and unpins a tab, moves it into a group, makes a
+  new group (returns its id), ungroups it, renames its group, and sets its list's view, sort (a built-in column or
+  `plugin:<column id>` of the calling plugin), grouping (kept by that list whatever the grouping setting says, until
+  the user picks another) or quick filter. `window_action` focuses or closes a window (closing the last one behaves
+  like its close button).
+- **General (0.5):** `run_command` runs any of filemar's commands by id in a window (`UNSUPPORTED` while it is
+  disabled); `start_search` searches a list (navigating first if `folder` differs) in the folder, subfolders or
+  contents; `show_properties`, `open_with` (filemar's dialog), `open_terminal` (a terminal tab, the shell panel or the
+  system's terminal; empty folder: the focused list's), `terminal_send` (text to the active shell of a tab),
+  `set_favorite` (favorite folder, favorite file or pinned entry, on or off; through Settings → Places, so system pins
+  follow) and `show_preview` (pins a path in quick look or the preview pane until the user moves on). Properties and
+  Open with are not shown while another dialog is open; the status bar says so.
+- **Status bar progress (0.5):** `progress_start` with `PROGRESS_STATUS_BAR` shows the progress in every window's
+  status bar instead of a card: "title – text" with a slim bar and a ✕ when cancellable; several show "{} tasks" with
+  one bar over their mean and a tooltip listing them.
+- **Cell texts and tinted rows (0.5):** `FmFolderData` can give an item a text in one of the plugin's columns (name,
+  column, text) instead of registering one mark per value; it is drawn instead of the marks, and sorting, groups
+  (named by it, in natural order; a cell and a mark with the same label share a group) and the quick filter chip use
+  it. A mark with `MARK_TINT_ROW` tints the item's row with its color in every view (the selection replaces it).
+- **Editable virtual folders (0.5):** with `VIRTUAL_EDITABLE`, delete, rename, cut, copy and drag act on the items'
+  real paths; New, Paste, drops, links, Compress and the like stay off in every virtual folder. An inline rename keeps
+  the item in place. `FmProvideRequest::reason` is `PROVIDE_FIRST` the first time a list shows the folder, else
+  `PROVIDE_REFRESH`; `FmProvided::selected` replaces the selection after loading (usually sent for `PROVIDE_FIRST`
+  only); a refresh keeps the user's selection minus what is gone. The folder's default sort, grouping and view apply
+  when it is first shown.
 
 ## A plugin's folder
 
@@ -426,6 +498,63 @@ impl Plugin for Tags {
 filemar_plugin_api::export_plugin!(Tags);
 ```
 
+Selecting, a file operation and a tab action (API 0.5). `invoke` runs on the plugin's thread, so the blocking calls
+may wait there:
+
+```rust
+use filemar_plugin_api::{
+    ArchiveFormat, Command, Conflict, Event, FileOperation, Host, Invocation, ListColumn, ListRef, OperationOptions,
+    OperationResult, Plugin, Select, SelectItems, SelectMode, TabAction,
+};
+
+struct Pack { host: Host }
+
+impl Plugin for Pack {
+    fn load(host: Host) -> Result<Self, String> {
+        host.register_command(&Command { id: "pack", title: "Pack the pictures", ..Command::default() })
+            .map_err(|e| e.to_string())?;
+        Ok(Pack { host })
+    }
+
+    fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
+        let host = self.host;
+        let folder = invocation.folder();
+        // Select the pictures of the shown folder (blocks until filemar answered; waits while the list loads).
+        let select = Select {
+            list: ListRef::ACTIVE,
+            folder: Some(folder),
+            mode: SelectMode::Replace,
+            items: SelectItems::Pattern("*.jpg;*.png"),
+            focus: None,
+        };
+        let matched = host.select(&select).map_err(|e| e.to_string())?;
+        if matched == 0 {
+            return Ok(());
+        }
+        // Compress them with filemar's engine: a task in the operations panel, undoable with Ctrl+Z.
+        let pictures = host.selection(&ListRef::ACTIVE).map_err(|e| e.to_string())?.paths;
+        let sources: Vec<&str> = pictures.iter().map(String::as_str).collect();
+        let archive = format!("{folder}/pictures.tar.xz");
+        let operation =
+            FileOperation::Compress { sources: &sources, archive: &archive, format: ArchiveFormat::TarXz, level: None };
+        let options = OperationOptions { conflict: Conflict::KeepBoth, select: true, list: ListRef::ACTIVE };
+        host.file_operation(&operation, &options).map_err(|e| e.to_string())?;
+        // Show the newest files first in this tab.
+        let sort = TabAction::SetSort { column: ListColumn::Modified, descending: true };
+        host.tab_action(&ListRef::ACTIVE, &sort).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    fn event(&mut self, event: &Event<'_>) {
+        if let Event::Operation { result: OperationResult::Failed(errors), .. } = event {
+            self.host.show_status(errors, true);
+        }
+    }
+}
+
+filemar_plugin_api::export_plugin!(Pack);
+```
+
 `crates/filemar-plugin-host/tests/fault-plugin` is a complete (test) plugin that uses the whole API: commands `ok`
 (with a status message and a status bar item that counts its runs), `fail`, `crash` and `hang`, context menu
 entries for `ok` (files and folders, optical drives) and `fail` (background); a column "Fault" with a mark for
@@ -443,14 +572,17 @@ the "Folder" column and the marks; refreshed when a new folder is shown) and the
 "Fault status bar progress" (toolbar: Status bar) shows a cancellable progress in the status bar, names with an "e"
 tint their rows, a column "Initial" holds each `.txt` file's first letter as a cell text (sorts, groups, filters),
 and "Text files" is editable, sorts by "Initial", groups by "Fault", shows details and preselects the names with an
-"e" the first time a list shows it. To try
+"e" the first time a list shows it; the command `api` makes one 0.5 call that the self-test wrote into its storage
+folder and writes the answer back (`api.rs`, `api_ops.rs`), and "All files" lists a whole folder with a cell text per
+item (the 100k benchmark). To try
 it in filemar, build it (`cargo build --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml`) and
 put `libfilemar_fault_plugin.so`, `i18n/` and a `plugin.toml` (`api = "0.5"`, `library = "filemar_fault_plugin"`)
 into a folder below `<config>/plugins/`.
 
 ## Writing a plugin in another language
 
-Export two C functions (see `crates/filemar-plugin-api/src/abi.rs` for every type and rule):
+Export two C functions (see `crates/filemar-plugin-api/src/abi/` for every type and rule; its rustdoc is the
+reference):
 
 ```c
 uint32_t filemar_plugin_api_version(void);                       // (major << 16) | minor
@@ -494,3 +626,12 @@ settings and progress), and `tests/host_process.rs` with the real host process a
 `target/tmp/fault-plugin` by the test itself: commands `ok`, `crash`, `hang`, a folder event answered from the
 plugin's thread, queries answered through `PluginHost::reply`, a preview through `ProviderClient`, the exit event
 before the host ends; a storage folder named `crash-on-load` / `hang-on-load` fails while loading).
+`runtime/api05_tests.rs` checks every 0.5 call, field and refusal of the host.
+
+filemar's side of 0.5 is checked by the self-test group `plugins` (`crates/filemar/src/bench/checks/plugins*.rs`,
+`FILEMAR_BENCH_ONLY=plugins`, headless on Linux with `scripts/headless.sh run`): it installs the fault plugin into a
+temporary config (`FILEMAR_BENCH_FAULT`, else `target/fault-plugin/debug/`) and drives the API through its `api`
+command – every `OP_*` on a temporary folder, the selection modes (also `navigate` followed by `select`), tab
+actions, `run_command`, the status bar progress, tinted rows and cells, the "Text files" preselection and defaults,
+Delete there with the refresh, Ctrl+Z / redo – and logs the 100k benchmarks (listing a 100k virtual folder with cell
+texts, selecting all its paths and a pattern) and own memory against the 100 MB budget.
