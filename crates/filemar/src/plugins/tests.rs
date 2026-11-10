@@ -183,3 +183,30 @@ fn ui_contributions_settings_and_progress_go_with_their_plugin() {
     p.apply(HostEvent::Disabled { plugin: "a".into(), cause: LossCause::Hang });
     assert!(p.ui.command_bar().next().is_none() && !p.settings.has("a") && p.notes.progress.is_empty());
 }
+
+#[test]
+fn large_folder_data_no_list_shows_is_dropped() {
+    use filemar_plugin_host::client::{Cell, FolderData};
+    let mut p = plugins(&["a"]);
+    let data = |folder: &str, n: usize| {
+        let cell = |i: usize| Cell { name: format!("f{i}"), column: "c".into(), text: "X".into() };
+        FolderData {
+            folder: folder.into(),
+            marks: Vec::new(),
+            status: String::new(),
+            cells: (0..n).map(cell).collect(),
+        }
+    };
+    p.apply(HostEvent::FolderData { plugin: "a".into(), data: data("/shown", 30_000) });
+    let shown = p.folders.get(Path::new("/shown")).expect("set");
+    p.apply(HostEvent::FolderData { plugin: "a".into(), data: data("/big", 30_000) });
+    p.apply(HostEvent::FolderData { plugin: "a".into(), data: data("/small", 10) });
+    assert!(p.folders.get(Path::new("/big")).is_some(), "just set: a list may not have taken it yet");
+    p.folders.age(std::time::Duration::from_secs(3));
+    p.apply(HostEvent::FolderData { plugin: "a".into(), data: data("/small", 10) });
+    assert!(p.folders.get(Path::new("/big")).is_none(), "no list holds it and it is large");
+    assert!(p.folders.get(Path::new("/small")).is_some());
+    assert!(p.folders.get(Path::new("/shown")).is_some(), "a list holds it");
+    let same = |a: &std::sync::Arc<_>, b: &std::sync::Arc<_>| std::sync::Arc::ptr_eq(a, b);
+    assert!(same(&shown, &p.folders.get(Path::new("/shown")).unwrap()));
+}

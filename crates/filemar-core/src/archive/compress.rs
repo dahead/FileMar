@@ -37,6 +37,9 @@ pub fn archive_name(dir: &Path, sources: &[PathBuf], format: ArchiveFormat) -> P
         .expect("a free name")
 }
 
+/// Bytes a tar stream adds per item at most: its header block and the padding of its data to a whole block.
+const TAR_ITEM_OVERHEAD: u64 = 1024;
+
 /// Writes `sources` into the new archive `target` (`level` 0–9, `None`: [`DEFAULT_LEVEL`]), reporting bytes read to
 /// `progress`. A partial archive is deleted on error or cancellation. 7z cannot be written.
 pub fn compress(
@@ -59,7 +62,7 @@ pub fn compress(
     let walk = Walk { sources, target, meter };
     let result = match format {
         ArchiveFormat::Zip => write_zip(&walk, file, level),
-        _ => super::write_tar::write(format, &walk, file, level),
+        _ => super::write_tar::write(format, &walk, file, level, bytes + items * TAR_ITEM_OVERHEAD),
     };
     if result.is_err() {
         let _ = fs::remove_file(target);

@@ -64,8 +64,6 @@ pub struct State {
     pub group: u64,
     /// The trash id of the trashed file.
     pub trash_id: String,
-    /// Whether `cancel_operation` was accepted.
-    pub cancelled: bool,
     /// The id of an operation whose end is checked later.
     pub pending: String,
     /// The paths of the 100k virtual folder's items.
@@ -212,9 +210,11 @@ fn setup(s: &mut State, e: &mut Env) {
     e.sort_by_name();
 }
 
-/// The active list's selected names, joined.
+/// The active list's selected names, sorted and joined (the list shows folders first).
 pub fn selected(e: &Env) -> String {
-    e.list_names().2.join(",")
+    let mut names = e.list_names().2;
+    names.sort();
+    names.join(",")
 }
 
 pub fn steps() -> Vec<StepFn<State>> {

@@ -246,25 +246,23 @@ fn delete(v: &mut Vec<StepFn<State>>) {
     v.push(checked(|s, e| e.check("OP_EMPTY_TRASH cancelled at the question", s.op == "cancelled", s.op.clone())));
 }
 
-/// `cancel_operation` on a running copy of a 256 MB file, and on an unknown id.
+/// `cancel_operation` on a copy that waits for the user's conflict decision (so it surely still runs), and on an
+/// unknown id.
 fn cancel(v: &mut Vec<StepFn<State>>) {
     v.push(checked(|s, _| {
-        let file = std::fs::File::create(s.dir("a").join("big.bin"));
-        let _ = file.and_then(|f| f.set_len(256 << 20));
+        let _ = std::fs::write(s.dir("a").join("conflict.txt"), "a");
+        let _ = std::fs::write(s.dir("b").join("conflict.txt"), "b");
     }));
-    v.push(send(op_a("copy", "ask", false, Some("b"), &["big.bin"])));
+    v.push(send(op_a("copy", "ask", false, Some("b"), &["conflict.txt"])));
     v.push(answer());
     v.push(checked(|s, e| {
         s.pending = if s.reply.ok { s.reply.value.clone() } else { String::new() };
-        e.check("OP_COPY of a large file started", s.reply.ok, s.reply.text());
+        e.check("OP_COPY with a conflict to decide started", s.reply.ok, s.reply.text());
     }));
     call(
         v,
         |s| vec!["cancel".into(), s.pending.clone()],
-        |s, e| {
-            s.cancelled = s.reply.ok;
-            e.note(format!("cancel_operation: {}", s.reply.text()));
-        },
+        |s, e| e.check("cancel_operation finds the running copy", s.reply.ok, s.reply.text()),
     );
     v.push(step(|s: &mut State, e: &mut Env| {
         if s.off || s.pending.is_empty() {
@@ -275,20 +273,17 @@ fn cancel(v: &mut Vec<StepFn<State>>) {
                 s.op = text.trim().to_owned();
                 Flow::Next
             }
-            Err(_) if e.wait_while(true, Duration::from_secs(30)) => Flow::Wait,
+            Err(_) if e.wait_while(true, Duration::from_secs(10)) => Flow::Wait,
             Err(_) => Flow::Next,
         }
     }));
     v.push(checked(|s, e| {
-        // Cancelled while it ran, or it was already done (then the cancel finds nothing).
-        let ok = if s.cancelled { s.op == "cancelled" } else { s.op == "done" };
+        let kept = std::fs::read_to_string(s.dir("b").join("conflict.txt")).unwrap_or_default();
         e.check(
-            "cancel_operation ends the copy cancelled (or it had ended)",
-            ok,
-            format!("cancel ok: {}, {}", s.cancelled, s.op),
+            "cancel_operation ends it cancelled, the target untouched",
+            s.op == "cancelled" && kept == "b",
+            s.op.clone(),
         );
-        let _ = std::fs::remove_file(s.dir("a").join("big.bin"));
-        let _ = std::fs::remove_file(s.dir("b").join("big.bin"));
     }));
     call(
         v,

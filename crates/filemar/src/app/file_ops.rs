@@ -194,13 +194,17 @@ impl Root {
     }
 
     /// Lists of this window showing one of `folders` read it again (a drag out of the window moved files: the
-    /// target may be on a file system the watcher does not see).
+    /// target may be on a file system the watcher does not see), and so do plugin folders with items there.
     pub(super) fn refresh_folders(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
         let case = Shared::get(cx).platform.path_case();
         for list in self.all_lists() {
             let shown = list.read(cx).folder().to_path_buf();
             if folders.iter().any(|f| case.path_key(f) == case.path_key(&shown)) {
                 list.update(cx, |l, cx| l.refresh_selecting(None, cx));
+            } else {
+                // A plugin's virtual folder with items in the changed folders (undo and redo do not go through
+                // the operations panel, whose end rechecks them).
+                list.update(cx, |l, cx| l.recheck_plugin_folder(folders, cx));
             }
         }
     }

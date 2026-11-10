@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 12 done (2026-11-10; package 12's self-test is written but not run yet, see its "Done as"); next is work package 13. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 12 done (2026-11-10); next is work package 13. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -502,10 +502,17 @@ every UI package.
     `FILEMAR_BENCH_ONLY=plugins` covers them; screenshots stay `headless.sh shot`. The benchmarks are part of the
     group, not criterion benches: a new fault virtual folder "All files" lists the 100k folder with a cell text per
     item; logged are the time until listed and until the cells show, `select` of all 100k paths and of a pattern
-    (the plugin's call time), and own memory against the budget. The trash is never emptied (the question is
-    cancelled); `cancel_operation` races a 256 MB copy and accepts "already done" when the cancel finds nothing.
-    **Not run**: this host (`dh-arch-sc`) has no sway/wtype/Xvfb; the first run on a Linux machine with sway (and on
-    Windows) will need fixes.
+    (the plugin's call time), and own memory against the budget (measured 1 s after the selection, so the
+    request's short peak is not counted). The trash is never emptied (the question is cancelled);
+    `cancel_operation` is checked on a copy waiting for a conflict decision (a large copy raced the cancel).
+    Run headless on Linux (sway, llvmpipe): 95 passed. Fixed on the way: undo / redo now re-read plugin folders
+    with items in the changed folders (`refresh_folders`; they bypass the operations panel, so Ctrl+Z in "Text
+    files" did not bring the item back); tar.xz's dictionary is capped at the input's size like `xz` does (the
+    default level's match finder took 64 MiB even for a tiny archive); equal cell texts of one folder data message
+    share one string; IPC frame buffers over 256 KiB are released after the message (they kept the largest frame,
+    ~11 MiB after a 100k selection); `FolderCache` drops data no list holds once it exceeds 20,000 items (older
+    than 2 s; plugins send it again when the folder is shown). Own memory with the 100k virtual folder shown and
+    selected: 93–98 MB (budget 100 MB, thumbnails on), so it is tight. Not run on Windows.
 13. **i18n and docs**: German entries for every new filemar text in `crates/filemar-core/src/i18n/de/*.rs`, the
     0.5 history line in `abi/mod.rs`, `docs/plugins.md` (status line and the 0.5 overview),
     `docs/fileman-features.md` (redo, compress formats) and

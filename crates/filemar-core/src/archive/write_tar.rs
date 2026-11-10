@@ -7,7 +7,8 @@ use super::format::ArchiveFormat;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 
-pub(super) fn write(format: ArchiveFormat, walk: &Walk, file: File, level: u32) -> io::Result<()> {
+/// `input`: about how many bytes the tar stream has (the files' sizes plus the tar overhead).
+pub(super) fn write(format: ArchiveFormat, walk: &Walk, file: File, level: u32, input: u64) -> io::Result<()> {
     let out = BufWriter::with_capacity(256 * 1024, file);
     match format {
         ArchiveFormat::Tar => tar_into(walk, out)?.flush(),
@@ -16,12 +17,23 @@ pub(super) fn write(format: ArchiveFormat, walk: &Walk, file: File, level: u32) 
             tar_into(walk, gz)?.finish()?.flush()
         }
         ArchiveFormat::TarXz => {
-            let xz = lzma_rust2::XzWriter::new(out, lzma_rust2::XzOptions::with_preset(level))?;
+            let xz = lzma_rust2::XzWriter::new(out, xz_options(level, input))?;
             tar_into(walk, xz)?.finish()?.flush()
         }
         ArchiveFormat::TarZst => zstd(walk, out, level),
         ArchiveFormat::Zip | ArchiveFormat::SevenZ => Err(io::Error::other("not a tar format")),
     }
+}
+
+/// The xz options of `level`, with the dictionary no larger than the input (as the `xz` tool does): the encoder's
+/// match finder takes several times the dictionary's size (64 MiB at the default level), which a small archive
+/// does not need; a dictionary larger than the input compresses no better.
+pub(super) fn xz_options(level: u32, input: u64) -> lzma_rust2::XzOptions {
+    let mut options = lzma_rust2::XzOptions::with_preset(level);
+    let needed = input.max(u64::from(lzma_rust2::DICT_SIZE_MIN)).next_power_of_two();
+    let dict = &mut options.lzma_options.dict_size;
+    *dict = (*dict).min(u32::try_from(needed).unwrap_or(u32::MAX));
+    options
 }
 
 /// Writes every item as a tar stream into `out` and returns it after the end-of-archive blocks.

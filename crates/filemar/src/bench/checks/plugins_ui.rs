@@ -119,7 +119,11 @@ fn text_files(v: &mut Vec<StepFn<State>>) {
     }));
     v.push(until(Duration::from_secs(10), move |s, e| s.off || (fox(s) && shown(e, "fox.txt"))));
     v.push(checked(move |s, e| {
-        e.check("Ctrl+Z brings it back into the virtual folder", fox(s) && shown(e, "fox.txt"), "");
+        e.check(
+            "Ctrl+Z brings it back into the virtual folder",
+            fox(s) && shown(e, "fox.txt"),
+            format!("on disk: {}, shown: {}", fox(s), shown(e, "fox.txt")),
+        );
         e.run(Cmd::Redo);
     }));
     v.push(until(Duration::from_secs(10), move |s, e| s.off || (!fox(s) && !shown(e, "fox.txt"))));
@@ -197,6 +201,9 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
             );
         },
     );
+    // The memory held with the folder shown and selected, not the selection request's short peak: the allocator
+    // gives freed memory back after its purge delay.
+    v.push(super::super::check::sleep(Duration::from_secs(1)));
     v.push(checked(|_, e| {
         let budget = super::super::memory::BUDGET_MB;
         let own = crate::allocator::own_memory(e.shared().platform).map(|b| b as f64 / (1024.0 * 1024.0));

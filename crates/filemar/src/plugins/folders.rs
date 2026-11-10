@@ -14,9 +14,14 @@ use gpui::{Rgba, SharedString};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// Folders kept at most; the least recently set go first.
 const MAX_FOLDERS: usize = 256;
+/// Items with marks or cells kept of folders no list shows (a 100k folder's cell texts are ~25 MB).
+const MAX_UNSHOWN_ENTRIES: usize = 20_000;
+/// Data younger than this is never dropped for its size (the list showing it may not have taken it yet).
+const TAKE_TIME: Duration = Duration::from_secs(2);
 
 /// The marks of one item: one (no allocation of its own) or several, in the plugin's order.
 #[derive(Debug)]
@@ -65,6 +70,11 @@ pub struct FolderMarks {
 }
 
 impl FolderMarks {
+    /// How many items have marks or cells here (what the data's size goes by).
+    fn entries(&self) -> usize {
+        self.plugins.iter().map(|p| p.items.len() + p.cells.values().map(HashMap::len).sum::<usize>()).sum()
+    }
+
     /// Whether `plugin` has data for the folder (its columns show).
     pub fn has(&self, plugin: &str) -> bool {
         self.plugins.iter().any(|p| p.plugin == plugin)
@@ -124,7 +134,8 @@ impl FolderMarks {
 /// The folder data of every running plugin.
 #[derive(Default)]
 pub struct FolderCache {
-    folders: HashMap<PathBuf, (Arc<FolderMarks>, u64)>,
+    /// Folder → its data, the generation that set it and when.
+    folders: HashMap<PathBuf, (Arc<FolderMarks>, u64, Instant)>,
     /// Bumped on every change: a list compares it with the one it last read and fetches its folder's data again.
     pub generation: u64,
 }
@@ -132,7 +143,7 @@ pub struct FolderCache {
 impl FolderCache {
     /// The data of `folder`, if any plugin set some.
     pub fn get(&self, folder: &Path) -> Option<Arc<FolderMarks>> {
-        self.folders.get(folder).map(|(marks, _)| marks.clone())
+        self.folders.get(folder).map(|(marks, ..)| marks.clone())
     }
 
     /// Takes `plugin`'s data of a folder, replacing its previous data there. Marks the plugin did not register are
@@ -159,14 +170,34 @@ impl FolderCache {
         let mut plugins: Vec<Arc<PluginFolder>> = self
             .folders
             .get(&folder)
-            .map(|(marks, _)| marks.plugins.iter().filter(|p| p.plugin != plugin).cloned().collect())
+            .map(|(marks, ..)| marks.plugins.iter().filter(|p| p.plugin != plugin).cloned().collect())
             .unwrap_or_default();
         plugins.push(part);
-        self.folders.insert(folder, (Arc::new(FolderMarks { plugins }), generation));
-        if self.folders.len() > MAX_FOLDERS
-            && let Some(oldest) = self.folders.iter().min_by_key(|(_, (_, set))| *set).map(|(f, _)| f.clone())
-        {
-            self.folders.remove(&oldest);
+        self.folders.insert(folder.clone(), (Arc::new(FolderMarks { plugins }), generation, Instant::now()));
+        self.trim(&folder);
+    }
+
+    /// Keeps at most [`MAX_FOLDERS`] folders, and the data no list shows (only the cache holds it) within
+    /// [`MAX_UNSHOWN_ENTRIES`]; the least recently set go first. A plugin sends a folder's data again when it is shown.
+    /// `new` and data set in the last [`TAKE_TIME`] stay: the lists showing them take them in their next frame.
+    fn trim(&mut self, new: &Path) {
+        let now = Instant::now();
+        let unshown = |(m, _, at): &(Arc<FolderMarks>, u64, Instant)| {
+            Arc::strong_count(m) == 1 && now.duration_since(*at) >= TAKE_TIME
+        };
+        let held = self.folders.iter().filter(|(f, e)| *f != new && unshown(e));
+        let mut held: usize = held.map(|(_, (m, ..))| m.entries()).sum();
+        while self.folders.len() > MAX_FOLDERS || held > MAX_UNSHOWN_ENTRIES {
+            let over_count = self.folders.len() > MAX_FOLDERS;
+            let oldest = self
+                .folders
+                .iter()
+                .filter(|(f, e)| *f != new && (over_count || unshown(e)))
+                .min_by_key(|(_, (_, set, _))| *set)
+                .map(|(f, e)| (f.clone(), unshown(e).then(|| e.0.entries())));
+            let Some((folder, entries)) = oldest else { break };
+            self.folders.remove(&folder);
+            held = held.saturating_sub(entries.unwrap_or(0));
         }
     }
 
@@ -184,6 +215,14 @@ impl FolderCache {
         self.drop_plugin_in(plugin, |_| true);
     }
 
+    /// Makes every entry `by` older (tests of [`TAKE_TIME`]).
+    #[cfg(test)]
+    pub fn age(&mut self, by: Duration) {
+        for (.., at) in self.folders.values_mut() {
+            *at = at.checked_sub(by).unwrap_or(*at);
+        }
+    }
+
     pub fn clear_all(&mut self) {
         if !self.folders.is_empty() {
             self.folders.clear();
@@ -193,7 +232,7 @@ impl FolderCache {
 
     fn drop_plugin_in(&mut self, plugin: &str, within: impl Fn(&Path) -> bool) {
         let mut changed = false;
-        self.folders.retain(|folder, (marks, _)| {
+        self.folders.retain(|folder, (marks, ..)| {
             if !within(folder) || !marks.has(plugin) {
                 return true;
             }

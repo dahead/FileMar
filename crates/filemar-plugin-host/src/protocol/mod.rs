@@ -185,7 +185,19 @@ pub fn write_frame<T: Serialize>(out: &mut impl Write, message: &T, buf: &mut Ve
         None => Err(io::Error::new(io::ErrorKind::InvalidInput, "message too large")),
     };
     *buf = bytes;
+    release_large(buf);
     result
+}
+
+/// A frame buffer keeps at most this much capacity between messages.
+const KEEP_BUFFER: usize = 256 * 1024;
+
+/// Gives a buffer that grew for a large message (a folder's data, a selection of 100k paths) back, instead of
+/// holding megabytes for the rest of the session.
+fn release_large(buf: &mut Vec<u8>) {
+    if buf.capacity() > KEEP_BUFFER {
+        *buf = Vec::new();
+    }
 }
 
 /// Reads one message written by [`write_frame`]; `UnexpectedEof` when the other side closed the connection.
@@ -199,7 +211,9 @@ pub fn read_frame<T: DeserializeOwned>(input: &mut impl Read, buf: &mut Vec<u8>)
     buf.clear();
     buf.resize(len as usize, 0);
     input.read_exact(buf)?;
-    postcard::from_bytes(buf).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+    let message = postcard::from_bytes(buf).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e));
+    release_large(buf);
+    message
 }
 
 /// A local socket shared by a reading and a writing thread (`&Stream` reads and writes; splitting is deprecated).
@@ -270,6 +284,17 @@ mod tests {
         let mut input = wire.as_slice();
         let read: Vec<FromHost> = (0..3).map(|_| read_frame(&mut input, &mut buf).unwrap()).collect();
         assert_eq!(read, messages);
+    }
+
+    #[test]
+    fn a_large_frame_does_not_keep_its_buffer() {
+        let big = FromHost::Log { plugin: 1, level: LogLevel::Info, text: "x".repeat(2 * KEEP_BUFFER) };
+        let (mut wire, mut buf) = (Vec::new(), Vec::new());
+        write_frame(&mut wire, &big, &mut buf).unwrap();
+        assert!(buf.capacity() <= KEEP_BUFFER);
+        let read: FromHost = read_frame(&mut wire.as_slice(), &mut buf).unwrap();
+        assert_eq!(read, big);
+        assert!(buf.capacity() <= KEEP_BUFFER);
     }
 
     #[test]

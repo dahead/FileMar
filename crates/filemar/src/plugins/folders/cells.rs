@@ -14,11 +14,20 @@ use std::sync::Arc;
 /// Column id → item name → cell text.
 pub(super) type Cells = HashMap<String, HashMap<String, SharedString>>;
 
-/// The cells of a folder data message by column (a later cell of the same item and column wins).
+/// The cells of a folder data message by column (a later cell of the same item and column wins). Equal texts share
+/// one string: a column holds few distinct values (an initial, a state, a group) for many items.
 pub(super) fn by_column(cells: Vec<Cell>) -> Cells {
     let mut out = Cells::new();
+    let mut shared: HashMap<String, SharedString> = HashMap::new();
     for Cell { name, column, text } in cells {
-        out.entry(column).or_default().insert(name, text.into());
+        let text = match shared.get(&text) {
+            Some(s) => s.clone(),
+            None => shared.entry(text).or_insert_with_key(|t| SharedString::from(t.clone())).clone(),
+        };
+        match out.get_mut(&column) {
+            Some(items) => items.insert(name, text),
+            None => out.entry(column).or_default().insert(name, text),
+        };
     }
     out
 }
