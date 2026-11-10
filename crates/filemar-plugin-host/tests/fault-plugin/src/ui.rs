@@ -33,13 +33,14 @@ fn dot(size: u32, rgb: [u8; 3]) -> Vec<u8> {
     rgba
 }
 
-const COMMANDS: [(&str, &str); 11] = [
+const COMMANDS: [(&str, &str); 12] = [
     ("ok", "ok"),
     ("fail", "fail"),
     ("crash", "crash"),
     ("hang", "hang"),
     ("dialogs", "Fault dialogs"),
     ("progress", "Fault progress"),
+    ("progress-bar", "Fault status bar progress"),
     ("notify", "Fault notification"),
     ("query", "Fault query"),
     ("navigate", "Fault navigate"),
@@ -75,6 +76,17 @@ pub fn register(host: &Host) -> Result<(), Error> {
         filter: true,
         ..Column::default()
     })?;
+    // API 0.5: per-item cell texts (the name's first letter, from `places::initial`).
+    host.register_column(&Column {
+        id: "initial",
+        title: "Initial",
+        width: 50,
+        align: Align::Center,
+        sort: true,
+        group: true,
+        filter: true,
+        ..Column::default()
+    })?;
     let pixels = disc(48);
     host.register_icon(&Icon { id: "disc", width: 48, height: 48, rgba: &pixels, drive_kinds: DriveKinds::OPTICAL })?;
     let green = dot(16, [0x2E, 0xA0, 0x57]);
@@ -90,8 +102,16 @@ pub fn register(host: &Host) -> Result<(), Error> {
         ..Mark::default()
     };
     host.register_mark(&txt)?;
-    let e =
-        Mark { id: "e", column: "fault", text: "E", label: "Has an e", color: Color::rgb(0xC06000), ..Mark::default() };
+    // API 0.5: a tinted row.
+    let e = Mark {
+        id: "e",
+        column: "fault",
+        text: "E",
+        label: "Has an e",
+        color: Color::rgb(0xC06000),
+        tint_row: true,
+        ..Mark::default()
+    };
     host.register_mark(&e)?;
     register_ui(host)?;
     crate::places::register(host)?;
@@ -104,6 +124,7 @@ fn register_ui(host: &Host) -> Result<(), Error> {
         ("tb-ok", "ok", "disc", ""),
         ("tb-dialogs", "dialogs", "", "Dialogs"),
         ("tb-progress", "progress", "", "Progress"),
+        ("tb-progress-bar", "progress-bar", "", "Status bar"),
         ("tb-query", "query", "", "Query"),
     ] {
         host.register_button(&Button { id, command, toolbar: "tools", icon, label })?;

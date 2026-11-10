@@ -21,20 +21,10 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
             host.show_dialog(&question).map_err(e)?;
             STEP.store(1, Ordering::Relaxed);
         }
-        "progress" => {
-            let seconds: u32 = host.setting("count").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
-            std::thread::spawn(move || {
-                let id = host.progress_start("Fault progress", ProgressFlags::CANCELLABLE);
-                let steps = seconds * 10;
-                for step in 0..=steps {
-                    if host.progress_cancelled(id) {
-                        break;
-                    }
-                    host.progress_update(id, Some(step as f32 / steps as f32), &format!("Step {step} of {steps}"));
-                    std::thread::sleep(Duration::from_millis(100));
-                }
-                host.progress_end(id);
-            });
+        "progress" => progress(host, "Fault progress", ProgressFlags::CANCELLABLE),
+        // API 0.5: the same in the status bar.
+        "progress-bar" => {
+            progress(host, "Fault status bar progress", ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR)
         }
         "notify" => {
             let name = host.setting("name").unwrap_or_default();
@@ -84,6 +74,23 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
     Ok(())
 }
 
+/// A progress over the setting "count" seconds, on a thread of its own.
+fn progress(host: Host, title: &'static str, flags: ProgressFlags) {
+    let seconds: u32 = host.setting("count").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
+    std::thread::spawn(move || {
+        let id = host.progress_start(title, flags);
+        let steps = seconds * 10;
+        for step in 0..=steps {
+            if host.progress_cancelled(id) {
+                break;
+            }
+            host.progress_update(id, Some(step as f32 / steps as f32), &format!("Step {step} of {steps}"));
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        host.progress_end(id);
+    });
+}
+
 /// Marks the `.txt` files of `folder` (on a thread of its own, as a real plugin would read a folder).
 fn mark_text_files(host: Host, folder: String) {
     std::thread::spawn(move || {
@@ -95,8 +102,11 @@ fn mark_text_files(host: Host, folder: String) {
             .collect();
         let marks: Vec<(&str, &str)> =
             names.iter().flat_map(|n| crate::places::marks_of(n).iter().map(move |m| (n.as_str(), *m))).collect();
+        let initials: Vec<String> = names.iter().map(|n| crate::places::initial(n)).collect();
+        let cells: Vec<(&str, &str, &str)> =
+            names.iter().zip(&initials).map(|(n, i)| (n.as_str(), "initial", i.as_str())).collect();
         let status = format!("Fault plugin: {} text files", names.len());
-        let _ = host.set_folder_data(&FolderData { folder: &folder, marks: &marks, status: &status, cells: &[] });
+        let _ = host.set_folder_data(&FolderData { folder: &folder, marks: &marks, status: &status, cells: &cells });
     });
 }
 
@@ -187,6 +197,6 @@ pub fn provide(host: Host, request: &ProvideRequest<'_>) -> Option<Provided> {
             ];
             Some(Provided::Rows(rows))
         }
-        ProviderKind::Folder => Some(crate::places::list(host, request.path)),
+        ProviderKind::Folder => Some(crate::places::list(host, request.path, request.reason)),
     }
 }

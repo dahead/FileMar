@@ -173,7 +173,7 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
     let commands = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::Command { .. }, .. }));
-    assert_eq!(commands.count(), 11);
+    assert_eq!(commands.count(), 12);
     let menu_items = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::MenuItem { .. }, .. }));
@@ -188,6 +188,14 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
         )
     });
     assert_eq!(places.count(), 3, "section, virtual folder and its entries");
+    let folder = events.iter().find_map(|e| match e {
+        HostEvent::Contributed { contribution: Contribution::VirtualFolder(f), .. } => Some(f),
+        _ => None,
+    });
+    let folder = folder.expect("the virtual folder");
+    assert_eq!(folder.flags & filemar_plugin_api::abi::VIRTUAL_EDITABLE, filemar_plugin_api::abi::VIRTUAL_EDITABLE);
+    assert_eq!((folder.sort.as_str(), folder.group_by.as_str()), ("plugin:initial", "fault"));
+    assert_eq!(folder.view, filemar_plugin_api::abi::VIEW_DETAILS);
 
     let call = h.invoke("faults", "ok");
     let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));

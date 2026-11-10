@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
 
-/// Above this many files a job shows a progress card.
+/// Above this many files a job shows its progress in the status bar.
 const PROGRESS_FROM: usize = 200;
 
 pub enum Job {
@@ -154,10 +154,10 @@ pub fn parents(paths: &[String]) -> Vec<String> {
     out
 }
 
-/// Runs `each` for every path, with a progress card when there are many; stops when the user cancels it.
+/// Runs `each` for every path, with a progress in the status bar when there are many; stops when the user cancels it.
 pub fn for_each_path(shared: &Shared, title: &str, paths: &[String], stop: &AtomicBool, mut each: impl FnMut(&Path)) {
-    let progress =
-        (paths.len() >= PROGRESS_FROM).then(|| shared.host.progress_start(title, ProgressFlags::CANCELLABLE));
+    let progress = (paths.len() >= PROGRESS_FROM)
+        .then(|| shared.host.progress_start(title, ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR));
     for (i, path) in paths.iter().enumerate() {
         if stop.load(Ordering::Relaxed) || progress.is_some_and(|p| shared.host.progress_cancelled(p)) {
             break;

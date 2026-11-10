@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 9 done (2026-11-10); next is work package 10. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 10 done (2026-11-10); next is work package 11. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -458,6 +458,16 @@ every UI package.
    "{} tasks". Not run in the app: this host has no sway/wtype (package 12).
 10. **Port the existing plugins**: git, tags, bluray and the fault plugin move to API 0.5. `plugin.toml`/`Cargo.toml`
     versions are bumped (minor, because they need filemar with 0.5).
+
+    Done as: the plugins already built against SDK 0.5 since package 3; versions git 1.2.0, bluray 1.2.0, tags
+    1.1.0 (`plugin.toml` and `Cargo.toml`). Tags shows the progress of its jobs over ≥ 200 files in the status bar
+    (`PROGRESS_STATUS_BAR`) instead of a card; its virtual folders stay read-only (an inline rename there would drop
+    the item on the next refresh: the index does not learn the new path). Git and Blu-ray need nothing of 0.5.
+    The fault plugin uses the 0.5 UI features package 12 checks: "Fault status bar progress" (toolbar: Status bar),
+    `MARK_TINT_ROW` on the "e" mark, a column "Initial" with cell texts (real folders and "Text files"), and "Text
+    files" is editable with sort `plugin:initial`, group by "fault", details view, and on `PROVIDE_FIRST` the names
+    with an "e" preselected. `tests/host_process.rs` checks the command count (12) and the folder's flags and defaults.
+    Not run in the app: this host has no sway/wtype (package 12).
 11. **Duplicate finder plugin**: details are settled first (§4), then implemented on the general API.
 12. **Verification**
     - A self-test group `plugins` in bench mode (`crates/filemar/src/bench/`), run with the fault plugin: every

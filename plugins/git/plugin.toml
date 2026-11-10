@@ -1,6 +1,6 @@
 id = "git"
 name = "Git"
-version = "1.1.0"
+version = "1.2.0"
 author = "filemar"
 description = "Shows the Git state of files and folders in repositories: a Git column, colored names and the branch in the status bar. Needs git."
 url = "https://codeberg.org/dahead/FileMar"

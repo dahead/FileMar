@@ -201,7 +201,7 @@ author = "…"                # optional
 description = "…"           # optional
 url = "https://…"           # optional, home page
 update_url = "https://…"    # optional
-api = "0.4"                 # plugin API the plugin is built for (major.minor)
+api = "0.5"                 # plugin API the plugin is built for (major.minor)
 library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
 ```
@@ -438,9 +438,13 @@ storage" (a copy through filemar's engine, its result in the status bar) and Ger
 "Fault" column sorts, groups and filters, `.txt` files whose name has an "e" get a second mark ("E"), and a navigation
 pane section "Fault places" holds the virtual folder "Text files" (every `.txt` file of the folders shown so far, with
 the "Folder" column and the marks; refreshed when a new folder is shown) and the plugin's storage folder (a dot);
-`ok` is in the menu of those entries. To try
+`ok` is in the menu of those entries. API 0.5: the query also asks for every list's selection and selects a path,
+"Fault status bar progress" (toolbar: Status bar) shows a cancellable progress in the status bar, names with an "e"
+tint their rows, a column "Initial" holds each `.txt` file's first letter as a cell text (sorts, groups, filters),
+and "Text files" is editable, sorts by "Initial", groups by "Fault", shows details and preselects the names with an
+"e" the first time a list shows it. To try
 it in filemar, build it (`cargo build --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml`) and
-put `libfilemar_fault_plugin.so`, `i18n/` and a `plugin.toml` (`api = "0.4"`, `library = "filemar_fault_plugin"`)
+put `libfilemar_fault_plugin.so`, `i18n/` and a `plugin.toml` (`api = "0.5"`, `library = "filemar_fault_plugin"`)
 into a folder below `<config>/plugins/`.
 
 ## Writing a plugin in another language

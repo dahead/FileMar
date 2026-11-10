@@ -12,6 +12,11 @@
 //!
 //! API 0.4 ([`places`]): the column sorts, groups and filters; names with an "e" get a second mark; a navigation
 //! pane section with a virtual folder of every text file shown so far.
+//!
+//! API 0.5: `query` asks for every list's selection and selects by path, `copy` starts a file operation, "Fault
+//! status bar progress" shows its progress in the status bar, names with an "e" tint their rows, the column
+//! "Initial" holds per-item cell texts, and the virtual folder is editable with a default sort, grouping, view and a
+//! preselection ([`places`]).
 
 mod places;
 mod ui;
