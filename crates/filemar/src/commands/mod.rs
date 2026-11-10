@@ -47,6 +47,7 @@ pub enum Cmd {
     Exit,
     // Edit
     Undo,
+    Redo,
     Cut,
     Copy,
     Paste,

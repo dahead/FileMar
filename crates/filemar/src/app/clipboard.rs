@@ -143,7 +143,7 @@ impl Root {
     /// Links of `kind` to `sources` in `target`, as a job of the operations panel; the new links can be undone like
     /// a copy.
     pub fn make_links(&mut self, kind: LinkKind, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
-        let spec = ops::JobSpec::Links { sources, target, names: Vec::new(), kind };
+        let spec = ops::JobSpec::Links { sources, target, names: Vec::new(), kind, shell: false };
         ops::start_job(spec, filemar_core::file_ops::ConflictPolicy::Ask, &self.id, None, cx);
     }
 

@@ -32,6 +32,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Exit", "Beenden"),
     // ---- Edit
     ("Undo", "Rückgängig"),
+    ("Redo", "Wiederholen"),
     ("Cut", "Ausschneiden"),
     ("Copy", "Kopieren"),
     ("Paste", "Einfügen"),

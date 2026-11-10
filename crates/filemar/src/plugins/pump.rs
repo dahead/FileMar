@@ -131,7 +131,7 @@ pub fn show(notice: Notice, cx: &mut App) {
             refresh_everywhere(&of_plugin, cx);
         }
         Notice::Repaint => {}
-        Notice::Query { plugin: _, query, request } => super::queries::answer(query, request, cx),
+        Notice::Query { plugin, query, request } => super::queries::answer(&plugin, query, request, cx),
         Notice::Action { plugin, action } => super::actions::run(plugin, action, cx),
         Notice::FolderEvents(plugin) => {
             let folders: Vec<std::path::PathBuf> = Windows::get(cx)

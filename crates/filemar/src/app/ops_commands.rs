@@ -16,7 +16,12 @@ impl Root {
             return;
         }
         match cmd {
-            Cmd::Undo => self.undo(window, cx),
+            Cmd::Undo => {
+                self.undo(window, cx);
+            }
+            Cmd::Redo => {
+                self.redo(window, cx);
+            }
             Cmd::Delete => self.delete_selected(false, window, cx),
             Cmd::DeletePermanently => self.delete_selected(true, window, cx),
             Cmd::ShowFileOperations => self.fops.panel_open = true,

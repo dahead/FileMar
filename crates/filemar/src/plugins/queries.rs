@@ -1,15 +1,18 @@
 //! Answering the plugins' queries on the UI thread: the information queries (`info.rs`), the clipboard (its files
 //! read on a worker, the platform's clipboard may block) and selecting (`select.rs`, answered once the list is
-//! loaded).
+//! loaded), and the file operations' cancel, undo and redo.
 //!
-//! Until work packages 7 and 8 of `docs/plugin-api-0.5-plan.md`, their queries answer `UNSUPPORTED`.
+//! Until work package 8 of `docs/plugin-api-0.5-plan.md`, its queries answer `UNSUPPORTED`.
 
 use super::info;
+use super::targets::recent_window;
+use crate::ops::Operations;
 use crate::shared::Shared;
+use crate::windows::Windows;
 use filemar_plugin_host::client::{Clipboard, Query, QueryId, Reply};
-use gpui::App;
+use gpui::{App, BorrowAppContext as _};
 
-pub fn answer(query: QueryId, request: Query, cx: &mut App) {
+pub fn answer(plugin: &str, query: QueryId, request: Query, cx: &mut App) {
     let Some(replier) = Shared::get(cx).plugins.host().map(|h| h.replier()) else { return };
     let reply = match request {
         Query::List(list) => info::list(&list, cx),
@@ -31,7 +34,22 @@ pub fn answer(query: QueryId, request: Query, cx: &mut App) {
             return;
         }
         Query::Select(select) => return super::select::select(query, select, replier, cx),
+        Query::CancelOperation(id) => {
+            let cancelled = cx.has_global::<Operations>()
+                && cx.update_global::<Operations, _>(|ops, _| ops.cancel_plugin(plugin, id));
+            if cancelled { Reply::ok(0) } else { Reply::NOT_FOUND }
+        }
+        Query::Undo(window) => undo(&window, false, cx),
+        Query::Redo(window) => undo(&window, true, cx),
         _ => Reply::UNSUPPORTED,
     };
     replier.reply(query, reply);
+}
+
+/// Starts undo (or redo) in `window` (empty: the window the user works in); `NOT_FOUND` when there is no such
+/// window or nothing to undo.
+fn undo(window: &str, redo: bool, cx: &mut App) -> Reply {
+    let handle = if window.is_empty() { recent_window(cx) } else { Windows::get(cx).handle_of(window) };
+    let started = handle.and_then(|h| h.update(cx, |root, window, cx| root.plugin_undo(redo, window, cx)).ok());
+    if started == Some(true) { Reply::ok(0) } else { Reply::NOT_FOUND }
 }

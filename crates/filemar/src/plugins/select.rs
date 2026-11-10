@@ -8,7 +8,7 @@ use filemar_plugin_api::abi::{
     SELECT_ADD, SELECT_ALL, SELECT_INVERT, SELECT_NONE, SELECT_PATHS, SELECT_PATTERN, SELECT_REMOVE, SELECT_REPLACE,
     SELECT_TOGGLE,
 };
-use filemar_plugin_host::client::{QueryId, Replier, Reply, Select};
+use filemar_plugin_host::client::{ListRef, QueryId, Replier, Reply, Select};
 use gpui::App;
 
 /// Answers a `Query::Select`, now or when the list's load is done.
@@ -20,6 +20,22 @@ pub fn select(query: QueryId, select: Select, replier: Replier, cx: &mut App) {
     let Some(list) = list else { return replier.reply(query, Reply::NOT_FOUND) };
     let answer = SelectAnswer::new(move |matched| replier.reply(query, matched.map_or(Reply::NOT_FOUND, Reply::ok)));
     list.update(cx, |l, cx| l.plugin_select(select.folder, request, answer, cx));
+}
+
+/// `OPF_SELECT`: the list reads its folder again and then selects `paths` (those in its folder), the first one
+/// focused. Nobody waits for the answer.
+pub fn select_results(list: &ListRef, paths: Vec<std::path::PathBuf>, cx: &mut App) {
+    let (tab, pane) = (list.tab, list.pane);
+    let list = window_of(list, cx)
+        .and_then(|handle| handle.read_with(cx, |root, _| root.plugin_list_entity(tab, pane)).ok().flatten());
+    let Some(list) = list else { return };
+    let paths: Vec<String> = paths.into_iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    let focus = paths.first().cloned().unwrap_or_default();
+    let request = SelectRequest { mode: SelectMode::Replace, what: SelectWhat::Paths(paths), focus };
+    list.update(cx, |l, cx| {
+        l.refresh(cx);
+        l.plugin_select(String::new(), request, SelectAnswer::new(|_| {}), cx);
+    });
 }
 
 /// The request in the list's terms; `None` for an unknown mode or kind (the host refuses those already).

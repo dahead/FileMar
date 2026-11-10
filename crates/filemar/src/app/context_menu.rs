@@ -175,6 +175,7 @@ impl Root {
         let read_only = list.is_read_only();
         match cmd {
             Cmd::Undo => self.can_undo(),
+            Cmd::Redo => self.can_redo(),
             Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::Rename => list.has_selection() && !read_only,
             Cmd::Paste
             | Cmd::PasteAsLink

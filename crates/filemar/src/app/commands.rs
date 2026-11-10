@@ -109,6 +109,7 @@ impl Root {
                 s.save_settings();
             }),
             Cmd::Undo
+            | Cmd::Redo
             | Cmd::Delete
             | Cmd::DeletePermanently
             | Cmd::ShowFileOperations

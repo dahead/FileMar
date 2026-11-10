@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 6 done (2026-11-10); next is work package 7. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 7 done (2026-11-10); next is work package 8. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -387,6 +387,25 @@ every UI package.
    focused item for each changed list. `plugins/select.rs` resolves the `ListRef` (`Root::plugin_list_entity`).
 7. **filemar: file operation actions**: dispatch for every `OP_*`, confirmation dialogs for `OP_DELETE` and
    `OP_EMPTY_TRASH`, `cancel_operation`, progress events, and undo/redo (including `Cmd::Redo`, menu and keymap).
+
+   Done as: `plugins/act_ops.rs` maps every kind to an operations-panel `JobSpec` on the undo stack of the window
+   `list` names (`window_of`; no such window ends the operation `RESULT_FAILED`). New specs `Attributes`, `Restore`
+   (`ops/trash_jobs.rs`: one `trash_restore` per id so each failure names its item; an item whose original place is
+   taken stays in the trash) and `EmptyTrash`; `Links` got `shell` (`OP_LINK` makes `.lnk` shortcuts where the
+   platform has them, named `name.lnk` or "name - Shortcut.lnk"). `OP_RENAME` now runs as a one-pair `RenameMany`
+   task. `OP_DELETE` and `OP_EMPTY_TRASH` ask first (Cancel ends them `RESULT_CANCELLED`). `ops::PluginOwner` (plugin,
+   id, the `OPF_SELECT` list) replaces the owner tuple; `ops/plugin.rs` builds `PluginResult` (paths from the undo
+   step, `result_paths`) and throttles `Event::OperationProgress` to 4/s per operation (only when something moved;
+   fraction −1 while counting); `plugins/events.rs` sends progress only to subscribers, selects `OPF_SELECT` results
+   (the list reloads, then `plugin_select` waits for the load) and reloads lists showing the trash after every
+   plugin operation. A plugin's operation never selects its results in the window without `OPF_SELECT` (the user's
+   own still do). `cancel_operation` is `Operations::cancel_plugin`. Undo/redo moved to `app/undo.rs`; `Cmd::Redo`
+   (Ctrl+Y, alias Ctrl+Shift+Z) in the Edit menu; the redo message names what is redone. The plugins' `undo`/`redo`
+   answer OK once the revert started, `NOT_FOUND` when there is nothing to revert, a revert runs or an operations
+   dialog is open. Finished operations' undo steps go through `record_undo`, so folder colors follow renames in a
+   batch. Core: `Progress` setters are public (jobs of the UI layer), a test for trashing a folder whole. The `rename`
+   self-test checks redo, but it was not run: this host has no sway/wtype for `scripts/headless.sh`. `OP_LINK`
+   shortcuts and the attributes job are untested on Windows.
 8. **filemar: tabs, windows, general**: `tab_action` (including the per-list group override that `sync_settings`
    respects), `window_action`, `run_command`, `start_search`, properties, open with, terminal, favorites, and the
    Quick Look pinned target.

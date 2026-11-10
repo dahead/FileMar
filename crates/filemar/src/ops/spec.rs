@@ -2,6 +2,7 @@
 //! title while it runs and when it is done, where it works, and which folders it changes.
 
 use filemar_core::archive::{self, ArchiveFormat};
+use filemar_core::file_ops::attrs::{AttrChange, set_attributes};
 use filemar_core::file_ops::links::{LinkKind, links_job};
 use filemar_core::file_ops::{self, ConflictPolicy, Job, OpContext, OpKind, OpRequest};
 use filemar_core::i18n::t;
@@ -15,20 +16,24 @@ pub enum JobSpec {
     /// Copy, move, trash or delete (`target`: the folder copy and move go to).
     Transfer { kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf> },
     /// Copies of `(source, new full path)` pairs.
-    #[expect(dead_code, reason = "started by the plugin operations of API 0.5 (work package 7)")]
     CopyAs { pairs: Vec<(PathBuf, PathBuf)> },
     /// A new archive `target` of `format` (`level` 0–9, `None`: the default).
     Compress { sources: Vec<PathBuf>, target: PathBuf, format: ArchiveFormat, level: Option<u32> },
     /// The archives into `target`, or (`None`) each into a new folder next to it.
     Extract { archives: Vec<PathBuf>, target: Option<PathBuf> },
     /// A new folder or empty file `path`.
-    #[expect(dead_code, reason = "started by the plugin operations of API 0.5 (work package 7)")]
     NewItem { path: PathBuf, folder: bool },
-    /// Links of `kind` to `sources` in `target`, named `names[i]` (empty: the sources' names).
-    Links { sources: Vec<PathBuf>, target: PathBuf, names: Vec<String>, kind: LinkKind },
+    /// Links of `kind` to `sources` in `target`, named `names[i]` (empty: the sources' names). With `shell`, a
+    /// symbolic link is the platform's link (a `.lnk` shortcut where it has them).
+    Links { sources: Vec<PathBuf>, target: PathBuf, names: Vec<String>, kind: LinkKind, shell: bool },
     /// `(source, new name or path in its folder)` pairs, in any folders, as one undo step.
-    #[expect(dead_code, reason = "started by the plugin operations of API 0.5 (work package 7)")]
     RenameMany { pairs: Vec<(PathBuf, PathBuf)> },
+    /// Changes the attributes and times of `paths`.
+    Attributes { paths: Vec<PathBuf>, change: AttrChange },
+    /// Restores the trash items with these ids (the platform's ids as text).
+    Restore { ids: Vec<String> },
+    /// Deletes everything in the trash for good.
+    EmptyTrash,
 }
 
 /// The texts of a task's card.
@@ -44,12 +49,14 @@ impl JobSpec {
     /// Nothing to do (no sources).
     pub fn is_empty(&self) -> bool {
         match self {
-            JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => {
-                sources.is_empty()
-            }
+            JobSpec::Transfer { sources, .. }
+            | JobSpec::Compress { sources, .. }
+            | JobSpec::Links { sources, .. }
+            | JobSpec::Attributes { paths: sources, .. } => sources.is_empty(),
             JobSpec::CopyAs { pairs } | JobSpec::RenameMany { pairs } => pairs.is_empty(),
             JobSpec::Extract { archives, .. } => archives.is_empty(),
-            JobSpec::NewItem { .. } => false,
+            JobSpec::Restore { ids } => ids.is_empty(),
+            JobSpec::NewItem { .. } | JobSpec::EmptyTrash => false,
         }
     }
 
@@ -74,13 +81,22 @@ impl JobSpec {
             JobSpec::NewItem { path, folder } => {
                 Job::spawn("New", move |_, p| file_ops::new_item_job(&path, folder, conflict, p))
             }
-            JobSpec::Links { sources, target, names, kind } => Job::spawn("Links", move |_, p| {
-                let symlink = |source: &Path, link: &Path| platform.create_symlink(source, link);
+            JobSpec::Links { sources, target, names, kind, shell } => Job::spawn("Links", move |_, p| {
+                let symlink = |source: &Path, link: &Path| {
+                    if shell { platform.create_link(source, link) } else { platform.create_symlink(source, link) }
+                };
                 links_job(&sources, &target, &names, kind, &symlink, p)
             }),
             JobSpec::RenameMany { pairs } => {
                 Job::spawn("Rename", move |_, p| filemar_core::rename::rename_many_job(&pairs, case, p))
             }
+            JobSpec::Attributes { paths, change } => {
+                Job::spawn("Attributes", move |c, p| set_attributes(&paths, &change, &*platform.attributes(), c, p))
+            }
+            JobSpec::Restore { ids } => {
+                Job::spawn("Restore", move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
+            }
+            JobSpec::EmptyTrash => Job::spawn("Empty trash", move |_, p| super::trash_jobs::empty(platform, p)),
         }
     }
 
@@ -138,6 +154,21 @@ impl JobSpec {
                 let what = what(&sources);
                 let folders = sources.iter().filter_map(parent).collect();
                 (tf!("Renaming {}", what), tf!("Renamed {}", what), detail(&sources, None), folders)
+            }
+            JobSpec::Attributes { paths, .. } => {
+                let what = what(paths);
+                let running = tf!("Changing the attributes of {}", what);
+                let done = tf!("Changed the attributes of {}", what);
+                (running, done, detail(paths, None), paths.iter().filter_map(parent).collect())
+            }
+            JobSpec::Restore { ids } => {
+                let n = ids.len();
+                let (running, done) = (tf!("Restoring {} items", n), tf!("Restored {} items", n));
+                (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
+            }
+            JobSpec::EmptyTrash => {
+                let (running, done) = (tf!("Emptying the {}", t(trash)), tf!("Emptied the {}", t(trash)));
+                (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
             }
         };
         let mut unique: Vec<PathBuf> = Vec::with_capacity(folders.len());

@@ -5,20 +5,43 @@
 
 use crate::shared::Shared;
 use crate::theme::Palette;
-use filemar_plugin_api::abi::{APP_EXITING, EVENT_SELECTION, EVENT_TAB};
+use filemar_plugin_api::abi::{APP_EXITING, EVENT_OPERATION_PROGRESS, EVENT_SELECTION, EVENT_TAB};
 use filemar_plugin_host::client::{Event, Theme};
 use gpui::{App, BorrowAppContext as _, Rgba};
 
-/// Hands the plugins the results of their file operations that ended (called after every poll of the operations).
+/// Hands the plugins the progress of their running file operations (to those subscribed) and the results of those
+/// that ended (called after every poll of the operations). `OPF_SELECT` selects the results; lists showing the
+/// trash read it again (restoring, emptying and trashing change it).
 pub fn operations_ended(cx: &mut App) {
-    let Some(ops) = cx.try_global::<crate::ops::Operations>() else { return };
-    if ops.plugin_results.is_empty() {
+    use crate::ops::Operations;
+    let Some(ops) = cx.try_global::<Operations>() else { return };
+    if ops.plugin_results.is_empty() && ops.plugin_progress.is_empty() {
         return;
     }
-    let ended = cx.update_global::<crate::ops::Operations, _>(|ops, _| std::mem::take(&mut ops.plugin_results));
+    let (ended, progress) = cx.update_global::<Operations, _>(|ops, _| {
+        (std::mem::take(&mut ops.plugin_results), std::mem::take(&mut ops.plugin_progress))
+    });
     let plugins = &Shared::get(cx).plugins;
-    for (plugin, id, result, text) in ended {
-        plugins.send_event(&plugin, Event::Operation { id, result, text });
+    for (plugin, event) in progress {
+        if plugins.view.subscribers(EVENT_OPERATION_PROGRESS).any(|p| p == plugin) {
+            plugins.send_event(&plugin, event);
+        }
+    }
+    if ended.is_empty() {
+        return;
+    }
+    let mut selects = Vec::new();
+    for ended in ended {
+        let (owner, result, text) = (ended.owner, ended.result, ended.text);
+        plugins.send_event(&owner.plugin, Event::Operation { id: owner.id, result, text });
+        if let Some(list) = owner.select.filter(|_| !ended.paths.is_empty()) {
+            selects.push((list, ended.paths));
+        }
+    }
+    let trash = std::path::Path::new(filemar_core::virtual_folder::TRASH);
+    super::pump::refresh_everywhere(&|p| p == trash, cx);
+    for (list, paths) in selects {
+        super::select::select_results(&list, paths, cx);
     }
 }
 

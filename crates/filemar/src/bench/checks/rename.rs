@@ -118,6 +118,20 @@ pub fn steps() -> Vec<StepFn<State>> {
         act(|s: &mut State, e| {
             let disk = names(&s.root).join(",");
             e.check("Undo restores every name", disk == "IMG_001.JPG,IMG_002.JPG,notes.txt,other.txt", disk);
+            e.run(Cmd::Redo);
+        }),
+        frames(10),
+        loaded(),
+        act(|s: &mut State, e| {
+            let disk = names(&s.root).join(",");
+            e.check("Redo renames again", disk == "Holiday 001.JPG,Holiday 002.JPG,notes.txt,other.txt", disk);
+            e.run(Cmd::Undo);
+        }),
+        frames(10),
+        loaded(),
+        act(|s: &mut State, e| {
+            let disk = names(&s.root).join(",");
+            e.check("Undo after redo restores every name", disk == "IMG_001.JPG,IMG_002.JPG,notes.txt,other.txt", disk);
             // Swap, case-only and folder rename in one go (the engine behind the dialog), then back.
             let dir = s.root.join("swap");
             let _ = std::fs::create_dir_all(dir.join("dir1"));

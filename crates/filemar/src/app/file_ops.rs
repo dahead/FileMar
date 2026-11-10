@@ -1,15 +1,13 @@
 //! The window's side of the file operations: starting them (delete, move to trash), following the process-wide
 //! [`Operations`] global (undo entries handed back, the panel claimed, lists reloaded, folder colors following
-//! moved folders), the confirmation for permanent deletes, undo (Ctrl+Z) with the window's undo stack, and short
-//! messages in the status bar.
+//! moved folders), the confirmation for permanent deletes, recording undo steps (undo and redo: `undo.rs`), and
+//! short messages in the status bar.
 
 use super::Root;
 use crate::ops::{self, Operations};
 use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
-use filemar_core::i18n::t;
-use filemar_core::tf;
-use filemar_core::undo::{self, UndoEntry, UndoStack};
+use filemar_core::undo::{UndoEntry, UndoStack};
 use filemar_platform::AppInfo;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Window};
 use std::collections::HashMap;
@@ -39,7 +37,7 @@ pub struct FileOpsState {
     pub dialog: Option<OpsDialog>,
     pub dialog_focus: FocusHandle,
     pub undo: UndoStack,
-    undo_running: bool,
+    pub(super) undo_running: bool,
     /// A paste is reading the clipboard (a second Ctrl+V meanwhile does nothing).
     pub(super) clip_reading: bool,
     /// Status bar message (text, error) and its number (a newer one replaces it).
@@ -125,10 +123,12 @@ impl Root {
         }
         if has_undo {
             let entries = cx.update_global::<Operations, _>(|ops, _| ops.take_undo(&id));
-            for entry in entries {
+            for (entry, select) in entries {
                 // The target folder reloads with the results selected.
-                self.select_results(&entry, cx);
-                self.fops.undo.push(entry);
+                if select {
+                    self.select_results(&entry, cx);
+                }
+                self.record_undo(entry, cx);
             }
         }
         if moved {
@@ -277,72 +277,31 @@ impl Root {
         self.close_ops_dialog(window, cx);
     }
 
-    /// An undoable change made by this window (rename, new folder, extract). Folder colors follow renamed folders.
+    /// An undoable change made by this window (rename, new folder, extract, a finished operation). Folder colors
+    /// follow renamed folders.
     pub fn record_undo(&mut self, entry: UndoEntry, cx: &mut Context<Self>) {
-        if let UndoEntry::Rename { folder, pairs } = &entry {
+        fn renames(entry: &UndoEntry, out: &mut Vec<(PathBuf, PathBuf)>) {
+            match entry {
+                UndoEntry::Rename { folder, pairs } => {
+                    out.extend(pairs.iter().map(|(old, new)| (folder.join(old), folder.join(new))));
+                }
+                UndoEntry::Batch(entries) => entries.iter().for_each(|e| renames(e, out)),
+                _ => {}
+            }
+        }
+        let mut renamed = Vec::new();
+        renames(&entry, &mut renamed);
+        if !renamed.is_empty() {
             cx.update_global::<Shared, _>(|shared, _| {
                 if !shared.settings.folder_colors.is_empty() {
-                    for (old, new) in pairs {
-                        shared.settings.folder_colors.move_path(&folder.join(old), &folder.join(new));
+                    for (old, new) in &renamed {
+                        shared.settings.folder_colors.move_path(old, new);
                     }
                     shared.save_settings();
                 }
             });
         }
         self.fops.undo.push(entry);
-    }
-
-    pub fn can_undo(&self) -> bool {
-        !self.fops.undo_running && !self.fops.undo.is_empty()
-    }
-
-    /// Ctrl+Z: reverts the newest entry on a worker.
-    pub(super) fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.fops.undo_running {
-            return;
-        }
-        let Some(entry) = self.fops.undo.pop() else { return };
-        self.fops.undo_running = true;
-        let platform = Shared::get(cx).platform;
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("undo".into()).spawn(move || {
-            let attrs = platform.attributes();
-            let reverted = undo::undo(&entry, platform.path_case(), &platform.trash(), &*attrs, None);
-            let _ = tx.send((entry, reverted));
-        });
-        cx.spawn_in(window, async move |root, cx| {
-            let result = rx.await;
-            let _ = root.update(cx, |root, cx| {
-                root.fops.undo_running = false;
-                if let Ok((entry, reverted)) = result {
-                    root.undo_finished(entry, reverted, cx);
-                }
-            });
-        })
-        .detach();
-    }
-
-    fn undo_finished(&mut self, entry: UndoEntry, reverted: undo::Reverted, cx: &mut Context<Self>) {
-        let errors = reverted.errors;
-        if let Some(redo) = reverted.redo {
-            self.fops.undo.push_redo(redo);
-        }
-        // Folder colors go back with the renamed or moved folders that were reverted.
-        cx.update_global::<Shared, _>(|shared, _| {
-            if !shared.settings.folder_colors.is_empty()
-                && colors_back(&mut shared.settings.folder_colors, &entry, &errors)
-            {
-                shared.save_settings();
-            }
-        });
-        self.refresh_folders(&entry.folders(), cx);
-        let what = undo_what(&entry);
-        let (text, error) = match &errors[..] {
-            [] => (tf!("Undone: {}", what), false),
-            [(path, e)] => (tf!("Could not undo {} for “{}”: {}", what, path.display(), e), true),
-            [(_, e), ..] => (tf!("Could not undo {} for {} items: {}", what, errors.len(), e), true),
-        };
-        self.show_message(text, error, cx);
     }
 
     /// Shows a message in the status bar for a few seconds (`error`: in the error color).
@@ -361,48 +320,5 @@ impl Root {
         })
         .detach();
         cx.notify();
-    }
-}
-
-/// Moves the colors of the folders `entry` renamed or moved back (not those in `errors`); true if any moved.
-fn colors_back(
-    colors: &mut filemar_core::folder_colors::FolderColors,
-    entry: &UndoEntry,
-    errors: &[(PathBuf, String)],
-) -> bool {
-    let failed = |p: &Path| errors.iter().any(|(e, _)| e == p);
-    let mut moved = false;
-    match entry {
-        UndoEntry::Rename { folder, pairs } => {
-            for (old, new) in pairs.iter().filter(|(_, new)| !failed(&folder.join(new))) {
-                colors.move_path(&folder.join(new), &folder.join(old));
-                moved = true;
-            }
-        }
-        UndoEntry::Move { pairs } => {
-            for (from, to) in pairs.iter().filter(|(_, to)| !failed(to)) {
-                colors.move_path(to, from);
-                moved = true;
-            }
-        }
-        UndoEntry::Batch(entries) => {
-            for e in entries.iter().rev() {
-                moved |= colors_back(colors, e, errors);
-            }
-        }
-        UndoEntry::Created { .. } | UndoEntry::Trashed { .. } | UndoEntry::Attributes { .. } => {}
-    }
-    moved
-}
-
-/// "rename", "move", … for the undo message.
-fn undo_what(entry: &UndoEntry) -> &'static str {
-    match entry {
-        UndoEntry::Rename { .. } => t("rename"),
-        UndoEntry::Move { .. } => t("move"),
-        UndoEntry::Created { .. } => t("copy"),
-        UndoEntry::Trashed { .. } => t("delete"),
-        UndoEntry::Batch(entries) => entries.first().map_or(t("rename"), undo_what),
-        UndoEntry::Attributes { .. } => t("attribute change"),
     }
 }

@@ -9,10 +9,13 @@ pub mod card;
 pub mod clip;
 mod conflict;
 pub mod panel;
+mod plugin;
 pub mod progress;
 mod spec;
 mod task;
+mod trash_jobs;
 
+pub use plugin::{PluginOwner, PluginResult};
 pub use spec::JobSpec;
 pub use task::{Compare, Task};
 
@@ -48,8 +51,9 @@ pub struct Operations {
     case: PathCase,
     pub tasks: Vec<Task>,
     next_id: u64,
-    /// Undo entries of finished operations with the window that started them.
-    undo: Vec<(String, UndoEntry)>,
+    /// Undo entries of finished operations with the window that started them, and whether the window selects
+    /// their results (not for plugins' operations: `OPF_SELECT` decides there).
+    undo: Vec<(String, UndoEntry, bool)>,
     /// (from, to) of moved items: folder colors follow them.
     pub moved: Vec<(PathBuf, PathBuf)>,
     /// Bumped whenever an operation finishes (search results check their hits then).
@@ -58,9 +62,10 @@ pub struct Operations {
     pub changed: Vec<(u64, PathBuf)>,
     /// The overall progress bar's shown value.
     pub total_glide: Glide,
-    /// Operations of plugins that ended: (plugin id, operation id, `RESULT_*`, errors), taken by
-    /// [`crate::plugins::events::operations_ended`].
-    pub plugin_results: Vec<(String, u64, u32, String)>,
+    /// Operations of plugins that ended, taken by [`crate::plugins::events::operations_ended`].
+    pub plugin_results: Vec<PluginResult>,
+    /// Progress events for the plugins that own running operations (plugin id, event), taken there too.
+    pub plugin_progress: Vec<(String, filemar_plugin_host::client::Event)>,
     wake: Wake,
     /// Taken by the poll task when it starts.
     wake_rx: Option<UnboundedReceiver<()>>,
@@ -86,6 +91,7 @@ pub fn init(cx: &mut App) {
         changed: Vec::new(),
         total_glide: Glide::default(),
         plugin_results: Vec::new(),
+        plugin_progress: Vec::new(),
         wake,
         wake_rx: Some(rx),
     });
@@ -112,9 +118,9 @@ pub fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origi
     start_job(JobSpec::Transfer { kind, sources, target }, ConflictPolicy::Ask, origin, None, cx);
 }
 
-/// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts. With an `owner` (plugin id,
-/// its operation id), that plugin hears the result.
-pub fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &str, owner: Option<(String, u64)>, cx: &mut App) {
+/// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts. With an `owner`, that
+/// plugin hears the progress and the result.
+pub fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &str, owner: Option<PluginOwner>, cx: &mut App) {
     init(cx);
     cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin, owner));
 }
@@ -124,8 +130,14 @@ impl Operations {
         cx.global::<Operations>()
     }
 
-    fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &str, owner: Option<(String, u64)>) {
+    fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &str, owner: Option<PluginOwner>) {
         if spec.is_empty() {
+            // Nothing to do; a plugin still hears the end.
+            if let Some(owner) = owner {
+                let result = filemar_plugin_api::abi::RESULT_OK;
+                self.plugin_results.push(PluginResult { owner, result, text: String::new(), paths: Vec::new() });
+                let _ = self.wake.unbounded_send(());
+            }
             return;
         }
         let (conflicts, receiver) = match conflict {
@@ -142,9 +154,8 @@ impl Operations {
         let job = match spec.start(conflict, ctx, self.platform) {
             Ok(job) => job,
             Err(e) => {
-                if let Some((plugin, id)) = owner {
-                    use filemar_plugin_api::abi::RESULT_FAILED;
-                    self.plugin_results.push((plugin, id, RESULT_FAILED, e.to_string()));
+                if let Some(owner) = owner {
+                    self.plugin_results.push(PluginResult::failed(owner, e.to_string()));
                     let _ = self.wake.unbounded_send(());
                 }
                 return;
@@ -200,19 +211,17 @@ impl Operations {
                     self.changed.drain(..self.changed.len() - MAX_CHANGED);
                 }
                 self.moved.extend(outcome.moved.iter().cloned());
-                if let Some(entry) = task.undo.take() {
-                    self.undo.push((task.origin.clone(), entry));
+                if let Some(owner) = task.owner.clone() {
+                    let result = PluginResult::of(owner, outcome, &task.errors_text, task.undo.as_ref());
+                    self.plugin_results.push(result);
                 }
-                if let Some((plugin, id)) = &task.owner {
-                    use filemar_plugin_api::abi::{RESULT_CANCELLED, RESULT_FAILED, RESULT_OK};
-                    let result = match (outcome.cancelled, outcome.errors.is_empty()) {
-                        (true, _) => RESULT_CANCELLED,
-                        (false, true) => RESULT_OK,
-                        (false, false) => RESULT_FAILED,
-                    };
-                    self.plugin_results.push((plugin.clone(), *id, result, task.errors_text.clone()));
+                if let Some(entry) = task.undo.take() {
+                    self.undo.push((task.origin.clone(), entry, task.owner.is_none()));
                 }
                 continue;
+            }
+            if let Some(progress) = task.plugin_progress(now) {
+                self.plugin_progress.push(progress);
             }
             if !task.is_finished() && !task.auto_opened && now.duration_since(task.started) >= AUTO_OPEN_AFTER {
                 task.auto_opened = true;
@@ -225,15 +234,15 @@ impl Operations {
 
     /// Whether `window` has undo entries waiting ([`Operations::take_undo`]).
     pub fn has_undo_for(&self, window: &str) -> bool {
-        self.undo.iter().any(|(origin, _)| origin == window)
+        self.undo.iter().any(|(origin, ..)| origin == window)
     }
 
-    /// Undo entries of operations started by `window`.
-    pub fn take_undo(&mut self, window: &str) -> Vec<UndoEntry> {
+    /// Undo entries of operations started by `window`, with whether the window selects their results.
+    pub fn take_undo(&mut self, window: &str) -> Vec<(UndoEntry, bool)> {
         let mut taken = Vec::new();
-        self.undo.retain(|(origin, entry)| {
+        self.undo.retain(|(origin, entry, select)| {
             if origin == window {
-                taken.push(entry.clone());
+                taken.push((entry.clone(), *select));
                 false
             } else {
                 true
@@ -349,6 +358,15 @@ impl Operations {
 
     pub fn remove(&mut self, id: u64) {
         self.tasks.retain(|t| t.id != id || !t.is_finished());
+    }
+
+    /// Cancels operation `id` of `plugin`; false when it is not running (ended, or not the plugin's).
+    pub fn cancel_plugin(&mut self, plugin: &str, id: u64) -> bool {
+        let task = self
+            .tasks
+            .iter_mut()
+            .find(|t| !t.is_finished() && t.owner.as_ref().is_some_and(|o| o.plugin == plugin && o.id == id));
+        task.map(Task::cancel).is_some()
     }
 
     pub fn task_mut(&mut self, id: u64) -> Option<&mut Task> {

@@ -53,8 +53,10 @@ pub struct Task {
     pub(super) auto_opened: bool,
     /// Since when the task wants the panel to be shown (long-running or a new conflict), until a window shows it.
     pub(super) wants_panel: Option<Instant>,
-    /// A plugin started it: (plugin id, its operation id); it hears the result.
-    pub(super) owner: Option<(String, u64)>,
+    /// A plugin started it; it hears the progress and the result.
+    pub(super) owner: Option<super::PluginOwner>,
+    /// When the owning plugin last heard the progress, and the (bytes, items) done then.
+    pub(super) progress_sent: Option<(Instant, (u64, u64))>,
 }
 
 /// A conflict waiting for the user's decision.
@@ -111,6 +113,7 @@ impl Task {
             auto_opened: false,
             wants_panel: None,
             owner: None,
+            progress_sent: None,
         }
     }
 
