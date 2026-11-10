@@ -1,0 +1,69 @@
+//! Smaller plugin actions: the clipboard, dialogs and expiring notifications.
+
+use super::queries::recent_window;
+use crate::dialogs::plugin_dialog::PluginDialog;
+use crate::shared::Shared;
+use filemar_core::i18n::t;
+use filemar_plugin_host::client::{Clipboard, Dialog, Event};
+use gpui::{App, AppContext as _, BorrowAppContext as _, ClipboardItem};
+use std::path::PathBuf;
+
+pub(super) fn set_clipboard(clipboard: Clipboard, cx: &mut App) {
+    if clipboard.files.is_empty() {
+        cx.write_to_clipboard(ClipboardItem::new_string(clipboard.text));
+        return;
+    }
+    let platform = Shared::get(cx).platform;
+    let paths: Vec<PathBuf> = clipboard.files.iter().map(PathBuf::from).collect();
+    crate::dialogs::spawn_worker("plugin clipboard", move || {
+        if let Err(e) = platform.set_clipboard_files(&paths, clipboard.cut) {
+            eprintln!("filemar: a plugin's files could not be put on the clipboard: {e}");
+        }
+    });
+}
+
+pub(super) fn show_dialog(plugin: String, id: u64, dialog: Dialog, cx: &mut App) {
+    let cancelled = Event::Dialog { id, button: -1, text: String::new(), choice: -1 };
+    let Some(handle) = recent_window(cx) else {
+        Shared::get(cx).plugins.send_event(&plugin, cancelled);
+        return;
+    };
+    let name = Shared::get(cx).plugins.name(&plugin);
+    let owner = plugin.clone();
+    let shown = handle.update(cx, move |root, window, cx| {
+        // Another dialog has the window: the plugin's is answered as cancelled rather than replacing it.
+        if root.has_dialog() {
+            return false;
+        }
+        let view = cx.new(|cx| PluginDialog::new(dialog, name, window, cx));
+        root.open_plugin_dialog(
+            view,
+            move |_, answer, _, cx| {
+                let to_i64 = |v: Option<usize>| v.and_then(|v| i64::try_from(v).ok()).unwrap_or(-1);
+                let (button, choice) = (to_i64(answer.button), to_i64(answer.choice));
+                let event = Event::Dialog { id, button, text: answer.text.clone(), choice };
+                Shared::get(cx).plugins.send_event(&owner, event);
+            },
+            window,
+            cx,
+        );
+        true
+    });
+    if !shown.unwrap_or(false) {
+        let text = t("A plugin's dialog was not shown because another dialog is open.").to_owned();
+        let _ = handle.update(cx, |root, _, cx| root.show_message(text, true, cx));
+        Shared::get(cx).plugins.send_event(&plugin, cancelled);
+    }
+}
+
+/// Repaints the windows when the oldest notification expires.
+pub(super) fn expire_notes_later(cx: &mut App) {
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(super::notes::NOTE_LIFETIME + std::time::Duration::from_millis(50)).await;
+        cx.update(|cx| {
+            cx.update_global::<Shared, _>(|s, _| s.plugins.notes.expire(std::time::Instant::now()));
+            cx.refresh_windows();
+        });
+    })
+    .detach();
+}

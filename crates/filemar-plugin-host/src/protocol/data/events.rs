@@ -1,0 +1,86 @@
+//! Events for a plugin and the theme they carry.
+
+use serde::{Deserialize, Serialize};
+
+/// An event for a plugin; see `filemar_plugin_api::abi::FmEvent`. Theme, language and setting events also update
+/// what the host keeps for the plugin.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Event {
+    /// `reason`: `FOLDER_*`.
+    Folder {
+        folder: String,
+        reason: u32,
+    },
+    Selection {
+        window: String,
+        folder: String,
+        paths: Vec<String>,
+    },
+    Tab {
+        window: String,
+        tab: u64,
+        folder: String,
+    },
+    Theme(Theme),
+    Language(String),
+    /// `APP_*`.
+    App(u32),
+    /// `button` / `choice`: -1 for none.
+    Dialog {
+        id: u64,
+        button: i64,
+        text: String,
+        choice: i64,
+    },
+    /// `result`: `RESULT_*`.
+    Operation {
+        id: u64,
+        result: u32,
+        text: String,
+    },
+    ProgressCancelled(u64),
+    Setting {
+        id: String,
+        value: String,
+    },
+}
+
+impl Event {
+    /// The `EVENT_*` flag of the event.
+    pub fn flag(&self) -> u32 {
+        use filemar_plugin_api::abi::*;
+        match self {
+            Event::Folder { .. } => EVENT_FOLDER,
+            Event::Selection { .. } => EVENT_SELECTION,
+            Event::Tab { .. } => EVENT_TAB,
+            Event::Theme(_) => EVENT_THEME,
+            Event::Language(_) => EVENT_LANGUAGE,
+            Event::App(_) => EVENT_APP,
+            Event::Dialog { .. } => EVENT_DIALOG,
+            Event::Operation { .. } => EVENT_OPERATION,
+            Event::ProgressCancelled(_) => EVENT_PROGRESS,
+            Event::Setting { .. } => EVENT_SETTING,
+        }
+    }
+
+    /// Answers and settings reach the plugin without a subscription.
+    pub fn always(&self) -> bool {
+        self.flag() & filemar_plugin_api::abi::EVENT_ALL == 0
+    }
+}
+
+/// See `filemar_plugin_api::abi::FmTheme` (colors `0xAARRGGBB`).
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Theme {
+    pub dark: bool,
+    pub window: u32,
+    pub content: u32,
+    pub layer: u32,
+    pub text: u32,
+    pub text_secondary: u32,
+    pub accent: u32,
+    pub divider: u32,
+    pub error: u32,
+    pub warning: u32,
+    pub success: u32,
+}

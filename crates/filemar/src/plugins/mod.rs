@@ -11,6 +11,8 @@
 //! Folders: `<config>/plugins/<folder>/` holds a plugin (manifest and library), `<config>/plugin-data/<id>/` its
 //! data.
 
+mod act_general;
+mod act_ops;
 pub mod actions;
 mod apply;
 pub mod events;
