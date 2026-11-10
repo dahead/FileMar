@@ -4,8 +4,8 @@
 
 use super::extract::{ExtractResult, Job, safe_join, write_from};
 use super::format::ArchiveFormat;
+use super::meter::Meter;
 use super::{ArchiveEntry, normalize};
-use crate::control::Control;
 use std::collections::HashMap;
 use std::fs;
 use std::io;
@@ -39,7 +39,7 @@ pub(super) fn extract_jobs(
     archive: &Path,
     jobs: Vec<Job>,
     overwrite: bool,
-    control: &Control,
+    meter: Meter,
     result: &mut ExtractResult,
 ) -> io::Result<()> {
     let mut wanted: HashMap<usize, Job> = jobs.into_iter().map(|j| (j.index, j)).collect();
@@ -48,28 +48,27 @@ pub(super) fn extract_jobs(
         if wanted.is_empty() {
             break;
         }
-        if control.checkpoint().is_err() {
+        if meter.control.checkpoint().is_err() {
             result.cancelled = true;
             break;
         }
         let mut entry = entry?;
         let Some(job) = wanted.remove(&i) else { continue };
-        match write_from(&mut entry, &job.dest, overwrite, job.modified) {
-            Ok(true) => result.files += 1,
-            Ok(false) => result.skipped.push(job.path),
-            Err(e) => result.errors.push((job.path, e.to_string())),
+        let written = write_from(&mut entry, &job.dest, overwrite, job.modified, meter);
+        if !result.record(job.path, written, meter) {
+            break;
         }
     }
     Ok(())
 }
 
 /// Extracts a whole 7z archive into `root` (an existing, canonical folder).
-pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, control: &Control) -> io::Result<ExtractResult> {
+pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Meter) -> io::Result<ExtractResult> {
     let mut reader = sevenz_rust2::ArchiveReader::new(fs::File::open(archive)?, sevenz_rust2::Password::empty())
         .map_err(io::Error::other)?;
     let mut result = ExtractResult::default();
     let outcome = reader.for_each_entries(|entry, data| {
-        if control.checkpoint().is_err() {
+        if meter.control.checkpoint().is_err() {
             result.cancelled = true;
             return Ok(false);
         }
@@ -89,16 +88,12 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, control: 
             return Ok(true);
         }
         let modified = nt_to_unix(entry.last_modified_date().into());
-        match write_from(data, &dest, overwrite, modified) {
-            Ok(true) => result.files += 1,
-            Ok(false) => {
-                // The entry's data must still be read for the next one (solid blocks).
-                io::copy(data, &mut io::sink())?;
-                result.skipped.push(path);
-            }
-            Err(e) => result.errors.push((path, e.to_string())),
+        let written = write_from(data, &dest, overwrite, modified, meter);
+        if matches!(written, Ok(false)) {
+            // The entry's data must still be read for the next one (solid blocks).
+            io::copy(data, &mut io::sink())?;
         }
-        Ok(true)
+        Ok(result.record(path, written, meter))
     });
     if let Err(e) = outcome
         && !result.cancelled

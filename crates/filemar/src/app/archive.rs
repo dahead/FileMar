@@ -1,28 +1,14 @@
-//! Extract here, Extract to … and Compress to ZIP: run on workers; the created items become one undo step, the list
-//! reloads with the first of them selected, the status bar reports the result ("Extracting …" meanwhile).
+//! Extract here, Extract to … and Compress to ZIP: jobs of the operations panel ([`JobSpec`]). Their created items
+//! are one undo step and are selected in the lists showing their folder when the job ends.
 
 use super::Root;
 use super::file_ops::OpsDialog;
+use crate::ops::{self, JobSpec};
 use crate::widgets::InputEvent;
-use filemar_core::archive;
-use filemar_core::control::Control;
-use filemar_core::i18n::t;
-use filemar_core::tf;
-use filemar_core::undo::UndoEntry;
+use filemar_core::archive::{self, ArchiveFormat};
+use filemar_core::file_ops::ConflictPolicy;
 use gpui::{AppContext as _, Context, Window};
-use std::path::{Path, PathBuf};
-
-struct ArchiveDone {
-    created: Vec<PathBuf>,
-    message: String,
-    error: bool,
-}
-
-impl ArchiveDone {
-    fn new() -> Self {
-        ArchiveDone { created: Vec::new(), message: String::new(), error: false }
-    }
-}
+use std::path::PathBuf;
 
 impl Root {
     fn selected_zip_paths(&self, cx: &gpui::App) -> Vec<PathBuf> {
@@ -37,49 +23,10 @@ impl Root {
             .collect()
     }
 
-    /// Runs `job` on a worker and applies its result in this window.
-    fn spawn_archive_job(&mut self, cx: &mut Context<Self>, job: impl FnOnce() -> ArchiveDone + Send + 'static) {
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("archive".into()).spawn(move || {
-            let _ = tx.send(job());
-        });
-        cx.spawn(async move |root, cx| {
-            let Ok(done) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| root.archive_done(done, cx));
-        })
-        .detach();
-    }
-
     pub(super) fn extract_here(&mut self, cx: &mut Context<Self>) {
         let archives = self.selected_zip_paths(cx);
-        if archives.is_empty() {
-            return;
-        }
-        self.show_message(t("Extracting …").to_owned(), false, cx);
-        self.spawn_archive_job(cx, move || {
-            let control = Control::new();
-            let mut done = ArchiveDone::new();
-            for archive in &archives {
-                match archive::extract_here(archive, &control) {
-                    Ok((_, result)) => {
-                        done.created.extend(result.created);
-                        if let Some((name, e)) = result.errors.first() {
-                            done.message = tf!("Some items were not extracted – “{}”: {}", name, e);
-                            done.error = true;
-                        }
-                    }
-                    Err(e) => {
-                        done.message = tf!("Cannot extract “{}”: {}", name_of(archive), e);
-                        done.error = true;
-                    }
-                }
-            }
-            if !done.error {
-                done.message =
-                    tf!("Extracted into {}", done.created.iter().map(|p| name_of(p)).collect::<Vec<_>>().join(", "));
-            }
-            done
-        });
+        let spec = JobSpec::Extract { archives, target: None };
+        ops::start_job(spec, ConflictPolicy::Ask, &self.id, None, cx);
     }
 
     /// "Extract to": asks for the target folder, prefilled next to the archive.
@@ -104,31 +51,11 @@ impl Root {
     }
 
     pub(super) fn extract_to(&mut self, archives: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
-        self.show_message(t("Extracting …").to_owned(), false, cx);
-        self.spawn_archive_job(cx, move || {
-            let control = Control::new();
-            let mut done = ArchiveDone::new();
-            for archive in &archives {
-                match archive::extract(archive, &[], &target, false, &control) {
-                    Ok(result) => {
-                        done.created.extend(result.created);
-                        if !result.skipped.is_empty() {
-                            done.message = tf!("{} existing items were kept (not overwritten)", result.skipped.len());
-                        }
-                    }
-                    Err(e) => {
-                        done.message = tf!("Cannot extract “{}”: {}", name_of(archive), e);
-                        done.error = true;
-                    }
-                }
-            }
-            if done.message.is_empty() {
-                done.message = tf!("Extracted to {}", target.display());
-            }
-            done
-        });
+        let spec = JobSpec::Extract { archives, target: Some(target) };
+        ops::start_job(spec, ConflictPolicy::Ask, &self.id, None, cx);
     }
 
+    /// Compresses the selection into a ZIP file next to it (its free name is found on a worker).
     pub(super) fn compress_selected(&mut self, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
@@ -140,38 +67,18 @@ impl Root {
         if sources.is_empty() {
             return;
         }
-        self.show_message(t("Compressing …").to_owned(), false, cx);
-        self.spawn_archive_job(cx, move || {
-            let target = archive::archive_name(&dir, &sources);
-            match archive::compress(&sources, &target, &Control::new()) {
-                Ok(()) => {
-                    ArchiveDone {
-                        message: tf!("Created “{}”", name_of(&target)), created: vec![target], error: false
-                    }
-                }
-                Err(e) => {
-                    ArchiveDone { created: Vec::new(), message: tf!("Cannot create the ZIP file: {}", e), error: true }
-                }
-            }
+        let (tx, rx) = futures::channel::oneshot::channel();
+        crate::dialogs::spawn_worker("archive name", move || {
+            let target = archive::archive_name(&dir, &sources, ArchiveFormat::Zip);
+            let _ = tx.send((sources, target));
         });
+        cx.spawn(async move |root, cx| {
+            let Ok((sources, target)) = rx.await else { return };
+            let _ = root.update(cx, |root, cx| {
+                let spec = JobSpec::Compress { sources, target, format: ArchiveFormat::Zip, level: None };
+                ops::start_job(spec, ConflictPolicy::Ask, &root.id, None, cx);
+            });
+        })
+        .detach();
     }
-
-    fn archive_done(&mut self, done: ArchiveDone, cx: &mut Context<Self>) {
-        if let Some(list) = self.active_list() {
-            // The shown folder reloads with the created item in it (or the folder holding it) selected.
-            let folder = list.read(cx).folder().to_path_buf();
-            let first = done.created.first();
-            let select = first.and_then(|p| p.ancestors().find(|a| a.parent() == Some(folder.as_path())));
-            let select = select.and_then(Path::file_name).map(|n| n.to_os_string());
-            list.update(cx, |l, cx| l.refresh_selecting(select, cx));
-        }
-        if !done.created.is_empty() {
-            self.record_undo(UndoEntry::Created { paths: done.created.clone() }, cx);
-        }
-        self.show_message(done.message, done.error, cx);
-    }
-}
-
-fn name_of(path: &Path) -> String {
-    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }

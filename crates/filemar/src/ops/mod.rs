@@ -1,5 +1,6 @@
-//! Background file operations of the whole process (copy, move, delete, move to trash), as a GPUI global: started
-//! by any window ([`start`]), listed in the "File operations" panel ([`panel`]) and summarized in every window's
+//! Background file operations of the whole process (copy, move, delete, move to trash, and the other jobs of
+//! [`JobSpec`]: archives, links, new items, renames), as a GPUI global: started by any window ([`start`],
+//! [`start_job`]), listed in the "File operations" panel ([`panel`]) and summarized in every window's
 //! status bar. Each operation runs on its own thread (`filemar_core::file_ops`); one foreground task polls their
 //! progress while something runs and sleeps otherwise (workers wake it through [`Wake`]). Windows observe the
 //! global; finished operations hand their undo entry to the window that started them ([`Operations::take_undo`]).
@@ -9,11 +10,13 @@ pub mod clip;
 mod conflict;
 pub mod panel;
 pub mod progress;
+mod spec;
 mod task;
 
+pub use spec::JobSpec;
 pub use task::{Compare, Task};
 
-use filemar_core::file_ops::{self, OpContext, OpKind, OpRequest, Operation};
+use filemar_core::file_ops::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
 use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
 use filemar_core::tf;
@@ -104,23 +107,16 @@ pub fn init(cx: &mut App) {
     .detach();
 }
 
-/// Starts an operation for the window with session id `origin`.
+/// Starts an operation for the window with session id `origin`; the user decides its conflicts.
 pub fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &str, cx: &mut App) {
-    init(cx);
-    cx.update_global::<Operations, _>(|ops, _| ops.start(kind, sources, target, origin, None));
+    start_job(JobSpec::Transfer { kind, sources, target }, ConflictPolicy::Ask, origin, None, cx);
 }
 
-/// Starts an operation for plugin `owner.0` (its operation id `owner.1`), on the undo stack of window `origin`.
-pub fn start_for_plugin(
-    kind: OpKind,
-    sources: Vec<PathBuf>,
-    target: Option<PathBuf>,
-    origin: &str,
-    owner: (String, u64),
-    cx: &mut App,
-) {
+/// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts. With an `owner` (plugin id,
+/// its operation id), that plugin hears the result.
+pub fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &str, owner: Option<(String, u64)>, cx: &mut App) {
     init(cx);
-    cx.update_global::<Operations, _>(|ops, _| ops.start(kind, sources, target, origin, Some(owner)));
+    cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin, owner));
 }
 
 impl Operations {
@@ -128,25 +124,36 @@ impl Operations {
         cx.global::<Operations>()
     }
 
-    fn start(
-        &mut self,
-        kind: OpKind,
-        sources: Vec<PathBuf>,
-        target: Option<PathBuf>,
-        origin: &str,
-        owner: Option<(String, u64)>,
-    ) {
-        if sources.is_empty() {
+    fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &str, owner: Option<(String, u64)>) {
+        if spec.is_empty() {
             return;
         }
-        let (conflicts, receiver) = file_ops::channel_handler();
+        let (conflicts, receiver) = match conflict {
+            ConflictPolicy::Ask => {
+                let (handler, receiver) = file_ops::channel_handler();
+                (handler, Some(receiver))
+            }
+            ConflictPolicy::Fixed(resolution) => {
+                (std::sync::Arc::new(FixedDecision(resolution)) as std::sync::Arc<_>, None)
+            }
+        };
         let ctx = OpContext { case: self.case, trash: self.platform.trash(), conflicts };
-        let op = Operation::start(OpRequest { kind, sources, target }, ctx);
-        let trash = self.platform.capabilities().trash_name;
+        let text = spec.text(self.platform.capabilities().trash_name);
+        let job = match spec.start(conflict, ctx, self.platform) {
+            Ok(job) => job,
+            Err(e) => {
+                if let Some((plugin, id)) = owner {
+                    use filemar_plugin_api::abi::RESULT_FAILED;
+                    self.plugin_results.push((plugin, id, RESULT_FAILED, e.to_string()));
+                    let _ = self.wake.unbounded_send(());
+                }
+                return;
+            }
+        };
         if self.active_count() == 0 {
             self.total_glide.reset();
         }
-        let mut task = Task::new(self.next_id, origin.to_owned(), op, receiver, trash);
+        let mut task = Task::new(self.next_id, origin.to_owned(), text, job, receiver);
         task.owner = owner;
         self.tasks.push(task);
         self.next_id += 1;
@@ -183,7 +190,6 @@ impl Operations {
     fn poll(&mut self) {
         let now = Instant::now();
         for task in &mut self.tasks {
-            let kind = task.kind;
             if task.poll(now).is_some()
                 && let Some(outcome) = &task.outcome
             {
@@ -193,10 +199,8 @@ impl Operations {
                 if self.changed.len() > MAX_CHANGED {
                     self.changed.drain(..self.changed.len() - MAX_CHANGED);
                 }
-                if kind == OpKind::Move {
-                    self.moved.extend(outcome.moved.iter().cloned());
-                }
-                if let Some(entry) = UndoEntry::from_outcome(kind, outcome) {
+                self.moved.extend(outcome.moved.iter().cloned());
+                if let Some(entry) = task.undo.take() {
                     self.undo.push((task.origin.clone(), entry));
                 }
                 if let Some((plugin, id)) = &task.owner {

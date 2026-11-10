@@ -1,5 +1,6 @@
 use super::*;
 use crate::control::Control;
+use crate::file_ops::Progress;
 use std::fs;
 use std::io::Write;
 
@@ -72,9 +73,9 @@ fn extract_selected_items_and_here() {
     assert!(!target.join("a.txt").exists());
     assert_eq!(r.created, [fs::canonicalize(&target).unwrap().join("sub")]);
 
-    let (folder, _) = extract_here(&a, &Control::new()).unwrap();
+    let (folder, _) = extract_here(&a, &Control::new(), &Progress::default()).unwrap();
     assert_eq!(folder, dir.path().join("pack"));
-    let (second, _) = extract_here(&a, &Control::new()).unwrap();
+    let (second, _) = extract_here(&a, &Control::new(), &Progress::default()).unwrap();
     assert_eq!(second, dir.path().join("pack (2)"));
     assert_eq!(fs::read_to_string(second.join("docs/a.txt")).unwrap(), "a");
 }
@@ -86,10 +87,14 @@ fn compress_and_read_back() {
     fs::create_dir_all(src.join("empty")).unwrap();
     fs::create_dir_all(src.join("src")).unwrap();
     fs::write(src.join("src/main.rs"), "fn main() {}").unwrap();
-    let name = archive_name(dir.path(), std::slice::from_ref(&src));
+    let name = archive_name(dir.path(), std::slice::from_ref(&src), ArchiveFormat::Zip);
     assert_eq!(name, dir.path().join("project.zip"));
-    compress(std::slice::from_ref(&src), &name, &Control::new()).unwrap();
-    assert_eq!(archive_name(dir.path(), std::slice::from_ref(&src)), dir.path().join("project (2).zip"));
+    compress(std::slice::from_ref(&src), &name, ArchiveFormat::Zip, None, &Control::new(), &Progress::default())
+        .unwrap();
+    assert_eq!(
+        archive_name(dir.path(), std::slice::from_ref(&src), ArchiveFormat::Zip),
+        dir.path().join("project (2).zip")
+    );
 
     let index = ArchiveIndex::open(&name).unwrap();
     let paths: Vec<&str> = index.entries.iter().map(|e| e.path.as_str()).collect();
@@ -107,6 +112,9 @@ fn cancelled_compression_leaves_no_partial_archive() {
     let control = Control::new();
     control.cancel();
     let target = dir.path().join("f.zip");
-    assert!(compress(&[dir.path().join("f.txt")], &target, &control).is_err());
+    assert!(
+        compress(&[dir.path().join("f.txt")], &target, ArchiveFormat::Zip, None, &control, &Progress::default())
+            .is_err()
+    );
     assert!(!target.exists());
 }

@@ -48,6 +48,18 @@ impl ArchiveFormat {
         Self::from_name(name).filter(|f| *f != ArchiveFormat::SevenZ)
     }
 
+    /// The usual name ending of an archive of this format (`.tar.gz`).
+    pub fn extension(self) -> &'static str {
+        match self {
+            ArchiveFormat::Zip => ".zip",
+            ArchiveFormat::Tar => ".tar",
+            ArchiveFormat::TarGz => ".tar.gz",
+            ArchiveFormat::TarXz => ".tar.xz",
+            ArchiveFormat::TarZst => ".tar.zst",
+            ArchiveFormat::SevenZ => ".7z",
+        }
+    }
+
     /// The name without its archive ending (`photos.tar.gz` -> `photos`): the folder "Extract here" creates.
     pub fn stem(name: &str) -> &str {
         Self::of_name(name).map_or(name, |(_, n)| &name[..name.len() - n])

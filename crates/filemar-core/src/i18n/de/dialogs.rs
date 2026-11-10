@@ -174,15 +174,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("There are no files on the clipboard", "In der Zwischenablage befinden sich keine Dateien"),
     ("Could not read the clipboard: {}", "Die Zwischenablage konnte nicht gelesen werden: {}"),
     // ZIP archives
-    ("Extracting …", "Wird extrahiert …"),
-    ("Some items were not extracted – “{}”: {}", "Einige Elemente wurden nicht extrahiert – „{}“: {}"),
-    ("Cannot extract “{}”: {}", "„{}“ kann nicht extrahiert werden: {}"),
-    ("Extracted into {}", "Extrahiert in {}"),
-    ("{} existing items were kept (not overwritten)", "{} vorhandene Elemente wurden behalten (nicht überschrieben)"),
-    ("Extracted to {}", "Extrahiert nach {}"),
-    ("Compressing …", "Wird komprimiert …"),
     ("Created “{}”", "„{}“ erstellt"),
-    ("Cannot create the ZIP file: {}", "Die ZIP-Datei kann nicht erstellt werden: {}"),
     ("Extract to", "Extrahieren nach"),
     (
         "Target folder (created if needed; existing files are kept):",

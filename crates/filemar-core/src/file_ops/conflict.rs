@@ -52,6 +52,16 @@ impl ConflictHandler for FixedDecision {
     }
 }
 
+/// How an operation answers its conflicts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ConflictPolicy {
+    /// The user decides each conflict (the operations panel asks).
+    #[default]
+    Ask,
+    /// Every conflict gets this answer without asking.
+    Fixed(Resolution),
+}
+
 /// A conflict waiting for the UI; answer through `reply` (dropping it cancels the operation).
 pub struct ConflictRequest {
     pub conflict: Conflict,

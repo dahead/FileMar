@@ -1,5 +1,6 @@
 use super::*;
 use crate::control::Control;
+use crate::file_ops::Progress;
 use std::fs;
 
 /// A `.tar.gz` with `readme.txt` and `docs/guide/one.md` (the folders only implicit).
@@ -52,6 +53,6 @@ fn extract_here_names_the_folder_without_the_double_ending() {
     let dir = tempfile::tempdir().unwrap();
     let a = dir.path().join("photos.tar.gz");
     make_tar_gz(&a);
-    let (folder, _) = extract_here(&a, &Control::new()).unwrap();
+    let (folder, _) = extract_here(&a, &Control::new(), &Progress::default()).unwrap();
     assert_eq!(folder, dir.path().join("photos"));
 }

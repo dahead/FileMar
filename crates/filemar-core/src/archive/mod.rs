@@ -1,4 +1,5 @@
-//! Archives (ZIP, tar, tar.gz/xz/zst) as read-only folders, extracting them (also 7z) and compressing to ZIP.
+//! Archives (ZIP, tar, tar.gz/xz/zst) as read-only folders, extracting them (also 7z) and compressing into any of them
+//! but 7z, also as jobs of the operations panel.
 //!
 //! A path inside an archive looks like `C:\x\a.zip\sub\dir`: the first component with an archive ending
 //! ([`ArchiveFormat::browsable`]) that is an existing file is the archive, the rest is the folder inside it.
@@ -6,11 +7,15 @@
 mod cache;
 mod compress;
 mod extract;
+mod extract_job;
 mod format;
+mod meter;
 mod tar;
+mod write_tar;
 
-pub use compress::{archive_name, compress};
-pub use extract::{ExtractResult, extract, extract_here};
+pub use compress::{DEFAULT_LEVEL, archive_name, compress, compress_job};
+pub use extract::{ExtractResult, extract, extract_here, extract_with};
+pub use extract_job::{extract_job, extracted_size};
 pub use format::ArchiveFormat;
 
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
@@ -187,3 +192,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tar_tests.rs"]
 mod tar_tests;
+
+#[cfg(test)]
+#[path = "write_tests.rs"]
+mod write_tests;

@@ -3,8 +3,9 @@
 
 use super::queries::recent_window;
 use crate::dialogs::confirm::Confirm;
+use crate::ops::JobSpec;
 use crate::shared::Shared;
-use filemar_core::file_ops::OpKind;
+use filemar_core::file_ops::{ConflictPolicy, OpKind};
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_plugin_api::abi::{
@@ -13,6 +14,19 @@ use filemar_plugin_api::abi::{
 use filemar_plugin_host::client::Event;
 use gpui::{App, AppContext as _};
 use std::path::PathBuf;
+
+/// Copy, move, trash or delete for `owner` (plugin id, its operation id), on the undo stack of window `origin`.
+fn start(
+    kind: OpKind,
+    sources: Vec<PathBuf>,
+    target: Option<PathBuf>,
+    origin: &str,
+    owner: (String, u64),
+    cx: &mut App,
+) {
+    let spec = JobSpec::Transfer { kind, sources, target };
+    crate::ops::start_job(spec, ConflictPolicy::Ask, origin, Some(owner), cx);
+}
 
 /// Tells `plugin` how its operation `id` ended.
 fn operation_ended(plugin: &str, id: u64, result: u32, text: String, cx: &App) {
@@ -28,9 +42,9 @@ pub(super) fn file_operation(plugin: String, id: u64, kind: u32, sources: Vec<St
     let origin = handle.read_with(cx, |root, _| root.id.clone()).unwrap_or_default();
     let target_folder = Some(PathBuf::from(&target));
     match kind {
-        OP_COPY => crate::ops::start_for_plugin(OpKind::Copy, sources, target_folder, &origin, (plugin, id), cx),
-        OP_MOVE => crate::ops::start_for_plugin(OpKind::Move, sources, target_folder, &origin, (plugin, id), cx),
-        OP_TRASH => crate::ops::start_for_plugin(OpKind::Trash, sources, None, &origin, (plugin, id), cx),
+        OP_COPY => start(OpKind::Copy, sources, target_folder, &origin, (plugin, id), cx),
+        OP_MOVE => start(OpKind::Move, sources, target_folder, &origin, (plugin, id), cx),
+        OP_TRASH => start(OpKind::Trash, sources, None, &origin, (plugin, id), cx),
         OP_DELETE => {
             // Not undoable: the user decides.
             let name = Shared::get(cx).plugins.name(&plugin);
@@ -47,7 +61,7 @@ pub(super) fn file_operation(plugin: String, id: u64, kind: u32, sources: Vec<St
                     move |root, answer, _, cx| {
                         if answer == 0 {
                             let owner = (plugin.clone(), id);
-                            crate::ops::start_for_plugin(OpKind::Delete, sources.clone(), None, &root.id, owner, cx);
+                            start(OpKind::Delete, sources.clone(), None, &root.id, owner, cx);
                         } else {
                             operation_ended(&plugin, id, RESULT_CANCELLED, String::new(), cx);
                         }

@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work package 0 done (2026-11-10); next is work package 1. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 and 1 done (2026-11-10); next is work package 2. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -288,6 +288,13 @@ every UI package.
    - compress and extract as operations-panel tasks. This also moves filemar's own Compress/Extract into the panel.
 
    Unit tests for each, and `scripts/bench.sh` for the listing benches (no regression).
+
+   Done as: core `file_ops::Job` (closure on a thread, `JobResult { outcome, undo }`); filemar `ops::JobSpec` +
+   `ops::start_job(spec, ConflictPolicy, origin, owner)`. `UndoEntry::Attributes` works through the core trait
+   `file_ops::attrs::Attributes` (filemar passes `NoAttributes` until package 2 implements it on the platform);
+   the attributes and restore jobs are started in package 7. `JobSpec::{CopyAs, NewItem, RenameMany}` exist but
+   nothing starts them yet (package 7). Archive entries an extraction skips (existing, unsafe path) are reported as
+   errors of the task. `scripts/bench.sh` ran, but this host (`dh-arch-sc`) has no baseline to compare with.
 2. **Platform**: `Platform::set_attributes(path, &AttrChange)` for Windows (`SetFileAttributesW`; times through
    `File::set_times` with `FileTimesExt::set_created`, folders opened with `FILE_FLAG_BACKUP_SEMANTICS`) and Linux
    (mode bits, `File::set_times`), with tests for files and folders. Lossless encoding/decoding of trash ids.
