@@ -8,11 +8,9 @@ functions instead of adding parallel versions (`FmSelect`, `FmItem`, `FmFileOper
 …). Plugins built for 0.4 stop loading. The three first-party plugins and the fault plugin are ported in the same
 change.
 
-**Open decision – stability.** `abi/mod.rs` says that while the major is 0 the API is unstable and the host loads
-only plugins built for exactly its version. If the API is meant to stay stable after this bump, release it as
-**1.0** instead of 0.5: later additions are then minor bumps, and the host keeps loading 1.x plugins built for an
-older minor (the rule `abi/mod.rs` already states for majors ≥ 1). If it stays 0.5, the next change to the ABI breaks
-every plugin again. Decide before work package 3; the plan says "0.5" throughout.
+**Version: 0.5, stable for a while.** The version stays 0.5 (decided). The rule in `abi/mod.rs` is unchanged: while
+the major is 0 the host loads only plugins built for exactly its version, so the next ABI change will again break
+every plugin. 0.5 is meant to cover the needs for a longer time, which is why it contains the whole scope at once.
 
 ## 1. Goals
 
@@ -252,7 +250,8 @@ value stays the default for lists without an override. View and sort already exi
   enum with every kind, `Conflict`, `ArchiveFormat`, `Attributes`, `TabAction`, `TrashId`, …), plus
   `Plugin::provide` with the new request fields and `Provided::Items { selected, … }`. No form-dialog types (not in
   0.5, §1).
-- The version history in `abi/mod.rs` gets a 0.5 entry. All documentation lives in the rustdoc of `abi/`.
+- The version history in `abi/mod.rs` gets a 0.5 entry. The reference documentation of every struct and function
+  lives in the rustdoc of `abi/`; `docs/plugins.md` gets the 0.5 overview (work package 13).
 
 ### 3.9 The 600-line limit
 
@@ -276,12 +275,7 @@ Each package ends green: `cargo test`, `cargo clippy --all-targets`, `cargo fmt 
 every UI package.
 
 0. **Preparation**
-   - `docs/plugins.md` is not part of the published repository. Remove the references to it
-     (`scripts/plugins.py:15`, `docs/releases.md:44`, `filemar-plugin-api/src/lib.rs:6`,
-     `filemar/src/plugins/mod.rs:1`, `filemar/src/list/plugin_view.rs:1`) and point them to the rustdoc of
-     `filemar_plugin_api::abi`.
    - Split `protocol/data.rs` and `plugins/actions.rs` (no behavior change).
-   - Decide the version (0.5 or 1.0, see the open decision at the top).
 1. **Core: file-operation engine**
    - generic operations-panel job type (§3.4 "Generic panel tasks"); copy/move/trash/delete move onto it unchanged;
    - conflict policy through `ops::start*`;
@@ -297,7 +291,7 @@ every UI package.
 2. **Platform**: `Platform::set_attributes(path, &AttrChange)` for Windows (`SetFileAttributesW`; times through
    `File::set_times` with `FileTimesExt::set_created`, folders opened with `FILE_FLAG_BACKUP_SEMANTICS`) and Linux
    (mode bits, `File::set_times`), with tests for files and folders. Lossless encoding/decoding of trash ids.
-3. **ABI and SDK 0.5**: every struct, constant and function in §3, `API_MINOR = 4 → 5` (or `API_MAJOR = 1`), docs,
+3. **ABI and SDK 0.5**: every struct, constant and function in §3, `API_MINOR = 4 → 5`, docs,
    and SDK wrappers with tests.
 4. **Protocol and host runtime**: the messages, the `FmHostApi` table, size checks, and tests in
    `runtime/api_tests.rs` and `tests/host_process.rs`.
@@ -329,7 +323,8 @@ every UI package.
     - Benchmarks of selecting paths in a 100k-item virtual folder and of folder data (including cell texts) for
       100k items (memory budget ≤ 100 MB).
 13. **i18n and docs**: German entries for every new filemar text in `crates/filemar-core/src/i18n/de/*.rs`, the
-    0.5 history line in `abi/mod.rs`, `docs/fileman-features.md` (redo, compress formats) and
+    0.5 history line in `abi/mod.rs`, `docs/plugins.md` (status line and the 0.5 overview),
+    `docs/fileman-features.md` (redo, compress formats) and
     `docs/gpui-port.md` (plugin targets) where relevant.
 
 ## 6. Risks and points to watch
