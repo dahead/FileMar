@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0 to 10 done (2026-11-10); next is work package 11. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 11 done (2026-11-10); next is work package 12. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -469,6 +469,19 @@ every UI package.
     with an "e" preselected. `tests/host_process.rs` checks the command count (12) and the folder's flags and defaults.
     Not run in the app: this host has no sway/wtype (package 12).
 11. **Duplicate finder plugin**: details are settled first (§4), then implemented on the general API.
+
+    Done as: `plugins/dupes` 1.0.0, settled with the user: a command with the options in Settings → Plugins (no
+    dialog before the search), size → checksum → byte comparison of random chunks, one virtual folder, nothing
+    preselected and select commands instead. Checksum XXH3-128 (`twox-hash`): first 64 KiB of every candidate, then
+    the whole file for those left (fewer bytes read than hashing every same-size file whole); the byte check reads
+    the same 8 × 4 KiB (first, last, six at random, seeded per search) of every file of a group. Hard links count
+    once (Linux `dev`/`ino` from the walk, Windows `GetFileInformationByHandle` on the first read). A plugin context
+    menu entry cannot be limited to one folder, so "Select duplicates …" is in the Edit menu only and says where it
+    works elsewhere; the folder's status text points to it. Its choice dialog offers keep oldest / newest / shortest
+    path and, after a search of several folders, "Keep the files in …" per folder. The result is kept in the
+    storage folder and pruned (gone or resized files, groups of one) before every listing. Scan logic in `scan/`
+    is pure and unit-tested (14 tests); loading, registration, a search and the listing were checked once in the
+    real host process (a throwaway test, not committed). Not run in the app: this host has no sway/wtype.
 12. **Verification**
     - A self-test group `plugins` in bench mode (`crates/filemar/src/bench/`), run with the fault plugin: every
       `OP_*` on a temp folder, selection modes (also `navigate` followed directly by `select`), tab actions,

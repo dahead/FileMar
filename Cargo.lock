@@ -1908,6 +1908,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "filemar-dupes-plugin"
+version = "1.0.0"
+dependencies = [
+ "filemar-plugin-api",
+ "tempfile",
+ "twox-hash",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "filemar-git-plugin"
 version = "1.2.0"
 dependencies = [

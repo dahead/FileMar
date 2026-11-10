@@ -1,0 +1,25 @@
+# filemar's Duplicate finder plugin: finds files with the same contents in the selected folders (size, then a
+# checksum, then a byte comparison of random chunks) and lists them in a virtual folder, grouped per content, to be
+# selected and deleted there. A separate package (plugin.toml, scripts/plugins.py); its version is the one in
+# plugin.toml.
+[package]
+name = "filemar-dupes-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_dupes"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }
+twox-hash = { version = "2.1", default-features = false, features = ["std", "xxhash3_128"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+tempfile = "3"

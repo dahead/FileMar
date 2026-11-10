@@ -86,7 +86,7 @@ over again (instructions in the file header). Before implementing a feature, che
   `docs/plugins.md`. Changing the ABI means bumping `API_MINOR` (additions) or `API_MAJOR`; changing the IPC messages
   means bumping `PROTOCOL_REVISION`. `cargo test -p filemar-plugin-host` builds `tests/fault-plugin` (its own
   workspace) into `target/tmp`.
-- `plugins/<name>/`: filemar's own plugins (`git`, `bluray`, `tags`), workspace members built as `cdylib` against the public
+- `plugins/<name>/`: filemar's own plugins (`git`, `bluray`, `tags`, `dupes`), workspace members built as `cdylib` against the public
   API only, each with `plugin.toml` (its version and API version – raise `api` with every ABI bump) and
   `i18n/de.toml` (their German texts live there, not in core `i18n`). Released as separate packages, not inside
   filemar's (`docs/plugins.md`). Git support is only this plugin; filemar itself has no Git code.
