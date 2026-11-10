@@ -1,8 +1,8 @@
-//! What a plugin can make filemar do: show folders, select items, refresh, open files, file operations through
-//! filemar's engine (with its progress, conflict questions and undo), notifications and progress cards. Every
-//! action returns at once; results that take time come back as events.
+//! What a plugin can make filemar do: show folders, refresh, open files, notifications and progress. Every action
+//! returns at once; results that take time come back as events. Selecting is in [`super::select`] (API 0.5), file
+//! operations in [`super::ops`].
 
-use super::{FmStr, FmStrList};
+use super::FmStr;
 
 /// [`FmNavigate::target`]: the active list of the window the user works in.
 pub const NAV_CURRENT: u32 = 0;
@@ -25,44 +25,11 @@ pub struct FmNavigate {
     pub select: FmStr,
 }
 
-/// Selects items of a list (the others are deselected).
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmSelect {
-    pub size: usize,
-    /// The list's folder: the active list of the window the user works in must show it. Empty: that list,
-    /// whatever it shows.
-    pub folder: FmStr,
-    /// Names (not paths) of the items to select; empty: none.
-    pub names: FmStrList,
-    /// Name of the item to focus and scroll to; empty: the first selected.
-    pub focus: FmStr,
-}
-
-/// [`FmFileOperation::kind`]: copy `sources` into the folder `target`.
-pub const OP_COPY: u32 = 1;
-/// Move `sources` into the folder `target`.
-pub const OP_MOVE: u32 = 2;
-/// Move `sources` to the trash (undoable).
-pub const OP_TRASH: u32 = 3;
-/// Delete `sources` permanently (not undoable; filemar asks the user first).
-pub const OP_DELETE: u32 = 4;
-/// Rename the one item in `sources` to the name `target` (undoable).
-pub const OP_RENAME: u32 = 5;
-
-/// A file operation run by filemar: it shows in the file operations panel, asks about conflicts and goes on the
-/// undo stack of the window the user works in.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmFileOperation {
-    pub size: usize,
-    /// `OP_*`.
-    pub kind: u32,
-    /// Full paths.
-    pub sources: FmStrList,
-    /// The target folder (copy, move) or the new name (rename).
-    pub target: FmStr,
-}
-
-/// `progress_start` flags: the card has a Cancel button.
+/// `progress_start` flags: the progress can be cancelled (a Cancel button on the card, a ✕ in the status bar).
 pub const PROGRESS_CANCELLABLE: u32 = 1 << 0;
+/// `progress_start` flags (API 0.5): the progress shows as a slim bar with its text in the status bar of every
+/// window, next to the file operations' progress, instead of as a card. Several at once show as "2 tasks" with a
+/// tooltip listing them.
+pub const PROGRESS_STATUS_BAR: u32 = 1 << 1;
+/// All progress flags this API version knows.
+pub const PROGRESS_ALL: u32 = PROGRESS_CANCELLABLE | PROGRESS_STATUS_BAR;

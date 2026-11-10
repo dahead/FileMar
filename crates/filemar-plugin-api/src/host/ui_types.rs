@@ -170,4 +170,13 @@ pub struct VirtualFolder<'a> {
     pub icon: &'a str,
     /// Show the "Folder" column (each item's folder).
     pub folder_column: bool,
+    /// The items can be deleted, cut, copied and renamed in the folder (API 0.5, [`crate::abi::VIRTUAL_EDITABLE`]).
+    pub editable: bool,
+    /// The sort when a list shows the folder for the first time (`(column, descending)`); `None`: the list's.
+    pub sort: Option<(crate::ListColumn<'a>, bool)>,
+    /// The id of one of the plugin's columns to group by when a list shows the folder for the first time; empty:
+    /// the list's grouping.
+    pub group_by: &'a str,
+    /// The view when a list shows the folder for the first time; `None`: the list's.
+    pub view: Option<crate::View>,
 }

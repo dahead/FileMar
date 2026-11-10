@@ -1,16 +1,18 @@
 //! [`Host`]'s information of API 0.3: lists, windows, the theme and the clipboard (reading and setting it).
 
-use super::{Clipboard, Error, Host, Item, ListInfo, TabInfo, Theme, Which, WindowInfo, check, strs};
+use super::{Clipboard, Error, Host, Item, ListInfo, ListRef, Pane, TabInfo, TabKind, Theme, View, WindowInfo};
+use super::{check, strs};
 use crate::abi::{FmClipboard, FmListInfo, FmStatus, FmStr, FmStrList, FmWindowInfo};
 use std::ffi::c_void;
 
 impl Host {
-    /// The state of a list of the window the user works in: folder, items, selection, focus. Blocks until filemar
-    /// answered (a few milliseconds; at most [`crate::abi::QUERY_TIMEOUT_MS`]).
-    pub fn list(&self, which: Which) -> Result<ListInfo, Error> {
+    /// The state of a list: folder, items, selection, focus. Blocks until filemar answered (a few milliseconds; at
+    /// most [`crate::abi::QUERY_TIMEOUT_MS`]).
+    pub fn list(&self, list: &ListRef<'_>) -> Result<ListInfo, Error> {
+        let raw = list.raw();
         let mut out: Option<ListInfo> = None;
-        // SAFETY: valid table; `out` outlives the call and is what `list_sink` writes to.
-        check(unsafe { (self.api.get_list)(self.api.host, which as u32, (&raw mut out).cast(), list_sink) })?;
+        // SAFETY: valid table; `raw` and `out` outlive the call, `out` is what `list_sink` writes to.
+        check(unsafe { (self.api.get_list)(self.api.host, &raw, (&raw mut out).cast(), list_sink) })?;
         out.ok_or(Error(FmStatus::FAILED))
     }
 
@@ -54,14 +56,14 @@ impl Host {
 
 /// # Safety
 /// `s` must be valid for the call (host contract).
-unsafe fn owned(s: FmStr) -> String {
+pub(super) unsafe fn owned(s: FmStr) -> String {
     // SAFETY: forwarded.
     unsafe { s.as_str() }.unwrap_or_default().to_owned()
 }
 
 /// # Safety
 /// `ptr` must be null or point to `len` initialized values valid for the call.
-unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
+pub(super) unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
     if ptr.is_null() || len == 0 {
         return &[];
     }
@@ -81,6 +83,8 @@ unsafe extern "C" fn list_sink(user: *mut c_void, list: *const FmListInfo) {
             .iter()
             .map(|i| Item {
                 name: owned(i.name),
+                path: owned(i.path),
+                group: owned(i.group),
                 size: i.size,
                 modified: i.modified,
                 created: i.created,
@@ -91,6 +95,7 @@ unsafe extern "C" fn list_sink(user: *mut c_void, list: *const FmListInfo) {
         *user.cast::<Option<ListInfo>>() = Some(ListInfo {
             window: owned(l.window),
             tab: l.tab,
+            pane: Pane::from_raw(l.pane),
             folder: owned(l.folder),
             items,
             selected,
@@ -115,6 +120,10 @@ unsafe extern "C" fn windows_sink(user: *mut c_void, windows: *const FmWindowInf
                         folder: owned(t.folder),
                         group: owned(t.group),
                         active: t.active != 0,
+                        pinned: t.pinned != 0,
+                        group_id: t.group_id,
+                        view: View::from_raw(t.view),
+                        kind: TabKind::from_raw(t.kind),
                     })
                     .collect(),
                 second_folder: Some(owned(w.second_folder)).filter(|f| !f.is_empty()),

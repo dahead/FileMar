@@ -9,8 +9,9 @@ use crate::protocol::{
 use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
 use filemar_plugin_api::{
     Button, Command, Dialog, DocLine, Document, Event as SdkEvent, Events, FileOperation, Host, Level, LineStyle,
-    MenuBarItem, MenuBarMenu, NavTarget, Plugin, ProvideRequest as SdkRequest, Provided as SdkProvided, Provider,
-    ProviderKind, Setting, SettingKind, StatusItem, Toolbar, Which,
+    ListRef, MenuBarItem, MenuBarMenu, NavTarget, OperationOptions, Plugin, ProgressFlags,
+    ProvideRequest as SdkRequest, Provided as SdkProvided, Provider, ProviderKind, Setting, SettingKind, StatusItem,
+    Toolbar,
 };
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -51,22 +52,24 @@ impl Plugin for Full {
         let h = self.host;
         match invocation.command() {
             "query" => {
-                let list = h.list(Which::Active).map_err(|e| e.to_string())?;
+                let list = h.list(&ListRef::ACTIVE).map_err(|e| e.to_string())?;
                 let names: Vec<&str> = list.items.iter().map(|i| i.name.as_str()).collect();
                 h.info(&format!("{}:{}:{:?}:{:?}", list.folder, names.join(","), list.selected, list.focused));
-                if h.list(Which::Second).is_ok() {
+                if h.list(&ListRef::second("")).is_ok() {
                     return Err("a failed query answered".into());
                 }
                 Ok(())
             }
             "act" => {
                 h.navigate("/x", NavTarget::NewTab, Some("a")).map_err(|e| e.to_string())?;
-                h.file_operation(&FileOperation::Rename { source: "/x/a", name: "b" }).map_err(|e| e.to_string())?;
-                if h.file_operation(&FileOperation::Rename { source: "/x/a", name: "c/d" }).is_ok() {
+                let options = OperationOptions::default();
+                let rename = FileOperation::Rename { source: "/x/a", name: "b" };
+                h.file_operation(&rename, &options).map_err(|e| e.to_string())?;
+                if h.file_operation(&FileOperation::Rename { source: "/x/a", name: "c/d" }, &options).is_ok() {
                     return Err("a rename into another folder was accepted".into());
                 }
                 h.notify(Level::Warning, "T", "N");
-                let progress = h.progress_start("Work", true);
+                let progress = h.progress_start("Work", ProgressFlags::CANCELLABLE);
                 h.progress_update(progress, Some(0.5), "half");
                 h.show_dialog(&Dialog::Question { title: "Q", text: "?", buttons: &["Yes", "No"] })
                     .map_err(|e| e.to_string())?;
@@ -219,12 +222,12 @@ fn queries_wait_for_filemars_reply() {
     let invocation = Invocation { command: "query".into(), ..Invocation::default() };
     live.send(&ToHost::Invoke { call: 3, plugin: 1, invocation });
     let mut seen = Vec::new();
-    for which in [abi::LIST_ACTIVE, abi::LIST_SECOND] {
+    for which in [abi::PANE_ACTIVE, abi::PANE_SECOND] {
         let asked = live.until(|m| matches!(m, FromHost::Query { .. }));
         seen.extend(asked.iter().cloned());
         let Some(FromHost::Query { query, request, .. }) = asked.last() else { unreachable!() };
         assert_eq!(request, &Query::List(which));
-        let reply = if which == abi::LIST_ACTIVE {
+        let reply = if which == abi::PANE_ACTIVE {
             let items = ["a", "b"].map(|n| crate::protocol::Item { name: n.into(), ..Default::default() }).to_vec();
             Reply::List(ListInfo {
                 folder: "/w".into(),

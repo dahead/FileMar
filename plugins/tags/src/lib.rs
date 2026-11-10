@@ -82,12 +82,14 @@ fn register(shared: &Shared) -> Result<(), filemar_plugin_api::Error> {
         title: "Tags",
         icon: TAG_ICON,
         folder_column: true,
+        ..VirtualFolder::default()
     })?;
     host.register_virtual_folder(&VirtualFolder {
         id: ALL_FOLDER,
         title: "All tagged items",
         icon: TAG_ICON,
         folder_column: true,
+        ..VirtualFolder::default()
     })?;
     host.register_sidebar_section(&SidebarSection { id: SECTION, title: "Tags" })?;
     shared.publish_sidebar(&store);

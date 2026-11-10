@@ -3,15 +3,15 @@
 
 use super::Root;
 use crate::shared::Shared;
-use filemar_plugin_api::abi::{LIST_SECOND, NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND};
+use filemar_plugin_api::abi::{NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, PANE_SECOND};
 use filemar_plugin_host::client::{ListInfo, TabInfo, WindowInfo};
 use gpui::{App, Context, Window};
 use std::path::PathBuf;
 
 impl Root {
-    /// The state of a list (`LIST_*`) for a plugin; `None` when there is no such list.
+    /// The state of a list (`PANE_ACTIVE`, `PANE_SECOND`) for a plugin; `None` when there is no such list.
     pub fn plugin_list(&self, which: u32, cx: &App) -> Option<ListInfo> {
-        let (list, tab) = if which == LIST_SECOND {
+        let (list, tab) = if which == PANE_SECOND {
             (self.second.as_ref()?.list.clone(), 0)
         } else {
             let tab = if self.second_has_focus() { 0 } else { self.tabs.active_tab().id };

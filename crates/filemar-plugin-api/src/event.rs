@@ -1,17 +1,26 @@
 //! The events a Rust plugin gets in [`crate::Plugin::event`].
 
 use crate::abi::{self, FmEvent, FmStr};
-use crate::{DialogId, OperationId, ProgressId};
+use crate::{DialogId, OperationId, Pane, ProgressId};
 
 /// Something happened that the plugin subscribed to ([`crate::Host::subscribe`]), or the answer to one of its
 /// dialogs, file operations, progress cards or settings.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Event<'a> {
     /// A list shows `folder` (a full path), the user refreshed it, or items in it changed on disk.
     Folder { folder: &'a str, reason: FolderReason },
-    /// The selection of a list changed (once it rests): the selected items' full paths.
-    Selection { window: &'a str, folder: &'a str, paths: Vec<&'a str> },
+    /// The selection or the focused item of a list changed (once it rests): the selected items' full paths. Sent
+    /// for every list (API 0.5).
+    Selection {
+        window: &'a str,
+        tab: u64,
+        /// [`Pane::Tab`] or [`Pane::Second`].
+        pane: Pane,
+        folder: &'a str,
+        paths: Vec<&'a str>,
+        focused: Option<&'a str>,
+    },
     /// Another tab became active.
     Tab { window: &'a str, tab: u64, folder: &'a str },
     /// filemar's theme changed ([`crate::Host::theme`]).
@@ -25,6 +34,9 @@ pub enum Event<'a> {
     Dialog { id: DialogId, button: Option<usize>, text: &'a str, choice: Option<usize> },
     /// A file operation ended.
     Operation { id: OperationId, result: OperationResult<'a> },
+    /// A file operation of the plugin made progress (API 0.5): `fraction` 0..=1 (`None`: unknown), bytes done and
+    /// in all (0 when not counted), the current item.
+    OperationProgress { id: OperationId, fraction: Option<f64>, done_bytes: u64, total_bytes: u64, item: &'a str },
     /// The user cancelled a progress card.
     ProgressCancelled { id: ProgressId },
     /// The user changed one of the plugin's settings.
@@ -78,8 +90,11 @@ impl<'a> Event<'a> {
                 }
                 abi::EVENT_SELECTION => Event::Selection {
                     window: s(e.window)?,
+                    tab: e.tab,
+                    pane: Pane::from_raw(e.pane),
                     folder: s(e.folder)?,
                     paths: e.paths.as_slice().iter().filter_map(|&p| s(p)).collect(),
+                    focused: s(e.text).filter(|f| !f.is_empty()),
                 },
                 abi::EVENT_TAB => Event::Tab { window: s(e.window)?, tab: e.tab, folder: s(e.folder)? },
                 abi::EVENT_THEME => Event::Theme,
@@ -100,6 +115,13 @@ impl<'a> Event<'a> {
                     };
                     Event::Operation { id: OperationId(e.id), result }
                 }
+                abi::EVENT_OPERATION_PROGRESS => Event::OperationProgress {
+                    id: OperationId(e.id),
+                    fraction: (e.fraction >= 0.0).then_some(e.fraction.min(1.0)),
+                    done_bytes: e.done_bytes,
+                    total_bytes: e.total_bytes,
+                    item: s(e.text)?,
+                },
                 abi::EVENT_PROGRESS => Event::ProgressCancelled { id: ProgressId(e.id) },
                 abi::EVENT_SETTING => Event::Setting { id: s(e.name)?, value: s(e.text)? },
                 _ => return None,

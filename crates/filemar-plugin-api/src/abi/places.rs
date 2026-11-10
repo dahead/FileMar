@@ -40,10 +40,16 @@ pub struct FmSidebarEntry {
 
 /// [`FmVirtualFolder::flags`]: the list shows the "Folder" column (each item's folder), like search results.
 pub const VIRTUAL_FOLDER_COLUMN: u32 = 1 << 0;
+/// The items can be changed in the folder (API 0.5): Delete (to the trash), Shift+Delete, Cut, Copy, Rename,
+/// dragging out and the context menu act on the items' real paths. New folder and Paste stay disabled. After every
+/// file operation that touched the real paths of the items, filemar asks the plugin for the items again
+/// (`PROVIDE_REFRESH`).
+pub const VIRTUAL_EDITABLE: u32 = 1 << 1;
 /// All virtual folder flags this API version knows.
-pub const VIRTUAL_ALL: u32 = VIRTUAL_FOLDER_COLUMN;
+pub const VIRTUAL_ALL: u32 = VIRTUAL_FOLDER_COLUMN | VIRTUAL_EDITABLE;
 
-/// A virtual folder of the plugin; see the module docs. Nothing can be created, pasted or renamed in it.
+/// A virtual folder of the plugin; see the module docs. Without [`VIRTUAL_EDITABLE`] it is read-only: nothing can be
+/// created, pasted, renamed or deleted in it. Nothing can be created or pasted in any virtual folder.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmVirtualFolder {
@@ -56,4 +62,15 @@ pub struct FmVirtualFolder {
     pub icon: FmStr,
     /// `VIRTUAL_*` flags.
     pub flags: u32,
+    /// The sort column when a list shows the folder for the first time (see [`super::COLUMN_PLUGIN_PREFIX`]);
+    /// empty: the list's sort stays (API 0.5).
+    pub sort: FmStr,
+    /// `SORT_*` for `sort`.
+    pub sort_order: u32,
+    /// The grouping when a list shows the folder for the first time: the id of one of the plugin's columns with
+    /// `COLUMN_GROUP` (without the `plugin:` prefix); empty: the list's grouping stays (API 0.5).
+    pub group_by: FmStr,
+    /// The view when a list shows the folder for the first time: `VIEW_*`; `VIEW_DEFAULT`: the list's view stays
+    /// (API 0.5).
+    pub view: u32,
 }

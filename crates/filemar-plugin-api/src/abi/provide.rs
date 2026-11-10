@@ -24,7 +24,16 @@ pub struct FmProvideRequest {
     pub paths: FmStrList,
     /// `PROVIDER_FOLDER`: the argument of the virtual folder's path (after its id and `/`); may be empty.
     pub argument: FmStr,
+    /// `PROVIDER_FOLDER`: `PROVIDE_FIRST` or `PROVIDE_REFRESH` (API 0.5); 0 for the other kinds.
+    pub reason: u32,
 }
+
+/// [`FmProvideRequest::reason`]: a list shows the virtual folder for the first time (navigating to it, also back
+/// and forward). The plugin may preselect items ([`FmProvided::selected`]).
+pub const PROVIDE_FIRST: u32 = 1;
+/// The list shows the folder already and reads it again (the user refreshed it, the plugin called `refresh`, or a
+/// file operation touched its items). filemar keeps the user's selection minus the items that are gone.
+pub const PROVIDE_REFRESH: u32 = 2;
 
 /// [`FmProvided::kind`]: nothing to show (filemar uses its own).
 pub const DATA_NONE: u32 = 0;
@@ -34,8 +43,8 @@ pub const DATA_IMAGE: u32 = 1;
 pub const DATA_DOCUMENT: u32 = 2;
 /// Label / value rows: `rows`.
 pub const DATA_ROWS: u32 = 3;
-/// The items of a virtual folder: `items` (full paths; paths that do not exist are left out) and `caption` (shown in
-/// the status bar while the folder is shown).
+/// The items of a virtual folder: `items` (full paths; paths that do not exist are left out), `caption` (shown in
+/// the status bar while the folder is shown) and `selected` (API 0.5).
 pub const DATA_ITEMS: u32 = 4;
 
 /// Largest width and height of a provided image in pixels.
@@ -118,6 +127,9 @@ pub struct FmProvided {
     pub caption: FmStr,
     /// `DATA_ITEMS`: full paths.
     pub items: FmStrList,
+    /// `DATA_ITEMS`: full paths of items to select once they are shown, replacing the selection; empty: none (API
+    /// 0.5). Usually sent for `PROVIDE_FIRST` only: on a refresh it replaces the user's selection.
+    pub selected: FmStrList,
 }
 
 /// Receives a provider's answer.

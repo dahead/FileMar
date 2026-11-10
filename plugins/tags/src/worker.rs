@@ -5,7 +5,7 @@
 
 use crate::attrs;
 use crate::shared::Shared;
-use filemar_plugin_api::FolderData;
+use filemar_plugin_api::{FolderData, ProgressFlags};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
@@ -138,7 +138,7 @@ pub fn publish_folder(shared: &Shared, folder: &str, stop: &AtomicBool) {
         return;
     }
     let pairs: Vec<(&str, &str)> = marks.iter().map(|(n, m)| (n.as_str(), m.as_str())).collect();
-    if let Err(e) = shared.host.set_folder_data(&FolderData { folder, marks: &pairs, status: "" }) {
+    if let Err(e) = shared.host.set_folder_data(&FolderData { folder, marks: &pairs, status: "", cells: &[] }) {
         shared.host.warn(&format!("cannot hand over the tags of {folder}: {e}"));
     }
 }
@@ -156,7 +156,8 @@ pub fn parents(paths: &[String]) -> Vec<String> {
 
 /// Runs `each` for every path, with a progress card when there are many; stops when the user cancels it.
 pub fn for_each_path(shared: &Shared, title: &str, paths: &[String], stop: &AtomicBool, mut each: impl FnMut(&Path)) {
-    let progress = (paths.len() >= PROGRESS_FROM).then(|| shared.host.progress_start(title, true));
+    let progress =
+        (paths.len() >= PROGRESS_FROM).then(|| shared.host.progress_start(title, ProgressFlags::CANCELLABLE));
     for (i, path) in paths.iter().enumerate() {
         if stop.load(Ordering::Relaxed) || progress.is_some_and(|p| shared.host.progress_cancelled(p)) {
             break;

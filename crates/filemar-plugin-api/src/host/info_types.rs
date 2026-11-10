@@ -1,12 +1,16 @@
-//! SDK types of API 0.3's information and actions: lists, windows, the theme, the clipboard, navigation and file
-//! operations.
+//! SDK types of the information and actions: lists, windows, the theme, the clipboard and navigation.
 
 use crate::abi;
+use crate::{Pane, View};
 
 /// One item of a list; see [`crate::abi::FmItem`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
+    /// The full real path (API 0.5), also in search results and virtual folders.
+    pub path: String,
+    /// The item's group when the list is grouped; empty otherwise (API 0.5).
+    pub group: String,
     pub size: u64,
     /// Seconds since the Unix epoch.
     pub modified: i64,
@@ -30,20 +34,14 @@ impl Item {
     }
 }
 
-/// Which list [`crate::Host::list`] asks for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[repr(u32)]
-pub enum Which {
-    #[default]
-    Active = abi::LIST_ACTIVE,
-    Second = abi::LIST_SECOND,
-}
-
 /// The state of a list; see [`crate::abi::FmListInfo`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ListInfo {
     pub window: String,
+    /// For the second list: its window's active tab.
     pub tab: u64,
+    /// [`Pane::Tab`] or [`Pane::Second`].
+    pub pane: Pane,
     pub folder: String,
     /// In the shown order.
     pub items: Vec<Item>,
@@ -52,14 +50,45 @@ pub struct ListInfo {
     pub focused: Option<usize>,
 }
 
+/// What a tab shows; see [`crate::abi::FmTabInfo::kind`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TabKind {
+    /// A folder (also an archive, a search or a drive list).
+    #[default]
+    Folder,
+    /// A terminal.
+    Terminal,
+    /// A virtual folder (`trash:`, a plugin's virtual folder).
+    Virtual,
+}
+
+impl TabKind {
+    pub(crate) fn from_raw(kind: u32) -> TabKind {
+        match kind {
+            abi::TAB_KIND_TERMINAL => TabKind::Terminal,
+            abi::TAB_KIND_VIRTUAL => TabKind::Virtual,
+            _ => TabKind::Folder,
+        }
+    }
+}
+
 /// A tab; see [`crate::abi::FmTabInfo`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TabInfo {
     pub id: u64,
     pub title: String,
     pub folder: String,
+    /// The name of its group; empty: none.
     pub group: String,
     pub active: bool,
+    /// API 0.5 from here.
+    pub pinned: bool,
+    /// Id of its group (for [`crate::TabAction`]); 0: none.
+    pub group_id: u64,
+    /// The view of its list (`None`: unknown).
+    pub view: Option<View>,
+    pub kind: TabKind,
 }
 
 /// A window; see [`crate::abi::FmWindowInfo`].
@@ -93,16 +122,6 @@ pub enum NavTarget {
     NewTab = abi::NAV_NEW_TAB,
     NewWindow = abi::NAV_NEW_WINDOW,
     Second = abi::NAV_SECOND,
-}
-
-/// A file operation run by filemar's engine; see [`crate::abi::FmFileOperation`].
-#[derive(Clone, Copy, Debug)]
-pub enum FileOperation<'a> {
-    Copy { sources: &'a [&'a str], target: &'a str },
-    Move { sources: &'a [&'a str], target: &'a str },
-    Trash { sources: &'a [&'a str] },
-    Delete { sources: &'a [&'a str] },
-    Rename { source: &'a str, name: &'a str },
 }
 
 /// Levels of [`crate::Host::notify`].

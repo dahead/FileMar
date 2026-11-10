@@ -77,6 +77,21 @@ impl Events {
     pub const LANGUAGE: Events = Events(abi::EVENT_LANGUAGE);
     /// [`crate::Event::App`].
     pub const APP: Events = Events(abi::EVENT_APP);
+    /// [`crate::Event::OperationProgress`] (API 0.5).
+    pub const OPERATION_PROGRESS: Events = Events(abi::EVENT_OPERATION_PROGRESS);
+}
+
+/// How [`crate::Host::progress_start`] shows a progress; combine with `|`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct ProgressFlags(pub u32);
+
+impl ProgressFlags {
+    /// A card that cannot be cancelled.
+    pub const NONE: ProgressFlags = ProgressFlags(0);
+    /// The user can cancel it ([`crate::Event::ProgressCancelled`]).
+    pub const CANCELLABLE: ProgressFlags = ProgressFlags(abi::PROGRESS_CANCELLABLE);
+    /// A bar in the status bar of every window instead of a card (API 0.5).
+    pub const STATUS_BAR: ProgressFlags = ProgressFlags(abi::PROGRESS_STATUS_BAR);
 }
 
 macro_rules! bit_or {
@@ -90,7 +105,7 @@ macro_rules! bit_or {
     )*};
 }
 
-bit_or!(MenuTargets, DriveKinds, Events);
+bit_or!(MenuTargets, DriveKinds, Events, ProgressFlags);
 
 /// A column of the details view; see [`crate::abi::FmColumn`].
 #[derive(Clone, Copy, Debug, Default)]
@@ -156,6 +171,8 @@ pub struct Mark<'a> {
     pub color: Color,
     /// Draw the item's name in the mark's color in every view.
     pub color_name: bool,
+    /// Tint the item's row with the mark's color (API 0.5, [`crate::abi::MARK_TINT_ROW`]).
+    pub tint_row: bool,
     /// Id of one of the plugin's icons drawn instead of the item's icon; empty: none.
     pub icon: &'a str,
     /// Id of one of the plugin's icons drawn small over the item's icon; empty: none.
@@ -182,6 +199,9 @@ pub struct FolderData<'a> {
     /// (item name, mark id) pairs; a name may come several times (several marks). In a virtual folder of the
     /// plugin the names are the items' full paths.
     pub marks: &'a [(&'a str, &'a str)],
+    /// (item name, column id, text) triples: per-item values in the plugin's columns (API 0.5); a cell text takes
+    /// the place of the marks' texts in its column, for showing, sorting, grouping and filtering.
+    pub cells: &'a [(&'a str, &'a str, &'a str)],
     /// Status bar text while the folder is shown; may be empty.
     pub status: &'a str,
 }
@@ -205,7 +225,7 @@ impl fmt::Display for Error {
         f.write_str(match self.0 {
             FmStatus::INVALID_ARGUMENT => "invalid argument",
             FmStatus::DUPLICATE_ID => "id already registered",
-            FmStatus::NOT_FOUND => "no contribution with this id",
+            FmStatus::NOT_FOUND => "not found",
             FmStatus::UNSUPPORTED => "not supported by this filemar",
             _ => "failed",
         })

@@ -2,8 +2,8 @@
 
 use crate::ui::disc;
 use filemar_plugin_api::{
-    AppEvent, Dialog, DocLine, Document, Event, FileOperation, FolderData, Host, Invocation, Level, LineStyle,
-    NavTarget, OperationResult, ProvideRequest, Provided, ProviderKind, SpanStyle, Which,
+    AppEvent, Dialog, DocLine, Document, Event, FileOperation, FolderData, Host, Invocation, Level, LineStyle, ListRef,
+    NavTarget, OperationOptions, OperationResult, ProgressFlags, ProvideRequest, Provided, ProviderKind, SpanStyle,
 };
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
@@ -23,7 +23,7 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
         "progress" => {
             let seconds: u32 = host.setting("count").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
             std::thread::spawn(move || {
-                let id = host.progress_start("Fault progress", true);
+                let id = host.progress_start("Fault progress", ProgressFlags::CANCELLABLE);
                 let steps = seconds * 10;
                 for step in 0..=steps {
                     if host.progress_cancelled(id) {
@@ -42,7 +42,7 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
             host.notify(level, "Fault plugin", &text);
         }
         "query" => {
-            let list = host.list(Which::Active).map_err(e)?;
+            let list = host.list(&ListRef::ACTIVE).map_err(e)?;
             let windows = host.windows().map_err(e)?;
             let tabs: usize = windows.iter().map(|w| w.tabs.len()).sum();
             let clipboard = host.clipboard().map(|c| c.files.len()).unwrap_or(0);
@@ -71,8 +71,8 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
         "copy" => {
             let sources: Vec<&str> = invocation.selection().collect();
             let dir = host.storage_dir();
-            host.file_operation(&FileOperation::Copy { sources: &sources, target: &dir.to_string_lossy() })
-                .map_err(e)?;
+            let copy = FileOperation::Copy { sources: &sources, target: &dir.to_string_lossy() };
+            host.file_operation(&copy, &OperationOptions::default()).map_err(e)?;
         }
         other => return Err(format!("unknown command {other}")),
     }
@@ -91,7 +91,7 @@ fn mark_text_files(host: Host, folder: String) {
         let marks: Vec<(&str, &str)> =
             names.iter().flat_map(|n| crate::places::marks_of(n).iter().map(move |m| (n.as_str(), *m))).collect();
         let status = format!("Fault plugin: {} text files", names.len());
-        let _ = host.set_folder_data(&FolderData { folder: &folder, marks: &marks, status: &status });
+        let _ = host.set_folder_data(&FolderData { folder: &folder, marks: &marks, status: &status, cells: &[] });
     });
 }
 

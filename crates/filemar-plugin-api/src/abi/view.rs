@@ -25,19 +25,23 @@ pub const ALIGN_RIGHT: u32 = 2;
 
 /// [`FmMark::flags`]: the item's name is drawn in the mark's color in every view.
 pub const MARK_COLOR_NAME: u32 = 1 << 0;
+/// The item's row (or tile) is tinted with the mark's color, as strongly as the theme tints a selected row (API
+/// 0.5). With [`MARK_COLOR_NAME`] the name is drawn in that color too.
+pub const MARK_TINT_ROW: u32 = 1 << 1;
 /// All mark flags this API version knows.
-pub const MARK_ALL: u32 = MARK_COLOR_NAME;
+pub const MARK_ALL: u32 = MARK_COLOR_NAME | MARK_TINT_ROW;
 
-/// [`FmColumn::flags`]: "Sort by <title>" in the sort menus, and a click on the column's header sorts by it. The
-/// value of an item is the text of its marks in the column (several: joined with ", "), compared in natural order;
-/// items without one come last. Folders stay before files.
+/// [`FmColumn::flags`]: `Sort by <title>` in the sort menus, and a click on the column's header sorts by it. The
+/// value of an item is its cell text in the column ([`FmFolderData::cell_texts`]), else the text of its marks in the
+/// column (several: joined with ", "), compared in natural order; items without one come last. Folders stay before
+/// files.
 pub const COLUMN_SORT: u32 = 1 << 0;
-/// "Group by <title>" in View → Group by (details view): a group per mark, named by its label (else its text), in
-/// natural order; an item with several marks in the column joins the group of its first one; items without a mark
-/// form the last group.
+/// `Group by <title>` in View → Group by (details view): a group per distinct cell text (API 0.5), else per mark,
+/// named by the cell text or the mark's label (else its text), in natural order; an item with several marks in the
+/// column joins the group of its first one; items with neither form the last group.
 pub const COLUMN_GROUP: u32 = 1 << 1;
-/// A quick filter chip named by the column's title: its menu lists the marks of the column that items of the shown
-/// folder have; picking one shows only the items with that mark.
+/// A quick filter chip named by the column's title: its menu lists the values of the column (cell texts and marks)
+/// that items of the shown folder have; picking one shows only the items with that value.
 pub const COLUMN_FILTER: u32 = 1 << 2;
 /// All column flags this API version knows.
 pub const COLUMN_ALL: u32 = COLUMN_SORT | COLUMN_GROUP | COLUMN_FILTER;
@@ -48,7 +52,8 @@ pub const ICON_MAX_SIZE: u32 = 256;
 /// A column of the details view.
 ///
 /// It is shown in the folders the plugin set data for ([`FmFolderData`], even without marks), after the built-in
-/// columns; the user can hide and move it. A cell shows the text of the item's mark for this column ([`FmMark`]).
+/// columns; the user can hide and move it. A cell shows the item's cell text for this column
+/// ([`FmFolderData::cell_texts`], API 0.5), else the text of the item's marks for it ([`FmMark`]).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmColumn {
@@ -110,12 +115,12 @@ pub struct FmIcon {
     pub drive_kinds: u32,
 }
 
-/// The plugin's data of one folder: the marks of its items and a status bar text.
+/// The plugin's data of one folder: the marks of its items, per-item cell texts and a status bar text.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmFolderData {
     pub size: usize,
-    /// Full path of the folder, as in [`FmEvent::folder`].
+    /// Full path of the folder, as in [`super::FmEvent::folder`].
     pub folder: FmStr,
     /// Names of items in the folder (not paths; in a virtual folder of the plugin the items' full paths). An item
     /// missing here has no mark; a name listed several times gets every mark listed for it, in that order (the
@@ -125,4 +130,12 @@ pub struct FmFolderData {
     pub marks: FmStrList,
     /// Shown in the status bar while the folder is shown (e.g. `"Git: main"`); may be empty.
     pub status: FmStr,
+    /// Per-item values in the plugin's columns (API 0.5): item `cell_names[i]` (named like in `names`) shows
+    /// `cell_texts[i]` in the column `cell_columns[i]` (an id of one of the plugin's columns). The three lists are
+    /// equally long. A cell text takes the place of the marks' texts in that column, and sorting, grouping and quick
+    /// filters use it. Meant for values with many distinct texts (a hash, a commit message), where one mark per
+    /// value would not scale.
+    pub cell_names: FmStrList,
+    pub cell_columns: FmStrList,
+    pub cell_texts: FmStrList,
 }

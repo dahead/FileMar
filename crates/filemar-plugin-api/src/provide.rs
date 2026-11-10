@@ -21,6 +21,18 @@ pub struct ProvideRequest<'a> {
     /// A virtual folder ([`ProviderKind::Folder`]): the argument of its path; may be empty. `provider` is the
     /// folder's id, `path` its whole path.
     pub argument: &'a str,
+    /// A virtual folder: why filemar asks (API 0.5); `None` for the other kinds.
+    pub reason: Option<ProvideReason>,
+}
+
+/// Why filemar asks for the items of a virtual folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProvideReason {
+    /// A list shows the folder for the first time: `selected` of [`Provided::Items`] preselects items.
+    First,
+    /// The list reads it again (refresh, `Host::refresh`, a file operation on its items); filemar keeps the user's
+    /// selection.
+    Refresh,
 }
 
 impl<'a> ProvideRequest<'a> {
@@ -49,6 +61,11 @@ impl<'a> ProvideRequest<'a> {
                 pixels: r.pixels,
                 paths: r.paths.as_slice().iter().filter_map(|p| p.as_str().ok()).collect(),
                 argument: r.argument.as_str().ok()?,
+                reason: match r.reason {
+                    abi::PROVIDE_FIRST => Some(ProvideReason::First),
+                    abi::PROVIDE_REFRESH => Some(ProvideReason::Refresh),
+                    _ => None,
+                },
             })
         }
     }
@@ -114,8 +131,9 @@ pub enum Provided {
     Document { document: Document, caption: String },
     /// Label / value rows of a Properties section.
     Rows(Vec<(String, String)>),
-    /// The items of a virtual folder: full paths (missing ones are left out) and a status bar text.
-    Items { paths: Vec<String>, status: String },
+    /// The items of a virtual folder: full paths (missing ones are left out), a status bar text, and full paths of
+    /// items to select once shown (API 0.5; usually only for [`ProvideReason::First`]).
+    Items { paths: Vec<String>, status: String, selected: Vec<String> },
 }
 
 /// Hands `data` to the host's sink.
@@ -136,10 +154,11 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
         row_count: 0,
         caption: FmStr::EMPTY,
         items: FmStrList::EMPTY,
+        selected: FmStrList::EMPTY,
     };
     // Kept alive until the sink returned.
     let (mut spans, mut lines, mut rows): (Vec<Vec<FmDocSpan>>, Vec<FmDocLine>, Vec<FmRow>) = Default::default();
-    let mut items: Vec<FmStr> = Vec::new();
+    let (mut items, mut selection): (Vec<FmStr>, Vec<FmStr>) = Default::default();
     match data {
         Provided::Image { width, height, rgba } => {
             if (*width as usize) * (*height as usize) * 4 != rgba.len() {
@@ -161,14 +180,16 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
             rows = r.iter().map(|(l, v)| FmRow { label: FmStr::new(l), value: FmStr::new(v) }).collect();
             (raw.kind, raw.rows, raw.row_count) = (abi::DATA_ROWS, rows.as_ptr(), rows.len());
         }
-        Provided::Items { paths, status } => {
+        Provided::Items { paths, status, selected } => {
             items = paths.iter().map(|p| FmStr::new(p)).collect();
+            selection = selected.iter().map(|p| FmStr::new(p)).collect();
             (raw.kind, raw.items, raw.caption) = (abi::DATA_ITEMS, FmStrList::new(&items), FmStr::new(status));
+            raw.selected = FmStrList::new(&selection);
         }
     }
     // SAFETY: guaranteed by the caller; `raw` and everything it points to live until the sink returns.
     unsafe { sink(user, &raw) };
-    drop((spans, lines, rows, items));
+    drop((spans, lines, rows, items, selection));
 }
 
 fn doc_line(style: LineStyle, spans: &[FmDocSpan]) -> FmDocLine {

@@ -29,6 +29,8 @@ pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provide
         pixels: request.pixels,
         paths: FmStrList::new(&paths),
         argument: FmStr::new(&request.argument),
+        // The protocol carries the reason from work package 4 on.
+        reason: 0,
     };
     let mut out: Result<Option<Provided>, String> = Ok(None);
     // SAFETY: a live plugin table; `raw` and its strings live for the call; `out` is what `sink` writes to and
@@ -98,6 +100,7 @@ unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
             // SAFETY: `len` strings (ABI contract).
             let items = unsafe { d.items.as_slice() };
             let paths = items.iter().map(|&p| text(p)).collect::<Result<_, String>>()?;
+            // `selected` reaches filemar from work package 4 on.
             Ok(Some(Provided::Items { paths, status: text(d.caption)? }))
         }
         abi::DATA_NONE => Ok(None),

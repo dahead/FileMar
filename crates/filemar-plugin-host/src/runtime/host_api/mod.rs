@@ -6,6 +6,7 @@
 mod actions;
 mod folders;
 mod info;
+mod pending;
 mod places;
 mod register;
 mod registry;
@@ -145,7 +146,7 @@ impl HostContext {
             get_clipboard: info::get_clipboard,
             set_clipboard: actions::set_clipboard,
             navigate: actions::navigate,
-            select: actions::select,
+            select: pending::select,
             refresh: actions::refresh,
             open: actions::open,
             file_operation: actions::file_operation,
@@ -158,6 +159,23 @@ impl HostContext {
             register_sidebar_section: places::register_sidebar_section,
             set_sidebar_entries: places::set_sidebar_entries,
             register_virtual_folder: places::register_virtual_folder,
+            get_selection: pending::get_selection,
+            get_selections: pending::get_selections,
+            get_commands: pending::get_commands,
+            get_trash: pending::get_trash,
+            cancel_operation: pending::cancel_operation,
+            undo: pending::undo_redo,
+            redo: pending::undo_redo,
+            tab_action: pending::tab_action,
+            window_action: pending::window_action,
+            run_command: pending::run_command,
+            start_search: pending::start_search,
+            show_properties: pending::show_properties,
+            open_with: pending::path_only,
+            open_terminal: pending::path_and_place,
+            terminal_send: pending::terminal_send,
+            set_favorite: pending::set_favorite,
+            show_preview: pending::path_and_place,
         }
     }
 

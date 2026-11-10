@@ -86,8 +86,8 @@ pub fn register(host: &Host) -> Result<(), Error> {
         label: "A text file",
         color: Color::themed(0x2E8B57, 0x7FD99A),
         color_name: true,
-        icon: "",
         overlay: "dot",
+        ..Mark::default()
     };
     host.register_mark(&txt)?;
     let e =

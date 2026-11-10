@@ -17,6 +17,7 @@ pub fn register(host: &Host) -> Result<(), Error> {
         title: "Text files",
         icon: "disc",
         folder_column: true,
+        ..VirtualFolder::default()
     })?;
     host.register_sidebar_section(&SidebarSection { id: "places", title: "Fault places" })?;
     let texts = host.virtual_path("texts", "");
@@ -70,7 +71,7 @@ pub fn list(host: Host, path: &str) -> Provided {
         let name = p.rsplit(['/', '\\']).next().unwrap_or(p);
         marks.extend(marks_of(name).iter().map(|m| (p.as_str(), *m)));
     }
-    let _ = host.set_folder_data(&FolderData { folder: path, marks: &marks, status: "" });
+    let _ = host.set_folder_data(&FolderData { folder: path, marks: &marks, status: "", cells: &[] });
     let status = format!("Fault plugin: {} text files everywhere", paths.len());
-    Provided::Items { paths, status }
+    Provided::Items { paths, status, selected: Vec::new() }
 }

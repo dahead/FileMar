@@ -5,8 +5,9 @@ use super::{FmStr, FmStrList};
 
 /// A list shows a folder, the user refreshed it, or the watcher saw it change (`reason`: `FOLDER_*`, `folder`).
 pub const EVENT_FOLDER: u32 = 1 << 0;
-/// The selection of a list changed (`window`, `folder`, `paths`: the selected items). Sent once the selection
-/// rests for a moment, not for every step of a drag.
+/// The selection or the focused item of a list changed (`window`, `tab`, `pane`, `folder`, `paths`: the selected
+/// items, `text`: the focused item). Sent for every list (API 0.5; before only for the active one) once its
+/// selection rests for a moment, not for every step of a drag.
 pub const EVENT_SELECTION: u32 = 1 << 1;
 /// Another tab became active (`window`, `tab`, `folder`).
 pub const EVENT_TAB: u32 = 1 << 2;
@@ -16,8 +17,13 @@ pub const EVENT_THEME: u32 = 1 << 3;
 pub const EVENT_LANGUAGE: u32 = 1 << 4;
 /// filemar started or is about to exit (`reason`: `APP_*`).
 pub const EVENT_APP: u32 = 1 << 5;
+/// A file operation of the plugin made progress (API 0.5; `id`: the operation's, `fraction` 0..=1 or below 0
+/// when unknown, `done_bytes` / `total_bytes`, `text`: the current item). At most 4 times per second per
+/// operation; its end still comes as `EVENT_OPERATION`.
+pub const EVENT_OPERATION_PROGRESS: u32 = 1 << 6;
 /// All events a plugin can subscribe to.
-pub const EVENT_ALL: u32 = EVENT_FOLDER | EVENT_SELECTION | EVENT_TAB | EVENT_THEME | EVENT_LANGUAGE | EVENT_APP;
+pub const EVENT_ALL: u32 =
+    EVENT_FOLDER | EVENT_SELECTION | EVENT_TAB | EVENT_THEME | EVENT_LANGUAGE | EVENT_APP | EVENT_OPERATION_PROGRESS;
 
 /// A dialog was closed (`id`: the dialog's, `value`: the button index or -1 when it was cancelled, `text`: the input
 /// of a text dialog, `choice`: the chosen entry of a choice dialog or -1). Always delivered.
@@ -76,4 +82,11 @@ pub struct FmEvent {
     pub name: FmStr,
     /// Full paths (the selection).
     pub paths: FmStrList,
+    /// `PANE_TAB` or `PANE_SECOND`: which list of the tab (API 0.5).
+    pub pane: u32,
+    /// Progress 0..=1; below 0: unknown (API 0.5).
+    pub fraction: f64,
+    /// Bytes done and in all (API 0.5; 0 when the operation does not count bytes).
+    pub done_bytes: u64,
+    pub total_bytes: u64,
 }

@@ -23,11 +23,15 @@
 //!   after `shutdown`. A plugin may call the [`FmHostApi`] functions from any thread until `shutdown` returns.
 //! - Calls must return quickly (the host gives up on a call after a few seconds and disables the plugin): run long
 //!   work on your own threads and show it with `progress_start` / `progress_update` / `progress_end`.
-//! - Queries that filemar answers (`get_list`, `get_windows`, `get_clipboard`) block the calling thread until the
-//!   answer is there (at most [`QUERY_TIMEOUT_MS`]); the data is handed to a sink callback and borrowed for that
-//!   callback only.
+//! - Queries that filemar answers (`get_list`, `get_selection(s)`, `get_windows`, `get_commands`, `get_trash`,
+//!   `get_clipboard`) block the calling thread until the answer is there (at most [`QUERY_TIMEOUT_MS`]); the data is
+//!   handed to a sink callback and borrowed for that callback only. Calls that report filemar's real outcome
+//!   (`select`, `tab_action`, `window_action`, `run_command`, `undo`, `redo`, `cancel_operation`, `terminal_send`,
+//!   `set_favorite`) block the same way. Blocking in `invoke` is allowed, but it holds up the plugin's other calls.
 //! - Dialogs, file operations and progress run asynchronously: their functions return an id at once and the result
 //!   comes later as an event (`EVENT_DIALOG`, `EVENT_OPERATION`, `EVENT_PROGRESS`), without subscribing.
+//! - Windows, tabs and lists are addressed with [`FmListRef`] (API 0.5); an all-zero reference means the focused
+//!   list of the window the user works in.
 //! - Never unwind (C++ exceptions, Rust panics) across these functions: the host process would abort.
 //! - Ids of contributions (commands, menu items, columns, marks, icons, buttons, toolbars, status items, providers,
 //!   settings, navigation pane sections, virtual folders) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
@@ -50,20 +54,38 @@
 //! - 0.4: sorting, grouping and quick filters by a plugin's column ([`FmColumn::flags`]) and several marks per item
 //!   ([`FmFolderData`]); navigation pane sections and entries, virtual folders ([`places`]); context menu entries
 //!   for the plugin's own navigation pane entries ([`MENU_OWN_ENTRIES`]); the plugin's id.
+//! - 0.5: addressing windows, tabs and lists ([`target`]); full paths and groups of list items, selections of every
+//!   list, filemar's commands and the trash ([`info`]); selecting by path, pattern, all, none and invert with add /
+//!   remove / toggle modes ([`select`]); every file operation of filemar's engine with conflict policies, progress
+//!   events, cancel, undo and redo ([`ops`]); tab and window actions ([`tabs`]); running commands, searching,
+//!   Properties, Open with, terminals, favorites and the preview ([`general`]); progress in the status bar
+//!   ([`PROGRESS_STATUS_BAR`]); per-item cell texts ([`FmFolderData`]) and tinted rows ([`MARK_TINT_ROW`]); editable
+//!   virtual folders with a preselection and a default sort, grouping and view ([`FmVirtualFolder`],
+//!   [`FmProvided::selected`]). Selection events come for every list.
 
-mod actions;
-mod events;
-mod info;
-mod places;
-mod provide;
-mod ui;
-mod view;
+pub mod actions;
+pub mod events;
+pub mod general;
+pub mod info;
+pub mod ops;
+pub mod places;
+pub mod provide;
+pub mod select;
+pub mod tabs;
+pub mod target;
+pub mod ui;
+pub mod view;
 
 pub use actions::*;
 pub use events::*;
+pub use general::*;
 pub use info::*;
+pub use ops::*;
 pub use places::*;
 pub use provide::*;
+pub use select::*;
+pub use tabs::*;
+pub use target::*;
 pub use ui::*;
 pub use view::*;
 
@@ -73,7 +95,7 @@ use std::str::Utf8Error;
 /// Major API version: changes break plugins built for another major.
 pub const API_MAJOR: u16 = 0;
 /// Minor API version. While the major is 0 every minor version is incompatible with the others.
-pub const API_MINOR: u16 = 4;
+pub const API_MINOR: u16 = 5;
 /// [`API_MAJOR`] and [`API_MINOR`] packed as `major << 16 | minor`.
 pub const API_VERSION: u32 = pack_version(API_MAJOR, API_MINOR);
 
@@ -310,9 +332,14 @@ pub struct FmHostApi {
     /// `EVENT_DIALOG` event with that id.
     pub show_dialog: unsafe extern "C" fn(host: *mut c_void, dialog: *const FmDialog) -> u64,
     // ---- Information ([`info`]) ----
-    /// The state of a list (`LIST_*`) of the window the user works in, handed to `sink`. Blocks until filemar
-    /// answered.
-    pub get_list: unsafe extern "C" fn(host: *mut c_void, which: u32, user: *mut c_void, sink: FmListSink) -> FmStatus,
+    /// The state of a list ([`FmListRef`]; null: the focused list of the window the user works in), handed to
+    /// `sink`. `NOT_FOUND` when there is no such list. Blocks until filemar answered.
+    pub get_list: unsafe extern "C" fn(
+        host: *mut c_void,
+        list: *const FmListRef,
+        user: *mut c_void,
+        sink: FmListSink,
+    ) -> FmStatus,
     /// filemar's windows with their tabs, handed to `sink`. Blocks until filemar answered.
     pub get_windows: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmWindowsSink) -> FmStatus,
     /// The colors of filemar's theme; fills `theme` up to its `size`. Does not block.
@@ -324,20 +351,23 @@ pub struct FmHostApi {
     pub set_clipboard: unsafe extern "C" fn(host: *mut c_void, clipboard: *const FmClipboard) -> FmStatus,
     /// Shows a folder; see [`FmNavigate`].
     pub navigate: unsafe extern "C" fn(host: *mut c_void, navigate: *const FmNavigate) -> FmStatus,
-    /// Selects items of a list; see [`FmSelect`].
-    pub select: unsafe extern "C" fn(host: *mut c_void, select: *const FmSelect) -> FmStatus,
+    /// Selects items of a list; see [`FmSelect`]. Blocks until filemar answered; writes the number of matched items
+    /// to `matched` (may be null).
+    pub select: unsafe extern "C" fn(host: *mut c_void, select: *const FmSelect, matched: *mut u64) -> FmStatus,
     /// Reads the lists showing `folder` again (empty: the active list of the window the user works in). A virtual
     /// folder of the plugin without an argument refreshes it with every argument.
     pub refresh: unsafe extern "C" fn(host: *mut c_void, folder: FmStr) -> FmStatus,
     /// Opens a file with its default application, or shows a folder in the active list.
     pub open: unsafe extern "C" fn(host: *mut c_void, path: FmStr) -> FmStatus,
-    /// Runs a file operation with filemar's engine (progress, conflicts, undo); returns its id (0: refused). The
-    /// result comes as an `EVENT_OPERATION` event with that id. See [`FmFileOperation`].
+    /// Runs a file operation with filemar's engine (progress, conflicts, undo); returns its id (0: refused, e.g. an
+    /// invalid argument or a kind this filemar does not support). The result comes as an `EVENT_OPERATION` event with
+    /// that id. See [`FmFileOperation`].
     pub file_operation: unsafe extern "C" fn(host: *mut c_void, operation: *const FmFileOperation) -> u64,
     /// Shows a notification in the window the user works in (`LOG_*` level: error, warning, information).
     pub notify: unsafe extern "C" fn(host: *mut c_void, level: u32, title: FmStr, text: FmStr),
-    /// Shows a progress card for long work; returns its id. With [`PROGRESS_CANCELLABLE`] it has a Cancel button:
-    /// a click sends `EVENT_PROGRESS` and makes `progress_cancelled` true.
+    /// Shows a progress card for long work (with [`PROGRESS_STATUS_BAR`]: a bar in the status bar); returns its id
+    /// (0: unknown flags). With [`PROGRESS_CANCELLABLE`] it can be cancelled: a click sends `EVENT_PROGRESS` and
+    /// makes `progress_cancelled` true.
     pub progress_start: unsafe extern "C" fn(host: *mut c_void, title: FmStr, flags: u32) -> u64,
     /// Moves the progress (`fraction` 0..=1; below 0: unknown) and sets its text (empty: unchanged).
     pub progress_update: unsafe extern "C" fn(host: *mut c_void, id: u64, fraction: f32, text: FmStr),
@@ -360,6 +390,58 @@ pub struct FmHostApi {
     ) -> FmStatus,
     /// A virtual folder; see [`FmVirtualFolder`].
     pub register_virtual_folder: unsafe extern "C" fn(host: *mut c_void, folder: *const FmVirtualFolder) -> FmStatus,
+    // ---- Information (API 0.5) ----
+    /// The selection of a list (null: the focused list of the window the user works in), handed to `sink` as one
+    /// [`FmSelectionInfo`]. `NOT_FOUND` when there is no such list. Blocks until filemar answered.
+    pub get_selection: unsafe extern "C" fn(
+        host: *mut c_void,
+        list: *const FmListRef,
+        user: *mut c_void,
+        sink: FmSelectionsSink,
+    ) -> FmStatus,
+    /// The selections of every list: each tab of each window and each shown second list. Blocks.
+    pub get_selections: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmSelectionsSink) -> FmStatus,
+    /// filemar's built-in commands ([`FmCommandInfo`]) for `run_command`. Blocks.
+    pub get_commands: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmCommandsSink) -> FmStatus,
+    /// The items of the trash, newest first ([`FmTrashItem`]). `UNSUPPORTED` where the platform has no trash to
+    /// list. Blocks.
+    pub get_trash: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmTrashSink) -> FmStatus,
+    // ---- File operations (API 0.5, [`ops`]) ----
+    /// Cancels one of the plugin's file operations (as the user's ✕ in the operations panel; its
+    /// `EVENT_OPERATION` follows). `NOT_FOUND` when it ended already or is not the plugin's. Blocks.
+    pub cancel_operation: unsafe extern "C" fn(host: *mut c_void, id: u64) -> FmStatus,
+    /// Undoes the last step on the undo stack of `window` (empty: the window the user works in), like Ctrl+Z – the
+    /// user's steps too. `NOT_FOUND` when there is nothing to undo or no such window. Blocks until the undo started.
+    pub undo: unsafe extern "C" fn(host: *mut c_void, window: FmStr) -> FmStatus,
+    /// Redoes the last undone step of `window`, like Ctrl+Y; as `undo`.
+    pub redo: unsafe extern "C" fn(host: *mut c_void, window: FmStr) -> FmStatus,
+    // ---- Tabs and windows (API 0.5, [`tabs`]) ----
+    /// An action on a tab or one of its lists; see [`FmTabAction`]. Writes the outcome to `status` (may be null):
+    /// `NOT_FOUND` for an unknown tab, group or column. Returns the new group's id for `TAB_NEW_GROUP`, else 0.
+    /// Blocks.
+    pub tab_action: unsafe extern "C" fn(host: *mut c_void, action: *const FmTabAction, status: *mut FmStatus) -> u64,
+    /// `WINDOW_FOCUS` or `WINDOW_CLOSE` on `window` (empty: the window the user works in). Blocks.
+    pub window_action: unsafe extern "C" fn(host: *mut c_void, window: FmStr, kind: u32) -> FmStatus,
+    // ---- General (API 0.5, [`general`]) ----
+    /// Runs one of filemar's commands by id ([`FmCommandInfo::id`]) in `window` (empty: the window the user works
+    /// in), like its shortcut. `NOT_FOUND` for an unknown id, `UNSUPPORTED` while it is disabled, `FAILED` while a
+    /// dialog or another overlay is open. Blocks.
+    pub run_command: unsafe extern "C" fn(host: *mut c_void, window: FmStr, id: FmStr) -> FmStatus,
+    /// Starts a search; see [`FmSearch`].
+    pub start_search: unsafe extern "C" fn(host: *mut c_void, search: *const FmSearch) -> FmStatus,
+    /// Opens the Properties dialog of `paths` (full paths) in the window the user works in.
+    pub show_properties: unsafe extern "C" fn(host: *mut c_void, paths: FmStrList) -> FmStatus,
+    /// Shows the "Open with" choice for the file `path`.
+    pub open_with: unsafe extern "C" fn(host: *mut c_void, path: FmStr) -> FmStatus,
+    /// Opens a terminal in `folder` (empty: the folder of the focused list): `TERMINAL_*`.
+    pub open_terminal: unsafe extern "C" fn(host: *mut c_void, folder: FmStr, place: u32) -> FmStatus,
+    /// Types `text` into the active terminal of the tab `list` names (a terminal tab, or the tab's terminal panel)
+    /// as if the user typed it (`"\r"` runs a line). `NOT_FOUND` when it has none. Blocks.
+    pub terminal_send: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, text: FmStr) -> FmStatus,
+    /// Adds (`on` 1) or removes (`on` 0) `path` as a favorite of the kind `FAVORITE_*`. Blocks.
+    pub set_favorite: unsafe extern "C" fn(host: *mut c_void, path: FmStr, kind: u32, on: u32) -> FmStatus,
+    /// Shows the preview of the file `path`: `PREVIEW_*`.
+    pub show_preview: unsafe extern "C" fn(host: *mut c_void, path: FmStr, place: u32) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.
@@ -389,7 +471,7 @@ pub struct FmPluginApi {
     >,
 }
 
-/// How long a query (`get_list`, `get_windows`, `get_clipboard`) waits for filemar's answer.
+/// How long a blocking call (`get_list`, `select`, `tab_action`, …) waits for filemar's answer.
 pub const QUERY_TIMEOUT_MS: u32 = 3000;
 
 /// Receives a string the host hands over; borrowed for the call.

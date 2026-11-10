@@ -23,7 +23,7 @@ impl Plugin for Places {
         let column = SdkColumn { id: "tags", title: "Tags", sort: true, filter: true, ..Default::default() };
         host.register_column(&column).map_err(e)?;
         host.register_sidebar_section(&SidebarSection { id: "tag-list", title: "Tags" }).map_err(e)?;
-        let folder = SdkFolder { id: "tag", title: "Tag", icon: "", folder_column: true };
+        let folder = SdkFolder { id: "tag", title: "Tag", folder_column: true, ..Default::default() };
         host.register_virtual_folder(&folder).map_err(e)?;
         let path = host.virtual_path("tag", "Red");
         let entry = SdkEntry { label: "Red", path: &path, color: Color::rgb(0xFF0000), ..Default::default() };
@@ -43,7 +43,7 @@ impl Plugin for Places {
             return None;
         }
         let paths = vec![format!("/files/{}.txt", request.argument), self.host.plugin_id()];
-        Some(SdkProvided::Items { paths, status: "2 tagged".into() })
+        Some(SdkProvided::Items { paths, status: "2 tagged".into(), selected: Vec::new() })
     }
 }
 

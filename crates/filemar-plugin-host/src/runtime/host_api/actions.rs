@@ -4,8 +4,8 @@
 use super::{context, lock, read, status, text, texts};
 use crate::protocol::{Action, Clipboard};
 use filemar_plugin_api::abi::{
-    FmClipboard, FmFileOperation, FmNavigate, FmSelect, FmStatus, FmStr, NAV_SECOND, OP_COPY, OP_MOVE, OP_RENAME,
-    PROGRESS_CANCELLABLE,
+    CONFLICT_ASK, FmClipboard, FmFileOperation, FmNavigate, FmStatus, FmStr, NAV_SECOND, OP_COPY, OP_DELETE, OP_MOVE,
+    OP_RENAME, PROGRESS_ALL, PROGRESS_CANCELLABLE,
 };
 use std::ffi::c_void;
 
@@ -34,22 +34,6 @@ pub(super) unsafe extern "C" fn navigate(host: *mut c_void, navigate: *const FmN
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
             ctx.act(Action::Navigate { path: path.to_owned(), target: n.target, select: text(n.select)?.to_owned() });
-            Ok(())
-        })()
-    })
-}
-
-pub(super) unsafe extern "C" fn select(host: *mut c_void, select: *const FmSelect) -> FmStatus {
-    // SAFETY: as `set_clipboard`.
-    status(unsafe {
-        (|| {
-            let (ctx, s) = (context(host), read(select)?);
-            let action = Action::Select {
-                folder: text(s.folder)?.to_owned(),
-                names: texts(s.names)?,
-                focus: text(s.focus)?.to_owned(),
-            };
-            ctx.act(action);
             Ok(())
         })()
     })
@@ -85,11 +69,15 @@ pub(super) unsafe extern "C" fn file_operation(host: *mut c_void, operation: *co
     unsafe {
         (|| {
             let (ctx, o) = (context(host), read(operation)?);
+            // Until work package 4 only the kinds and options of API 0.4 run.
+            if o.conflict != CONFLICT_ASK || o.flags != 0 || o.targets.len != 0 {
+                return Err(FmStatus::UNSUPPORTED);
+            }
             let (sources, target) = (texts(o.sources)?, text(o.target)?.to_owned());
             let valid = match o.kind {
                 OP_COPY | OP_MOVE => !target.is_empty(),
                 OP_RENAME => sources.len() == 1 && !target.is_empty() && !target.contains(['/', '\\']),
-                _ => o.kind <= filemar_plugin_api::abi::OP_DELETE && o.kind > 0,
+                _ => o.kind <= OP_DELETE && o.kind > 0,
             };
             if !valid || sources.is_empty() || sources.iter().any(String::is_empty) {
                 return Err(FmStatus::INVALID_ARGUMENT);
@@ -113,6 +101,9 @@ pub(super) unsafe extern "C" fn notify(host: *mut c_void, level: u32, title: FmS
 }
 
 pub(super) unsafe extern "C" fn progress_start(host: *mut c_void, title: FmStr, flags: u32) -> u64 {
+    if flags & !PROGRESS_ALL != 0 {
+        return 0;
+    }
     // SAFETY: as `notify`.
     unsafe {
         let ctx = context(host);

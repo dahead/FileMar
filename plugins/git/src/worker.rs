@@ -90,7 +90,7 @@ fn publish(host: Host, folder: &str, stop: &AtomicBool) {
     };
     let marks: Vec<(&str, &str)> = status.items.iter().map(|(name, state)| (name.as_str(), state.id())).collect();
     let text = status_text(host, &status);
-    if let Err(e) = host.set_folder_data(&FolderData { folder, marks: &marks, status: &text }) {
+    if let Err(e) = host.set_folder_data(&FolderData { folder, marks: &marks, status: &text, cells: &[] }) {
         host.warn(&format!("cannot hand over the Git state of {folder}: {e}"));
     }
 }

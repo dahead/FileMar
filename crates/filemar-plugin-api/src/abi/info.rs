@@ -1,6 +1,7 @@
 //! What a plugin can learn about filemar: the items and selection of a list, the windows and their tabs, the
 //! theme's colors and the clipboard. Lists and windows are asked of filemar (the call blocks until it answered);
-//! the theme is known to the host and returned at once.
+//! the theme is known to the host and returned at once. API 0.5 adds selections ([`super::select`]), filemar's
+//! commands ([`super::general`]) and the trash ([`super::ops`]).
 
 use super::{FmStr, FmStrList};
 use std::ffi::c_void;
@@ -19,6 +20,10 @@ pub const ITEM_SYSTEM: u32 = 1 << 4;
 pub struct FmItem {
     /// The item's name (not its path).
     pub name: FmStr,
+    /// The item's full real path, also in search results and virtual folders (API 0.5).
+    pub path: FmStr,
+    /// The name of the item's group when the list is grouped; empty otherwise (API 0.5).
+    pub group: FmStr,
     /// Size in bytes (0 for folders whose size was not calculated).
     pub size: u64,
     /// Last write time, seconds since the Unix epoch.
@@ -29,11 +34,6 @@ pub struct FmItem {
     pub flags: u32,
 }
 
-/// `get_list`: the active list of the window the user works in.
-pub const LIST_ACTIVE: u32 = 0;
-/// `get_list`: the second list of that window (dual pane); fails when it is not shown.
-pub const LIST_SECOND: u32 = 1;
-
 /// The state of a list: its folder, the items it shows (in the shown order, after filters), the selection and the
 /// focused item.
 #[repr(C)]
@@ -42,8 +42,10 @@ pub struct FmListInfo {
     pub size: usize,
     /// Id of the window.
     pub window: FmStr,
-    /// Id of the tab (0 for the second list).
+    /// Id of the tab; for the second list its window's active tab (API 0.5).
     pub tab: u64,
+    /// [`super::PANE_TAB`] or [`super::PANE_SECOND`] (API 0.5).
+    pub pane: u32,
     /// The folder: a path, or a virtual folder such as `trash:`.
     pub folder: FmStr,
     pub items: *const FmItem,
@@ -58,18 +60,34 @@ pub struct FmListInfo {
 /// Receives a list's state; everything is borrowed for the call.
 pub type FmListSink = unsafe extern "C" fn(user: *mut c_void, list: *const FmListInfo);
 
+/// [`FmTabInfo::kind`]: the tab shows a folder (also an archive, a search or a drive list).
+pub const TAB_KIND_FOLDER: u32 = 1;
+/// The tab is a terminal (shell) tab.
+pub const TAB_KIND_TERMINAL: u32 = 2;
+/// The tab shows a virtual folder (`trash:`, a plugin's virtual folder).
+pub const TAB_KIND_VIRTUAL: u32 = 3;
+
 /// A tab of a window.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmTabInfo {
+    /// Unique within the filemar process, never 0.
     pub id: u64,
     pub title: FmStr,
-    /// The folder it shows; empty for a shell tab.
+    /// The folder it shows; empty for a terminal tab.
     pub folder: FmStr,
     /// The name of its tab group; empty: none.
     pub group: FmStr,
     /// 1 for the window's active tab.
     pub active: u32,
+    /// 1 for a pinned tab (API 0.5).
+    pub pinned: u32,
+    /// Id of its tab group, unique within the window; 0: none (API 0.5).
+    pub group_id: u64,
+    /// The view of its list: `VIEW_*` (API 0.5).
+    pub view: u32,
+    /// `TAB_KIND_*` (API 0.5).
+    pub kind: u32,
 }
 
 /// A window of filemar.

@@ -40,8 +40,8 @@ impl Plugin for Marks {
             label: "New",
             color: Color::rgb(0x3CA05A),
             color_name: true,
-            icon: "",
             overlay: "disc",
+            ..Default::default()
         };
         host.register_mark(&new).map_err(e)?;
         let unknown_column = SdkMark { id: "x", column: "missing", ..SdkMark::default() };
@@ -58,7 +58,7 @@ impl Plugin for Marks {
 
     fn event(&mut self, event: &filemar_plugin_api::Event<'_>) {
         let filemar_plugin_api::Event::Folder { folder, .. } = *event else { return };
-        let data = SdkFolderData { folder, marks: &[("a.txt", "new")], status: "Marks: 1" };
+        let data = SdkFolderData { folder, marks: &[("a.txt", "new")], status: "Marks: 1", ..Default::default() };
         if self.host.set_folder_data(&data).is_err() {
             self.host.error("set_folder_data failed");
         }

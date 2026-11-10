@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 /// What a plugin asks filemar (answered by a [`Reply`]).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Query {
-    /// `LIST_*`.
+    /// `PANE_ACTIVE` or `PANE_SECOND` of the window the user works in (until work package 5 resolves every
+    /// `FmListRef`).
     List(u32),
     Windows,
     Clipboard,

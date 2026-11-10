@@ -13,7 +13,7 @@ pub fn list(shared: &Shared, folder: &str, argument: &str, path: &str) -> Provid
     let tag = match folder {
         TAG_FOLDER => Some(argument),
         ALL_FOLDER => None,
-        _ => return Provided::Items { paths: Vec::new(), status: String::new() },
+        _ => return Provided::Items { paths: Vec::new(), status: String::new(), selected: Vec::new() },
     };
     let candidates = shared.store().items(tag);
     // Read without holding the store: the worker may need it meanwhile.
@@ -54,11 +54,11 @@ pub fn list(shared: &Shared, folder: &str, argument: &str, path: &str) -> Provid
         }
     }
     let pairs: Vec<(&str, &str)> = marks.iter().map(|(n, m)| (n.as_str(), m.as_str())).collect();
-    let _ = shared.host.set_folder_data(&FolderData { folder: path, marks: &pairs, status: "" });
+    let _ = shared.host.set_folder_data(&FolderData { folder: path, marks: &pairs, status: "", cells: &[] });
     let n = paths.len();
     let status = match tag {
         Some(t) => shared.count(n, "1 item tagged “{}”", "{} items tagged “{}”", &[t]),
         None => shared.count(n, "1 tagged item", "{} tagged items", &[]),
     };
-    Provided::Items { paths, status }
+    Provided::Items { paths, status, selected: Vec::new() }
 }

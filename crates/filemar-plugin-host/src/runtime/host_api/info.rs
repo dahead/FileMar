@@ -1,26 +1,35 @@
 //! Information for a plugin: lists and windows and the clipboard are asked of filemar (blocking, see
 //! [`super::HostContext::query`]); the theme is kept by the host.
 
-use super::{context, lock};
+use super::{context, lock, read, text};
 use crate::protocol::{Clipboard, ListInfo, Query, Reply, WindowInfo};
 use filemar_plugin_api::abi::{
-    FmClipboard, FmClipboardSink, FmItem, FmListInfo, FmListSink, FmStatus, FmStr, FmStrList, FmTabInfo, FmTheme,
-    FmWindowInfo, FmWindowsSink, LIST_SECOND,
+    FmClipboard, FmClipboardSink, FmItem, FmListInfo, FmListRef, FmListSink, FmStatus, FmStr, FmStrList, FmTabInfo,
+    FmTheme, FmWindowInfo, FmWindowsSink, PANE_ACTIVE, PANE_SECOND, PANE_TAB, TAB_KIND_FOLDER, VIEW_DEFAULT,
 };
 use std::ffi::c_void;
 
 pub(super) unsafe extern "C" fn get_list(
     host: *mut c_void,
-    which: u32,
+    list: *const FmListRef,
     user: *mut c_void,
     sink: FmListSink,
 ) -> FmStatus {
-    if which > LIST_SECOND {
+    // SAFETY: a struct valid for the call (ABI contract); `size` is checked by `read`. Null: the focused list.
+    let list = if list.is_null() { Ok(FmListRef::ACTIVE) } else { unsafe { read(list) } };
+    // Until work package 5 only the lists of the window the user works in can be named.
+    let pane = match list {
+        // SAFETY: a borrowed string (ABI contract).
+        Ok(l) if l.tab == 0 && unsafe { text(l.window) }.is_ok_and(str::is_empty) => l.pane,
+        Ok(_) => return FmStatus::UNSUPPORTED,
+        Err(e) => return e,
+    };
+    if pane != PANE_ACTIVE && pane != PANE_SECOND {
         return FmStatus::UNSUPPORTED;
     }
     // SAFETY: our pointer (ABI contract).
     let ctx = unsafe { context(host) };
-    match ctx.query(Query::List(which)) {
+    match ctx.query(Query::List(pane)) {
         Some(Reply::List(list)) => {
             // SAFETY: the sink and user pointer of the plugin; the list lives for the call.
             unsafe { hand_list(&list, user, sink) };
@@ -38,6 +47,9 @@ unsafe fn hand_list(list: &ListInfo, user: *mut c_void, sink: FmListSink) {
         .iter()
         .map(|i| FmItem {
             name: FmStr::new(&i.name),
+            // Filled from work package 5 on.
+            path: FmStr::EMPTY,
+            group: FmStr::EMPTY,
             size: i.size,
             modified: i.modified,
             created: i.created,
@@ -48,6 +60,7 @@ unsafe fn hand_list(list: &ListInfo, user: *mut c_void, sink: FmListSink) {
         size: size_of::<FmListInfo>(),
         window: FmStr::new(&list.window),
         tab: list.tab,
+        pane: if list.tab == 0 { PANE_SECOND } else { PANE_TAB },
         folder: FmStr::new(&list.folder),
         items: items.as_ptr(),
         item_count: items.len(),
@@ -82,6 +95,11 @@ unsafe fn hand_windows(windows: &[WindowInfo], user: *mut c_void, sink: FmWindow
                     folder: FmStr::new(&t.folder),
                     group: FmStr::new(&t.group),
                     active: u32::from(t.active),
+                    // Filled from work package 5 on.
+                    pinned: 0,
+                    group_id: 0,
+                    view: VIEW_DEFAULT,
+                    kind: TAB_KIND_FOLDER,
                 })
                 .collect()
         })

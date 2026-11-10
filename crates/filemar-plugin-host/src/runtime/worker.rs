@@ -160,6 +160,11 @@ fn deliver(running: &Running, event: &Event) -> bool {
         text: FmStr::EMPTY,
         name: FmStr::EMPTY,
         paths: FmStrList::EMPTY,
+        // The protocol carries the pane and operation progress from work package 4 on.
+        pane: 0,
+        fraction: 0.0,
+        done_bytes: 0,
+        total_bytes: 0,
     };
     let paths: Vec<FmStr>;
     match event {

@@ -1,6 +1,6 @@
 # Plan: plugin API 0.5 and the duplicate finder plugin
 
-Status: work packages 0, 1 and 2 done (2026-11-10); next is work package 3. API 0.5 is a single bump from 0.4 that contains everything listed here. No
+Status: work packages 0 to 3 done (2026-11-10); next is work package 4. API 0.5 is a single bump from 0.4 that contains everything listed here. No
 item moves into a later version. This document is the complete scope: §3 lists every function, struct and event.
 
 Because the major is 0, every minor is incompatible with the others. 0.5 may therefore change existing structs and
@@ -309,6 +309,24 @@ every UI package.
    The Windows tests were not run (only `clippy --lib` for the Windows target from Linux).
 3. **ABI and SDK 0.5**: every struct, constant and function in §3, `API_MINOR = 4 → 5`, docs,
    and SDK wrappers with tests.
+
+   Done as: new modules `abi/{target,select,ops,tabs,general}.rs` (all `abi` modules are public now), 17 new
+   `FmHostApi` functions, SDK modules `host/{target,select,ops,ops_types,tabs,general}.rs` with tests in
+   `host/tests.rs`. Deviations from §3: `get_selection` hands one `FmSelectionInfo` to the same sink as
+   `get_selections` (not a string list), and `FmSelectionInfo` has `active`; `select` returns its status and writes
+   the match count to `matched: *mut u64`; `FmTrashItem` has `directory`; `EVENT_SELECTION` carries the focused item
+   in `text`; `PROGRESS_STATUS_BAR` shows the progress in the status bar instead of a card; `VIEW_DEFAULT` (0) means
+   "unchanged"; `FmVirtualFolder` got `sort` (column text, as `TAB_SET_SORT`), `sort_order`, `group_by` and `view`.
+   Tab group ids are strings in filemar; the ABI's `u64` group id must be derived from them (a hash, like
+   `tabs/bar.rs` `chip_key`) in package 5. SDK breaks: `Host::list(&ListRef)` (no `Which`),
+   `Host::file_operation(&op, &OperationOptions)`, `Host::progress_start(title, ProgressFlags)`, new fields in
+   `Mark`, `FolderData`, `VirtualFolder`, `Provided::Items`. The plugins' `plugin.toml` say `api = "0.5"` (their
+   versions are bumped in package 10).
+   Interim until package 4: the host runtime answers the new functions with `UNSUPPORTED`
+   (`runtime/host_api/pending.rs`, also `select`), `get_list` names only the lists of the window the user works
+   in, `file_operation` runs only the 0.4 kinds with `CONFLICT_ASK` and no flags, and the new event, request and
+   answer fields are not carried yet. `Query::List` now carries a `PANE_*` value, so `PROTOCOL_REVISION` is already
+   5 (package 4 does not bump it again).
 4. **Protocol and host runtime**: the messages, the `FmHostApi` table, size checks, and tests in
    `runtime/api_tests.rs` and `tests/host_process.rs`.
 5. **filemar: targets and information**: `ListRef` resolution (window id → handle, tab id → `position_of`, pane),

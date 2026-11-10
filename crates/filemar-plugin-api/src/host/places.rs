@@ -1,6 +1,7 @@
 //! [`Host`]'s places of API 0.4: navigation pane sections and their entries, virtual folders.
 
 use super::{Error, Host, SidebarEntry, SidebarSection, VirtualFolder, check};
+use crate::View;
 use crate::abi::{self, FmSidebarEntry, FmSidebarSection, FmStr, FmVirtualFolder};
 
 impl Host {
@@ -49,12 +50,19 @@ impl Host {
 
     /// Adds a virtual folder ([`Host::virtual_path`] names it, [`crate::Plugin::provide`] lists it).
     pub fn register_virtual_folder(&self, folder: &VirtualFolder<'_>) -> Result<(), Error> {
+        let sort = folder.sort.map(|(column, _)| column.text()).unwrap_or_default();
+        let descending = folder.sort.is_some_and(|(_, descending)| descending);
         let raw = FmVirtualFolder {
             size: size_of::<FmVirtualFolder>(),
             id: FmStr::new(folder.id),
             title: FmStr::new(folder.title),
             icon: FmStr::new(folder.icon),
-            flags: if folder.folder_column { abi::VIRTUAL_FOLDER_COLUMN } else { 0 },
+            flags: (if folder.folder_column { abi::VIRTUAL_FOLDER_COLUMN } else { 0 })
+                | (if folder.editable { abi::VIRTUAL_EDITABLE } else { 0 }),
+            sort: FmStr::new(&sort),
+            sort_order: if descending { abi::SORT_DESCENDING } else { abi::SORT_ASCENDING },
+            group_by: FmStr::new(folder.group_by),
+            view: folder.view.map_or(abi::VIEW_DEFAULT, |v: View| v as u32),
         };
         // SAFETY: valid table; `raw` and its strings live for the call.
         check(unsafe { (self.api.register_virtual_folder)(self.api.host, &raw) })

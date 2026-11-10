@@ -1,15 +1,31 @@
 //! The safe wrapper around [`FmHostApi`]: what a Rust plugin can ask of filemar. Contributions and folder data are
-//! here, the UI contributions of API 0.3 in [`ui`], information in [`info`], actions in [`actions`].
+//! here, the UI contributions of API 0.3 in [`ui`], information in [`info`], actions in [`actions`], API 0.4's places
+//! in [`places`]; API 0.5's addressing in [`target`], selection in [`select`], file operations in [`ops`], tab and
+//! window actions in [`tabs`] and general actions in [`general`].
 
 mod actions;
+mod general;
 mod info;
 mod info_types;
+mod ops;
+mod ops_types;
 mod places;
+mod select;
+mod tabs;
+mod target;
 mod types;
 mod ui;
 mod ui_types;
 
+#[cfg(test)]
+mod tests;
+
+pub use general::*;
 pub use info_types::*;
+pub use ops_types::*;
+pub use select::{Select, SelectItems, SelectMode, SelectionInfo};
+pub use tabs::{TabAction, WindowAction};
+pub use target::*;
 pub use types::*;
 pub use ui_types::*;
 
@@ -148,7 +164,8 @@ impl Host {
             label: FmStr::new(mark.label),
             color: mark.color.light,
             color_dark: mark.color.dark,
-            flags: if mark.color_name { crate::abi::MARK_COLOR_NAME } else { 0 },
+            flags: (if mark.color_name { crate::abi::MARK_COLOR_NAME } else { 0 })
+                | (if mark.tint_row { crate::abi::MARK_TINT_ROW } else { 0 }),
             icon: FmStr::new(mark.icon),
             overlay: FmStr::new(mark.overlay),
         };
@@ -174,20 +191,11 @@ impl Host {
         check(unsafe { (self.api.register_icon)(self.api.host, &raw) })
     }
 
-    /// Sets the plugin's data of one folder (marks of its items, status bar text), replacing the previous data of
-    /// that folder. Callable from any thread, e.g. when a background job finished.
+    /// Sets the plugin's data of one folder (marks of its items, cell texts, status bar text), replacing the
+    /// previous data of that folder. Callable from any thread, e.g. when a background job finished.
     pub fn set_folder_data(&self, data: &FolderData<'_>) -> Result<(), Error> {
-        let names: Vec<FmStr> = data.marks.iter().map(|(name, _)| FmStr::new(name)).collect();
-        let marks: Vec<FmStr> = data.marks.iter().map(|(_, mark)| FmStr::new(mark)).collect();
-        let raw = FmFolderData {
-            size: size_of::<FmFolderData>(),
-            folder: FmStr::new(data.folder),
-            names: FmStrList::new(&names),
-            marks: FmStrList::new(&marks),
-            status: FmStr::new(data.status),
-        };
-        // SAFETY: valid table; `raw`, both lists and their strings live for the call.
-        check(unsafe { (self.api.set_folder_data)(self.api.host, &raw) })
+        // SAFETY: valid table; the raw data, its lists and their strings live for the call.
+        check(data.with_raw(|raw| unsafe { (self.api.set_folder_data)(self.api.host, raw) }))
     }
 
     /// Removes the plugin's data of `folder`; `None`: of every folder.
@@ -212,6 +220,27 @@ impl Host {
     fn host_string(&self, f: unsafe extern "C" fn(*mut std::ffi::c_void) -> FmStr) -> String {
         // SAFETY: valid table; host strings live until `shutdown`, and we copy at once.
         unsafe { f(self.api.host).as_str() }.unwrap_or_default().to_owned()
+    }
+}
+
+impl FolderData<'_> {
+    /// Calls `f` with the raw data; everything it points to lives for the call.
+    pub(crate) fn with_raw<R>(&self, f: impl FnOnce(&FmFolderData) -> R) -> R {
+        let names: Vec<FmStr> = self.marks.iter().map(|m| FmStr::new(m.0)).collect();
+        let ids: Vec<FmStr> = self.marks.iter().map(|m| FmStr::new(m.1)).collect();
+        let cell_names: Vec<FmStr> = self.cells.iter().map(|c| FmStr::new(c.0)).collect();
+        let cell_columns: Vec<FmStr> = self.cells.iter().map(|c| FmStr::new(c.1)).collect();
+        let cell_texts: Vec<FmStr> = self.cells.iter().map(|c| FmStr::new(c.2)).collect();
+        f(&FmFolderData {
+            size: size_of::<FmFolderData>(),
+            folder: FmStr::new(self.folder),
+            names: FmStrList::new(&names),
+            marks: FmStrList::new(&ids),
+            status: FmStr::new(self.status),
+            cell_names: FmStrList::new(&cell_names),
+            cell_columns: FmStrList::new(&cell_columns),
+            cell_texts: FmStrList::new(&cell_texts),
+        })
     }
 }
 
