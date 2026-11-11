@@ -98,7 +98,8 @@ format, so older logs compare line by line. What differs from the egui version:
 - **Heap profile:** a build with `--no-default-features --features dhat-heap` (and symbols:
   `CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`) writes `dhat-heap.json` into
   the current folder when the self-test ends; `python3 scripts/dhat_top.py dhat-heap.json [end|gmax|total]` lists
-  the largest allocation sites (`allocator.rs`).
+  the largest allocation sites (`allocator.rs`). `scripts/test.sh --heap-profile` / `scripts\test.ps1 -HeapProfile`
+  do all of it and put the profile and the top sites into the result folder.
 - **No screenshots:** GPUI cannot copy its frame, so no PNGs are written; `show` checks that each menu, the menu bar,
   the palette and every settings page opened instead, and the other tests note it. On Linux,
   `scripts/headless.sh shot` photographs the headless window from outside.

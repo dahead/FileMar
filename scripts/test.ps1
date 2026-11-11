@@ -15,8 +15,14 @@
     Only formatting, clippy and the tests.
 .PARAMETER NoSelfTest
     Everything except the self-test.
+.PARAMETER NoTests
+    Skip formatting, clippy and the tests (build and self-test only).
 .PARAMETER Groups
     Self-test groups, comma separated (default: every functional group, see docs\bench-mode.md).
+.PARAMETER HeapProfile
+    Heap profile of the self-test (implies -Release): builds with dhat instead of mimalloc and symbols, writes
+    dhat-heap.json and the largest allocation sites (scripts\dhat_top.py, needs Python) to the result folder.
+    The memory budget checks are not meaningful in this build.
 .PARAMETER Cross
     Also run clippy on the platform crate for Linux (rustup target add x86_64-unknown-linux-gnu).
 .PARAMETER TimeoutMinutes
@@ -25,6 +31,8 @@
     .\scripts\test.ps1 -Pull
 .EXAMPLE
     .\scripts\test.ps1 -Release -Groups plugins,memory
+.EXAMPLE
+    .\scripts\test.ps1 -HeapProfile -Groups plugins -NoTests
 .NOTES
     Run from PowerShell, not Git Bash (Git Bash's /usr/bin/link shadows the MSVC linker).
     Blocked script? powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
@@ -34,12 +42,17 @@ param(
     [switch]$Release,
     [switch]$Quick,
     [switch]$NoSelfTest,
-    [string]$Groups = '',
+    [string[]]$Groups = @(),
+    [switch]$HeapProfile,
+    [switch]$NoTests,
     [switch]$Cross,
     [int]$TimeoutMinutes = 30
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+# -Groups a,b arrives as an array.
+$Groups = ($Groups | Where-Object { $_ }) -join ','
+if ($HeapProfile) { $Release = [switch]$true }
 $allGroups = 'fileops,groups,sessions,rename,zip,typeahead,network,shell,show,memory,plugins,windows,exit'
 $label = if ($Groups) { $Groups } else { 'all groups' }
 if (-not $Groups) { $Groups = $allGroups }
@@ -72,6 +85,23 @@ function Test-Cargo {
     return ($LASTEXITCODE -eq 0)
 }
 
+# Moves dhat-heap.json (written into the current folder) to $dir and lists the largest allocation sites.
+function Save-HeapProfile([string]$dir) {
+    $json = Join-Path $root 'dhat-heap.json'
+    if (-not (Test-Path $json)) { Write-Host 'No dhat-heap.json written.' -ForegroundColor Red; return }
+    Move-Item $json (Join-Path $dir 'dhat-heap.json') -Force
+    $python = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $python) { Write-Host "Heap profile: $dir\dhat-heap.json (no Python for scripts\dhat_top.py)"; return }
+    foreach ($when in @('gmax', 'end')) {
+        $top = Join-Path $dir "heap-$when.txt"
+        & $python.Source (Join-Path $root 'scripts\dhat_top.py') (Join-Path $dir 'dhat-heap.json') $when 25 6 |
+            Out-File $top -Encoding utf8
+    }
+    Write-Host ''
+    Write-Host "Heap at the peak (all in $dir\heap-gmax.txt / heap-end.txt):"
+    Get-Content (Join-Path $dir 'heap-gmax.txt') -TotalCount 40 | ForEach-Object { Write-Host $_ }
+}
+
 Push-Location $root
 try {
     # ---- Git ----------------------------------------------------------------------------------------------------
@@ -92,6 +122,7 @@ try {
     if (git status --porcelain --untracked-files=no) { Write-Host 'Note: the working tree has uncommitted changes.' }
 
     # ---- Static checks and tests --------------------------------------------------------------------------------
+    if ($NoTests) { Skip-Step 'Formatting, clippy, tests' '-NoTests' } else {
     [void](Invoke-Step 'Formatting' { Test-Cargo fmt --all --check })
     [void](Invoke-Step 'Clippy' { Test-Cargo clippy -q --workspace --all-targets '--' -D warnings })
     if ($Cross) {
@@ -100,6 +131,7 @@ try {
         })
     }
     [void](Invoke-Step 'Tests (incl. the 600-line limit)' { Test-Cargo test -q --workspace })
+    }
 
     # ---- Build --------------------------------------------------------------------------------------------------
     $built = $false
@@ -109,7 +141,16 @@ try {
         $built = Invoke-Step "Build ($profileName)" {
             $flags = @('build', '-p', 'filemar', '-p', 'filemar-plugin-host')
             if ($Release) { $flags += '--release' }
-            if (-not (Test-Cargo @flags)) { return $false }
+            $cargoVars = @{}
+            if ($HeapProfile) {
+                $flags += @('--no-default-features', '--features', 'filemar/dhat-heap')
+                $cargoVars = @{ CARGO_PROFILE_RELEASE_STRIP = 'false'; CARGO_PROFILE_RELEASE_DEBUG = 'line-tables-only' }
+            }
+            foreach ($k in $cargoVars.Keys) { [Environment]::SetEnvironmentVariable($k, $cargoVars[$k], 'Process') }
+            try { $ok = Test-Cargo @flags } finally {
+                foreach ($k in $cargoVars.Keys) { [Environment]::SetEnvironmentVariable($k, $null, 'Process') }
+            }
+            if (-not $ok) { return $false }
             # The fault plugin drives the self-test group "plugins"; filemar looks for its debug build.
             Test-Cargo build -q --manifest-path crates\filemar-plugin-host\tests\fault-plugin\Cargo.toml `
                 --target-dir target\fault-plugin
@@ -151,6 +192,7 @@ try {
             } finally {
                 foreach ($k in $vars.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
             }
+            if ($HeapProfile) { Save-HeapProfile $out }
             if (-not (Test-Path $log) -or (Get-Item $log).Length -eq 0) {
                 Write-Host 'No self-test log - filemar did not start?' -ForegroundColor Red
                 return $false
@@ -158,7 +200,8 @@ try {
             $lines = Get-Content $log
             Write-Host ''
             $lines | Where-Object { $_ -match '^.+: \d+ passed, \d+ failed' } | ForEach-Object { Write-Host $_ }
-            $failed = @($lines | Where-Object { $_ -cmatch '\bFAILED\b' })
+            # The dhat build has no mimalloc: its memory budget lines say nothing.
+            $failed = @($lines | Where-Object { $_ -cmatch '\bFAILED\b' -and -not ($HeapProfile -and $_ -match 'budget') })
             if ($failed.Count -gt 0) {
                 Write-Host ''
                 $failed | ForEach-Object { Write-Host $_ -ForegroundColor Red }

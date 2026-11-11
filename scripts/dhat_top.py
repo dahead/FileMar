@@ -17,7 +17,8 @@ SKIP_LOC = ("(dhat-", "(alloc/", "(core/", "(std/", "(src/", "(stable/", "(hashb
 def frames(ftbl, fs, depth):
     out = []
     for i in fs:
-        name = ftbl[i].split(": ", 1)[-1]
+        # Windows builds name their source files with backslashes.
+        name = ftbl[i].split(": ", 1)[-1].replace("\\", "/")
         if any(loc in name for loc in SKIP_LOC) or name == "[root]":
             continue
         out.append(name[:150])

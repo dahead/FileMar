@@ -35,14 +35,15 @@ Release builds with a version bump into `publish/`:
 
 After a `git pull` (or with `-Pull` / `--pull`), one script checks everything: formatting, clippy, all tests, a
 build and the functional self-tests ([`docs/bench-mode.md`](docs/bench-mode.md)); a summary at the end, exit code 0
-only when all passed. Log and screenshots go to `target/selftest/<date-time>/`.
+only when all passed. Log and screenshots go to `target/selftest/<date-time>/`; `-HeapProfile` / `--heap-profile`
+adds a dhat heap profile of the self-test and its largest allocation sites there.
 
 ```powershell
-.\scripts\test.ps1 [-Pull] [-Release] [-Quick] [-NoSelfTest] [-Groups plugins,zip] [-Cross]   # Windows
+.\scripts\test.ps1 [-Pull] [-Release] [-Quick] [-NoTests] [-NoSelfTest] [-Groups plugins,zip] [-HeapProfile] [-Cross]
 ```
 
 ```sh
-./scripts/test.sh [--pull] [--release] [--quick] [--no-selftest] [--groups plugins,zip] [--cross]   # Linux
+./scripts/test.sh [--pull] [--release] [--quick] [--no-tests] [--no-selftest] [--groups plugins,zip] [--heap-profile] [--cross]
 ```
 
 On Windows the self-test opens a filemar window (with a configuration of its own) and closes it at the end; on

@@ -15,6 +15,9 @@
 #   --quick          only formatting, clippy and the tests
 #   --no-selftest    everything except the self-test
 #   --groups LIST    self-test groups, comma separated (default: every functional group, see docs/bench-mode.md)
+#   --no-tests       skip formatting, clippy and the tests (build and self-test only)
+#   --heap-profile   heap profile of the self-test (implies --release): built with dhat and symbols; dhat-heap.json
+#                    and the largest allocation sites (heap-gmax.txt, heap-end.txt) go to the result folder
 #   --cross          also run clippy on the platform crate for Windows (rustup target x86_64-pc-windows-msvc)
 #   --timeout MIN    the self-test is stopped after MIN minutes (default 30)
 # The results (log, screenshots) go to target/selftest/<date-time>/.
@@ -26,6 +29,8 @@ profile=debug
 selftest=1
 build=1
 cross=0
+tests=1
+heap=0
 timeout_min=30
 all_groups="fileops,groups,sessions,rename,zip,typeahead,network,shell,show,memory,plugins,windows,exit"
 groups="$all_groups"
@@ -36,12 +41,14 @@ while [[ $# -gt 0 ]]; do
         --quick) build=0; selftest=0 ;;
         --no-selftest) selftest=0 ;;
         --cross) cross=1 ;;
+        --no-tests) tests=0 ;;
+        --heap-profile) heap=1; profile=release ;;
         --groups | --timeout)
             [[ $# -ge 2 ]] || { echo "$1 needs a value" >&2; exit 2; }
             [[ "$1" == --groups ]] && groups="$2" || timeout_min="$2"
             shift
             ;;
-        -h | --help) sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
     esac
     shift
@@ -86,19 +93,28 @@ echo "filemar $(git rev-parse --abbrev-ref HEAD) at $(git log -1 --format='%h %s
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] || echo "note: the working tree has uncommitted changes"
 
 # ---- Static checks and tests ----------------------------------------------------------------------------------
-step "Formatting" cargo fmt --all --check
-step "Clippy" cargo clippy -q --workspace --all-targets -- -D warnings
-if [[ "$cross" == 1 ]]; then
-    step "Clippy (platform crate for Windows)" \
-        cargo clippy -q --target x86_64-pc-windows-msvc -p filemar-platform -- -D warnings
+if [[ "$tests" == 1 ]]; then
+    step "Formatting" cargo fmt --all --check
+    step "Clippy" cargo clippy -q --workspace --all-targets -- -D warnings
+    if [[ "$cross" == 1 ]]; then
+        step "Clippy (platform crate for Windows)" \
+            cargo clippy -q --target x86_64-pc-windows-msvc -p filemar-platform -- -D warnings
+    fi
+    step "Tests (incl. the 600-line limit)" cargo test -q --workspace
+else
+    skip "Formatting, clippy, tests" "--no-tests"
 fi
-step "Tests (incl. the 600-line limit)" cargo test -q --workspace
 
 # ---- Build ----------------------------------------------------------------------------------------------------
 build_all() {
     local flags=()
     [[ "$profile" == release ]] && flags=(--release)
-    cargo build "${flags[@]}" -p filemar -p filemar-plugin-host || return 1
+    if [[ "$heap" == 1 ]]; then
+        CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=line-tables-only cargo build "${flags[@]}" \
+            -p filemar -p filemar-plugin-host --no-default-features --features filemar/dhat-heap || return 1
+    else
+        cargo build "${flags[@]}" -p filemar -p filemar-plugin-host || return 1
+    fi
     # The fault plugin drives the self-test group "plugins"; filemar looks for its debug build.
     cargo build -q --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml --target-dir target/fault-plugin
 }
@@ -136,8 +152,21 @@ selftest_run() {
     done
     cp "$state/filemar.log" "$out/stderr.log" 2> /dev/null || true
     [[ "$own_sway" == 1 ]] && "$headless" stop
+    [[ "$heap" == 1 ]] && save_heap_profile
     [[ "$timed_out" == 0 ]] || { echo "FAILED: the self-test was still running after $timeout_min min" | tee -a "$log"; return 1; }
     evaluate
+}
+
+# Moves dhat-heap.json (written into the current folder) to the result folder and lists the largest sites.
+save_heap_profile() {
+    [[ -f "$root/dhat-heap.json" ]] || { echo "no dhat-heap.json written" >&2; return 0; }
+    mv "$root/dhat-heap.json" "$out/"
+    for when in gmax end; do
+        python3 "$root/scripts/dhat_top.py" "$out/dhat-heap.json" "$when" 25 6 > "$out/heap-$when.txt"
+    done
+    echo
+    echo "Heap at the peak (all in $out/heap-gmax.txt / heap-end.txt):"
+    head -40 "$out/heap-gmax.txt"
 }
 
 # Passes when the log has group summaries and no FAILED line.
@@ -145,11 +174,14 @@ evaluate() {
     [[ -s "$log" ]] || { echo "no self-test log – filemar did not start? see $out/stderr.log" >&2; return 1; }
     echo
     grep -E '^.+: [0-9]+ passed, [0-9]+ failed' "$log" || true
+    # The dhat build has no mimalloc: its memory budget lines say nothing.
+    local ignore='^$'
+    [[ "$heap" == 1 ]] && ignore='budget'
     local failed
-    failed="$(grep -c -w FAILED "$log")"
+    failed="$(grep -w FAILED "$log" | grep -cv "$ignore")"
     if [[ "$failed" != 0 ]]; then
         echo
-        grep -w FAILED "$log"
+        grep -w FAILED "$log" | grep -v "$ignore"
         echo "$failed failed check(s), details in $log"
         return 1
     fi
