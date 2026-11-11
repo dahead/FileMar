@@ -65,7 +65,8 @@ function Skip-Step([string]$Name, [string]$Why) {
     [void]$steps.Add([pscustomobject]@{ Name = $Name; Result = "skipped ($Why)" })
 }
 
-# cargo with its output on the console; $true when it succeeded.
+# cargo with its output on the console; $true when it succeeded. Pass "--" quoted: PowerShell eats a bare -- in a
+# function call.
 function Test-Cargo {
     & cargo @args | Out-Host
     return ($LASTEXITCODE -eq 0)
@@ -92,10 +93,10 @@ try {
 
     # ---- Static checks and tests --------------------------------------------------------------------------------
     [void](Invoke-Step 'Formatting' { Test-Cargo fmt --all --check })
-    [void](Invoke-Step 'Clippy' { Test-Cargo clippy -q --workspace --all-targets -- -D warnings })
+    [void](Invoke-Step 'Clippy' { Test-Cargo clippy -q --workspace --all-targets '--' -D warnings })
     if ($Cross) {
         [void](Invoke-Step 'Clippy (platform crate for Linux)' {
-            Test-Cargo clippy -q --lib --target x86_64-unknown-linux-gnu -p filemar-platform -- -D warnings
+            Test-Cargo clippy -q --lib --target x86_64-unknown-linux-gnu -p filemar-platform '--' -D warnings
         })
     }
     [void](Invoke-Step 'Tests (incl. the 600-line limit)' { Test-Cargo test -q --workspace })
