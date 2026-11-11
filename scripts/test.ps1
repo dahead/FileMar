@@ -172,7 +172,10 @@ try {
                 FILEMAR_BENCH      = $log
                 FILEMAR_BENCH_ONLY = $Groups
                 FILEMAR_CONFIG_DIR = (Join-Path $out 'config')
+                RUST_BACKTRACE     = '1'
             }
+            # A release build has no console: its output (panics included) goes to a file either way.
+            $stderr = Join-Path $out 'stderr.log'
             $saved = @{}
             foreach ($k in $vars.Keys) {
                 $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
@@ -180,7 +183,8 @@ try {
             }
             try {
                 Write-Host "Self-test running: $Groups (log: $log)"
-                $proc = Start-Process -FilePath $exe -NoNewWindow -PassThru
+                $proc = Start-Process -FilePath $exe -NoNewWindow -PassThru -RedirectStandardError $stderr
+                $null = $proc.Handle   # keeps the handle, so ExitCode is known after the exit
                 if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
                     Stop-Process -Id $proc.Id -Force
                     Get-Process filemar-plugin-host -ErrorAction SilentlyContinue |
@@ -193,8 +197,13 @@ try {
                 foreach ($k in $vars.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
             }
             if ($HeapProfile) { Save-HeapProfile $out }
+            $code = $proc.ExitCode
+            if ($code -ne 0) {
+                Write-Host ('filemar exited with code {0} (0x{0:X8}); the end of {1}:' -f $code, $stderr) -ForegroundColor Red
+                if (Test-Path $stderr) { Get-Content $stderr -Tail 40 | ForEach-Object { Write-Host $_ } }
+            }
             if (-not (Test-Path $log) -or (Get-Item $log).Length -eq 0) {
-                Write-Host 'No self-test log - filemar did not start?' -ForegroundColor Red
+                Write-Host "No self-test log - filemar did not start? See $stderr" -ForegroundColor Red
                 return $false
             }
             $lines = Get-Content $log
@@ -208,6 +217,7 @@ try {
                 Write-Host "$($failed.Count) failed check(s), details in $log"
                 return $false
             }
+            if ($code -ne 0) { return $false }
             if (-not ($lines | Where-Object { $_ -match ': \d+ passed' })) {
                 Write-Host "No group finished - see $log" -ForegroundColor Red
                 return $false
