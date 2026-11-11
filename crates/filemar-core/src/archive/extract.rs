@@ -57,7 +57,8 @@ pub fn extract_with(
     let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
     let format = ArchiveFormat::from_name(&name).unwrap_or(ArchiveFormat::Zip);
     fs::create_dir_all(target)?;
-    let root = fs::canonicalize(target)?;
+    // Lexical, not canonicalize (\\?\ and long names on Windows): the created paths go back to the caller.
+    let root = std::path::absolute(target)?;
     if format == ArchiveFormat::SevenZ {
         return super::tar::extract_7z(archive, &root, overwrite, meter);
     }

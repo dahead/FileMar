@@ -209,8 +209,14 @@ fn trash(v: &mut Vec<StepFn<State>>) {
         v,
         |_| fields(&["trash"]),
         |s, e| {
-            let original = s.a("dash.md");
-            let found = s.reply.lines.iter().rev().find_map(|l| l.split_once('\t').filter(|(_, p)| *p == original));
+            // The trash keeps the original's long path; the test folder may be a short one (C:\Users\ABC~1\...).
+            let folder = std::fs::canonicalize(s.dir("a")).ok();
+            let original = |p: &str| {
+                let p = Path::new(p);
+                p.file_name() == Some("dash.md".as_ref())
+                    && p.parent().and_then(|d| std::fs::canonicalize(d).ok()).is_some_and(|d| Some(d) == folder)
+            };
+            let found = s.reply.lines.iter().rev().find_map(|l| l.split_once('\t').filter(|(_, p)| original(p)));
             s.trash_id = found.map(|(id, _)| id.to_owned()).unwrap_or_default();
             e.check("get_trash lists the trashed file", !s.trash_id.is_empty(), format!("{} items", s.reply.value));
         },
