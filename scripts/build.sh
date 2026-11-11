@@ -6,17 +6,20 @@
 #   --no-bump     do not bump the version
 #   --patch       bump the patch version only (0.1.0 -> 0.1.1)
 #   --skip-tests  run only the line-limit check, not the full test suite
+#   --install     afterwards install the build for the current user (publish/install.sh, see its --help)
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 manifest="$root/Cargo.toml"
 bump=minor
 run_tests=1
+install=0
 for arg in "$@"; do
     case "$arg" in
         --no-bump) bump=none ;;
         --patch) bump=patch ;;
         --skip-tests) run_tests=0 ;;
+        --install) install=1 ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -59,6 +62,9 @@ out="$root/publish"
 rm -rf "$out"
 mkdir -p "$out"
 cp "$root/target/release/filemar" "$root/target/release/filemar-plugin-host" "$out/"
-cp "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$out/"
+cp "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$root/scripts/install.sh" "$out/"
 [[ -f "$root/README.md" ]] && cp "$root/README.md" "$out/"
 echo "Done: publish/filemar ($(du -h "$out/filemar" | cut -f1)), version $version"
+if [[ "$install" == 1 ]]; then
+    "$out/install.sh" --user
+fi

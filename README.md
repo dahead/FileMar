@@ -24,12 +24,29 @@ cargo test                     # unit tests and the 600-line limit per code file
 Release builds with a version bump into `publish/`:
 
 ```powershell
-.\scripts\build.ps1            # Windows; -Patch for a patch bump, -NoBump to keep the version
+.\scripts\build.ps1            # Windows; -Patch for a patch bump, -NoBump to keep the version, -Install
 ```
 
 ```sh
-./scripts/build.sh             # Linux; --patch, --no-bump
+./scripts/build.sh             # Linux; --patch, --no-bump, --install (install the build for the current user)
 ```
+
+## Testing a checkout
+
+After a `git pull` (or with `-Pull` / `--pull`), one script checks everything: formatting, clippy, all tests, a
+build and the functional self-tests ([`docs/bench-mode.md`](docs/bench-mode.md)); a summary at the end, exit code 0
+only when all passed. Log and screenshots go to `target/selftest/<date-time>/`.
+
+```powershell
+.\scripts\test.ps1 [-Pull] [-Release] [-Quick] [-NoSelfTest] [-Groups plugins,zip] [-Cross]   # Windows
+```
+
+```sh
+./scripts/test.sh [--pull] [--release] [--quick] [--no-selftest] [--groups plugins,zip] [--cross]   # Linux
+```
+
+On Windows the self-test opens a filemar window (with a configuration of its own) and closes it at the end; on
+Linux it runs in a headless sway (`scripts/headless.sh`, needs `sway`), never on the desktop.
 
 ## Packaging and releases
 
@@ -47,10 +64,19 @@ The Windows ZIP, the Linux tarball and the AppImage update themselves from Codeb
 sources set in Settings → Updates); a `.deb` is updated by the package manager. Details, the manifest format and
 the full workflow: [`docs/releases.md`](docs/releases.md).
 
-## Installing on Linux
+## Installing
 
-Unpack a release (`filemar-<v>-linux-<arch>.zip` or `.tar.gz`) and run `./install.sh` (for the current user,
-updates itself) or `sudo ./install.sh --system` (for all users, `/usr/local`). `./install.sh --uninstall` removes it.
+**Windows:** unpack the release ZIP and run `.\install.ps1` in PowerShell (for the current user,
+`%LOCALAPPDATA%\Programs\filemar`, updates itself; Start menu entry, PATH, "Installed apps" entry; `-Desktop` adds a
+desktop shortcut) or `.\install.ps1 -System` from an administrator PowerShell (all users, `%ProgramFiles%\filemar`).
+`.\install.ps1 -Uninstall` (or "Installed apps") removes it. A blocked script runs with
+`powershell -ExecutionPolicy Bypass -File .\install.ps1`.
+
+**Linux:** unpack a release (`filemar-<v>-linux-<arch>.zip` or `.tar.gz`) and run `./install.sh` (for the current
+user, updates itself) or `sudo ./install.sh --system` (for all users, `/usr/local`). `./install.sh --uninstall`
+removes it.
+
+From a checkout, both take the program from `publish/` (after `build`) or `target/release/`.
 Release ZIPs are built from a git commit or tag with `./scripts/release.sh [<tag>] [--tag]`.
 
 ## Rendering

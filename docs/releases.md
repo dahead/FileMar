@@ -30,7 +30,7 @@ Packages are always written before the manifest, so a client never sees a manife
 
 | Target | File | Contents |
 |---|---|---|
-| Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `filemar-plugin-host.exe`, `README.md`, `SHA256SUMS.txt` at the root |
+| Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `filemar-plugin-host.exe`, `install.ps1`, `README.md`, `SHA256SUMS.txt` at the root |
 | Linux | `filemar-<v>-linux-<arch>.tar.gz` | folder `filemar-<v>/` with `filemar`, `filemar-plugin-host`, `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt` |
 | Linux | `filemar-<v>-<arch>.AppImage` | built when `appimagetool` is found (`$APPIMAGETOOL` or `PATH`); `--appimage` requires it; both programs in `usr/bin/` |
 | Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs both programs to `/usr/bin`, desktop file and icon under `/usr/share` |

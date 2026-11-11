@@ -8,13 +8,16 @@
     Small change: bump the patch version only (0.1.0 -> 0.1.1).
 .PARAMETER SkipTests
     Run only the line-limit check, not the full test suite.
+.PARAMETER Install
+    Afterwards install the build for the current user (publish\install.ps1, see its help).
 .NOTES
     Run from PowerShell, not Git Bash: Git Bash's /usr/bin/link shadows the MSVC linker.
 #>
 param(
     [switch]$NoBump,
     [switch]$Patch,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$Install
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -60,10 +63,12 @@ try {
     Copy-Item (Join-Path $root 'target\release\filemar.exe') $out
     # The plugin host ships next to filemar.exe.
     Copy-Item (Join-Path $root 'target\release\filemar-plugin-host.exe') $out
+    Copy-Item (Join-Path $root 'scripts\install.ps1') $out
     $readme = Join-Path $root 'README.md'
     if (Test-Path $readme) { Copy-Item $readme $out }
     $size = (Get-Item (Join-Path $out 'filemar.exe')).Length / 1MB
     Write-Host ("Done: publish\filemar.exe ({0:N1} MB), version {1}" -f $size, $version) -ForegroundColor Green
+    if ($Install) { & (Join-Path $out 'install.ps1') }
 }
 finally {
     Pop-Location
