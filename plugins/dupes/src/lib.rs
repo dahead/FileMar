@@ -1,7 +1,7 @@
 //! filemar's Duplicate finder plugin, built on the general plugin API 0.5 only:
 //!
-//! - "Find duplicates" (context menu of folders and of a folder's background, Tools menu) searches the selected
-//!   folders and files, or the shown folder, on its own thread ([`job`], [`scan`]): files of the same size, then the
+//! - "Find duplicates" (command bar button, context menu of files, folders and a folder's background, Tools menu)
+//!   searches the selected folders and files, or the shown folder, on its own thread ([`job`], [`scan`]): files of the same size, then the
 //!   same checksum (XXH3-128 of the first 64 KiB, then of the whole file), then the same bytes at random places.
 //!   The settings (Settings → Plugins) set the smallest size, hidden items and names to skip.
 //! - The result is the editable virtual folder "Duplicates" ([`view`]), grouped by the "Duplicate group" column;
@@ -17,9 +17,9 @@ mod shared;
 mod view;
 
 use filemar_plugin_api::{
-    Column, Command, Dialog, DialogId, Event, Host, Icon, Invocation, ListColumn, ListRef, MenuBarItem, MenuBarMenu,
-    MenuItem, MenuTargets, Plugin, ProvideRequest, Provided, ProviderKind, Select, SelectItems, SelectMode, View,
-    VirtualFolder,
+    Button, Column, Command, Dialog, DialogId, Event, Host, Icon, Invocation, ListColumn, ListRef, MenuBarItem,
+    MenuBarMenu, MenuItem, MenuTargets, Plugin, ProvideRequest, Provided, ProviderKind, Select, SelectItems,
+    SelectMode, View, VirtualFolder,
 };
 use keep::Keep;
 use shared::{COLUMN, FOLDER, Shared};
@@ -32,7 +32,11 @@ const ICON: &str = "dupes";
 
 /// The commands: id, title, description.
 const COMMANDS: [(&str, &str, &str); 2] = [
-    ("find", "Find duplicates", "Find files with the same contents in the selected folders or the shown folder"),
+    (
+        "find",
+        "Find duplicates",
+        "Find files with the same contents in the selected files and folders, or in the shown folder",
+    ),
     ("select", "Select duplicates …", "Select every copy but one in each group of duplicates"),
 ];
 
@@ -50,12 +54,14 @@ fn register(shared: &Shared) -> Result<(), filemar_plugin_api::Error> {
     for (id, title, description) in COMMANDS {
         host.register_command(&Command { id, title, description, ..Command::default() })?;
     }
-    let targets = MenuTargets::FOLDERS | MenuTargets::BACKGROUND;
+    let targets = MenuTargets::ITEMS | MenuTargets::BACKGROUND;
     host.register_menu_item(&MenuItem { id: "find-menu", command: "find", targets, ..MenuItem::default() })?;
     host.register_menu_bar_item(&MenuBarItem { id: "find-tools", command: "find", menu: MenuBarMenu::Tools })?;
     host.register_menu_bar_item(&MenuBarItem { id: "select-edit", command: "select", menu: MenuBarMenu::Edit })?;
     let pixels = icon::pixels(32);
     host.register_icon(&Icon { id: ICON, width: 32, height: 32, rgba: &pixels, ..Icon::default() })?;
+    // In the command bar; its tooltip is the command's title and description.
+    host.register_button(&Button { id: "find-button", command: "find", icon: ICON, ..Button::default() })?;
     host.register_column(&Column {
         id: COLUMN,
         title: "Duplicate group",

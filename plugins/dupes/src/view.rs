@@ -9,7 +9,7 @@ pub fn list(shared: &Shared, path: &str) -> Provided {
     let mut guard = shared.saved();
     let Some(saved) = guard.as_mut() else {
         let _ = shared.host.clear_folder_data(Some(path));
-        let status = shared.text("No search yet: “Find duplicates” is in the context menu of folders.", &[]);
+        let status = shared.text("No search yet: “Find duplicates” is in the command bar and the context menu.", &[]);
         return Provided::Items { paths: Vec::new(), status, selected: Vec::new() };
     };
     if saved.prune() {

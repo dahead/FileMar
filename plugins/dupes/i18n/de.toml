@@ -1,6 +1,6 @@
 # German texts of the Duplicate finder plugin (filemar's plugin translations: English = German).
 "Find duplicates" = "Duplikate suchen"
-"Find files with the same contents in the selected folders or the shown folder" = "Dateien mit gleichem Inhalt in den ausgewählten Ordnern oder im angezeigten Ordner suchen"
+"Find files with the same contents in the selected files and folders, or in the shown folder" = "Dateien mit gleichem Inhalt in den ausgewählten Dateien und Ordnern oder im angezeigten Ordner suchen"
 "Select duplicates …" = "Duplikate auswählen …"
 "Select every copy but one in each group of duplicates" = "In jeder Gruppe von Duplikaten alle Kopien bis auf eine auswählen"
 "Duplicate group" = "Duplikatgruppe"
@@ -33,7 +33,7 @@
 "{} items could not be read" = "{} Elemente konnten nicht gelesen werden"
 "Group {} · {} × {}" = "Gruppe {} · {} × {}"
 "{} · {} can be freed · Edit → Select duplicates … picks the copies to delete" = "{} · {} können freigegeben werden · Bearbeiten → Duplikate auswählen … wählt die zu löschenden Kopien aus"
-"No search yet: “Find duplicates” is in the context menu of folders." = "Noch keine Suche: „Duplikate suchen“ steht im Kontextmenü von Ordnern."
+"No search yet: “Find duplicates” is in the command bar and the context menu." = "Noch keine Suche: „Duplikate suchen“ steht in der Befehlsleiste und im Kontextmenü."
 "This works in the Duplicates folder that “Find duplicates” opens." = "Das geht im Ordner „Duplikate“, den „Duplikate suchen“ öffnet."
 "Select duplicates" = "Duplikate auswählen"
 "Which file of each group stays unselected? Delete then removes the selected copies." = "Welche Datei jeder Gruppe bleibt nicht ausgewählt? Löschen entfernt dann die ausgewählten Kopien."
