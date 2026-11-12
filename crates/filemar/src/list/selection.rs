@@ -17,7 +17,9 @@ pub struct Selection {
     count: usize,
     pub cursor: Option<u32>,
     pub anchor: Option<u32>,
-    /// Selection when the rubber band started (Ctrl+band adds to it).
+    /// Selection when the rubber band started (Ctrl+band adds to it). The items can change while the band is
+    /// dragged (a folder still loading, search hits, the watcher, a reload): `apply_band` brings it to the
+    /// selection's size, `reset` empties it.
     band_base: Vec<bool>,
     /// Bumped whenever the selection changes (plugins hear about changes).
     pub version: u64,
@@ -32,6 +34,8 @@ impl Selection {
     pub fn reset(&mut self, len: usize) {
         self.selected.clear();
         self.selected.resize(len, false);
+        // Other items now: what a band started with says nothing about them.
+        self.band_base.fill(false);
         self.count = 0;
         self.cursor = None;
         self.anchor = None;
@@ -144,6 +148,8 @@ impl Selection {
 
     /// Sets the selection to the band start state plus (Ctrl: toggled by) the items in the band.
     pub fn apply_band(&mut self, items: impl Iterator<Item = u32>, toggle: bool) {
+        // Items that came (or went) since the band started: not selected at its start.
+        self.band_base.resize(self.selected.len(), false);
         self.selected.copy_from_slice(&self.band_base);
         self.count = self.selected.iter().filter(|&&s| s).count();
         self.version = self.version.wrapping_add(1);
@@ -166,6 +172,27 @@ pub fn row_of(view: &[u32], item: u32) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::{SelectMode, Selection};
+
+    /// The items change while a band is dragged: more items (a folder still loading, a new file), then other
+    /// items (a reload). This panicked in `copy_from_slice`, with Ctrl also by indexing the saved selection.
+    #[test]
+    fn band_follows_a_changing_item_count() {
+        for toggle in [false, true] {
+            let mut sel = selection(&[0, 1]);
+            sel.begin_band(true);
+            sel.resize(9);
+            sel.apply_band([1, 7].into_iter(), toggle);
+            let expected: &[u32] = if toggle { &[0, 7] } else { &[0, 1, 7] };
+            assert_eq!((0..9).filter(|&i| sel.is_selected(i)).collect::<Vec<_>>(), expected, "toggle {toggle}");
+            assert_eq!(sel.count(), expected.len());
+
+            sel.reset(3);
+            sel.apply_band([2].into_iter(), toggle);
+            assert_eq!(selected(&sel), [2], "after a reload, toggle {toggle}");
+            assert_eq!(sel.count(), 1);
+            sel.end_band();
+        }
+    }
 
     fn selection(selected: &[u32]) -> Selection {
         let mut sel = Selection::default();
