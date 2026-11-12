@@ -823,6 +823,21 @@ sign` (an Ed25519 SSH key for releases only) instead of minisign, so neither mac
 | 4.6 | I/O: trash listed once per undo, cancelled loads stop, `statx` off the shared pool, wake-up instead of the 200 ms poll | core, platform, app | M |
 | 4.7 | Memory: decoder limit, thumbnail budget, scrollback rows, search line limit | core, platform, app | M |
 
+Status (2026-11-12): 4.1–4.3 done, one commit each ("… (review 4.x)"); 4.4–4.7 open. Numbers on dh-archmini
+(release, headless sway on llvmpipe; `FILEMAR_BENCH_ONLY=render,…`): "Frame after a change of the list alone"
+(new in the self-test) 1.6–1.8 ms before, 0.5 ms after 4.1; the whole-window frame stays at 1.6 ms. Criterion
+before stage 4: no regression against `baseline-dh-archmini.json`.
+
+- 4.1: the bars are cached GPUI views (`app/parts.rs`); `Root` follows its lists through
+  `FileList::chrome_stamp` (`list/stamp.rs`); the `render` group checks that a list-only change builds no bar.
+  Rules for later work in `docs/gpui-port.md` ("Cached bars").
+- Found for 4.4 (not changed yet): every plugin host event goes through `update_global::<Shared>` – also queries,
+  actions, log lines and finished calls – so each one notifies every `Root` (all bars are built again) and every
+  list's settings observer. GPUI has no silent global update (`global_mut` notifies too). Idea: apply queries and
+  actions without touching the global, keep logs and running calls behind interior mutability, drain the pump's
+  channel and apply what piled up in one update. Also `ops/mod.rs`: the operations pump asks `busy()` through
+  `update_global::<Operations>`, which runs `Root::ops_changed` (and a notify) twice per 200 ms poll (4.6).
+
 ### Stage 5 – keyboard and dialogs (with the `filemar-ui` rules)
 
 | # | Package | Crates | Size |
