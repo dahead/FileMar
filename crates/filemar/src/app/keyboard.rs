@@ -18,6 +18,9 @@ impl Root {
             cx.stop_propagation();
             return;
         }
+        if self.menu_bar_key(e, window, cx) {
+            return;
+        }
         if let Some(cmd) = Self::backtick_command(e) {
             cx.stop_propagation();
             return self.run_command(cmd, window, cx);
@@ -29,11 +32,10 @@ impl Root {
         let ks = &e.keystroke;
         let m = ks.modifiers;
         let exact = |key: &str| ks.key == key && !m.control && !m.alt && !m.shift && !m.platform;
-        // Exactly F10 toggles the menu bar (Shift+F10 opens the context menu).
+        // Exactly F10 gives the menu bar the keyboard (Shift+F10 opens the context menu).
         if exact("f10") {
-            self.menu_bar.open = !self.menu_bar.open;
             cx.stop_propagation();
-            cx.notify();
+            self.toggle_bar_keyboard(window, cx);
             return;
         }
         if exact("escape") && self.menu_bar.open && !typing(window) {

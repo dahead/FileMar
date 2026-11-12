@@ -6,6 +6,7 @@
 mod address;
 mod archive;
 mod bench;
+pub use bench::BarState;
 mod chips;
 mod chrome;
 mod clipboard;

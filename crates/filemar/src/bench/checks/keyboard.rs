@@ -1,7 +1,8 @@
 //! `FILEMAR_BENCH_ONLY=keyboard`: dialogs by keyboard. Tab reaches every button of a question and never leaves the
 //! dialog, Enter clicks the focused button; in the settings Tab reaches the check boxes, Space toggles one while
 //! Enter leaves it alone, and the page scrolls to the focused control; a plugin's long list scrolls with the
-//! highlighted entry. The keys go into this window only (dispatched key presses and releases).
+//! highlighted entry; then the menus (`keyboard_menus.rs`). The keys go into this window only (dispatched key
+//! presses and releases).
 
 use super::super::check::{Env, StepFn, act, frames};
 use crate::dialogs::confirm::Confirm;
@@ -23,6 +24,12 @@ pub struct State {
     answer: Rc<Cell<Option<usize>>>,
     /// The settings before Space toggled a check box.
     before: Option<Settings>,
+    /// Menu bar titles seen in order (menus part).
+    pub(super) titles: Vec<&'static str>,
+    /// Key presses so far while looking for something (menus part).
+    pub(super) tries: usize,
+    /// Whether the menu bar was shown before Alt and a click (menus part).
+    pub(super) bar_shown: bool,
 }
 
 /// Opens "2 file operations are still running" (three buttons; the last one, "Keep filemar open", cancels).
@@ -45,6 +52,12 @@ fn settings_offset(e: &mut Env) -> f32 {
 }
 
 pub fn steps() -> Vec<StepFn<State>> {
+    let mut steps = dialog_steps();
+    steps.extend(super::keyboard_menus::steps());
+    steps
+}
+
+fn dialog_steps() -> Vec<StepFn<State>> {
     vec![
         // A question: Tab, Tab, Enter answers the second button.
         act(|s: &mut State, e| open_question(s, e)),

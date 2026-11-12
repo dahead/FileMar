@@ -37,6 +37,9 @@ pub const FONT_MONO: f32 = 13.0;
 /// Tooltip after hovering this long (seconds); neighbors open at once within the grace time.
 pub const TOOLTIP_DELAY: f32 = 0.5;
 pub const TOOLTIP_GRACE: f32 = 0.5;
+/// A submenu opens (or closes for another entry) once the pointer rests this long (seconds, Windows' default), so a
+/// diagonal move towards a submenu's entries does not close it.
+pub const MENU_HOVER_DELAY: f32 = 0.4;
 
 // Durations of the functional animations (seconds, ease-out), `filemar-ui` §4.
 /// Hover/press fades.

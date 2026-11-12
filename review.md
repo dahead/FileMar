@@ -906,6 +906,17 @@ Status (2026-11-12): in progress, one commit per package ("… (review 5.x)").
   group `keyboard` (new): Tab, Tab, Enter answers the second button; Tab / Shift+Tab stay on a question's buttons;
   Esc cancels; in the settings Tab reaches a check box, Space toggles it, Enter does not, the page scrolls to the
   focused control; a plugin's 60-entry list scrolls with the highlight.
+- 5.2: Alt alone and F10 give the menu bar the keyboard (first title highlighted; Left / Right along the titles,
+  Down / Up / Enter / Space open the menu with its first entry highlighted, Esc or Alt / F10 again leave it); Left /
+  Right in an open bar menu open the neighboring menu (also Right on an entry of a submenu). Left and Esc in a
+  submenu close only the submenu. The highlight is scrolled into view; Home / End; every menu is at most as tall as
+  the window (minus a margin) and scrolls beyond. Submenus open – and close for another entry – once the pointer
+  rests 400 ms (`MENU_HOVER_DELAY`, Windows' default) and stay open while the pointer is inside them; arrow keys
+  close a submenu the pointer opened. Tab stays inside a menu. "Alt alone" is reset by any click and when the window
+  is activated or deactivated (Alt+Tab). `widgets/menu.rs` became `widgets/menu/` (`entry.rs`, `view.rs`). Self-test
+  (`keyboard`, `keyboard_menus.rs`): F10, Right, Down, Right / Left between open menus, Right into a submenu and
+  Left out of it alone, Esc, Alt with a click, a 200-entry menu fits the window and scrolls to its last entry. Not
+  covered by a test: the hover delay (no pointer moves in the self-test).
 
 ### Stage 6 – platform fidelity
 

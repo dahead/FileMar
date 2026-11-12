@@ -8,6 +8,7 @@ mod fileops_more;
 mod fs_util;
 mod groups;
 mod keyboard;
+mod keyboard_menus;
 mod memory;
 mod network;
 mod plugins;

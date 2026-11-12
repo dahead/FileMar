@@ -213,6 +213,17 @@ impl Env<'_> {
         let _ = self.cx.update_window(self.win.into(), |_, window, cx| window.dispatch_event(up, cx));
     }
 
+    /// Sends `event` (a mouse button, a change of the modifier keys) to this window.
+    pub fn input(&mut self, event: gpui::PlatformInput) {
+        let _ = self.cx.update_window(self.win.into(), |_, window, cx| window.dispatch_event(event, cx));
+    }
+
+    /// The size of the window's content (px).
+    pub fn viewport(&mut self) -> (f32, f32) {
+        let size = self.cx.update_window(self.win.into(), |_, window, _| window.viewport_size()).unwrap_or_default();
+        (f32::from(size.width), f32::from(size.height))
+    }
+
     /// The key contexts on the path to the focused element ("Dialog", "Button", "TextInput" …).
     pub fn focus_contexts(&mut self) -> String {
         let contexts = self.cx.update_window(self.win.into(), |_, window, _| {

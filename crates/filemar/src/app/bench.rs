@@ -7,6 +7,10 @@ use crate::dialogs::batch_rename::BatchRename;
 use crate::dialogs::tab_sessions::SessionAction;
 use crate::list::Scope;
 use crate::sidebar::SideAction;
+use crate::widgets::menu::PopupMenu;
+
+/// The menu bar for the self-test: shown, the title with the keyboard, the open menu (title and menu).
+pub type BarState = (bool, Option<&'static str>, Option<(&'static str, Entity<PopupMenu>)>);
 use gpui::{App, Context, Entity, Window};
 use std::path::PathBuf;
 
@@ -90,6 +94,17 @@ impl Root {
     /// The open dialog, if it is a `V`.
     pub fn bench_dialog_as<V: 'static>(&self) -> Option<Entity<V>> {
         self.bench_dialog()?.downcast::<V>().ok()
+    }
+
+    /// The menu bar: shown, the title that has the keyboard, the open menu (title and menu).
+    pub fn bench_menu_bar(&self) -> BarState {
+        let bar = &self.menu_bar;
+        (bar.open, bar.keyboard.map(|m| m.label()), bar.menu.as_ref().map(|(m, e, _)| (m.label(), e.clone())))
+    }
+
+    /// The open popup menu (context menu, lists), if any.
+    pub fn bench_popup(&self) -> Option<Entity<PopupMenu>> {
+        self.menu.as_ref().map(|(menu, _, _)| menu.clone())
     }
 
     /// Whether a question (`dialogs::confirm`) is open.

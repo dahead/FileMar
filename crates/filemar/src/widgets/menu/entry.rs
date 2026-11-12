@@ -1,0 +1,130 @@
+//! Menu entries: items with label, shortcut, check mark, colored dot and tooltip, submenus and separators.
+
+use gpui::{App, Rgba, SharedString, Window};
+use std::rc::Rc;
+
+/// What an entry does when chosen.
+pub type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
+
+pub enum MenuEntry {
+    Item {
+        label: SharedString,
+        shortcut: Option<SharedString>,
+        /// `Some` shows a check mark column (toggles, radio choices).
+        checked: Option<bool>,
+        enabled: bool,
+        action: MenuAction,
+        /// A colored dot before the label (group and folder colors).
+        dot: Option<Rgba>,
+        /// Middle click (the "List all tabs" menu closes a tab with it).
+        middle: Option<MenuAction>,
+        /// The default action (what a double click does), in bold like Explorer's.
+        bold: bool,
+        /// Shown on hover (the tab list shows each tab's folder).
+        tooltip: Option<SharedString>,
+    },
+    Submenu {
+        label: SharedString,
+        entries: Vec<MenuEntry>,
+    },
+    Separator,
+}
+
+impl MenuEntry {
+    pub fn item(label: impl Into<SharedString>, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        let action: MenuAction = Rc::new(action);
+        MenuEntry::Item {
+            label: label.into(),
+            shortcut: None,
+            checked: None,
+            enabled: true,
+            action,
+            dot: None,
+            middle: None,
+            bold: false,
+            tooltip: None,
+        }
+    }
+
+    /// A tooltip shown on hover.
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        if let MenuEntry::Item { tooltip, .. } = &mut self {
+            *tooltip = Some(text.into());
+        }
+        self
+    }
+
+    /// Shows the entry in bold (the default action).
+    pub fn bold(mut self) -> Self {
+        if let MenuEntry::Item { bold, .. } = &mut self {
+            *bold = true;
+        }
+        self
+    }
+
+    /// Shows a dot in `color` before the label.
+    pub fn dot(mut self, color: Rgba) -> Self {
+        if let MenuEntry::Item { dot, .. } = &mut self {
+            *dot = Some(color);
+        }
+        self
+    }
+
+    /// What a middle click on the entry does (the menu closes).
+    pub fn on_middle(mut self, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        if let MenuEntry::Item { middle, .. } = &mut self {
+            *middle = Some(Rc::new(action));
+        }
+        self
+    }
+
+    pub fn shortcut(mut self, text: Option<String>) -> Self {
+        if let MenuEntry::Item { shortcut, .. } = &mut self {
+            *shortcut = text.map(SharedString::from);
+        }
+        self
+    }
+
+    pub fn checked(mut self, on: bool) -> Self {
+        if let MenuEntry::Item { checked, .. } = &mut self {
+            *checked = Some(on);
+        }
+        self
+    }
+
+    pub fn enabled(mut self, on: bool) -> Self {
+        if let MenuEntry::Item { enabled, .. } = &mut self {
+            *enabled = on;
+        }
+        self
+    }
+
+    pub(super) fn selectable(&self) -> bool {
+        match self {
+            MenuEntry::Item { enabled, .. } => *enabled,
+            MenuEntry::Submenu { .. } => true,
+            MenuEntry::Separator => false,
+        }
+    }
+}
+
+/// A copy of an entry that shares its action.
+pub(super) fn shallow_copy(e: &MenuEntry) -> MenuEntry {
+    match e {
+        MenuEntry::Item { label, shortcut, checked, enabled, action, dot, middle, bold, tooltip } => MenuEntry::Item {
+            label: label.clone(),
+            shortcut: shortcut.clone(),
+            checked: *checked,
+            enabled: *enabled,
+            action: action.clone(),
+            dot: *dot,
+            middle: middle.clone(),
+            bold: *bold,
+            tooltip: tooltip.clone(),
+        },
+        MenuEntry::Submenu { label, entries } => {
+            MenuEntry::Submenu { label: label.clone(), entries: entries.iter().map(shallow_copy).collect() }
+        }
+        MenuEntry::Separator => MenuEntry::Separator,
+    }
+}
