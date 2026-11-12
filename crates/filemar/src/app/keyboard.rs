@@ -78,12 +78,7 @@ impl Root {
             }
         }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
-        // While typing into a text field, plain keys (Space, letters, Delete …) are text, not commands.
-        let m = shortcut.modifiers;
-        let function_key = shortcut.key.is_function_key();
-        let text_key =
-            matches!(shortcut.key, Key::A | Key::C | Key::X | Key::V | Key::Z | Key::ArrowLeft | Key::ArrowRight);
-        let text_input = typing(window) && ((!m.ctrl && !m.alt && !function_key) || (!m.shift && text_key));
+        let text_input = typing(window) && field_key(shortcut, e.prefer_character_input);
         let Some(command) = keymap::command_for(shortcut).or_else(|| crate::commands::alias_command(shortcut)) else {
             // Plugin commands come after the built-in ones.
             if let Some(key) = Self::plugin_shortcut(shortcut, cx).filter(|_| !text_input) {
@@ -102,7 +97,52 @@ impl Root {
     }
 }
 
+/// While a text field has the keyboard: `shortcut` belongs to the field, not to a command. Plain keys (Space,
+/// letters, Delete …) are text; the editing keys stay there with their modifiers – also undo and redo (Ctrl+Z,
+/// Ctrl+Y, Ctrl+Shift+Z), so they never undo or redo a file operation while the user types; and a key that types
+/// a character with its modifiers (`types_character`: AltGr, which arrives as Ctrl+Alt on Windows) is text.
+fn field_key(shortcut: KeyboardShortcut, types_character: bool) -> bool {
+    let m = shortcut.modifiers;
+    let plain = !m.ctrl && !m.alt && !shortcut.key.is_function_key();
+    let editing = !m.shift
+        && matches!(
+            shortcut.key,
+            Key::A | Key::C | Key::X | Key::V | Key::Z | Key::Y | Key::ArrowLeft | Key::ArrowRight
+        );
+    let redo = shortcut.key == Key::Z && m.ctrl && m.shift && !m.alt;
+    types_character || plain || editing || redo
+}
+
 /// A text field has the keyboard focus (its key context is on the focus path).
 pub fn typing(window: &Window) -> bool {
     window.context_stack().iter().any(|c| c.contains("TextInput"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::field_key;
+    use crate::commands::key::{Key, KeyboardShortcut, Modifiers};
+
+    const CTRL_SHIFT: Modifiers = Modifiers { ctrl: true, alt: false, shift: true };
+    const CTRL_ALT: Modifiers = Modifiers { ctrl: true, alt: true, shift: false };
+
+    #[test]
+    fn a_text_field_keeps_its_keys() {
+        let key = |m, k| KeyboardShortcut::new(m, k);
+        // Typing and editing.
+        assert!(field_key(key(Modifiers::NONE, Key::A), false));
+        assert!(field_key(key(Modifiers::SHIFT, Key::A), false));
+        assert!(field_key(key(Modifiers::CTRL, Key::V), false));
+        // Undo and both spellings of redo: never a file operation's undo / redo.
+        assert!(field_key(key(Modifiers::CTRL, Key::Z), false));
+        assert!(field_key(key(Modifiers::CTRL, Key::Y), false));
+        assert!(field_key(key(CTRL_SHIFT, Key::Z), false));
+        // AltGr+Q types "@" on a German layout: text, whatever is assigned to Ctrl+Alt+Q.
+        assert!(field_key(key(CTRL_ALT, Key::Q), true));
+        // Commands still work from a field.
+        assert!(!field_key(key(CTRL_ALT, Key::Q), false));
+        assert!(!field_key(key(Modifiers::CTRL, Key::T), false));
+        assert!(!field_key(key(CTRL_SHIFT, Key::T), false));
+        assert!(!field_key(key(Modifiers::NONE, Key::F5), false));
+    }
 }
