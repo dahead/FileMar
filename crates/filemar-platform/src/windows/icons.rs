@@ -1,7 +1,7 @@
 //! Shell icons, type names and thumbnails.
 
 use super::gdi::{take_bitmap, take_icon};
-use super::util::{ensure_com, from_wide_string, wide, wide_path};
+use super::util::{ensure_com, from_wide_string, wide, wide_shell};
 use crate::Image;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_READONLY, ATTR_SYSTEM};
 use std::path::Path;
@@ -76,7 +76,7 @@ pub fn type_icon(ext: &str, is_dir: bool, size: u32) -> Option<Image> {
 
 pub fn item_icon(path: &Path, size: u32) -> Option<Image> {
     ensure_com();
-    icon(&wide_path(path), FILE_FLAGS_AND_ATTRIBUTES(0), SHGFI_FLAGS(0), size)
+    icon(&wide_shell(path), FILE_FLAGS_AND_ATTRIBUTES(0), SHGFI_FLAGS(0), size)
 }
 
 /// A custom command's program: the executable's own icon, found through `PATH` (and `PATHEXT`) when it is not an
@@ -142,7 +142,7 @@ fn covered_width(image: &Image) -> u32 {
 /// Shell thumbnail (images, videos, documents with a preview handler); falls back to the own image decoder.
 pub fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     ensure_com();
-    let name = wide_path(path);
+    let name = wide_shell(path);
     let shell = (|| {
         let factory: IShellItemImageFactory =
             unsafe { SHCreateItemFromParsingName(PCWSTR(name.as_ptr()), None) }.ok()?;

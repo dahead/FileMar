@@ -4,6 +4,7 @@
 //! filemar writes them into a temporary folder and handles them like dropped or pasted files (always a copy).
 
 use super::data::{registered, with_hglobal};
+use filemar_core::naming::NameRules;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use windows::Win32::Foundation::HGLOBAL;
@@ -18,11 +19,14 @@ use windows::Win32::UI::Shell::{FILEDESCRIPTORW, FILEGROUPDESCRIPTORW};
 use windows::core::{HSTRING, w};
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+/// `FD_FILESIZE`: the descriptor's size fields are set.
+const FD_FILESIZE: u32 = 0x40;
 
-/// One item of the descriptor: its relative path and whether it is a folder.
+/// One item of the descriptor: its relative path, whether it is a folder, and its size when the source says.
 struct Item {
     path: PathBuf,
     dir: bool,
+    size: Option<u64>,
 }
 
 /// A virtual file drag or clipboard: where its items will be written and the top-level paths the app sees.
@@ -46,26 +50,32 @@ pub fn describe(data: &IDataObject) -> Option<Virtual> {
     (!paths.is_empty()).then_some(Virtual { dir, paths })
 }
 
-/// Writes every item of the data object below `dir` (call while the data object is valid: during the drop).
-pub fn write(data: &IDataObject, dir: &Path) -> io::Result<()> {
+/// Writes every item of the data object below `dir` (call while the data object is valid: during the drop). An
+/// item that cannot be written does not stop the others: they come back with their errors.
+pub fn write(data: &IDataObject, dir: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
     let items = items(data).ok_or_else(|| io::Error::other("the virtual files are gone"))?;
     let format = registered(w!("FileContents")).ok_or_else(io::Error::last_os_error)?;
     std::fs::create_dir_all(dir)?;
+    let mut failed = Vec::new();
     for (index, item) in items.iter().enumerate() {
         let target = dir.join(&item.path);
-        if item.dir {
-            std::fs::create_dir_all(&target)?;
-            continue;
+        let written = if item.dir {
+            std::fs::create_dir_all(&target)
+        } else {
+            target
+                .parent()
+                .map_or(Ok(()), std::fs::create_dir_all)
+                .and_then(|()| write_contents(data, format, index as i32, &target, item.size))
+        };
+        if let Err(e) = written {
+            failed.push((item.path.clone(), e));
         }
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        write_contents(data, format, index as i32, &target)?;
     }
-    Ok(())
+    Ok(failed)
 }
 
-/// The descriptor's items with safe relative paths (no absolute paths, no `..`).
+/// The descriptor's items with safe relative paths (no absolute paths, no `..`) of valid names (another
+/// program's names may hold `:` or `?`, or end in a dot).
 fn items(data: &IDataObject) -> Option<Vec<Item>> {
     let format = registered(w!("FileGroupDescriptorW"))?;
     let items = with_hglobal(data, format, read_descriptor).flatten()?;
@@ -87,18 +97,20 @@ fn read_descriptor(global: HGLOBAL) -> Option<Vec<Item>> {
             .filter_map(|i| {
                 // The descriptor is packed: copy it (and its fields) out before reading them.
                 let d: FILEDESCRIPTORW = std::ptr::read_unaligned(first.add(i));
-                let (chars, attrs) = (d.cFileName, d.dwFileAttributes);
+                let (chars, attrs, flags) = (d.cFileName, d.dwFileAttributes, d.dwFlags);
+                let size =
+                    (flags & FD_FILESIZE != 0).then(|| (u64::from(d.nFileSizeHigh) << 32) | u64::from(d.nFileSizeLow));
                 let len = chars.iter().position(|&c| c == 0).unwrap_or(chars.len());
                 let name = String::from_utf16_lossy(&chars[..len]);
                 let path: PathBuf = Path::new(&name.replace('/', "\\"))
                     .components()
                     .filter_map(|c| match c {
-                        Component::Normal(part) => Some(part),
+                        Component::Normal(part) => Some(NameRules::WINDOWS.make_valid(&part.to_string_lossy())),
                         _ => None,
                     })
                     .collect();
                 let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
-                (!path.as_os_str().is_empty()).then_some(Item { path, dir })
+                (!path.as_os_str().is_empty()).then_some(Item { path, dir, size })
             })
             .collect();
         let _ = GlobalUnlock(global);
@@ -106,8 +118,9 @@ fn read_descriptor(global: HGLOBAL) -> Option<Vec<Item>> {
     }
 }
 
-/// Writes `FileContents` item `index` to `target`.
-fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path) -> io::Result<()> {
+/// Writes `FileContents` item `index` to `target`; `size` is the descriptor's (a memory block may be larger than
+/// its content: `GlobalSize` rounds up).
+fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path, size: Option<u64>) -> io::Result<()> {
     let request = FORMATETC {
         cfFormat: format,
         ptd: std::ptr::null_mut(),
@@ -123,12 +136,13 @@ fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path) ->
             let global = unsafe { medium.u.hGlobal };
             // SAFETY: locked, read within its size and unlocked again.
             unsafe {
-                let size = GlobalSize(global);
+                let block = GlobalSize(global);
+                let len = size.map_or(block, |s| block.min(usize::try_from(s).unwrap_or(usize::MAX)));
                 let ptr = GlobalLock(global) as *const u8;
                 if ptr.is_null() {
                     return Err(io::Error::other("no file contents"));
                 }
-                let written = std::fs::write(target, std::slice::from_raw_parts(ptr, size));
+                let written = std::fs::write(target, std::slice::from_raw_parts(ptr, len));
                 let _ = GlobalUnlock(global);
                 written
             }

@@ -1,29 +1,31 @@
 //! Windows preview handlers (`IPreviewHandler`, as in Explorer's preview pane) in a child window of a filemar
-//! window. The handlers run on an own thread (single-threaded COM apartment with a message loop), started with
-//! the first preview: starting a handler (prevhost.exe for out-of-process ones) or reading a large document never
-//! blocks the UI thread, and a newer request replaces older ones that are still queued. Like Explorer, handlers are
-//! started out of process first, so a crashing third-party handler cannot take filemar down.
+//! window. The host window belongs to the UI thread (which places and hides it); the handlers are driven from an
+//! own thread (single-threaded COM apartment with a message loop, no windows of its own), started with the first
+//! preview: starting a handler or reading a large document never blocks the UI thread, and a newer request
+//! replaces older ones that are still queued. A child window of another thread of filemar would tie both threads'
+//! input together (closing the window or a focus change would wait for a loading handler). Like Explorer, handlers
+//! run only out of process (prevhost.exe), so a crashing third-party handler cannot take filemar down.
 
 use super::registry;
-use super::util::{ensure_com, wide_path};
+use super::util::{ensure_com, wide_shell};
 use crate::preview_host::{HostState, PixelRect, PreviewHost};
 use crate::{NativeWindow, Repaint};
 use raw_window_handle::RawWindowHandle;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel, sync_channel};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, CoCreateInstance, IStream};
+use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, CoCreateInstance, IStream};
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithFile, IInitializeWithStream};
 use windows::Win32::UI::Shell::{
     IInitializeWithItem, IPreviewHandler, IShellItem, SHCreateItemFromParsingName, SHCreateStreamOnFileEx,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, DispatchMessageW, GWL_STYLE, GetMessageW, GetWindowLongPtrW, HWND_TOP, MSG,
-    PM_NOREMOVE, PeekMessageW, PostThreadMessageW, SW_HIDE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowLongPtrW,
+    CreateWindowExW, DestroyWindow, DispatchMessageW, GWL_STYLE, GetMessageW, GetWindowLongPtrW, HWND_TOP, IsChild,
+    MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, SW_HIDE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowLongPtrW,
     SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_USER, WS_CHILD, WS_CLIPCHILDREN,
     WS_CLIPSIBLINGS,
 };
@@ -72,12 +74,20 @@ fn unpack_state(value: u64) -> HostState {
     }
 }
 
+/// The preview thread, once started: its channel and thread id, and the host window (the UI thread's).
+struct Started {
+    tx: Sender<Cmd>,
+    thread: u32,
+    host: HWND,
+}
+
 pub struct Host {
     parent: isize,
     repaint: Repaint,
-    /// Channel and thread id of the preview thread, once started.
-    thread: Option<(Sender<Cmd>, u32)>,
+    started: Option<Started>,
     state: Arc<AtomicU64>,
+    /// Set by the preview thread when a handler was loaded: the UI thread takes the keyboard focus back.
+    refocus: Arc<AtomicBool>,
     generation: u64,
     shown: Option<(PathBuf, PixelRect)>,
 }
@@ -85,22 +95,28 @@ pub struct Host {
 impl Host {
     pub fn attach(window: NativeWindow, repaint: Repaint) -> Option<Host> {
         let RawWindowHandle::Win32(handle) = window.window else { return None };
-        let state = Arc::new(AtomicU64::new(0));
-        Some(Host { parent: handle.hwnd.get(), repaint, thread: None, state, generation: 0, shown: None })
+        let (state, refocus) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicBool::new(false)));
+        Some(Host { parent: handle.hwnd.get(), repaint, started: None, state, refocus, generation: 0, shown: None })
+    }
+
+    /// The host window, starting the preview thread first if needed.
+    fn host(&mut self) -> Option<HWND> {
+        if self.started.is_none() {
+            self.started = self.start();
+        }
+        self.started.as_ref().map(|s| s.host)
     }
 
     fn send(&mut self, cmd: Cmd) {
-        if self.thread.is_none() {
-            self.thread = self.start();
-        }
-        let Some((tx, thread)) = &self.thread else { return };
-        if tx.send(cmd).is_ok() {
+        let Some(started) = &self.started else { return };
+        if started.tx.send(cmd).is_ok() {
             // SAFETY: posting a message without pointers to a thread that has a message queue.
-            let _ = unsafe { PostThreadMessageW(*thread, WM_COMMANDS, WPARAM(0), LPARAM(0)) };
+            let _ = unsafe { PostThreadMessageW(started.thread, WM_COMMANDS, WPARAM(0), LPARAM(0)) };
         }
     }
 
-    fn start(&self) -> Option<(Sender<Cmd>, u32)> {
+    /// Creates the host window (a child of filemar's window, on this UI thread) and the preview thread.
+    fn start(&self) -> Option<Started> {
         let parent = HWND(self.parent as *mut _);
         // The renderer paints the whole window; without WS_CLIPCHILDREN it would paint over the preview.
         // SAFETY: reading and setting the style bits of filemar's own window.
@@ -108,14 +124,40 @@ impl Host {
             let style = GetWindowLongPtrW(parent, GWL_STYLE);
             SetWindowLongPtrW(parent, GWL_STYLE, style | WS_CLIPCHILDREN.0 as isize);
         }
+        let style = WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+        // SAFETY: a plain STATIC child of filemar's window, destroyed in `drop` (or with its parent).
+        let host = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                PCWSTR::null(),
+                style,
+                0,
+                0,
+                1,
+                1,
+                Some(parent),
+                None,
+                None,
+                None,
+            )
+        }
+        .ok()?;
         let (tx, rx) = channel();
         let (ready_tx, ready_rx) = sync_channel(1);
-        let (state, repaint, parent) = (self.state.clone(), self.repaint.clone(), self.parent);
-        std::thread::Builder::new()
+        let (state, refocus, repaint) = (self.state.clone(), self.refocus.clone(), self.repaint.clone());
+        let host_raw = host.0 as isize;
+        let spawned = std::thread::Builder::new()
             .name("preview-handler".into())
-            .spawn(move || run(parent, rx, ready_tx, state, repaint))
-            .ok()?;
-        Some((tx, ready_rx.recv().ok()?))
+            .spawn(move || run(HWND(host_raw as *mut _), rx, ready_tx, state, refocus, repaint));
+        match spawned.ok().and_then(|_| ready_rx.recv().ok()) {
+            Some(thread) => Some(Started { tx, thread, host }),
+            None => {
+                // SAFETY: this thread created the window.
+                let _ = unsafe { DestroyWindow(host) };
+                None
+            }
+        }
     }
 }
 
@@ -125,13 +167,18 @@ impl PreviewHost for Host {
             Some((shown, r)) if shown == path => {
                 if *r != rect {
                     self.shown = Some((path.to_path_buf(), rect));
+                    if let Some(started) = &self.started {
+                        place(started.host, rect);
+                    }
                     self.send(Cmd::Move(rect));
                 }
             }
             _ => {
+                let Some(host) = self.host() else { return };
                 self.generation += 1;
                 self.state.store(pack(self.generation, HostState::Loading), Ordering::Release);
                 self.shown = Some((path.to_path_buf(), rect));
+                place(host, rect);
                 self.send(Cmd::Show { path: path.to_path_buf(), rect, generation: self.generation });
             }
         }
@@ -141,11 +188,28 @@ impl PreviewHost for Host {
         if self.shown.take().is_some() {
             self.generation += 1;
             self.state.store(pack(self.generation, HostState::Hidden), Ordering::Release);
+            if let Some(started) = &self.started {
+                // SAFETY: hiding this thread's own child window.
+                let _ = unsafe { ShowWindow(started.host, SW_HIDE) };
+            }
             self.send(Cmd::Hide);
         }
     }
 
     fn state(&self) -> HostState {
+        if self.refocus.swap(false, Ordering::AcqRel)
+            && let Some(started) = &self.started
+        {
+            // Some handlers take the keyboard focus (their window in prevhost.exe shares this thread's input
+            // state); the list keeps it, so arrow keys move on.
+            // SAFETY: plain focus queries and a focus change to filemar's own window, on its thread.
+            unsafe {
+                let focus = GetFocus();
+                if focus == started.host || IsChild(started.host, focus).as_bool() {
+                    let _ = SetFocus(Some(HWND(self.parent as *mut _)));
+                }
+            }
+        }
         let value = self.state.load(Ordering::Acquire);
         if value >> 8 == self.generation { unpack_state(value) } else { HostState::Loading }
     }
@@ -153,8 +217,10 @@ impl PreviewHost for Host {
 
 impl Drop for Host {
     fn drop(&mut self) {
-        if self.thread.is_some() {
-            self.send(Cmd::Quit);
+        self.send(Cmd::Quit);
+        if let Some(started) = &self.started {
+            // SAFETY: this thread created the window (gone already when its parent was closed: then a no-op).
+            let _ = unsafe { DestroyWindow(started.host) };
         }
     }
 }
@@ -172,12 +238,13 @@ impl Drop for Loaded {
     }
 }
 
-/// The preview thread: owns the child window and the handler, runs their message loop.
+/// The preview thread: owns the handler (in the UI thread's `host` window) and runs this apartment's message loop.
 fn run(
-    parent: isize,
+    host: HWND,
     rx: Receiver<Cmd>,
     ready: std::sync::mpsc::SyncSender<u32>,
     state: Arc<AtomicU64>,
+    refocus: Arc<AtomicBool>,
     repaint: Repaint,
 ) {
     ensure_com();
@@ -187,27 +254,6 @@ fn run(
         let _ = PeekMessageW(&mut msg, None, WM_USER, WM_USER, PM_NOREMOVE);
         let _ = ready.send(GetCurrentThreadId());
     }
-    let parent = HWND(parent as *mut _);
-    let style = WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
-    // SAFETY: a plain STATIC child of filemar's window, destroyed by this thread before it ends.
-    let Ok(host) = (unsafe {
-        CreateWindowExW(
-            WINDOW_EX_STYLE(0),
-            w!("STATIC"),
-            PCWSTR::null(),
-            style,
-            0,
-            0,
-            1,
-            1,
-            Some(parent),
-            None,
-            None,
-            None,
-        )
-    }) else {
-        return;
-    };
     let mut current: Option<Loaded> = None;
     // SAFETY: the standard message loop of this thread.
     while unsafe { GetMessageW(&mut msg, None, 0, 0) }.as_bool() {
@@ -224,7 +270,6 @@ fn run(
                     Cmd::Show { path, rect, generation } => {
                         // The old preview goes first (unloaded before the next handler starts).
                         drop(current.take());
-                        place(host, rect);
                         current = load(&path, host, rect);
                         let done = if current.is_some() { HostState::Shown } else { HostState::Failed };
                         let loading = pack(generation, HostState::Loading);
@@ -234,37 +279,28 @@ fn run(
                             Ordering::AcqRel,
                             Ordering::Acquire,
                         );
-                        // Some handlers take the keyboard focus; the list keeps it (arrow keys move on).
-                        // SAFETY: the parent window shares this thread's input state (child window).
-                        let _ = unsafe { SetFocus(Some(parent)) };
+                        refocus.store(current.is_some(), Ordering::Release);
                         repaint();
                     }
                     Cmd::Move(rect) => {
-                        place(host, rect);
                         if let Some(loaded) = &current {
                             // SAFETY: a valid handler and a rect that outlives the call.
                             let _ = unsafe { loaded.handler.SetRect(&client(rect)) };
                         }
                     }
-                    Cmd::Hide => {
-                        current = None;
-                        // SAFETY: hiding this thread's own child window.
-                        let _ = unsafe { ShowWindow(host, SW_HIDE) };
-                    }
+                    Cmd::Hide => current = None,
                     Cmd::Quit => {}
                 }
             }
             continue;
         }
-        // SAFETY: dispatching a message this thread received.
+        // SAFETY: dispatching a message this thread received (COM's own windows).
         unsafe {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
     drop(current);
-    // SAFETY: this thread created the window.
-    let _ = unsafe { DestroyWindow(host) };
 }
 
 fn client(rect: PixelRect) -> RECT {
@@ -273,18 +309,17 @@ fn client(rect: PixelRect) -> RECT {
 
 fn place(host: HWND, rect: PixelRect) {
     let flags = SWP_NOACTIVATE | SWP_SHOWWINDOW;
-    // SAFETY: moving this thread's own child window.
+    // SAFETY: moving the UI thread's own child window, from the UI thread.
     let _ = unsafe { SetWindowPos(host, Some(HWND_TOP), rect.x, rect.y, rect.width.max(1), rect.height.max(1), flags) };
 }
 
-/// Starts the handler for `path` in `host`; `None` when there is none or it fails.
+/// Starts the handler for `path` in `host`; `None` when there is none, it fails or it cannot run out of process
+/// (loaded into filemar, a handler's crash or hang would be filemar's).
 fn load(path: &Path, host: HWND, rect: PixelRect) -> Option<Loaded> {
     let clsid = handler_for(path)?;
     // SAFETY: plain COM activation on this STA thread.
-    let handler: IPreviewHandler = unsafe { CoCreateInstance(&clsid, None, CLSCTX_LOCAL_SERVER) }
-        .or_else(|_| unsafe { CoCreateInstance(&clsid, None, CLSCTX_INPROC_SERVER) })
-        .ok()?;
-    let name = wide_path(path);
+    let handler: IPreviewHandler = unsafe { CoCreateInstance(&clsid, None, CLSCTX_LOCAL_SERVER) }.ok()?;
+    let name = wide_shell(path);
     let file = PCWSTR(name.as_ptr());
     let mut stream = None;
     // SAFETY: `name` is NUL-terminated and outlives the calls; the interfaces are valid COM references.
@@ -303,7 +338,8 @@ fn load(path: &Path, host: HWND, rect: PixelRect) -> Option<Loaded> {
         }
     }
     let loaded = Loaded { handler, _stream: stream };
-    // SAFETY: `host` is this thread's window; the rect outlives the call. On failure `Loaded` unloads the handler.
+    // SAFETY: `host` is a live window (the UI thread's; the handler's own window lives in prevhost.exe); the rect
+    // outlives the call. On failure `Loaded` unloads the handler.
     unsafe {
         loaded.handler.SetWindow(host, &client(rect)).ok()?;
         loaded.handler.DoPreview().ok()?;

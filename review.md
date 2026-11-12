@@ -954,6 +954,41 @@ Windows: the focus ring and Tab order (GPUI code shared with Linux), the IME car
 
 Status (2026-11-12):
 
+- 6.1 written on Linux, not run: the Windows code was only cross-checked with clippy (the platform library; its
+  Windows tests cannot be built here, `criterion` needs a Windows C compiler). The user runs
+  `cargo test -p filemar-platform` and the checks below on the VM. Long paths: GPUI embeds its own manifest
+  (resource 1, no `longPathAware`), a second one would be a duplicate resource, so the kernel's file functions get
+  the `\\?\` / `\\?\UNC\` prefix from 248 characters on (`util::wide_path`, made absolute and normalized first;
+  before only `files.rs` had it): the fast folder reader, attributes, free space, owner / ACL, version and
+  signature. Shell functions keep the plain path (`util::wide_shell`). Items of several folders (search results,
+  a plugin's virtual folder): the drag source is `SHCreateDataObject` over the desktop with the absolute IDs, the
+  system menu `SHCreateDefaultContextMenu` over the desktop with the first item's associations; items of one folder
+  go through their folder as before. Virtual-file drops: written by a worker thread (the data object as an agile
+  reference) while the UI thread waits in `CoWaitForMultipleHandles` handling window messages and COM calls; a
+  memory block is written with the descriptor's size (`FD_FILESIZE`), not `GlobalSize`; names are made valid
+  (core `NameRules::make_valid`: `:` `?` → `_`, trailing dots, reserved names) and an item that fails does not stop
+  the others (the written ones drop, the failed ones are reported); the window is checked to be alive before the
+  toolkit gets the drop. Preview host: the host window is the UI thread's own child (placed and hidden there), the
+  preview thread has no window and only makes COM calls, so the two threads' input is no longer attached; handlers
+  run only out of process (prevhost.exe), as in Explorer; the focus is taken back on the UI thread
+  (`PreviewHost::state`). Redirected user folders on a server (UNC or mapped drive) are listed without touching
+  them, named from the known folder's description in the registry (`SHLoadIndirectString`). Drive letters: a
+  hidden top-level window on an own thread hears `WM_DEVICECHANGE` (volumes and letter changes) instead of a 2 s
+  poll for the process' lifetime; a disc inserted also counts now. Also: the system menu's thread hands out a
+  thread reference (`SHCreateThreadRef` / `SHSetThreadRef`) and waits, handling messages, until verbs that finish
+  later give it back (at most an hour); `Key::string` reads `REG_SZ` and `REG_EXPAND_SZ` explicitly
+  (`RRF_NOEXPAND`) and expands the latter itself – the finding was doubtful (`RegGetValueW` documents expanding it
+  without `RRF_NOEXPAND`), the code no longer depends on it. Left: the drop target wrapper still reads OLE's
+  `OleDropTargetInterface` property (no documented way to reach a target another component registered).
+  Windows tests to run: `windows::util` (prefix), `dir_reader` (a folder deeper than 300 characters),
+  `dnd` (a drag of items from two folders carries each item), `registry` (expandable strings),
+  `locations` (remote folders, the localized name), `drive_watch` (which events count), core `naming`.
+  By hand on the VM: "Show more options" and dragging to Explorer from search results across folders; an Outlook
+  attachment and a large drop from a remote desktop session (window stays responsive); a preview (PDF / Office)
+  while switching files and closing the window; a stick plugged in and ejected, a disc inserted, `net use` /
+  `subst`; a verb like "Send to → Compressed folder" on a large folder from the system menu.
+  `scripts/test.sh --cross` passed on Linux (all self-test groups) after 6.1 and 6.2: stage 6 done on Linux.
+
 - 6.2 done (Linux, unit tests in the platform crate). A cached thumbnail (and a failure entry) is valid only when
   its `Thumb::MTime` equals the file's time; one without the tag is not. File types by name follow the standard's
   order: whole names (`Makefile`, `meson.build`, case-sensitive `core`), the longest extension, then the other

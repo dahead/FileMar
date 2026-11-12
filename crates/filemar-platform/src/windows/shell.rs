@@ -1,6 +1,6 @@
 //! Opening files through the shell: default application, "Open with" dialog, run as administrator.
 
-use super::util::{ensure_com, wide, wide_path};
+use super::util::{ensure_com, wide, wide_shell};
 use crate::ParentWindow;
 use std::io;
 use std::path::Path;
@@ -37,10 +37,10 @@ fn execute_in(
     parent: ParentWindow,
 ) -> windows::core::Result<()> {
     ensure_com();
-    let file = wide_path(path);
+    let file = wide_shell(path);
     let verb = verb.map(wide);
     let params = args.map(wide);
-    let dir = dir.map(wide_path);
+    let dir = dir.map(wide_shell);
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
@@ -168,7 +168,7 @@ pub fn is_elevated() -> bool {
 /// The system "Open with" dialog; it also starts the chosen application.
 pub fn open_with_dialog(path: &Path, parent: ParentWindow) -> io::Result<()> {
     ensure_com();
-    let file = wide_path(path);
+    let file = wide_shell(path);
     let info = OPENASINFO {
         pcszFile: PCWSTR(file.as_ptr()),
         pcszClass: PCWSTR::null(),

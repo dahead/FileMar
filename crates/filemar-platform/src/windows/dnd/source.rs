@@ -81,7 +81,7 @@ impl Drop for AttachedInput {
 fn run(paths: &[PathBuf], allowed: DROPEFFECT, ui_thread: u32) -> io::Result<DropEffect> {
     let _ole = Ole::init()?;
     let items = FolderItems::new(paths)?;
-    let data: IDataObject = items.ui_object(HWND::default())?;
+    let data: IDataObject = items.data_object(HWND::default())?;
     let returned = {
         let _input = AttachedInput::new(ui_thread);
         // SAFETY: `data` is a valid data object of this apartment; `None` makes the shell use its default drop

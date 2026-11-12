@@ -4,12 +4,11 @@
 //! index, and the read-only attribute is taken off before an item is deleted or replaced.
 
 use super::attributes::SETTABLE;
-use super::util::wide;
+use super::util::wide_path;
 use filemar_core::file_ops::{CopyError, FileIdentity, Files, Tick};
 use std::ffi::c_void;
 use std::fs::{self, FileTimes, Metadata, OpenOptions};
 use std::io;
-use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::{FileTimesExt, FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
 use std::path::Path;
@@ -21,10 +20,6 @@ use windows::Win32::Storage::FileSystem::{
     PROGRESS_CONTINUE, SetFileAttributesW,
 };
 use windows::core::PCWSTR;
-
-/// Paths from this length on get the `\\?\` prefix: the Win32 calls made here directly have the classic limit
-/// (`std` adds the prefix by itself).
-const LONG_PATH: usize = 248;
 
 pub struct WindowsFiles;
 
@@ -51,7 +46,7 @@ impl Files for WindowsFiles {
             return Err(CopyError::Cancelled);
         }
         let mut state = CopyState { tick, reported: 0, len: meta.len() };
-        let (from, to) = (long_wide(src), long_wide(dst));
+        let (from, to) = (wide_path(src), wide_path(dst));
         // SAFETY: both paths are NUL-terminated and live for the call; `state` outlives the call, which is the
         // only time the routine runs (on this thread).
         let result = unsafe {
@@ -171,25 +166,7 @@ fn set_times(path: &Path, times: FileTimes) {
 /// Sets the settable attributes of `path` to exactly `attributes`. Best effort.
 fn set_attributes(path: &Path, attributes: u32) {
     let value = FILE_FLAGS_AND_ATTRIBUTES(if attributes == 0 { FILE_ATTRIBUTE_NORMAL.0 } else { attributes });
-    let wide = long_wide(path);
+    let wide = wide_path(path);
     // SAFETY: `wide` is a NUL-terminated UTF-16 path that lives for the call.
     let _ = unsafe { SetFileAttributesW(PCWSTR(wide.as_ptr()), value) };
-}
-
-/// The NUL-terminated UTF-16 form of `path`, with the `\\?\` prefix when it is too long for the classic limit.
-fn long_wide(path: &Path) -> Vec<u16> {
-    let units: Vec<u16> = path.as_os_str().encode_wide().collect();
-    let is = |index: usize, c: char| units.get(index) == Some(&(c as u16));
-    let slashes = is(0, '\\') && is(1, '\\');
-    if units.len() < LONG_PATH || (slashes && (is(2, '?') || is(2, '.'))) {
-        return wide(path.as_os_str());
-    }
-    let (prefix, rest) = if slashes {
-        (r"\\?\UNC\", &units[2..])
-    } else if is(1, ':') {
-        (r"\\?\", &units[..])
-    } else {
-        ("", &units[..]) // relative: left as it is
-    };
-    prefix.encode_utf16().chain(rest.iter().copied()).chain(std::iter::once(0)).collect()
 }

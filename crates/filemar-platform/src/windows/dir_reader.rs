@@ -283,6 +283,22 @@ mod tests {
         assert!(!WindowsDirReader.enter_link(dir.path()));
     }
 
+    /// No `\\?\` prefix was used: a folder deeper than 260 characters could not be listed.
+    #[test]
+    fn folders_with_long_paths_are_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut deep = dir.path().to_path_buf();
+        while deep.as_os_str().len() < 300 {
+            deep.push("a folder with a rather long name");
+        }
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::write(deep.join("inside.txt"), "x").unwrap();
+        let seen = read(&WindowsDirReader, &deep);
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].0, "inside.txt");
+        assert_eq!(seen[0].1.size, 1);
+    }
+
     #[test]
     fn cloud_tags() {
         assert!(is_cloud_tag(0x9000_001A));
