@@ -25,8 +25,9 @@ pub const EVENT_OPERATION_PROGRESS: u32 = 1 << 6;
 pub const EVENT_ALL: u32 =
     EVENT_FOLDER | EVENT_SELECTION | EVENT_TAB | EVENT_THEME | EVENT_LANGUAGE | EVENT_APP | EVENT_OPERATION_PROGRESS;
 
-/// A dialog was closed (`id`: the dialog's, `value`: the button index or -1 when it was cancelled, `text`: the input
-/// of a text dialog, `choice`: the chosen entry of a choice dialog or -1). Always delivered.
+/// A dialog was closed (`id`: the dialog's, `value`: the button index or -1 when it was cancelled – Esc, the close
+/// button or the cancel button, see `FmDialog` –, `text`: the input of a text dialog, `choice`: the chosen entry of
+/// a choice dialog or -1). Always delivered.
 pub const EVENT_DIALOG: u32 = 1 << 16;
 /// A file operation ended (`id`: the operation's, `reason`: `RESULT_*`, `text`: the errors, one per line).
 /// Always delivered.

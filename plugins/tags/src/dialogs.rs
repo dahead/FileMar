@@ -130,7 +130,8 @@ impl Dialogs {
         });
     }
 
-    /// A dialog was closed (`button` / `choice` `None`: cancelled).
+    /// A dialog was closed (`button` `None`: cancelled). Only the default button (0) changes anything: an answer
+    /// is never taken from the text or the chosen entry alone.
     pub fn answer(
         &mut self,
         shared: &Shared,
@@ -141,13 +142,16 @@ impl Dialogs {
         choice: Option<usize>,
     ) {
         let Some(pending) = self.open.remove(&id) else { return };
+        if button != Some(0) {
+            return;
+        }
         match pending {
             Pending::Pick { paths, tags } => match choice {
                 Some(i) if i < tags.len() => worker.send(Job::Toggle { paths, tag: tags[i].clone() }),
                 Some(_) => self.new_tag(shared, paths),
                 None => {}
             },
-            Pending::NewName { paths } if button == Some(0) => {
+            Pending::NewName { paths } => {
                 let name = text.trim();
                 if let Some(why) = invalid_name(name) {
                     return Self::error(shared, "New tag", why);
@@ -173,7 +177,7 @@ impl Dialogs {
                     worker.send(Job::Toggle { paths, tag: tag.name });
                 }
             }
-            Pending::Rename(old) if button == Some(0) => {
+            Pending::Rename(old) => {
                 let new = text.trim();
                 if new == old {
                     return;
@@ -200,8 +204,7 @@ impl Dialogs {
                 worker.send(Job::Republish);
                 shared.refresh_views();
             }
-            Pending::Delete(name) if button == Some(0) => worker.send(Job::Delete(name)),
-            Pending::NewName { .. } | Pending::Rename(_) | Pending::Delete(_) => {}
+            Pending::Delete(name) => worker.send(Job::Delete(name)),
         }
     }
 }

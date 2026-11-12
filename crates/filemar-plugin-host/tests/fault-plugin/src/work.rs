@@ -154,13 +154,13 @@ fn answer(host: Host, button: Option<usize>, text: &str, choice: Option<usize>) 
             value: "",
             placeholder: "e.g. hello",
         }),
-        (2, Some(_), _) if !text.is_empty() => host.show_dialog(&Dialog::Choice {
+        (2, Some(0), _) if !text.is_empty() => host.show_dialog(&Dialog::Choice {
             title: "Fault dialogs",
             text: "Pick one:",
             choices: &["Apples", "Pears", text],
             selected: 1,
         }),
-        (3, Some(_), Some(choice)) => {
+        (3, Some(0), Some(choice)) => {
             let text = format!("You picked entry {}.", choice + 1);
             host.show_dialog(&Dialog::Message { title: "Fault dialogs", text: &text, error: false })
         }

@@ -1,6 +1,6 @@
 //! A plugin's dialog (API 0.3), drawn by filemar from its description: a message, a question with buttons, a text
-//! field or a list to pick one entry from. Enter takes the default (first) button, Esc and the close button
-//! cancel; the answer goes back to the plugin as an event.
+//! field or a list to pick one entry from. Enter takes the default (first) button; Esc, the close button and the
+//! dialog's cancel button ([`cancel_button`]) cancel; the answer goes back to the plugin as an event.
 
 use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
@@ -20,6 +20,13 @@ pub struct DialogAnswer {
     pub button: Option<usize>,
     pub text: String,
     pub choice: Option<usize>,
+}
+
+/// The index of the cancel button of a dialog of `kind` with `buttons` buttons: the last of several buttons of a
+/// question, a text field or a list (filemar's own "Cancel" as well as the plugin's last button). A message has
+/// none: its buttons only close it.
+pub fn cancel_button(kind: u32, buttons: usize) -> Option<usize> {
+    (kind != DIALOG_MESSAGE && buttons >= 2).then(|| buttons - 1)
 }
 
 pub struct PluginDialog {
@@ -77,7 +84,8 @@ impl PluginDialog {
     }
 
     fn answer(&mut self, button: Option<usize>, cx: &mut Context<Self>) {
-        // The last of several buttons of a question is its cancel button, like Esc.
+        // The cancel button answers like Esc: no button, no text, no choice.
+        let button = button.filter(|&b| Some(b) != cancel_button(self.dialog.kind, self.buttons.len()));
         let text = self.input.as_ref().map(|i| i.read(cx).text().to_owned()).unwrap_or_default();
         let choice = (self.dialog.kind == DIALOG_CHOICE && button.is_some()).then_some(self.choice);
         cx.emit(DialogAnswer { button, text: if button.is_some() { text } else { String::new() }, choice });
@@ -153,5 +161,25 @@ impl Render for PluginDialog {
             frame = frame.child(list);
         }
         frame.child(modal::button_row(buttons))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cancel_button;
+    use filemar_plugin_api::abi::{DIALOG_CHOICE, DIALOG_INPUT, DIALOG_MESSAGE, DIALOG_QUESTION};
+
+    #[test]
+    fn the_last_of_several_buttons_cancels() {
+        // filemar's own OK / Cancel of a text field and of a list.
+        assert_eq!(cancel_button(DIALOG_INPUT, 2), Some(1));
+        assert_eq!(cancel_button(DIALOG_CHOICE, 2), Some(1));
+        // A plugin's buttons: the last one, however many there are.
+        assert_eq!(cancel_button(DIALOG_QUESTION, 2), Some(1));
+        assert_eq!(cancel_button(DIALOG_QUESTION, 3), Some(2));
+        // A single button is the default button, and a message has no cancel button.
+        assert_eq!(cancel_button(DIALOG_QUESTION, 1), None);
+        assert_eq!(cancel_button(DIALOG_MESSAGE, 1), None);
+        assert_eq!(cancel_button(DIALOG_MESSAGE, 2), None);
     }
 }

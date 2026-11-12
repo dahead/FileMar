@@ -182,8 +182,9 @@ impl Plugin for Dupes {
     }
 
     fn event(&mut self, event: &Event<'_>) {
-        if let Event::Dialog { id, choice, .. } = *event
+        if let Event::Dialog { id, button, choice, .. } = *event
             && let Some((_, rules)) = self.pending.take_if(|(p, _)| *p == id)
+            && button == Some(0)
             && let Some(c) = choice
             && let Some(&rule) = rules.get(c)
         {

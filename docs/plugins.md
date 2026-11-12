@@ -125,8 +125,9 @@ to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and 
   `EVENT_SETTING` when the user changes one (a text field when it loses the focus or Enter is pressed; a number out of
   its range is refused with a message). `set_setting` stores a value from the plugin.
 - **Dialogs (0.3)** are drawn by filemar in the window the user works in: a message, a question with buttons, a text
-  field, a list to pick from. `show_dialog` returns an id at once; the answer comes as `EVENT_DIALOG` (Esc / close:
-  button -1). When another dialog is open, the plugin's is answered as cancelled and the status bar says so.
+  field, a list to pick from. `show_dialog` returns an id at once; the answer comes as `EVENT_DIALOG`. Esc, the
+  close button and the cancel button – the last of several buttons of a question, a text field or a list – answer
+  as cancelled: button -1, no text, no choice. A plugin acts on the button it means, never on the choice alone. When another dialog is open, the plugin's is answered as cancelled and the status bar says so.
 - **Information (0.3):** `get_list` (the active or the second list of the window the user works in: folder, the
   shown items in their order with size, times and attributes, the selection, the focused item), `get_windows` (every
   window with its tabs and groups, the second list's folder, which one is focused) and `get_clipboard` (text, files,

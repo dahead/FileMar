@@ -143,7 +143,11 @@ pub const DIALOG_INPUT: u32 = 3;
 /// A list of `choices` to pick one from (`selected`: the one selected at the start) with OK and Cancel.
 pub const DIALOG_CHOICE: u32 = 4;
 
-/// A modal dialog, drawn by filemar. Esc and the close button cancel it (`EVENT_DIALOG` with `value` -1).
+/// A modal dialog, drawn by filemar. Esc, the close button and the cancel button cancel it: `EVENT_DIALOG` with
+/// `value` -1, an empty `text` and `choice` -1. The cancel button is the last of several buttons of a question, a
+/// text field or a list – filemar's own "Cancel" or the last of `buttons`; a message has none. So `value` is never
+/// the index of the last of several buttons, and a plugin acts only on the button it means (`value` 0 for the
+/// default), never on `text` or `choice` alone.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmDialog {
