@@ -1080,7 +1080,7 @@ Steps:
 - [x] Crates `filemar-plugin-api` (public C ABI 0.1 in `abi`, safe Rust SDK: `Plugin`, `Host`, `export_plugin!`,
   panics caught at the boundary) and `filemar-plugin-host` (host binary: `libloading`, one thread per plugin,
   `FmHostApi` with log, commands, context menu items, unregister, storage folder, language; filemar's side
-  `client::PluginHost`: starts the host over a local socket with a token, length-prefixed postcard IPC with a
+  `client::PluginHost`: starts the host over a local socket with a token (both handed over on its standard input), length-prefixed postcard IPC with a
   build handshake, deadlines per request, crash / hang detection, blame and disable, restart budget; `manifest`
   with `plugin.toml` and the folder scan). Tested: unit tests, the runtime with an SDK plugin linked into the test,
   the real host process with a fault plugin (crash, hang, while loading and in a call). Linux run; Windows clippy

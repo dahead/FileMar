@@ -2,6 +2,7 @@
 //! No UI and no platform-specific code; everything here is unit-tested.
 
 pub mod archive;
+pub mod command_line;
 pub mod compare;
 pub mod control;
 pub mod copy_path;

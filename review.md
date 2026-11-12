@@ -762,6 +762,54 @@ update without a valid signature is refused. The private key stays with the publ
 `publish.py` and `plugins.py` sign when they upload. Versions installed before can still update to the first signed
 version; from there on only signed updates are taken.
 
+**Status (2026-11-12): stage 3 is done on Linux** (commits "… (review 3.1)" to "(review 3.4)"); `scripts/test.sh
+--cross` passes. The scheme of 3.3 was confirmed with one change: the signatures are made with `ssh-keygen -Y
+sign` (an Ed25519 SSH key for releases only) instead of minisign, so neither machine needs another tool.
+
+- 3.1: `filemar_platform::local_socket` (`Listener`, `Stream`) is the one socket of the single instance, the
+  peers and the plugin host. Linux: Unix sockets with a path in `$XDG_RUNTIME_DIR/filemar` (else
+  `/tmp/filemar-<uid>`), a folder that must belong to this user alone; the other end of every connection must be
+  a process of the same user; a name left by a crashed process is taken over under a lock. Windows: named pipes
+  as before. Every connection is read on its own thread with a time limit of 5 s (at most 8 at once), and a
+  later instance waits at most 10 s for the first one. The plugin host gets the socket name and the token on its
+  standard input, not on the command line.
+- 3.2: `filemar_platform::temp`: one folder per process, `<temp>/filemar-<pid>-<random>` with mode 0700, removed
+  at exit; folders of processes that are gone are removed at the first use. Archive items, nested archives,
+  virtual files (Windows), the thumbnailers' output and the self-test's folders are in it. The headless state
+  moved to `$XDG_RUNTIME_DIR/filemar-headless` (mode 0700; `scripts/headless.sh dir` prints it). The 100k folder
+  of the benchmark stays `<temp>/filemar-bench-100k`: it holds empty files and is reused between runs.
+- 3.3: core `update::signature` verifies OpenSSH signatures (`PROTOCOL.sshsig`, Ed25519, namespace
+  `filemar-update`) over the manifest / the plugin's update file; the key is `assets/update-key.pub` for filemar
+  and `update_key` in `plugin.toml` for a plugin (`plugins.py build` writes filemar's key into its own plugins'
+  packages). The signature is read once a newer version is named; missing, foreign or not matching means no
+  update. Web addresses must be https (curl `--proto =https --proto-redir =https`, wget `--https-only`, WinHTTP);
+  an update file from the web cannot name a local or UNC path; downloads stop at the announced size (1 GiB
+  without one). `publish.py` and `plugins.py publish` sign through `scripts/signing.py`, check the result against
+  `assets/update-key.pub`, and `plugins.py` merges a published update file only when its signature is valid.
+  `docs/releases.md` ("Signing") has the commands.
+- 3.4: core `command_line::windows_line` quotes the arguments of a batch file the way Rust's standard library
+  does (always quoted, quotes doubled, `%` made inert, line breaks refused). On Linux thumbnailers run in
+  bubblewrap when it works on the system (tried once): read-only file system, empty home, `/tmp` and `/run`,
+  no network; only the file to show and the output folder are there. glycin and ffmpegthumbnailer were run in it.
+
+**Open after stage 3:**
+
+- **The release key does not exist yet.** `assets/update-key.pub` holds no key, so a build from this commit
+  takes no updates at all. The publisher makes the key (`docs/releases.md`, "Signing"), puts the public line
+  into that file and commits it; the next release must be built after that.
+- Not run on Windows (the platform crate was only compiled for it): the named-pipe wrapper
+  `windows/local_socket.rs` with the plugin host's greeting on standard input, `windows/temp_folder.rs`
+  (`process_runs`), virtual files in the new temporary folder, the https check before WinHTTP, and a custom
+  command that is a `.cmd` with `&`, `%` and quotes in its arguments (`windows_line` is tested, cmd.exe's
+  reading of it is not). Named pipes have no time limits, so there a silent client keeps one of the 8 places.
+- A path the sandbox cannot bind (not seen, but possible with unusual mounts) gets no thumbnail and a "failed"
+  mark, where it got one before; there is no fallback to an unsandboxed run on purpose.
+- An older filemar refuses a `plugin.toml` with `update_key` (it rejects unknown fields): plugins are updated
+  after filemar. The versions in `plugin.toml` were not raised.
+- One self-test run of three failed the check "Own memory with the 100k virtual folder" (122.8 MB, budget 100):
+  in that run the own memory was already 49.5 MB after the start instead of 14 MB. It was the first start after
+  the headless state moved; the two runs after it passed with the usual numbers. The cause was not found.
+
 ### Stage 4 – performance, by cause (numbers from the user's hardware before and after)
 
 | # | Package | Crates | Size |
