@@ -14,6 +14,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 /// Messages to the starter/writer thread.
 pub enum Ctl {
     Write(Vec<u8>),
+    /// A command for the shell itself (`cd`): written only while the shell has the terminal, never into a program
+    /// running in it (a Python prompt, ssh, a password question).
+    Command(Vec<u8>),
     Resize(PtySize),
     Kill,
 }
@@ -76,6 +79,11 @@ pub fn start(
             match msg {
                 Ctl::Write(bytes) => {
                     if writer.write_all(&bytes).and_then(|_| writer.flush()).is_err() {
+                        break;
+                    }
+                }
+                Ctl::Command(bytes) => {
+                    if control.shell_in_foreground() && writer.write_all(&bytes).and_then(|_| writer.flush()).is_err() {
                         break;
                     }
                 }

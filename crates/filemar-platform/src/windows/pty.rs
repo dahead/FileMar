@@ -198,6 +198,10 @@ impl PtyControl for ConPty {
         Ok(())
     }
 
+    fn shell_in_foreground(&self) -> bool {
+        super::pty_tree::only_the_shell_runs(raw(&self.process))
+    }
+
     fn kill(&self) {
         // SAFETY: the process handle is open; terminating an exited process just fails.
         let _ = unsafe { TerminateProcess(raw(&self.process), 1) };

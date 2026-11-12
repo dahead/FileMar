@@ -41,7 +41,7 @@ fn screen_text(e: &Env) -> String {
 
 fn probe_command(family: ShellFamily) -> Option<&'static str> {
     match family {
-        ShellFamily::Posix => Some("echo filemar-$((6*7))\r"),
+        ShellFamily::Posix | ShellFamily::Fish => Some("echo filemar-$((6*7))\r"),
         ShellFamily::PowerShell => Some("'filemar-' + 6*7\r"),
         ShellFamily::Cmd => Some("echo filemar-%OS:~0,0%42\r"),
         ShellFamily::Other => None,
