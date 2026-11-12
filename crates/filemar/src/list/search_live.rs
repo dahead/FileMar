@@ -41,13 +41,32 @@ impl FileList {
         true
     }
 
-    /// After file operations: checks on a worker which hits still exist; the others leave the results.
-    pub fn recheck_results(&mut self) {
+    /// After file operations that touched `changed` folders: checks on a worker which hits in or below them still
+    /// exist; the others leave the results. Only those hits' paths are made (per hit folder, not per hit, it is
+    /// decided whether an operation touched it).
+    pub fn recheck_results(&mut self, changed: &[PathBuf]) {
         let Some(r) = &self.search else { return };
-        if r.is_running() {
+        if r.is_running() || changed.is_empty() {
             return;
         }
-        let hits: Vec<(u32, PathBuf)> = self.order.iter().map(|&i| (i, self.item_path(i as usize))).collect();
+        let case = self.platform.path_case();
+        let touched: Vec<bool> = r
+            .dirs
+            .iter()
+            .map(|d| {
+                let folder = if d.is_empty() { self.folder.clone() } else { self.folder.join(d) };
+                changed.iter().any(|c| case.is_under(&folder, c))
+            })
+            .collect();
+        let hits: Vec<(u32, PathBuf)> = self
+            .order
+            .iter()
+            .filter(|&&i| touched.get(r.item_dir[i as usize] as usize).copied().unwrap_or(false))
+            .map(|&i| (i, self.item_path(i as usize)))
+            .collect();
+        if hits.is_empty() {
+            return;
+        }
         let (send, generation) = (self.sender(), self.load_generation);
         let _ = std::thread::Builder::new().name("search-recheck".into()).spawn(move || {
             let gone: Vec<u32> =
@@ -67,10 +86,12 @@ impl FileList {
             self.listing.mark_removed(i as usize);
             self.sel.set(i, false);
         }
-        if self.sel.cursor.is_some_and(|c| gone.contains(&c)) {
+        // The removed mark answers "gone?" in constant time (a search of `gone` per hit was quadratic).
+        let listing = &self.listing;
+        if self.sel.cursor.is_some_and(|c| listing.item(c as usize).is_removed()) {
             self.sel.cursor = None;
         }
-        self.order.retain(|i| !gone.contains(i));
+        self.order.retain(|&i| !listing.item(i as usize).is_removed());
         self.rebuild_view();
     }
 

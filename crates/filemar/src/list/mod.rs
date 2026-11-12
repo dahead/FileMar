@@ -44,6 +44,7 @@ pub mod select_paths;
 pub mod selection;
 mod show;
 mod stamp;
+mod summary;
 mod text;
 mod trash;
 mod unreachable;
@@ -169,6 +170,8 @@ pub struct FileList {
     view_version: u64,
     /// Bumped whenever the compare marks are set or removed.
     compare_version: u64,
+    /// Totals of the selection and the compare marks, counted once per change.
+    summaries: summary::Summaries,
     disk: Option<DiskSpace>,
     /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
     names: NameIndex,
@@ -305,6 +308,7 @@ impl FileList {
             compare: None,
             view_version: 0,
             compare_version: 0,
+            summaries: Default::default(),
             disk: None,
             names: NameIndex::default(),
             removed: 0,

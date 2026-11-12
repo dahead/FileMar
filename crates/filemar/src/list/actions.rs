@@ -26,12 +26,7 @@ impl FileList {
 
     /// Number of selected archives that can be extracted.
     pub fn selected_archives(&self) -> usize {
-        self.sel
-            .in_order(&self.view)
-            .filter(|&i| {
-                !self.listing.item(i as usize).is_dir() && crate::archive::is_extractable(self.listing.name(i as usize))
-            })
-            .count()
+        self.selection_summary().archives
     }
 
     /// Items inside a ZIP file and in virtual folders cannot be changed, except in a plugin's editable one
@@ -42,7 +37,7 @@ impl FileList {
 
     /// Number of selected folders (folder colors apply to folders only).
     pub fn selected_folders(&self) -> usize {
-        self.sel.in_order(&self.view).filter(|&i| self.listing.item(i as usize).is_dir()).count()
+        self.selection_summary().folders
     }
 
     /// Enter / double-click: a single folder (or ZIP file) is opened in the list, files with their default

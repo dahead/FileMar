@@ -121,7 +121,7 @@ impl Root {
                 Operations::get(cx).changed.iter().filter(|(seq, _)| *seq > seen).map(|(_, f)| f.clone()).collect();
             for list in self.all_lists() {
                 list.update(cx, |l, cx| {
-                    l.recheck_results();
+                    l.recheck_results(&changed);
                     l.recheck_plugin_folder(&changed, cx);
                 });
             }

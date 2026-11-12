@@ -83,3 +83,15 @@ fn long_lines_are_shortened_around_the_match() {
     assert!(s.contains("needle"));
     assert_eq!(content::snippet("short", "x"), "short");
 }
+
+#[test]
+fn non_ascii_terms_match_in_any_case_including_a_final_sigma() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.txt");
+    fs::write(&file, "erste Zeile\nDER WEG: ΟΔΟΣ ÜBER\n").unwrap();
+    let hit = |term: &str| find_in_file(&file, &term.to_lowercase()).unwrap().map(|(n, _)| n);
+    assert_eq!(hit("οδος"), Some(2));
+    assert_eq!(hit("ΟΔΟΣ"), Some(2));
+    assert_eq!(hit("über"), Some(2));
+    assert_eq!(hit("ÖDE"), None);
+}

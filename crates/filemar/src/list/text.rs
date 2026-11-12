@@ -7,8 +7,24 @@ use gpui::{
     App, BorderStyle, ContentMask, Corners, Font, Hsla, PathBuilder, Pixels, RenderImage, Rgba, ShapedLine, TextAlign,
     TextRun, Window, point, px, quad,
 };
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
+
+/// Names kept shortened at most; the cache starts over beyond (the visible names come back at once).
+const ELIDED_MAX: usize = 4096;
+
+/// A shortened name: the full name (to confirm a cache hit) and its short form (`None`: it fits).
+type Elided = (Box<str>, Option<Box<str>>);
+
+thread_local! {
+    /// Names shortened in the middle, by a hash of name, width and font, with the full name to confirm the hit.
+    /// Shortening measures every character, so it runs once per name and width, not on every frame.
+    static ELIDED: RefCell<HashMap<u64, Elided>> = RefCell::new(HashMap::new());
+    /// Scratch text for lines put together while painting (a shortened second line).
+    static SCRATCH: RefCell<String> = const { RefCell::new(String::new()) };
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Size {
@@ -167,11 +183,47 @@ impl<'a> Painter<'a> {
         if f32::from(full.width()) <= max {
             return (full, false);
         }
-        let short = super::format::elide_middle(name, max, |c| self.glyph_width(c, Size::Body));
-        match short {
-            Some(short) => (self.shape(&short, Size::Body, color), true),
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (name, max.to_bits(), &self.font.family, f32::from(self.body).to_bits()).hash(&mut h);
+        let key = h.finish();
+        let hit = ELIDED.with_borrow(|cache| match cache.get(&key) {
+            Some((full_name, short)) if **full_name == *name => {
+                Some(short.as_deref().map(|short| self.shape(short, Size::Body, color)))
+            }
+            _ => None,
+        });
+        let line = match hit {
+            Some(line) => line,
+            None => {
+                let ts = self.window.text_system();
+                let (id, size) = (ts.resolve_font(&self.font), self.body);
+                let short = super::format::elide_middle(name, max, |c| {
+                    ts.advance(id, size, c).map_or(0.0, |s| f32::from(s.width))
+                });
+                let line = short.as_deref().map(|short| self.shape(short, Size::Body, color));
+                ELIDED.with_borrow_mut(|cache| {
+                    if cache.len() >= ELIDED_MAX {
+                        cache.clear();
+                    }
+                    cache.insert(key, (name.into(), short.map(String::into_boxed_str)));
+                });
+                line
+            }
+        };
+        match line {
+            Some(line) => (line, true),
             None => (full, false),
         }
+    }
+
+    /// `prefix` followed by "…", shaped (without an allocation once the scratch text is large enough).
+    pub fn shape_with_ellipsis(&mut self, prefix: &str, size: Size, color: Rgba) -> ShapedLine {
+        SCRATCH.with_borrow_mut(|text| {
+            text.clear();
+            text.push_str(prefix);
+            text.push('…');
+            self.shape(text, size, color)
+        })
     }
 }
 

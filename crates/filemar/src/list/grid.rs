@@ -118,10 +118,7 @@ fn two_lines(painter: &mut Painter, name: &str, color: Rgba, max: f32, center: f
     let ellipsis = painter.glyph_width('…', Size::Body);
     let cut = second.index_for_x(px((max - ellipsis).max(0.0))).unwrap_or(0);
     let cut = (0..=cut).rev().find(|&i| rest.is_char_boundary(i)).unwrap_or(0);
-    let mut short = String::with_capacity(cut + 3);
-    short.push_str(&rest[..cut]);
-    short.push('…');
-    let line = painter.shape(&short, Size::Body, color);
+    let line = painter.shape_with_ellipsis(&rest[..cut], Size::Body, color);
     let w3 = f32::from(line.width());
     painter.line(&line, center - w3 / 2.0, top + lh * 1.5, Size::Body);
     true

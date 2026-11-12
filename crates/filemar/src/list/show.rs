@@ -104,18 +104,10 @@ impl FileList {
             text.push_str("  ·  ");
             super::format::thousands(count as u64, &mut text);
             text.push_str(t(" selected"));
-            let mut bytes = 0u64;
-            let mut files = 0usize;
-            for item in self.sel.in_order(&self.view) {
-                let it = self.listing.item(item as usize);
-                if !it.is_dir() {
-                    bytes += it.size;
-                    files += 1;
-                }
-            }
-            if files > 0 {
+            let summary = self.selection_summary();
+            if summary.files > 0 {
                 let mut size = String::new();
-                super::format::size_human(bytes, &mut size);
+                super::format::size_human(summary.bytes, &mut size);
                 text.push_str("  ·  ");
                 text.push_str(&size);
             }

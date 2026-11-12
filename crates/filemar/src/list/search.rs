@@ -169,16 +169,15 @@ impl FileList {
         let Some(r) = &mut self.search else { return false };
         let Some(rx) = &r.rx else { return false };
         let mut changed = false;
+        let first_new = self.listing.len() as u32;
         loop {
             match rx.try_recv() {
                 Ok(Msg::Hits(batch)) => {
-                    let start = self.listing.len() as u32;
                     let batch = *batch;
                     self.listing.append(batch.listing);
                     r.dirs.extend(batch.new_dirs);
                     r.item_dir.extend(batch.item_dir);
                     r.matches.extend(batch.matches);
-                    self.order.extend(start..self.listing.len() as u32);
                     self.sel.resize(self.listing.len());
                     changed = true;
                 }
@@ -191,8 +190,20 @@ impl FileList {
                 Err(TryRecvError::Empty) => break,
             }
         }
-        if changed {
-            self.resort();
+        let added = first_new..self.listing.len() as u32;
+        if !added.is_empty() {
+            // The new hits are sorted on their own and merged in: sorting all hits again for every batch made a
+            // long search quadratic on the UI thread.
+            if self.plugins.order.sort.is_some() {
+                // Sorted by a plugin column: its texts are looked up for every item anyway.
+                self.order.extend(added);
+                self.sort_by_plugin();
+            } else {
+                let mut new: Vec<u32> = added.collect();
+                filemar_core::listing::sort::sort_indices(&self.listing, &mut new, self.sort);
+                filemar_core::listing::sort::merge_sorted(&self.listing, &mut self.order, &new, self.sort);
+            }
+            self.rebuild_view();
         }
         changed
     }
@@ -270,12 +281,17 @@ struct Collector {
 impl Collector {
     fn add(&mut self, path: &Path, meta: filemar_core::listing::ItemMeta, matched: Option<String>) {
         let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { return };
-        let next = self.dirs.len() as u32;
-        let dir = *self.dirs.entry(parent.to_path_buf()).or_insert_with(|| {
-            let rel = parent.strip_prefix(&self.root).unwrap_or(parent);
-            self.batch.new_dirs.push(rel.to_string_lossy().into_owned());
-            next
-        });
+        // Looked up by reference: most hits share a folder seen before, which costs no allocation.
+        let dir = match self.dirs.get(parent) {
+            Some(&dir) => dir,
+            None => {
+                let next = self.dirs.len() as u32;
+                let rel = parent.strip_prefix(&self.root).unwrap_or(parent);
+                self.batch.new_dirs.push(rel.to_string_lossy().into_owned());
+                self.dirs.insert(parent.to_path_buf(), next);
+                next
+            }
+        };
         self.batch.listing.push_os(name, meta);
         self.batch.item_dir.push(dir);
         if let Some(m) = matched {

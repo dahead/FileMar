@@ -5,7 +5,7 @@ use super::FileList;
 use super::geom::{Rect, v2};
 use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
-use filemar_core::compare::{self, CompareMark};
+use filemar_core::compare::CompareMark;
 use filemar_core::listing::Listing;
 use gpui::Rgba;
 
@@ -48,8 +48,7 @@ impl FileList {
 
     /// "Compare: 2 only here · 1 newer" for the status bar, or "Compare: same contents".
     pub(super) fn compare_summary(&self, out: &mut String) {
-        let Some(marks) = &self.compare else { return };
-        let c = compare::counts(marks, &self.view);
+        let Some(c) = self.compare_counts() else { return };
         out.push_str("  ·  ");
         let parts = [
             (c.only_here, filemar_core::tf!("{} only here", c.only_here)),
