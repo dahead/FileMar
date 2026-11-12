@@ -31,6 +31,8 @@ const MAX_THUMBNAILS: usize = 400;
 /// Pixels of one unit of [`MAX_THUMBNAILS`].
 const THUMBNAIL_UNIT: usize = 256 * 256;
 const MAX_ITEM_ICONS: usize = 2000;
+/// "No image" answers remembered; one more forgets them all, and the files shown are asked for again.
+const MAX_MISSING: usize = 4000;
 
 enum Slot {
     /// Requested for this folder generation (0: any folder).
@@ -87,6 +89,8 @@ pub struct Icons {
     waiting_windows: Vec<WeakEntity<crate::app::Root>>,
     /// A lookup since [`Icons::take_missed`] found nothing ready.
     missed: bool,
+    /// Entries that say "no image" ([`MAX_MISSING`]).
+    missing: usize,
     /// Evicted images still in a window's sprite atlas (dropped by the next list that paints).
     evicted: Vec<Arc<RenderImage>>,
 }
@@ -154,6 +158,7 @@ impl Icons {
             waiting: Vec::new(),
             waiting_windows: Vec::new(),
             missed: false,
+            missing: 0,
             evicted: Vec::new(),
         }
     }
@@ -172,7 +177,15 @@ impl Icons {
                     }
                 }
                 Output::Image(None) => {
-                    self.slots.insert(done.key, Slot::Missing);
+                    // "No image" is remembered so the file is not asked for with every frame – but not for good:
+                    // the table would grow with every file shown, and a failure may have been a passing one.
+                    if self.missing >= MAX_MISSING {
+                        self.slots.retain(|_, slot| !matches!(slot, Slot::Missing));
+                        self.missing = 0;
+                    }
+                    if !matches!(self.slots.insert(done.key, Slot::Missing), Some(Slot::Missing)) {
+                        self.missing += 1;
+                    }
                 }
                 Output::Image(Some((image, width, height))) => {
                     let thumbnail = done.key & 0xF == KIND_THUMB;
@@ -278,8 +291,17 @@ impl Icons {
         self.lookup(key, 0, || Job::Program { program: program.to_owned(), px })
     }
 
-    pub fn thumbnail(&mut self, folder: &Path, name: &OsStr, px: u32, generation: u64) -> Option<Icon> {
-        let key = hash_key(KIND_THUMB, |h| (folder, name, px).hash(h));
+    /// The thumbnail of a file as it is now: `stamp` is its modification time and size, so a file that was
+    /// overwritten gets a new picture (the old one ages out of the cache).
+    pub fn thumbnail(
+        &mut self,
+        folder: &Path,
+        name: &OsStr,
+        stamp: (i64, u64),
+        px: u32,
+        generation: u64,
+    ) -> Option<Icon> {
+        let key = hash_key(KIND_THUMB, |h| (folder, name, stamp, px).hash(h));
         self.lookup(key, generation, || Job::Thumb { path: folder.join(name), px })
     }
 

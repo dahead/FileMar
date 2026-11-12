@@ -183,29 +183,31 @@ impl Root {
         let hidden = Shared::get(cx).settings.show_hidden;
         let second = self.second_has_focus();
         self.nav_of(second).picker.open = Some((index, folder.clone()));
-        match self.nav_of(second).picker.cached(&folder, hidden) {
-            Some(result) => self.show_picker(index, &folder, result, at, window, cx),
+        // What was read last shows at once; the folder is read again all the same, and the menu follows when
+        // its subfolders are others by now.
+        let cached = self.nav_of(second).picker.cached(&folder, hidden);
+        match &cached {
+            Some(result) => self.show_picker(index, &folder, result.clone(), at, window, cx),
             None => {
                 let loading = MenuEntry::item(t("Reading subfolders …"), |_, _| {}).enabled(false);
                 self.open_menu(vec![loading], at, window, cx);
-                let platform = Shared::get(cx).platform;
-                let read = folder.clone();
-                let task = cx.background_executor().spawn(async move { picker::read(&read, hidden, platform) });
-                cx.spawn_in(window, async move |root, cx| {
-                    let result = task.await;
-                    let _ = root.update_in(cx, |root, window, cx| {
-                        root.nav_of(second).picker.store(folder.clone(), hidden, result.clone());
-                        // Only while the menu of this chevron is still open.
-                        let open =
-                            root.nav_of(second).picker.open.as_ref().is_some_and(|(i, f)| *i == index && *f == folder);
-                        if open && root.menu.is_some() {
-                            root.show_picker(index, &folder, result, at, window, cx);
-                        }
-                    });
-                })
-                .detach();
             }
         }
+        let platform = Shared::get(cx).platform;
+        let read = folder.clone();
+        let task = cx.background_executor().spawn(async move { picker::read(&read, hidden, platform) });
+        cx.spawn_in(window, async move |root, cx| {
+            let result = task.await;
+            let _ = root.update_in(cx, |root, window, cx| {
+                root.nav_of(second).picker.store(folder.clone(), hidden, result.clone());
+                // Only while the menu of this chevron is still open.
+                let open = root.nav_of(second).picker.open.as_ref().is_some_and(|(i, f)| *i == index && *f == folder);
+                if open && root.menu.is_some() && cached.as_ref() != Some(&result) {
+                    root.show_picker(index, &folder, result, at, window, cx);
+                }
+            });
+        })
+        .detach();
     }
 
     fn show_picker(

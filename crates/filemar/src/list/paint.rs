@@ -101,7 +101,7 @@ pub(super) fn icon(
         found = plugin_icon;
     }
     if found.is_none() && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
-        found = c.icons.thumbnail(&folder, name, px, generation);
+        found = c.icons.thumbnail(&folder, name, (it.modified, it.size), px, generation);
     }
     if found.is_none() && list.platform.needs_item_icon(ext, it.attrs) {
         found = c.icons.item_icon(&folder, name, px, generation);

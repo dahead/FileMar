@@ -12,7 +12,7 @@ mod tree;
 
 pub use bookmarks::{BookmarkState, SystemBookmarks};
 pub use pins::{PinState, SystemPins};
-pub use tree::{Tree, read_subfolders};
+pub use tree::Tree;
 
 use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
@@ -142,6 +142,8 @@ pub struct Sidebar {
     pub waiting: bool,
     /// Expanded folders and their subfolders.
     pub tree: Tree,
+    /// [`Tree::expanded_version`] of the folders the watcher was last given.
+    pub watched_version: u64,
 }
 
 impl Sidebar {
