@@ -39,6 +39,11 @@ impl Root {
 
     /// Alt pressed and released on its own gives the menu bar the keyboard (or takes it back).
     pub(super) fn modifiers_changed(&mut self, e: &ModifiersChangedEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // Alt alone does nothing while a dialog or an overlay is open (they are modal).
+        if self.is_modal() {
+            self.alt_reset(window);
+            return;
+        }
         let m = e.modifiers;
         let bar = &mut self.menu_bar;
         let mut toggle = false;

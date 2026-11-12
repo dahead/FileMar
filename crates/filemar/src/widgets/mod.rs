@@ -15,6 +15,7 @@ pub mod scroll;
 pub mod selectable;
 pub mod slider;
 pub mod text_element;
+pub mod text_history;
 pub mod text_input;
 
 pub use focus::{Control, Kind};

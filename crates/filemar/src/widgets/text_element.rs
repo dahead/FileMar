@@ -1,7 +1,8 @@
 //! Painting of [`TextInput`]: the shaped line, selection, caret and IME marking, plus the platform input handler
 //! ([`EntityInputHandler`]) through which typed text arrives. Colors come from the theme palette.
 
-use super::text_input::TextInput;
+use super::text_history::Edit;
+use super::text_input::{TextInput, utf16_range_in};
 use crate::theme::Palette;
 use gpui::{
     App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity,
@@ -45,7 +46,12 @@ impl EntityInputHandler for TextInput {
     ) {
         let range =
             range.as_ref().map(|r| self.range_from_utf16(r)).or(self.marked.clone()).unwrap_or(self.selected.clone());
-        self.replace(range, text, cx);
+        // A composition was a step since it began.
+        if self.marked.is_some() {
+            self.replace(range, text, cx);
+        } else {
+            self.edit(Edit::Typing, range, text, cx);
+        }
     }
 
     fn replace_and_mark_text_in_range(
@@ -58,11 +64,15 @@ impl EntityInputHandler for TextInput {
     ) {
         let range =
             range.as_ref().map(|r| self.range_from_utf16(r)).or(self.marked.clone()).unwrap_or(self.selected.clone());
+        if self.marked.is_none() && !text.is_empty() {
+            self.history.before(Edit::Typing, self.snapshot(), text);
+        }
         self.content.replace_range(range.clone(), text);
         self.marked = (!text.is_empty()).then(|| range.start..range.start + text.len());
+        // The IME's caret counts in the composition (`text`), not in the whole field.
         self.selected = new_selected
             .as_ref()
-            .map(|r| self.range_from_utf16(r))
+            .map(|r| utf16_range_in(text, r))
             .map(|r| r.start + range.start..r.end + range.start)
             .unwrap_or_else(|| range.start + text.len()..range.start + text.len());
         cx.notify();

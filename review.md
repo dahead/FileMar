@@ -891,7 +891,7 @@ before stage 4: no regression against `baseline-dh-archmini.json`.
 | 5.3 | Shortcuts are read from the keymap everywhere (tooltips, status texts); the shortcut editor warns about fixed keys | app, core (texts) | S |
 | 5.4 | Text fields: undo, Alt+Left / Right, IME caret; modal overlays; a replaced dialog is answered | app | M |
 
-Status (2026-11-12): in progress, one commit per package ("… (review 5.x)").
+Status (2026-11-12): done, one commit per package ("… (review 5.x)").
 
 - 5.1: buttons, check boxes, radio buttons, chips, links, swatches, the settings' page list and drop-downs are
   `widgets::focus::Control`s – Tab stops with a 2 px focus ring that shows only after keyboard input; Enter or
@@ -926,6 +926,20 @@ Status (2026-11-12): in progress, one commit per package ("… (review 5.x)").
   do (`app::fixed_use`, unit-tested); its key caps are Tab stops; "Other keys" lists Shift+F10 and Tab. One unused
   German entry removed. Self-test (`keyboard`, `keyboard_keys.rs`): Tab is refused for Refresh and the settings stay
   unchanged; with Paste on Ctrl+Shift+V the copy message names Ctrl+Shift+V.
+- 5.4: text fields have undo / redo (`widgets/text_history.rs`: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z; typing in a row is
+  one step ending before a space, deleting in a row is one, paste / cut / a replaced selection are steps of their
+  own, a caret move ends a step, a text set from outside clears it; 100 steps). Alt+Left / Right leave the field
+  and go Back / Forward (word moves are Ctrl+Left / Right only). The IME's caret counts in its composition
+  (`utf16_range_in`), so it is no longer placed by offsets of the whole field (not run: no IME here; unit test).
+  While a dialog, the tab bar's overlays or the delete / extract question are open, no shortcut runs and Alt alone
+  does nothing (`Root::is_modal`); Tab stays inside them (5.1). A dialog that a new one replaces gets its cancel
+  answer first (a plugin or the exit question no longer waits forever); one that cannot be cancelled now (batch
+  rename while it renames) stays, and the new one gets its own cancel answer. Self-test (`keyboard`,
+  `keyboard_fields.rs`): undo / redo word by word in the pattern field, Alt+Left from the address bar goes back,
+  F10 and Tab with the "Close … tabs?" question, a replaced question answered with Cancel.
+
+Stage 5 done (2026-11-12): 5.1–5.4 committed. Not run on Windows: the focus ring and Tab order (GPUI code shared
+with Linux), the IME caret (Windows IME; unit test only).
 
 ### Stage 6 – platform fidelity
 

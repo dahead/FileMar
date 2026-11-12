@@ -1,8 +1,10 @@
 //! A one-line text field (address bar, search box, rename, dialogs, palette): typing through the platform's input
-//! handler (IME, dead keys), selection by mouse and keyboard, clipboard, word moves. Editing keys are handled here
-//! and stop propagating; Enter and Esc are reported as [`InputEvent`]s to the owner. Painting is in
-//! [`super::text_element`].
+//! handler (IME, dead keys), selection by mouse and keyboard, clipboard, word moves (Ctrl+Left / Right), undo and
+//! redo ([`super::text_history`]). Editing keys are handled here and stop propagating; Alt+Left / Right are left to
+//! the window (Back / Forward, as in Explorer's address bar); Enter and Esc are reported as [`InputEvent`]s to the
+//! owner. Painting is in [`super::text_element`].
 
+use super::text_history::{Edit, History, Snapshot};
 use gpui::{
     App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Modifiers, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Window,
@@ -39,6 +41,8 @@ pub struct TextInput {
     selecting: bool,
     /// Had the focus in the last frame (a field reached by Tab scrolls into view once).
     pub(super) was_focused: bool,
+    /// Undo and redo.
+    pub(super) history: History,
     /// Report Up/Down/Tab instead of ignoring them.
     pub forward_keys: bool,
     /// A password: shown as stars, never copied.
@@ -75,6 +79,7 @@ impl TextInput {
             scroll_x: Pixels::ZERO,
             selecting: false,
             was_focused: false,
+            history: History::default(),
             forward_keys: false,
             masked: false,
         }
@@ -95,6 +100,7 @@ impl TextInput {
 
     /// Replaces the text; the caret goes to the end. Emits no [`InputEvent::Changed`].
     pub fn set_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
+        self.history.clear();
         self.content = text.into();
         self.selected = self.content.len()..self.content.len();
         self.reversed = false;
@@ -135,12 +141,14 @@ impl TextInput {
     }
 
     fn move_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+        self.history.end_step();
         self.selected = offset..offset;
         self.reversed = false;
         cx.notify();
     }
 
     fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+        self.history.end_step();
         if self.reversed {
             self.selected.start = offset;
         } else {
@@ -179,6 +187,31 @@ impl TextInput {
     }
 
     /// Replaces the selection with `text` and reports the change.
+    /// The text and selection now (for the history).
+    pub(super) fn snapshot(&self) -> Snapshot {
+        Snapshot { text: self.content.clone(), selected: self.selected.clone() }
+    }
+
+    /// Replaces `range` with `text` as a change the user can undo.
+    pub(super) fn edit(&mut self, kind: Edit, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+        self.history.before(kind, self.snapshot(), text);
+        self.replace(range, text, cx);
+    }
+
+    /// Ctrl+Z (`redo`: Ctrl+Y, Ctrl+Shift+Z): back to the state before the last step, or forward again.
+    fn undo(&mut self, redo: bool, cx: &mut Context<Self>) {
+        let current = self.snapshot();
+        let target = if redo { self.history.redo(current) } else { self.history.undo(current) };
+        if let Some(Snapshot { text, selected }) = target {
+            self.content = text;
+            self.selected = selected;
+            self.reversed = false;
+            self.marked = None;
+            cx.emit(InputEvent::Changed);
+            cx.notify();
+        }
+    }
+
     pub(super) fn replace(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
         self.content.replace_range(range.clone(), text);
         let end = range.start + text.len();
@@ -189,16 +222,17 @@ impl TextInput {
         cx.notify();
     }
 
-    fn delete_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+    /// Deletes the selection, or without one the text between the caret and `offset`.
+    fn delete_to(&mut self, offset: usize, kind: Edit, cx: &mut Context<Self>) {
         if self.selected.is_empty() {
             let c = self.cursor();
             let range = if offset < c { offset..c } else { c..offset };
             if range.is_empty() {
                 return;
             }
-            self.replace(range, "", cx);
+            self.edit(kind, range, "", cx);
         } else {
-            self.replace(self.selected.clone(), "", cx);
+            self.edit(kind, self.selected.clone(), "", cx);
         }
     }
 
@@ -209,10 +243,15 @@ impl TextInput {
             return;
         }
         let m = e.keystroke.modifiers;
-        let word = m.control || m.alt;
+        let key = e.keystroke.key.as_str();
+        // Alt+Left / Right are Back / Forward of the window, also from a text field.
+        if m.alt && !m.control && matches!(key, "left" | "right") {
+            return;
+        }
+        let word = m.control;
         let ctrl = ctrl_only(m);
         let c = self.cursor();
-        match e.keystroke.key.as_str() {
+        match key {
             "left" => {
                 let to = if word { self.word_start(c) } else { self.previous_boundary(c) };
                 let to = if !m.shift && !word && !self.selected.is_empty() { self.selected.start } else { to };
@@ -234,14 +273,19 @@ impl TextInput {
                 let end = self.content.len();
                 if m.shift { self.select_to(end, cx) } else { self.move_to(end, cx) }
             }
-            "backspace" => self.delete_to(if word { self.word_start(c) } else { self.previous_boundary(c) }, cx),
-            "delete" => self.delete_to(if word { self.word_end(c) } else { self.next_boundary(c) }, cx),
+            "backspace" => {
+                let to = if word { self.word_start(c) } else { self.previous_boundary(c) };
+                self.delete_to(to, Edit::Deleting, cx)
+            }
+            "delete" => self.delete_to(if word { self.word_end(c) } else { self.next_boundary(c) }, Edit::Deleting, cx),
             "a" if ctrl => self.select_all(cx),
             "c" | "insert" if ctrl => self.copy(cx),
             "x" if ctrl => {
                 self.copy(cx);
-                self.delete_to(c, cx);
+                self.delete_to(c, Edit::Other, cx);
             }
+            "z" if ctrl => self.undo(m.shift, cx),
+            "y" if ctrl => self.undo(true, cx),
             "v" if ctrl => self.paste(cx),
             "insert" if m.shift => self.paste(cx),
             "enter" => cx.emit(InputEvent::Submit),
@@ -270,7 +314,7 @@ impl TextInput {
     fn paste(&mut self, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
             let line = text.replace(['\r', '\n'], " ");
-            self.replace(self.selected.clone(), &line, cx);
+            self.edit(Edit::Other, self.selected.clone(), &line, cx);
         }
     }
 
@@ -334,10 +378,36 @@ impl TextInput {
     }
 }
 
+/// `range` in UTF-16 units of `text` as byte offsets into `text` (an IME's caret inside its composition).
+pub(super) fn utf16_range_in(text: &str, range: &Range<usize>) -> Range<usize> {
+    let byte = |offset: usize| {
+        let mut utf16 = 0;
+        for (i, ch) in text.char_indices() {
+            if utf16 >= offset {
+                return i;
+            }
+            utf16 += ch.len_utf16();
+        }
+        text.len()
+    };
+    byte(range.start)..byte(range.end)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::ctrl_only;
+    use super::{ctrl_only, utf16_range_in};
     use gpui::Modifiers;
+
+    #[test]
+    fn an_ime_caret_is_counted_in_its_composition() {
+        // "日本" is two UTF-16 units and six bytes: the caret after both is at byte 6 of the composition.
+        assert_eq!(utf16_range_in("日本", &(2..2)), 6..6);
+        assert_eq!(utf16_range_in("日本", &(1..2)), 3..6);
+        // A character outside the basic plane is two UTF-16 units and four bytes.
+        assert_eq!(utf16_range_in("a😀b", &(3..4)), 5..6);
+        // Past the end: the end.
+        assert_eq!(utf16_range_in("ab", &(5..9)), 2..2);
+    }
 
     #[test]
     fn altgr_is_not_ctrl() {

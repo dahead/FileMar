@@ -107,6 +107,18 @@ impl Root {
         self.menu.as_ref().map(|(menu, _, _)| menu.clone())
     }
 
+    /// Shows the tab bar's "Close … tabs?" for no tabs (a modal overlay; answering it closes nothing).
+    pub fn bench_show_close_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.chrome.overlay = Some(super::chrome::Overlay::ConfirmClose(Vec::new()));
+        window.focus(&self.chrome.overlay_focus, cx);
+        cx.notify();
+    }
+
+    /// Whether one of the tab bar's overlays is open.
+    pub fn bench_overlay_open(&self) -> bool {
+        self.chrome.overlay.is_some()
+    }
+
     /// Whether a question (`dialogs::confirm`) is open.
     pub fn bench_confirm_open(&self) -> bool {
         self.bench_dialog().is_some_and(|d| d.downcast::<crate::dialogs::confirm::Confirm>().is_ok())
