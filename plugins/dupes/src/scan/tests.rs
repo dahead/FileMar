@@ -88,6 +88,23 @@ fn hard_links_are_one_file() {
     assert!(group.contains(&"c".to_owned()));
 }
 
+/// One file reached by two paths (here a folder and a link to it; the same with a bind mount or a `subst` drive):
+/// it has one hard link, and deleting "the copy" would delete the file.
+#[cfg(unix)]
+#[test]
+fn one_file_reached_by_two_paths_is_one_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path();
+    std::fs::create_dir(base.join("real")).unwrap();
+    write(&base.join("real"), "a", b"only once on the disk");
+    std::os::unix::fs::symlink(base.join("real"), base.join("link")).unwrap();
+    let roots =
+        vec![base.join("real").to_string_lossy().into_owned(), format!("{}/", base.join("link").to_string_lossy())];
+    let outcome = find(&roots, &Options::default(), 1, &mut |_| true).unwrap();
+    assert_eq!(outcome.files, 2, "the file is found below both roots");
+    assert!(outcome.groups.is_empty(), "{:?}", outcome.groups);
+}
+
 #[test]
 fn the_reporter_cancels() {
     let dir = tempfile::tempdir().unwrap();

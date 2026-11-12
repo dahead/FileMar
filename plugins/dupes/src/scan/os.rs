@@ -1,10 +1,12 @@
-//! What differs between the systems: which items are hidden, and the identity of a file with several hard links
-//! (two names of one file are not duplicates – deleting one frees nothing). Linux learns it from the metadata the
-//! walk reads anyway, Windows from the handle the first read opens.
+//! What differs between the systems: which items are hidden, and the identity of a file. Two names of one file
+//! are not duplicates: hard links (deleting one frees nothing), and one file reached by two paths – a bind mount,
+//! a `subst` drive, a folder link – where deleting "the copy" deletes the file. So the identity is recorded for
+//! every file, not only for those with several links. Linux learns it from the metadata the walk reads anyway,
+//! Windows from the handle the first read opens.
 
 use std::fs::{DirEntry, File, Metadata};
 
-/// A file's identity (device / volume, file number); only known for files with more than one hard link.
+/// A file's identity (device / volume, file number).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FileId(pub u64, pub u128);
 
@@ -12,7 +14,7 @@ pub struct FileId(pub u64, pub u128);
 #[cfg(unix)]
 pub fn entry_id(meta: &Metadata) -> Option<FileId> {
     use std::os::unix::fs::MetadataExt;
-    (meta.nlink() > 1).then(|| FileId(meta.dev(), u128::from(meta.ino())))
+    Some(FileId(meta.dev(), u128::from(meta.ino())))
 }
 
 #[cfg(not(unix))]
@@ -30,7 +32,7 @@ pub fn file_id(file: &File) -> Option<FileId> {
     // SAFETY: `file` owns a valid handle, `info` is writable.
     let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } != 0;
     let index = (u128::from(info.nFileIndexHigh) << 32) | u128::from(info.nFileIndexLow);
-    (ok && info.nNumberOfLinks > 1).then(|| FileId(u64::from(info.dwVolumeSerialNumber), index))
+    ok.then(|| FileId(u64::from(info.dwVolumeSerialNumber), index))
 }
 
 #[cfg(not(windows))]

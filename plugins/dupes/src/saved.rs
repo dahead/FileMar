@@ -1,6 +1,6 @@
 //! The last search's result: what the virtual folder lists. It is kept in the plugin's storage folder
 //! (`result.txt`), so a tab showing it survives a restart; before every listing the files that are gone or changed
-//! their size drop out, and groups of one file with them.
+//! since the search (another size or modification time) drop out, and groups of one file with them.
 
 use crate::scan::{Found, Group, Outcome, seconds};
 use std::fmt::Write as _;
@@ -31,23 +31,19 @@ impl Saved {
         self.groups.iter().map(Group::wasted).sum()
     }
 
-    /// Drops the files that are gone or have another size now (refreshing their times) and the groups left with
-    /// one file; true when something changed.
+    /// Drops the files that are gone or were changed since the search – another size or another modification
+    /// time: a copy edited in place is no duplicate any more, and "Select duplicates" must not offer it for
+    /// deletion – and the groups left with one file; true when something changed. (A file that only got a new
+    /// time drops out as well: a new search finds it again.)
     pub fn prune(&mut self) -> bool {
         let mut changed = false;
         for group in &mut self.groups {
-            group.files.retain_mut(|f| match std::fs::symlink_metadata(&f.path) {
-                Ok(m) if m.is_file() && m.len() == group.size => {
-                    let modified = seconds(&m);
-                    changed |= modified != f.modified;
-                    f.modified = modified;
-                    true
-                }
-                _ => {
-                    changed = true;
-                    false
-                }
+            let before = group.files.len();
+            group.files.retain(|f| {
+                std::fs::symlink_metadata(&f.path)
+                    .is_ok_and(|m| m.is_file() && m.len() == group.size && seconds(&m) == f.modified)
             });
+            changed |= group.files.len() != before;
         }
         self.groups.retain(|g| g.files.len() > 1);
         changed
@@ -167,22 +163,28 @@ mod tests {
     fn prune_drops_gone_and_changed_files() {
         let dir = tempfile::tempdir().unwrap();
         let path = |n: &str| dir.path().join(n).to_string_lossy().into_owned();
-        for n in ["a", "b", "c", "d"] {
+        // The time the search saw; `edited` got other contents of the same size later.
+        let then = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        for n in ["a", "b", "longer", "edited", "d"] {
             std::fs::write(path(n), "1234").unwrap();
+            std::fs::File::options().write(true).open(path(n)).unwrap().set_modified(then).unwrap();
         }
+        let at = 1_700_000_000;
+        let files = ["a", "b", "longer", "edited"].map(|n| found(&path(n), at)).to_vec();
         let mut saved = Saved {
             groups: vec![
-                Group { size: 4, files: vec![found(&path("a"), 0), found(&path("b"), 0), found(&path("c"), 0)] },
-                Group { size: 4, files: vec![found(&path("d"), 0), found(&path("gone"), 0)] },
+                Group { size: 4, files },
+                Group { size: 4, files: vec![found(&path("d"), at), found(&path("gone"), at)] },
             ],
             ..Saved::default()
         };
-        std::fs::write(path("c"), "longer").unwrap();
+        std::fs::write(path("longer"), "longer").unwrap();
+        std::fs::write(path("edited"), "abcd").unwrap();
         assert!(saved.prune());
         assert_eq!(saved.groups.len(), 1);
         let names: Vec<&str> = saved.groups[0].files.iter().map(|f| f.path.as_str()).collect();
-        assert_eq!(names, [path("a"), path("b")]);
-        assert!(saved.groups[0].files.iter().all(|f| f.modified > 0), "times are refreshed");
+        assert_eq!(names, [path("a"), path("b")], "a file edited in place (same size) is no duplicate any more");
+        assert!(saved.groups[0].files.iter().all(|f| f.modified == at), "the search's times are kept");
         assert!(!saved.prune());
         assert_eq!(saved.wasted(), 4);
     }

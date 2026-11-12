@@ -84,7 +84,8 @@ fn push_runs<K: Ord + Copy>(mut keyed: Vec<(K, u32)>, out: &mut Groups) {
     }
 }
 
-/// Keeps one name of every file with several hard links, and the groups of two files or more.
+/// Keeps one name of every file that has several (hard links, one file reached by two paths), and the groups of
+/// two files or more.
 fn drop_links(files: &Files, groups: Groups) -> Groups {
     groups
         .into_iter()
