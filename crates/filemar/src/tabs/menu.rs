@@ -194,20 +194,23 @@ pub type Send = Rc<dyn Fn(TabCmd, &mut Window, &mut App)>;
 pub type OtherWindows = Vec<(String, String, String)>;
 
 fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd) -> MenuEntry {
+    item_with(send, label, shortcut.and_then(|c| Command::get(c).shortcut_label()), enabled, cmd)
+}
+
+fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bool, cmd: TabCmd) -> MenuEntry {
     let send = send.clone();
-    MenuEntry::item(t(label), move |window, cx| send(cmd.clone(), window, cx))
-        .shortcut(shortcut.and_then(|c| Command::get(c).shortcut_label()))
-        .enabled(enabled)
+    MenuEntry::item(t(label), move |window, cx| send(cmd.clone(), window, cx)).shortcut(keys).enabled(enabled)
 }
 
 /// Context menu of tab `i`.
-pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Vec<MenuEntry> {
+pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, second: bool) -> Vec<MenuEntry> {
     let n = tabs.tabs.len();
     let pinned = tabs.tabs[i].pinned;
     let mut entries = vec![
         item(send, "New tab", Some(Cmd::NewTab), true, TabCmd::NewTab),
         item(send, "Duplicate tab", None, true, TabCmd::Duplicate(i)),
-        item(send, "Refresh", Some(Cmd::Refresh), true, TabCmd::Refresh(i)),
+        // F5 is "Copy to second list" while the second list is shown.
+        item_with(send, "Refresh", Command::get(Cmd::Refresh).shortcut_label_in(second), true, TabCmd::Refresh(i)),
         item(send, if pinned { "Unpin tab" } else { "Pin tab" }, Some(Cmd::PinTab), true, TabCmd::Pin(i, !pinned)),
         folder_color_menu(i, send),
         MenuEntry::Separator,

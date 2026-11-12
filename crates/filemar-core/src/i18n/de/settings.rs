@@ -117,10 +117,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Other keys", "Weitere Tasten"),
     ("Show or hide the menu bar", "Menüleiste ein- oder ausblenden"),
     ("Type a name: jumps to the matching item", "Namen tippen: springt zum passenden Element"),
-    (
-        "Copy / move to the other list (while the second list is shown)",
-        "In die andere Liste kopieren / verschieben (bei eingeblendeter zweiter Liste)",
-    ),
     ("Middle click", "Mittelklick"),
     ("Close a tab or shell; open a folder in a new tab", "Tab oder Shell schließen; Ordner in neuem Tab öffnen"),
     ("Close dialogs, menus and the search", "Dialoge, Menüs und die Suche schließen"),

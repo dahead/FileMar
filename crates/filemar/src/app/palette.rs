@@ -64,6 +64,8 @@ pub struct JumpSources {
     /// Custom commands: (index, name).
     pub custom: Vec<(usize, String)>,
     pub plugins: Vec<PluginEntry>,
+    /// The second list is shown: its commands take their keys (F5, F6).
+    pub second: bool,
 }
 
 /// Which list the palette shows.
@@ -81,6 +83,8 @@ pub struct CommandPalette {
     /// Lowercase search text per entry, built when the palette opens.
     haystack: Vec<(String, Entry)>,
     matches: Vec<usize>,
+    /// The second list is shown (which shortcut a command shows).
+    second: bool,
     _input_sub: Subscription,
 }
 
@@ -100,8 +104,15 @@ impl CommandPalette {
         });
         let sub = cx.subscribe_in(&input, window, Self::input_event);
         TextInput::focus(&input, window, cx);
-        let mut palette =
-            CommandPalette { mode, input, selected: 0, haystack: Vec::new(), matches: Vec::new(), _input_sub: sub };
+        let mut palette = CommandPalette {
+            mode,
+            input,
+            selected: 0,
+            haystack: Vec::new(),
+            matches: Vec::new(),
+            second: sources.second,
+            _input_sub: sub,
+        };
         palette.fill(sources);
         palette.refilter(cx);
         palette
@@ -203,14 +214,14 @@ impl CommandPalette {
     }
 
     /// Prefix (menu path, kind), label and right-aligned text of an entry.
-    fn texts(entry: &Entry) -> (String, String, Option<String>) {
+    fn texts(entry: &Entry, second: bool) -> (String, String, Option<String>) {
         match entry {
             Entry::Command(cmd) => {
                 let path = match cmd.submenu {
                     Some(_) => format!("{} › {} › ", cmd.menu.label(), cmd.submenu_text().unwrap_or("")),
                     None => format!("{} › ", cmd.menu.label()),
                 };
-                (path, cmd.text().to_owned(), cmd.shortcut_label())
+                (path, cmd.text().to_owned(), cmd.shortcut_label_in(second))
             }
             Entry::Tab { title, path, .. } => (format!("{} › ", t("Tab")), title.clone(), Some(path.clone())),
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
@@ -240,7 +251,7 @@ impl Render for CommandPalette {
         }
         let first = self.selected.saturating_sub(MAX_ROWS - 1);
         for (row, &index) in self.matches.iter().enumerate().skip(first).take(MAX_ROWS) {
-            let (prefix, label, right) = Self::texts(&self.haystack[index].1);
+            let (prefix, label, right) = Self::texts(&self.haystack[index].1, self.second);
             let selected = row == self.selected;
             list = list.child(
                 div()
@@ -296,7 +307,7 @@ impl super::Root {
             self.close_palette(window, cx);
             return;
         }
-        let sources = match mode {
+        let mut sources = match mode {
             PaletteMode::Commands => {
                 JumpSources { custom: custom_names(cx), plugins: plugin_entries(cx), ..Default::default() }
             }
@@ -306,6 +317,7 @@ impl super::Root {
             }
             PaletteMode::Jump => self.jump_sources(cx),
         };
+        sources.second = self.second.is_some();
         let palette = cx.new(|cx| CommandPalette::new(mode, sources, window, cx));
         let sub = cx.subscribe_in(&palette, window, |root, _, event: &PaletteEvent, window, cx| {
             root.close_palette(window, cx);

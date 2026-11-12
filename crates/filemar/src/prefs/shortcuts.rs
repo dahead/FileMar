@@ -93,16 +93,21 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
         editor.refused = Some((target, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.")));
         return true;
     }
-    match owner(shortcut, cx).filter(|other| *other != target) {
+    match owner(&target, shortcut, cx).filter(|other| *other != target) {
         Some(other) => editor.conflict = Some(Conflict { target, shortcut, other }),
         None => assign(cx, &target, Some(shortcut)),
     }
     true
 }
 
-/// The command that `shortcut` runs now: a built-in one first, as the keyboard does.
-fn owner(shortcut: KeyboardShortcut, cx: &App) -> Option<Target> {
-    if let Some(command) = keymap::command_for(shortcut) {
+/// The command that `shortcut` runs now and `target` would take it from: a built-in one first, as the keyboard
+/// does. A command for the second list shares keys with other commands (F5, F6), so it only collides with its kind.
+fn owner(target: &Target, shortcut: KeyboardShortcut, cx: &App) -> Option<Target> {
+    let built_in = match target {
+        Target::Cmd(cmd) => keymap::rival(*cmd, shortcut),
+        Target::Plugin(_) => keymap::command_for(shortcut),
+    };
+    if let Some(command) = built_in {
         return Some(Target::Cmd(command.id));
     }
     let shared = Shared::get(cx);
@@ -322,10 +327,9 @@ fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> gpui:
 /// Keys that are not commands (fixed).
 fn other_keys(r: &mut Rows) {
     r.section(t("Other keys"));
-    let rows: [(&str, &str); 6] = [
+    let rows: [(&str, &str); 5] = [
         ("Alt | F10", t("Show or hide the menu bar")),
         ("A … Z", t("Type a name: jumps to the matching item")),
-        ("F5 | F6", t("Copy / move to the other list (while the second list is shown)")),
         (t("Middle click"), t("Close a tab or shell; open a folder in a new tab")),
         ("Esc", t("Close dialogs, menus and the search")),
         (t("Ctrl+C in a shell"), t("Copy the selection, without one: interrupt the program")),
