@@ -17,6 +17,7 @@ mod files;
 mod files_tests;
 mod fonts;
 mod icons;
+pub mod local_socket;
 mod locations;
 mod memory;
 mod mime;

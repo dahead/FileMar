@@ -7,7 +7,7 @@ mod data;
 
 pub use data::*;
 
-use interprocess::local_socket::Stream;
+use filemar_platform::local_socket::Stream;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
@@ -242,19 +242,17 @@ impl Write for SharedStream {
     }
 }
 
-/// Command line of the host process: `--connect <socket name> --token <hex>`.
-pub fn host_args(socket: &str, token: u64) -> [String; 4] {
-    ["--connect".into(), socket.into(), "--token".into(), format!("{token:x}")]
+/// What filemar writes to the host's standard input: `<socket name> <token as hex>` and a line end. Not the
+/// command line, which other users can read.
+pub fn host_greeting(socket: &str, token: u64) -> String {
+    format!("{socket} {token:x}\n")
 }
 
-/// Parses [`host_args`].
-pub fn parse_host_args(args: &[String]) -> Option<(String, u64)> {
-    match args {
-        [connect, socket, token_flag, token] if connect == "--connect" && token_flag == "--token" => {
-            Some((socket.clone(), u64::from_str_radix(token, 16).ok()?))
-        }
-        _ => None,
-    }
+/// Parses [`host_greeting`].
+pub fn parse_host_greeting(line: &str) -> Option<(String, u64)> {
+    let (socket, token) = line.trim_end().split_once(' ')?;
+    (!socket.is_empty()).then_some(())?;
+    Some((socket.to_owned(), u64::from_str_radix(token, 16).ok()?))
 }
 
 #[cfg(test)]
@@ -304,8 +302,10 @@ mod tests {
     }
 
     #[test]
-    fn host_args_round_trip() {
-        let args = host_args("filemar-plugins-1-ab", 0xdead_beef);
-        assert_eq!(parse_host_args(&args), Some(("filemar-plugins-1-ab".into(), 0xdead_beef)));
+    fn host_greeting_round_trip() {
+        let line = host_greeting("filemar-plugins-1-ab", 0xdead_beef);
+        assert_eq!(parse_host_greeting(&line), Some(("filemar-plugins-1-ab".into(), 0xdead_beef)));
+        assert_eq!(parse_host_greeting("--connect x --token 1"), None);
+        assert_eq!(parse_host_greeting(""), None);
     }
 }

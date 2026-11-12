@@ -11,6 +11,7 @@ pub mod instance;
 pub mod peers;
 pub mod preview_host;
 pub mod pty;
+mod socket_serve;
 pub mod thumbnail;
 pub mod trash;
 mod trash_folder;
@@ -25,6 +26,12 @@ mod files_tests;
 mod linux;
 #[cfg(windows)]
 mod windows;
+
+/// Local sockets between filemar's processes: `Listener` and `Stream`, the same on both platforms.
+#[cfg(target_os = "linux")]
+pub use linux::local_socket;
+#[cfg(windows)]
+pub use windows::local_socket;
 
 pub use types::*;
 

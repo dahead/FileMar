@@ -17,6 +17,7 @@ mod fonts;
 mod gdi;
 mod icons;
 mod links;
+pub mod local_socket;
 mod locations;
 mod memory;
 mod netwatch;

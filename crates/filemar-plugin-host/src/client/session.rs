@@ -2,8 +2,8 @@
 
 use super::supervisor::Input;
 use crate::protocol::{self, FromHost, SharedStream, ToHost};
-use interprocess::local_socket::{GenericNamespaced, ListenerNonblockingMode, ListenerOptions, ToNsName, prelude::*};
-use std::io::{self, BufReader};
+use filemar_platform::local_socket::Listener;
+use std::io::{self, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::Sender;
@@ -13,7 +13,7 @@ pub struct Session {
     child: Child,
     stream: SharedStream,
     buf: Vec<u8>,
-    /// The secret the host must repeat in its hello (the socket name is visible to other processes).
+    /// The secret the host must repeat in its hello (on Windows the pipe's name is visible to other processes).
     pub token: u64,
 }
 
@@ -22,16 +22,16 @@ impl Session {
     /// [`Input::Host`], the end of the connection as [`Input::Lost`], both tagged with `generation`.
     pub fn start(exe: &Path, generation: u64, timeout: Duration, inbox: Sender<Input>) -> io::Result<Session> {
         let name = format!("filemar-plugins-{}-{:x}", std::process::id(), random_u64());
-        let listener = ListenerOptions::new()
-            .name(name.as_str().to_ns_name::<GenericNamespaced>()?)
-            .nonblocking(ListenerNonblockingMode::Accept)
-            .create_sync()?;
+        let listener = Listener::bind(&name)?;
+        listener.set_nonblocking(true)?;
         let token = random_u64();
-        let mut child = Command::new(exe)
-            .args(protocol::host_args(&name, token))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .spawn()?;
+        let mut child = Command::new(exe).stdin(Stdio::piped()).stdout(Stdio::null()).spawn()?;
+        // One short line into the pipe's buffer: this cannot block, and dropping the pipe closes the host's input.
+        let greeting = protocol::host_greeting(&name, token);
+        let sent = child.stdin.take().map(|mut input| input.write_all(greeting.as_bytes()));
+        if let Some(Err(e)) = sent {
+            return Err(kill(&mut child, e));
+        }
         let deadline = Instant::now() + timeout;
         let stream = loop {
             match listener.accept() {

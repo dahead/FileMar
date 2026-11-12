@@ -8,8 +8,8 @@ mod worker;
 pub use loader::{Loader, Module, library_loader};
 
 use crate::protocol::{self, FromHost, PluginKey, SharedStream, ToHost};
+use filemar_platform::local_socket::Stream;
 use host_api::HostShared;
-use interprocess::local_socket::{GenericNamespaced, Stream, ToNsName, prelude::*};
 use std::collections::HashMap;
 use std::io::{self, BufReader, Read, Write};
 use std::sync::Arc;
@@ -22,8 +22,10 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
 
 /// Entry point of `filemar-plugin-host`; returns the exit code.
 pub fn main() -> i32 {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some((socket, token)) = protocol::parse_host_args(&args) else {
+    // The socket and the token come on standard input: a command line can be read by every user.
+    let mut greeting = String::new();
+    let _ = io::stdin().read_line(&mut greeting);
+    let Some((socket, token)) = protocol::parse_host_greeting(&greeting) else {
         eprintln!("filemar-plugin-host is started by filemar");
         return 2;
     };
@@ -37,7 +39,7 @@ pub fn main() -> i32 {
 }
 
 fn run(socket: &str, token: u64) -> io::Result<()> {
-    let stream = SharedStream::new(Stream::connect(socket.to_ns_name::<GenericNamespaced>()?)?);
+    let stream = SharedStream::new(Stream::connect(socket)?);
     let out = spawn_writer(stream.clone())?;
     let _ = out.send(FromHost::Hello { build: protocol::build_id(), token });
     serve(BufReader::new(stream), out, library_loader())

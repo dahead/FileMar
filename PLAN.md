@@ -353,7 +353,7 @@ passes on the Linux machine (2026-11-06). Still to check by hand: clipboard with
   by organization like FileMan), drives with label, mapped network drives incl. remembered but disconnected ones
   (no server contact); Linux home + XDG user dirs, GTK bookmarks, `/proc/self/mountinfo` (root, /media, /run/media,
   /mnt, network file systems) and GVFS shares. `disk_space()` for both.
-- `instance`: single instance over `interprocess` (named pipe / abstract socket, name per user); later instances
+- `instance`: single instance over `interprocess` (Windows named pipe / Linux socket in the private folder `$XDG_RUNTIME_DIR/filemar`, name per user); later instances
   hand over their arguments and get an acknowledgment. Autostart: `HKCU\...\Run` / `~/.config/autostart`.
 - Benchmark `crates/filemar-platform/benches/enumerate.rs` (100k folder under `target/bench-data`, created once);
   `scripts/bench.*` run both crates, `--add-new` / `-AddNew` adds new benchmarks without touching the baseline.
