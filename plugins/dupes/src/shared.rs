@@ -25,12 +25,26 @@ pub struct Shared {
     pub running: AtomicBool,
     /// The plugin unloads: the search stops.
     pub stop: AtomicBool,
+    /// A look at the result's files runs (`view::check_later`), and its thread (the last one, to be joined).
+    pub checking: AtomicBool,
+    checker: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl Shared {
     pub fn new(host: Host) -> Shared {
         let saved = Saved::load(&result_file(&host));
-        Shared { host, saved: Mutex::new(saved), running: AtomicBool::new(false), stop: AtomicBool::new(false) }
+        Shared {
+            host,
+            saved: Mutex::new(saved),
+            running: AtomicBool::new(false),
+            stop: AtomicBool::new(false),
+            checking: AtomicBool::new(false),
+            checker: Mutex::default(),
+        }
+    }
+
+    pub fn checker(&self) -> MutexGuard<'_, Option<std::thread::JoinHandle<()>>> {
+        self.checker.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn saved(&self) -> MutexGuard<'_, Option<Saved>> {

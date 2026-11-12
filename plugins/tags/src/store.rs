@@ -62,15 +62,41 @@ pub struct Store {
     next_id: u32,
     /// Path → its tags, in the attribute's order.
     pub index: BTreeMap<String, Vec<String>>,
+    /// There was no `tags.tsv`: the tags are the default ones and not saved yet.
+    pub first_start: bool,
+}
+
+/// What a look at an indexed item found ([`Store::learn`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Seen {
+    /// Its tags as the file has them now (none: it lost them).
+    Tags(Vec<String>),
+    /// The item is gone, its folder is there: deleted or renamed.
+    Gone,
+    /// Nothing can be said: its folder is not there (a volume that is not mounted, a share that is away) or the
+    /// attribute cannot be read. The index keeps what it knows.
+    Unknown,
+}
+
+/// Looks at `path` (file access: on the worker only).
+pub fn look(path: &Path) -> Seen {
+    match crate::attrs::read(path) {
+        Ok(tags) => Seen::Tags(tags),
+        Err(_) if path.symlink_metadata().is_err() && path.parent().is_some_and(Path::is_dir) => Seen::Gone,
+        Err(_) => Seen::Unknown,
+    }
 }
 
 impl Store {
     /// Reads the storage folder `dir`; without `tags.tsv` (the first start) the colors are the tags, named by
-    /// `translate`.
-    pub fn load(dir: &Path, translate: impl Fn(&str) -> String) -> Store {
+    /// `translate`. Only a file that is not there is a first start: one that cannot be read (locked for a moment,
+    /// no permission) is an error, so the user's tags are not replaced by the defaults.
+    pub fn load(dir: &Path, translate: impl Fn(&str) -> String) -> io::Result<Store> {
         let mut store = Store { dir: dir.to_path_buf(), ..Store::default() };
-        match std::fs::read_to_string(dir.join("tags.tsv")) {
-            Ok(text) => {
+        match std::fs::read(dir.join("tags.tsv")) {
+            Ok(bytes) => {
+                // A damaged byte costs its own line, not the file.
+                let text = String::from_utf8_lossy(&bytes);
                 for line in text.lines() {
                     let mut parts = line.split('\t');
                     let (Some(id), Some(name), Some(color)) = (parts.next(), parts.next(), parts.next()) else {
@@ -85,15 +111,17 @@ impl Store {
                     }
                 }
             }
-            Err(_) => {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
                 for (name, color) in COLORS {
                     store.tags.push(Tag { id: store.tags.len() as u32 + 1, name: translate(name), color });
                 }
+                store.first_start = true;
             }
+            Err(e) => return Err(e),
         }
         store.next_id = store.tags.iter().map(|t| t.id).max().unwrap_or(0) + 1;
-        if let Ok(text) = std::fs::read_to_string(dir.join("index.tsv")) {
-            for line in text.lines() {
+        if let Ok(bytes) = std::fs::read(dir.join("index.tsv")) {
+            for line in String::from_utf8_lossy(&bytes).lines() {
                 if let Some((path, tags)) = line.split_once('\t') {
                     let tags = crate::attrs::parse(tags);
                     if !tags.is_empty() {
@@ -102,7 +130,7 @@ impl Store {
                 }
             }
         }
-        store
+        Ok(store)
     }
 
     /// Writes `tags.tsv`.
@@ -158,14 +186,27 @@ impl Store {
         true
     }
 
-    /// Takes what a folder read found (each tagged item's path and tags): the folder's other items are forgotten.
-    /// True when the index changed.
-    pub fn reconcile_folder(&mut self, folder: &Path, found: &[(String, Vec<String>)]) -> bool {
+    /// Takes what a look at indexed items found; true when the index changed.
+    pub fn learn(&mut self, seen: Vec<(String, Seen)>) -> bool {
+        let mut changed = false;
+        for (path, seen) in seen {
+            changed |= match seen {
+                Seen::Tags(tags) => self.set_item(&path, tags),
+                Seen::Gone => self.index.remove(&path).is_some(),
+                Seen::Unknown => false,
+            };
+        }
+        changed
+    }
+
+    /// Takes what a folder read found (each tagged item's path and tags): the folder's other items are forgotten,
+    /// except those of `unread` (items whose attribute could not be read). True when the index changed.
+    pub fn reconcile_folder(&mut self, folder: &Path, found: &[(String, Vec<String>)], unread: &[String]) -> bool {
         let before = self.index.len();
         let mut changed = false;
         self.index.retain(|path, _| {
             let inside = Path::new(path).parent() == Some(folder);
-            let keep = !inside || found.iter().any(|(p, _)| p == path);
+            let keep = !inside || found.iter().any(|(p, _)| p == path) || unread.contains(path);
             changed |= !keep;
             keep
         });
@@ -184,25 +225,18 @@ impl Store {
             .collect()
     }
 
-    /// Renames tag `old` in the definitions and the index.
+    /// Renames tag `old` in the definitions. The index follows file by file, as each file is changed
+    /// ([`Store::set_item`]): a file that still has the old name keeps it in the index too.
     pub fn rename(&mut self, old: &str, new: &str) {
         if let Some(tag) = self.tags.iter_mut().find(|t| t.name == old) {
             tag.name = new.to_owned();
         }
-        for tags in self.index.values_mut() {
-            for t in tags.iter_mut().filter(|t| *t == old) {
-                *t = new.to_owned();
-            }
-        }
     }
 
-    /// Removes tag `name` from the definitions and the index; returns it.
+    /// Removes tag `name` from the definitions (the index follows file by file, see [`Store::rename`]); returns
+    /// it.
     pub fn delete(&mut self, name: &str) -> Option<Tag> {
         let at = self.tags.iter().position(|t| t.name == name)?;
-        for tags in self.index.values_mut() {
-            tags.retain(|t| t != name);
-        }
-        self.index.retain(|_, tags| !tags.is_empty());
         Some(self.tags.remove(at))
     }
 }
@@ -215,53 +249,5 @@ fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn tags(names: &[&str]) -> Vec<String> {
-        names.iter().map(|s| s.to_string()).collect()
-    }
-
-    #[test]
-    fn the_first_start_has_the_color_tags_and_they_are_kept() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut store = Store::load(dir.path(), |s| format!("[{s}]"));
-        assert_eq!(store.tags[0].name, "[Red]");
-        let work = store.add_tag("Work", 0x123456);
-        store.set_item("/a/b.txt", tags(&["Work", "[Red]"]));
-        store.save_tags().unwrap();
-        store.save_index().unwrap();
-        let again = Store::load(dir.path(), |s| s.to_owned());
-        assert_eq!(again.tag("Work"), Some(&work));
-        assert_eq!(again.items(Some("[Red]")), ["/a/b.txt"]);
-        assert_eq!(again.next_id, work.id + 1);
-    }
-
-    #[test]
-    fn a_folder_read_replaces_what_the_index_knew_of_that_folder() {
-        let mut store = Store::default();
-        store.set_item("/w/a", tags(&["Red"]));
-        store.set_item("/w/b", tags(&["Red"]));
-        store.set_item("/w/sub/c", tags(&["Red"]));
-        assert!(store.reconcile_folder(Path::new("/w"), &[("/w/b".into(), tags(&["Blue"]))]));
-        assert_eq!(store.items(None), ["/w/b", "/w/sub/c"]);
-        assert!(!store.reconcile_folder(Path::new("/w"), &[("/w/b".into(), tags(&["Blue"]))]));
-    }
-
-    #[test]
-    fn renaming_and_deleting_follow_the_index() {
-        let mut store = Store::default();
-        store.add_tag("Red", 1);
-        store.set_item("/a", tags(&["Red", "Work"]));
-        store.set_item("/b", tags(&["Red"]));
-        store.rename("Red", "Urgent");
-        assert_eq!(store.index["/a"], tags(&["Urgent", "Work"]));
-        assert!(store.delete("Urgent").is_some());
-        assert_eq!(store.items(None), ["/a"]);
-    }
-
-    #[test]
-    fn names_with_commas_are_refused() {
-        assert!(invalid_name("a,b").is_some() && invalid_name(" ").is_some() && invalid_name("Work").is_none());
-    }
-}
+#[path = "store_tests.rs"]
+mod tests;

@@ -8,12 +8,13 @@ use crate::worker::{Job, Worker};
 use filemar_plugin_api::{Dialog, DialogId};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Mutex;
 
 /// Most selected items whose current tags "Tags …" reads to show which tags they have.
 const READ_AT_MOST: usize = 500;
 
 /// What an open dialog is for.
-enum Pending {
+pub enum Pending {
     /// "Tags …": the items and the tags in the order of the choices (the last choice is "New tag …").
     Pick {
         paths: Vec<String>,
@@ -32,47 +33,61 @@ enum Pending {
     Delete(String),
 }
 
-#[derive(Default)]
-pub struct Dialogs {
-    open: HashMap<DialogId, Pending>,
+/// The open dialogs. Shared with the worker, which shows "Tags …" after reading the items' tags.
+pub type Open = Mutex<HashMap<DialogId, Pending>>;
+
+fn lock(open: &Open) -> std::sync::MutexGuard<'_, HashMap<DialogId, Pending>> {
+    open.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
+
+/// Shows `dialog` and remembers what it is for. The lock is held meanwhile, so its answer finds it.
+fn show(shared: &Shared, dialog: &Dialog<'_>, pending: Pending) {
+    let mut open = lock(&shared.dialogs);
+    match shared.host.show_dialog(dialog) {
+        Ok(id) => {
+            open.insert(id, pending);
+        }
+        Err(e) => shared.host.warn(&format!("cannot show a dialog: {e}")),
+    }
+}
+
+/// "Tags …" for `paths`: every tag, marked when all (✓) or some (–) of the items have it, then "New tag …".
+/// Reads the items' tags: on the worker only (a share that does not answer must not hold up the plugin's thread,
+/// which filemar gives a time limit).
+pub fn pick(shared: &Shared, paths: Vec<String>) {
+    let current: Vec<Vec<String>> = if paths.len() <= READ_AT_MOST {
+        paths.iter().map(|p| crate::attrs::read(Path::new(p)).unwrap_or_default()).collect()
+    } else {
+        Vec::new()
+    };
+    let tags: Vec<String> = shared.store().tags.iter().map(|t| t.name.clone()).collect();
+    let mut choices: Vec<String> = tags
+        .iter()
+        .map(|tag| {
+            let having = current.iter().filter(|c| c.contains(tag)).count();
+            match having {
+                0 => tag.clone(),
+                n if n == current.len() => format!("{tag}   ✓"),
+                _ => format!("{tag}   –"),
+            }
+        })
+        .collect();
+    choices.push(shared.host.translate("New tag …"));
+    let choices: Vec<&str> = choices.iter().map(String::as_str).collect();
+    let text =
+        shared.host.translate("Pick a tag to add it to the selected items, or to remove it when they all have it.");
+    let title = shared.host.translate("Tags");
+    let dialog = Dialog::Choice { title: &title, text: &text, choices: &choices, selected: 0 };
+    show(shared, &dialog, Pending::Pick { paths, tags });
+}
+
+/// The dialogs the plugin's thread shows and the answers to all of them.
+#[derive(Default)]
+pub struct Dialogs;
 
 impl Dialogs {
     fn show(&mut self, shared: &Shared, dialog: &Dialog<'_>, pending: Pending) {
-        match shared.host.show_dialog(dialog) {
-            Ok(id) => {
-                self.open.insert(id, pending);
-            }
-            Err(e) => shared.host.warn(&format!("cannot show a dialog: {e}")),
-        }
-    }
-
-    /// "Tags …" for `paths`: every tag, marked when all (✓) or some (–) of the items have it, then "New tag …".
-    pub fn pick(&mut self, shared: &Shared, paths: Vec<String>) {
-        let current: Vec<Vec<String>> = if paths.len() <= READ_AT_MOST {
-            paths.iter().map(|p| crate::attrs::read(Path::new(p)).unwrap_or_default()).collect()
-        } else {
-            Vec::new()
-        };
-        let tags: Vec<String> = shared.store().tags.iter().map(|t| t.name.clone()).collect();
-        let mut choices: Vec<String> = tags
-            .iter()
-            .map(|tag| {
-                let having = current.iter().filter(|c| c.contains(tag)).count();
-                match having {
-                    0 => tag.clone(),
-                    n if n == current.len() => format!("{tag}   ✓"),
-                    _ => format!("{tag}   –"),
-                }
-            })
-            .collect();
-        choices.push(shared.host.translate("New tag …"));
-        let choices: Vec<&str> = choices.iter().map(String::as_str).collect();
-        let text =
-            shared.host.translate("Pick a tag to add it to the selected items, or to remove it when they all have it.");
-        let title = shared.host.translate("Tags");
-        let dialog = Dialog::Choice { title: &title, text: &text, choices: &choices, selected: 0 };
-        self.show(shared, &dialog, Pending::Pick { paths, tags });
+        show(shared, dialog, pending);
     }
 
     /// Asks for a new tag's name; `paths` get the tag once it exists.
@@ -141,7 +156,7 @@ impl Dialogs {
         text: &str,
         choice: Option<usize>,
     ) {
-        let Some(pending) = self.open.remove(&id) else { return };
+        let Some(pending) = lock(&shared.dialogs).remove(&id) else { return };
         if button != Some(0) {
             return;
         }

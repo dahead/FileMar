@@ -98,8 +98,12 @@ fn register(shared: &Shared) -> Result<(), filemar_plugin_api::Error> {
 
 impl Plugin for Tags {
     fn load(host: Host) -> Result<Self, String> {
-        let store = store::Store::load(&host.storage_dir(), |s| host.translate(s));
-        if let Err(e) = store.save_tags() {
+        let store = store::Store::load(&host.storage_dir(), |s| host.translate(s))
+            .map_err(|e| format!("cannot read the tags (tags.tsv in the plugin's storage folder): {e}"))?;
+        // Only the tags of the first start are written here: what was read stays as it is.
+        if store.first_start
+            && let Err(e) = store.save_tags()
+        {
             return Err(format!("cannot write to the storage folder: {e}"));
         }
         let shared = Arc::new(Shared::new(host, store));
@@ -107,14 +111,15 @@ impl Plugin for Tags {
         let worker = Worker::start(shared.clone())?;
         // Subscribing sends the folders shown right now, so the worker must exist first.
         host.subscribe(Events::FOLDER).map_err(|e| e.to_string())?;
-        Ok(Tags { shared, dialogs: dialogs::Dialogs::default(), worker })
+        Ok(Tags { shared, dialogs: dialogs::Dialogs, worker })
     }
 
     fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
         let selection: Vec<String> = invocation.selection().map(str::to_owned).collect();
         let shared = &self.shared;
         match invocation.command() {
-            "tags" if !selection.is_empty() => self.dialogs.pick(shared, selection),
+            // Reads the items' tags first: on the worker.
+            "tags" if !selection.is_empty() => self.worker.send(Job::Pick(selection)),
             "new-tag" => self.dialogs.new_tag(shared, Vec::new()),
             command @ ("rename-tag" | "recolor-tag" | "delete-tag") => {
                 // Run from a tag's entry in the navigation pane: the entry's path names the tag.
@@ -151,7 +156,7 @@ impl Plugin for Tags {
 
     fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
         (request.kind == ProviderKind::Folder)
-            .then(|| views::list(&self.shared, request.provider, request.argument, request.path))
+            .then(|| views::list(&self.shared, &self.worker, request.provider, request.argument, request.path))
     }
 }
 

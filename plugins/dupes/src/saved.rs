@@ -1,8 +1,10 @@
 //! The last search's result: what the virtual folder lists. It is kept in the plugin's storage folder
-//! (`result.txt`), so a tab showing it survives a restart; before every listing the files that are gone or changed
-//! since the search (another size or modification time) drop out, and groups of one file with them.
+//! (`result.txt`), so a tab showing it survives a restart. After every listing a thread looks at the files: those
+//! that are gone or changed since the search (another size or modification time) drop out, and groups of one file
+//! with them; files of a volume that is away stay, unlisted, until it is back.
 
 use crate::scan::{Found, Group, Outcome, seconds};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io;
 use std::path::Path;
@@ -21,6 +23,29 @@ pub struct Saved {
     pub unreadable: usize,
 }
 
+/// What a look at a file of the result found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    /// There, with the size and the modification time the search saw.
+    Same,
+    /// Gone (its folder is there), or changed since the search: another size or another modification time. A
+    /// file that only got a new time counts too – a new search finds it again.
+    Changed,
+    /// Its folder is not there: nothing can be said about the file.
+    Away,
+}
+
+/// Looks at `file` of a group of files of `size` bytes.
+pub fn look(size: u64, file: &Found) -> Seen {
+    let path = Path::new(&file.path);
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.is_file() && m.len() == size && seconds(&m) == file.modified => Seen::Same,
+        Ok(_) => Seen::Changed,
+        Err(_) if path.parent().is_some_and(Path::is_dir) => Seen::Changed,
+        Err(_) => Seen::Away,
+    }
+}
+
 impl Saved {
     pub fn new(roots: Vec<String>, outcome: Outcome) -> Saved {
         Saved { roots, groups: outcome.groups, files: outcome.files, unreadable: outcome.unreadable }
@@ -31,22 +56,38 @@ impl Saved {
         self.groups.iter().map(Group::wasted).sum()
     }
 
-    /// Drops the files that are gone or were changed since the search – another size or another modification
-    /// time: a copy edited in place is no duplicate any more, and "Select duplicates" must not offer it for
-    /// deletion – and the groups left with one file; true when something changed. (A file that only got a new
-    /// time drops out as well: a new search finds it again.)
-    pub fn prune(&mut self) -> bool {
+    /// Every file of the result with its group's size: what [`look`] is asked about, outside the result's lock.
+    pub fn files(&self) -> Vec<(u64, Found)> {
+        self.groups.iter().flat_map(|g| g.files.iter().map(|f| (g.size, f.clone()))).collect()
+    }
+
+    /// Takes what a look at the files found (by path). Files that are gone or were changed since the search drop
+    /// out – a copy edited in place is no duplicate any more, and "Select duplicates" must not offer it for
+    /// deletion – and the groups left with one file; files whose folder is not there are marked as away and stay.
+    /// True when what the folder lists changed.
+    pub fn apply(&mut self, seen: &HashMap<String, Seen>) -> bool {
         let mut changed = false;
         for group in &mut self.groups {
             let before = group.files.len();
-            group.files.retain(|f| {
-                std::fs::symlink_metadata(&f.path)
-                    .is_ok_and(|m| m.is_file() && m.len() == group.size && seconds(&m) == f.modified)
-            });
+            group.files.retain(|f| seen.get(&f.path) != Some(&Seen::Changed));
             changed |= group.files.len() != before;
+            for f in &mut group.files {
+                let away = match seen.get(&f.path) {
+                    Some(seen) => *seen == Seen::Away,
+                    None => f.away,
+                };
+                changed |= std::mem::replace(&mut f.away, away) != away;
+            }
         }
         self.groups.retain(|g| g.files.len() > 1);
         changed
+    }
+
+    /// [`look`] at every file and [`Self::apply`] in one go (file access: never on the plugin's thread).
+    #[cfg(test)]
+    pub fn prune(&mut self) -> bool {
+        let seen = self.files().into_iter().map(|(size, f)| (look(size, &f), f.path)).map(|(s, p)| (p, s)).collect();
+        self.apply(&seen)
     }
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
@@ -84,7 +125,7 @@ impl Saved {
                 "root" => saved.roots.push(unescape(value)),
                 "group" => saved.groups.push(Group { size: value.parse().ok()?, files: Vec::new() }),
                 modified => {
-                    let found = Found { path: unescape(value), modified: modified.parse().ok()? };
+                    let found = Found { path: unescape(value), modified: modified.parse().ok()?, away: false };
                     saved.groups.last_mut()?.files.push(found);
                 }
             }
@@ -139,7 +180,7 @@ mod tests {
     use super::*;
 
     fn found(path: &str, modified: i64) -> Found {
-        Found { path: path.into(), modified }
+        Found { path: path.into(), modified, away: false }
     }
 
     #[test]
@@ -187,5 +228,43 @@ mod tests {
         assert!(saved.groups[0].files.iter().all(|f| f.modified == at), "the search's times are kept");
         assert!(!saved.prune());
         assert_eq!(saved.wasted(), 4);
+    }
+
+    /// Listing the result while a disk was not mounted dropped its files from the saved result for good.
+    #[test]
+    fn files_of_a_volume_that_is_away_stay_in_the_result() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = |n: &str| dir.path().join(n).to_string_lossy().into_owned();
+        let then = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        for n in ["a", "b"] {
+            std::fs::write(path(n), "1234").unwrap();
+            std::fs::File::options().write(true).open(path(n)).unwrap().set_modified(then).unwrap();
+        }
+        let at = 1_700_000_000;
+        let stick = path("stick/copy"); // its folder is not there
+        let mut saved = Saved {
+            groups: vec![
+                Group { size: 4, files: vec![found(&path("a"), at), found(&path("b"), at), found(&stick, at)] },
+                Group { size: 4, files: vec![found(&path("a"), at), found(&stick, at)] },
+            ],
+            ..Saved::default()
+        };
+        assert!(saved.prune(), "the listing changes");
+        assert_eq!(saved.groups.len(), 2, "nothing is forgotten");
+        assert!(saved.groups.iter().all(|g| g.files.iter().any(|f| f.path == stick && f.away)));
+        assert_eq!(saved.groups.iter().map(Group::listed).collect::<Vec<_>>(), [true, false]);
+        assert_eq!(saved.wasted(), 4, "only what can be reached counts");
+        // No copy is picked where the file that would stay cannot be reached.
+        let picked = crate::keep::pick(&saved.groups, &[], crate::keep::Keep::ShortestPath);
+        assert_eq!(picked.len(), 1);
+        assert!(!picked.contains(&stick.as_str()));
+        assert!(!saved.prune(), "a second look changes nothing");
+
+        // The volume is back: its file counts again.
+        std::fs::create_dir(path("stick")).unwrap();
+        std::fs::write(&stick, "1234").unwrap();
+        std::fs::File::options().write(true).open(&stick).unwrap().set_modified(then).unwrap();
+        assert!(saved.prune());
+        assert_eq!(saved.wasted(), 12);
     }
 }

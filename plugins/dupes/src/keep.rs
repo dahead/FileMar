@@ -27,8 +27,10 @@ pub fn rules(roots: usize) -> Vec<Keep> {
 /// The files to select under `rule`.
 pub fn pick<'a>(groups: &'a [Group], roots: &[String], rule: Keep) -> Vec<&'a str> {
     let mut out: Vec<&str> = Vec::new();
-    for group in groups {
-        let files = &group.files;
+    // Only what can be reached now: a file that is away is no copy to delete, and none to rely on as the one
+    // that stays.
+    for group in groups.iter().filter(|g| g.listed()) {
+        let files: Vec<&crate::scan::Found> = group.present().collect();
         let keep = match rule {
             Keep::Oldest => files.iter().enumerate().min_by_key(|(_, f)| (f.modified, &f.path)).map(|(i, _)| i),
             Keep::Newest => {
@@ -57,7 +59,10 @@ mod tests {
     use crate::scan::Found;
 
     fn group(files: &[(&str, i64)]) -> Group {
-        Group { size: 1, files: files.iter().map(|&(p, m)| Found { path: p.into(), modified: m }).collect() }
+        Group {
+            size: 1,
+            files: files.iter().map(|&(p, m)| Found { path: p.into(), modified: m, away: false }).collect(),
+        }
     }
 
     #[test]

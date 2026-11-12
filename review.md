@@ -716,6 +716,36 @@ not copied, and a replacement needs room for a new file in the target folder (it
 | 2.5 | Sizes: pseudo file systems, mount boundaries, cloud folders | core | S |
 | 2.6 | Tags and Dupes: nothing is forgotten while a volume is away; file access leaves the plugin's thread; `tags.tsv` read errors | plugins | M |
 
+Status: done on 2026-11-12, one commit per package ("… (review 2.x)"); tests and the self-test pass on Linux.
+
+- 2.1: `store::load_reporting` reads value by value (`store/lenient.rs`); what was left out is named in the status
+  bar at the start and the file kept as `settings.bad`. `store::write_atomic`: own temporary name, fsync, through a
+  symbolic link. Import and export ask in the settings page; the replaced settings are kept as
+  `settings.before-import.toml`. The session and `machine.toml` use the same reader and writer.
+- 2.2: the watcher (`watch.rs`) is the one path: it also watches the folders expanded in the navigation pane and
+  tells every window (`Root::folder_contents_changed`); the tree merges the changed entries. The subfolder picker
+  reads again each time it opens; a drag reads the volumes when it starts; the thumbnail key has the file's time
+  and size, "no image" entries are bounded; items out of view leave the selection; an eject reaches every tab, the
+  second list and every window. A folder that cannot be watched is tried again and reported once.
+- 2.3: `compress` returns what it left out; tar stores and extracts symbolic and hard links and executable bits
+  (`Files::make_link`, `Files::set_executable`); nothing is written through a link of the archive; the index is
+  case-sensitive (a typed path in another case still resolves when it is unambiguous); `ArchiveIndex::open` takes
+  a stop function; "Extract here" removes its empty folder. A ZIP still stores no links (reported), and a read
+  error in the middle of a file still ends the compression.
+- 2.4: `notice::post` (app) and `failure::report` (platform) put failures into the status bar of the window last
+  used; `xdg-open`'s exit code is read (and an address such as the download page opens at all on Linux).
+- 2.5: `DirReader::volumes`: mount points below the measured folder are not entered, a pseudo file system adds no
+  bytes, cloud folders are entered. Still the apparent size, and hard links count once per name.
+- 2.6: the virtual folders of Tags and Dupes list without touching a file and are checked on a thread afterwards;
+  an item whose folder is not there stays in the index / result; `tags.tsv` that cannot be read fails the load
+  instead of being overwritten; renaming or deleting a tag changes the index only where the file changed.
+
+Without a test of their own (derived from the code, tried by hand in the self-test run only as far as it covers
+them): the picker, the drag volumes, the thumbnail key, the eject, the import question, the plugins' worker paths.
+Still to be tried on Windows, where the code was only compiled for the platform crate: `Files::make_link`
+(`windows/files.rs`), the three `failure::report` calls, cloud folders in sizes (`enter_link`). The versions in
+`plugin.toml` of Tags and Dupes were not raised.
+
 ### Stage 3 – security
 
 | # | Package | Crates | Size |

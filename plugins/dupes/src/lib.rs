@@ -93,7 +93,8 @@ impl Dupes {
             return selection;
         }
         let folder = invocation.folder();
-        if Path::new(folder).is_absolute() && Path::new(folder).is_dir() { vec![folder.to_owned()] } else { Vec::new() }
+        // (Whether it is a folder shows in the search: no look at the disk on the plugin's thread.)
+        if Path::new(folder).is_absolute() { vec![folder.to_owned()] } else { Vec::new() }
     }
 
     fn find(&mut self, invocation: &Invocation<'_>) {
@@ -114,7 +115,9 @@ impl Dupes {
     fn ask_rule(&mut self, invocation: &Invocation<'_>) {
         let shared = &self.shared;
         let roots = match shared.saved().as_ref() {
-            Some(saved) if invocation.folder() == shared.folder() && !saved.groups.is_empty() => saved.roots.clone(),
+            Some(saved) if invocation.folder() == shared.folder() && saved.groups.iter().any(|g| g.listed()) => {
+                saved.roots.clone()
+            }
             _ => {
                 let text = shared.text("This works in the Duplicates folder that “Find duplicates” opens.", &[]);
                 shared.host.show_status(&text, true);
@@ -203,6 +206,10 @@ impl Drop for Dupes {
     fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.search.take() {
+            let _ = thread.join();
+        }
+        let checker = self.shared.checker().take();
+        if let Some(thread) = checker {
             let _ = thread.join();
         }
     }

@@ -26,11 +26,14 @@ pub struct Options {
 }
 
 /// A file found with the same contents as others.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Found {
     pub path: String,
     /// Seconds since 1970.
     pub modified: i64,
+    /// At the last look its folder was not there (a volume that is not mounted, a share that is away): the file
+    /// stays in the result and is neither listed nor counted nor selected until it is back. Not saved.
+    pub away: bool,
 }
 
 /// Files with the same contents, sorted by path.
@@ -41,9 +44,19 @@ pub struct Group {
 }
 
 impl Group {
-    /// The bytes deleting all copies but one frees.
+    /// The files that can be reached now.
+    pub fn present(&self) -> impl Iterator<Item = &Found> {
+        self.files.iter().filter(|f| !f.away)
+    }
+
+    /// Whether the group shows: at least two of its files can be reached.
+    pub fn listed(&self) -> bool {
+        self.present().nth(1).is_some()
+    }
+
+    /// The bytes deleting all copies that can be reached but one frees.
     pub fn wasted(&self) -> u64 {
-        self.size.saturating_mul(self.files.len().saturating_sub(1) as u64)
+        self.size.saturating_mul(self.present().count().saturating_sub(1) as u64)
     }
 }
 
@@ -168,7 +181,7 @@ pub fn find(
         for class in classes {
             let mut found: Vec<Found> = class
                 .into_iter()
-                .map(|k| Found { path: paths[k].to_owned(), modified: files.entry(group[k]).modified })
+                .map(|k| Found { path: paths[k].to_owned(), modified: files.entry(group[k]).modified, away: false })
                 .collect();
             found.sort_unstable_by(|a, b| a.path.cmp(&b.path));
             out.push(Group { size, files: found });

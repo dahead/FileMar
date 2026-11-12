@@ -25,6 +25,10 @@ pub enum Job {
     Delete(String),
     /// Read the folders shown lately again (a tag's look changed).
     Republish,
+    /// Look at the indexed items with this tag (`None`: all of them): a virtual folder was listed.
+    Verify(Option<String>),
+    /// Read the tags of these items and show "Tags …" for them.
+    Pick(Vec<String>),
 }
 
 pub struct Worker {
@@ -67,6 +71,7 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
         let mut jobs = vec![job];
         jobs.extend(rx.try_iter());
         let mut folders: Vec<String> = Vec::new();
+        let mut verify: Vec<Option<String>> = Vec::new();
         for job in jobs {
             if stop.load(Ordering::Relaxed) {
                 return;
@@ -80,6 +85,13 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
                 Job::Toggle { paths, tag } => crate::jobs::toggle(shared, &paths, &tag, stop),
                 Job::Rename { old, new } => crate::jobs::rename(shared, &old, &new, stop),
                 Job::Delete(tag) => crate::jobs::delete(shared, &tag, stop),
+                // Merged like the folders: each tag once ("all" covers every tag).
+                Job::Verify(tag) => {
+                    if !verify.contains(&tag) {
+                        verify.push(tag);
+                    }
+                }
+                Job::Pick(paths) => crate::dialogs::pick(shared, paths),
                 Job::Republish => {
                     for folder in shared.recent() {
                         if !folders.contains(&folder) {
@@ -95,6 +107,10 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
             }
             publish_folder(shared, &folder, stop);
         }
+        let all = verify.contains(&None);
+        for tag in verify.iter().filter(|tag| !all || tag.is_none()) {
+            crate::views::verify(shared, tag.as_deref(), stop);
+        }
     }
 }
 
@@ -103,16 +119,20 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
 pub fn publish_folder(shared: &Shared, folder: &str, stop: &AtomicBool) {
     let Ok(entries) = std::fs::read_dir(folder) else { return };
     let mut found: Vec<(String, String, Vec<String>)> = Vec::new();
+    // Items whose attribute cannot be read keep what the index knows of them.
+    let mut unread: Vec<String> = Vec::new();
     for entry in entries.flatten() {
         if stop.load(Ordering::Relaxed) {
             return;
         }
         let path = entry.path();
-        if let Ok(tags) = attrs::read(&path)
-            && !tags.is_empty()
-        {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            found.push((name, path.to_string_lossy().into_owned(), tags));
+        match attrs::read(&path) {
+            Ok(tags) if tags.is_empty() => {}
+            Ok(tags) => {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                found.push((name, path.to_string_lossy().into_owned(), tags));
+            }
+            Err(_) => unread.push(path.to_string_lossy().into_owned()),
         }
     }
     let marks: Vec<(String, String)> = {
@@ -122,7 +142,7 @@ pub fn publish_folder(shared: &Shared, folder: &str, stop: &AtomicBool) {
             shared.register_tag(tag);
         }
         let indexed: Vec<(String, Vec<String>)> = found.iter().map(|(_, p, t)| (p.clone(), t.clone())).collect();
-        let changed = store.reconcile_folder(Path::new(folder), &indexed);
+        let changed = store.reconcile_folder(Path::new(folder), &indexed, &unread);
         if !new.is_empty() {
             let _ = store.save_tags();
         }

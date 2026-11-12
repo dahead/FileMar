@@ -23,6 +23,8 @@ pub struct Shared {
     pub host: Host,
     store: Mutex<Store>,
     recent: Mutex<VecDeque<String>>,
+    /// What each open dialog is for.
+    pub dialogs: crate::dialogs::Open,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -31,7 +33,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Shared {
     pub fn new(host: Host, store: Store) -> Shared {
-        Shared { host, store: Mutex::new(store), recent: Mutex::default() }
+        Shared { host, store: Mutex::new(store), recent: Mutex::default(), dialogs: Default::default() }
     }
 
     pub fn store(&self) -> MutexGuard<'_, Store> {

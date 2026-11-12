@@ -84,7 +84,11 @@ pub fn rename(shared: &Shared, old: &str, new: &str, stop: &AtomicBool) {
     let mut failures = Failures::default();
     let mut changed: Vec<(String, Vec<String>)> = Vec::new();
     for_each_path(shared, &shared.host.translate("Renaming a tag"), &paths, stop, |path| {
-        let Ok(mut tags) = attrs::read(path) else { return };
+        // A file that cannot be reached keeps the old name, in the file and in the index, and the user hears of it.
+        let mut tags = match attrs::read(path) {
+            Ok(tags) => tags,
+            Err(e) => return failures.note(path, &e),
+        };
         if !tags.iter().any(|t| t == old) {
             return;
         }
@@ -118,7 +122,10 @@ pub fn delete(shared: &Shared, name: &str, stop: &AtomicBool) {
     let mut failures = Failures::default();
     let mut changed: Vec<(String, Vec<String>)> = Vec::new();
     for_each_path(shared, &shared.host.translate("Deleting a tag"), &paths, stop, |path| {
-        let Ok(mut tags) = attrs::read(path) else { return };
+        let mut tags = match attrs::read(path) {
+            Ok(tags) => tags,
+            Err(e) => return failures.note(path, &e),
+        };
         tags.retain(|t| t != name);
         match attrs::write(path, &tags) {
             Ok(()) => changed.push((path.to_string_lossy().into_owned(), tags)),
