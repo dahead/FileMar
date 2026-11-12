@@ -2,6 +2,7 @@
 
 mod host_api;
 mod loader;
+mod pace;
 mod provide;
 mod worker;
 
@@ -13,7 +14,7 @@ use host_api::HostShared;
 use std::collections::HashMap;
 use std::io::{self, BufReader, Read, Write};
 use std::sync::Arc;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 use worker::{Job, Worker};
 
@@ -45,14 +46,32 @@ fn run(socket: &str, token: u64) -> io::Result<()> {
     serve(BufReader::new(stream), out, library_loader())
 }
 
-/// Sends the host's messages on a thread of its own, so plugin threads never block on the socket.
+/// Sends the host's messages on a thread of its own, so plugin threads never block on the socket. Progress updates
+/// and status bar item texts are paced there ([`pace`]).
 pub fn spawn_writer(mut send: impl Write + Send + 'static) -> io::Result<Sender<FromHost>> {
     let (tx, rx) = channel::<FromHost>();
     std::thread::Builder::new().name("ipc writer".into()).spawn(move || {
-        let mut buf = Vec::new();
-        for message in rx {
-            if protocol::write_frame(&mut send, &message, &mut buf).is_err() {
-                break;
+        let (mut buf, mut pacer, mut out) = (Vec::new(), pace::Pacer::default(), Vec::new());
+        loop {
+            let message = match pacer.next_due() {
+                None => rx.recv().ok(),
+                Some(due) => match rx.recv_timeout(due.saturating_duration_since(Instant::now())) {
+                    Ok(message) => Some(message),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => break,
+                },
+            };
+            let now = Instant::now();
+            pacer.due(now, &mut out);
+            match message {
+                Some(message) => pacer.take(message, now, &mut out),
+                None if out.is_empty() && pacer.next_due().is_none() => break,
+                None => {}
+            }
+            for message in out.drain(..) {
+                if protocol::write_frame(&mut send, &message, &mut buf).is_err() {
+                    return;
+                }
             }
         }
     })?;

@@ -58,17 +58,7 @@ impl Plugins {
                 self.places.set_entries(&plugin, &section, entries, &self.view);
                 return Some(Notice::Repaint);
             }
-            HostEvent::CallDone { call, ok } => {
-                let call = self.calls.remove(&call)?;
-                if ok {
-                    return None;
-                }
-                let text = match self.error_since(&call.plugin, call.logged) {
-                    Some(reason) => filemar_core::tf!("“{}” failed: {}", call.title, reason),
-                    None => filemar_core::tf!("“{}” failed.", call.title),
-                };
-                return Some(Notice::CallFailed { window: call.window, text });
-            }
+            HostEvent::CallDone { call, ok } => return self.call_done(call, ok),
             HostEvent::Query { plugin, query, request } => return Some(Notice::Query { plugin, query, request }),
             HostEvent::Action { plugin, action } => return Some(Notice::Action { plugin, action }),
             HostEvent::HostLost { .. } => {

@@ -14,6 +14,7 @@ use filemar_plugin_host::client::Action;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
 
+/// Carries out `action`; the caller ([`super::pump`]) refreshes the windows afterwards.
 pub fn run(plugin: String, action: Action, cx: &mut App) {
     match action {
         Action::Navigate { path, target, select } => on_window(cx, move |root, window, cx| {
@@ -79,7 +80,6 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
             on_window(cx, move |root, _, cx| root.plugin_show_preview(PathBuf::from(path), place, cx));
         }
     }
-    cx.refresh_windows();
 }
 
 /// Runs `f` on the window the user works in.

@@ -60,7 +60,10 @@ to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and 
 - **Folder events and data (0.2):** a plugin that subscribed to `EVENT_FOLDER` gets an event when a list shows a
   folder (`FOLDER_SHOWN`), the user refreshes it (`FOLDER_REFRESHED`) or the watcher sees items change
   (`FOLDER_CHANGED`) – real folders only, not virtual folders, archives or search results; right after
-  subscribing it gets the folders shown at that moment. It answers whenever it is ready with `set_folder_data`
+  subscribing it gets the folders shown at that moment. filemar collects these events per folder in one place
+  (`plugins/folder_events.rs`): however many lists show a folder, each event comes once; a folder that keeps
+  changing (a download, a build) comes at most every 2 s (`CHANGE_INTERVAL`) – the changes within the interval as one
+  `FOLDER_CHANGED` at its end. `FOLDER_SHOWN` and `FOLDER_REFRESHED` come at once. It answers whenever it is ready with `set_folder_data`
   for the whole folder: a mark id per item name and a status bar text. filemar keeps that data (256 folders, the
   least recently set go first), shares it with the lists showing the folder and paints from it; nothing is asked
   per row. A mark shows its `text` in its column (in its color, its `label` as tooltip) and, with
@@ -106,7 +109,8 @@ to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and 
 - **Menu bar (0.3):** `register_menu_bar_item` puts a command into one of the menu bar's menus (File, Edit, View, Go,
   Tabs, Favorites, Tools, Help), after filemar's entries below a separator. Tools → Plugins still lists every command.
 - **Status bar items (0.3)** sit at the right end of every window's status bar, before the file operations' summary:
-  icon, text, tooltip; a click runs their command. `set_status_item` changes text and tooltip.
+  icon, text, tooltip; a click runs their command. `set_status_item` changes text and tooltip; like
+  `progress_update` it is paced by the host (see Actions).
 - **Item icons and overlays (0.3):** a mark can name an icon drawn instead of the item's icon and an overlay drawn
   small at the lower right of the item's icon, in every view; from the folder data like the other mark parts (the
   first plugin that gives one wins).
@@ -140,7 +144,10 @@ to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and 
   in that window; delete: filemar asks the user first; rename: undoable; the result comes as `EVENT_OPERATION` with
   the errors), `notify` (a card at the lower right for 6 s, in the level's color), `progress_start` / `_update` /
   `_end` (a card with a bar that never moves back and, if the plugin allows it, Cancel: `EVENT_PROGRESS` and
-  `progress_cancelled`).
+  `progress_cancelled`). The host paces `progress_update` per card and `set_status_item` per item
+  (`runtime/pace.rs`): the first goes out at once, those within the next 100 ms are merged and the newest goes out
+  when they end (an update without text keeps the text before it) – a plugin may call them as often as it likes,
+  filemar redraws for them at most ten times a second.
 - **Events (0.3):** `EVENT_SELECTION` once a list's selection rests (250 ms), `EVENT_TAB` when a window shows
   another tab, `EVENT_THEME` and `EVENT_LANGUAGE` (every plugin's host side is updated; only subscribers are
   called), `EVENT_APP`: `APP_STARTED` right after the plugin subscribed (filemar is running by then), `APP_EXITING`
@@ -207,7 +214,10 @@ to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and 
   which list is active) read selections; `get_windows`' tabs say whether they are pinned, their group id (stable
   while the group exists), view and kind (folder, terminal, virtual). `get_commands` lists filemar's commands as the
   command palette does (id, title, shortcut, enabled in the window the user works in); `get_trash` the trash (an
-  opaque id, original path, deletion time, size, folder or not; read on a worker).
+  opaque id, original path, deletion time, size, folder or not; read on a worker). A list or selection is handed
+  over only up to 32 MB of names, paths and group names (`MAX_REPLY_TEXT`, about 200,000 items with long paths;
+  `get_selections` counts every list together): beyond that the call fails with `FAILED` and the plugin's log says
+  why, and `EVENT_SELECTION` is not sent for that selection (the log says so too).
 - **Selecting (0.5):** `select` replaces, adds to, removes from or toggles the selection of any list with items given
   by full path (names are not accepted: they are ambiguous in virtual folders), all items, none, the inverse or name
   patterns (`*.jpg;*.png`), and can focus an item. With `folder` set it answers `NOT_FOUND` unless the list shows

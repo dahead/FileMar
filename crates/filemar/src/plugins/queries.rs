@@ -13,9 +13,9 @@ use gpui::{App, BorrowAppContext as _};
 pub fn answer(plugin: &str, query: QueryId, request: Query, cx: &mut App) {
     let Some(replier) = Shared::get(cx).plugins.host().map(|h| h.replier()) else { return };
     let reply = match request {
-        Query::List(list) => info::list(&list, cx),
-        Query::Selection(list) => info::selection(&list, cx),
-        Query::Selections => info::selections(cx),
+        Query::List(list) => info::list(plugin, &list, cx),
+        Query::Selection(list) => info::selection(plugin, &list, cx),
+        Query::Selections => info::selections(plugin, cx),
         Query::Windows => info::windows(cx),
         Query::Commands => info::commands(cx),
         Query::Trash => return info::trash(query, replier, cx),

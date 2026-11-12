@@ -52,6 +52,11 @@ lists what the app must do.
   act_general}.rs` and are applied by the window in `app/plugin_*.rs`. A query must be answered exactly once: a
   list that is still loading keeps the answer (`list/select_paths.rs` `SelectAnswer`) and answers after the load;
   dropping it answers `NOT_FOUND`. Never block the UI thread on a plugin.
+- **Plugin traffic:** the host's events reach the UI through `plugins/pump.rs`, which applies what piled up in one
+  update. Changing `Shared` wakes every window's bars and every list: take plugin state that changes often without it
+  (`plugins/journal.rs` keeps logs and running calls behind a `RefCell`; a global nobody else observes, such as
+  `LogsChanged` or `plugins/folder_events.rs`' collector, wakes only its observers). Messages a plugin may send as
+  fast as it likes are paced in the host (`runtime/pace.rs`); folder events go through the one collector.
 - **Animations:** time-based, interruptible, ease-out, durations from `theme::metrics` (`MOTION_*`); request frames
   only while animating (`window.request_animation_frame()`); "Reduce motion" skips to the end state
   (`filemar-ui` skill §4).

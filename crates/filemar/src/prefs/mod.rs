@@ -192,6 +192,8 @@ impl SettingsDialog {
         cx.update_global::<Shared, _>(|s, _| s.plugins.message = None);
         // Settings changed elsewhere (menus, another window, an import) show at once.
         let observe = cx.observe_global::<Shared>(|_, cx| cx.notify());
+        // Plugin logs do not change the shared state (`plugins/journal.rs`).
+        let logs = cx.observe_global::<crate::plugins::LogsChanged>(|_, cx| cx.notify());
         // What was typed last is not lost when the window closes before the pause.
         let release = cx.on_release(|d, cx| d.flush_typed(cx));
         let platform = Shared::get(cx).platform;
@@ -220,7 +222,7 @@ impl SettingsDialog {
             typed: Vec::new(),
             typed_flush: None,
             _pump: task,
-            _subs: vec![sub, observe, release],
+            _subs: vec![sub, observe, logs, release],
         }
     }
 

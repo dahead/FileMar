@@ -1,6 +1,10 @@
 //! Brings the plugin host's events to the UI thread (the host's supervisor calls back on a thread of its own) and
 //! shows the user what concerns them: a plugin turned off after a crash or a hang, a failed command, a plugin that
 //! did not start.
+//!
+//! The events that piled up since the last wake-up are taken in one go ([`BATCH`] at most): the shared state then
+//! changes once for all of them – every window and list hears of it once – and the windows are refreshed once.
+//! Log lines, finished calls, queries and actions leave the shared state alone (`journal.rs`).
 
 use super::Notice;
 use crate::shared::Shared;
@@ -10,6 +14,9 @@ use filemar_plugin_host::client::{HostEvent, LossCause};
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{App, BorrowAppContext as _};
+
+/// At most this many events are taken in one update (the rest follow at once in the next).
+const BATCH: usize = 256;
 
 /// Hands the host's events to the UI thread; callable from any thread.
 #[derive(Clone)]
@@ -49,8 +56,14 @@ pub fn start(cx: &mut App) {
                 super::updates::check(None, true, cx);
             }
         });
-        while let Some(event) = rx.next().await {
-            cx.update(|cx| handle(event, cx));
+        while let Some(first) = rx.next().await {
+            let mut batch = vec![first];
+            while batch.len() < BATCH
+                && let Ok(event) = rx.try_recv()
+            {
+                batch.push(event);
+            }
+            cx.update(|cx| handle(batch, cx));
         }
     })
     .detach();
@@ -77,29 +90,41 @@ pub fn turn_off(id: &str, cx: &mut App) {
     cx.refresh_windows();
 }
 
-fn handle(event: HostEvent, cx: &mut App) {
-    let (notice, images) = cx.update_global::<Shared, _>(|s, _| {
-        let notice = s.plugins.apply(event);
-        if let Some(Notice::Disabled { id, cause, .. }) = &notice {
-            let why = match cause {
-                LossCause::Crash => PluginOff::Crashed,
-                LossCause::Hang => PluginOff::Hung,
-            };
-            s.settings.plugins_off.insert(id.clone(), why);
-            s.save_settings();
+/// Takes a batch of the host's events, in order.
+fn handle(batch: Vec<HostEvent>, cx: &mut App) {
+    let (mut repaint, mut logged, mut images) = (false, false, false);
+    for event in batch {
+        let notice = match Shared::get(cx).plugins.take_quiet(event, &mut logged) {
+            super::Taken::Quiet(notice) => notice,
+            super::Taken::Loud(event) => cx.update_global::<Shared, _>(|s, _| {
+                let notice = s.plugins.apply(event);
+                if let Some(Notice::Disabled { id, cause, .. }) = &notice {
+                    let why = match cause {
+                        LossCause::Crash => PluginOff::Crashed,
+                        LossCause::Hang => PluginOff::Hung,
+                    };
+                    s.settings.plugins_off.insert(id.clone(), why);
+                    s.save_settings();
+                }
+                images |= s.plugins.take_images_changed();
+                notice
+            }),
+        };
+        if let Some(notice) = notice {
+            // Columns, marks, icons, folder data, status items or progress may have changed with it.
+            repaint |= !matches!(notice, Notice::CallFailed { .. } | Notice::Query { .. });
+            show(notice, cx);
         }
-        (notice, s.plugins.take_images_changed())
-    });
+    }
+    if logged {
+        cx.set_global(super::LogsChanged);
+    }
     if images && cx.has_global::<crate::icons::Icons>() {
         cx.update_global::<crate::icons::Icons, _>(|icons, _| icons.clear());
-        cx.refresh_windows();
+        repaint = true;
     }
-    if let Some(notice) = notice {
-        // Columns, marks, icons or folder data may have changed with it.
-        if !matches!(notice, Notice::CallFailed { .. } | Notice::Query { .. } | Notice::Action { .. }) {
-            cx.refresh_windows();
-        }
-        show(notice, cx);
+    if repaint {
+        cx.refresh_windows();
     }
 }
 
@@ -134,13 +159,16 @@ pub fn show(notice: Notice, cx: &mut App) {
         Notice::Query { plugin, query, request } => super::queries::answer(&plugin, query, request, cx),
         Notice::Action { plugin, action } => super::actions::run(plugin, action, cx),
         Notice::FolderEvents(plugin) => {
-            let folders: Vec<std::path::PathBuf> = Windows::get(cx)
+            let mut folders: Vec<std::path::PathBuf> = Windows::get(cx)
                 .list
                 .iter()
                 .map(|w| w.handle)
                 .filter_map(|handle| handle.read_with(cx, |root, cx| root.plugin_folders(cx)).ok())
                 .flatten()
                 .collect();
+            // A folder shown in several lists is told once.
+            folders.sort_unstable();
+            folders.dedup();
             let plugins = &crate::shared::Shared::get(cx).plugins;
             for folder in folders {
                 plugins.folder_event_to(&plugin, &folder, filemar_plugin_api::abi::FOLDER_SHOWN);

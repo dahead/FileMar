@@ -17,8 +17,10 @@ pub mod act_tabs;
 pub mod actions;
 mod apply;
 pub mod events;
+pub mod folder_events;
 pub mod folders;
 mod info;
+mod journal;
 pub mod manage;
 pub mod notes;
 pub mod package;
@@ -37,15 +39,13 @@ pub mod virtual_folders;
 
 use filemar_core::settings::{PluginOff, Settings};
 use filemar_plugin_host::client::{
-    Action, CallId, Event, HostConfig, Invocation, LogLevel, LossCause, PluginHost, Query, QueryId, Theme,
+    Action, Event, HostConfig, Invocation, LossCause, PluginHost, Query, QueryId, Theme,
 };
 use filemar_plugin_host::manifest::{Incompatible, Installed, Manifest};
+pub use journal::{LogsChanged, Taken};
 use registry::Contributions;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-
-/// Log lines kept per plugin (shown in Settings → Plugins).
-const LOG_LINES: usize = 200;
 
 /// What a plugin is doing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,13 +99,6 @@ pub fn incompatible_text(why: Incompatible) -> String {
     }
 }
 
-/// One line of a plugin's log.
-#[derive(Clone, Debug)]
-pub struct LogLine {
-    pub level: LogLevel,
-    pub text: String,
-}
-
 /// Something the user should learn about (shown by [`pump`]).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Notice {
@@ -127,23 +120,6 @@ pub enum Notice {
     Query { plugin: String, query: QueryId, request: Query },
     /// The plugin asks filemar to do something ([`actions`]).
     Action { plugin: String, action: Action },
-}
-
-/// A command that runs: the window it was run from, its plugin and title, and how many lines the plugin had logged
-/// when it started (for the failure message).
-struct Call {
-    window: String,
-    plugin: String,
-    title: String,
-    logged: u64,
-}
-
-/// A plugin's newest log lines.
-#[derive(Default)]
-struct Log {
-    lines: VecDeque<LogLine>,
-    /// Lines written since the start, including those dropped.
-    written: u64,
 }
 
 /// The plugins of this process.
@@ -169,8 +145,8 @@ pub struct Plugins {
     started: HashSet<String>,
     /// Icon or thumbnail providers changed: the cached images must be made again ([`Plugins::take_images_changed`]).
     images_changed: bool,
-    logs: HashMap<String, Log>,
-    calls: HashMap<CallId, Call>,
+    /// Log lines and running commands ([`journal`]).
+    journal: std::cell::RefCell<journal::Journal>,
     host: Option<PluginHost>,
     /// Hands the host's events to the UI thread ([`pump`]); `None`: plugins are off in this process (self-test without the group `plugins`).
     events: Option<pump::EventSender>,
@@ -199,8 +175,7 @@ impl Plugins {
             language: filemar_core::i18n::language().code().to_owned(),
             started: HashSet::new(),
             images_changed: false,
-            logs: HashMap::new(),
-            calls: HashMap::new(),
+            journal: Default::default(),
             host: None,
             events: None,
             changes: manage::Changes::default(),
@@ -228,11 +203,6 @@ impl Plugins {
     /// The name of plugin `id` for messages.
     pub fn name(&self, id: &str) -> String {
         self.plugin(id).map_or_else(|| id.to_owned(), Plugin::name)
-    }
-
-    /// The log of plugin `id`, oldest line first.
-    pub fn log(&self, id: &str) -> impl DoubleEndedIterator<Item = &LogLine> {
-        self.logs.get(id).into_iter().flat_map(|log| &log.lines)
     }
 
     /// Takes the result of a scan of the plugin folder and starts / stops plugins to match `settings.plugins_off`.
@@ -308,13 +278,11 @@ impl Plugins {
     }
 
     /// Runs plugin command `key` (`plugin.<id>.<command>`) for window `window`; false if no such command runs.
-    pub fn invoke(&mut self, key: &str, window: &str, invocation: Invocation) -> bool {
+    pub fn invoke(&self, key: &str, window: &str, invocation: Invocation) -> bool {
         let (Some(host), Some(command)) = (&self.host, self.contributions.command(key)) else { return false };
         let invocation = Invocation { command: command.id.clone(), ..invocation };
         let call = host.invoke(&command.plugin, invocation);
-        let logged = self.logs.get(&command.plugin).map_or(0, |l| l.written);
-        let (plugin, title) = (command.plugin.clone(), command.title.clone());
-        self.calls.insert(call, Call { window: window.to_owned(), plugin, title, logged });
+        self.call_started(call, window, &command.plugin, &command.title);
         true
     }
 
@@ -347,25 +315,6 @@ impl Plugins {
         if let Some(host) = &self.host {
             host.send_event(plugin, event);
         }
-    }
-
-    /// The newest error `plugin` logged after its `logged`-th line.
-    fn error_since(&self, plugin: &str, logged: u64) -> Option<String> {
-        let log = self.logs.get(plugin)?;
-        let new = usize::try_from(log.written - logged).unwrap_or(usize::MAX);
-        log.lines.iter().rev().take(new).find(|l| l.level == LogLevel::Error).map(|l| l.text.clone())
-    }
-
-    fn push_log(&mut self, plugin: String, level: LogLevel, text: String) {
-        if matches!(level, LogLevel::Error | LogLevel::Warn) {
-            eprintln!("plugin {plugin}: {text}");
-        }
-        let log = self.logs.entry(plugin).or_default();
-        if log.lines.len() == LOG_LINES {
-            log.lines.pop_front();
-        }
-        log.lines.push_back(LogLine { level, text });
-        log.written += 1;
     }
 
     fn state_of(&self, id: &str) -> Option<&State> {

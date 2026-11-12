@@ -3,10 +3,10 @@
 //! generation), so the per-frame check is O(lists). A changed selection is told once it rests.
 
 use super::Root;
-use crate::list::FileList;
+use crate::list::{Budget, FileList, MAX_REPLY_TEXT};
 use crate::shared::Shared;
-use filemar_plugin_api::abi::{PANE_SECOND, PANE_TAB};
-use filemar_plugin_host::client::Event;
+use filemar_plugin_api::abi::{EVENT_SELECTION, PANE_SECOND, PANE_TAB};
+use filemar_plugin_host::client::{Event, LogLevel};
 use gpui::{App, Context, Entity, EntityId};
 use std::time::Duration;
 
@@ -86,7 +86,13 @@ impl Root {
 }
 
 fn tell(window: &str, list: &Entity<FileList>, tab: u64, pane: u32, cx: &App) {
-    let info = list.read(cx).plugin_selection_info();
+    let plugins = &Shared::get(cx).plugins;
+    let Ok(info) = list.read(cx).plugin_selection_info(&mut Budget::default()) else {
+        // Too large for one message: the plugins learn why in their log (`get_selection` fails the same way).
+        let text = format!("EVENT_SELECTION: not sent, more than {} MB of paths", MAX_REPLY_TEXT >> 20);
+        plugins.log_subscribers(EVENT_SELECTION, LogLevel::Warn, &text);
+        return;
+    };
     let event = Event::Selection {
         window: window.to_owned(),
         tab,
@@ -95,5 +101,5 @@ fn tell(window: &str, list: &Entity<FileList>, tab: u64, pane: u32, cx: &App) {
         paths: info.paths,
         focused: info.focused,
     };
-    Shared::get(cx).plugins.selection_changed(&event);
+    plugins.selection_changed(&event);
 }

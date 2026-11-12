@@ -110,6 +110,13 @@ impl super::Plugins {
         }
     }
 
+    /// Adds `text` to the log of every plugin subscribed to `events`.
+    pub fn log_subscribers(&self, events: u32, level: filemar_plugin_host::client::LogLevel, text: &str) {
+        for plugin in self.view.subscribers(events) {
+            self.push_log(plugin.to_owned(), level, text.to_owned());
+        }
+    }
+
     /// Window `window` shows another tab.
     pub fn tab_changed(&self, window: &str, tab: u64, folder: &str) {
         for plugin in self.view.subscribers(EVENT_TAB) {

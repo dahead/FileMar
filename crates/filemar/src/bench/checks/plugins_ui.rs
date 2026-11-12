@@ -8,6 +8,7 @@ use super::super::plugin_setup::FAULT_ID;
 use super::plugins::{State, call, checked, fields, selected, text, until};
 use crate::commands::Cmd;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 /// The fault plugin's virtual folder `id`.
@@ -41,6 +42,7 @@ fn until_confirming(limit: Duration, done: impl Fn(&State, &Env) -> bool + 'stat
 
 pub fn steps(v: &mut Vec<StepFn<State>>) {
     progress(v);
+    flood(v);
     marks(v);
     text_files(v);
     big_folder(v);
@@ -61,6 +63,57 @@ fn progress(v: &mut Vec<StepFn<State>>) {
     }));
     v.push(until(Duration::from_secs(15), move |s, e| s.off || in_bar(e).is_empty()));
     v.push(checked(move |_, e| e.check("Status bar progress: gone at its end", in_bar(e).is_empty(), "")));
+}
+
+/// Changes of the shared state since the start (counted from the flood on).
+static CHANGES: AtomicU64 = AtomicU64::new(0);
+/// [`CHANGES`] when the flood started.
+static FLOOD_START: AtomicU64 = AtomicU64::new(0);
+/// The counting observer is registered.
+static COUNTING: AtomicBool = AtomicBool::new(false);
+
+/// `flood`: log lines, progress updates and status item texts as fast as the plugin can send them. The shared state
+/// (whose change builds every window's bars and wakes every list) changes a few times, not for each message
+/// (`plugins/pump.rs`, the host's pacing), and the newest state arrives.
+fn flood(v: &mut Vec<StepFn<State>>) {
+    const N: usize = 300;
+    let last = N - 1;
+    v.push(checked(|_, e| {
+        if !COUNTING.swap(true, Ordering::Relaxed) {
+            let count = |_: &mut crate::app::Root, _: &mut gpui::Context<crate::app::Root>| {
+                CHANGES.fetch_add(1, Ordering::Relaxed);
+            };
+            e.root(|_, _, cx| cx.observe_global::<crate::shared::Shared>(count).detach());
+        }
+        FLOOD_START.store(CHANGES.load(Ordering::Relaxed), Ordering::Relaxed);
+    }));
+    call(v, |_| fields(&["flood", &N.to_string()]), |s, e| e.check("flood: answered", s.reply.ok, s.reply.text()));
+    let state = |e: &Env| {
+        let plugins = &e.shared().plugins;
+        let item = plugins.ui.status_items().iter().find(|i| i.plugin == FAULT_ID && i.id == "state");
+        let logged = plugins.log(FAULT_ID).back().map(|l| l.text.clone()).unwrap_or_default();
+        let card = plugins.notes.cards().any(|c| c.title == "Fault flood");
+        (item.map(|i| i.text.clone()).unwrap_or_default(), logged, card)
+    };
+    let arrived = move |e: &Env| {
+        let (item, logged, card) = state(e);
+        item == format!("Fault: flood {last}") && logged == format!("flood {last}") && !card
+    };
+    v.push(until(Duration::from_secs(10), move |s, e| s.off || arrived(e)));
+    v.push(checked(move |_, e| {
+        let changes = CHANGES.load(Ordering::Relaxed) - FLOOD_START.load(Ordering::Relaxed);
+        let (item, logged, card) = state(e);
+        e.check(
+            &format!("flood of {N} log lines, progress updates and status texts: the newest state arrives"),
+            arrived(e),
+            format!("item {item:?}, log {logged:?}, card shown {card}"),
+        );
+        e.check(
+            &format!("flood: the shared state changed {changes} times for {} messages", 3 * N),
+            changes <= 20,
+            String::new(),
+        );
+    }));
 }
 
 /// Folder `c/`: the "e" mark tints echo.txt's row, every text file gets its initial as a cell text.
@@ -211,6 +264,20 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
         let detail =
             own.map_or("own memory not available here".into(), |mb| format!("{mb:.1} MB (budget {budget:.0} MB)"));
         e.check("Own memory with the 100k virtual folder", ok, detail);
-        e.run(Cmd::CloseTab);
     }));
+    // After the memory check (the reply's short peak is not the folder's). Below the limit of a reply (`list/plugin_info.rs` `MAX_REPLY_TEXT`): a 100k list is handed over whole.
+    call(
+        v,
+        |_| fields(&["list"]),
+        move |s, e| {
+            let ms = s.reply.micros as f64 / 1000.0;
+            e.check(
+                &format!("get_list of the {files} items: {ms:.0} ms"),
+                s.reply.is(&files.to_string()) && s.reply.lines.len() == files,
+                s.reply.text(),
+            );
+            s.reply.lines = Vec::new();
+        },
+    );
+    v.push(checked(|_, e| e.run(Cmd::CloseTab)));
 }

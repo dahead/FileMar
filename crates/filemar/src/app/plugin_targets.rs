@@ -3,7 +3,7 @@
 
 use super::Root;
 use crate::icons::Icons;
-use crate::list::FileList;
+use crate::list::{Budget, FileList, TooLarge};
 use filemar_plugin_api::abi::{PANE_SECOND, PANE_TAB};
 use filemar_plugin_host::client::{ListInfo, SelectionInfo};
 use gpui::{App, Entity};
@@ -56,42 +56,64 @@ impl Root {
     }
 
     /// The state of a list for a plugin; `None` when there is no such list.
-    pub fn plugin_list(&self, tab: u64, pane: u32, cx: &App) -> Option<ListInfo> {
+    pub fn plugin_list(&self, tab: u64, pane: u32, cx: &App) -> Option<Result<ListInfo, TooLarge>> {
         let target = self.plugin_target(tab, pane)?;
-        let mut info = match &target.list {
-            Some(list) => list.read(cx).plugin_list_info(cx.try_global::<Icons>()),
-            None => ListInfo { folder: target.folder, ..Default::default() },
+        let info = match &target.list {
+            Some(list) => list.read(cx).plugin_list_info(cx.try_global::<Icons>(), &mut Budget::default()),
+            None => Ok(ListInfo { folder: target.folder, ..Default::default() }),
         };
-        (info.window, info.tab) = (self.id.clone(), target.tab);
-        info.pane = if target.second { PANE_SECOND } else { PANE_TAB };
-        Some(info)
+        Some(info.map(|mut info| {
+            (info.window, info.tab) = (self.id.clone(), target.tab);
+            info.pane = if target.second { PANE_SECOND } else { PANE_TAB };
+            info
+        }))
     }
 
     /// The selection of a list for a plugin (`recent`: this is the window the user works in); `None` when there
     /// is no such list.
-    pub fn plugin_selection(&self, tab: u64, pane: u32, recent: bool, cx: &App) -> Option<SelectionInfo> {
-        self.plugin_target(tab, pane).map(|target| self.selection_of(target, recent, cx))
+    pub fn plugin_selection(
+        &self,
+        tab: u64,
+        pane: u32,
+        recent: bool,
+        cx: &App,
+    ) -> Option<Result<SelectionInfo, TooLarge>> {
+        let target = self.plugin_target(tab, pane)?;
+        Some(self.selection_of(target, recent, &mut Budget::default(), cx))
     }
 
-    /// The selections of every tab's list and of the second list, in tab order.
-    pub fn plugin_selections(&self, recent: bool, out: &mut Vec<SelectionInfo>, cx: &App) {
+    /// The selections of every tab's list and of the second list, in tab order; together they stay in `budget`.
+    pub fn plugin_selections(
+        &self,
+        recent: bool,
+        out: &mut Vec<SelectionInfo>,
+        budget: &mut Budget,
+        cx: &App,
+    ) -> Result<(), TooLarge> {
         let tabs = self.tabs.tabs.iter().map(|t| (t.id, PANE_TAB));
         let second = self.second.is_some().then_some((0, PANE_SECOND));
         for (tab, pane) in tabs.chain(second) {
             if let Some(target) = self.plugin_target(tab, pane) {
-                out.push(self.selection_of(target, recent, cx));
+                out.push(self.selection_of(target, recent, budget, cx)?);
             }
         }
+        Ok(())
     }
 
-    fn selection_of(&self, target: Target, recent: bool, cx: &App) -> SelectionInfo {
+    fn selection_of(
+        &self,
+        target: Target,
+        recent: bool,
+        budget: &mut Budget,
+        cx: &App,
+    ) -> Result<SelectionInfo, TooLarge> {
         let active = recent && self.is_active_list(&target);
         let mut info = match &target.list {
-            Some(list) => list.read(cx).plugin_selection_info(),
+            Some(list) => list.read(cx).plugin_selection_info(budget)?,
             None => SelectionInfo { folder: target.folder, ..Default::default() },
         };
         (info.window, info.tab, info.active) = (self.id.clone(), target.tab, active);
         info.pane = if target.second { PANE_SECOND } else { PANE_TAB };
-        info
+        Ok(info)
     }
 }

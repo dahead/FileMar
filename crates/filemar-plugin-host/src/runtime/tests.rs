@@ -150,3 +150,46 @@ fn failed_load_answers_every_call() {
     assert!(sent.contains(&FromHost::Done { call: 21, ok: false }));
     assert!(sent.contains(&FromHost::Unloaded { plugin: 2 }));
 }
+
+/// A writer whose bytes the test reads back.
+#[derive(Clone, Default)]
+struct Wire(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl Write for Wire {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_writer_merges_a_flood_of_progress_updates() {
+    use crate::protocol::Action;
+    let wire = Wire::default();
+    let out = spawn_writer(wire.clone()).unwrap();
+    let update = |step: u32| FromHost::Act {
+        plugin: 1,
+        action: Action::ProgressUpdate { id: 5, fraction: step as f32 / 1000.0, text: format!("step {step}") },
+    };
+    for step in 0..=1000 {
+        out.send(update(step)).unwrap();
+    }
+    out.send(FromHost::Log { plugin: 1, level: LogLevel::Info, text: "done".into() }).unwrap();
+    // The newest update goes out once the interval ended, even though nothing follows it.
+    std::thread::sleep(pace::INTERVAL * 3);
+    drop(out);
+    let bytes = wire.0.lock().unwrap().clone();
+    let (mut input, mut buf, mut sent) = (bytes.as_slice(), Vec::new(), Vec::new());
+    while let Ok(message) = protocol::read_frame::<FromHost>(&mut input, &mut buf) {
+        sent.push(message);
+    }
+    let updates: Vec<&FromHost> = sent.iter().filter(|m| matches!(m, FromHost::Act { .. })).collect();
+    assert!(updates.len() <= 3, "{} updates sent", updates.len());
+    assert_eq!(updates.first(), Some(&&update(0)));
+    assert_eq!(updates.last(), Some(&&update(1000)));
+    assert!(sent.contains(&FromHost::Log { plugin: 1, level: LogLevel::Info, text: "done".into() }));
+}

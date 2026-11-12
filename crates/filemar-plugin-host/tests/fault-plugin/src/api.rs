@@ -11,12 +11,14 @@
 //! - `selection` (value: the focused path, data: the selected paths), `list` (value: items, data: names);
 //! - `windows` (data: `window <TAB> tab id <TAB> folder <TAB> pinned <TAB> group id <TAB> group <TAB> view`);
 //! - `tab <tab id|0> <action> <args…>` ([`tab_action`]), value: a new group's id;
-//! - `run <command id>`, `all <folder>` (the virtual folder "All files" lists `folder`).
+//! - `run <command id>`, `all <folder>` (the virtual folder "All files" lists `folder`);
+//! - `flood <n>`: as fast as it can, `n` log lines, `n` progress updates of one card and `n` texts of the status
+//!   item "state" (the last ones: `flood <n-1>`, `Fault: flood <n-1>`).
 
 use crate::api_ops;
 use filemar_plugin_api::{
-    Error, Host, ListColumn, ListRef, NavTarget, OperationResult, Pane, Select, SelectItems, SelectMode, TabAction,
-    View,
+    Error, Host, ListColumn, ListRef, NavTarget, OperationResult, Pane, ProgressFlags, Select, SelectItems,
+    SelectMode, TabAction, View,
 };
 use std::time::Instant;
 
@@ -117,6 +119,17 @@ fn call(host: Host, f: &[&str]) -> Answer {
         "run" => host.run_command(None, arg(1)).map_err(err).and_then(|()| none()),
         "all" => {
             crate::places::show_all(host, arg(1));
+            none()
+        }
+        "flood" => {
+            let n: u32 = arg(1).parse().map_err(|_| "bad count".to_owned())?;
+            let id = host.progress_start("Fault flood", ProgressFlags::NONE);
+            for i in 0..n {
+                host.info(&format!("flood {i}"));
+                host.progress_update(id, Some(i as f32 / n as f32), &format!("Step {i}"));
+                host.set_status_item("state", &format!("Fault: flood {i}"), "").map_err(err)?;
+            }
+            host.progress_end(id);
             none()
         }
         other => Err(format!("unknown call {other}")),

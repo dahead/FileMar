@@ -1,22 +1,25 @@
 //! The plugin's thread for everything that touches files: reading the tags of a shown folder's items (their marks
 //! go to filemar as the folder's data, the index learns them), and setting, renaming and deleting tags in files.
-//! Folder requests that pile up are merged; dropping the worker joins the thread (the host table is invalid after
-//! the plugin is dropped).
+//! Folder requests that pile up are merged, and the jobs of a round read their folders once at its end – not the
+//! watcher's echo of their own writes ([`crate::reread`]); dropping the worker joins the thread (the host table is
+//! invalid after the plugin is dropped).
 
 use crate::attrs;
+use crate::reread::{Echoes, Reread};
 use crate::shared::Shared;
 use filemar_plugin_api::{FolderData, ProgressFlags};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
+use std::time::Instant;
 
 /// Above this many files a job shows its progress in the status bar.
 const PROGRESS_FROM: usize = 200;
 
 pub enum Job {
-    /// Read the tags of a folder's items.
-    Folder(String),
+    /// Read the tags of a folder's items (`changed`: the folder watcher saw its items change).
+    Folder { folder: String, changed: bool },
     /// Add `tag` to the items that lack it – or, when every item has it, remove it from all.
     Toggle { paths: Vec<String>, tag: String },
     /// Rename a tag in the files that have it.
@@ -67,10 +70,11 @@ impl Drop for Worker {
 }
 
 fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
+    let mut echoes = Echoes::default();
     while let Ok(job) = rx.recv() {
         let mut jobs = vec![job];
         jobs.extend(rx.try_iter());
-        let mut folders: Vec<String> = Vec::new();
+        let mut reread = Reread::default();
         let mut verify: Vec<Option<String>> = Vec::new();
         for job in jobs {
             if stop.load(Ordering::Relaxed) {
@@ -78,13 +82,14 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
             }
             match job {
                 // Merged: each folder once, after the other jobs of this round.
-                Job::Folder(folder) => {
-                    folders.retain(|f| *f != folder);
-                    folders.push(folder);
+                Job::Folder { folder, changed } => {
+                    if !(changed && echoes.is_echo(&folder, Instant::now())) {
+                        reread.folder(folder);
+                    }
                 }
-                Job::Toggle { paths, tag } => crate::jobs::toggle(shared, &paths, &tag, stop),
-                Job::Rename { old, new } => crate::jobs::rename(shared, &old, &new, stop),
-                Job::Delete(tag) => crate::jobs::delete(shared, &tag, stop),
+                Job::Toggle { paths, tag } => crate::jobs::toggle(shared, &paths, &tag, stop, &mut reread),
+                Job::Rename { old, new } => crate::jobs::rename(shared, &old, &new, stop, &mut reread),
+                Job::Delete(tag) => crate::jobs::delete(shared, &tag, stop, &mut reread),
                 // Merged like the folders: each tag once ("all" covers every tag).
                 Job::Verify(tag) => {
                     if !verify.contains(&tag) {
@@ -92,21 +97,16 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
                     }
                 }
                 Job::Pick(paths) => crate::dialogs::pick(shared, paths),
-                Job::Republish => {
-                    for folder in shared.recent() {
-                        if !folders.contains(&folder) {
-                            folders.push(folder);
-                        }
-                    }
-                }
+                Job::Republish => shared.recent().into_iter().for_each(|f| reread.folder(f)),
             }
         }
-        for folder in folders {
+        for folder in &reread.folders {
             if stop.load(Ordering::Relaxed) {
                 return;
             }
-            publish_folder(shared, &folder, stop);
+            publish_folder(shared, folder, stop);
         }
+        echoes.wrote(reread.written, Instant::now());
         let all = verify.contains(&None);
         for tag in verify.iter().filter(|tag| !all || tag.is_none()) {
             crate::views::verify(shared, tag.as_deref(), stop);

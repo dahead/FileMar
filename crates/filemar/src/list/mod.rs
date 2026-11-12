@@ -55,7 +55,7 @@ pub use details::type_fallback;
 #[allow(unused_imports)]
 pub use drag::CutMark;
 pub use filtering::FindState;
-pub use plugin_info::path_text;
+pub use plugin_info::{Budget, MAX_REPLY_TEXT, TooLarge, path_text};
 pub use search::Scope;
 #[allow(unused_imports)]
 pub use show::StatusText;

@@ -1,5 +1,6 @@
+use super::journal::LOG_LINES;
 use super::*;
-use filemar_plugin_host::client::{Contribution, HostEvent};
+use filemar_plugin_host::client::{Contribution, HostEvent, LogLevel};
 use std::collections::BTreeMap;
 
 /// The plugin API version of this filemar, as a manifest names it.
@@ -110,9 +111,8 @@ fn a_status_message_goes_to_the_status_bar() {
 fn a_failed_call_names_the_error_logged_during_it() {
     let mut p = plugins(&["a"]);
     p.apply(HostEvent::Log { plugin: "a".into(), level: LogLevel::Error, text: "old".into() });
-    let logged = p.logs["a"].written;
-    p.calls.insert(7, Call { window: "w1".into(), plugin: "a".into(), title: "Tag".into(), logged });
-    p.calls.insert(8, Call { window: "w1".into(), plugin: "a".into(), title: "Tag".into(), logged });
+    p.call_started(7, "w1", "a", "Tag");
+    p.call_started(8, "w1", "a", "Tag");
     let failed = |p: &mut Plugins, call| match p.apply(HostEvent::CallDone { call, ok: false }) {
         Some(Notice::CallFailed { text, .. }) => text,
         other => panic!("{other:?}"),
@@ -128,7 +128,8 @@ fn the_log_keeps_the_newest_lines() {
     for i in 0..LOG_LINES + 5 {
         p.apply(HostEvent::Log { plugin: "a".into(), level: LogLevel::Info, text: i.to_string() });
     }
-    let lines: Vec<&str> = p.log("a").map(|l| l.text.as_str()).collect();
+    let log = p.log("a");
+    let lines: Vec<&str> = log.iter().map(|l| l.text.as_str()).collect();
     assert_eq!((lines.len(), lines[0]), (LOG_LINES, "5"));
 }
 
@@ -209,4 +210,23 @@ fn large_folder_data_no_list_shows_is_dropped() {
     assert!(p.folders.get(Path::new("/shown")).is_some(), "a list holds it");
     let same = |a: &std::sync::Arc<_>, b: &std::sync::Arc<_>| std::sync::Arc::ptr_eq(a, b);
     assert!(same(&shown, &p.folders.get(Path::new("/shown")).unwrap()));
+}
+
+#[test]
+fn logs_calls_queries_and_actions_leave_the_shared_state_alone() {
+    // `take_quiet` takes `&self`: the pump hands these events over without changing the shared state.
+    let p: &Plugins = &plugins(&["a"]);
+    let mut logged = false;
+    let log = HostEvent::Log { plugin: "a".into(), level: LogLevel::Error, text: "oops".into() };
+    assert!(matches!(p.take_quiet(log, &mut logged), Taken::Quiet(None)));
+    assert!(logged && p.log("a").back().is_some_and(|l| l.text == "oops"));
+    p.call_started(3, "w1", "a", "Tag");
+    let done = p.take_quiet(HostEvent::CallDone { call: 3, ok: false }, &mut logged);
+    assert!(matches!(done, Taken::Quiet(Some(Notice::CallFailed { .. }))));
+    let action = filemar_plugin_host::client::Action::ProgressEnd(1);
+    let act = HostEvent::Action { plugin: "a".into(), action: action.clone() };
+    let taken = p.take_quiet(act, &mut logged);
+    assert!(matches!(taken, Taken::Quiet(Some(Notice::Action { action: a, .. })) if a == action));
+    let data = HostEvent::FolderCleared { plugin: "a".into(), folder: "/x".into() };
+    assert!(matches!(p.take_quiet(data, &mut logged), Taken::Loud(_)));
 }

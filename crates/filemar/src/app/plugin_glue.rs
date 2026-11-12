@@ -10,7 +10,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_plugin_host::client::{Invocation, LossCause};
-use gpui::{AppContext as _, BorrowAppContext as _, Context, WeakEntity, Window};
+use gpui::{AppContext as _, Context, WeakEntity, Window};
 use std::path::{Path, PathBuf};
 
 /// What a plugin command runs on, when not on the active list.
@@ -33,7 +33,7 @@ impl Root {
             None => self.list_invocation(cx),
         };
         let window = self.id.clone();
-        let ran = cx.update_global::<Shared, _>(|s, _| s.plugins.invoke(key, &window, invocation));
+        let ran = Shared::get(cx).plugins.invoke(key, &window, invocation);
         if !ran {
             self.show_message(t("This plugin command is no longer available.").to_owned(), true, cx);
         }

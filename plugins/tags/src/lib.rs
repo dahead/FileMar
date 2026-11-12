@@ -11,6 +11,7 @@
 mod attrs;
 mod dialogs;
 mod jobs;
+mod reread;
 mod shared;
 mod store;
 mod views;
@@ -143,9 +144,10 @@ impl Plugin for Tags {
 
     fn event(&mut self, event: &Event<'_>) {
         match *event {
-            Event::Folder { folder, .. } => {
+            Event::Folder { folder, reason } => {
                 self.shared.remember(folder);
-                self.worker.send(Job::Folder(folder.to_owned()));
+                let changed = reason == filemar_plugin_api::FolderReason::Changed;
+                self.worker.send(Job::Folder { folder: folder.to_owned(), changed });
             }
             Event::Dialog { id, button, text, choice } => {
                 self.dialogs.answer(&self.shared, &self.worker, id, button, text, choice);

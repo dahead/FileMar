@@ -41,7 +41,7 @@ pub const EVENT_SETTING: u32 = 1 << 19;
 pub const FOLDER_SHOWN: u32 = 1;
 /// The user refreshed the folder (F5).
 pub const FOLDER_REFRESHED: u32 = 2;
-/// The folder watcher saw items of the folder change.
+/// The folder watcher saw items of the folder change (a folder that keeps changing: at most every 2 s).
 pub const FOLDER_CHANGED: u32 = 3;
 
 /// [`FmEvent::reason`] of [`EVENT_APP`]: filemar's first window is open (sent to a plugin once, right after it

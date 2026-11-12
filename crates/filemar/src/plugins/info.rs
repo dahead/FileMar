@@ -3,35 +3,52 @@
 
 use super::targets::{recent_window, window_of};
 use crate::commands::{COMMANDS, keymap};
+use crate::list::{Budget, MAX_REPLY_TEXT, TooLarge};
 use crate::shared::Shared;
 use crate::windows::Windows;
-use filemar_plugin_host::client::{CommandInfo, ListRef, QueryId, Replier, Reply, TrashItem};
+use filemar_plugin_host::client::{CommandInfo, ListRef, LogLevel, QueryId, Replier, Reply, TrashItem};
 use gpui::App;
 
+/// `FAILED` for a reply larger than [`MAX_REPLY_TEXT`]; the plugin's log says why.
+fn too_large(plugin: &str, call: &str, cx: &App) -> Reply {
+    let text = format!("{call}: too large to hand over (more than {} MB of names and paths)", MAX_REPLY_TEXT >> 20);
+    Shared::get(cx).plugins.push_log(plugin.to_owned(), LogLevel::Warn, text);
+    Reply::FAILED
+}
+
 /// The state of the list `list` names.
-pub fn list(list: &ListRef, cx: &App) -> Reply {
-    window_of(list, cx)
-        .and_then(|h| h.read_with(cx, |root, cx| root.plugin_list(list.tab, list.pane, cx)).ok().flatten())
-        .map_or(Reply::NOT_FOUND, Reply::List)
+pub fn list(plugin: &str, list: &ListRef, cx: &App) -> Reply {
+    let info = window_of(list, cx)
+        .and_then(|h| h.read_with(cx, |r, cx| r.plugin_list(list.tab, list.pane, cx)).ok().flatten());
+    match info {
+        None => Reply::NOT_FOUND,
+        Some(Ok(info)) => Reply::List(info),
+        Some(Err(TooLarge)) => too_large(plugin, "get_list", cx),
+    }
 }
 
 /// The selection of the list `list` names.
-pub fn selection(list: &ListRef, cx: &App) -> Reply {
+pub fn selection(plugin: &str, list: &ListRef, cx: &App) -> Reply {
     let Some(handle) = window_of(list, cx) else { return Reply::NOT_FOUND };
     let recent = recent_window(cx) == Some(handle);
-    handle
-        .read_with(cx, |root, cx| root.plugin_selection(list.tab, list.pane, recent, cx))
-        .ok()
-        .flatten()
-        .map_or(Reply::NOT_FOUND, |s| Reply::Selections(vec![s]))
+    let info = handle.read_with(cx, |root, cx| root.plugin_selection(list.tab, list.pane, recent, cx)).ok().flatten();
+    match info {
+        None => Reply::NOT_FOUND,
+        Some(Ok(info)) => Reply::Selections(vec![info]),
+        Some(Err(TooLarge)) => too_large(plugin, "get_selection", cx),
+    }
 }
 
 /// The selections of every list of every window, windows in the order they were opened.
-pub fn selections(cx: &App) -> Reply {
+pub fn selections(plugin: &str, cx: &App) -> Reply {
     let recent = recent_window(cx);
-    let mut out = Vec::new();
+    let (mut out, mut budget) = (Vec::new(), Budget::default());
     for handle in handles(cx) {
-        let _ = handle.read_with(cx, |root, cx| root.plugin_selections(recent == Some(handle), &mut out, cx));
+        let read =
+            handle.read_with(cx, |root, cx| root.plugin_selections(recent == Some(handle), &mut out, &mut budget, cx));
+        if let Ok(Err(TooLarge)) = read {
+            return too_large(plugin, "get_selections", cx);
+        }
     }
     Reply::Selections(out)
 }

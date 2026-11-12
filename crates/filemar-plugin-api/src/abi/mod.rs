@@ -317,7 +317,7 @@ pub struct FmHostApi {
     pub register_menu_bar_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmMenuBarItem) -> FmStatus,
     /// An item in the status bar of every window; see [`FmStatusItem`].
     pub register_status_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmStatusItem) -> FmStatus,
-    /// Changes a status bar item's text and tooltip.
+    /// Changes a status bar item's text and tooltip (paced like `progress_update`).
     pub set_status_item: unsafe extern "C" fn(host: *mut c_void, id: FmStr, text: FmStr, tooltip: FmStr) -> FmStatus,
     /// A provider of icons, thumbnails, previews or properties for some file types; see [`FmProvider`].
     pub register_provider: unsafe extern "C" fn(host: *mut c_void, provider: *const FmProvider) -> FmStatus,
@@ -333,7 +333,8 @@ pub struct FmHostApi {
     pub show_dialog: unsafe extern "C" fn(host: *mut c_void, dialog: *const FmDialog) -> u64,
     // ---- Information ([`info`]) ----
     /// The state of a list ([`FmListRef`]; null: the focused list of the window the user works in), handed to
-    /// `sink`. `NOT_FOUND` when there is no such list. Blocks until filemar answered.
+    /// `sink`. `NOT_FOUND` when there is no such list; `FAILED` when its names and paths exceed 32 MB. Blocks until
+    /// filemar answered.
     pub get_list: unsafe extern "C" fn(
         host: *mut c_void,
         list: *const FmListRef,
@@ -369,7 +370,8 @@ pub struct FmHostApi {
     /// (0: unknown flags). With [`PROGRESS_CANCELLABLE`] it can be cancelled: a click sends `EVENT_PROGRESS` and
     /// makes `progress_cancelled` true.
     pub progress_start: unsafe extern "C" fn(host: *mut c_void, title: FmStr, flags: u32) -> u64,
-    /// Moves the progress (`fraction` 0..=1; below 0: unknown) and sets its text (empty: unchanged).
+    /// Moves the progress (`fraction` 0..=1; below 0: unknown) and sets its text (empty: unchanged). Call it as often
+    /// as you like: the host sends at most ten updates a second per card, the newest last.
     pub progress_update: unsafe extern "C" fn(host: *mut c_void, id: u64, fraction: f32, text: FmStr),
     /// Removes the progress card.
     pub progress_end: unsafe extern "C" fn(host: *mut c_void, id: u64),
@@ -392,7 +394,8 @@ pub struct FmHostApi {
     pub register_virtual_folder: unsafe extern "C" fn(host: *mut c_void, folder: *const FmVirtualFolder) -> FmStatus,
     // ---- Information (API 0.5) ----
     /// The selection of a list (null: the focused list of the window the user works in), handed to `sink` as one
-    /// [`FmSelectionInfo`]. `NOT_FOUND` when there is no such list. Blocks until filemar answered.
+    /// [`FmSelectionInfo`]. `NOT_FOUND` when there is no such list; `FAILED` when its paths exceed 32 MB (for
+    /// `get_selections`: all lists together). Blocks until filemar answered.
     pub get_selection: unsafe extern "C" fn(
         host: *mut c_void,
         list: *const FmListRef,

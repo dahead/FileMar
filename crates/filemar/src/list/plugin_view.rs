@@ -57,11 +57,12 @@ impl FileList {
         self.plugins.read = Some((folders, view, self.folder.clone(), self.listing.len()));
     }
 
-    /// Tells the plugins that subscribed to folder events about the shown folder (`reason`: `FOLDER_*`). Not for
-    /// virtual folders, archives and search results.
-    pub(super) fn notify_plugins(&self, reason: u32, cx: &App) {
+    /// Tells the plugins that subscribed to folder events about the shown folder (`reason`: `FOLDER_*`), through
+    /// the one collector of folder events (`plugins/folder_events.rs`). Not for virtual folders, archives and search
+    /// results.
+    pub(super) fn notify_plugins(&self, reason: u32, cx: &mut App) {
         if let Some(folder) = self.plugin_folder() {
-            Shared::get(cx).plugins.folder_event(folder, reason);
+            crate::plugins::folder_events::event(folder, reason, cx);
         }
     }
 

@@ -117,7 +117,7 @@ fn log(i: usize, key: usize, p: &Palette, cx: &mut Context<SettingsDialog>) -> D
     let Some(id) = plugins.installed[i].id() else { return div() };
     let mut lines = div().flex().flex_col();
     let mut empty = true;
-    for line in plugins.log(id).rev() {
+    for line in plugins.log(id).iter().rev() {
         empty = false;
         let color = match line.level {
             LogLevel::Error => error_color(p),

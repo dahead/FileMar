@@ -1,10 +1,12 @@
 //! The worker's jobs that change files: toggling a tag on items, renaming and deleting a tag everywhere the index
-//! knows it. Afterwards the index is saved, the folders of the changed items and the virtual folders are read
-//! again, and the status bar says what happened – or why a file could not take its tags.
+//! knows it. Afterwards the index is saved, the virtual folders are read again, the folders of the changed items
+//! are read again at the end of the worker's round ([`Reread`]), and the status bar says what happened – or why a
+//! file could not take its tags.
 
 use crate::attrs;
+use crate::reread::Reread;
 use crate::shared::Shared;
-use crate::worker::{for_each_path, parents, publish_folder};
+use crate::worker::{for_each_path, parents};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
@@ -43,7 +45,7 @@ impl Failures {
 }
 
 /// Adds `tag` to the items of `paths` that lack it; when all have it, removes it from all.
-pub fn toggle(shared: &Shared, paths: &[String], tag: &str, stop: &AtomicBool) {
+pub fn toggle(shared: &Shared, paths: &[String], tag: &str, stop: &AtomicBool, reread: &mut Reread) {
     let current: Vec<Vec<String>> = paths.iter().map(|p| attrs::read(Path::new(p)).unwrap_or_default()).collect();
     let remove = !current.is_empty() && current.iter().all(|tags| tags.iter().any(|t| t == tag));
     let mut failures = Failures::default();
@@ -63,7 +65,7 @@ pub fn toggle(shared: &Shared, paths: &[String], tag: &str, stop: &AtomicBool) {
             Err(e) => failures.note(path, &e),
         }
     });
-    finish(shared, &changed, stop);
+    finish(shared, &changed, reread);
     if !failures.report(shared) {
         let n = changed.len();
         let text = if remove {
@@ -79,7 +81,7 @@ pub fn toggle(shared: &Shared, paths: &[String], tag: &str, stop: &AtomicBool) {
 }
 
 /// Renames tag `old` to `new`: in the definitions, the marks and every file the index knows to have it.
-pub fn rename(shared: &Shared, old: &str, new: &str, stop: &AtomicBool) {
+pub fn rename(shared: &Shared, old: &str, new: &str, stop: &AtomicBool, reread: &mut Reread) {
     let paths = shared.store().items(Some(old));
     let mut failures = Failures::default();
     let mut changed: Vec<(String, Vec<String>)> = Vec::new();
@@ -109,15 +111,15 @@ pub fn rename(shared: &Shared, old: &str, new: &str, stop: &AtomicBool) {
         }
         let _ = store.save_tags();
     }
-    finish(shared, &changed, stop);
-    republish_recent(shared, stop);
+    finish(shared, &changed, reread);
+    republish_recent(shared, reread);
     if !failures.report(shared) {
         shared.host.show_status(&shared.text("Renamed the tag “{}” to “{}”", &[old, new]), false);
     }
 }
 
 /// Removes tag `name` from every file the index knows to have it and forgets the tag.
-pub fn delete(shared: &Shared, name: &str, stop: &AtomicBool) {
+pub fn delete(shared: &Shared, name: &str, stop: &AtomicBool, reread: &mut Reread) {
     let paths = shared.store().items(Some(name));
     let mut failures = Failures::default();
     let mut changed: Vec<(String, Vec<String>)> = Vec::new();
@@ -139,15 +141,16 @@ pub fn delete(shared: &Shared, name: &str, stop: &AtomicBool) {
         }
         let _ = store.save_tags();
     }
-    finish(shared, &changed, stop);
-    republish_recent(shared, stop);
+    finish(shared, &changed, reread);
+    republish_recent(shared, reread);
     if !failures.report(shared) {
         shared.host.show_status(&shared.text("Deleted the tag “{}”", &[name]), false);
     }
 }
 
-/// Records the changed items, saves the index and reads their folders and the virtual folders again.
-fn finish(shared: &Shared, changed: &[(String, Vec<String>)], stop: &AtomicBool) {
+/// Records the changed items, saves the index, reads the virtual folders again and has the items' folders read
+/// again.
+fn finish(shared: &Shared, changed: &[(String, Vec<String>)], reread: &mut Reread) {
     {
         let mut store = shared.store();
         for (path, tags) in changed {
@@ -158,14 +161,12 @@ fn finish(shared: &Shared, changed: &[(String, Vec<String>)], stop: &AtomicBool)
     }
     let paths: Vec<String> = changed.iter().map(|(p, _)| p.clone()).collect();
     for folder in parents(&paths) {
-        publish_folder(shared, &folder, stop);
+        reread.wrote(folder);
     }
     shared.refresh_views();
 }
 
-/// Reads the folders shown lately again (their marks name tags whose look changed).
-fn republish_recent(shared: &Shared, stop: &AtomicBool) {
-    for folder in shared.recent() {
-        publish_folder(shared, &folder, stop);
-    }
+/// Has the folders shown lately read again (their marks name tags whose look changed).
+fn republish_recent(shared: &Shared, reread: &mut Reread) {
+    shared.recent().into_iter().for_each(|f| reread.folder(f));
 }
