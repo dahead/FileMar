@@ -1,6 +1,6 @@
 id = "dupes"
 name = "Duplicate finder"
-version = "1.1.0"
+version = "1.1.1"
 author = "filemar"
 description = "Finds files with the same contents in the selected folders and lists them in a virtual folder, grouped per content, where the copies to keep or delete are picked and deleted."
 url = "https://codeberg.org/dahead/FileMar"

@@ -4,7 +4,7 @@
 # plugin.toml.
 [package]
 name = "filemar-dupes-plugin"
-version = "1.1.0"
+version = "1.1.1"
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true

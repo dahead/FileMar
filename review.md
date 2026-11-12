@@ -744,7 +744,7 @@ Without a test of their own (derived from the code, tried by hand in the self-te
 them): the picker, the drag volumes, the thumbnail key, the eject, the import question, the plugins' worker paths.
 Still to be tried on Windows, where the code was only compiled for the platform crate: `Files::make_link`
 (`windows/files.rs`), the three `failure::report` calls, cloud folders in sizes (`enter_link`). The versions in
-`plugin.toml` of Tags and Dupes were not raised.
+`plugin.toml` of Tags and Dupes were raised after 4.4 (1.1.1).
 
 ### Stage 3 – security
 
@@ -806,7 +806,7 @@ sign` (an Ed25519 SSH key for releases only) instead of minisign, so neither mac
 - A path the sandbox cannot bind (not seen, but possible with unusual mounts) gets no thumbnail and a "failed"
   mark, where it got one before; there is no fallback to an unsandboxed run on purpose.
 - An older filemar refuses a `plugin.toml` with `update_key` (it rejects unknown fields): plugins are updated
-  after filemar. The versions in `plugin.toml` were not raised.
+  after filemar. After 4.4: filemar 0.2.0; Git 1.2.1, Dupes 1.1.1, Tags 1.1.1 (Blu-ray unchanged, 1.2.0).
 - One self-test run of three failed the check "Own memory with the 100k virtual folder" (122.8 MB, budget 100):
   in that run the own memory was already 49.5 MB after the start instead of 14 MB. It was the first start after
   the headless state moved; the two runs after it passed with the usual numbers. The cause was not found.
@@ -844,7 +844,7 @@ before stage 4: no regression against `baseline-dh-archmini.json`.
   a change by another program merged into that echo is read only with the folder's next event). Self-test
   (`plugins`): a flood of 300 log lines, progress updates and status texts changes the shared state 3 times (before:
   once per message, 900) and the newest state arrives; `get_list` of the 100k virtual folder 143–144 ms. Not changed
-  here: a selection event still carries every path (an API change, 7.2), the Tags plugin's version was not raised.
+  here: a selection event still carries every path (an API change, 7.2).
 - Also found (for 4.6): `ops/mod.rs`: the operations pump asks `busy()` through `update_global::<Operations>`,
   which runs `Root::ops_changed` (and a notify) twice per 200 ms poll.
 

@@ -1,6 +1,6 @@
 id = "tags"
 name = "File tags"
-version = "1.1.0"
+version = "1.1.1"
 author = "filemar"
 description = "Tags files and folders with colored tags that travel with them (stored in the files), shows them as colored marks, sorts, groups and filters by them and lists every tagged item in the navigation pane."
 url = "https://codeberg.org/dahead/FileMar"

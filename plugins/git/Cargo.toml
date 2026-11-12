@@ -2,7 +2,7 @@
 # bar. A separate package (plugin.toml, scripts/plugins.sh); its version is the one in plugin.toml.
 [package]
 name = "filemar-git-plugin"
-version = "1.2.0"
+version = "1.2.1"
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true

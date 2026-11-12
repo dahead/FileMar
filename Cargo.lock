@@ -1906,7 +1906,7 @@ dependencies = [
 
 [[package]]
 name = "filemar"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "dhat",
@@ -1939,7 +1939,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-dupes-plugin"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "filemar-plugin-api",
  "tempfile",
@@ -1980,14 +1980,14 @@ dependencies = [
 
 [[package]]
 name = "filemar-git-plugin"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "filemar-plugin-api",
 ]
 
 [[package]]
 name = "filemar-platform"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "criterion",
  "filemar-core",
@@ -2014,11 +2014,11 @@ dependencies = [
 
 [[package]]
 name = "filemar-plugin-api"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "filemar-plugin-host"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "filemar-platform",
  "filemar-plugin-api",
@@ -2031,7 +2031,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-tags-plugin"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "filemar-plugin-api",
  "libc",
