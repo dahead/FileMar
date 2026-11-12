@@ -2,13 +2,43 @@
 //! a fast native [`DirReader`] with full attributes; [`StdDirReader`] is the portable fallback.
 
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::fs::Metadata;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// What a walk that adds up sizes has to know about the file systems at and below its root
+/// ([`DirReader::volumes`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Volumes {
+    /// Folders below the root where another file system is mounted. They count as a folder and are not entered:
+    /// what lies there takes no room on the root's disk (another disk, a network share, `/proc`).
+    pub mount_points: HashSet<PathBuf>,
+    /// The root lies in a file system whose file sizes are invented (`/proc/kcore` "has" 128 TB): its files are
+    /// counted, their bytes are not.
+    pub no_sizes: bool,
+}
+
+impl Volumes {
+    /// Whether a walk enters the folder `path` whose entry has `attrs`: not a mount point, and a link only where
+    /// the platform says so (cloud folders).
+    pub fn enters(&self, reader: &dyn DirReader, path: &Path, attrs: u32) -> bool {
+        if attrs & ATTR_REPARSE != 0 {
+            return reader.enter_link(path);
+        }
+        !self.mount_points.contains(path)
+    }
+}
+
 pub trait DirReader: Send + Sync {
+    /// The file systems at and below `root`, read once before a walk that adds up sizes. Default: nothing known,
+    /// everything is entered and counted.
+    fn volumes(&self, _root: &Path) -> Volumes {
+        Volumes::default()
+    }
+
     /// Calls `visit` for every entry of `dir` (without `.` and `..`). Links are reported, not followed:
     /// a link to a folder has `ATTR_DIRECTORY | ATTR_REPARSE`.
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()>;

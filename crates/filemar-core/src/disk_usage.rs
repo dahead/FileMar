@@ -79,6 +79,7 @@ pub fn scan(
         parent: 0,
         children: Vec::new(),
     });
+    let volumes = reader.volumes(root);
     let mut stack: Vec<(u32, PathBuf)> = vec![(0, root.to_path_buf())];
     let mut totals = ScanProgress::default();
     let mut last = Instant::now();
@@ -92,23 +93,26 @@ pub fn scan(
         let _ = reader.read_dir(&dir, &mut |name, meta| {
             if meta.attrs & ATTR_DIRECTORY != 0 {
                 totals.folders += 1;
-                if meta.attrs & ATTR_REPARSE == 0 {
+                // Links only where the platform enters them (cloud folders), never another file system.
+                let plain = meta.attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty();
+                if plain || volumes.enters(reader, &dir.join(name), meta.attrs) {
                     folders.push(name.to_string_lossy().into_owned());
                 }
                 return;
             }
+            let size = if volumes.no_sizes { 0 } else { meta.size };
             totals.files += 1;
-            totals.bytes += meta.size;
+            totals.bytes += size;
             if files.len() < FILES_PER_FOLDER {
-                files.push((name.to_string_lossy().into_owned(), meta.size));
+                files.push((name.to_string_lossy().into_owned(), size));
                 return;
             }
             let (min_at, min) = files.iter().enumerate().map(|(i, f)| (i, f.1)).min_by_key(|f| f.1).unwrap_or((0, 0));
             // The smallest of the kept files and the new one: the smaller goes to the "smaller files".
-            let dropped = if meta.size > min {
-                std::mem::replace(&mut files[min_at], (name.to_string_lossy().into_owned(), meta.size)).1
+            let dropped = if size > min {
+                std::mem::replace(&mut files[min_at], (name.to_string_lossy().into_owned(), size)).1
             } else {
-                meta.size
+                size
             };
             rest_size += dropped;
             rest_files += 1;

@@ -85,6 +85,54 @@ fn unescape_octal(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// File systems that show the kernel's state as files; their sizes are invented (`/proc/kcore`: 128 TB).
+const PSEUDO_FS: &[&str] = &[
+    "proc",
+    "sysfs",
+    "devpts",
+    "cgroup",
+    "cgroup2",
+    "securityfs",
+    "debugfs",
+    "tracefs",
+    "configfs",
+    "pstore",
+    "bpf",
+    "binfmt_misc",
+    "fusectl",
+    "efivarfs",
+    "selinuxfs",
+];
+
+/// The file systems at and below `root`, from the text of `/proc/self/mountinfo`: the mount points below it, and
+/// whether `root` itself lies in a file system with invented sizes (the mount with the longest path that holds
+/// it; of two mounts at one path the later one covers the earlier).
+pub fn parse_volumes(text: &str, root: &Path) -> filemar_core::dir_reader::Volumes {
+    let mut volumes = filemar_core::dir_reader::Volumes::default();
+    let mut holder = 0;
+    for line in text.lines() {
+        let Some((left, right)) = line.split_once(" - ") else { continue };
+        let Some(mount_point) = left.split(' ').nth(4).map(unescape_octal) else { continue };
+        let fs = right.split(' ').next().unwrap_or_default();
+        let mount_point = PathBuf::from(mount_point);
+        if root.starts_with(&mount_point) {
+            let depth = mount_point.components().count();
+            if depth >= holder {
+                holder = depth;
+                volumes.no_sizes = PSEUDO_FS.contains(&fs);
+            }
+        } else if mount_point.starts_with(root) {
+            volumes.mount_points.insert(mount_point);
+        }
+    }
+    volumes
+}
+
+/// [`parse_volumes`] of the mounts as they are now.
+pub fn volumes(root: &Path) -> filemar_core::dir_reader::Volumes {
+    parse_volumes(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default(), root)
+}
+
 const NETWORK_FS: &[&str] =
     &["nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "fuse.rclone", "davfs", "fuse.davfs2", "9p"];
 
@@ -221,6 +269,32 @@ mod tests {
         assert_eq!(b.len(), 2);
         assert_eq!((b[0].name.as_str(), b[0].path.as_path()), ("Projects", Path::new("/home/u/Projekte A")));
         assert_eq!(b[1].name, "data");
+    }
+
+    /// Sizes followed every mount: `/` took in `/proc` (128 TB), other disks and shares.
+    #[test]
+    fn volumes_below_a_folder() {
+        let text = "\
+22 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw
+23 22 0:21 / /proc rw,nosuid shared:12 - proc proc rw
+24 22 0:22 / /sys rw,nosuid shared:2 - sysfs sysfs rw
+30 22 259:3 / /home rw,relatime shared:30 - ext4 /dev/nvme0n1p3 rw
+41 30 0:50 / /home/me/My\\040Share rw shared:41 - cifs //nas/share rw
+42 22 8:17 / /run/media/me/STICK rw shared:42 - vfat /dev/sdb1 rw
+";
+        let root = parse_volumes(text, Path::new("/"));
+        assert!(!root.no_sizes);
+        let mut below: Vec<_> = root.mount_points.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+        below.sort();
+        assert_eq!(below, ["/home", "/home/me/My Share", "/proc", "/run/media/me/STICK", "/sys"]);
+
+        let home = parse_volumes(text, Path::new("/home/me"));
+        assert_eq!(home.mount_points.len(), 1, "{home:?}");
+        assert!(home.mount_points.contains(Path::new("/home/me/My Share")) && !home.no_sizes);
+        // Measured itself, a mounted volume is entered; the kernel's files have no sizes worth adding.
+        assert!(parse_volumes(text, Path::new("/home")).mount_points.len() == 1);
+        assert!(parse_volumes(text, Path::new("/proc/sys")).no_sizes);
+        assert!(!parse_volumes(text, Path::new("/run/media/me/STICK/x")).no_sizes);
     }
 
     #[test]
