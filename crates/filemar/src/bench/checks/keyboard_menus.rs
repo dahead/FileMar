@@ -91,13 +91,12 @@ pub fn steps() -> Vec<StepFn<State>> {
         }),
         frames(2),
         act(|_, e| {
-            let sub = bar(e).2.and_then(|(_, menu)| menu.read(e.cx).bench_state().1);
-            let highlighted = sub.as_ref().and_then(|(_, sub)| sub.read(e.cx).bench_state().0);
-            e.check(
-                "Right opens the submenu, its first entry highlighted",
-                highlighted.is_some(),
-                format!("{highlighted:?}"),
-            );
+            // The submenu has the keyboard: a second menu on the focus path. (Its first entry that can be chosen is
+            // highlighted; all of them may be disabled, e.g. "Paste special" with nothing to paste.)
+            let open = bar(e).2.and_then(|(_, menu)| menu.read(e.cx).bench_state().1).is_some();
+            let contexts = e.focus_contexts();
+            let keyboard = contexts.matches("Menu").count() >= 2;
+            e.check("Right opens the submenu and gives it the keyboard", open && keyboard, contexts);
             e.press("left");
         }),
         frames(2),

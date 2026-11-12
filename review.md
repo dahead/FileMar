@@ -938,8 +938,12 @@ Status (2026-11-12): done, one commit per package ("… (review 5.x)").
   `keyboard_fields.rs`): undo / redo word by word in the pattern field, Alt+Left from the address bar goes back,
   F10 and Tab with the "Close … tabs?" question, a replaced question answered with Cancel.
 
-Stage 5 done (2026-11-12): 5.1–5.4 committed. Not run on Windows: the focus ring and Tab order (GPUI code shared
-with Linux), the IME caret (Windows IME; unit test only).
+Stage 5 done (2026-11-12): 5.1–5.4 committed; `scripts/test.sh --cross` passed (all groups, 35 checks in
+`keyboard`). Release, headless sway on dh-archmini, three runs each against the state before stage 5 (`9f25af4`):
+"Frame, details view of 100k" 1.6–1.7 ms before and after; "Settings window open / close" median 2.3–2.4 → 2.4–2.7 ms
+(n=4 per run, about +8 %, within the spread of the runs), maximum 11.0–11.1 → 10.8–11.5 ms (the first open, as
+before). Still failing, as before stage 5: the `render` check "A change of the list alone builds no bar". Not run on
+Windows: the focus ring and Tab order (GPUI code shared with Linux), the IME caret (Windows IME; unit test only).
 
 ### Stage 6 – platform fidelity
 
