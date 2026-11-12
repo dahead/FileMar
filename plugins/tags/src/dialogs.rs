@@ -120,10 +120,15 @@ impl Dialogs {
     }
 
     pub fn delete(&mut self, shared: &Shared, tag: String) {
-        let n = shared.store().items(Some(&tag)).len().to_string();
+        let n = shared.store().counts().get(tag.as_str()).copied().unwrap_or(0);
         let title = shared.host.translate("Delete tag");
-        let text =
-            shared.text("Delete the tag “{}”? It is removed from the {} items filemar knows to have it.", &[&tag, &n]);
+        let text = match n {
+            1 => shared.text("Delete the tag “{}”? It is removed from the item filemar knows to have it.", &[&tag]),
+            n => shared.text(
+                "Delete the tag “{}”? It is removed from the {} items filemar knows to have it.",
+                &[&tag, &n.to_string()],
+            ),
+        };
         let buttons = [shared.host.translate("Delete"), shared.host.translate("Cancel")];
         let buttons: Vec<&str> = buttons.iter().map(String::as_str).collect();
         self.show(shared, &Dialog::Question { title: &title, text: &text, buttons: &buttons }, Pending::Delete(tag));

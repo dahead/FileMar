@@ -113,3 +113,20 @@ fn folder_items_are_the_direct_children_only() {
     let root: Vec<&str> = store.folder_items(&sep.to_string()).map(|(n, _)| n).collect();
     assert!(root.is_empty());
 }
+
+#[test]
+fn reconciling_a_folder_leaves_the_rest_of_the_index_alone_and_counts_take_one_pass() {
+    let mut store = Store::default();
+    let sep = std::path::MAIN_SEPARATOR;
+    let p = |s: &str| s.replace('/', &sep.to_string());
+    for path in ["/w/a", "/w/b", "/w/sub/c", "/wx/d", "/v/e"] {
+        store.set_item(&p(path), tags(&["Red"]));
+    }
+    store.set_item(&p("/v/f"), tags(&["Red", "Blue"]));
+    let found = vec![(p("/w/b"), tags(&["Blue"])), (p("/w/new"), tags(&["Red"]))];
+    assert!(store.reconcile_folder(Path::new(&p("/w")), &found, &[]));
+    let paths: Vec<String> = store.index.keys().cloned().collect();
+    assert_eq!(paths, ["/v/e", "/v/f", "/w/b", "/w/new", "/w/sub/c", "/wx/d"].map(p));
+    let counts = store.counts();
+    assert_eq!((counts["Red"], counts["Blue"]), (5, 2));
+}

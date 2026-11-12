@@ -88,8 +88,8 @@ impl Player {
         match (self, disc) {
             (Player::Mpv, Disc::BluRay) => vec!["bd://".into(), format!("--bluray-device={drive}")],
             (Player::Mpv, Disc::Dvd) => vec!["dvd://".into(), format!("--dvd-device={drive}")],
-            (Player::Vlc, Disc::BluRay) => vec![format!("bluray://{}", slash_first(&url_path))],
-            (Player::Vlc, Disc::Dvd) => vec![format!("dvd://{}", slash_first(&url_path))],
+            (Player::Vlc, Disc::BluRay) => vec![format!("bluray://{}", url_encode(&slash_first(&url_path)))],
+            (Player::Vlc, Disc::Dvd) => vec![format!("dvd://{}", url_encode(&slash_first(&url_path)))],
         }
     }
 }
@@ -97,6 +97,20 @@ impl Player {
 /// `/run/media/disc` stays, `D:/` becomes `/D:/` (a URL path starts with a slash).
 fn slash_first(path: &str) -> String {
     if path.starts_with('/') { path.to_owned() } else { format!("/{path}") }
+}
+
+/// `path` as the path of a URL: bytes other than letters, digits, `/`, `:` and the few marks a URL path keeps are
+/// percent-encoded (a space, `#`, `%`, `?`, non-ASCII letters of a mount point).
+fn url_encode(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for &b in path.as_bytes() {
+        if b.is_ascii_alphanumeric() || b"/:-._~!$&'()*+,;=@".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
 }
 
 /// The player's program, if it is installed.
@@ -142,6 +156,14 @@ mod tests {
     #[test]
     fn vlc_gets_a_url() {
         assert_eq!(Player::Vlc.args(Disc::Dvd, "/media/dvd"), ["dvd:///media/dvd"]);
+    }
+
+    #[test]
+    fn vlc_urls_are_percent_encoded() {
+        let args = Player::Vlc.args(Disc::BluRay, "/run/media/me/My Movie #1 (Ü)");
+        assert_eq!(args, ["bluray:///run/media/me/My%20Movie%20%231%20(%C3%9C)"]);
+        // mpv takes the device as a plain path.
+        assert_eq!(Player::Mpv.args(Disc::Dvd, "/m/a b")[1], "--dvd-device=/m/a b");
     }
 
     #[test]

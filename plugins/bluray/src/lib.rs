@@ -1,14 +1,16 @@
 //! filemar's Blu-ray plugin: optical drives get a disc icon (navigation pane and This PC), and their context menu
 //! offers "Play with mpv" / "Play with VLC" for the players that are installed ([`player`]). A Blu-ray (`BDMV`)
-//! or a video DVD (`VIDEO_TS`) in the drive is started in the player; the player runs on its own.
+//! or a video DVD (`VIDEO_TS`) in the drive is started in the player ([`starter`], off the plugin's thread); the
+//! player runs on its own.
 
 mod icon;
 mod player;
+mod starter;
 
 use filemar_plugin_api::{Command, DriveKinds, Error, Host, Icon, Invocation, MenuItem, MenuTargets, Plugin};
-use player::{Disc, Player};
-use std::path::{Path, PathBuf};
-use std::process::Child;
+use player::Player;
+use starter::{Play, Starter};
+use std::path::PathBuf;
 
 const ICON_SIZE: u32 = 64;
 
@@ -16,8 +18,7 @@ struct BluRay {
     host: Host,
     /// The installed players and their programs.
     players: Vec<(Player, PathBuf)>,
-    /// Started players, waited for when the next one starts (no zombies; they are never stopped).
-    started: Vec<Child>,
+    starter: Starter,
 }
 
 impl Plugin for BluRay {
@@ -32,7 +33,8 @@ impl Plugin for BluRay {
                 host.info(&format!("players: {}", found.join(", ")));
             }
         }
-        Ok(BluRay { host, players, started: Vec::new() })
+        let starter = Starter::new(host)?;
+        Ok(BluRay { host, players, starter })
     }
 
     fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
@@ -43,13 +45,8 @@ impl Plugin for BluRay {
             .find(|(p, _)| p.command() == invocation.command())
             .ok_or_else(|| format!("unknown command {:?}", invocation.command()))?;
         let drive = invocation.selection().next().ok_or_else(|| tr("No drive selected."))?;
-        let disc = Disc::of(Path::new(drive))
-            .ok_or_else(|| tr("“{}” holds neither a Blu-ray nor a video DVD.").replacen("{}", drive, 1))?;
-        self.started.retain_mut(|child| matches!(child.try_wait(), Ok(None)));
-        let child = player::start(*player, program, disc, drive).map_err(|e| {
-            tr("Cannot start {}: {}").replacen("{}", player.name(), 1).replacen("{}", &e.to_string(), 1)
-        })?;
-        self.started.push(child);
+        // The disc is looked at, and the player started, on the starter's thread.
+        self.starter.play(Play { player: *player, program: program.clone(), drive: drive.to_owned() });
         Ok(())
     }
 }

@@ -1032,6 +1032,13 @@ Status (2026-11-12):
   the folder's marks from its index (`Store::folder_items`, a range of the sorted index). `EVENT_SELECTION` carries
   the count in `value` and the paths only up to `EVENT_PATHS_MAX`. The dialog rule of 0.2 is part of 0.6's list.
   Self-test `plugins` 99 passed.
+- 7.3 done (unit tests in each plugin). Git: an untracked or ignored folder that is (or holds) the shown folder
+  gives every item its state (the innermost reported folder decides; the worker lists the folder's names), and on
+  Windows the folder prefix is matched regardless of case. Blu-ray: the disc check and the player start run on the
+  plugin's own thread (`starter.rs`, joined when the plugin is dropped); VLC's address is percent-encoded (not
+  tried with VLC). Tags: a folder read reconciles only the folder's range of the index with sets, the navigation
+  pane's counts take one pass, and the tooltip and the delete question say "1 item". Versions: filemar 0.3.0, Git
+  1.3.0, Blu-ray 1.3.0, File tags 1.2.0, Duplicate finder 1.2.0 (all on API 0.6).
 
 ### Alongside every stage – tests and tools
 

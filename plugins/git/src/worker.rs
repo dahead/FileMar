@@ -90,7 +90,15 @@ fn publish(host: Host, folder: &str, stop: &AtomicBool) {
         let _ = host.clear_folder_data(Some(folder));
         return;
     };
-    let marks: Vec<(&str, &str)> = status.items.iter().map(|(name, state)| (name.as_str(), state.id())).collect();
+    let mut items = status.items.clone();
+    if let Some(state) = status.all {
+        // git names only the untracked or ignored folder around this one: its state is every item's.
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        for name in entries.filter_map(|e| e.file_name().into_string().ok()) {
+            items.entry(name).or_insert(state);
+        }
+    }
+    let marks: Vec<(&str, &str)> = items.iter().map(|(name, state)| (name.as_str(), state.id())).collect();
     let text = status_text(host, &status);
     if let Err(e) = host.set_folder_data(&FolderData { folder, marks: &marks, status: &text, cells: &[] }) {
         host.warn(&format!("cannot hand over the Git state of {folder}: {e}"));
@@ -126,7 +134,7 @@ fn read_status(folder: &Path, stop: &AtomicBool) -> Option<FolderStatus> {
     args.extend(overrides.iter().map(String::as_str));
     args.extend(STATUS_ARGS);
     let output = run_git(folder, &args, &[0], stop)?;
-    Some(status::parse_status(&output, &prefix))
+    Some(status::parse_status(&output, &prefix, cfg!(windows)))
 }
 
 /// Runs git in `dir` and returns its output, or `None` when it failed (an exit code not in `accepted`), took too

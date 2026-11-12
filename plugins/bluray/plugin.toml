@@ -1,6 +1,6 @@
 id = "bluray"
 name = "Blu-ray"
-version = "1.2.0"
+version = "1.3.0"
 author = "filemar"
 description = "Shows optical drives with a disc icon and plays Blu-ray discs and video DVDs with mpv or VLC from the drive's context menu (only the players that are installed)."
 url = "https://codeberg.org/dahead/FileMar"

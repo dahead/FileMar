@@ -3,7 +3,7 @@
 //! searched, so the index is the cache the virtual folders list from; it learns from every folder shown and every
 //! tag set, and forgets items that lost their tags or are gone.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -200,29 +200,48 @@ impl Store {
     }
 
     /// Takes what a folder read found (each tagged item's path and tags): the folder's other items are forgotten,
-    /// except those of `unread` (items whose attribute could not be read). True when the index changed.
+    /// except those of `unread` (items whose attribute could not be read). True when the index changed. Looks only
+    /// at the folder's range of the index.
     pub fn reconcile_folder(&mut self, folder: &Path, found: &[(String, Vec<String>)], unread: &[String]) -> bool {
-        let before = self.index.len();
-        let mut changed = false;
-        self.index.retain(|path, _| {
-            let inside = Path::new(path).parent() == Some(folder);
-            let keep = !inside || found.iter().any(|(p, _)| p == path) || unread.contains(path);
-            changed |= !keep;
-            keep
-        });
+        let keep: HashSet<&str> =
+            found.iter().map(|(p, _)| p.as_str()).chain(unread.iter().map(String::as_str)).collect();
+        let gone: Vec<String> = self
+            .folder_entries(&folder.to_string_lossy())
+            .filter(|(path, ..)| !keep.contains(path.as_str()))
+            .map(|(path, ..)| path.clone())
+            .collect();
+        let mut changed = !gone.is_empty();
+        for path in &gone {
+            self.index.remove(path);
+        }
         for (path, tags) in found {
             changed |= self.set_item(path, tags.clone());
         }
-        changed || self.index.len() != before
+        changed
+    }
+
+    /// How many indexed items have each tag, in one pass over the index.
+    pub fn counts(&self) -> HashMap<&str, usize> {
+        let mut counts = HashMap::new();
+        for tag in self.index.values().flatten() {
+            *counts.entry(tag.as_str()).or_insert(0) += 1;
+        }
+        counts
     }
 
     /// The indexed items directly inside `folder`, as (name, tags), in name order: one range of the sorted index.
     pub fn folder_items<'a>(&'a self, folder: &str) -> impl Iterator<Item = (&'a str, &'a Vec<String>)> + 'a {
+        self.folder_entries(folder).map(|(_, name, tags)| (name, tags))
+    }
+
+    /// [`Store::folder_items`] with each item's path.
+    fn folder_entries<'a>(&'a self, folder: &str) -> impl Iterator<Item = (&'a String, &'a str, &'a Vec<String>)> + 'a {
         let prefix = folder_prefix(folder);
+        let start = (std::ops::Bound::Included(prefix.as_str()), std::ops::Bound::Unbounded);
         self.index
-            .range::<str, _>((std::ops::Bound::Included(prefix.as_str()), std::ops::Bound::Unbounded))
-            .map_while(move |(path, tags)| Some((path.strip_prefix(prefix.as_str())?, tags)))
-            .filter(|(name, _)| !name.is_empty() && !name.contains(['/', std::path::MAIN_SEPARATOR]))
+            .range::<str, _>(start)
+            .map_while(move |(path, tags)| Some((path, path.strip_prefix(prefix.as_str())?, tags)))
+            .filter(|(_, name, _)| !name.is_empty() && !name.contains(['/', std::path::MAIN_SEPARATOR]))
     }
 
     /// The indexed items with tag `tag` (`None`: every tagged item).

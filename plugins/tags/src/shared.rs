@@ -120,11 +120,9 @@ impl Shared {
         let all_label = self.host.translate("All tagged items");
         let all_tip = self.count(store.index.len(), "1 item", "{} items", &[]);
         let paths: Vec<String> = store.tags.iter().map(|t| self.tag_path(&t.name)).collect();
-        let tips: Vec<String> = store
-            .tags
-            .iter()
-            .map(|t| self.text("{} items", &[&store.items(Some(&t.name)).len().to_string()]))
-            .collect();
+        let counts = store.counts();
+        let count = |t: &Tag| counts.get(t.name.as_str()).copied().unwrap_or(0);
+        let tips: Vec<String> = store.tags.iter().map(|t| self.count(count(t), "1 item", "{} items", &[])).collect();
         let mut entries = vec![SidebarEntry {
             label: &all_label,
             path: &all,
