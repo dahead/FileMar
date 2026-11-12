@@ -202,7 +202,27 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Export", "Exportieren"),
     ("Import", "Importieren"),
     ("Saved to {}", "Gespeichert unter {}"),
-    ("Settings from {} are in use now.", "Die Einstellungen aus {} gelten jetzt."),
+    (
+        "Settings from {} are in use now. The previous ones are in {}.",
+        "Die Einstellungen aus {} gelten jetzt. Die bisherigen liegen in {}.",
+    ),
+    ("{} exists already. Replace it?", "{} gibt es schon. Ersetzen?"),
+    ("Replace file", "Datei ersetzen"),
+    ("Replace settings", "Einstellungen ersetzen"),
+    (
+        "Replace all current settings with the ones from {}? The current settings are kept as {}.",
+        "Alle aktuellen Einstellungen durch die aus {} ersetzen? Die aktuellen Einstellungen bleiben als {} erhalten.",
+    ),
+    ("This version cannot read: {}.", "Diese Version kann nicht lesen: {}."),
+    ("This is not a settings file of filemar.", "Das ist keine Einstellungsdatei von filemar."),
+    (
+        "The settings file could not be read; the defaults are in use. The file is kept as {}.",
+        "Die Einstellungsdatei konnte nicht gelesen werden; es gelten die Standardwerte. Die Datei bleibt als {} erhalten.",
+    ),
+    (
+        "Some settings could not be read and have their defaults: {}. The file is kept as {}.",
+        "Einige Einstellungen konnten nicht gelesen werden und haben ihre Standardwerte: {}. Die Datei bleibt als {} erhalten.",
+    ),
     ("That did not work: {}", "Das hat nicht geklappt: {}"),
     // Open with
     ("Open “{}” with", "„{}“ öffnen mit"),

@@ -371,17 +371,26 @@ impl Settings {
         }
     }
 
-    /// Loads `settings.toml` from `dir` (defaults if missing or broken).
-    pub fn load(dir: &Path, case: PathCase) -> Settings {
-        let s: Settings = crate::store::load(&dir.join(crate::store::SETTINGS_FILE));
-        s.normalized(case)
+    /// Loads `settings.toml` from `dir` (defaults if missing). A value this version cannot read – a theme of a
+    /// newer version, a typo – costs its own field only; the report names those.
+    pub fn load(dir: &Path, case: PathCase) -> (Settings, crate::store::Report) {
+        let (s, report) = crate::store::load_reporting::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
+        (s.normalized(case), report)
     }
 
-    /// Settings exported with [`Settings::export`]; unlike [`Settings::load`] a broken file is an error.
-    pub fn import(path: &Path, case: PathCase) -> Result<Settings, String> {
+    /// Settings exported with [`Settings::export`]. Unlike [`Settings::load`] a file that is no TOML is an error;
+    /// values that cannot be read are left out and named (second part).
+    pub fn import(path: &Path, case: PathCase) -> Result<(Settings, Vec<String>), String> {
         let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        let s: Settings = toml::from_str(&text).map_err(|e| e.to_string())?;
-        Ok(s.normalized(case))
+        // The exact reason comes from the TOML reader; the value-by-value reader only says "unreadable".
+        if let Err(e) = toml::from_str::<toml::Table>(&text) {
+            return Err(e.to_string());
+        }
+        let (s, report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
+        if report.unreadable {
+            return Err(crate::i18n::t("This is not a settings file of filemar.").to_owned());
+        }
+        Ok((s.normalized(case), report.dropped))
     }
 
     /// Writes the settings to `path` (a backup the user keeps).
@@ -432,7 +441,37 @@ mod tests {
         s.favorites.push("/home/me".into());
         s.column_widths.insert("name".into(), 320.0);
         s.save(dir.path()).unwrap();
-        assert_eq!(Settings::load(dir.path(), PathCase::Sensitive), s);
+        assert_eq!(Settings::load(dir.path(), PathCase::Sensitive), (s, Default::default()));
+    }
+
+    #[test]
+    fn an_unknown_value_keeps_the_other_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = Settings { show_hidden: true, language: "de".into(), ..Default::default() };
+        s.sort = SortOrder { key: SortKey::Size, descending: true };
+        s.folder_colors.set(Path::new("/data"), Some(Rgb(1, 2, 3)));
+        s.favorites.push("/home/me".into());
+        s.column_widths.insert("name".into(), 320.0);
+        s.shortcuts.insert("new_tab".into(), "ctrl-shift-t".into());
+        s.folder_views.insert("/a".into(), ViewMode::Tiles);
+        s.folder_views.insert("/b".into(), ViewMode::List);
+        s.custom_commands.push(Default::default());
+        s.plugins_off.insert("git".into(), PluginOff::User);
+        s.save(dir.path()).unwrap();
+        let file = dir.path().join(crate::store::SETTINGS_FILE);
+        let text = std::fs::read_to_string(&file).unwrap();
+        // A theme and a view of a newer version, a wrong type.
+        let text = text.replace("theme = \"System\"", "theme = \"Aurora\"").replace("\"List\"", "\"Gallery\"");
+        let text = text.replace("show_hidden = true", "show_hidden = \"yes\"");
+        assert!(text.contains("Aurora") && text.contains("Gallery") && text.contains("\"yes\""));
+        std::fs::write(&file, text).unwrap();
+
+        let (loaded, report) = Settings::load(dir.path(), PathCase::Sensitive);
+        s.folder_views.remove("/b");
+        s.show_hidden = false;
+        assert_eq!(loaded, s);
+        assert_eq!(report.dropped, ["folder_views./b", "show_hidden", "theme"]);
+        assert!(!report.unreadable && report.copy.is_some_and(|copy| copy.ends_with("settings.bad")));
     }
 
     #[test]
@@ -441,7 +480,7 @@ mod tests {
         let file = dir.path().join("backup.toml");
         let s = Settings { theme: Theme::Sage, language: "de".into(), ..Default::default() };
         s.export(&file).unwrap();
-        assert_eq!(Settings::import(&file, PathCase::Sensitive).unwrap(), s);
+        assert_eq!(Settings::import(&file, PathCase::Sensitive).unwrap(), (s, Vec::new()));
     }
 
     #[test]
@@ -449,8 +488,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("old.toml");
         std::fs::write(&file, "show_hidden = true\ncolumns = [\"Name\", \"Gone\", \"Size\"]\n").unwrap();
-        let s = Settings::import(&file, PathCase::Sensitive).unwrap();
-        assert_eq!((s.columns, s.show_hidden), (vec![Column::Name, Column::Size], true));
+        let (s, dropped) = Settings::import(&file, PathCase::Sensitive).unwrap();
+        assert_eq!((s.columns, s.show_hidden, dropped), (vec![Column::Name, Column::Size], true, Vec::new()));
     }
 
     #[test]
