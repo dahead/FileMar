@@ -680,6 +680,11 @@ Decisions of 2026-11-12:
 | 0.7 | Git plugin, in every repository (decided): `-c core.fsmonitor=false`; the filter drivers the repository defines are overridden (with the user's own definition, else switched off); `GIT_NO_LAZY_FETCH=1`; `--ignore-submodules=all`; no prompts. A test with the three scratch repositories of item 7 | plugins | M |
 | 0.8 | Duplicates: drop files whose time or size changed, record the file identity always | plugins | S |
 
+Status: done on 2026-11-12, one commit per package ("… (review 0.x)"); tests and the self-test pass on Linux. Still
+to be tried on Windows, where the code was only compiled for the platform crate, not run: 0.1 (maximize / restore;
+the self-test `windows` checks it there), the AltGr part of 0.4, and 0.6's check for a running program
+(`windows/pty_tree.rs`).
+
 ### Stage 1 – the copy engine (one package, the largest single risk)
 
 Items 2 and 8–12, "into itself through a link", extended attributes / streams, hidden files on Windows: all are the
