@@ -53,7 +53,7 @@ $root = Split-Path $PSScriptRoot -Parent
 # -Groups a,b arrives as an array.
 $Groups = ($Groups | Where-Object { $_ }) -join ','
 if ($HeapProfile) { $Release = [switch]$true }
-$allGroups = 'fileops,groups,sessions,rename,zip,typeahead,network,shell,show,memory,plugins,windows,exit'
+$allGroups = 'fileops,groups,sessions,rename,zip,typeahead,network,shell,show,memory,plugins,keyboard,windows,exit'
 $label = if ($Groups) { $Groups } else { 'all groups' }
 if (-not $Groups) { $Groups = $allGroups }
 $profileName = if ($Release) { 'release' } else { 'debug' }

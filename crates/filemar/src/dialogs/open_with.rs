@@ -12,7 +12,7 @@ use filemar_core::tf;
 use filemar_platform::{AppInfo, ParentWindow, Platform};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Task, Window, div,
+    ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Task, Window, div,
     prelude::FluentBuilder as _, px,
 };
 use std::path::PathBuf;
@@ -22,6 +22,8 @@ pub struct OpenWith {
     path: PathBuf,
     apps: Option<Vec<AppInfo>>,
     selected: usize,
+    /// The list's scroll position: Up / Down keep the selected application in view.
+    scroll: ScrollHandle,
     focus: FocusHandle,
     _task: Task<()>,
 }
@@ -50,7 +52,8 @@ impl OpenWith {
                 cx.notify();
             });
         });
-        OpenWith { platform, path, apps: None, selected: 0, focus: cx.focus_handle(), _task: task }
+        let scroll = ScrollHandle::new();
+        OpenWith { platform, path, apps: None, selected: 0, scroll, focus: cx.focus_handle(), _task: task }
     }
 
     /// Opens the file with application `index` (on a worker) and closes the dialog.
@@ -65,15 +68,16 @@ impl OpenWith {
         cx.emit(DialogEvent::Close);
     }
 
-    fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let count = self.apps.as_ref().map_or(0, Vec::len);
         match e.keystroke.key.as_str() {
             "up" => self.selected = self.selected.saturating_sub(1),
             "down" => self.selected = (self.selected + 1).min(count.saturating_sub(1)),
-            "enter" => self.open(self.selected, cx),
+            "enter" if !crate::widgets::focus::on_button(window) => self.open(self.selected, cx),
             "escape" => cx.emit(DialogEvent::Close),
             _ => return,
         }
+        self.scroll.scroll_to_item(self.selected);
         cx.stop_propagation();
         cx.notify();
     }
@@ -94,7 +98,8 @@ impl Render for OpenWith {
                 div().text_color(p.text_secondary).child(t("No application for this file type was found."))
             }
             Some(apps) => {
-                let mut list = div().id("apps").flex().flex_col().max_h(px(320.0)).overflow_y_scroll();
+                let mut list =
+                    div().id("apps").flex().flex_col().max_h(px(320.0)).overflow_y_scroll().track_scroll(&self.scroll);
                 for (i, app) in apps.iter().enumerate() {
                     let selected = i == self.selected;
                     let label = if app.is_default { tf!("{} (default)", app.name) } else { app.name.clone() };

@@ -1,6 +1,6 @@
 //! Drawing of the settings window: search box and page list on the left, the page (or the search results over
 //! all pages) on the right in a scroll area, "Close" at the bottom. Keys: Esc clears the search or closes, Tab
-//! moves between the search box and the page, a recorded shortcut takes every key first.
+//! moves through the search box, the page list and the page's controls, a recorded shortcut takes every key first.
 
 use super::rows::Rows;
 use super::{
@@ -14,8 +14,8 @@ use crate::widgets::{button, modal, scroll, text_field};
 use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 use gpui::{
-    AnyElement, Context, Div, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
-    Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, Context, Div, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 impl Render for SettingsDialog {
@@ -52,7 +52,7 @@ impl Render for SettingsDialog {
 }
 
 impl SettingsDialog {
-    fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if self.shortcuts.recording() {
             cx.stop_propagation();
             if shortcuts::capture(&mut self.shortcuts, &e.keystroke, cx) {
@@ -68,11 +68,6 @@ impl SettingsDialog {
                 } else {
                     self.search.update(cx, |s, cx| s.set_text("", cx));
                 }
-            }
-            "tab" => {
-                let search = self.search.read(cx).focus_handle(cx);
-                let target = if search.is_focused(window) { self.focus.clone() } else { search };
-                window.focus(&target, cx);
             }
             _ => return,
         }

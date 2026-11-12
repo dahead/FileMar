@@ -10,8 +10,8 @@ use filemar_plugin_api::abi::{DIALOG_CHOICE, DIALOG_INPUT, DIALOG_MESSAGE};
 use filemar_plugin_host::client::Dialog;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    KeyDownEvent, ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 
 /// The answer: the button (`None`: cancelled), the text of a text field, the chosen entry.
@@ -36,8 +36,13 @@ pub struct PluginDialog {
     buttons: Vec<SharedString>,
     input: Option<Entity<TextInput>>,
     choice: usize,
+    /// The list's scroll position (a long list scrolls; Up / Down keep the highlighted entry in view).
+    choices_scroll: ScrollHandle,
     focus: FocusHandle,
 }
+
+/// Entries of a list shown at once; Page Up / Page Down move by as many.
+const CHOICE_PAGE: usize = 10;
 
 impl EventEmitter<DialogAnswer> for PluginDialog {}
 
@@ -74,8 +79,10 @@ impl PluginDialog {
             .detach();
             input
         });
-        let choice = dialog.selected as usize;
-        Self { dialog, source: source.into(), buttons, input, choice, focus: cx.focus_handle() }
+        let choice = (dialog.selected as usize).min(dialog.choices.len().saturating_sub(1));
+        let choices_scroll = ScrollHandle::new();
+        choices_scroll.scroll_to_item(choice);
+        Self { dialog, source: source.into(), buttons, input, choice, choices_scroll, focus: cx.focus_handle() }
     }
 
     /// The answer for the close button and Esc.
@@ -91,17 +98,35 @@ impl PluginDialog {
         cx.emit(DialogAnswer { button, text: if button.is_some() { text } else { String::new() }, choice });
     }
 
-    fn key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
+    fn key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
         let last = self.dialog.choices.len().saturating_sub(1);
+        let choice = self.dialog.kind == DIALOG_CHOICE;
         match e.keystroke.key.as_str() {
-            "enter" => self.answer(Some(0), cx),
+            "enter" if !widgets::focus::on_button(window) => self.answer(Some(0), cx),
             "escape" => self.answer(None, cx),
-            "up" if self.dialog.kind == DIALOG_CHOICE => self.choice = self.choice.saturating_sub(1),
-            "down" if self.dialog.kind == DIALOG_CHOICE => self.choice = (self.choice + 1).min(last),
+            "up" if choice => self.choice = self.choice.saturating_sub(1),
+            "down" if choice => self.choice = (self.choice + 1).min(last),
+            "pageup" if choice => self.choice = self.choice.saturating_sub(CHOICE_PAGE),
+            "pagedown" if choice => self.choice = (self.choice + CHOICE_PAGE).min(last),
+            "home" if choice => self.choice = 0,
+            "end" if choice => self.choice = last,
             _ => return,
+        }
+        if choice {
+            self.choices_scroll.scroll_to_item(self.choice);
         }
         cx.stop_propagation();
         cx.notify();
+    }
+
+    /// The highlighted entry of a list (self-test).
+    pub fn bench_choice(&self) -> usize {
+        self.choice
+    }
+
+    /// How far the list is scrolled (self-test): 0 at the top.
+    pub fn bench_choices_offset(&self) -> f32 {
+        -f32::from(self.choices_scroll.offset().y)
     }
 }
 
@@ -125,7 +150,7 @@ impl Render for PluginDialog {
         let mut frame = modal::dialog_frame(m::CONFIRM_WIDTH, p)
             .id("plugin_dialog")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.key(e, cx)))
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
             .child(controls::heading(self.dialog.title.clone(), m::FONT_HEADING))
             .child(div().text_size(px(m::FONT_SMALL)).text_color(p.text_tertiary).child(self.source.clone()))
             .when(!self.dialog.text.is_empty(), |d| {
@@ -135,7 +160,14 @@ impl Render for PluginDialog {
             frame = frame.child(div().mt(px(10.0)).child(widgets::text_field(input, p, window, cx)));
         }
         if self.dialog.kind == DIALOG_CHOICE {
-            let mut list = controls::group_box(p).mt(px(10.0)).py(px(4.0)).flex().flex_col();
+            // A long list scrolls inside the dialog; the highlighted entry stays in view.
+            let mut list = div()
+                .id("plugin_choices")
+                .flex()
+                .flex_col()
+                .max_h(px(CHOICE_PAGE as f32 * m::LIST_ROW_HEIGHT))
+                .overflow_y_scroll()
+                .track_scroll(&self.choices_scroll);
             for (i, choice) in self.dialog.choices.iter().enumerate() {
                 let selected = i == self.choice;
                 list = list.child(
@@ -158,7 +190,7 @@ impl Render for PluginDialog {
                         })),
                 );
             }
-            frame = frame.child(list);
+            frame = frame.child(controls::group_box(p).mt(px(10.0)).py(px(4.0)).child(list));
         }
         frame.child(modal::button_row(buttons))
     }

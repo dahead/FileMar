@@ -150,14 +150,14 @@ impl Root {
             let (plugin, id) = (card.plugin.clone(), card.id);
             let bar = progress::bar(&card.glide, card.fraction.is_none(), 4.0, p, reduced);
             let cancel = (card.cancellable && !card.cancelled).then(|| {
-                controls::small_button(("plugin-progress-cancel", id), t("Cancel"), true, p).on_click(cx.listener(
-                    move |_, _, _, cx| {
+                controls::small_button(("plugin-progress-cancel", id), t("Cancel"), true, p).passive().on_click(
+                    cx.listener(move |_, _, _, cx| {
                         gpui::BorrowAppContext::update_global::<Shared, _>(cx, |s, _| {
                             s.plugins.cancel_progress(&plugin, id)
                         });
                         cx.notify();
-                    },
-                ))
+                    }),
+                )
             });
             let text = if card.cancelled { t("Cancelling …").to_owned() } else { card.text.clone() };
             stack = stack.child(

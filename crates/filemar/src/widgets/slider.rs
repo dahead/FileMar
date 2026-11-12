@@ -56,7 +56,7 @@ impl Slider {
             suffix: suffix.into(),
             width: m::SETTINGS_CHOICE_WIDTH - 70.0,
             dragging: false,
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
             track: Rc::new(Cell::new(Bounds::default())),
         }
     }

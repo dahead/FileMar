@@ -192,7 +192,7 @@ impl Root {
         div()
             .id("ops-dialog-backdrop")
             .track_focus(&self.fops.dialog_focus)
-            .key_context("Dialog")
+            .key_context(crate::widgets::focus::DIALOG)
             .on_key_down(cx.listener(Self::ops_dialog_key))
             .absolute()
             .inset_0()
@@ -207,9 +207,12 @@ impl Root {
 
     /// Keys of the modal dialog: Enter runs the default button, Esc cancels; no key reaches anything behind it.
     fn ops_dialog_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let m = e.keystroke.modifiers;
         match e.keystroke.key.as_str() {
-            "enter" => self.ops_dialog_accept(window, cx),
+            // Enter on a focused button clicks that button.
+            "enter" if !crate::widgets::focus::on_button(window) => self.ops_dialog_accept(window, cx),
             "escape" => self.close_ops_dialog(window, cx),
+            "tab" if !m.control && !m.alt && !m.platform => crate::widgets::focus::cycle(m.shift, window, cx),
             _ => {}
         }
         cx.stop_propagation();

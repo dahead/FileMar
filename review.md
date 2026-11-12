@@ -891,6 +891,22 @@ before stage 4: no regression against `baseline-dh-archmini.json`.
 | 5.3 | Shortcuts are read from the keymap everywhere (tooltips, status texts); the shortcut editor warns about fixed keys | app, core (texts) | S |
 | 5.4 | Text fields: undo, Alt+Left / Right, IME caret; modal overlays; a replaced dialog is answered | app | M |
 
+Status (2026-11-12): in progress, one commit per package ("… (review 5.x)").
+
+- 5.1: buttons, check boxes, radio buttons, chips, links, swatches, the settings' page list and drop-downs are
+  `widgets::focus::Control`s – Tab stops with a 2 px focus ring that shows only after keyboard input; Enter or
+  Space clicks a push button, Space a check box or radio button (Enter there is the dialog's default button, as in
+  Windows dialogs); text fields and sliders are Tab stops too. Every modal dialog (the hosted ones, the delete /
+  extract question, the tab bar's overlays) moves through its own controls with Tab / Shift+Tab and never leaves
+  them (`focus::dialog_keys`, key context `Dialog`); the dialogs' own Tab orders are gone. A dialog's Enter steps
+  aside while a push button has the focus, so the middle button of a question has a key. A control reached by Tab
+  in a scroll area (the settings page) scrolls into view. "Open with" and a plugin's list scroll to the selected
+  entry; a plugin's list scrolls inside the dialog (10 rows) and has Page Up / Down, Home and End. Controls of the
+  operations panel, its cards and conflicts are passive (a click there keeps the file list's focus). Self-test
+  group `keyboard` (new): Tab, Tab, Enter answers the second button; Tab / Shift+Tab stay on a question's buttons;
+  Esc cancels; in the settings Tab reaches a check box, Space toggles it, Enter does not, the page scrolls to the
+  focused control; a plugin's 60-entry list scrolls with the highlight.
+
 ### Stage 6 – platform fidelity
 
 | # | Package | Crates | Size |

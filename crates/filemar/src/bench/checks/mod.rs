@@ -7,6 +7,7 @@ mod fileops_engine;
 mod fileops_more;
 mod fs_util;
 mod groups;
+mod keyboard;
 mod memory;
 mod network;
 mod plugins;
@@ -38,6 +39,7 @@ pub static ALL: &[MakeCheck] = &[
     |_| Script::boxed("Screenshots", show::State::default(), show::steps()),
     |_| Script::boxed("Memory budget", memory::State::default(), memory::steps()),
     |_| Script::boxed("Plugin API", plugins::State::default(), plugins::steps()),
+    |_| Script::boxed("Keyboard", keyboard::State::default(), keyboard::steps()),
     |ends| Script::boxed("Windows", windows::State::new(ends), windows::steps()),
     |ends| Script::boxed("Exit", exit::State::new(ends), exit::steps()),
 ];

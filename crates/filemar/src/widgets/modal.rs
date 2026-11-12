@@ -1,8 +1,9 @@
 //! Modal dialogs inside a window (Fluent 2): a dimmed backdrop over the whole window with the dialog centered on
 //! it ([`overlay`]), the dialog's surface ([`dialog_frame`]) and its button row ([`button_row`], primary button
 //! last = rightmost, Fluent order). The backdrop takes every mouse event, so nothing behind the dialog reacts; the
-//! owner keeps the keyboard focus inside the dialog (its window ignores shortcuts while a dialog is open). Every
-//! dialog has a close button (X) in its top right corner that does what Esc does.
+//! owner keeps the keyboard focus inside the dialog (its window ignores shortcuts while a dialog is open); Tab moves
+//! through the dialog's controls and text fields and never leaves it (`focus::dialog_keys`). Every dialog has a close
+//! button (X) in its top right corner that does what Esc does.
 
 use crate::glyphs::{Glyph, glyph};
 use crate::theme::{Palette, metrics as m, mix};
@@ -65,8 +66,7 @@ pub fn overlay(
             .occlude()
             .on_mouse_down(MouseButton::Left, move |_, window, cx| on_outside(window, cx))
             .child(
-                div()
-                    .id("modal-dialog")
+                super::focus::dialog_keys(div().id("modal-dialog"))
                     .relative()
                     .occlude()
                     .max_h_full()

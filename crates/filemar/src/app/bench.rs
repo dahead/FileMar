@@ -87,6 +87,11 @@ impl Root {
         self.bench_dialog()?.downcast::<BatchRename>().ok()
     }
 
+    /// The open dialog, if it is a `V`.
+    pub fn bench_dialog_as<V: 'static>(&self) -> Option<Entity<V>> {
+        self.bench_dialog()?.downcast::<V>().ok()
+    }
+
     /// Whether a question (`dialogs::confirm`) is open.
     pub fn bench_confirm_open(&self) -> bool {
         self.bench_dialog().is_some_and(|d| d.downcast::<crate::dialogs::confirm::Confirm>().is_ok())

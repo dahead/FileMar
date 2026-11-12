@@ -37,6 +37,8 @@ pub struct TextInput {
     /// How far the line is moved to the left so the caret stays inside the field (set while painting).
     pub(super) scroll_x: Pixels,
     selecting: bool,
+    /// Had the focus in the last frame (a field reached by Tab scrolls into view once).
+    pub(super) was_focused: bool,
     /// Report Up/Down/Tab instead of ignoring them.
     pub forward_keys: bool,
     /// A password: shown as stars, never copied.
@@ -58,7 +60,8 @@ impl Focusable for TextInput {
 
 impl TextInput {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let focus = cx.focus_handle();
+        // A Tab stop: dialogs move through their fields and controls with Tab (`focus::dialog_keys`).
+        let focus = cx.focus_handle().tab_stop(true);
         cx.on_blur(&focus, window, |_, _, cx| cx.emit(InputEvent::Blur)).detach();
         TextInput {
             focus,
@@ -71,6 +74,7 @@ impl TextInput {
             last_bounds: None,
             scroll_x: Pixels::ZERO,
             selecting: false,
+            was_focused: false,
             forward_keys: false,
             masked: false,
         }

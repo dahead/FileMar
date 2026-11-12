@@ -1,12 +1,12 @@
 //! Questions: a title, a sentence and buttons, the first one the default (Enter), the last one the cancel button
-//! (Esc; or the one given to [`Confirm::cancel_with`]). Used for "Open 42 files?", "Close 5 tabs?" and "A file
+//! (Esc; or the one given to [`Confirm::cancel_with`]); Tab reaches every button. Used for "Open 42 files?", "Close 5 tabs?" and "A file
 //! operation is still running"; build them with [`Confirm::open_files`], [`Confirm::close_tabs`] and
 //! [`Confirm::exit_while_busy`].
 
 use crate::shared::Shared;
 use crate::theme::metrics as m;
-use crate::widgets::controls;
 use crate::widgets::{button, modal, primary_button};
+use crate::widgets::{controls, focus};
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{
@@ -100,8 +100,9 @@ impl Render for Confirm {
         modal::dialog_frame(self.width, p)
             .id("confirm")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| match e.keystroke.key.as_str() {
-                "enter" => {
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| match e.keystroke.key.as_str() {
+                // Enter on a focused button clicks that button.
+                "enter" if !focus::on_button(window) => {
                     cx.stop_propagation();
                     cx.emit(Chosen(0));
                 }

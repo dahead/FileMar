@@ -241,10 +241,10 @@ fn header(ops: &Operations, p: &Palette, reduced: bool, buttons: bool) -> impl I
     if active > 0 && buttons {
         let pause = if ops.all_paused() { t("Resume all") } else { t("Pause all") };
         row = row
-            .child(button("ops-pause-all", pause, p).on_click(|_, _, cx| {
+            .child(button("ops-pause-all", pause, p).passive().on_click(|_, _, cx| {
                 cx.update_global::<Operations, _>(|ops, _| ops.pause_or_resume_all());
             }))
-            .child(button("ops-cancel-all", t("Cancel all"), p).on_click(|_, _, cx| {
+            .child(button("ops-cancel-all", t("Cancel all"), p).passive().on_click(|_, _, cx| {
                 cx.update_global::<Operations, _>(|ops, _| ops.cancel_all());
             }));
     }
@@ -264,6 +264,7 @@ fn header(ops: &Operations, p: &Palette, reduced: bool, buttons: bool) -> impl I
                     .when(errors, |d| {
                         d.child(
                             button("ops-copy-errors", t("Copy all errors"), p)
+                                .passive()
                                 .tooltip(Tooltip::text(t("Copy every error to the clipboard")))
                                 .on_click(move |_, _, cx| {
                                     let text = cx.global::<Operations>().all_errors_text();
@@ -272,9 +273,11 @@ fn header(ops: &Operations, p: &Palette, reduced: bool, buttons: bool) -> impl I
                         )
                     })
                     .when(finished, |d| {
-                        d.child(button("ops-remove-finished", t("Remove finished"), p).on_click(|_, _, cx| {
-                            cx.update_global::<Operations, _>(|ops, _| ops.remove_finished());
-                        }))
+                        d.child(button("ops-remove-finished", t("Remove finished"), p).passive().on_click(
+                            |_, _, cx| {
+                                cx.update_global::<Operations, _>(|ops, _| ops.remove_finished());
+                            },
+                        ))
                     }),
             )
         })
