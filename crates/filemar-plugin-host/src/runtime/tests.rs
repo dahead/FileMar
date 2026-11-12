@@ -52,10 +52,34 @@ unsafe extern "C" fn echo_init(host: *const FmHostApi) -> *const FmPluginApi {
     unsafe { filemar_plugin_api::__private::init::<Echo>(host) }
 }
 
+/// A plugin whose thread outlives it and keeps calling the host (what the API documents as a plugin's error).
+struct Linger;
+
+static LINGER_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+impl Plugin for Linger {
+    fn load(host: Host) -> Result<Self, String> {
+        std::thread::spawn(move || {
+            while !LINGER_STOP.load(std::sync::atomic::Ordering::Relaxed) {
+                host.info("still here");
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        });
+        Ok(Linger)
+    }
+}
+
+unsafe extern "C" fn linger_init(host: *const FmHostApi) -> *const FmPluginApi {
+    // SAFETY: forwarded from the host.
+    unsafe { filemar_plugin_api::__private::init::<Linger>(host) }
+}
+
 pub(super) fn test_loader() -> Loader {
     Arc::new(|path: &Path| {
         if path == Path::new("echo") {
             Ok(Module::linked(echo_init))
+        } else if path == Path::new("linger") {
+            Ok(Module::linked(linger_init))
         } else {
             super::view_tests::linked(path)
                 .or_else(|| super::api_tests::linked(path))
@@ -192,4 +216,41 @@ fn the_writer_merges_a_flood_of_progress_updates() {
     assert_eq!(updates.first(), Some(&&update(0)));
     assert_eq!(updates.last(), Some(&&update(1000)));
     assert!(sent.contains(&FromHost::Log { plugin: 1, level: LogLevel::Info, text: "done".into() }));
+}
+
+#[test]
+fn the_writer_goes_on_after_an_oversized_message() {
+    use crate::protocol::Provided;
+    let wire = Wire::default();
+    let out = spawn_writer_within(wire.clone(), 1000).unwrap();
+    let big = "x".repeat(2000);
+    out.send(FromHost::Log { plugin: 3, level: LogLevel::Info, text: big.clone() }).unwrap();
+    out.send(FromHost::Provided { call: 7, data: Some(Provided::Rows(vec![(big, String::new())])) }).unwrap();
+    out.send(FromHost::Done { call: 8, ok: true }).unwrap();
+    drop(out);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let bytes = wire.0.lock().unwrap().clone();
+    let (mut input, mut buf, mut sent) = (bytes.as_slice(), Vec::new(), Vec::new());
+    while let Ok(message) = protocol::read_frame::<FromHost>(&mut input, &mut buf) {
+        sent.push(message);
+    }
+    assert!(matches!(&sent[0], FromHost::Log { plugin: 3, level: LogLevel::Error, text } if text.contains("limit")));
+    assert_eq!(sent[1..], [FromHost::Provided { call: 7, data: None }, FromHost::Done { call: 8, ok: true }]);
+}
+
+#[test]
+fn a_thread_left_running_after_shutdown_sends_nothing() {
+    let storage = tempfile::tempdir().unwrap();
+    let (mut wire, mut buf) = (Vec::new(), Vec::new());
+    for request in [load(4, "linger", storage.path()), ToHost::Unload { plugin: 4 }] {
+        protocol::write_frame(&mut wire, &request, &mut buf).unwrap();
+    }
+    let (out, rx) = channel();
+    serve(wire.as_slice(), out, test_loader()).unwrap();
+    // The thread goes on calling the host for a while after the plugin was shut down.
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    LINGER_STOP.store(true, std::sync::atomic::Ordering::Relaxed);
+    let sent: Vec<FromHost> = rx.try_iter().collect();
+    let unloaded = sent.iter().position(|m| *m == FromHost::Unloaded { plugin: 4 }).expect("unloaded");
+    assert_eq!(unloaded, sent.len() - 1, "sent after the unload: {:?}", &sent[unloaded + 1..]);
 }

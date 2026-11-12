@@ -22,8 +22,9 @@ pub fn build_id() -> String {
     format!("{}+ipc{PROTOCOL_REVISION}", env!("CARGO_PKG_VERSION"))
 }
 
-/// Largest message accepted (a folder's names can be a few MB).
-const MAX_FRAME: u32 = 64 << 20;
+/// Largest message accepted: the largest image a provider may hand over (4096 × 4096 RGBA, 64 MB) with room to
+/// spare. A larger message is refused by the writer, which goes on with the next one.
+pub const MAX_FRAME: u32 = 96 << 20;
 
 /// filemar's number for a loaded plugin, valid for one run of the host.
 pub type PluginKey = u32;
@@ -163,6 +164,27 @@ pub enum FromHost {
     },
 }
 
+impl FromHost {
+    /// The plugin a message is about; `None` for the handshake and the answers to calls.
+    pub fn plugin(&self) -> Option<PluginKey> {
+        match self {
+            FromHost::Hello { .. } | FromHost::Done { .. } | FromHost::Provided { .. } => None,
+            FromHost::Loaded { plugin, .. }
+            | FromHost::Unloaded { plugin }
+            | FromHost::Contribute { plugin, .. }
+            | FromHost::Withdraw { plugin, .. }
+            | FromHost::Log { plugin, .. }
+            | FromHost::Status { plugin, .. }
+            | FromHost::Subscribe { plugin, .. }
+            | FromHost::FolderData { plugin, .. }
+            | FromHost::ClearFolder { plugin, .. }
+            | FromHost::SidebarEntries { plugin, .. }
+            | FromHost::Query { plugin, .. }
+            | FromHost::Act { plugin, .. } => Some(*plugin),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum LogLevel {
     Error,
@@ -171,18 +193,32 @@ pub enum LogLevel {
     Debug,
 }
 
-/// Writes one message: 4-byte little-endian length, then the postcard bytes.
+/// Writes one message: 4-byte little-endian length, then the postcard bytes. A message larger than [`MAX_FRAME`]
+/// is not written (`InvalidInput`), so the connection stays usable.
 pub fn write_frame<T: Serialize>(out: &mut impl Write, message: &T, buf: &mut Vec<u8>) -> io::Result<()> {
+    write_frame_within(out, message, buf, MAX_FRAME)
+}
+
+/// [`write_frame`] with another limit than [`MAX_FRAME`] (tests).
+pub(crate) fn write_frame_within<T: Serialize>(
+    out: &mut impl Write,
+    message: &T,
+    buf: &mut Vec<u8>,
+    limit: u32,
+) -> io::Result<()> {
     buf.clear();
     buf.extend_from_slice(&[0; 4]);
     let mut bytes = postcard::to_extend(message, std::mem::take(buf)).map_err(io::Error::other)?;
-    let len = u32::try_from(bytes.len() - 4).ok().filter(|&l| l <= MAX_FRAME);
-    let result = match len {
+    let size = bytes.len() - 4;
+    let result = match u32::try_from(size).ok().filter(|&l| l <= limit) {
         Some(len) => {
             bytes[..4].copy_from_slice(&len.to_le_bytes());
             out.write_all(&bytes).and_then(|()| out.flush())
         }
-        None => Err(io::Error::new(io::ErrorKind::InvalidInput, "message too large")),
+        None => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("a message of {} MB is larger than the limit of {} MB", size >> 20, limit >> 20),
+        )),
     };
     *buf = bytes;
     release_large(buf);
@@ -293,6 +329,28 @@ mod tests {
         let read: FromHost = read_frame(&mut wire.as_slice(), &mut buf).unwrap();
         assert_eq!(read, big);
         assert!(buf.capacity() <= KEEP_BUFFER);
+    }
+
+    #[test]
+    fn the_largest_image_fits_in_a_frame() {
+        use filemar_plugin_api::abi::IMAGE_MAX_SIZE;
+        let pixels = u64::from(IMAGE_MAX_SIZE) * u64::from(IMAGE_MAX_SIZE) * 4;
+        // The pixels, the length prefix of the bytes and the message around them.
+        assert!(pixels + 4096 <= u64::from(MAX_FRAME), "{pixels} bytes of pixels, frames up to {MAX_FRAME}");
+    }
+
+    #[test]
+    fn an_oversized_frame_is_not_written() {
+        let big = FromHost::Log { plugin: 1, level: LogLevel::Info, text: "x".repeat(2000) };
+        let (mut wire, mut buf) = (Vec::new(), Vec::new());
+        let err = write_frame_within(&mut wire, &big, &mut buf, 1000).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert!(wire.is_empty());
+        write_frame_within(&mut wire, &FromHost::Done { call: 1, ok: true }, &mut buf, 1000).unwrap();
+        assert_eq!(
+            read_frame::<FromHost>(&mut wire.as_slice(), &mut buf).unwrap(),
+            FromHost::Done { call: 1, ok: true }
+        );
     }
 
     #[test]

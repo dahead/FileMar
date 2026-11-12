@@ -34,10 +34,11 @@ use crate::abi::{
 };
 use std::path::PathBuf;
 
-/// Handle to filemar's plugin host, given to [`crate::Plugin::load`]. Cheap to clone and usable from any thread.
+/// Handle to filemar's plugin host, given to [`crate::Plugin::load`]. Cheap to copy and usable from any thread.
 ///
-/// It is valid until the plugin is dropped (the host's `shutdown`): a plugin that hands clones to its own threads
-/// must stop and join them in its `Drop`.
+/// It works until the plugin is dropped (the host's `shutdown`): a plugin that hands copies to its own threads stops
+/// and joins them in its `Drop`. A copy used later is harmless – its calls do nothing, queries fail – but the thread
+/// keeps running in a plugin that is gone.
 #[derive(Clone, Copy)]
 pub struct Host {
     api: FmHostApi,
@@ -212,8 +213,8 @@ impl Host {
     /// `text` in filemar's language from the plugin's translations (`i18n/<language>.toml` next to its library);
     /// `text` itself when there is none. Texts the plugin registers are translated by the host already.
     pub fn translate(&self, text: &str) -> String {
-        // SAFETY: valid table; the argument is borrowed for the call, the result lives until `shutdown` and is
-        // copied at once.
+        // SAFETY: valid table; the argument is borrowed for the call, the result lives at least as long as the
+        // argument and is copied at once.
         unsafe { (self.api.translate)(self.api.host, FmStr::new(text)).as_str() }.unwrap_or(text).to_owned()
     }
 

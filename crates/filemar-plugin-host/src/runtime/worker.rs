@@ -48,12 +48,15 @@ impl Worker {
     }
 }
 
-/// A started plugin: its library, the context its host table points to, and its own table.
+/// A started plugin: the context its host table points to and its own table.
+///
+/// Once `init` ran, the context and the library are never freed while the host runs: a thread the plugin did not
+/// stop may still call the host or run the library's code after `shutdown`. The closed context ignores it. A plugin
+/// turned on again is loaded from the same, still mapped library (Linux keeps a Rust library mapped anyway); the
+/// host's files are only changed while it does not run.
 pub(super) struct Running {
     pub api: FmPluginApi,
-    // Field order is drop order: the context and then the library outlive the plugin's `shutdown` (called by hand).
-    pub context: Box<HostContext>,
-    _module: Module,
+    pub context: &'static HostContext,
 }
 
 fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<Job>, shared: Arc<HostShared>) {
@@ -81,7 +84,7 @@ fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<
     if let Some(running) = running {
         // SAFETY: the table came from the plugin's `init`; `shutdown` is the last call into it.
         unsafe { (running.api.shutdown)(running.api.plugin) };
-        drop(running);
+        running.context.close();
     }
     let _ = out.send(FromHost::Unloaded { plugin });
 }
@@ -102,20 +105,24 @@ fn start(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, shared: Arc<Ho
         theme: spec.theme,
         settings: spec.settings,
     };
-    let context = Box::new(HostContext::new(context_spec, out.clone(), shared));
+    // Never freed, see `Running`.
+    let module: &'static Module = Box::leak(Box::new(module));
+    let context: &'static HostContext = Box::leak(Box::new(HostContext::new(context_spec, out.clone(), shared)));
     let table = context.table();
-    // SAFETY: `table` and the context it points to stay alive until after `shutdown` (`Running`'s fields); the
-    // plugin may keep the table pointer only for the duration of `init` – it copies what it needs.
+    // SAFETY: the context `table` points to and the library live for the rest of the process; the plugin may keep
+    // the table pointer only for the duration of `init` – it copies what it needs.
     let api = unsafe { (module.init)(&table) };
     if api.is_null() {
+        context.close();
         return Err("the plugin did not start (see its log)".into());
     }
     // SAFETY: a non-null table from `init`, valid until `shutdown`, starting with its size.
     let Ok(api) = (unsafe { super::host_api::read(api) }) else {
         context.log(LogLevel::Error, "the plugin's function table is too small".into());
+        context.close();
         return Err("incompatible plugin".into());
     };
-    Ok(Running { api, context, _module: module })
+    Ok(Running { api, context })
 }
 
 fn invoke(running: &Running, invocation: &Invocation) -> bool {

@@ -4,7 +4,7 @@ filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a 
 process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
 restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
 
-Status: phase 22 (see `PLAN.md`). API version **0.5** – unstable while the major is 0: the host loads only
+Status: phase 22 (see `PLAN.md`). API version **0.6** – unstable while the major is 0: the host loads only
 plugins built for exactly its version (no compatibility code for older minors). Done: the ABI, the Rust SDK, the host
 process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette, Tools → Plugins,
 shortcuts and the context menus, the message when a plugin is turned off, shipping the host, Settings → Plugins
@@ -19,8 +19,8 @@ virtual folders, context menu entries for the plugin's own navigation pane entri
 window, tab or list can be addressed; full paths, groups and selections of every list, filemar's commands and the
 trash; selecting by paths or patterns; every file operation of filemar's engine (conflict policies, progress, cancel,
 undo and redo); tab and window actions; running commands, searching, Properties, Open with, terminals, favorites and
-the preview; progress in the status bar, per-item cell texts, tinted rows and editable virtual folders. 0.5 is meant
-to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
+the preview; progress in the status bar, per-item cell texts, tinted rows and editable virtual folders. API 0.6
+collects the changes of the code review of 2026-11-12 (table below). filemar's own plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
 
 | Version | Adds |
 |---|---|
@@ -29,6 +29,7 @@ to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and 
 | 0.3 | `register_button` / `register_toolbar`, `register_menu_bar_item`, `register_status_item` / `set_status_item`, `FmMark::icon` / `overlay`, `register_provider` + `FmPluginApi::provide`, `register_setting` / `get_setting` / `set_setting`, `show_dialog`, `get_list` / `get_windows` / `get_theme` / `get_clipboard`, `set_clipboard`, `navigate`, `select`, `refresh`, `open`, `file_operation`, `notify`, `progress_*`, `translate`, `app_version`; events `EVENT_SELECTION`, `EVENT_TAB`, `EVENT_THEME`, `EVENT_LANGUAGE`, `EVENT_APP` and the answers `EVENT_DIALOG`, `EVENT_OPERATION`, `EVENT_PROGRESS`, `EVENT_SETTING` |
 | 0.4 | `FmColumn::flags` (`COLUMN_SORT`, `COLUMN_GROUP`, `COLUMN_FILTER`), several marks per item in `FmFolderData`, `register_sidebar_section` / `set_sidebar_entries`, `register_virtual_folder` + `PROVIDER_FOLDER` / `DATA_ITEMS` (`FmProvideRequest::argument`, `FmProvided::items`), `MENU_OWN_ENTRIES`, `plugin_id` |
 | 0.5 | `FmListRef` (`PANE_*`) for `get_list`, `select` and the tab calls; `FmItem::path` / `group`; `get_selection` / `get_selections`, `get_commands`, `get_trash`; `FmSelect` (`SELECT_*` modes and items, `folder`, `focus`); `FmFileOperation` with every `OP_*`, `CONFLICT_*`, `OPF_SELECT`, `ARCHIVE_*` and `FmAttributes`; `cancel_operation`, `undo`, `redo`, `EVENT_OPERATION_PROGRESS`; `tab_action` (`TAB_*`), `window_action` (`WINDOW_*`); `run_command`, `start_search`, `show_properties`, `open_with`, `open_terminal`, `terminal_send`, `set_favorite`, `show_preview`; `PROGRESS_STATUS_BAR`; `FmFolderData` cells; `MARK_TINT_ROW`; `FmVirtualFolder` `VIRTUAL_EDITABLE`, sort, group by and view; `FmProvideRequest::reason` (`PROVIDE_FIRST` / `PROVIDE_REFRESH`), `FmProvided::selected`; `EVENT_SELECTION` for every list (tab, pane, focused item); `FmTabInfo` pinned, group id, view, kind |
+| 0.6 | `translate` keeps only translations (an untranslated text comes back as the argument itself); calls after `shutdown` do nothing |
 
 ## Crates
 
@@ -154,7 +155,8 @@ to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and 
   when filemar quits – the host then shuts the plugins down (filemar waits up to 3 s).
 - **Translations (0.3):** `i18n/<language>.toml` next to the library maps English texts to the language's. The host
   translates what the plugin registers (titles, labels, descriptions, tooltips, choices) and sends it again when the
-  language changes; `translate` translates any text.
+  language changes; `translate` translates any text. A translation lives until `shutdown`; a text without one
+  comes back as it is and lives only as long as the argument (0.6), so changing texts do not pile up in the host.
 
 - **Sorting, grouping and quick filters (0.4)** work on a column's marks (`FmColumn::flags`), from the folder data –
   nothing is asked per row. `COLUMN_SORT`: "Sort by <title>" in the command bar's Sort ▾ and View → Sort by (shown in
@@ -277,7 +279,8 @@ to stay as it is for a while. filemar's own plugins Git, Blu-ray, File tags and 
 `plugin.toml`:
 
 ```toml
-id = "tags"                 # ASCII letters, digits, _ - . (max 64); unique
+id = "tags"                 # ASCII letters, digits, _ - . (max 64), starting with a letter or digit, no dot at
+                            # the end, not a name Windows reserves (con, nul, com1, …); unique in any case
 name = "File tags"
 version = "1.0.0"
 author = "…"                # optional
@@ -285,13 +288,13 @@ description = "…"           # optional
 url = "https://…"           # optional, home page
 update_url = "https://…"    # optional
 update_key = "ssh-ed25519 …" # needed for updates: the publisher's public key
-api = "0.5"                 # plugin API the plugin is built for (major.minor)
+api = "0.6"                 # plugin API the plugin is built for (major.minor)
 library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
 ```
 
 A plugin built for another API version than filemar's is not loaded (while the major is 0, every minor is a version
-of its own). The plugin's data lives in its
+of its own). Fields filemar does not know are ignored, so a manifest written for a later version can be read. The plugin's data lives in its
 own storage folder (handed over by the host; kept across updates).
 
 ## Distributing a plugin
@@ -429,8 +432,10 @@ impl Plugin for Status {
 filemar_plugin_api::export_plugin!(Status);
 ```
 
-A plugin that hands `Host` to threads of its own must stop them in its `Drop` (the host table is invalid after
-`shutdown`). Plugins run with the user's rights: they start programs (`git`, `mpv`) with the standard library.
+A plugin that hands `Host` to threads of its own stops and joins them in its `Drop`. A thread left running cannot
+crash the host – the host keeps the plugin's library and its side of the table until it exits, and calls after
+`shutdown` do nothing – but it goes on running in a plugin that is gone. A plugin turned off and on again is
+initialized again in the same library, so global variables keep their values. Plugins run with the user's rights: they start programs (`git`, `mpv`) with the standard library.
 
 Buttons, a provider, a dialog and progress (API 0.3):
 

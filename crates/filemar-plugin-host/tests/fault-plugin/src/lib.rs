@@ -34,6 +34,7 @@ pub struct Faults {
     host: Host,
     /// How often `ok` ran.
     runs: u32,
+    threads: work::Threads,
 }
 
 fn hang() -> ! {
@@ -50,7 +51,7 @@ impl Plugin for Faults {
             _ => {}
         }
         ui::register(&host).map_err(|e| e.to_string())?;
-        Ok(Faults { host, runs: 0 })
+        Ok(Faults { host, runs: 0, threads: work::Threads::default() })
     }
 
     fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
@@ -66,12 +67,12 @@ impl Plugin for Faults {
             "crash" => std::process::abort(),
             "hang" => hang(),
             "api" => api::run(self.host),
-            other => work::run(self.host, other, invocation),
+            other => work::run(self.host, &mut self.threads, other, invocation),
         }
     }
 
     fn event(&mut self, event: &Event<'_>) {
-        work::event(self.host, event);
+        work::event(self.host, &mut self.threads, event);
     }
 
     fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {

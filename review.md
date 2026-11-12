@@ -1014,6 +1014,17 @@ Status (2026-11-12):
 | 7.2 | API 0.6: the dialog rule, the dark color of entries, changed names in folder events, element sizes for the list structs | plugin-api, plugin-host, app, plugins | M |
 | 7.3 | Plugins: Git states inside untracked folders, Blu-ray off the plugin's thread, Tags index speed | plugins | S |
 
+Status (2026-11-12):
+
+- 7.1 done (host and API tests). Frames go up to 96 MB (the largest image is 64 MB); the writer replaces a message
+  that does not fit – an empty provider answer, else a line in the plugin's log – and goes on, only a broken
+  connection ends it; a provider answer over the limit is refused where its provider can be named. `translate`
+  interns only translations; a text without one is returned as the argument itself (API 0.6, see 7.2). The host
+  never frees a plugin's context or unmaps its library while it runs; after `shutdown` the context is closed, so a
+  thread left running sends nothing (queries fail at once). The fault plugin joins its threads. Manifests: unknown
+  fields are ignored; plugin ids start with a letter or digit, do not end with a dot, are not names Windows reserves
+  and are unique regardless of case.
+
 ### Alongside every stage – tests and tools
 
 - Self-test: a fresh configuration on Linux, the exit status checked, cases for the copy items, the Cancel button and

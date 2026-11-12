@@ -8,11 +8,12 @@ use std::path::{Path, PathBuf};
 /// File name of the manifest inside a plugin's folder.
 pub const MANIFEST_FILE: &str = "plugin.toml";
 
-/// What `plugin.toml` says about a plugin.
+/// What `plugin.toml` says about a plugin. Fields this version does not know are ignored, so a manifest written for
+/// a later filemar can still be read.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
 pub struct Manifest {
-    /// Unique id (see [`crate::valid_id`]); also the prefix of the plugin's command ids in filemar.
+    /// Unique id (see [`crate::valid_plugin_id`]); also the prefix of the plugin's command ids in filemar and the
+    /// name of its folders.
     pub id: String,
     pub name: String,
     pub version: String,
@@ -77,7 +78,7 @@ impl Manifest {
     /// Parses and validates a manifest.
     pub fn parse(text: &str) -> Result<Manifest, ManifestError> {
         let manifest: Manifest = toml::from_str(text).map_err(|e| ManifestError::Unreadable(e.message().to_owned()))?;
-        if !crate::valid_id(&manifest.id) {
+        if !crate::valid_plugin_id(&manifest.id) {
             return Err(ManifestError::InvalidId(manifest.id));
         }
         if manifest.api_version().is_none() {
@@ -136,7 +137,7 @@ pub struct Installed {
 
 /// Lists the plugin folders below `plugins_dir`, sorted by folder name; a missing folder means no plugins.
 /// Folders whose names start with a dot are skipped (filemar's unfinished installs). Folders whose manifest repeats
-/// an id seen before get [`ManifestError::InvalidId`].
+/// an id seen before, in any case (the ids name folders, and Windows ignores case), get [`ManifestError::InvalidId`].
 pub fn scan(plugins_dir: &Path) -> Vec<Installed> {
     let Ok(entries) = std::fs::read_dir(plugins_dir) else { return Vec::new() };
     let mut dirs: Vec<PathBuf> = entries
@@ -148,8 +149,9 @@ pub fn scan(plugins_dir: &Path) -> Vec<Installed> {
     let mut seen = std::collections::HashSet::new();
     dirs.into_iter()
         .map(|dir| {
-            let manifest = Manifest::load(&dir)
-                .and_then(|m| if seen.insert(m.id.clone()) { Ok(m) } else { Err(ManifestError::InvalidId(m.id)) });
+            let manifest = Manifest::load(&dir).and_then(|m| {
+                if seen.insert(m.id.to_ascii_lowercase()) { Ok(m) } else { Err(ManifestError::InvalidId(m.id)) }
+            });
             Installed { dir, manifest }
         })
         .collect()
@@ -176,10 +178,13 @@ mod tests {
     }
 
     #[test]
-    fn parse_rejects_unknown_fields_and_bad_ids() {
-        assert!(Manifest::parse(&format!("{}extra = 1\n", manifest("0.1", ""))).is_err());
-        let bad_id = manifest("0.1", "").replace("\"tags\"\nname", "\"no spaces\"\nname");
-        assert_eq!(Manifest::parse(&bad_id), Err(ManifestError::InvalidId("no spaces".into())));
+    fn parse_ignores_unknown_fields_and_rejects_bad_ids() {
+        let later = format!("{}extra = 1\n[future]\nkey = \"value\"\n", manifest("0.1", ""));
+        assert_eq!(Manifest::parse(&later).map(|m| m.id), Ok("tags".into()));
+        for id in ["no spaces", "..", ".hidden", "con"] {
+            let bad_id = manifest("0.1", "").replace("\"tags\"\nname", &format!("\"{id}\"\nname"));
+            assert_eq!(Manifest::parse(&bad_id), Err(ManifestError::InvalidId(id.into())));
+        }
     }
 
     #[test]
@@ -213,6 +218,18 @@ mod tests {
         for name in ["a", "b"] {
             std::fs::create_dir(root.path().join(name)).unwrap();
             std::fs::write(root.path().join(name).join(MANIFEST_FILE), manifest("0.1", "\"linux\"")).unwrap();
+        }
+        let found = scan(root.path());
+        assert!(found[0].manifest.is_ok() && found[1].manifest.is_err());
+    }
+
+    #[test]
+    fn scan_flags_ids_that_differ_only_in_case() {
+        let root = tempfile::tempdir().unwrap();
+        for (name, id) in [("a", "tags"), ("b", "Tags")] {
+            std::fs::create_dir(root.path().join(name)).unwrap();
+            let text = manifest("0.1", "\"linux\"").replace("\"tags\"\nname", &format!("\"{id}\"\nname"));
+            std::fs::write(root.path().join(name).join(MANIFEST_FILE), text).unwrap();
         }
         let found = scan(root.path());
         assert!(found[0].manifest.is_ok() && found[1].manifest.is_err());

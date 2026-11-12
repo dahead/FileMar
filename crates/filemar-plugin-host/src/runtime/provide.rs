@@ -2,7 +2,7 @@
 //! against the limits filemar draws within.
 
 use super::worker::Running;
-use crate::protocol::{DocLine, LogLevel, ProvideRequest, Provided};
+use crate::protocol::{self, DocLine, LogLevel, ProvideRequest, Provided};
 use filemar_plugin_api::abi::{
     self, DATA_DOCUMENT, DATA_IMAGE, DATA_ROWS, FmProvideRequest, FmProvided, FmStr, FmStrList, IMAGE_MAX_SIZE,
     LINE_CODE, SPAN_COMMENT,
@@ -35,10 +35,34 @@ pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provide
     // SAFETY: a live plugin table; `raw` and its strings live for the call; `out` is what `sink` writes to and
     // outlives the call; only this thread calls the plugin.
     unsafe { provide(running.api.plugin, &raw, (&raw mut out).cast(), sink) };
-    out.unwrap_or_else(|e| {
+    out.and_then(|data| match &data {
+        // The writer would refuse it too, but only here the log can name the provider.
+        Some(provided) if wire_size(provided) > MAX_ANSWER => {
+            Err(format!("the answer is larger than {} MB", protocol::MAX_FRAME >> 20))
+        }
+        _ => Ok(data),
+    })
+    .unwrap_or_else(|e| {
         running.context.log(LogLevel::Error, format!("provider {}: {e}", request.provider));
         None
     })
+}
+
+/// Largest answer sent: a frame minus room for the message around it.
+const MAX_ANSWER: usize = protocol::MAX_FRAME as usize - (64 << 10);
+
+/// The bytes `p` takes in a message, a little more rather than less (a length prefix counts 5 bytes).
+fn wire_size(p: &Provided) -> usize {
+    let strings = |list: &[String]| list.iter().map(|s| s.len() + 5).sum::<usize>();
+    match p {
+        Provided::Image { rgba, .. } => rgba.len() + 16,
+        Provided::Document { lines, caption, .. } => {
+            let spans = |l: &DocLine| l.spans.iter().map(|(text, _)| text.len() + 10).sum::<usize>();
+            lines.iter().map(|l| spans(l) + 15).sum::<usize>() + caption.len() + 5
+        }
+        Provided::Rows(rows) => rows.iter().map(|(label, value)| label.len() + value.len() + 10).sum(),
+        Provided::Items { paths, status, selected } => strings(paths) + strings(selected) + status.len() + 15,
+    }
 }
 
 unsafe extern "C" fn sink(user: *mut c_void, data: *const FmProvided) {
@@ -115,4 +139,28 @@ unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
     }
     // SAFETY: guaranteed by the caller.
     unsafe { std::slice::from_raw_parts(ptr, len) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wire_size_is_not_less_than_the_encoded_size() {
+        let long = "/home/user/".repeat(300);
+        let answers = [
+            Provided::Image { width: 64, height: 64, rgba: vec![7; 64 * 64 * 4] },
+            Provided::Document {
+                lines: vec![DocLine { style: 1, level: 2, spans: vec![(long.clone(), 3), ("x".into(), 1)] }; 50],
+                wrap: true,
+                caption: "c".into(),
+            },
+            Provided::Rows(vec![(long.clone(), "v".into()); 20]),
+            Provided::Items { paths: vec![long.clone(); 1000], status: "s".into(), selected: vec![long; 3] },
+        ];
+        for answer in &answers {
+            let encoded = postcard::to_allocvec(answer).unwrap().len();
+            assert!(wire_size(answer) >= encoded, "{answer:?}: {} < {encoded}", wire_size(answer));
+        }
+    }
 }

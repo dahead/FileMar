@@ -47,8 +47,14 @@ fn run(socket: &str, token: u64) -> io::Result<()> {
 }
 
 /// Sends the host's messages on a thread of its own, so plugin threads never block on the socket. Progress updates
-/// and status bar item texts are paced there ([`pace`]).
-pub fn spawn_writer(mut send: impl Write + Send + 'static) -> io::Result<Sender<FromHost>> {
+/// and status bar item texts are paced there ([`pace`]). A message larger than a frame is replaced ([`refused`]);
+/// only a broken connection ends the thread.
+pub fn spawn_writer(send: impl Write + Send + 'static) -> io::Result<Sender<FromHost>> {
+    spawn_writer_within(send, protocol::MAX_FRAME)
+}
+
+/// [`spawn_writer`] with frames up to `limit` bytes.
+fn spawn_writer_within(mut send: impl Write + Send + 'static, limit: u32) -> io::Result<Sender<FromHost>> {
     let (tx, rx) = channel::<FromHost>();
     std::thread::Builder::new().name("ipc writer".into()).spawn(move || {
         let (mut buf, mut pacer, mut out) = (Vec::new(), pace::Pacer::default(), Vec::new());
@@ -69,13 +75,34 @@ pub fn spawn_writer(mut send: impl Write + Send + 'static) -> io::Result<Sender<
                 None => {}
             }
             for message in out.drain(..) {
-                if protocol::write_frame(&mut send, &message, &mut buf).is_err() {
+                let written = match protocol::write_frame_within(&mut send, &message, &mut buf, limit) {
+                    Err(e) if e.kind() == io::ErrorKind::InvalidInput => {
+                        refused(&message, &e.to_string()).is_none_or(|instead| {
+                            protocol::write_frame_within(&mut send, &instead, &mut buf, limit).is_ok()
+                        })
+                    }
+                    result => result.is_ok(),
+                };
+                if !written {
                     return;
                 }
             }
         }
     })?;
     Ok(tx)
+}
+
+/// What goes out instead of a message too large for a frame: an empty answer to a provider call (filemar uses its
+/// own), else a line in the plugin's log. A query that was dropped fails when its time is up.
+fn refused(message: &FromHost, why: &str) -> Option<FromHost> {
+    match message {
+        FromHost::Provided { call, .. } => Some(FromHost::Provided { call: *call, data: None }),
+        FromHost::Loaded { plugin, .. } => Some(FromHost::Loaded { plugin: *plugin, result: Err(why.to_owned()) }),
+        other => other.plugin().map(|plugin| {
+            let text = format!("not sent to filemar: {why}");
+            FromHost::Log { plugin, level: protocol::LogLevel::Error, text }
+        }),
+    }
 }
 
 /// Reads filemar's requests until the connection closes, then shuts the plugins down.

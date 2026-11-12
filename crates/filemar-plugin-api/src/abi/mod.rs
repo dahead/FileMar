@@ -20,7 +20,10 @@
 //! - Every struct passed by pointer starts with `size`: the `size_of` the caller was built with. Array elements
 //!   ([`FmItem`], [`FmDocLine`], …) have no `size`; their layout is fixed within an API version.
 //! - The host calls a plugin's functions ([`FmPluginApi`]) from one thread at a time, never concurrently, and never
-//!   after `shutdown`. A plugin may call the [`FmHostApi`] functions from any thread until `shutdown` returns.
+//!   after `shutdown`. A plugin may call the [`FmHostApi`] functions from any thread until `shutdown` returns; it
+//!   stops its threads in `shutdown`. Calls after that do nothing (queries fail) and do not crash the host: the host
+//!   keeps the table's context and the library loaded until it exits. A plugin turned off and on again is
+//!   initialized again in the same library, so its global variables keep their values.
 //! - Calls must return quickly (the host gives up on a call after a few seconds and disables the plugin): run long
 //!   work on your own threads and show it with `progress_start` / `progress_update` / `progress_end`.
 //! - Queries that filemar answers (`get_list`, `get_selection(s)`, `get_windows`, `get_commands`, `get_trash`,
@@ -62,6 +65,8 @@
 //!   ([`PROGRESS_STATUS_BAR`]); per-item cell texts ([`FmFolderData`]) and tinted rows ([`MARK_TINT_ROW`]); editable
 //!   virtual folders with a preselection and a default sort, grouping and view ([`FmVirtualFolder`],
 //!   [`FmProvided::selected`]). Selection events come for every list.
+//! - 0.6: `translate` keeps only translations until `shutdown` and returns an untranslated text as it is; calls
+//!   after `shutdown` do nothing instead of being undefined.
 
 pub mod actions;
 pub mod events;
@@ -95,7 +100,7 @@ use std::str::Utf8Error;
 /// Major API version: changes break plugins built for another major.
 pub const API_MAJOR: u16 = 0;
 /// Minor API version. While the major is 0 every minor version is incompatible with the others.
-pub const API_MINOR: u16 = 5;
+pub const API_MINOR: u16 = 6;
 /// [`API_MAJOR`] and [`API_MINOR`] packed as `major << 16 | minor`.
 pub const API_VERSION: u32 = pack_version(API_MAJOR, API_MINOR);
 
@@ -306,7 +311,8 @@ pub struct FmHostApi {
     /// filemar's version (`"1.4.0"`).
     pub app_version: unsafe extern "C" fn(host: *mut c_void) -> FmStr,
     /// `text` in filemar's language from the plugin's translations (`i18n/<language>.toml`); `text` itself when there
-    /// is none. The result lives until `shutdown`.
+    /// is none. A translation lives until `shutdown`; `text` returned as it is lives only as long as the argument
+    /// (API 0.6: before, every result was kept until `shutdown`, so changing texts made the host grow).
     pub translate: unsafe extern "C" fn(host: *mut c_void, text: FmStr) -> FmStr,
     // ---- UI ([`ui`]) ----
     /// A button that runs a command, in the command bar or in one of the plugin's toolbars; see [`FmButton`].

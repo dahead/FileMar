@@ -6,13 +6,40 @@ use filemar_plugin_api::{
     NavTarget, OperationOptions, OperationResult, ProgressFlags, ProvideRequest, Provided, ProviderKind, Select,
     SpanStyle,
 };
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::thread::JoinHandle;
 use std::time::Duration;
+
+/// The plugin's own threads: stopped and joined when the plugin is dropped (the host's `shutdown`), as the API asks.
+#[derive(Default)]
+pub struct Threads {
+    stop: Arc<AtomicBool>,
+    running: Vec<JoinHandle<()>>,
+}
+
+impl Threads {
+    /// Runs `work` on a new thread; it should return soon after its argument turns true.
+    fn spawn(&mut self, work: impl FnOnce(&AtomicBool) + Send + 'static) {
+        self.running.retain(|t| !t.is_finished());
+        let stop = self.stop.clone();
+        self.running.push(std::thread::spawn(move || work(&stop)));
+    }
+}
+
+impl Drop for Threads {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        for thread in self.running.drain(..) {
+            let _ = thread.join();
+        }
+    }
+}
 
 /// Where the dialog chain of `dialogs` is: 0 none, 1 question, 2 input, 3 choice, 4 message.
 static STEP: AtomicU8 = AtomicU8::new(0);
 
-pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(), String> {
+pub fn run(host: Host, threads: &mut Threads, command: &str, invocation: &Invocation<'_>) -> Result<(), String> {
     let e = |e: filemar_plugin_api::Error| e.to_string();
     match command {
         "dialogs" => {
@@ -21,10 +48,11 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
             host.show_dialog(&question).map_err(e)?;
             STEP.store(1, Ordering::Relaxed);
         }
-        "progress" => progress(host, "Fault progress", ProgressFlags::CANCELLABLE),
+        "progress" => progress(host, threads, "Fault progress", ProgressFlags::CANCELLABLE),
         // API 0.5: the same in the status bar.
         "progress-bar" => {
-            progress(host, "Fault status bar progress", ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR)
+            let flags = ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR;
+            progress(host, threads, "Fault status bar progress", flags)
         }
         "notify" => {
             let name = host.setting("name").unwrap_or_default();
@@ -75,13 +103,13 @@ pub fn run(host: Host, command: &str, invocation: &Invocation<'_>) -> Result<(),
 }
 
 /// A progress over the setting "count" seconds, on a thread of its own.
-fn progress(host: Host, title: &'static str, flags: ProgressFlags) {
+fn progress(host: Host, threads: &mut Threads, title: &'static str, flags: ProgressFlags) {
     let seconds: u32 = host.setting("count").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
-    std::thread::spawn(move || {
+    threads.spawn(move |stop| {
         let id = host.progress_start(title, flags);
         let steps = seconds * 10;
         for step in 0..=steps {
-            if host.progress_cancelled(id) {
+            if host.progress_cancelled(id) || stop.load(Ordering::Relaxed) {
                 break;
             }
             host.progress_update(id, Some(step as f32 / steps as f32), &format!("Step {step} of {steps}"));
@@ -92,8 +120,8 @@ fn progress(host: Host, title: &'static str, flags: ProgressFlags) {
 }
 
 /// Marks the `.txt` files of `folder` (on a thread of its own, as a real plugin would read a folder).
-fn mark_text_files(host: Host, folder: String) {
-    std::thread::spawn(move || {
+fn mark_text_files(host: Host, threads: &mut Threads, folder: String) {
+    threads.spawn(move |_| {
         let Ok(entries) = std::fs::read_dir(&folder) else { return };
         let names: Vec<String> = entries
             .flatten()
@@ -110,11 +138,11 @@ fn mark_text_files(host: Host, folder: String) {
     });
 }
 
-pub fn event(host: Host, event: &Event<'_>) {
+pub fn event(host: Host, threads: &mut Threads, event: &Event<'_>) {
     match event {
         Event::Folder { folder, .. } => {
             crate::places::seen(host, folder);
-            mark_text_files(host, (*folder).to_owned());
+            mark_text_files(host, threads, (*folder).to_owned());
         }
         Event::Selection { paths, .. } => {
             let _ = host.set_status_item("state", &format!("Fault: {} selected", paths.len()), "");

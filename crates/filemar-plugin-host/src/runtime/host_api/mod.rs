@@ -33,7 +33,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, SyncSender, sync_channel};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 use strings::Strings;
 
@@ -66,13 +66,17 @@ impl HostShared {
 }
 
 /// What the host knows about one loaded plugin; `FmHostApi::host` points to it.
+///
+/// It is never freed while the host runs (see `worker::Running`): a thread the plugin left running may still call
+/// the host after `shutdown`. [`HostContext::close`] makes such calls do nothing.
 pub struct HostContext {
     plugin: PluginKey,
     /// The manifest's id.
     id: String,
     storage_dir: String,
     app_version: String,
-    out: Sender<FromHost>,
+    /// `None` once the plugin is shut down.
+    out: RwLock<Option<Sender<FromHost>>>,
     registry: Mutex<Registry>,
     strings: Strings,
     theme: Mutex<Theme>,
@@ -108,7 +112,7 @@ impl HostContext {
             id: spec.id,
             storage_dir: spec.storage_dir,
             app_version: spec.app_version,
-            out,
+            out: RwLock::new(Some(out)),
             registry: Mutex::default(),
             strings: Strings::new(spec.plugin_dir, &spec.language),
             theme: Mutex::new(spec.theme),
@@ -223,8 +227,16 @@ impl HostContext {
         lock(&self.settings).insert(id, value);
     }
 
-    fn send(&self, message: FromHost) {
-        let _ = self.out.send(message);
+    /// The plugin is shut down: from now on its calls send nothing (queries fail at once). Waits for a send that
+    /// is under way, so nothing of the plugin's follows the host's answer to the unload.
+    pub fn close(&self) {
+        *self.out.write().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    /// Sends `message`; false once the plugin is shut down.
+    fn send(&self, message: FromHost) -> bool {
+        let out = self.out.read().unwrap_or_else(PoisonError::into_inner);
+        out.as_ref().is_some_and(|out| out.send(message).is_ok())
     }
 
     fn act(&self, action: Action) {
@@ -253,8 +265,8 @@ impl HostContext {
         let query = self.shared.new_id();
         let (tx, rx) = sync_channel(1);
         lock(&self.shared.queries).insert(query, tx);
-        self.send(FromHost::Query { query, plugin: self.plugin, request });
-        let reply = rx.recv_timeout(Duration::from_millis(u64::from(QUERY_TIMEOUT_MS))).ok();
+        let sent = self.send(FromHost::Query { query, plugin: self.plugin, request });
+        let reply = sent.then(|| rx.recv_timeout(Duration::from_millis(u64::from(QUERY_TIMEOUT_MS))).ok()).flatten();
         lock(&self.shared.queries).remove(&query);
         reply
     }
@@ -335,11 +347,12 @@ unsafe extern "C" fn app_version(host: *mut c_void) -> FmStr {
 }
 
 unsafe extern "C" fn translate(host: *mut c_void, s: FmStr) -> FmStr {
-    // SAFETY: our pointer and a borrowed string (ABI contract); interned strings live as long as the context.
+    // SAFETY: our pointer and a borrowed string (ABI contract); interned strings live as long as the context, an
+    // untranslated text is the plugin's own argument (borrowed like it, as the ABI says).
     unsafe {
         let ctx = context(host);
         match s.as_str() {
-            Ok(original) => ctx.strings.translate(original),
+            Ok(original) => ctx.strings.translate(original).unwrap_or(s),
             Err(_) => FmStr::EMPTY,
         }
     }

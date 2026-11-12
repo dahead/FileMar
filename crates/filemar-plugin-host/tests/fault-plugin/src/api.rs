@@ -17,8 +17,8 @@
 
 use crate::api_ops;
 use filemar_plugin_api::{
-    Error, Host, ListColumn, ListRef, NavTarget, OperationResult, Pane, ProgressFlags, Select, SelectItems,
-    SelectMode, TabAction, View,
+    Error, Host, ListColumn, ListRef, NavTarget, OperationResult, Pane, ProgressFlags, Select, SelectItems, SelectMode,
+    TabAction, View,
 };
 use std::time::Instant;
 

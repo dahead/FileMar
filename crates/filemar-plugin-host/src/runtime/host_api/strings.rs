@@ -1,6 +1,7 @@
 //! A plugin's language and translations: `i18n/<language>.toml` in the plugin's folder maps English texts to the
 //! language's (`"Say hello" = "Hallo sagen"`). Registered texts are translated before they go to filemar; strings
-//! handed to the plugin (`language`, `translate`) are interned so they live until it is shut down.
+//! handed to the plugin (`language`, the translations `translate` finds) are interned so they live until it is shut
+//! down. Only texts of the translation files are interned, so the pool cannot grow with what the plugin asks for.
 
 use super::lock;
 use crate::protocol::Contribution;
@@ -46,10 +47,10 @@ impl Strings {
         self.intern(&language)
     }
 
-    /// `text` translated, interned.
-    pub fn translate(&self, text: &str) -> FmStr {
-        let translated = self.text(text);
-        self.intern(&translated)
+    /// The translation of `text`, interned; `None` when there is none.
+    pub fn translate(&self, text: &str) -> Option<FmStr> {
+        let translated = lock(&self.translations).get(text).cloned()?;
+        Some(self.intern(&translated))
     }
 
     /// `text` translated.
@@ -108,8 +109,13 @@ mod tests {
         assert_eq!(strings.text("Say hello"), "Hallo sagen");
         assert_eq!(strings.text("Other"), "Other");
         // SAFETY: interned strings live as long as `strings`.
-        let translated = unsafe { strings.translate("Say hello").as_str() }.unwrap();
+        let translated = unsafe { strings.translate("Say hello").unwrap().as_str() }.unwrap();
         assert_eq!(translated, "Hallo sagen");
+        // Texts without a translation are not kept.
+        for n in 0..100 {
+            assert!(strings.translate(&format!("changing text {n}")).is_none());
+        }
+        assert_eq!(lock(&strings.pool).len(), 1);
         strings.set_language("en");
         assert_eq!(strings.text("Say hello"), "Say hello");
         // An interned string stays valid after the language changed.

@@ -18,3 +18,34 @@ pub mod runtime;
 pub fn valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
 }
+
+/// Whether `id` may name a plugin: a [`valid_id`] that is also a folder name on every system, because the plugin's
+/// folders are named after it. It starts with a letter or digit (not `.` or `..`, not a hidden folder the scan
+/// skips), does not end with a dot (Windows drops it) and is not a name Windows reserves (`con`, `nul.txt`, `com1`).
+pub fn valid_plugin_id(id: &str) -> bool {
+    const RESERVED: [&str; 4] = ["con", "prn", "aux", "nul"];
+    let stem = id.split('.').next().unwrap_or(id).to_ascii_lowercase();
+    let numbered =
+        |prefix: &str| stem.strip_prefix(prefix).is_some_and(|n| n.len() == 1 && n.as_bytes()[0].is_ascii_digit());
+    valid_id(id)
+        && id.as_bytes()[0].is_ascii_alphanumeric()
+        && !id.ends_with('.')
+        && !RESERVED.contains(&stem.as_str())
+        && !numbered("com")
+        && !numbered("lpt")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugin_ids_are_folder_names_everywhere() {
+        for good in ["tags", "git-lfs", "a.b", "x_1", "console", "com10", "9"] {
+            assert!(valid_plugin_id(good), "{good}");
+        }
+        for bad in ["", ".", "..", ".x", "-x", "_x", "x.", "con", "CON", "nul.txt", "com1", "LPT9.x", "a b", "a/b"] {
+            assert!(!valid_plugin_id(bad), "{bad}");
+        }
+    }
+}
