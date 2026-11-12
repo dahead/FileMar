@@ -36,6 +36,11 @@ newer than this plan go into the phase whose area they belong to.
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
 | 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; the reference plugins Git (moved out of the app) and Blu-ray as separate packages (`plugins/`, `scripts/plugins.py`), Linux checked headless; API 0.4 (sort, group and filter by plugin columns, several marks per item, navigation pane sections, virtual folders) and the File tags plugin (`plugins/tags`), Linux checked headless; API 0.5 (`docs/plugin-api-0.5-plan.md`: addressing any list, tab and window, selections, every file operation with redo, tab / window actions, commands, search, terminals, favorites, preview, status bar progress, cell texts, tinted rows, editable virtual folders) and the Duplicate finder plugin (`plugins/dupes`), checked by the self-test group `plugins` headless on Linux; Windows: `scripts/test.ps1` passes the group on the VM (2026-11-11), memory and performance there deferred to the testers (user, 2026-11-11) |
 
+**Todo for later** (not scheduled, no phase yet):
+
+- **Text viewer plugin** (user, 2026-11-12): when the path of a text file is pasted into the address bar, a new tab
+  opens with the file in a read-only text editor; the same for Markdown files.
+
 ## 0. Project rules (apply to the whole project, now and in the future)
 
 1. **600-line limit per code file.** Every source file (`.rs`, `.ps1`, `.sh`, `.py`, build scripts, …) has at most
