@@ -917,6 +917,15 @@ Status (2026-11-12): in progress, one commit per package ("… (review 5.x)").
   (`keyboard`, `keyboard_menus.rs`): F10, Right, Down, Right / Left between open menus, Right into a submenu and
   Left out of it alone, Esc, Alt with a click, a 200-entry menu fits the window and scrolls to its last entry. Not
   covered by a test: the hover delay (no pointer moves in the self-test).
+- 5.3: texts read the shortcut from the keymap (`commands::with_shortcut` for tooltips, `shortcut_label` for
+  sentences) and leave the key out when the command has none: the caption's Close (Close window), Quick Look's Open /
+  Close (Open, Quick look), "Copied … – paste with …", "Items in an archive: copy them (…)", the shell help
+  (Toggle shell). Left as they are: fixed keys that are not commands (Esc, Alt / F10, Ctrl+mouse wheel in the View
+  button's tooltip, the shell's own Ctrl+Shift+C / Ctrl+V). The shortcut editor refuses keys the window handles
+  before the keymap – F10, Shift+F10, Tab / Shift+Tab, Ctrl+= while Zoom in keeps its default – and says what they
+  do (`app::fixed_use`, unit-tested); its key caps are Tab stops; "Other keys" lists Shift+F10 and Tab. One unused
+  German entry removed. Self-test (`keyboard`, `keyboard_keys.rs`): Tab is refused for Refresh and the settings stay
+  unchanged; with Paste on Ctrl+Shift+V the copy message names Ctrl+Shift+V.
 
 ### Stage 6 – platform fidelity
 

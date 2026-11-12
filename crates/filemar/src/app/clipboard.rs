@@ -5,6 +5,7 @@
 //! every window ([`CutMark`]) until they are pasted or something else goes to the clipboard.
 
 use super::Root;
+use crate::commands::{Cmd, Command};
 use crate::ops::{self, clip::CutMark};
 use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
@@ -44,8 +45,12 @@ impl Root {
         let folder = paths[0].parent().map_or(shown, |p| p.to_path_buf());
         CutMark::set(cut.then_some((folder, names)), cx);
         let what = if count == 1 { t("1 item").to_owned() } else { tf!("{} items", count) };
-        let message =
-            if cut { tf!("Cut {} – paste with Ctrl+V", what) } else { tf!("Copied {} – paste with Ctrl+V", what) };
+        let message = match (cut, Command::get(Cmd::Paste).shortcut_label()) {
+            (true, Some(keys)) => tf!("Cut {} – paste with {}", what, keys),
+            (false, Some(keys)) => tf!("Copied {} – paste with {}", what, keys),
+            (true, None) => tf!("Cut {}", what),
+            (false, None) => tf!("Copied {}", what),
+        };
         self.show_message(message, false, cx);
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel::<String>();

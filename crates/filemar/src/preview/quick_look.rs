@@ -4,6 +4,7 @@
 //! preview handler (Windows: PDF, Office, mail) are shown by it in a native window over the preview area.
 
 use super::{Content, HasPreview, Preview};
+use crate::commands::{Cmd, with_shortcut};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::Tooltip;
@@ -122,7 +123,7 @@ impl QuickLook {
             .bg(mix(p.popup, p.text, 0.06))
             .hover(|s| s.bg(mix(p.popup, p.text, 0.12)))
             .child(t("Open"))
-            .tooltip(Tooltip::text(format!("{}  Enter", t("Open"))))
+            .tooltip(Tooltip::text(with_shortcut(t("Open"), Cmd::Open)))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(QuickLookEvent::Open)));
         let close = div()
             .id("ql_close")
@@ -133,7 +134,7 @@ impl QuickLook {
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(|s| s.bg(mix(p.popup, p.text, 0.08)))
             .child("✕")
-            .tooltip(Tooltip::text(format!("{}  Space", t("Close"))))
+            .tooltip(Tooltip::text(with_shortcut(t("Close"), Cmd::QuickLook)))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(QuickLookEvent::Close)));
         div()
             .flex()

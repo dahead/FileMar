@@ -40,9 +40,10 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Cannot extract from the archive: {}", "Entpacken aus dem Archiv nicht möglich: {}"),
     ("The archive cannot be read: {}", "Das Archiv kann nicht gelesen werden: {}"),
     (
-        "Items in an archive: copy them (Ctrl+C) or use Extract.",
-        "Elemente in einem Archiv: kopieren (Strg+C) oder Entpacken verwenden.",
+        "Items in an archive: copy them ({}) or use Extract.",
+        "Elemente in einem Archiv: kopieren ({}) oder Entpacken verwenden.",
     ),
+    ("Items in an archive: copy them or use Extract.", "Elemente in einem Archiv: kopieren oder Entpacken verwenden."),
     ("Restore", "Wiederherstellen"),
     ("Empty trash", "Papierkorb leeren"),
     ("Empty Recycle Bin", "Papierkorb leeren"),

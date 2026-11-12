@@ -14,7 +14,7 @@ use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 use filemar_core::tf;
 use gpui::{
-    App, Context, Div, FontWeight, InteractiveElement as _, Keystroke, ParentElement as _, SharedString,
+    App, Context, FontWeight, InteractiveElement as _, Keystroke, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
@@ -69,12 +69,22 @@ pub struct Editor {
     recording: Option<Target>,
     conflict: Option<Conflict>,
     /// Why the last recorded keys were refused.
-    refused: Option<(Target, &'static str)>,
+    refused: Option<(Target, String)>,
 }
 
 impl Editor {
     pub fn recording(&self) -> bool {
         self.recording.is_some()
+    }
+
+    /// Starts recording a new shortcut for `cmd`, like a click on its key cap (self-test).
+    pub fn bench_record(&mut self, cmd: Cmd) {
+        self.recording = Some(Target::Cmd(cmd));
+    }
+
+    /// Why the last recorded keys were refused (self-test).
+    pub fn bench_refused(&self) -> Option<String> {
+        self.refused.as_ref().map(|(_, why)| why.clone())
     }
 }
 
@@ -90,7 +100,14 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
     editor.recording = None;
     let mods = shortcut.modifiers;
     if !mods.ctrl && !mods.alt && is_typing_key(shortcut.key) {
-        editor.refused = Some((target, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.")));
+        editor.refused = Some((target, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.").into()));
+        return true;
+    }
+    // Keys the window handles before the keymap would never run the command.
+    let zoom_in = Cmd::Zoom(true);
+    let zoom_default = keymap::shortcut(zoom_in) == Command::get(zoom_in).default_shortcut;
+    if let Some(why) = crate::app::fixed_use(shortcut, zoom_default && target != Target::Cmd(zoom_in)) {
+        editor.refused = Some((target, tf!("filemar keeps {} for itself: {}", keymap::label(shortcut), why)));
         return true;
     }
     match owner(&target, shortcut, cx).filter(|other| *other != target) {
@@ -272,7 +289,7 @@ fn row(
     if let Some((refused, why)) = &editor.refused
         && *refused == target
     {
-        r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(*why));
+        r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(why.clone()));
     }
     if let Some(conflict) = editor.conflict.clone().filter(|c| c.target == target) {
         let text = tf!("{} is already used by “{}”.", keymap::label(conflict.shortcut), conflict.other.text(cx));
@@ -298,15 +315,16 @@ fn row(
     }
 }
 
-/// The shortcut as a key cap; while recording it asks for the keys.
-fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> gpui::Stateful<Div> {
+/// The shortcut as a key cap (a Tab stop: Enter or Space starts recording); while recording it asks for the keys.
+fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> crate::widgets::Control {
     let (text, color) = match (recording, label) {
         (true, _) => (t("Press keys …").to_owned(), p.accent),
         (false, Some(l)) => (l.to_owned(), p.text),
         (false, None) => ("—".to_owned(), p.text_tertiary),
     };
-    div()
-        .id(SharedString::from(format!("keycap-{key}")))
+    let id = gpui::ElementId::from(SharedString::from(format!("keycap-{key}")));
+    let cap = div()
+        .id(id.clone())
         .flex()
         .flex_none()
         .items_center()
@@ -321,14 +339,17 @@ fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> gpui:
         .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
         .text_color(color)
         .child(text)
-        .tooltip(Tooltip::text(t("Click and press the new keys")))
+        .tooltip(Tooltip::text(t("Click and press the new keys")));
+    crate::widgets::focus::control(id, cap, crate::widgets::Kind::Button, p)
 }
 
 /// Keys that are not commands (fixed).
 fn other_keys(r: &mut Rows) {
     r.section(t("Other keys"));
-    let rows: [(&str, &str); 5] = [
-        ("Alt | F10", t("Show or hide the menu bar")),
+    let rows: [(&str, &str); 7] = [
+        ("Alt | F10", t("Use the menu bar with the keyboard (shows it when hidden)")),
+        ("Shift+F10", t("Open the context menu")),
+        ("Tab", t("Move between the panes; in dialogs between their fields and buttons")),
         ("A … Z", t("Type a name: jumps to the matching item")),
         (t("Middle click"), t("Close a tab or shell; open a folder in a new tab")),
         ("Esc", t("Close dialogs, menus and the search")),
