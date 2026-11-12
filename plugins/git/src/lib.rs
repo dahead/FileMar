@@ -3,6 +3,7 @@
 //! branch in the status bar. `git status` runs on the plugin's own thread ([`worker`]) whenever a list shows a
 //! folder, the user refreshes it or its items change; [`status`] parses the output.
 
+mod safe;
 mod status;
 mod worker;
 

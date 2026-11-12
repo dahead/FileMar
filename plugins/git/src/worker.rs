@@ -2,6 +2,7 @@
 //! folder's data. Requests that pile up while git runs are merged (each folder once, newest last); dropping the
 //! worker stops a running git and joins the thread, as the host table is invalid after the plugin is dropped.
 
+use crate::safe;
 use crate::status::{self, FolderStatus};
 use filemar_plugin_api::{FolderData, Host};
 use std::io::Read;
@@ -16,8 +17,9 @@ use std::time::{Duration, Instant};
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 /// How often a running git is checked for the end, the time limit and a stop.
 const POLL: Duration = Duration::from_millis(5);
-const STATUS_ARGS: [&str; 9] =
-    ["-c", "core.quotepath=off", "status", "--porcelain=v1", "-z", "-b", "--ignored", "--", "."];
+/// After [`safe::BEFORE_STATUS`] and the filter overrides.
+const STATUS_ARGS: [&str; 8] =
+    ["status", "--porcelain=v1", "-z", "-b", "--ignored", "--ignore-submodules=all", "--", "."];
 
 pub struct Worker {
     tx: Option<mpsc::Sender<String>>,
@@ -117,18 +119,24 @@ fn read_status(folder: &Path, stop: &AtomicBool) -> Option<FolderStatus> {
         prefix.push_str(&part.as_os_str().to_string_lossy());
         prefix.push('/');
     }
-    let output = run_git(folder, &STATUS_ARGS, stop)?;
+    // The repository may be of unknown origin: see `safe` for what keeps its configuration from starting programs.
+    let filters = run_git(folder, &safe::LIST_FILTERS, &[0, 1], stop)?;
+    let overrides = safe::filter_overrides(&filters)?;
+    let mut args = safe::BEFORE_STATUS.to_vec();
+    args.extend(overrides.iter().map(String::as_str));
+    args.extend(STATUS_ARGS);
+    let output = run_git(folder, &args, &[0], stop)?;
     Some(status::parse_status(&output, &prefix))
 }
 
-/// Runs git in `dir` and returns its output, or `None` when it failed, took too long or the worker stops.
-fn run_git(dir: &Path, args: &[&str], stop: &AtomicBool) -> Option<Vec<u8>> {
+/// Runs git in `dir` and returns its output, or `None` when it failed (an exit code not in `accepted`), took too
+/// long or the worker stops.
+fn run_git(dir: &Path, args: &[&str], accepted: &[i32], stop: &AtomicBool) -> Option<Vec<u8>> {
     let mut command = Command::new("git");
     command
         .args(args)
         .current_dir(dir)
-        // Reading the state must not lock the index under the user's own git commands.
-        .env("GIT_OPTIONAL_LOCKS", "0")
+        .envs(safe::ENV)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -142,7 +150,7 @@ fn run_git(dir: &Path, args: &[&str], stop: &AtomicBool) -> Option<Vec<u8>> {
     let started = Instant::now();
     let succeeded = loop {
         match child.try_wait() {
-            Ok(Some(exit)) => break exit.success(),
+            Ok(Some(exit)) => break exit.code().is_some_and(|code| accepted.contains(&code)),
             Ok(None) if !stop.load(Ordering::Relaxed) && started.elapsed() < GIT_TIMEOUT => std::thread::sleep(POLL),
             _ => {
                 let _ = child.kill();
@@ -165,6 +173,9 @@ fn hide_window(command: &mut Command) {
 
 #[cfg(not(windows))]
 fn hide_window(_: &mut Command) {}
+
+#[cfg(test)]
+mod hostile_repo_tests;
 
 #[cfg(test)]
 mod tests {
