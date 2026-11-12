@@ -794,9 +794,10 @@ sign` (an Ed25519 SSH key for releases only) instead of minisign, so neither mac
 
 **Open after stage 3:**
 
-- **The release key does not exist yet.** `assets/update-key.pub` holds no key, so a build from this commit
-  takes no updates at all. The publisher makes the key (`docs/releases.md`, "Signing"), puts the public line
-  into that file and commits it; the next release must be built after that.
+- **The release key is a test key so far** (made 2026-11-12 without a passphrase; its public line is in
+  `assets/update-key.pub`). Before the first public signed release: make the real key with a passphrase and
+  replace the line – a build only takes updates signed with a key it was built with. The signed update was not
+  run end to end with the real key yet (`publish.py --share`, then an older build that updates from the share).
 - Not run on Windows (the platform crate was only compiled for it): the named-pipe wrapper
   `windows/local_socket.rs` with the plugin host's greeting on standard input, `windows/temp_folder.rs`
   (`process_runs`), virtual files in the new temporary folder, the https check before WinHTTP, and a custom
