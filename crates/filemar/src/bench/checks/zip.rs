@@ -56,7 +56,7 @@ pub fn steps() -> Vec<StepFn<State>> {
         act(|s: &mut State, e| {
             let text = e.list_messages().0.unwrap_or_default();
             e.check("Compress several items: the ZIP is named after the folder", s.zip().is_file(), text);
-            let entries = ArchiveIndex::open(&s.zip()).map(|z| {
+            let entries = ArchiveIndex::open(&s.zip(), &|| false).map(|z| {
                 let mut v: Vec<String> =
                     z.entries.iter().map(|x| if x.is_dir { format!("{}/", x.path) } else { x.path.clone() }).collect();
                 v.sort();

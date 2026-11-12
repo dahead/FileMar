@@ -1,6 +1,6 @@
 use super::*;
 use crate::control::Control;
-use crate::file_ops::Progress;
+use crate::file_ops::{PortableFiles, Progress};
 use std::fs;
 
 /// project/{empty/, src/main.rs, data.bin (compressible)}
@@ -25,19 +25,20 @@ fn every_writable_format_reads_back() {
             let name = archive_name(dir.path(), std::slice::from_ref(&src), format);
             assert!(name.to_string_lossy().ends_with(format.extension()));
             let progress = Progress::default();
-            compress(std::slice::from_ref(&src), &name, format, level, &Control::new(), &progress).unwrap();
+            compress(std::slice::from_ref(&src), &name, format, level, &Control::new(), &progress, &PortableFiles)
+                .unwrap();
             let snap = progress.snapshot();
             assert_eq!((snap.done_bytes, snap.total_bytes), (200_012, 200_012), "{format:?}");
             assert_eq!(snap.done_items, snap.total_items, "{format:?}");
             if level == Some(9) && format != ArchiveFormat::Tar {
                 assert!(fs::metadata(&name).unwrap().len() < 100_000, "{format:?} compresses");
             }
-            let index = ArchiveIndex::open(&name).unwrap();
+            let index = ArchiveIndex::open(&name, &|| false).unwrap();
             let paths: Vec<&str> = index.entries.iter().map(|e| e.path.as_str()).collect();
             assert!(paths.contains(&"project/empty"), "{format:?} {paths:?}");
             let out = dir.path().join(format!("out {format:?} {level:?}"));
             let progress = Progress::default();
-            extract_with(&name, &[], &out, false, &Control::new(), &progress).unwrap();
+            extract_with(&name, &[], &out, false, &Control::new(), &progress, &PortableFiles).unwrap();
             assert_eq!(fs::read_to_string(out.join("project/src/main.rs")).unwrap(), "fn main() {}", "{format:?}");
             assert_eq!(fs::metadata(out.join("project/data.bin")).unwrap().len(), 200_000);
             assert_eq!(progress.snapshot().done_bytes, 200_012, "{format:?}");
@@ -50,7 +51,8 @@ fn seven_zip_cannot_be_written() {
     let dir = tempfile::tempdir().unwrap();
     let src = project(dir.path());
     let target = dir.path().join("a.7z");
-    let r = compress(&[src], &target, ArchiveFormat::SevenZ, None, &Control::new(), &Progress::default());
+    let r =
+        compress(&[src], &target, ArchiveFormat::SevenZ, None, &Control::new(), &Progress::default(), &PortableFiles);
     assert_eq!(r.unwrap_err().kind(), io::ErrorKind::Unsupported);
     assert!(!target.exists());
 }
@@ -62,7 +64,8 @@ fn cancelled_tar_zst_leaves_no_partial_archive() {
     let control = Control::new();
     control.cancel();
     let target = dir.path().join("a.tar.zst");
-    let result = compress_job(&[src], &target, ArchiveFormat::TarZst, None, &control, &Progress::default());
+    let result =
+        compress_job(&[src], &target, ArchiveFormat::TarZst, None, &control, &Progress::default(), &PortableFiles);
     assert!(result.outcome.cancelled && result.undo.is_none());
     assert!(!target.exists());
 }
@@ -73,16 +76,17 @@ fn the_compress_and_extract_jobs_can_be_undone() {
     let src = project(dir.path());
     let target = dir.path().join("p.tar.gz");
     let progress = Progress::default();
-    let made = compress_job(&[src], &target, ArchiveFormat::TarGz, None, &Control::new(), &progress);
+    let made = compress_job(&[src], &target, ArchiveFormat::TarGz, None, &Control::new(), &progress, &PortableFiles);
     assert_eq!(made.undo, Some(crate::undo::UndoEntry::Created { paths: vec![target.clone()] }));
     let progress = Progress::default();
-    let here = extract_job(std::slice::from_ref(&target), None, &Control::new(), &progress);
+    let here = extract_job(std::slice::from_ref(&target), None, &Control::new(), &progress, &PortableFiles);
     assert!(here.outcome.errors.is_empty(), "{}", here.outcome.errors_text());
     assert_eq!(here.outcome.created, [dir.path().join("p")]);
     let snap = progress.snapshot();
     assert_eq!((snap.done_bytes, snap.total_bytes), (200_012, 200_012));
     let into = dir.path().join("into");
-    let again = extract_job(&[target.clone(), target], Some(&into), &Control::new(), &Progress::default());
+    let again =
+        extract_job(&[target.clone(), target], Some(&into), &Control::new(), &Progress::default(), &PortableFiles);
     assert_eq!(again.outcome.created, [into.join("project")]);
     assert_eq!(again.outcome.errors.len(), 2, "the second run keeps the existing files");
 }

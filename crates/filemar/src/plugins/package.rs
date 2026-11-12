@@ -61,7 +61,9 @@ pub fn stage(source: &Path, plugins: &Path) -> Result<Staged, String> {
 }
 
 fn unzip(zip: &Path, root: &Path) -> Result<(), String> {
-    let result = filemar_core::archive::extract(zip, &[], root, false, &Control::new()).map_err(|e| e.to_string())?;
+    let files = filemar_platform::current().files();
+    let result = filemar_core::archive::extract(zip, &[], root, false, &Control::new(), files.as_ref())
+        .map_err(|e| e.to_string())?;
     match result.errors.first() {
         Some((path, e)) => Err(format!("{path}: {e}")),
         None => Ok(()),

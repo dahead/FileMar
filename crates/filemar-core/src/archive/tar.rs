@@ -1,34 +1,47 @@
 //! The tar family (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`) and 7z. A compressed tar can only be read from the
 //! start, so listing reads every header once (the list caches the index) and extracting streams through the
-//! archive again, writing the selected entries. Links and devices inside a tar are not shown or extracted.
+//! archive again, writing the selected entries. Devices and pipes inside a tar are not shown or extracted.
 
 use super::extract::{ExtractResult, Job, safe_join, write_from};
 use super::format::ArchiveFormat;
 use super::meter::Meter;
-use super::{ArchiveEntry, normalize};
+use super::{ArchiveEntry, Link, normalize};
 use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::Path;
 
-/// The files and folders of a tar archive, in stream order (`index` = position in the stream).
-pub(super) fn entries(format: ArchiveFormat, archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
+/// The files, folders and links of a tar archive, in stream order (`index` = position in the stream). Devices and
+/// pipes are left out. `stop` is asked before every entry: a compressed tar is read to its end for this.
+pub(super) fn entries(format: ArchiveFormat, archive: &Path, stop: &dyn Fn() -> bool) -> io::Result<Vec<ArchiveEntry>> {
     let mut tar = tar::Archive::new(format.tar_stream(archive)?);
     let mut out = Vec::new();
     for (i, entry) in tar.entries()?.enumerate() {
+        if stop() {
+            return Err(super::meter::cancelled());
+        }
         let entry = entry?;
         let header = entry.header();
         let kind = header.entry_type();
-        if !(kind.is_file() || kind.is_dir() || kind.is_contiguous()) {
+        let link = if kind.is_symlink() || kind.is_hard_link() {
+            let Some(target) = entry.link_name_bytes() else { continue };
+            let target = String::from_utf8_lossy(&target).into_owned();
+            // Another name of a file of this archive: its path, like every path here.
+            Some(if kind.is_hard_link() { Link::Hard(normalize(&target)) } else { Link::Symbolic(target) })
+        } else if kind.is_file() || kind.is_dir() || kind.is_contiguous() {
+            None
+        } else {
             continue;
-        }
+        };
         let path = normalize(&String::from_utf8_lossy(&entry.path_bytes()));
         // Unsafe names (`../x`, absolute paths) are neither shown nor extracted.
         if path.is_empty() || path.split('/').any(|p| p == "..") {
             continue;
         }
         let modified = header.mtime().map_or(0, |t| t as i64);
-        out.push(ArchiveEntry { path, is_dir: kind.is_dir(), size: entry.size(), modified, index: Some(i) });
+        let executable = kind.is_file() && header.mode().is_ok_and(|mode| mode & 0o111 != 0);
+        let size = if link.is_some() { 0 } else { entry.size() };
+        out.push(ArchiveEntry { path, is_dir: kind.is_dir(), size, modified, index: Some(i), executable, link });
     }
     Ok(out)
 }
@@ -54,7 +67,7 @@ pub(super) fn extract_jobs(
         }
         let mut entry = entry?;
         let Some(job) = wanted.remove(&i) else { continue };
-        let written = write_from(&mut entry, &job.dest, overwrite, job.modified, meter);
+        let written = write_from(&mut entry, &job, overwrite, meter);
         if !result.record(job.path, written, meter) {
             break;
         }
@@ -88,12 +101,13 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
             return Ok(true);
         }
         let modified = nt_to_unix(entry.last_modified_date().into());
-        let written = write_from(data, &dest, overwrite, modified, meter);
+        let job = Job { index: 0, dest, path, modified, executable: false };
+        let written = write_from(data, &job, overwrite, meter);
         if matches!(written, Ok(false)) {
             // The entry's data must still be read for the next one (solid blocks).
             io::copy(data, &mut io::sink())?;
         }
-        Ok(result.record(path, written, meter))
+        Ok(result.record(job.path, written, meter))
     });
     if let Err(e) = outcome
         && !result.cancelled

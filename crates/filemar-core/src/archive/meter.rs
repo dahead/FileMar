@@ -2,11 +2,11 @@
 //! the work is cancelled (and waits while it is paused).
 
 use crate::control::Control;
-use crate::file_ops::Progress;
+use crate::file_ops::{Files, Progress};
 use std::io::{self, Read};
 
 /// The error a cancelled read returns. Not `ErrorKind::Interrupted`: `io::copy` would retry that forever.
-pub(super) fn cancelled() -> io::Error {
+pub fn cancelled() -> io::Error {
     io::Error::other(crate::i18n::t("Cancelled"))
 }
 
@@ -14,6 +14,8 @@ pub(super) fn cancelled() -> io::Error {
 pub(super) struct Meter<'a> {
     pub control: &'a Control,
     pub progress: &'a Progress,
+    /// What only the platform can do with a file: links, the executable bit.
+    pub files: &'a dyn Files,
 }
 
 impl<'a> Meter<'a> {

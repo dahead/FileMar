@@ -72,10 +72,16 @@ impl JobSpec {
             JobSpec::Transfer { kind, sources, target } => file_ops::start(OpRequest { kind, sources, target }, ctx),
             JobSpec::CopyAs { pairs } => file_ops::start_copy_as(pairs, ctx),
             JobSpec::Compress { sources, target, format, level } => {
-                Job::spawn("Compress", move |c, p| archive::compress_job(&sources, &target, format, level, c, p))
+                let files = ctx.files;
+                Job::spawn("Compress", move |c, p| {
+                    archive::compress_job(&sources, &target, format, level, c, p, files.as_ref())
+                })
             }
             JobSpec::Extract { archives, target } => {
-                Job::spawn("Extract", move |c, p| archive::extract_job(&archives, target.as_deref(), c, p))
+                let files = ctx.files;
+                Job::spawn("Extract", move |c, p| {
+                    archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref())
+                })
             }
             // A taken name fails, unless the policy keeps both.
             JobSpec::NewItem { path, folder } => {

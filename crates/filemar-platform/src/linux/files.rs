@@ -63,6 +63,20 @@ impl Files for LinuxFiles {
         Ok(())
     }
 
+    fn make_link(&self, target: &Path, dst: &Path) -> io::Result<()> {
+        std::os::unix::fs::symlink(target, dst)
+    }
+
+    /// Like `chmod +X` under the process' file mode mask: whoever may read the file may execute it.
+    fn set_executable(&self, path: &Path) {
+        if let Ok(meta) = fs::symlink_metadata(path)
+            && meta.is_file()
+        {
+            let mode = meta.mode() & 0o7777;
+            let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode | ((mode & 0o444) >> 2)));
+        }
+    }
+
     fn create_folder(&self, dst: &Path) -> io::Result<()> {
         DirBuilder::new().mode(OWNER_ALL).create(dst)
     }

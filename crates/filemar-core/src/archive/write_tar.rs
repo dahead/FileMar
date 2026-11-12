@@ -47,13 +47,26 @@ fn tar_into<W: Write>(walk: &Walk, out: W) -> io::Result<W> {
             header.set_size(0);
             tar.append_data(&mut header, format!("{name}/"), io::empty())
         }
-        Item::File(path, name, meta) => {
+        Item::File(file, name, meta) => {
             let mut header = tar::Header::new_gnu();
             header.set_metadata(&meta);
             // A file that grows meanwhile must not write more than its header announces.
-            let data = walk.meter.reader(File::open(&path)?).take(meta.len());
+            let data = walk.meter.reader(file).take(meta.len());
             tar.append_data(&mut header, name, data)
         }
+        // As a link, with its target text as it is: nothing outside the selection gets into the archive.
+        Item::Link(path, name, meta) => match std::fs::read_link(&path) {
+            Ok(target) => {
+                let mut header = tar::Header::new_gnu();
+                header.set_metadata(&meta);
+                header.set_size(0);
+                tar.append_link(&mut header, name, target)
+            }
+            Err(e) => {
+                walk.skip(&path, e);
+                Ok(())
+            }
+        },
     })?;
     tar.into_inner()
 }

@@ -94,6 +94,18 @@ impl Files for WindowsFiles {
         result.map_err(super::links::symlink_error)
     }
 
+    /// A link of an archive: Windows wants to know whether it leads to a folder, which shows only when the target
+    /// is there already (seen from the link's folder); a link to a file otherwise.
+    fn make_link(&self, target: &Path, dst: &Path) -> io::Result<()> {
+        let from_link = dst.parent().map(|dir| dir.join(target)).unwrap_or_else(|| target.to_path_buf());
+        let result = if from_link.is_dir() {
+            std::os::windows::fs::symlink_dir(target, dst)
+        } else {
+            std::os::windows::fs::symlink_file(target, dst)
+        };
+        result.map_err(super::links::symlink_error)
+    }
+
     fn finish_folder(&self, _src: &Path, dst: &Path, meta: &Metadata) {
         let mut times = FileTimes::new();
         if let Ok(time) = meta.created() {

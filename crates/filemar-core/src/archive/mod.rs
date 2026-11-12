@@ -17,9 +17,10 @@ pub use compress::{DEFAULT_LEVEL, archive_name, compress, compress_job};
 pub use extract::{ExtractResult, extract, extract_here, extract_with};
 pub use extract_job::{extract_job, extracted_size};
 pub use format::ArchiveFormat;
+pub use meter::cancelled;
 
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
@@ -40,7 +41,16 @@ pub fn split_archive_path(path: &Path) -> Option<(PathBuf, String)> {
     None
 }
 
+/// What a link entry of a tar archive points to, as the archive says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Link {
+    /// A symbolic link with this target text.
+    Symbolic(String),
+    /// Another name for the file stored at this path of the archive.
+    Hard(String),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ArchiveEntry {
     /// Full path inside the archive, `/`-separated, without trailing `/`.
     pub path: String,
@@ -50,6 +60,10 @@ pub struct ArchiveEntry {
     pub modified: i64,
     /// Index in the archive; `None` for folders that only exist implicitly through their contents.
     pub index: Option<usize>,
+    /// The archive marks the file as executable (Unix mode bits).
+    pub executable: bool,
+    /// A link, not a file with content (tar).
+    pub link: Option<Link>,
 }
 
 /// The table of contents of an archive, read once.
@@ -58,32 +72,29 @@ pub struct ArchiveIndex {
 }
 
 impl ArchiveIndex {
-    pub fn open(archive: &Path) -> io::Result<ArchiveIndex> {
+    /// Reads the table of contents. A compressed tar has none: the whole archive is read, and `stop` is asked
+    /// between its entries whether to give up (the error is then "Cancelled").
+    pub fn open(archive: &Path, stop: &dyn Fn() -> bool) -> io::Result<ArchiveIndex> {
         let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
         let mut entries = match ArchiveFormat::browsable(&name) {
             Some(ArchiveFormat::Zip) | None => zip_entries(archive)?,
-            Some(format) => tar::entries(format, archive)?,
+            Some(format) => tar::entries(format, archive, stop)?,
         };
-        let mut known: HashMap<String, usize> = HashMap::new();
-        for (i, e) in entries.iter().enumerate() {
-            known.insert(e.path.to_lowercase(), i);
-        }
         // Add folders that only exist as prefixes of other entries, dated from their first entry.
-        let mut implicit = Vec::new();
+        let mut known: HashSet<&str> = entries.iter().map(|e| e.path.as_str()).collect();
+        let mut implicit: Vec<ArchiveEntry> = Vec::new();
         for e in &entries {
             let mut parent = e.path.as_str();
             while let Some(slash) = parent.rfind('/') {
                 parent = &parent[..slash];
-                if known.contains_key(&parent.to_lowercase()) {
+                if !known.insert(parent) {
                     break;
                 }
-                known.insert(parent.to_lowercase(), usize::MAX);
                 implicit.push(ArchiveEntry {
                     path: parent.to_owned(),
                     is_dir: true,
-                    size: 0,
                     modified: e.modified,
-                    index: None,
+                    ..Default::default()
                 });
             }
         }
@@ -91,22 +102,31 @@ impl ArchiveIndex {
         Ok(ArchiveIndex { entries })
     }
 
-    /// Entries directly inside `folder` ("" = archive root). Matching is case-insensitive.
-    pub fn children(&self, folder: &str) -> io::Result<Vec<&ArchiveEntry>> {
-        let folder = normalize(folder).to_lowercase();
-        if !folder.is_empty() && !self.entries.iter().any(|e| e.is_dir && e.path.to_lowercase() == folder) {
-            return Err(io::Error::new(io::ErrorKind::NotFound, crate::tf!("{} not found in the archive", folder)));
+    /// `path` as the archive spells it. Names in an archive differ by case (`Readme` and `README` are two files,
+    /// whatever the file system of the archive is), so the exact spelling wins; only a path that matches nothing
+    /// that way – typed into the address bar – is taken in another case, if that names one entry only.
+    fn spelled<'a>(&'a self, path: &'a str, folders_only: bool) -> Option<&'a str> {
+        let fits = |e: &&ArchiveEntry| e.is_dir || !folders_only;
+        if self.entries.iter().filter(fits).any(|e| e.path == path) {
+            return Some(path);
         }
-        Ok(self
-            .entries
-            .iter()
-            .filter(|e| {
-                let lower = e.path.to_lowercase();
-                let rest =
-                    if folder.is_empty() { Some(lower.as_str()) } else { lower.strip_prefix(&format!("{folder}/")) };
-                rest.is_some_and(|r| !r.is_empty() && !r.contains('/'))
-            })
-            .collect())
+        let lower = path.to_lowercase();
+        let mut other = self.entries.iter().filter(fits).filter(|e| e.path.to_lowercase() == lower);
+        let found = other.next()?;
+        // The same folder may be listed twice; two spellings are two folders.
+        other.all(|e| e.path == found.path).then_some(found.path.as_str())
+    }
+
+    /// Entries directly inside `folder` ("" = archive root).
+    pub fn children(&self, folder: &str) -> io::Result<Vec<&ArchiveEntry>> {
+        let folder = normalize(folder);
+        let folder = match folder.as_str() {
+            "" => "",
+            typed => self.spelled(typed, true).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::NotFound, crate::tf!("{} not found in the archive", typed))
+            })?,
+        };
+        Ok(self.entries.iter().filter(|e| below(&e.path, folder).is_some_and(|rest| !rest.contains('/'))).collect())
     }
 
     /// `folder` as a listing for the file list.
@@ -123,16 +143,16 @@ impl ArchiveIndex {
 
     /// The entry at `path` and, for folders, every entry below it.
     pub fn subtree(&self, path: &str) -> Vec<&ArchiveEntry> {
-        let path = normalize(path).to_lowercase();
-        let prefix = format!("{path}/");
-        self.entries
-            .iter()
-            .filter(|e| {
-                let lower = e.path.to_lowercase();
-                lower == path || lower.starts_with(&prefix)
-            })
-            .collect()
+        let path = normalize(path);
+        let Some(path) = self.spelled(&path, false) else { return Vec::new() };
+        self.entries.iter().filter(|e| e.path == path || below(&e.path, path).is_some()).collect()
     }
+}
+
+/// What follows `folder/` in `path` (all of `path` for the root); `None` if `path` is not below `folder`.
+fn below<'a>(path: &'a str, folder: &str) -> Option<&'a str> {
+    let rest = if folder.is_empty() { path } else { path.strip_prefix(folder)?.strip_prefix('/')? };
+    (!rest.is_empty()).then_some(rest)
 }
 
 /// The files and folders of a ZIP archive (`index` = position in the central directory).
@@ -147,7 +167,16 @@ fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
             continue;
         }
         let modified = file.last_modified().map_or(0, |t| dos_to_unix(&t));
-        entries.push(ArchiveEntry { path, is_dir: file.is_dir(), size: file.size(), modified, index: Some(i) });
+        let executable = file.unix_mode().is_some_and(|mode| mode & 0o111 != 0) && !file.is_dir();
+        entries.push(ArchiveEntry {
+            path,
+            is_dir: file.is_dir(),
+            size: file.size(),
+            modified,
+            index: Some(i),
+            executable,
+            link: None,
+        });
     }
     Ok(entries)
 }

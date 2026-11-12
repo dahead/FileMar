@@ -14,6 +14,12 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("attribute change", "Attributänderung"),
     ("A rename must stay in the item's folder", "Beim Umbenennen bleibt ein Element in seinem Ordner"),
     ("7z archives cannot be created", "7z-Archive können nicht erstellt werden"),
+    ("Links cannot be created here", "Hier können keine Verknüpfungen angelegt werden"),
+    ("Not a file or folder – not stored", "Keine Datei und kein Ordner – nicht gespeichert"),
+    (
+        "Symbolic link – not stored in a ZIP archive",
+        "Symbolische Verknüpfung – wird in einem ZIP-Archiv nicht gespeichert",
+    ),
     (
         "Not extracted: it exists or would land outside the target folder",
         "Nicht extrahiert: existiert bereits oder läge außerhalb des Zielordners",
