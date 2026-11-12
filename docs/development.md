@@ -17,14 +17,15 @@ cargo build --release          # target/release/filemar(.exe) and filemar-plugin
 cargo test                     # unit tests and the 600-line limit per code file
 ```
 
-Release builds with a version bump into `publish/`:
+Release builds into `publish/` (the build scripts only build: no tests, no version change – the version in
+`[workspace.package]` of `Cargo.toml` is edited by hand):
 
 ```powershell
-.\scripts\build.ps1            # Windows; -Patch for a patch bump, -NoBump to keep the version, -Install
+.\scripts\build.ps1            # Windows
 ```
 
 ```sh
-./scripts/build.sh             # Linux; --patch, --no-bump, --install (install the build for the current user)
+./scripts/build.sh             # Linux
 ```
 
 The first build fetches Zed's repository for GPUI (pinned to one commit in `Cargo.toml`) and takes a few minutes.
@@ -50,11 +51,11 @@ Linux it runs in a headless sway (`scripts/headless.sh`, needs `sway`), never on
 ## Packaging and releases
 
 ```powershell
-.\scripts\deploy.ps1 -Build -Notes "What is new"   # Windows: dist\filemar-<v>-windows-x86_64.zip + update manifest
+.\scripts\deploy.ps1 -Notes "What is new"   # Windows, after build.ps1: dist\filemar-<v>-windows-x86_64.zip + update manifest
 ```
 
 ```sh
-./scripts/deploy.sh --build --notes "What is new"   # Linux: tarball, AppImage (with appimagetool), --deb
+./scripts/deploy.sh --notes "What is new"   # Linux, after build.sh: tarball, AppImage (with appimagetool), --deb
 python3 scripts/publish.py --codeberg               # release v<version> on Codeberg (CODEBERG_TOKEN)
 python3 scripts/publish.py --share /srv/filemar     # or a folder used as update source
 ```

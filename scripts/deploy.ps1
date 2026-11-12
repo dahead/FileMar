@@ -1,24 +1,14 @@
 <#
 .SYNOPSIS
-    Packs the built filemar.exe into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe,
+    Packs the filemar.exe built by scripts\build.ps1 (.\publish; it does not build) into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe,
     filemar-plugin-host.exe, install.ps1, README.md and SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
     Publishing (Codeberg release or a share) is scripts\publish.py; the format is in docs\releases.md.
-.PARAMETER Build
-    Run scripts\build.ps1 first (bumps the minor version unless -Patch or -NoBump). Without -Build, a build
-    runs only when .\publish\filemar.exe is missing (without a version bump).
-.PARAMETER Patch
-    With -Build: bump the patch version only.
-.PARAMETER NoBump
-    With -Build: do not bump the version.
 .PARAMETER Notes
     Short text about the version, shown in the app's update notification.
 .NOTES
     Run from PowerShell, not Git Bash (see scripts\build.ps1).
 #>
 param(
-    [switch]$Build,
-    [switch]$Patch,
-    [switch]$NoBump,
     [string]$Notes = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -27,13 +17,8 @@ $exe = Join-Path $root 'publish\filemar.exe'
 # The plugin host ships next to filemar.exe (and is replaced with it by the self-update).
 $hostExe = Join-Path $root 'publish\filemar-plugin-host.exe'
 
-if ($Build) {
-    & (Join-Path $PSScriptRoot 'build.ps1') -Patch:$Patch -NoBump:$NoBump
-} elseif (-not (Test-Path $exe) -or -not (Test-Path $hostExe)) {
-    & (Join-Path $PSScriptRoot 'build.ps1') -NoBump
-}
-if (-not (Test-Path $exe)) { throw "No program at $exe." }
-if (-not (Test-Path $hostExe)) { throw "No plugin host at $hostExe." }
+if (-not (Test-Path $exe)) { throw "No program at $exe (run scripts\build.ps1 first)." }
+if (-not (Test-Path $hostExe)) { throw "No plugin host at $hostExe (run scripts\build.ps1 first)." }
 
 $content = [IO.File]::ReadAllText((Join-Path $root 'Cargo.toml'))
 $match = [regex]::Match($content, '(?ms)^\[workspace\.package\]\s*?^version\s*=\s*"(\d+\.\d+\.\d+)"')

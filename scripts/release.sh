@@ -4,7 +4,7 @@
 #                                       filemar.desktop, filemar.png, README.md, SHA256SUMS.txt – users unpack it
 #                                       and run ./install.sh
 #   dist/filemar-<v>-src.zip            the source code of that commit (git archive)
-# The version is the one in [workspace.package] of that commit's Cargo.toml (bump it with scripts/build.sh).
+# The version is the one in [workspace.package] of that commit's Cargo.toml (edited by hand).
 # Nothing is pushed or published; the update manifest and Codeberg upload stay with deploy.sh / publish.py.
 #
 #   ./scripts/release.sh                 release HEAD (the working tree must be clean)

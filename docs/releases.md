@@ -9,12 +9,11 @@ host `filemar-plugin-host`, which ships next to the program and is updated with 
 
 Windows and Linux are built on their own machines; both publish into the same Codeberg release `v<version>`.
 
-1. **Build** with a version bump on one machine and commit the bumped `Cargo.toml` (the user pushes):
-   `.\scripts\build.ps1` or `./scripts/build.sh` (`-Patch`/`--patch`, `-NoBump`/`--no-bump`).
-2. **Package** on each OS from the same commit (the other machine builds with `-NoBump`/`--no-bump`, or
-   `deploy` builds without a bump itself when `publish/` is empty):
-   - Windows (PowerShell): `.\scripts\deploy.ps1 [-Build [-Patch|-NoBump]] -Notes "What is new"`
-   - Linux: `./scripts/deploy.sh [--build [--patch|--no-bump]] --notes "What is new" [--appimage] [--deb]`
+1. **Set the version** by hand in `[workspace.package]` of `Cargo.toml` and commit it (the user pushes); no script
+   changes it. **Build** on each OS from that commit: `.\scripts\build.ps1` or `./scripts/build.sh`.
+2. **Package** the build (`publish/`) on each OS:
+   - Windows (PowerShell): `.\scripts\deploy.ps1 -Notes "What is new"`
+   - Linux: `./scripts/deploy.sh --notes "What is new" [--appimage] [--deb]`
 3. **Publish** each machine's `dist/`:
    - `python scripts/publish.py --codeberg` – creates the release `v<version>` if needed (body = notes) and uploads
      the packages, then the manifest. Needs `CODEBERG_TOKEN` (a Codeberg access token with `write:repository`).

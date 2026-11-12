@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs the built filemar for Linux into ./dist:
+# Packs the filemar built by scripts/build.sh (./publish) for Linux into ./dist; it does not build:
 #   filemar-<v>-linux-<arch>.tar.gz     tarball (top folder filemar-<v>/, with SHA256SUMS.txt)
 #   filemar-<v>-<arch>.AppImage         when appimagetool is found ($APPIMAGETOOL or PATH)
 #   filemar_<v>-1_<debarch>.deb         with --deb (cargo-deb)
@@ -7,24 +7,17 @@
 # Publishing (Codeberg release or a share) is scripts/publish.py.
 #
 # Options:
-#   --build        run scripts/build.sh first (bumps the minor version unless --patch / --no-bump)
-#   --patch        with --build: bump the patch version only
-#   --no-bump      with --build: do not bump the version
 #   --notes TEXT   short text about the version, shown in the app's update notification
 #   --appimage     the AppImage is required (fail if appimagetool is missing)
 #   --deb          also build a .deb package (needs `cargo install cargo-deb`)
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-build=0
-build_args=()
 notes=""
 need_appimage=0
 deb=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --build) build=1 ;;
-        --patch | --no-bump) build_args+=("$1") ;;
         --notes)
             [[ $# -ge 2 ]] || { echo "--notes needs a text" >&2; exit 2; }
             notes="$2"
@@ -40,13 +33,8 @@ done
 exe="$root/publish/filemar"
 # The plugin host ships next to filemar (and is replaced with it by the self-update).
 host="$root/publish/filemar-plugin-host"
-if [[ "$build" == 1 ]]; then
-    "$root/scripts/build.sh" "${build_args[@]}"
-elif [[ ! -x "$exe" || ! -x "$host" ]]; then
-    "$root/scripts/build.sh" --no-bump
-fi
-[[ -x "$exe" ]] || { echo "no program at $exe" >&2; exit 1; }
-[[ -x "$host" ]] || { echo "no plugin host at $host" >&2; exit 1; }
+[[ -x "$exe" ]] || { echo "no program at $exe (run scripts/build.sh first)" >&2; exit 1; }
+[[ -x "$host" ]] || { echo "no plugin host at $host (run scripts/build.sh first)" >&2; exit 1; }
 
 version="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}' "$root/Cargo.toml")"
 [[ -n "$version" ]] || { echo "no version found in [workspace.package] of Cargo.toml" >&2; exit 1; }

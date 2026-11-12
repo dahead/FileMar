@@ -37,21 +37,21 @@ over again (instructions in the file header). Before implementing a feature, che
   cargo test -p filemar-core --test loc_limit      # line limit only
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
   cargo run --release -p filemar                   # release build (no console window); `cargo build` also builds filemar-plugin-host
-  .\scripts\build.ps1 [-Patch|-NoBump] [-Install]  # tests, minor version bump, release build into publish\
+  .\scripts\build.ps1                              # release build into publish\ only: no tests, no version change
   .\scripts\test.ps1 [-Pull] [-Release] [-Quick]    # after a pull: fmt, clippy, tests, build, self-test, summary
   .\scripts\install.ps1 [-System] [-Uninstall]      # install publish\ (or a release ZIP) for the user / all users
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
-  .\scripts\deploy.ps1 [-Build] -Notes "..."         # dist\: ZIP + update manifest; then python scripts\publish.py
+  .\scripts\deploy.ps1 -Notes "..."                 # packs publish\ into dist\: ZIP + update manifest; then python scripts\publish.py
   $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
-  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump] [--install]`, `scripts/test.sh [--pull] [--release] [--quick]` (self-test in the headless sway), `scripts/bench.sh [--save-baseline|--add-new]`,
-  `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
+  Linux: same cargo commands, `scripts/build.sh` (no arguments), `scripts/test.sh [--pull] [--release] [--quick]` (self-test in the headless sway), `scripts/bench.sh [--save-baseline|--add-new]`,
+  `scripts/deploy.sh [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
   Claude may run `publish.py --dry-run` but never publishes (same rule as pushing).
   filemar's own plugins (`plugins/`): `python scripts/plugins.py build [--install DIR] [ID ...]` packs them into
   `dist/plugins/`, `python scripts/plugins.py publish --codeberg --dry-run` (again: never without `--dry-run`).
   Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
-  Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
+  Version lives in `[workspace.package]` and is changed by hand only – no script ever bumps it; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
 - Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs` and
   `crates/filemar-platform/benches/enumerate.rs`; a single one: `cargo bench -p filemar-core --bench listing`.
   `scripts/bench_compare.py` compares results against the baseline.
