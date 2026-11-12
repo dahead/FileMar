@@ -3,11 +3,12 @@
 
 use super::FileList;
 use crate::icons::Icons;
+use filemar_plugin_api::abi::EVENT_PATHS_MAX;
 use filemar_plugin_host::client::{Item, ListInfo, SelectionInfo};
 use std::path::PathBuf;
 
 /// What one reply or event to the plugins may carry of names, paths and group names: a message between the
-/// processes holds 64 MB, and building more on the UI thread takes too long.
+/// processes holds 96 MB, and building more on the UI thread takes too long.
 pub const MAX_REPLY_TEXT: usize = 32 << 20;
 /// Counted for every item or path besides its text (sizes, times, flags, lengths).
 const PER_ENTRY: usize = 48;
@@ -92,6 +93,22 @@ impl FileList {
         }
         let folder = self.folder.to_string_lossy().into_owned();
         Ok(ListInfo { folder, items, selected, focused, ..Default::default() })
+    }
+
+    /// The selection for `EVENT_SELECTION`: how many items are selected and, when at most `EVENT_PATHS_MAX`, their
+    /// paths in view order (else none: a plugin that needs them asks with `get_selection`), the focused item.
+    pub fn plugin_selection_event(&self) -> Result<(usize, SelectionInfo), TooLarge> {
+        let count = self.sel.count();
+        let info = if count <= EVENT_PATHS_MAX {
+            self.plugin_selection_info(&mut Budget::default())?
+        } else {
+            SelectionInfo {
+                folder: self.folder.to_string_lossy().into_owned(),
+                focused: self.sel.cursor.map(|i| path_text(self.item_path(i as usize))).unwrap_or_default(),
+                ..Default::default()
+            }
+        };
+        Ok((count, info))
     }
 
     /// The full paths of the selection in view order and of the focused item; stops as soon as they exceed

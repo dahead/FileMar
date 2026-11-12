@@ -93,7 +93,8 @@ fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
         std::fs::write(folder.path().join(name), "x").expect("write");
     }
     let path = folder.path().to_str().expect("UTF-8 path").to_owned();
-    let event = Event::Folder { folder: path.clone(), reason: filemar_plugin_api::abi::FOLDER_SHOWN };
+    let event =
+        Event::Folder { folder: path.clone(), reason: filemar_plugin_api::abi::FOLDER_SHOWN, names: Vec::new() };
     let call = h.host.send_event("faults", event);
     let events = h.until(|e| matches!(e, HostEvent::FolderData { .. }));
     assert!(events.contains(&HostEvent::CallDone { call, ok: true }), "{events:#?}");

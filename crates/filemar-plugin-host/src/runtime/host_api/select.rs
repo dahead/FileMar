@@ -85,6 +85,7 @@ unsafe fn hand_selections(selections: &[SelectionInfo], user: *mut c_void, sink:
         .iter()
         .zip(&paths)
         .map(|(s, paths)| FmSelectionInfo {
+            size: size_of::<FmSelectionInfo>(),
             window: FmStr::new(&s.window),
             tab: s.tab,
             pane: s.pane,

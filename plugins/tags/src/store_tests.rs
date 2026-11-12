@@ -99,3 +99,17 @@ fn items_of_a_volume_that_is_away_stay_in_the_index() {
     assert!(store.learn(seen));
     assert_eq!(store.items(None), [key(&away)]);
 }
+
+#[test]
+fn folder_items_are_the_direct_children_only() {
+    let mut store = Store::default();
+    let sep = std::path::MAIN_SEPARATOR;
+    for path in ["/w/a", "/w/b/c", "/w/z", "/wx/a", "/v/a"] {
+        store.set_item(&path.replace('/', &sep.to_string()), tags(&["Red"]));
+    }
+    let folder = format!("{sep}w");
+    let names: Vec<&str> = store.folder_items(&folder).map(|(n, _)| n).collect();
+    assert_eq!(names, ["a", "z"]);
+    let root: Vec<&str> = store.folder_items(&sep.to_string()).map(|(n, _)| n).collect();
+    assert!(root.is_empty());
+}

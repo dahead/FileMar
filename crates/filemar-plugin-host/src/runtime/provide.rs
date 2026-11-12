@@ -94,15 +94,14 @@ unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
             if d.line_count > MAX_LINES {
                 return Err(format!("more than {MAX_LINES} lines"));
             }
+            let malformed = || "malformed answer".to_owned();
             // SAFETY: `line_count` lines (ABI contract).
-            let lines = unsafe { slice(d.lines, d.line_count) };
+            let lines = unsafe { abi::elements(d.lines, d.line_count) }.ok_or_else(malformed)?;
             let lines = lines
-                .iter()
                 .map(|l| {
                     // SAFETY: `span_count` spans (ABI contract).
-                    let spans = unsafe { slice(l.spans, l.span_count) };
+                    let spans = unsafe { abi::elements(l.spans, l.span_count) }.ok_or_else(malformed)?;
                     let spans = spans
-                        .iter()
                         .map(|s| Ok((text(s.text)?.replace(['\n', '\r'], " "), s.style.min(SPAN_COMMENT))))
                         .collect::<Result<_, String>>()?;
                     Ok(DocLine { style: l.style.min(LINE_CODE), level: l.level.min(8), spans })
@@ -112,8 +111,8 @@ unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
         }
         DATA_ROWS => {
             // SAFETY: `row_count` rows (ABI contract).
-            let rows = unsafe { slice(d.rows, d.row_count.min(MAX_ROWS)) };
-            let rows = rows.iter().map(|r| Ok((text(r.label)?, text(r.value)?))).collect::<Result<_, String>>()?;
+            let rows = unsafe { abi::elements(d.rows, d.row_count.min(MAX_ROWS)) }.ok_or("malformed answer")?;
+            let rows = rows.map(|r| Ok((text(r.label)?, text(r.value)?))).collect::<Result<_, String>>()?;
             Ok(Some(Provided::Rows(rows)))
         }
         abi::DATA_ITEMS => {
@@ -129,16 +128,6 @@ unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
         abi::DATA_NONE => Ok(None),
         other => Err(format!("unknown kind {other}")),
     }
-}
-
-/// # Safety
-/// `ptr` must be null or point to `len` values readable for the call.
-unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
-    if ptr.is_null() || len == 0 {
-        return &[];
-    }
-    // SAFETY: guaranteed by the caller.
-    unsafe { std::slice::from_raw_parts(ptr, len) }
 }
 
 #[cfg(test)]

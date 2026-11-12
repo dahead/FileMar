@@ -288,16 +288,16 @@ impl Plugins {
 
     /// Tells the plugins that subscribed to folder events about `folder` (a real folder shown in a list; `reason`:
     /// `FOLDER_*`). They answer later with folder data.
-    pub fn folder_event(&self, folder: &Path, reason: u32) {
+    pub fn folder_event(&self, folder: &Path, reason: u32, names: Vec<String>) {
         for plugin in self.view.subscribers(filemar_plugin_api::abi::EVENT_FOLDER) {
-            self.folder_event_to(plugin, folder, reason);
+            self.folder_event_to(plugin, folder, reason, names.clone());
         }
     }
 
     /// Tells `plugin` about `folder` (see [`Self::folder_event`]).
-    pub fn folder_event_to(&self, plugin: &str, folder: &Path, reason: u32) {
+    pub fn folder_event_to(&self, plugin: &str, folder: &Path, reason: u32, names: Vec<String>) {
         let (Some(host), Some(folder)) = (&self.host, folder.to_str()) else { return };
-        host.send_event(plugin, Event::Folder { folder: folder.to_owned(), reason });
+        host.send_event(plugin, Event::Folder { folder: folder.to_owned(), reason, names });
     }
 
     /// Whether icon or thumbnail providers changed since the last call.

@@ -37,11 +37,13 @@ impl Host {
         let raw: Vec<FmSidebarEntry> = entries
             .iter()
             .map(|e| FmSidebarEntry {
+                size: size_of::<FmSidebarEntry>(),
                 label: FmStr::new(e.label),
                 path: FmStr::new(e.path),
                 tooltip: FmStr::new(e.tooltip),
                 icon: FmStr::new(e.icon),
                 color: e.color.light,
+                color_dark: e.color.dark,
             })
             .collect();
         // SAFETY: valid table; `raw` and the strings it points to live for the call.

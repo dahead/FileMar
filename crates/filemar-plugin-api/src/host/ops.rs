@@ -1,7 +1,8 @@
 //! [`Host`]'s file operations of API 0.5: running every kind, cancelling, undo and redo, and the trash.
 
-use super::info::{owned, slice};
+use super::info::owned;
 use super::{Error, FileOperation, Host, OperationId, OperationOptions, TrashId, TrashItem, check};
+use crate::abi::elements;
 use crate::abi::{FmStatus, FmStr, FmTrashItem};
 use std::ffi::c_void;
 
@@ -49,13 +50,13 @@ impl Host {
 pub(crate) unsafe extern "C" fn trash_sink(user: *mut c_void, items: *const FmTrashItem, count: usize) {
     // SAFETY: `user` is the caller's `Option<Vec<TrashItem>>`; the host keeps the items valid for the call.
     unsafe {
-        let items = slice(items, count)
-            .iter()
+        let Some(items) = elements(items, count) else { return };
+        let items = items
             .map(|i| TrashItem {
                 id: TrashId(owned(i.id)),
                 original_path: owned(i.original_path),
                 deleted: i.deleted,
-                size: i.size,
+                size: i.bytes,
                 is_dir: i.directory != 0,
             })
             .collect();

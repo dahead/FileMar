@@ -1024,6 +1024,14 @@ Status (2026-11-12):
   thread left running sends nothing (queries fail at once). The fault plugin joins its threads. Manifests: unknown
   fields are ignored; plugin ids start with a letter or digit, do not end with a dot, are not names Windows reserves
   and are unique regardless of case.
+- 7.2 done (API 0.6, plugins on `api = "0.6"`, IPC revision 6). Every array element starts with its `size` and is
+  read by it (`abi::elements`, used by the SDK's sinks and the host's readers), so elements can grow once older
+  minors are accepted; `FmItem` / `FmTrashItem` call their byte size `bytes`. `FmSidebarEntry::color_dark` reaches
+  the navigation pane. `FOLDER_CHANGED` names the changed items (the collector merges the names of an interval, at
+  most `EVENT_PATHS_MAX` = 10,000, else none = the whole folder); the Tags plugin reads only those items and builds
+  the folder's marks from its index (`Store::folder_items`, a range of the sorted index). `EVENT_SELECTION` carries
+  the count in `value` and the paths only up to `EVENT_PATHS_MAX`. The dialog rule of 0.2 is part of 0.6's list.
+  Self-test `plugins` 99 passed.
 
 ### Alongside every stage – tests and tools
 

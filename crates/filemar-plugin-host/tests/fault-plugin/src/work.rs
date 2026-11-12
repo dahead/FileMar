@@ -144,8 +144,8 @@ pub fn event(host: Host, threads: &mut Threads, event: &Event<'_>) {
             crate::places::seen(host, folder);
             mark_text_files(host, threads, (*folder).to_owned());
         }
-        Event::Selection { paths, .. } => {
-            let _ = host.set_status_item("state", &format!("Fault: {} selected", paths.len()), "");
+        Event::Selection { count, .. } => {
+            let _ = host.set_status_item("state", &format!("Fault: {count} selected"), "");
         }
         Event::Tab { folder, .. } => host.info(&format!("tab {folder}")),
         Event::Theme => host.info(&format!("theme dark={}", host.theme().map(|t| t.dark).unwrap_or(0))),

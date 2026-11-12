@@ -18,14 +18,15 @@ pub const ITEM_SYSTEM: u32 = 1 << 4;
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmItem {
+    pub size: usize,
     /// The item's name (not its path).
     pub name: FmStr,
     /// The item's full real path, also in search results and virtual folders (API 0.5).
     pub path: FmStr,
     /// The name of the item's group when the list is grouped; empty otherwise (API 0.5).
     pub group: FmStr,
-    /// Size in bytes (0 for folders whose size was not calculated).
-    pub size: u64,
+    /// Size in bytes (0 for folders whose size was not calculated); `size` before API 0.6.
+    pub bytes: u64,
     /// Last write time, seconds since the Unix epoch.
     pub modified: i64,
     /// Creation time, seconds since the Unix epoch; 0: not recorded by the file system.
@@ -71,6 +72,7 @@ pub const TAB_KIND_VIRTUAL: u32 = 3;
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmTabInfo {
+    pub size: usize,
     /// Unique within the filemar process, never 0.
     pub id: u64,
     pub title: FmStr,
@@ -94,6 +96,7 @@ pub struct FmTabInfo {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmWindowInfo {
+    pub size: usize,
     pub id: FmStr,
     /// 1 for the window the user works in (the most recently focused one).
     pub focused: u32,

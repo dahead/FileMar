@@ -9,6 +9,7 @@ use std::ffi::c_void;
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmCommandInfo {
+    pub size: usize,
     /// Stable id (`"NewTab"`, `"View(Details)"`).
     pub id: FmStr,
     /// Title in filemar's language, as in the command palette.

@@ -143,6 +143,7 @@ pub struct FmFileOperation {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmTrashItem {
+    pub size: usize,
     /// Opaque id for [`OP_RESTORE`]: the platform's id of the item, also when it is not valid UTF-8 (then in an
     /// escaped form filemar decodes again).
     pub id: FmStr,
@@ -150,8 +151,8 @@ pub struct FmTrashItem {
     pub original_path: FmStr,
     /// When it was deleted, seconds since the Unix epoch; 0: unknown.
     pub deleted: i64,
-    /// Size in bytes (0 for folders).
-    pub size: u64,
+    /// Size in bytes (0 for folders); `size` before API 0.6.
+    pub bytes: u64,
     /// 1 for a folder.
     pub directory: u32,
 }

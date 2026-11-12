@@ -34,10 +34,11 @@ unsafe fn hand_list(list: &ListInfo, user: *mut c_void, sink: FmListSink) {
         .items
         .iter()
         .map(|i| FmItem {
+            size: size_of::<FmItem>(),
             name: FmStr::new(&i.name),
             path: FmStr::new(&i.path),
             group: FmStr::new(&i.group),
-            size: i.size,
+            bytes: i.size,
             modified: i.modified,
             created: i.created,
             flags: i.flags,
@@ -81,6 +82,7 @@ unsafe fn hand_windows(windows: &[WindowInfo], user: *mut c_void, sink: FmWindow
             w.tabs
                 .iter()
                 .map(|t| FmTabInfo {
+                    size: size_of::<FmTabInfo>(),
                     id: t.id,
                     title: FmStr::new(&t.title),
                     folder: FmStr::new(&t.folder),
@@ -98,6 +100,7 @@ unsafe fn hand_windows(windows: &[WindowInfo], user: *mut c_void, sink: FmWindow
         .iter()
         .zip(&tabs)
         .map(|(w, tabs)| FmWindowInfo {
+            size: size_of::<FmWindowInfo>(),
             id: FmStr::new(&w.id),
             focused: u32::from(w.focused),
             tabs: tabs.as_ptr(),
@@ -183,6 +186,7 @@ unsafe fn hand_commands(commands: &[CommandInfo], user: *mut c_void, sink: FmCom
     let raw: Vec<FmCommandInfo> = commands
         .iter()
         .map(|c| FmCommandInfo {
+            size: size_of::<FmCommandInfo>(),
             id: FmStr::new(&c.id),
             title: FmStr::new(&c.title),
             shortcut: FmStr::new(&c.shortcut),

@@ -3,11 +3,13 @@
 
 use super::{FmStr, FmStrList};
 
-/// A list shows a folder, the user refreshed it, or the watcher saw it change (`reason`: `FOLDER_*`, `folder`).
+/// A list shows a folder, the user refreshed it, or the watcher saw it change (`reason`: `FOLDER_*`, `folder`;
+/// with [`FOLDER_CHANGED`] `paths` holds the names of the items that changed, API 0.6).
 pub const EVENT_FOLDER: u32 = 1 << 0;
-/// The selection or the focused item of a list changed (`window`, `tab`, `pane`, `folder`, `paths`: the selected
-/// items, `text`: the focused item). Sent for every list (API 0.5; before only for the active one) once its
-/// selection rests for a moment, not for every step of a drag.
+/// The selection or the focused item of a list changed (`window`, `tab`, `pane`, `folder`, `value`: the number of
+/// selected items, `paths`: their full paths, `text`: the focused item). Sent for every list (API 0.5; before only
+/// for the active one) once its selection rests for a moment, not for every step of a drag. More than
+/// [`EVENT_PATHS_MAX`] selected items come without `paths` (API 0.6): read them with `get_selection` when needed.
 pub const EVENT_SELECTION: u32 = 1 << 1;
 /// Another tab became active (`window`, `tab`, `folder`).
 pub const EVENT_TAB: u32 = 1 << 2;
@@ -41,8 +43,14 @@ pub const EVENT_SETTING: u32 = 1 << 19;
 pub const FOLDER_SHOWN: u32 = 1;
 /// The user refreshed the folder (F5).
 pub const FOLDER_REFRESHED: u32 = 2;
-/// The folder watcher saw items of the folder change (a folder that keeps changing: at most every 2 s).
+/// The folder watcher saw items of the folder change (a folder that keeps changing: at most every 2 s). `paths`
+/// holds the names (not paths) of the items that were created, changed or removed – a renamed item under its old
+/// and its new name –, each once (API 0.6). It is empty when they are not known or more than [`EVENT_PATHS_MAX`]
+/// changed: then read the whole folder.
 pub const FOLDER_CHANGED: u32 = 3;
+
+/// Most entries of [`FmEvent::paths`] in [`EVENT_FOLDER`] and [`EVENT_SELECTION`] (API 0.6).
+pub const EVENT_PATHS_MAX: usize = 10_000;
 
 /// [`FmEvent::reason`] of [`EVENT_APP`]: filemar's first window is open (sent to a plugin once, right after it
 /// subscribed when filemar is already running).
@@ -74,14 +82,14 @@ pub struct FmEvent {
     pub tab: u64,
     /// Id of the dialog, operation or progress this answers.
     pub id: u64,
-    /// The button of a dialog (-1: cancelled).
+    /// The button of a dialog (-1: cancelled); the number of selected items (API 0.6).
     pub value: i64,
     /// The chosen entry of a choice dialog (-1: none).
     pub choice: i64,
     pub text: FmStr,
     /// The id of a setting.
     pub name: FmStr,
-    /// Full paths (the selection).
+    /// Full paths (the selection) or names (the items of a folder that changed, API 0.6).
     pub paths: FmStrList,
     /// `PANE_TAB` or `PANE_SECOND`: which list of the tab (API 0.5).
     pub pane: u32,

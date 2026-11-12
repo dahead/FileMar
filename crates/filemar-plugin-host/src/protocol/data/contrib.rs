@@ -164,6 +164,8 @@ pub struct SidebarEntry {
     pub icon: String,
     /// `0xAARRGGBB`; alpha 0: none.
     pub color: u32,
+    /// `color` in a dark theme; alpha 0: `color`.
+    pub color_dark: u32,
 }
 
 /// See `filemar_plugin_api::abi::FmFolderData`.

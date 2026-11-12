@@ -3,7 +3,7 @@
 use super::{context, id, optional_id, read, status, text};
 use crate::protocol::{Contribution, FromHost, SidebarEntry, VirtualFolder};
 use filemar_plugin_api::abi::{
-    COLUMN_PLUGIN_PREFIX, FmSidebarEntry, FmSidebarSection, FmStatus, FmStr, FmVirtualFolder, SORT_DESCENDING,
+    self, COLUMN_PLUGIN_PREFIX, FmSidebarEntry, FmSidebarSection, FmStatus, FmStr, FmVirtualFolder, SORT_DESCENDING,
     VIEW_LARGE_ICONS, VIRTUAL_ALL,
 };
 use std::ffi::c_void;
@@ -47,9 +47,8 @@ pub(super) unsafe extern "C" fn set_sidebar_entries(
             if count > MAX_ENTRIES || (count > 0 && entries.is_null()) {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
-            let raw = if count == 0 { &[][..] } else { std::slice::from_raw_parts(entries, count) };
-            let entries = raw
-                .iter()
+            let entries = abi::elements(entries, count)
+                .ok_or(FmStatus::INVALID_ARGUMENT)?
                 .map(|e| {
                     let icon = optional_id(e.icon)?;
                     if !icon.is_empty() && !ctx.registry().is_icon(icon) {
@@ -61,6 +60,7 @@ pub(super) unsafe extern "C" fn set_sidebar_entries(
                         tooltip: text(e.tooltip)?.to_owned(),
                         icon: icon.to_owned(),
                         color: e.color,
+                        color_dark: e.color_dark,
                     })
                 })
                 .collect::<Result<Vec<_>, FmStatus>>()?;

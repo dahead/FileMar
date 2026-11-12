@@ -93,6 +93,14 @@ pub struct PluginRow {
     pub tooltip: SharedString,
     pub icon: Option<crate::icons::Icon>,
     pub color: Option<gpui::Rgba>,
+    pub color_dark: Option<gpui::Rgba>,
+}
+
+impl PluginRow {
+    /// The entry's dot color in a light or dark theme.
+    pub fn color(&self, dark: bool) -> Option<gpui::Rgba> {
+        if dark { self.color_dark.or(self.color) } else { self.color }
+    }
 }
 
 /// A header or a row of the pane.
@@ -230,6 +238,7 @@ impl Sidebar {
                     tooltip: e.tooltip.clone(),
                     icon: e.icon.clone(),
                     color: e.color,
+                    color_dark: e.color_dark,
                 };
                 let row = Row {
                     plugin: Some(std::sync::Arc::new(plugin)),

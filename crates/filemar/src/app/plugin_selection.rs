@@ -3,7 +3,7 @@
 //! generation), so the per-frame check is O(lists). A changed selection is told once it rests.
 
 use super::Root;
-use crate::list::{Budget, FileList, MAX_REPLY_TEXT};
+use crate::list::{FileList, MAX_REPLY_TEXT};
 use crate::shared::Shared;
 use filemar_plugin_api::abi::{EVENT_SELECTION, PANE_SECOND, PANE_TAB};
 use filemar_plugin_host::client::{Event, LogLevel};
@@ -87,7 +87,7 @@ impl Root {
 
 fn tell(window: &str, list: &Entity<FileList>, tab: u64, pane: u32, cx: &App) {
     let plugins = &Shared::get(cx).plugins;
-    let Ok(info) = list.read(cx).plugin_selection_info(&mut Budget::default()) else {
+    let Ok((count, info)) = list.read(cx).plugin_selection_event() else {
         // Too large for one message: the plugins learn why in their log (`get_selection` fails the same way).
         let text = format!("EVENT_SELECTION: not sent, more than {} MB of paths", MAX_REPLY_TEXT >> 20);
         plugins.log_subscribers(EVENT_SELECTION, LogLevel::Warn, &text);
@@ -98,6 +98,7 @@ fn tell(window: &str, list: &Entity<FileList>, tab: u64, pane: u32, cx: &App) {
         tab,
         pane,
         folder: info.folder,
+        count: count as u64,
         paths: info.paths,
         focused: info.focused,
     };

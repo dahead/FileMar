@@ -1,8 +1,9 @@
 //! [`Host`]'s general actions of API 0.5: filemar's commands, searching, Properties and Open with, terminals,
 //! favorites and the preview.
 
-use super::info::{owned, slice};
+use super::info::owned;
 use super::{Error, Host, ListRef, check, strs};
+use crate::abi::elements;
 use crate::abi::{self, FmCommandInfo, FmSearch, FmStatus, FmStr, FmStrList};
 use std::ffi::c_void;
 
@@ -145,8 +146,8 @@ impl Host {
 pub(crate) unsafe extern "C" fn commands_sink(user: *mut c_void, commands: *const FmCommandInfo, count: usize) {
     // SAFETY: `user` is the caller's `Option<Vec<CommandInfo>>`; the host keeps the commands valid for the call.
     unsafe {
-        let commands = slice(commands, count)
-            .iter()
+        let Some(commands) = elements(commands, count) else { return };
+        let commands = commands
             .map(|c| CommandInfo {
                 id: owned(c.id),
                 title: owned(c.title),

@@ -170,14 +170,24 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
             spans = document
                 .lines
                 .iter()
-                .map(|l| l.spans.iter().map(|(t, s)| FmDocSpan { text: FmStr::new(t), style: *s as u32 }).collect())
+                .map(|l| {
+                    l.spans
+                        .iter()
+                        .map(|(t, s)| FmDocSpan { size: size_of::<FmDocSpan>(), text: FmStr::new(t), style: *s as u32 })
+                        .collect()
+                })
                 .collect();
             lines = document.lines.iter().zip(&spans).map(|(l, s)| doc_line(l.style, s)).collect();
             (raw.kind, raw.lines, raw.line_count) = (abi::DATA_DOCUMENT, lines.as_ptr(), lines.len());
             (raw.wrap, raw.caption) = (u32::from(document.wrap), FmStr::new(caption));
         }
         Provided::Rows(r) => {
-            rows = r.iter().map(|(l, v)| FmRow { label: FmStr::new(l), value: FmStr::new(v) }).collect();
+            let row = |(l, v): &(String, String)| FmRow {
+                size: size_of::<FmRow>(),
+                label: FmStr::new(l),
+                value: FmStr::new(v),
+            };
+            rows = r.iter().map(row).collect();
             (raw.kind, raw.rows, raw.row_count) = (abi::DATA_ROWS, rows.as_ptr(), rows.len());
         }
         Provided::Items { paths, status, selected } => {
@@ -201,5 +211,5 @@ fn doc_line(style: LineStyle, spans: &[FmDocSpan]) -> FmDocLine {
         LineStyle::Quote => (abi::LINE_QUOTE, 0),
         LineStyle::Code => (abi::LINE_CODE, 0),
     };
-    FmDocLine { style, level, spans: spans.as_ptr(), span_count: spans.len() }
+    FmDocLine { size: size_of::<FmDocLine>(), style, level, spans: spans.as_ptr(), span_count: spans.len() }
 }

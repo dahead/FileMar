@@ -6,17 +6,20 @@ use serde::{Deserialize, Serialize};
 /// what the host keeps for the plugin.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Event {
-    /// `reason`: `FOLDER_*`.
+    /// `reason`: `FOLDER_*`; `names`: the items that changed (`FOLDER_CHANGED`; empty: not known).
     Folder {
         folder: String,
         reason: u32,
+        names: Vec<String>,
     },
-    /// `pane`: `PANE_TAB` / `PANE_SECOND`; `focused` empty: none.
+    /// `pane`: `PANE_TAB` / `PANE_SECOND`; `count`: selected items; `paths`: empty when more than
+    /// `EVENT_PATHS_MAX`; `focused` empty: none.
     Selection {
         window: String,
         tab: u64,
         pane: u32,
         folder: String,
+        count: u64,
         paths: Vec<String>,
         focused: String,
     },

@@ -17,8 +17,9 @@
 //!
 //! - Strings are [`FmStr`]: UTF-8, not NUL-terminated, borrowed for the duration of the call only (copy what you
 //!   keep). Strings the host returns ([`FmHostApi::storage_dir`], [`FmHostApi::language`]) live until `shutdown`.
-//! - Every struct passed by pointer starts with `size`: the `size_of` the caller was built with. Array elements
-//!   ([`FmItem`], [`FmDocLine`], …) have no `size`; their layout is fixed within an API version.
+//! - Every struct passed by pointer starts with `size`: the `size_of` the caller was built with. So do the elements
+//!   of arrays ([`FmItem`], [`FmDocLine`], …, API 0.6): an array is walked by its elements' `size`, not by the
+//!   reader's own `size_of` ([`elements`]), so later versions can add fields at their end.
 //! - The host calls a plugin's functions ([`FmPluginApi`]) from one thread at a time, never concurrently, and never
 //!   after `shutdown`. A plugin may call the [`FmHostApi`] functions from any thread until `shutdown` returns; it
 //!   stops its threads in `shutdown`. Calls after that do nothing (queries fail) and do not crash the host: the host
@@ -65,8 +66,12 @@
 //!   ([`PROGRESS_STATUS_BAR`]); per-item cell texts ([`FmFolderData`]) and tinted rows ([`MARK_TINT_ROW`]); editable
 //!   virtual folders with a preselection and a default sort, grouping and view ([`FmVirtualFolder`],
 //!   [`FmProvided::selected`]). Selection events come for every list.
-//! - 0.6: `translate` keeps only translations until `shutdown` and returns an untranslated text as it is; calls
-//!   after `shutdown` do nothing instead of being undefined.
+//! - 0.6: array elements start with their `size` and are walked by it ([`elements`]), so they can grow;
+//!   [`FmItem::bytes`] and [`FmTrashItem::bytes`] (before `size`); [`FmSidebarEntry::color_dark`];
+//!   [`FOLDER_CHANGED`] names the items that changed; [`EVENT_SELECTION`] carries the number of selected items and
+//!   their paths only up to [`EVENT_PATHS_MAX`]; the last of several dialog buttons is the cancel button
+//!   ([`FmDialog`]); `translate` keeps only translations until `shutdown` and returns an untranslated text as it
+//!   is; calls after `shutdown` do nothing instead of being undefined.
 
 pub mod actions;
 pub mod events;
@@ -81,7 +86,10 @@ pub mod target;
 pub mod ui;
 pub mod view;
 
+mod elements;
+
 pub use actions::*;
+pub use elements::elements;
 pub use events::*;
 pub use general::*;
 pub use info::*;

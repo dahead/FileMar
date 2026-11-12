@@ -81,6 +81,7 @@ pub const SPAN_COMMENT: u32 = 7;
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmDocSpan {
+    pub size: usize,
     /// No line breaks.
     pub text: FmStr,
     /// `SPAN_*`.
@@ -91,6 +92,7 @@ pub struct FmDocSpan {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmDocLine {
+    pub size: usize,
     /// `LINE_*`.
     pub style: u32,
     pub level: u32,
@@ -102,6 +104,7 @@ pub struct FmDocLine {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmRow {
+    pub size: usize,
     pub label: FmStr,
     pub value: FmStr,
 }

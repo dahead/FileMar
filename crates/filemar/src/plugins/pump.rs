@@ -171,7 +171,7 @@ pub fn show(notice: Notice, cx: &mut App) {
             folders.dedup();
             let plugins = &crate::shared::Shared::get(cx).plugins;
             for folder in folders {
-                plugins.folder_event_to(&plugin, &folder, filemar_plugin_api::abi::FOLDER_SHOWN);
+                plugins.folder_event_to(&plugin, &folder, filemar_plugin_api::abi::FOLDER_SHOWN, Vec::new());
             }
         }
     }

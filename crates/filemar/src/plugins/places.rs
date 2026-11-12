@@ -17,8 +17,9 @@ pub struct PluginEntry {
     pub path: PathBuf,
     pub tooltip: SharedString,
     pub icon: Option<Icon>,
-    /// A dot before the label (no icon).
+    /// A dot before the label (no icon), in a light and a dark theme.
     pub color: Option<Rgba>,
+    pub color_dark: Option<Rgba>,
 }
 
 /// A section of a running plugin.
@@ -68,6 +69,7 @@ impl Places {
             .map(|e| PluginEntry {
                 icon: (!e.icon.is_empty()).then(|| view.icon(plugin, &e.icon).cloned()).flatten(),
                 color: super::view::argb(e.color),
+                color_dark: super::view::argb(e.color_dark),
                 label: e.label.into(),
                 path: PathBuf::from(e.path),
                 tooltip: e.tooltip.into(),

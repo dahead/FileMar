@@ -2,7 +2,7 @@
 
 use super::{Clipboard, Error, Host, Item, ListInfo, ListRef, Pane, TabInfo, TabKind, Theme, View, WindowInfo};
 use super::{check, strs};
-use crate::abi::{FmClipboard, FmListInfo, FmStatus, FmStr, FmStrList, FmWindowInfo};
+use crate::abi::{FmClipboard, FmListInfo, FmStatus, FmStr, FmStrList, FmWindowInfo, elements};
 use std::ffi::c_void;
 
 impl Host {
@@ -63,7 +63,7 @@ pub(super) unsafe fn owned(s: FmStr) -> String {
 
 /// # Safety
 /// `ptr` must be null or point to `len` initialized values valid for the call.
-pub(super) unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
+unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
     if ptr.is_null() || len == 0 {
         return &[];
     }
@@ -79,13 +79,13 @@ unsafe extern "C" fn list_sink(user: *mut c_void, list: *const FmListInfo) {
     // valid for this call.
     unsafe {
         let l = *list;
-        let items = slice(l.items, l.item_count)
-            .iter()
+        let Some(items) = elements(l.items, l.item_count) else { return };
+        let items = items
             .map(|i| Item {
                 name: owned(i.name),
                 path: owned(i.path),
                 group: owned(i.group),
-                size: i.size,
+                size: i.bytes,
                 modified: i.modified,
                 created: i.created,
                 flags: i.flags,
@@ -107,29 +107,31 @@ unsafe extern "C" fn list_sink(user: *mut c_void, list: *const FmListInfo) {
 unsafe extern "C" fn windows_sink(user: *mut c_void, windows: *const FmWindowInfo, count: usize) {
     // SAFETY: as `list_sink`.
     unsafe {
-        let windows = slice(windows, count)
-            .iter()
-            .map(|w| WindowInfo {
-                id: owned(w.id),
-                focused: w.focused != 0,
-                tabs: slice(w.tabs, w.tab_count)
-                    .iter()
-                    .map(|t| TabInfo {
-                        id: t.id,
-                        title: owned(t.title),
-                        folder: owned(t.folder),
-                        group: owned(t.group),
-                        active: t.active != 0,
-                        pinned: t.pinned != 0,
-                        group_id: t.group_id,
-                        view: View::from_raw(t.view),
-                        kind: TabKind::from_raw(t.kind),
-                    })
-                    .collect(),
-                second_folder: Some(owned(w.second_folder)).filter(|f| !f.is_empty()),
+        let Some(windows) = elements(windows, count) else { return };
+        let windows: Option<Vec<WindowInfo>> = windows
+            .map(|w| {
+                let tabs = elements(w.tabs, w.tab_count)?;
+                Some(WindowInfo {
+                    id: owned(w.id),
+                    focused: w.focused != 0,
+                    tabs: tabs
+                        .map(|t| TabInfo {
+                            id: t.id,
+                            title: owned(t.title),
+                            folder: owned(t.folder),
+                            group: owned(t.group),
+                            active: t.active != 0,
+                            pinned: t.pinned != 0,
+                            group_id: t.group_id,
+                            view: View::from_raw(t.view),
+                            kind: TabKind::from_raw(t.kind),
+                        })
+                        .collect(),
+                    second_folder: Some(owned(w.second_folder)).filter(|f| !f.is_empty()),
+                })
             })
             .collect();
-        *user.cast::<Option<Vec<WindowInfo>>>() = Some(windows);
+        *user.cast::<Option<Vec<WindowInfo>>>() = windows;
     }
 }
 

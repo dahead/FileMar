@@ -57,12 +57,12 @@ impl FileList {
         self.plugins.read = Some((folders, view, self.folder.clone(), self.listing.len()));
     }
 
-    /// Tells the plugins that subscribed to folder events about the shown folder (`reason`: `FOLDER_*`), through
-    /// the one collector of folder events (`plugins/folder_events.rs`). Not for virtual folders, archives and search
-    /// results.
-    pub(super) fn notify_plugins(&self, reason: u32, cx: &mut App) {
+    /// Tells the plugins that subscribed to folder events about the shown folder (`reason`: `FOLDER_*`; `changed`:
+    /// what changed, for `FOLDER_CHANGED`), through the one collector of folder events (`plugins/folder_events.rs`).
+    /// Not for virtual folders, archives and search results.
+    pub(super) fn notify_plugins(&self, reason: u32, changed: impl FnOnce() -> Changed, cx: &mut App) {
         if let Some(folder) = self.plugin_folder() {
-            crate::plugins::folder_events::event(folder, reason, cx);
+            crate::plugins::folder_events::event(folder, reason, changed, cx);
         }
     }
 
@@ -149,4 +149,5 @@ fn same_marks(a: &Option<Arc<FolderMarks>>, b: &Option<Arc<FolderMarks>>) -> boo
 }
 
 /// The `FOLDER_*` reasons of [`FileList::notify_plugins`], for the call sites in the other modules.
+pub(super) use crate::plugins::folder_events::Changed;
 pub(super) use filemar_plugin_api::abi::{FOLDER_CHANGED, FOLDER_REFRESHED, FOLDER_SHOWN};

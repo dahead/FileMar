@@ -7,6 +7,7 @@
 use crate::attrs;
 use crate::reread::{Echoes, Reread};
 use crate::shared::Shared;
+use crate::store::{Seen, Store};
 use filemar_plugin_api::{FolderData, ProgressFlags};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,8 +19,9 @@ use std::time::Instant;
 const PROGRESS_FROM: usize = 200;
 
 pub enum Job {
-    /// Read the tags of a folder's items (`changed`: the folder watcher saw its items change).
-    Folder { folder: String, changed: bool },
+    /// Read the tags of a folder's items (`changed`: the folder watcher saw its items change; `names`: the items
+    /// that changed, empty: all).
+    Folder { folder: String, changed: bool, names: Vec<String> },
     /// Add `tag` to the items that lack it – or, when every item has it, remove it from all.
     Toggle { paths: Vec<String>, tag: String },
     /// Rename a tag in the files that have it.
@@ -82,9 +84,9 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
             }
             match job {
                 // Merged: each folder once, after the other jobs of this round.
-                Job::Folder { folder, changed } => {
+                Job::Folder { folder, changed, names } => {
                     if !(changed && echoes.is_echo(&folder, Instant::now())) {
-                        reread.folder(folder);
+                        reread.items(folder, names);
                     }
                 }
                 Job::Toggle { paths, tag } => crate::jobs::toggle(shared, &paths, &tag, stop, &mut reread),
@@ -106,6 +108,12 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
             }
             publish_folder(shared, folder, stop);
         }
+        for (folder, names) in &reread.names {
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            publish_names(shared, folder, names, stop);
+        }
         echoes.wrote(reread.written, Instant::now());
         let all = verify.contains(&None);
         for tag in verify.iter().filter(|tag| !all || tag.is_none()) {
@@ -118,7 +126,7 @@ fn run(shared: &Shared, rx: &mpsc::Receiver<Job>, stop: &AtomicBool) {
 /// tagged items gets no data (the "Tags" column and chip only show where tags are).
 pub fn publish_folder(shared: &Shared, folder: &str, stop: &AtomicBool) {
     let Ok(entries) = std::fs::read_dir(folder) else { return };
-    let mut found: Vec<(String, String, Vec<String>)> = Vec::new();
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
     // Items whose attribute cannot be read keep what the index knows of them.
     let mut unread: Vec<String> = Vec::new();
     for entry in entries.flatten() {
@@ -128,21 +136,39 @@ pub fn publish_folder(shared: &Shared, folder: &str, stop: &AtomicBool) {
         let path = entry.path();
         match attrs::read(&path) {
             Ok(tags) if tags.is_empty() => {}
-            Ok(tags) => {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                found.push((name, path.to_string_lossy().into_owned(), tags));
-            }
+            Ok(tags) => found.push((path.to_string_lossy().into_owned(), tags)),
             Err(_) => unread.push(path.to_string_lossy().into_owned()),
         }
     }
+    let tags: Vec<&String> = found.iter().flat_map(|(_, tags)| tags).collect();
+    publish(shared, folder, tags, |store| store.reconcile_folder(Path::new(folder), &found, &unread));
+}
+
+/// Reads the tags of the items `names` of `folder` only (the folder watcher named what changed), updates the
+/// index and hands the folder's marks to filemar.
+pub fn publish_names(shared: &Shared, folder: &str, names: &[String], stop: &AtomicBool) {
+    let mut seen = Vec::with_capacity(names.len());
+    for name in names {
+        if stop.load(Ordering::Relaxed) {
+            return;
+        }
+        let path = Path::new(folder).join(name);
+        seen.push((path.to_string_lossy().into_owned(), crate::store::look(&path)));
+    }
+    let tags: Vec<&String> = seen.iter().flat_map(|(_, s)| if let Seen::Tags(t) = s { &t[..] } else { &[] }).collect();
+    publish(shared, folder, tags, |store| store.learn(seen.clone()));
+}
+
+/// Defines the tags found in files, applies `update` to the index (true: it changed), saves what changed and hands
+/// the marks of `folder`'s indexed items to filemar.
+fn publish(shared: &Shared, folder: &str, found: Vec<&String>, update: impl FnOnce(&mut Store) -> bool) {
     let marks: Vec<(String, String)> = {
         let mut store = shared.store();
-        let new = store.define_found(found.iter().flat_map(|(_, _, tags)| tags));
+        let new = store.define_found(found);
         for tag in &new {
             shared.register_tag(tag);
         }
-        let indexed: Vec<(String, Vec<String>)> = found.iter().map(|(_, p, t)| (p.clone(), t.clone())).collect();
-        let changed = store.reconcile_folder(Path::new(folder), &indexed, &unread);
+        let changed = update(&mut store);
         if !new.is_empty() {
             let _ = store.save_tags();
         }
@@ -151,7 +177,10 @@ pub fn publish_folder(shared: &Shared, folder: &str, stop: &AtomicBool) {
             shared.publish_sidebar(&store);
         }
         let mark = |name: &str| store.tag(name).map(|t| t.mark_id());
-        found.iter().flat_map(|(n, _, tags)| tags.iter().filter_map(move |t| Some((n.clone(), mark(t)?)))).collect()
+        store
+            .folder_items(folder)
+            .flat_map(|(n, tags)| tags.iter().filter_map(move |t| Some((n.to_owned(), mark(t)?))))
+            .collect()
     };
     if marks.is_empty() {
         let _ = shared.host.clear_folder_data(Some(folder));

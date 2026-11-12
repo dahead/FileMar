@@ -4,7 +4,7 @@ use super::host_api::{ContextSpec, HostContext, HostShared};
 use super::loader::{Loader, Module};
 use super::provide;
 use crate::protocol::{CallId, Event, FromHost, Invocation, LoadSpec, LogLevel, ProvideRequest};
-use filemar_plugin_api::abi::{FmEvent, FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
+use filemar_plugin_api::abi::{EVENT_PATHS_MAX, FmEvent, FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
@@ -173,11 +173,19 @@ fn deliver(running: &Running, event: &Event) -> bool {
         total_bytes: 0,
     };
     let paths: Vec<FmStr>;
+    // More names or paths than the API allows say as little as none: the plugin reads the folder or the selection.
+    let listed = |all: &[String]| -> Vec<FmStr> {
+        if all.len() > EVENT_PATHS_MAX { Vec::new() } else { all.iter().map(|p| FmStr::new(p)).collect() }
+    };
     match event {
-        Event::Folder { folder, reason } => (raw.folder, raw.reason) = (FmStr::new(folder), *reason),
-        Event::Selection { window, tab, pane, folder, paths: selected, focused } => {
-            paths = selected.iter().map(|p| FmStr::new(p)).collect();
+        Event::Folder { folder, reason, names } => {
+            paths = listed(names);
+            (raw.folder, raw.reason, raw.paths) = (FmStr::new(folder), *reason, FmStrList::new(&paths));
+        }
+        Event::Selection { window, tab, pane, folder, count, paths: selected, focused } => {
+            paths = listed(selected);
             (raw.window, raw.tab, raw.pane) = (FmStr::new(window), *tab, *pane);
+            raw.value = i64::try_from(*count).unwrap_or(i64::MAX);
             (raw.folder, raw.paths, raw.text) = (FmStr::new(folder), FmStrList::new(&paths), FmStr::new(focused));
         }
         Event::Tab { window, tab, folder } => {

@@ -107,8 +107,8 @@ impl Plugin for V05 {
             SdkEvent::OperationProgress { id, fraction, done_bytes, total_bytes, item } => {
                 self.host.info(&format!("progress {} {fraction:?} {done_bytes}/{total_bytes} {item}", id.0));
             }
-            SdkEvent::Selection { tab, pane, focused, .. } => {
-                self.host.info(&format!("selection {tab} {pane:?} {focused:?}"));
+            SdkEvent::Selection { tab, pane, focused, count, paths, .. } => {
+                self.host.info(&format!("selection {tab} {pane:?} {focused:?} {count}/{}", paths.len()));
             }
             _ => {}
         }
@@ -361,14 +361,17 @@ fn new_event_provider_and_contribution_fields_arrive() {
         tab: 7,
         pane: abi::PANE_SECOND,
         folder: "/x".into(),
-        paths: Vec::new(),
+        // More than the API hands over: the count alone.
+        count: 20_000,
+        paths: vec!["/x/a".into(); abi::EVENT_PATHS_MAX + 1],
         focused: "/x/b".into(),
     };
     for (call, event) in (10..).zip([progress(0.25), progress(f64::NAN), selection]) {
         live.send(&ToHost::Event { call, plugin: 1, event });
     }
     let answered = live.until(|m| matches!(m, FromHost::Done { call: 12, .. }));
-    let expected = ["progress 3 Some(0.25) 1/4 a", "progress 3 None 1/4 a", "selection 7 Second Some(\"/x/b\")"];
+    let expected =
+        ["progress 3 Some(0.25) 1/4 a", "progress 3 None 1/4 a", "selection 7 Second Some(\"/x/b\") 20000/0"];
     assert_eq!(logs(&answered), expected);
 
     for (call, reason) in [(20, abi::PROVIDE_FIRST), (21, abi::PROVIDE_REFRESH)] {

@@ -100,10 +100,11 @@ unsafe fn hand_trash(items: &[TrashItem], user: *mut c_void, sink: FmTrashSink) 
     let raw: Vec<FmTrashItem> = items
         .iter()
         .map(|i| FmTrashItem {
+            size: size_of::<FmTrashItem>(),
             id: FmStr::new(&i.id),
             original_path: FmStr::new(&i.original_path),
             deleted: i.deleted,
-            size: i.size,
+            bytes: i.size,
             directory: u32::from(i.directory),
         })
         .collect();

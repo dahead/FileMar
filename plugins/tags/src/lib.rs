@@ -143,13 +143,14 @@ impl Plugin for Tags {
     }
 
     fn event(&mut self, event: &Event<'_>) {
-        match *event {
-            Event::Folder { folder, reason } => {
+        match event {
+            Event::Folder { folder, reason, names } => {
                 self.shared.remember(folder);
-                let changed = reason == filemar_plugin_api::FolderReason::Changed;
-                self.worker.send(Job::Folder { folder: folder.to_owned(), changed });
+                let changed = *reason == filemar_plugin_api::FolderReason::Changed;
+                let names = names.iter().map(|n| (*n).to_owned()).collect();
+                self.worker.send(Job::Folder { folder: (*folder).to_owned(), changed, names });
             }
-            Event::Dialog { id, button, text, choice } => {
+            &Event::Dialog { id, button, text, choice } => {
                 self.dialogs.answer(&self.shared, &self.worker, id, button, text, choice);
             }
             _ => {}

@@ -279,10 +279,11 @@ fn actions_are_sent_and_answers_come_back_as_events() {
             tab: 1,
             pane: abi::PANE_TAB,
             folder: "/x".into(),
+            count: 1,
             paths: vec!["/x/a".into()],
             focused: String::new(),
         },
-        Event::Folder { folder: "/x".into(), reason: abi::FOLDER_SHOWN },
+        Event::Folder { folder: "/x".into(), reason: abi::FOLDER_SHOWN, names: Vec::new() },
     ];
     for (call, event) in (10..).zip(events) {
         live.send(&ToHost::Event { call, plugin: 1, event });

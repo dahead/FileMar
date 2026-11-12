@@ -6,9 +6,9 @@ use super::ops::trash_sink;
 use super::select::selections_sink;
 use crate::abi::{self, FmCommandInfo, FmEvent, FmListRef, FmSelectionInfo, FmStr, FmStrList, FmTrashItem};
 use crate::{
-    ArchiveFormat, Attributes, CommandInfo, Conflict, Event, FileOperation, FolderData, ListColumn, ListRef,
-    OperationId, OperationOptions, Pane, Select, SelectItems, SelectMode, SelectionInfo, TabAction, TrashId, TrashItem,
-    View,
+    ArchiveFormat, Attributes, CommandInfo, Conflict, Event, FileOperation, FolderData, FolderReason, ListColumn,
+    ListRef, OperationId, OperationOptions, Pane, Select, SelectItems, SelectMode, SelectionInfo, TabAction, TrashId,
+    TrashItem, View,
 };
 
 fn texts(list: FmStrList) -> Vec<String> {
@@ -157,6 +157,7 @@ fn folder_data_hands_over_marks_and_cells() {
 fn sinks_copy_selections_trash_and_commands() {
     let paths = [FmStr::new("/d/a"), FmStr::new("/d/b")];
     let raw = [FmSelectionInfo {
+        size: size_of::<FmSelectionInfo>(),
         window: FmStr::new("w"),
         tab: 3,
         pane: abi::PANE_SECOND,
@@ -179,8 +180,14 @@ fn sinks_copy_selections_trash_and_commands() {
     };
     assert_eq!(out, Some(vec![expected]));
 
-    let trash =
-        [FmTrashItem { id: FmStr::new("t1"), original_path: FmStr::new("/x"), deleted: 5, size: 6, directory: 1 }];
+    let trash = [FmTrashItem {
+        size: size_of::<FmTrashItem>(),
+        id: FmStr::new("t1"),
+        original_path: FmStr::new("/x"),
+        deleted: 5,
+        bytes: 6,
+        directory: 1,
+    }];
     let mut items: Option<Vec<TrashItem>> = None;
     // SAFETY: as above.
     unsafe { trash_sink((&raw mut items).cast(), trash.as_ptr(), trash.len()) };
@@ -188,6 +195,7 @@ fn sinks_copy_selections_trash_and_commands() {
     assert_eq!(items, Some(vec![item]));
 
     let commands = [FmCommandInfo {
+        size: size_of::<FmCommandInfo>(),
         id: FmStr::new("NewTab"),
         title: FmStr::new("New tab"),
         shortcut: FmStr::new("ctrl-t"),
@@ -199,6 +207,13 @@ fn sinks_copy_selections_trash_and_commands() {
     let command =
         CommandInfo { id: "NewTab".into(), title: "New tab".into(), shortcut: "ctrl-t".into(), enabled: true };
     assert_eq!(out, Some(vec![command]));
+    // Elements of an older layout (smaller than this version's) are refused: the call fails.
+    let mut old = commands;
+    old[0].size = size_of::<FmCommandInfo>() - 8;
+    let mut out: Option<Vec<CommandInfo>> = None;
+    // SAFETY: as above.
+    unsafe { commands_sink((&raw mut out).cast(), old.as_ptr(), old.len()) };
+    assert_eq!(out, None);
 }
 
 fn event(kind: u32) -> FmEvent {
@@ -231,6 +246,7 @@ fn selection_and_progress_events_are_read() {
         pane: abi::PANE_TAB,
         folder: FmStr::new("/d"),
         paths: FmStrList::new(&paths),
+        value: 1,
         text: FmStr::new("/d/a"),
         ..event(abi::EVENT_SELECTION)
     };
@@ -241,10 +257,23 @@ fn selection_and_progress_events_are_read() {
         tab: 8,
         pane: Pane::Tab,
         folder: "/d",
+        count: 1,
         paths: vec!["/d/a"],
         focused: Some("/d/a"),
     };
     assert_eq!(selection, Some(expected));
+
+    let names = [FmStr::new("a.txt"), FmStr::new("b.txt")];
+    let raw = FmEvent {
+        reason: abi::FOLDER_CHANGED,
+        folder: FmStr::new("/d"),
+        paths: FmStrList::new(&names),
+        ..event(abi::EVENT_FOLDER)
+    };
+    // SAFETY: as above.
+    let folder = unsafe { Event::from_raw(&raw) };
+    let expected = Event::Folder { folder: "/d", reason: FolderReason::Changed, names: vec!["a.txt", "b.txt"] };
+    assert_eq!(folder, Some(expected));
 
     let raw = FmEvent {
         id: 4,

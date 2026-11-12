@@ -28,6 +28,7 @@ pub struct FmSidebarSection {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmSidebarEntry {
+    pub size: usize,
     pub label: FmStr,
     pub path: FmStr,
     /// Shown on hover; may be empty.
@@ -36,6 +37,8 @@ pub struct FmSidebarEntry {
     pub icon: FmStr,
     /// `0xAARRGGBB`; alpha 0: none.
     pub color: u32,
+    /// `color` in a dark theme; alpha 0: `color` (API 0.6).
+    pub color_dark: u32,
 }
 
 /// [`FmVirtualFolder::flags`]: the list shows the "Folder" column (each item's folder), like search results.

@@ -57,7 +57,12 @@ impl Plugin for Marks {
     }
 
     fn event(&mut self, event: &filemar_plugin_api::Event<'_>) {
-        let filemar_plugin_api::Event::Folder { folder, .. } = *event else { return };
+        let filemar_plugin_api::Event::Folder { folder, names, .. } = event else { return };
+        if !names.is_empty() {
+            // A change: only the named items are looked at again.
+            self.host.show_status(&format!("changed {}", names.join(",")), false);
+            return;
+        }
         let data = SdkFolderData { folder, marks: &[("a.txt", "new")], status: "Marks: 1", ..Default::default() };
         if self.host.set_folder_data(&data).is_err() {
             self.host.error("set_folder_data failed");
@@ -87,8 +92,15 @@ pub(super) fn linked(path: &Path) -> Option<Module> {
 #[test]
 fn columns_marks_icons_and_folder_data_reach_filemar() {
     let storage = tempfile::tempdir().unwrap();
-    let event = Event::Folder { folder: "/w".into(), reason: FOLDER_SHOWN };
-    let sent = exchange(&[load(1, "marks", storage.path()), ToHost::Event { call: 5, plugin: 1, event }]);
+    let event = Event::Folder { folder: "/w".into(), reason: FOLDER_SHOWN, names: Vec::new() };
+    let names = vec!["b.txt".into(), "c d.txt".into()];
+    let changed = Event::Folder { folder: "/w".into(), reason: abi::FOLDER_CHANGED, names };
+    let sent = exchange(&[
+        load(1, "marks", storage.path()),
+        ToHost::Event { call: 5, plugin: 1, event },
+        ToHost::Event { call: 6, plugin: 1, event: changed },
+    ]);
+    assert!(sent.contains(&FromHost::Status { plugin: 1, error: false, text: "changed b.txt,c d.txt".into() }));
     let contributions: Vec<&Contribution> = sent
         .iter()
         .filter_map(|m| if let FromHost::Contribute { contribution, .. } = m { Some(contribution) } else { None })

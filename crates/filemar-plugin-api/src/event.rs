@@ -8,16 +8,20 @@ use crate::{DialogId, OperationId, Pane, ProgressId};
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Event<'a> {
-    /// A list shows `folder` (a full path), the user refreshed it, or items in it changed on disk.
-    Folder { folder: &'a str, reason: FolderReason },
-    /// The selection or the focused item of a list changed (once it rests): the selected items' full paths. Sent
-    /// for every list (API 0.5).
+    /// A list shows `folder` (a full path), the user refreshed it, or items in it changed on disk. For
+    /// [`FolderReason::Changed`] `names` are the names of the items that were created, changed or removed (a
+    /// renamed item under both names, API 0.6); empty: not known, read the whole folder.
+    Folder { folder: &'a str, reason: FolderReason, names: Vec<&'a str> },
+    /// The selection or the focused item of a list changed (once it rests): how many items are selected and their
+    /// full paths – none when more than [`crate::abi::EVENT_PATHS_MAX`] are selected (API 0.6; ask
+    /// [`crate::Host::selection`] then). Sent for every list (API 0.5).
     Selection {
         window: &'a str,
         tab: u64,
         /// [`Pane::Tab`] or [`Pane::Second`].
         pane: Pane,
         folder: &'a str,
+        count: usize,
         paths: Vec<&'a str>,
         focused: Option<&'a str>,
     },
@@ -86,13 +90,15 @@ impl<'a> Event<'a> {
                         abi::FOLDER_REFRESHED => FolderReason::Refreshed,
                         _ => FolderReason::Changed,
                     };
-                    Event::Folder { folder: s(e.folder)?, reason }
+                    let names = e.paths.as_slice().iter().filter_map(|&p| s(p)).collect();
+                    Event::Folder { folder: s(e.folder)?, reason, names }
                 }
                 abi::EVENT_SELECTION => Event::Selection {
                     window: s(e.window)?,
                     tab: e.tab,
                     pane: Pane::from_raw(e.pane),
                     folder: s(e.folder)?,
+                    count: usize::try_from(e.value).unwrap_or(0),
                     paths: e.paths.as_slice().iter().filter_map(|&p| s(p)).collect(),
                     focused: s(e.text).filter(|f| !f.is_empty()),
                 },

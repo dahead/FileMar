@@ -26,7 +26,8 @@ impl Plugin for Places {
         let folder = SdkFolder { id: "tag", title: "Tag", folder_column: true, ..Default::default() };
         host.register_virtual_folder(&folder).map_err(e)?;
         let path = host.virtual_path("tag", "Red");
-        let entry = SdkEntry { label: "Red", path: &path, color: Color::rgb(0xFF0000), ..Default::default() };
+        let entry =
+            SdkEntry { label: "Red", path: &path, color: Color::themed(0xFF0000, 0x800000), ..Default::default() };
         host.set_sidebar_entries("tag-list", &[entry]).map_err(e)?;
         if host.set_sidebar_entries("nope", &[]) != Err(filemar_plugin_api::Error(FmStatus::NOT_FOUND)) {
             return Err("entries of an unknown section were accepted".into());
@@ -92,6 +93,7 @@ fn sections_entries_and_virtual_folders_reach_filemar() {
         tooltip: String::new(),
         icon: String::new(),
         color: 0xFFFF_0000,
+        color_dark: 0xFF80_0000,
     };
     let entries = FromHost::SidebarEntries { plugin: 1, section: "tag-list".into(), entries: vec![entry] };
     assert_eq!(sent.iter().filter(|m| matches!(m, FromHost::SidebarEntries { .. })).count(), 1);

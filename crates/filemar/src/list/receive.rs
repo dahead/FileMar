@@ -97,7 +97,8 @@ impl FileList {
             Async::Disk(..) => {}
             Async::Changes(folder, changes) if folder == self.folder => {
                 self.apply_changes(&changes, cx);
-                self.notify_plugins(super::plugin_view::FOLDER_CHANGED, cx);
+                let changed = || super::plugin_view::Changed::of(changes.iter().map(|c| c.name.as_os_str()));
+                self.notify_plugins(super::plugin_view::FOLDER_CHANGED, changed, cx);
             }
             Async::Changes(..) => {}
             Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),

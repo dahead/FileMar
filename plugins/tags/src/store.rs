@@ -216,6 +216,15 @@ impl Store {
         changed || self.index.len() != before
     }
 
+    /// The indexed items directly inside `folder`, as (name, tags), in name order: one range of the sorted index.
+    pub fn folder_items<'a>(&'a self, folder: &str) -> impl Iterator<Item = (&'a str, &'a Vec<String>)> + 'a {
+        let prefix = folder_prefix(folder);
+        self.index
+            .range::<str, _>((std::ops::Bound::Included(prefix.as_str()), std::ops::Bound::Unbounded))
+            .map_while(move |(path, tags)| Some((path.strip_prefix(prefix.as_str())?, tags)))
+            .filter(|(name, _)| !name.is_empty() && !name.contains(['/', std::path::MAIN_SEPARATOR]))
+    }
+
     /// The indexed items with tag `tag` (`None`: every tagged item).
     pub fn items(&self, tag: Option<&str>) -> Vec<String> {
         self.index
@@ -238,6 +247,15 @@ impl Store {
     pub fn delete(&mut self, name: &str) -> Option<Tag> {
         let at = self.tags.iter().position(|t| t.name == name)?;
         Some(self.tags.remove(at))
+    }
+}
+
+/// `folder` with the separator its items' paths have after it (`/a` → `/a/`, `/` stays).
+fn folder_prefix(folder: &str) -> String {
+    if folder.ends_with(['/', std::path::MAIN_SEPARATOR]) {
+        folder.to_owned()
+    } else {
+        format!("{folder}{}", std::path::MAIN_SEPARATOR)
     }
 }
 

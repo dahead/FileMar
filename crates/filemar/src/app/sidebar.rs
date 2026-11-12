@@ -184,7 +184,7 @@ impl Root {
             Some(entry) => entry.icon.clone(),
             None => row.kind.filter(|_| !row.sub).and_then(|k| Shared::get(cx).plugins.view.drive_icon(k).cloned()),
         };
-        let dot = row.plugin.as_ref().filter(|e| e.icon.is_none()).and_then(|e| e.color);
+        let dot = row.plugin.as_ref().filter(|e| e.icon.is_none()).and_then(|e| e.color(p.dark));
         let cached = match plugin_icon {
             Some(icon) => Some(icon),
             None if row.file => cached_file_icon(&row.path, window, cx),

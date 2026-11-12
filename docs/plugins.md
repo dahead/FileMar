@@ -29,7 +29,7 @@ collects the changes of the code review of 2026-11-12 (table below). filemar's o
 | 0.3 | `register_button` / `register_toolbar`, `register_menu_bar_item`, `register_status_item` / `set_status_item`, `FmMark::icon` / `overlay`, `register_provider` + `FmPluginApi::provide`, `register_setting` / `get_setting` / `set_setting`, `show_dialog`, `get_list` / `get_windows` / `get_theme` / `get_clipboard`, `set_clipboard`, `navigate`, `select`, `refresh`, `open`, `file_operation`, `notify`, `progress_*`, `translate`, `app_version`; events `EVENT_SELECTION`, `EVENT_TAB`, `EVENT_THEME`, `EVENT_LANGUAGE`, `EVENT_APP` and the answers `EVENT_DIALOG`, `EVENT_OPERATION`, `EVENT_PROGRESS`, `EVENT_SETTING` |
 | 0.4 | `FmColumn::flags` (`COLUMN_SORT`, `COLUMN_GROUP`, `COLUMN_FILTER`), several marks per item in `FmFolderData`, `register_sidebar_section` / `set_sidebar_entries`, `register_virtual_folder` + `PROVIDER_FOLDER` / `DATA_ITEMS` (`FmProvideRequest::argument`, `FmProvided::items`), `MENU_OWN_ENTRIES`, `plugin_id` |
 | 0.5 | `FmListRef` (`PANE_*`) for `get_list`, `select` and the tab calls; `FmItem::path` / `group`; `get_selection` / `get_selections`, `get_commands`, `get_trash`; `FmSelect` (`SELECT_*` modes and items, `folder`, `focus`); `FmFileOperation` with every `OP_*`, `CONFLICT_*`, `OPF_SELECT`, `ARCHIVE_*` and `FmAttributes`; `cancel_operation`, `undo`, `redo`, `EVENT_OPERATION_PROGRESS`; `tab_action` (`TAB_*`), `window_action` (`WINDOW_*`); `run_command`, `start_search`, `show_properties`, `open_with`, `open_terminal`, `terminal_send`, `set_favorite`, `show_preview`; `PROGRESS_STATUS_BAR`; `FmFolderData` cells; `MARK_TINT_ROW`; `FmVirtualFolder` `VIRTUAL_EDITABLE`, sort, group by and view; `FmProvideRequest::reason` (`PROVIDE_FIRST` / `PROVIDE_REFRESH`), `FmProvided::selected`; `EVENT_SELECTION` for every list (tab, pane, focused item); `FmTabInfo` pinned, group id, view, kind |
-| 0.6 | `translate` keeps only translations (an untranslated text comes back as the argument itself); calls after `shutdown` do nothing |
+| 0.6 | array elements start with `size` and are walked by it (`elements`); `FmItem::bytes`, `FmTrashItem::bytes` (were `size`); `FmSidebarEntry::color_dark`; `FOLDER_CHANGED` names the changed items in `paths`; `EVENT_SELECTION` carries the count in `value` and paths only up to `EVENT_PATHS_MAX`; the last of several dialog buttons is the cancel button; `translate` keeps only translations (an untranslated text comes back as the argument itself); calls after `shutdown` do nothing |
 
 ## Crates
 
@@ -64,7 +64,10 @@ collects the changes of the code review of 2026-11-12 (table below). filemar's o
   subscribing it gets the folders shown at that moment. filemar collects these events per folder in one place
   (`plugins/folder_events.rs`): however many lists show a folder, each event comes once; a folder that keeps
   changing (a download, a build) comes at most every 2 s (`CHANGE_INTERVAL`) – the changes within the interval as one
-  `FOLDER_CHANGED` at its end. `FOLDER_SHOWN` and `FOLDER_REFRESHED` come at once. It answers whenever it is ready with `set_folder_data`
+  `FOLDER_CHANGED` at its end. `FOLDER_SHOWN` and `FOLDER_REFRESHED` come at once. A `FOLDER_CHANGED` names the
+  items that changed in `paths` (0.6: names, not paths; a renamed item under both names; within an interval every
+  name once), so a plugin can read just those; it is empty when the names are not known or more than
+  `EVENT_PATHS_MAX` (10,000) changed – then the plugin reads the whole folder. It answers whenever it is ready with `set_folder_data`
   for the whole folder: a mark id per item name and a status bar text. filemar keeps that data (256 folders, the
   least recently set go first), shares it with the lists showing the folder and paints from it; nothing is asked
   per row. A mark shows its `text` in its column (in its color, its `label` as tooltip) and, with
@@ -149,7 +152,8 @@ collects the changes of the code review of 2026-11-12 (table below). filemar's o
   (`runtime/pace.rs`): the first goes out at once, those within the next 100 ms are merged and the newest goes out
   when they end (an update without text keeps the text before it) – a plugin may call them as often as it likes,
   filemar redraws for them at most ten times a second.
-- **Events (0.3):** `EVENT_SELECTION` once a list's selection rests (250 ms), `EVENT_TAB` when a window shows
+- **Events (0.3):** `EVENT_SELECTION` once a list's selection rests (250 ms) – with the number of selected items in
+  `value` and, up to `EVENT_PATHS_MAX` (10,000) items, their paths (0.6; more: none, `get_selection` reads them), `EVENT_TAB` when a window shows
   another tab, `EVENT_THEME` and `EVENT_LANGUAGE` (every plugin's host side is updated; only subscribers are
   called), `EVENT_APP`: `APP_STARTED` right after the plugin subscribed (filemar is running by then), `APP_EXITING`
   when filemar quits – the host then shuts the plugins down (filemar waits up to 3 s).
@@ -178,7 +182,7 @@ collects the changes of the code review of 2026-11-12 (table below). filemar's o
   ("Plugins" in Settings → Pinned's section list and in "Move up" / "Move down": the block moves as a whole); each
   has its own header that collapses with a click and whose menu hides it (setting `hidden_plugin_sections`, key
   `plugin.<plugin id>.<section id>`; Sections ▸ lists every plugin section to show it again). An entry shows its icon
-  (a registered icon), else a dot in its color, else a folder icon; its tooltip, else its path. A click shows its path
+  (a registered icon), else a dot in its color (`color_dark` in a dark theme, 0.6), else a folder icon; its tooltip, else its path. A click shows its path
   (a folder or a virtual folder), a middle click in a new tab; its context menu has Open, Open in new tab / window and
   the plugin's menu items for `MENU_OWN_ENTRIES` (invoked with the entry's path as the selection; a real folder also
   gets the folder entries and other plugins' `MENU_SIDEBAR` items).
@@ -219,7 +223,8 @@ collects the changes of the code review of 2026-11-12 (table below). filemar's o
   opaque id, original path, deletion time, size, folder or not; read on a worker). A list or selection is handed
   over only up to 32 MB of names, paths and group names (`MAX_REPLY_TEXT`, about 200,000 items with long paths;
   `get_selections` counts every list together): beyond that the call fails with `FAILED` and the plugin's log says
-  why, and `EVENT_SELECTION` is not sent for that selection (the log says so too).
+  why, and `EVENT_SELECTION` is not sent for that selection (the log says so too; with more than `EVENT_PATHS_MAX`
+  selected items it is sent without paths).
 - **Selecting (0.5):** `select` replaces, adds to, removes from or toggles the selection of any list with items given
   by full path (names are not accepted: they are ambiguous in virtual folders), all items, none, the inverse or name
   patterns (`*.jpg;*.png`), and can focus an item. With `folder` set it answers `NOT_FOUND` unless the list shows
@@ -623,8 +628,9 @@ const FmPluginApi *filemar_plugin_init(const FmHostApi *host);   // null: did no
 
 - Strings are `FmStr { const uint8_t *ptr; size_t len; }`, UTF-8, not NUL-terminated, borrowed for the call.
 - Lists (`FmStrList`) and pixels (`FmIcon::rgba`) are borrowed for the call too; the host copies them.
-- Every struct passed by pointer starts with `size_t size` (the host checks it covers the whole struct); array
-  elements (`FmItem`, `FmDocLine`, …) have none.
+- Every struct passed by pointer starts with `size_t size` (the host checks it covers the whole struct). So does
+  every array element (`FmItem`, `FmDocLine`, …, 0.6): walk an array by its elements' `size`, not by your own
+  `sizeof`, so a later version can add fields at the end; elements smaller than yours are refused.
 - Data the host hands over (lists, windows, the clipboard) comes through a sink callback and is borrowed for that
   call; dialogs, file operations and progress cards return an id and answer later with an event.
 - The host calls the plugin's functions from one thread at a time; the plugin may call the host's from any thread

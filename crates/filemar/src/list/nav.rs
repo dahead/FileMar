@@ -91,7 +91,7 @@ impl FileList {
             self.apply_plugin_defaults(cx);
             self.start_loading(false);
             self.fetch_disk_space();
-            self.notify_plugins(super::plugin_view::FOLDER_SHOWN, cx);
+            self.notify_plugins(super::plugin_view::FOLDER_SHOWN, || super::plugin_view::Changed::Any, cx);
         }
         self.watch_folder(cx);
         cx.emit(ListEvent::Shown(self.folder.clone()));
@@ -162,7 +162,7 @@ impl FileList {
         if !self.keep_plugin_selection() {
             self.reselect = Some(names);
         }
-        self.notify_plugins(super::plugin_view::FOLDER_REFRESHED, cx);
+        self.notify_plugins(super::plugin_view::FOLDER_REFRESHED, || super::plugin_view::Changed::Any, cx);
         cx.notify();
     }
 

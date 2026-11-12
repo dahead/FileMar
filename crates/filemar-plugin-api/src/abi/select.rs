@@ -55,6 +55,7 @@ pub struct FmSelect {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmSelectionInfo {
+    pub size: usize,
     /// Id of the window.
     pub window: FmStr,
     /// Id of the tab; for the second list its window's active tab.

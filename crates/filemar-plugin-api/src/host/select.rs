@@ -1,7 +1,8 @@
 //! [`Host`]'s selection of API 0.5: selecting items of any list and reading the selection of one or every list.
 
-use super::info::{owned, slice};
+use super::info::owned;
 use super::{Error, Host, ListRef, Pane, check, strs};
+use crate::abi::elements;
 use crate::abi::{self, FmSelect, FmSelectionInfo, FmStatus, FmStr, FmStrList};
 use std::ffi::c_void;
 
@@ -127,8 +128,8 @@ impl Host {
 pub(crate) unsafe extern "C" fn selections_sink(user: *mut c_void, selections: *const FmSelectionInfo, count: usize) {
     // SAFETY: `user` is the caller's `Option<Vec<SelectionInfo>>`; the host keeps the selections valid for the call.
     unsafe {
-        let selections = slice(selections, count)
-            .iter()
+        let Some(selections) = elements(selections, count) else { return };
+        let selections = selections
             .map(|s| SelectionInfo {
                 window: owned(s.window),
                 tab: s.tab,
