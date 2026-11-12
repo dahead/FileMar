@@ -1,0 +1,1 @@
+{"version": "99.0.0", "notes": "New", "packages": {"linux-x86_64": {"url": "t.zip", "sha256": "ab", "size": 3}, "linux-aarch64": {"url": "t.zip", "sha256": "ab", "size": 3}, "windows-x86_64": {"url": "t.zip", "sha256": "ab", "size": 3}, "windows-aarch64": {"url": "t.zip", "sha256": "ab", "size": 3}}}

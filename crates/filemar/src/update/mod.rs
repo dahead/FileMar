@@ -5,6 +5,7 @@
 
 mod check;
 mod download;
+pub mod fetch;
 
 use filemar_core::control::Control;
 use filemar_core::settings::Settings;

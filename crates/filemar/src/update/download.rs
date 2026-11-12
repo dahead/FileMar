@@ -1,6 +1,7 @@
 //! Downloading an update next to the program (`<program>.download`, so the final rename stays on one file
 //! system), checking it against the manifest and taking the new program out (`<program>.new`).
 
+use super::fetch::Limited;
 use super::{Inner, Phase};
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
@@ -46,14 +47,17 @@ fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &C
             e.to_string()
         }
     })?;
-    let mut out = Progress { file: BufWriter::with_capacity(1 << 16, file), inner, id, done: 0, shown: Instant::now() };
+    let progress =
+        Progress { file: BufWriter::with_capacity(1 << 16, file), inner, id, done: 0, shown: Instant::now() };
+    // The manifest is signed and names the size: a server cannot send more than that.
+    let mut out = Limited::new(progress, update::size_limit(release.package.size));
     let url = &release.package.url;
     let result = if update::is_web(url) {
         inner.platform.download(url, &mut out, control)
     } else {
         copy_file(Path::new(url), &mut out, control)
     };
-    let result = result.and_then(|()| out.file.flush());
+    let result = result.and_then(|()| out.flush());
     match result {
         Ok(()) => Ok(()),
         Err(_) if control.is_cancelled() => Err(t("The update was cancelled.").to_owned()),

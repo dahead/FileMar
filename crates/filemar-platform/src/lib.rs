@@ -297,7 +297,8 @@ pub trait Platform: Send + Sync {
     // ---- Updates and diagnostics ----------------------------------------------------------------------------
     /// How filemar is installed; `None` when a package manager owns the program (it updates it, not filemar).
     fn installation(&self) -> Option<Installation>;
-    /// Downloads `url` (https or http) into `out`, checking `control` between chunks. Blocks: call it from a worker.
+    /// Downloads `url` (https only, also after redirects) into `out`, checking `control` between chunks. Blocks:
+    /// call it from a worker.
     fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_core::control::Control) -> io::Result<()>;
     /// Memory use of this process in bytes: current and peak (working set / resident set).
     fn memory_usage(&self) -> Option<(u64, u64)>;

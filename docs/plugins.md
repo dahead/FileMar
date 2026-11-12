@@ -274,6 +274,7 @@ author = "…"                # optional
 description = "…"           # optional
 url = "https://…"           # optional, home page
 update_url = "https://…"    # optional
+update_key = "ssh-ed25519 …" # needed for updates: the publisher's public key
 api = "0.5"                 # plugin API the plugin is built for (major.minor)
 library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
@@ -310,11 +311,26 @@ updates" in a plugin's details, and – with "Check for plugin updates when file
 "Update to x" downloads the ZIP, verifies the checksum and that it is the same plugin id, and installs it like a
 new package (host stopped and started again; filemar keeps running).
 
+**Signed updates:** the update file must be signed by the plugin's publisher, or filemar refuses the update. The
+installed `plugin.toml` names the public key in `update_key` – an Ed25519 SSH public key as in a `.pub` file
+(several keys: one per line) – and the signature lies next to the update file as `<update_url>.sig`, made with
+
+```sh
+ssh-keygen -Y sign -f <private key> -n filemar-update tags.json     # writes tags.json.sig
+```
+
+The update file names the SHA-256 of each package, so the signature covers the packages. A plugin without
+`update_key` takes no updates (the user installs a new package by hand). Web addresses must be `https://`, an
+update file from the web cannot name a local path, and a package larger than its `size` is refused. A new package
+may name another `update_key`; it counts from the next update on.
+
 ## filemar's own plugins (`plugins/`)
 
 Each folder below `plugins/` is a plugin crate of the workspace (`cdylib`, only the public API) with its
 `plugin.toml` and `i18n/de.toml`. They are not part of filemar's packages: users install them as packages from
 Settings → Plugins, and they update themselves through their `update_url` (the Codeberg release `plugins`).
+`scripts/plugins.py build` writes filemar's release key (`assets/update-key.pub`) as `update_key` into each
+package's `plugin.toml`, and `plugins.py publish` signs the update files with it (`docs/releases.md`, "Signing").
 
 | Plugin | What it does |
 |---|---|

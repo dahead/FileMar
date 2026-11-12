@@ -5,9 +5,11 @@
 //! A package is a ZIP holding the plugin's folder (`plugin.toml` and the library) at its root or in one folder, or
 //! the `plugin.toml` of an unpacked plugin (its folder is copied).
 
+use crate::update::fetch::Limited;
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
 use filemar_core::tf;
+use filemar_core::update;
 use filemar_core::update::plugin::PluginRelease;
 use filemar_platform::Platform;
 use filemar_plugin_host::manifest::{MANIFEST_FILE, Manifest};
@@ -172,7 +174,7 @@ pub fn fetch_update(
 ) -> Result<Staged, String> {
     fs::create_dir_all(plugins).map_err(|e| e.to_string())?;
     let zip = temp_path(plugins, DOWNLOAD).with_extension("zip");
-    let staged = download(platform, &release.package.url, &zip)
+    let staged = download(platform, &release.package.url, &zip, update::size_limit(release.package.size))
         .and_then(|()| verify(&zip, &release.package.sha256))
         .and_then(|()| stage(&zip, plugins));
     let _ = fs::remove_file(&zip);
@@ -185,13 +187,17 @@ pub fn fetch_update(
     Ok(staged)
 }
 
-fn download(platform: &dyn Platform, url: &str, to: &Path) -> Result<(), String> {
-    if !filemar_core::update::is_web(url) {
-        return fs::copy(url, to).map(drop).map_err(|e| e.to_string());
+fn download(platform: &dyn Platform, url: &str, to: &Path, limit: u64) -> Result<(), String> {
+    update::check_address(url)?;
+    let file = fs::File::create(to).map_err(|e| e.to_string())?;
+    let mut out = Limited::new(std::io::BufWriter::new(file), limit);
+    if update::is_web(url) {
+        platform.download(url, &mut out, &Control::new()).map_err(|e| e.to_string())?;
+    } else {
+        let mut from = fs::File::open(url).map_err(|e| e.to_string())?;
+        std::io::copy(&mut from, &mut out).map_err(|e| e.to_string())?;
     }
-    let mut file = std::io::BufWriter::new(fs::File::create(to).map_err(|e| e.to_string())?);
-    platform.download(url, &mut file, &Control::new()).map_err(|e| e.to_string())?;
-    std::io::Write::flush(&mut file).map_err(|e| e.to_string())
+    std::io::Write::flush(&mut out).map_err(|e| e.to_string())
 }
 
 fn verify(zip: &Path, sha256: &str) -> Result<(), String> {

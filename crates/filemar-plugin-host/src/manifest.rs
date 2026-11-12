@@ -26,6 +26,10 @@ pub struct Manifest {
     /// Where updates are looked up; none: no updates.
     #[serde(default)]
     pub update_url: Option<String>,
+    /// The publisher's public key (`ssh-ed25519 …`, as in an OpenSSH `.pub` file; several: one per line). The
+    /// update file must be signed with it; without a key the plugin takes no updates.
+    #[serde(default)]
+    pub update_key: Option<String>,
     /// Plugin API version the plugin needs, `"major.minor"`.
     pub api: String,
     /// Library file name without the platform's prefix and suffix (`tags` → `libtags.so` / `tags.dll`).
@@ -166,6 +170,9 @@ mod tests {
     fn parse_accepts_a_minimal_manifest() {
         let m = Manifest::parse(&manifest("0.1", "\"linux\", \"windows\"")).expect("valid");
         assert_eq!((m.id.as_str(), m.api_version(), m.update_url), ("tags", Some((0, 1)), None));
+        assert_eq!(m.update_key, None);
+        let with_key = format!("{}update_key = \"ssh-ed25519 AAAA\"\n", manifest("0.1", "\"linux\""));
+        assert_eq!(Manifest::parse(&with_key).expect("valid").update_key.as_deref(), Some("ssh-ed25519 AAAA"));
     }
 
     #[test]

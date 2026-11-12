@@ -5,15 +5,16 @@
 use super::manage::{self, Change};
 use super::{Notice, Plugins};
 use crate::shared::Shared;
-use filemar_core::control::Control;
+use crate::update::fetch;
 use filemar_core::tf;
 use filemar_core::update::plugin::PluginRelease;
+use filemar_core::update::signature::{self, PublicKey};
 use filemar_core::update::{self, Version};
 use filemar_platform::Platform;
 use gpui::{App, BorrowAppContext as _};
 
 /// Update files are small; anything larger is not one.
-const MAX_TEXT: usize = 1 << 20;
+const MAX_TEXT: u64 = 1 << 20;
 
 /// What is known about a plugin's updates.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,11 +27,12 @@ pub enum UpdateState {
     Failed(String),
 }
 
-/// A plugin to check: id, installed version, update file.
+/// A plugin to check: id, installed version, update file and the keys its publisher signs with.
 struct Job {
     id: String,
     version: Version,
     url: String,
+    keys: Vec<PublicKey>,
 }
 
 impl Plugins {
@@ -44,7 +46,8 @@ impl Plugins {
                 continue;
             }
             let version = Version::parse(&m.version).unwrap_or_default();
-            jobs.push(Job { id: m.id.clone(), version, url: url.to_owned() });
+            let keys = signature::parse_keys(m.update_key.as_deref().unwrap_or_default());
+            jobs.push(Job { id: m.id.clone(), version, url: url.to_owned(), keys });
         }
         for job in &jobs {
             self.updates.insert(job.id.clone(), UpdateState::Checking);
@@ -123,14 +126,12 @@ pub fn check(only: Option<&str>, announce: bool, cx: &mut App) {
 }
 
 fn lookup(platform: &dyn Platform, job: &Job, target: &str) -> Result<Option<PluginRelease>, String> {
-    let text = if update::is_web(&job.url) {
-        let mut out = Vec::new();
-        platform.download(&job.url, &mut Limited(&mut out), &Control::new()).map_err(|e| e.to_string())?;
-        String::from_utf8(out).map_err(|e| e.to_string())?
-    } else {
-        std::fs::read_to_string(&job.url).map_err(|e| e.to_string())?
-    };
-    update::plugin::parse(&text, &job.url, target, job.version)
+    let text = fetch::read_text(platform, &job.url, MAX_TEXT)?;
+    // Reading the version needs no trust; the package's address and checksum count only once they are verified
+    // against the key the installed plugin names (`update_key` in its plugin.toml).
+    let Some(release) = update::plugin::parse(&text, &job.url, target, job.version)? else { return Ok(None) };
+    fetch::verify_signed(platform, &text, Some(&fetch::signature_location(&job.url)), &job.keys)?;
+    Ok(Some(release))
 }
 
 /// Downloads and installs the newer version of plugin `id` found by [`check`].
@@ -165,19 +166,28 @@ pub fn install(id: &str, cx: &mut App) {
     .detach();
 }
 
-/// A writer that refuses more than [`MAX_TEXT`] bytes.
-struct Limited<'a>(&'a mut Vec<u8>);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::update::fetch::fixture;
 
-impl std::io::Write for Limited<'_> {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        if self.0.len() + buf.len() > MAX_TEXT {
-            return Err(std::io::Error::other("answer too large"));
-        }
-        self.0.extend_from_slice(buf);
-        Ok(buf.len())
+    fn job(dir: &std::path::Path, keys: Vec<PublicKey>) -> Job {
+        let url = dir.join("tags.json").to_string_lossy().into_owned();
+        Job { id: "tags".into(), version: Version([1, 0, 0]), url, keys }
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
+    #[test]
+    fn only_an_update_file_signed_with_the_plugins_key_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let platform = filemar_platform::current();
+        let target = update::target();
+        std::fs::write(dir.path().join("tags.json"), fixture::PLUGIN).unwrap();
+        assert!(lookup(platform, &job(dir.path(), fixture::keys()), &target).is_err(), "no signature");
+        std::fs::write(dir.path().join("tags.json.sig"), fixture::PLUGIN_SIGNATURE).unwrap();
+        let release = lookup(platform, &job(dir.path(), fixture::keys()), &target).unwrap().unwrap();
+        assert_eq!(release.version, Version([99, 0, 0]));
+        assert!(lookup(platform, &job(dir.path(), Vec::new()), &target).is_err(), "the plugin names no key");
+        std::fs::write(dir.path().join("tags.json"), fixture::PLUGIN.replace("t.zip", "u.zip")).unwrap();
+        assert!(lookup(platform, &job(dir.path(), fixture::keys()), &target).is_err(), "changed after signing");
     }
 }

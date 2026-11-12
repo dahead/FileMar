@@ -8,7 +8,7 @@
 //!
 //! Package addresses are relative to the update file, like those of filemar's own releases.
 
-use super::{Version, resolve};
+use super::{Version, check_package_address, resolve};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -28,7 +28,7 @@ pub struct PluginPackage {
     pub url: String,
     /// SHA-256 of the ZIP (lowercase hex; compared case-insensitively).
     pub sha256: String,
-    /// Size in bytes (informational).
+    /// Size in bytes; a download that is larger is refused.
     #[serde(default)]
     pub size: u64,
 }
@@ -56,6 +56,7 @@ pub fn parse(text: &str, location: &str, target: &str, installed: Version) -> Re
         return Err(crate::i18n::t("The update information contains no download address or checksum.").to_owned());
     }
     package.url = resolve(location, package.url.trim());
+    check_package_address(location, &package.url)?;
     Ok(Some(PluginRelease { version, notes: file.notes, package }))
 }
 
@@ -87,6 +88,17 @@ mod tests {
     #[test]
     fn other_target_is_no_update() {
         assert_eq!(parse(FILE, "/srv/update.json", "windows-x86_64", v("1.0")), Ok(None));
+    }
+
+    #[test]
+    fn a_web_file_may_not_name_local_or_unencrypted_packages() {
+        for url in ["http://example.org/t.zip", "/etc/t.zip", "\\\\server\\share\\t.zip", "file:///tmp/t.zip"] {
+            let text = FILE.replace("tags-1.2.0.zip", &url.replace('\\', "\\\\"));
+            assert!(parse(&text, "https://example.org/update.json", "linux-x86_64", v("1.0")).is_err(), "{url}");
+        }
+        // An update file on a share names the package next to it.
+        let release = parse(FILE, "/srv/plugins/update.json", "linux-x86_64", v("1.0")).unwrap().unwrap();
+        assert_eq!(release.package.url, "/srv/plugins/tags-1.2.0.zip");
     }
 
     #[test]

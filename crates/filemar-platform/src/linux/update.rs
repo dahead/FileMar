@@ -22,8 +22,13 @@ pub fn installation() -> Option<Installation> {
 }
 
 pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
+    if !filemar_core::update::is_https(url) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "only https addresses are downloaded"));
+    }
     let agent = format!("filemar/{}", filemar_core::VERSION);
     let curl = Command::new("curl")
+        // https only, also after a redirect (curl would follow one to http, ftp or a file otherwise).
+        .args(["--proto", "=https", "--proto-redir", "=https"])
         .args(["--fail", "--location", "--silent", "--show-error", "--connect-timeout", "20"])
         // Give up when the transfer stalls for a minute (no overall limit: packages may be large).
         .args(["--speed-limit", "1", "--speed-time", "60", "--user-agent", &agent, "--", url])
@@ -34,7 +39,7 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
     let child = match curl {
         Ok(child) => child,
         Err(e) if e.kind() == io::ErrorKind::NotFound => Command::new("wget")
-            .args(["--quiet", "--timeout=60", "--user-agent", &agent, "--output-document=-", "--", url])
+            .args(["--https-only", "--quiet", "--timeout=60", "--user-agent", &agent, "--output-document=-", "--", url])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -88,5 +93,18 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
     } else {
         let text = errors.trim();
         Err(io::Error::other(if text.is_empty() { format!("download failed ({status})") } else { text.to_owned() }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_https_is_downloaded() {
+        for url in ["http://example.org/a", "file:///etc/passwd", "ftp://example.org/a", "/etc/passwd"] {
+            let error = download(url, &mut Vec::new(), &Control::new()).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{url}");
+        }
     }
 }

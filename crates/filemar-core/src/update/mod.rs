@@ -9,6 +9,7 @@
 
 mod install;
 pub mod plugin;
+pub mod signature;
 mod tar;
 #[cfg(test)]
 mod tests;
@@ -27,6 +28,8 @@ pub const RELEASES_PAGE: &str = "https://codeberg.org/dahead/FileMar/releases";
 /// How long after the start the first automatic check runs, and how often it repeats.
 pub const FIRST_CHECK_DELAY_SECS: u64 = 20;
 pub const CHECK_INTERVAL_SECS: u64 = 4 * 60 * 60;
+/// Largest package that is downloaded when the update file names no size.
+pub const MAX_PACKAGE_BYTES: u64 = 1 << 30;
 
 /// "major.minor.patch"; "0.9" equals "0.9.0", a leading "v" is ignored.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -174,6 +177,7 @@ pub fn parse_manifest(
         return Err(t("The release notes contain no download address or checksums – update rejected.").to_owned());
     }
     package.url = resolve(location, package.url.trim());
+    check_package_address(location, &package.url)?;
     Ok(Some(Release { version, date: manifest.date, notes: manifest.notes, package }))
 }
 
@@ -185,6 +189,34 @@ pub fn newest(releases: impl IntoIterator<Item = Release>) -> Option<Release> {
 /// Is `location` a web address (otherwise a file path)?
 pub fn is_web(location: &str) -> bool {
     location.contains("://")
+}
+
+/// Is `location` an address filemar downloads from? Only encrypted ones are.
+pub fn is_https(location: &str) -> bool {
+    location.get(..8).is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
+}
+
+/// Refuses web addresses that are not `https://` (file paths pass).
+pub fn check_address(location: &str) -> Result<(), String> {
+    if is_web(location) && !is_https(location) {
+        return Err(crate::tf!("Updates are only downloaded over https: {}", location));
+    }
+    Ok(())
+}
+
+/// A package named by the update file at `location` must come over https; only an update file on a share or
+/// disk may name a file path. A file from the web that sends filemar to a local or network path is refused (a
+/// path like `\\server\share` would send the user's login to that server).
+pub fn check_package_address(location: &str, package: &str) -> Result<(), String> {
+    if is_web(location) && !is_web(package) {
+        return Err(crate::tf!("Updates are only downloaded over https: {}", package));
+    }
+    check_address(package)
+}
+
+/// The most bytes a package of the announced `size` may have (0: not announced).
+pub fn size_limit(size: u64) -> u64 {
+    if size == 0 { MAX_PACKAGE_BYTES } else { size }
 }
 
 /// Address of the manifest of `target` at a user source: a `.json` address is used as it is, a folder (share or

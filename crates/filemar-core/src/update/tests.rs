@@ -63,6 +63,28 @@ fn newer_manifest_gives_a_release_with_resolved_url() {
 }
 
 #[test]
+fn a_web_manifest_may_not_name_local_or_unencrypted_packages() {
+    let current = Version([0, 2, 0]);
+    for url in [
+        "http://h/f.tar.gz",
+        "/etc/f.tar.gz",
+        "\\\\\\\\server\\\\share\\\\f.tar.gz",
+        "file:///tmp/f.tar.gz",
+        "ftp://h/f.tar.gz",
+    ] {
+        let text = manifest_json("0.3").replace("f.tar.gz", url);
+        assert!(parse_manifest(&text, "https://h/d/m.json", PackageKind::Tarball, current).is_err(), "{url}");
+    }
+    // A manifest on a share names the package next to it; one at an unencrypted address is not read at all.
+    let share =
+        parse_manifest(&manifest_json("0.3"), "/srv/up/m.json", PackageKind::Tarball, current).unwrap().unwrap();
+    assert_eq!(share.package.url, "/srv/up/f.tar.gz");
+    assert!(check_address("http://h/d/m.json").is_err());
+    assert!(check_address("HTTPS://h/d/m.json").is_ok() && check_address("/srv/up/m.json").is_ok());
+    assert_eq!((size_limit(0), size_limit(42)), (MAX_PACKAGE_BYTES, 42));
+}
+
+#[test]
 fn same_or_older_manifest_gives_none() {
     let current = Version([0, 3, 0]);
     let got = parse_manifest(&manifest_json("0.3.0"), "m.json", PackageKind::Tarball, current);

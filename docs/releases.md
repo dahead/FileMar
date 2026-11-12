@@ -15,15 +15,50 @@ Windows and Linux are built on their own machines; both publish into the same Co
    - Windows (PowerShell): `.\scripts\deploy.ps1 -Notes "What is new"`
    - Linux: `./scripts/deploy.sh --notes "What is new" [--appimage] [--deb]`
 3. **Publish** each machine's `dist/`:
-   - `python scripts/publish.py --codeberg` – creates the release `v<version>` if needed (body = notes) and uploads
-     the packages, then the manifest. Needs `CODEBERG_TOKEN` (a Codeberg access token with `write:repository`).
+   - `python scripts/publish.py --codeberg` – signs the manifest (see "Signing"), creates the release `v<version>`
+     if needed (body = notes) and uploads the packages, then the signature and the manifest. Needs `CODEBERG_TOKEN` (a Codeberg access token with `write:repository`).
      Assets of other targets in the release are left alone; an asset of the same name is replaced.
-   - `python scripts/publish.py --share <folder>` – copies the packages into a folder (network share, web server
-     directory), verifies their checksums there, copies the manifest last and then removes older packages of the
-     same target.
+   - `python scripts/publish.py --share <folder>` – signs the manifest, copies the packages into a folder (network
+     share, web server directory), verifies their checksums there, copies the signature and the manifest last and
+     then removes older packages of the same target.
    - `--dry-run` prints what would happen; `--repo owner/name` publishes to another repository.
 
 Packages are always written before the manifest, so a client never sees a manifest whose package is incomplete.
+
+## Signing
+
+filemar takes an update only when its manifest is signed with the release key; a plugin's update file likewise
+(with the key in the plugin's `plugin.toml`, `update_key`). The manifest names the SHA-256 of the package and of
+every program file in it, so the one signature covers them. Without it the checksums would only detect a damaged
+download: they come from the same server as the package.
+
+- The **release key** is an Ed25519 SSH key used for nothing else. Make it once, with a passphrase:
+
+  ```sh
+  ssh-keygen -t ed25519 -C "filemar releases" -f ~/.ssh/filemar-release
+  ```
+
+  Windows (PowerShell): `ssh-keygen -t ed25519 -C "filemar releases" -f $HOME\.ssh\filemar-release`.
+- The **public** half (`~/.ssh/filemar-release.pub`, one line) goes into `assets/update-key.pub` and is committed:
+  it is compiled into filemar (`filemar_core::update::signature`). A build without a key there takes no updates.
+  Several lines are several accepted keys (to change the key: ship a version that knows both, then sign with
+  the new one).
+- The **private** half never enters the repository. Both machines that publish need it: copy
+  `~/.ssh/filemar-release` to the other one, or set `FILEMAR_SIGN_KEY` to where it lies (it may also name the
+  `.pub` file when the private key is in the ssh-agent). Keep a backup: without the key, installed copies cannot
+  be given another update (only a new download).
+- `publish.py` and `plugins.py publish` sign with `ssh-keygen -Y sign -n filemar-update` (`scripts/signing.py`),
+  writing `<file>.sig` next to the manifest or update file, and stop when the signature does not verify against
+  `assets/update-key.pub` (wrong key). `--dry-run` signs nothing. Claude never signs or publishes.
+- The app reads `<manifest address>.sig` (for Codeberg: the asset `filemar-update-<target>.json.sig` of the
+  release) once a manifest names a newer version, and refuses the update when the signature is missing, is for
+  another purpose, was made with another key or does not match the manifest.
+- Versions from before signing do not check; they update to the first signed version as before.
+
+Besides the signature: update files and packages are only downloaded over **https** (also after redirects; `curl
+--proto =https`, WinHTTP's default policy), an update file from the web cannot name a local or network path as
+its package, and a download stops when it is larger than the size the signed file announces (1 GiB when it names
+none). A share or folder the user enters as a source is read directly; its manifest must be signed too.
 
 ## Artifacts (`dist/`)
 
@@ -34,6 +69,7 @@ Packages are always written before the manifest, so a client never sees a manife
 | Linux | `filemar-<v>-<arch>.AppImage` | built when `appimagetool` is found (`$APPIMAGETOOL` or `PATH`); `--appimage` requires it; both programs in `usr/bin/` |
 | Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs both programs to `/usr/bin`, desktop file and icon under `/usr/share` |
 | all | `filemar-update-<os>-<arch>.json` | the update manifest |
+| all | `filemar-update-<os>-<arch>.json.sig` | its signature, written by `publish.py` |
 
 ## Plugin packages
 
@@ -94,7 +130,9 @@ names the missing libraries with the install command of the distribution (pacman
   (for the AppImage the package itself is the program, `exe` is empty and both checksums are equal).
 - `companions` (optional) are files installed next to the program under their own file name, each with its
   SHA-256; the AppImage holds them inside and lists none.
-- An update without checksums, or with a mismatch, is rejected.
+- `size` is the package's size in bytes; a download that is larger is stopped.
+- An update without checksums, or with a mismatch, is rejected, and so is one whose manifest is not signed
+  ("Signing").
 
 ## Install kinds and self-update
 
@@ -109,8 +147,8 @@ names the missing libraries with the install command of the distribution (pacman
 
 By default filemar looks at the latest release of `codeberg.org/dahead/FileMar`
 (`GET /api/v1/repos/dahead/FileMar/releases/latest`, asset `filemar-update-<target>.json`). More sources – a
-network share or an https folder holding the manifest (as made by `publish.py --share`), or the manifest's full
-address – are added in **Settings → Updates**. All sources are checked; the newest version wins and unreachable
+network share or an https folder holding the manifest and its signature (as made by `publish.py --share`), or the
+manifest's full address – are added in **Settings → Updates**. All sources are checked; the newest version wins and unreachable
 sources are skipped.
 
 ## In the app

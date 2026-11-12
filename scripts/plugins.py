@@ -9,7 +9,12 @@
   python scripts/plugins.py publish (--codeberg | --share DIR) [--dry-run] [--repo owner/name]
       uploads dist/plugins/ into the Codeberg release "plugins" (token in CODEBERG_TOKEN), or copies it into a
       folder: packages first, then the update files, merged with the published ones (Windows and Linux are built
-      on different machines), then packages of older versions are removed.
+      on different machines), then packages of older versions are removed. Every update file is signed with the
+      release key (scripts/signing.py, FILEMAR_SIGN_KEY); a published file is only merged when its signature is
+      valid.
+
+A package's plugin.toml gets the release's public key (assets/update-key.pub) as `update_key`: an installed plugin
+only takes updates signed with it.
 
 The version of a plugin is the one in its plugin.toml (its Cargo.toml must say the same). The update files'
 format is in docs/plugins.md; the plugins' update_url points to the Codeberg release "plugins".
@@ -28,6 +33,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # no __pycache__ in scripts/
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import signing  # noqa: E402
 from publish import Forgejo, sha256  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,11 +75,25 @@ def find_plugins(ids) -> list:
     return [p for p in plugins if not ids or p.id in ids]
 
 
+def packaged_manifest(plugin: Plugin) -> str:
+    """plugin.toml with the release's public key as `update_key`, unless the plugin names its own."""
+    text = (plugin.folder / "plugin.toml").read_text(encoding="utf-8")
+    keys = signing.public_keys()
+    if "update_key" in plugin.manifest:
+        return text
+    if not keys:
+        print(f"warning: {signing.PUBLIC_KEYS.relative_to(ROOT)} holds no key - {plugin.id} will take no updates")
+        return text
+    if any(line.lstrip().startswith("[") for line in text.splitlines()):
+        sys.exit(f"{plugin.id}: plugin.toml has tables - add update_key by hand above them")
+    return text.rstrip("\n") + f"\nupdate_key = {json.dumps(chr(10).join(keys))}\n"
+
+
 def pack(plugin: Plugin) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     zip_path = OUT / plugin.package_name()
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(plugin.folder / "plugin.toml", f"{plugin.id}/plugin.toml")
+        z.writestr(f"{plugin.id}/plugin.toml", packaged_manifest(plugin))
         z.write(plugin.library(), f"{plugin.id}/{plugin.library().name}")
         for text in sorted((plugin.folder / "i18n").glob("*.toml")):
             z.write(text, f"{plugin.id}/i18n/{text.name}")
@@ -141,6 +161,31 @@ def is_old(name: str, data: dict) -> bool:
     return name.startswith(f"{plugin_id}-") and name.endswith(".zip") and f"-{data['version']}-" not in name
 
 
+STAGE = OUT / ".publish"
+
+
+def stage(path: Path, data: dict, published: dict | None, dry: bool):
+    """The update file as it will be published (merged, signed) in dist/plugins/.publish: (file, signature)."""
+    staged = STAGE / path.name
+    if not dry:
+        STAGE.mkdir(exist_ok=True)
+        text = json.dumps({k: v for k, v in merged(data, published).items() if k != "_id"}, indent=2)
+        staged.write_text(text + "\n", encoding="utf-8")
+    return staged, signing.sign(staged, dry)
+
+
+def trusted(file: Path, signature: Path) -> dict | None:
+    """A published update file, when its signature is valid. Its packages of other targets are signed again with
+    ours: an update file somebody changed must not get a fresh signature that way."""
+    if not file.is_file():
+        return None
+    if signing.verify(file, signature):
+        return json.loads(file.read_text(encoding="utf-8"))
+    print(f"warning: the published {file.name} has no valid signature - its packages of other targets are left "
+          "out (publish again from the other machine)")
+    return None
+
+
 def publish_share(folder: Path, dry: bool):
     if not dry:
         folder.mkdir(parents=True, exist_ok=True)
@@ -151,17 +196,35 @@ def publish_share(folder: Path, dry: bool):
             if not dry:
                 shutil.copyfile(zip_path, folder / zip_path.name)
         old = folder / path.name
-        published = json.loads(old.read_text(encoding="utf-8")) if old.is_file() else None
-        print(f"write {path.name} -> {folder}")
+        published = trusted(old, old.with_name(old.name + signing.SUFFIX))
+        staged, signature = stage(path, data, published, dry)
+        print(f"write {signature.name}, {path.name} -> {folder}")
         if not dry:
-            text = json.dumps({k: v for k, v in merged(data, published).items() if k != "_id"}, indent=2)
-            old.with_suffix(".tmp").write_text(text + "\n", encoding="utf-8")
-            old.with_suffix(".tmp").replace(old)
+            for file in (signature, staged):
+                tmp = folder / (file.name + ".tmp")
+                shutil.copyfile(file, tmp)
+                tmp.replace(folder / file.name)
         for entry in sorted(folder.iterdir()) if folder.is_dir() else []:
             if is_old(entry.name, data):
                 print(f"remove old {entry.name}")
                 if not dry:
                     entry.unlink()
+    shutil.rmtree(STAGE, ignore_errors=True)
+
+
+def fetch_published(assets: dict, name: str) -> dict | None:
+    """The published update file `name` of the release, when it is signed."""
+    signature = name + signing.SUFFIX
+    if name not in assets:
+        return None
+    STAGE.mkdir(exist_ok=True)
+    old = STAGE / "published"
+    old.mkdir(exist_ok=True)
+    for asset in (name, signature):
+        if asset in assets:
+            with urllib.request.urlopen(assets[asset]["browser_download_url"], timeout=60) as resp:
+                (old / asset).write_bytes(resp.read())
+    return trusted(old / name, old / signature)
 
 
 def publish_codeberg(repo: str, dry: bool):
@@ -186,29 +249,22 @@ def publish_codeberg(repo: str, dry: bool):
             if not dry:
                 api.request("DELETE", f"/releases/{release['id']}/assets/{assets[path.name]['id']}")
         else:
-            print(f"upload asset {path.name} ({path.stat().st_size:,} bytes)")
+            print(f"upload asset {path.name}")
         if not dry:
             api.upload(release["id"], path)
 
     for path, data, packages in local_files():
         data["_id"] = path.stem
-        for zip_path in packages:
-            replace(zip_path)
-        published = None
-        if path.name in assets:
-            with urllib.request.urlopen(assets[path.name]["browser_download_url"], timeout=60) as resp:
-                published = json.loads(resp.read())
-        staged = OUT / ".publish" / path.name
-        staged.parent.mkdir(exist_ok=True)
-        text = json.dumps({k: v for k, v in merged(data, published).items() if k != "_id"}, indent=2)
-        staged.write_text(text + "\n", encoding="utf-8")
-        replace(staged)
+        # Signed before anything is uploaded: without the release key nothing is published half.
+        staged, signature = stage(path, data, fetch_published(assets, path.name), dry)
+        for file in (*packages, signature, staged):
+            replace(file)
         for name, asset in assets.items():
             if is_old(name, data):
                 print(f"remove old {name}")
                 if not dry:
                     api.request("DELETE", f"/releases/{release['id']}/assets/{asset['id']}")
-    shutil.rmtree(OUT / ".publish", ignore_errors=True)
+    shutil.rmtree(STAGE, ignore_errors=True)
 
 
 def main():
