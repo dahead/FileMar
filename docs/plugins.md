@@ -329,7 +329,7 @@ Building and publishing (`scripts/plugins.py`, Windows and Linux; the version is
 - `python scripts/plugins.py build [--notes TEXT] [--install DIR] [ID …]` – release build, then per plugin
   `dist/plugins/<id>-<version>-<os>-<arch>.zip` and the update file `dist/plugins/<id>.json` (packages of other
   targets of the same version stay in it). `--install DIR` unpacks the packages into `DIR/<id>/`, e.g.
-  `/tmp/filemar-headless/config/plugins` for a headless check.
+  `$(scripts/headless.sh dir)/config/plugins` for a headless check.
 - `python scripts/plugins.py publish --codeberg | --share DIR [--dry-run]` – packages first, then the update files
   merged with the published ones (Windows and Linux build on different machines), then packages of older versions
   are removed. Claude only runs `--dry-run` (same rule as pushing).

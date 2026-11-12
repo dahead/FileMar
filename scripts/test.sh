@@ -131,7 +131,8 @@ log="$out/selftest.log"
 selftest_run() {
     command -v sway > /dev/null || { echo "the self-test needs sway (headless compositor) – install it" >&2; return 1; }
     mkdir -p "$out"
-    local headless="$root/scripts/headless.sh" state="${FILEMAR_HEADLESS_DIR:-/tmp/filemar-headless}" own_sway=0
+    local headless="$root/scripts/headless.sh" state own_sway=0
+    state="$("$headless" dir)" || return 1
     if ! { [[ -f "$state/sway.pid" ]] && kill -0 "$(cat "$state/sway.pid")" 2> /dev/null; }; then
         "$headless" start || return 1
         own_sway=1

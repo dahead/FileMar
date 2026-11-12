@@ -101,7 +101,7 @@ pub fn steps() -> Vec<StepFn<State>> {
                 fs_util::remove_tree(&s.root);
                 return;
             }
-            // The test pictures stay until the next run (the tabs still show them while filemar exits).
+            // The test pictures stay (the tabs still show them while filemar exits); the exit removes them.
             e.expect_exit(&format!("Exit after use ({tabs} tabs) within the time limit"));
             e.run(Cmd::Exit);
         }),

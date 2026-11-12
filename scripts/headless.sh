@@ -11,14 +11,23 @@
 #   scripts/headless.sh move X Y        move the pointer only (hover)
 #   scripts/headless.sh pointer CMD...  raw tools/vpointer commands: move X Y, down/up/click left|right|middle|back|forward, wheel N, sleep MS
 #   scripts/headless.sh kill            stop filemar
+#   scripts/headless.sh dir             print the state folder
 #   scripts/headless.sh stop            stop filemar and the compositor
 #
-# FILEMAR_HEADLESS_BIN overrides the binary (e.g. target/release/filemar). Needs sway, grim, wtype; the pointer is tools/vpointer (built on first use). State lives in $FILEMAR_HEADLESS_DIR (default /tmp/filemar-headless).
+# FILEMAR_HEADLESS_BIN overrides the binary (e.g. target/release/filemar). Needs sway, grim, wtype; the pointer is tools/vpointer (built on first use). State lives in $FILEMAR_HEADLESS_DIR (default $XDG_RUNTIME_DIR/filemar-headless, else /tmp/filemar-headless-<uid>), a folder of this user alone: it holds a copy of the configuration.
 set -euo pipefail
 
-STATE="${FILEMAR_HEADLESS_DIR:-/tmp/filemar-headless}"
+if [[ -n "${FILEMAR_HEADLESS_DIR:-}" ]]; then
+    STATE="$FILEMAR_HEADLESS_DIR"
+elif [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+    STATE="$XDG_RUNTIME_DIR/filemar-headless"
+else
+    STATE="/tmp/filemar-headless-$(id -u)"
+fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$STATE"
+# Fails (and stops the script) when somebody else created the folder first.
+chmod 700 "$STATE"
 
 socket() {
     [[ -f "$STATE/socket" ]] || { echo "not started (scripts/headless.sh start)" >&2; exit 1; }
@@ -30,6 +39,9 @@ swaysock() {
 }
 
 case "${1:-}" in
+dir)
+    echo "$STATE"
+    ;;
 start)
     size="${2:-1600x1000}"
     if [[ -f "$STATE/sway.pid" ]] && kill -0 "$(cat "$STATE/sway.pid")" 2>/dev/null; then

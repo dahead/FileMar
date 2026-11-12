@@ -58,7 +58,7 @@ FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=fileops,zip ./target/release/filemar
 ```
 
 **Plugins.** The self-test runs without plugins, except the group `plugins`: it installs only the fault plugin
-(`crates/filemar-plugin-host/tests/fault-plugin`) into `<temp>/filemar-plugintest-config` and runs the plugin host
+(`crates/filemar-plugin-host/tests/fault-plugin`) into `plugintest-config` in its own temporary folder and runs the plugin host
 (next to the binary, so build the workspace first); the user's plugins, their data and settings are not touched,
 plugin updates are not checked. The test drives the API through the plugin: it writes one call into the plugin's
 storage folder and runs its command `api`, the plugin makes the call through the real host process and writes the

@@ -40,10 +40,10 @@ fn library() -> PathBuf {
     target.join("fault-plugin").join("debug").join(format!("{DLL_PREFIX}filemar_fault_plugin{DLL_SUFFIX}"))
 }
 
-/// Installs the fault plugin into `<temp>/filemar-plugintest-config` and points the plugins there; plugin updates
+/// Installs the fault plugin into `plugintest-config` in filemar's own temporary folder and points the plugins there; plugin updates
 /// are not checked. Call before `plugins::pump::start`.
 pub fn install(cx: &mut App) {
-    let root = std::env::temp_dir().join("filemar-plugintest-config");
+    let root = filemar_platform::temp::dir().unwrap_or_else(|_| std::env::temp_dir()).join("plugintest-config");
     match write_plugin(&root) {
         Ok(()) => cx.update_global::<Shared, _>(|s, _| {
             s.settings.check_plugin_updates = false;

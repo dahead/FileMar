@@ -533,7 +533,7 @@ Result (2026-11-06, builds and clippy clean for Linux and Windows; nothing teste
 - Done later (open-items pass): the Menu key / Shift+F10 open the context menu at the cursor item; what a paste or
   drop copied or moved is selected in the lists showing the target folder; Windows virtual files (Outlook
   attachments and mails, RDP; `windows/dnd/virtual_files.rs`): `FileGroupDescriptorW` + `FileContents` as memory
-  block, stream or storage (.msg) are written to `%TEMP%\filemar-virtual\…` on drop or paste and copied from there
+  block, stream or storage (.msg) are written to filemar's own temporary folder (`%TEMP%\filemar-<pid>-<random>\virtual-<n>`, removed at exit) on drop or paste and copied from there
   (builds and passes clippy, not run). Still open: X11 drag out (GPUI's X11 backend has no drag source), the manual
   Windows tests and Nautilus/Dolphin on Hyprland; between filemar windows was checked headless.
 

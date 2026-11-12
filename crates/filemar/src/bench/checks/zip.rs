@@ -1,7 +1,7 @@
 //! `FILEMAR_BENCH_ONLY=zip`: ZIP folders through the window – compress the selection, browse inside the archive
 //! (read-only, Up leaves it), a missing folder inside it, extract here twice ("(2)").
 //! Zip slip and "never overwrite" are covered by the core tests (`archive::tests`). Test files in
-//! `<temp>/filemar-ziptest`.
+//! `filemar-ziptest` in filemar's temporary folder.
 
 use super::super::check::{Env, Flow, StepFn, act, frames, loaded, step};
 use super::fs_util::{self, names};

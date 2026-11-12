@@ -29,6 +29,7 @@ mod pty;
 mod pty_tree;
 mod registry;
 mod shell;
+pub mod temp_folder;
 mod tray;
 mod update;
 mod util;

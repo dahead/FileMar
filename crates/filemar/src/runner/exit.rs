@@ -98,6 +98,8 @@ pub fn exiting(cx: &mut App) {
         peers.leave(&Shared::get(cx).config_dir);
         watch.step("other filemar processes told");
     }
+    filemar_platform::temp::remove();
+    watch.step("temporary files removed");
 }
 
 /// Writes the session with every window (open and in the tray) right now, for a new process that reads it as
