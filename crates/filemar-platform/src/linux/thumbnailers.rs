@@ -93,7 +93,8 @@ pub fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     let uri = xdg::file_uri(path);
     let file_name = super::thumbnails::cache_name(path);
     let fail = root.join("fail").join(concat!("filemar-", env!("CARGO_PKG_VERSION"))).join(&file_name);
-    if std::fs::metadata(&fail).and_then(|m| m.modified()).is_ok_and(|t| t >= meta.modified().unwrap_or(UNIX_EPOCH)) {
+    // A failure counts for the file as it was then (its `Thumb::MTime`), like a thumbnail.
+    if std::fs::read(&fail).ok().and_then(|data| super::thumbnails::stored_mtime(&data)) == Some(mtime) {
         return None;
     }
     let (folder, px) = cache_folder(size);

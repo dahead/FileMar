@@ -139,13 +139,16 @@ const NETWORK_FS: &[&str] =
 /// File systems of CDs, DVDs and Blu-ray discs.
 const OPTICAL_FS: &[&str] = &["udf", "iso9660"];
 
-/// Mounts worth showing: the root file system, everything below /media, /run/media and /mnt, and network file
-/// systems anywhere outside the system folders.
+/// Mounts worth showing: the root file system, everything below /media, /run/media and /mnt, network file systems
+/// anywhere outside the system folders, and the other local volumes outside them (a partition of its own at /home
+/// or /data) – each device once, and not a part of a volume mounted on its own (a bind mount, a btrfs subvolume).
 pub fn parse_mountinfo(text: &str) -> Vec<Location> {
     let mut result = Vec::new();
     for line in text.lines() {
         let Some((left, right)) = line.split_once(" - ") else { continue };
-        let Some(mount_point) = left.split(' ').nth(4).map(unescape_octal) else { continue };
+        let mut fields = left.split(' ');
+        let whole_volume = fields.nth(3) == Some("/");
+        let Some(mount_point) = fields.next().map(unescape_octal) else { continue };
         let mut right = right.split(' ');
         let (Some(fs), Some(source)) = (right.next(), right.next().map(unescape_octal)) else { continue };
         let network = NETWORK_FS.contains(&fs);
@@ -153,8 +156,11 @@ pub fn parse_mountinfo(text: &str) -> Vec<Location> {
         let system = ["/proc", "/sys", "/dev", "/run", "/boot", "/snap", "/var", "/tmp", "/usr", "/efi"]
             .iter()
             .any(|p| mount_point == *p || mount_point.starts_with(&format!("{p}/")));
-        let local = mount_point == "/" || removable || mount_point.starts_with("/mnt/");
-        if !(local || network && !system) || result.iter().any(|l: &Location| l.path == Path::new(&mount_point)) {
+        let device = source.starts_with("/dev/");
+        let listed = |l: &Location| l.path == Path::new(&mount_point) || device && l.device.as_ref() == Some(&source);
+        let own_volume = device && whole_volume && !system;
+        let local = mount_point == "/" || removable || mount_point.starts_with("/mnt/") || own_volume;
+        if !(local || network && !system) || result.iter().any(listed) {
             continue;
         }
         let path = PathBuf::from(&mount_point);
@@ -313,6 +319,27 @@ mod tests {
         assert_eq!(m[1].kind, LocationKind::RemovableDrive);
         assert_eq!(m[2].remote.as_deref(), Some("nas:/export"));
         assert_eq!(m[3].group, LocationGroup::Network);
+    }
+
+    /// Local volumes outside /media, /run/media and /mnt (a partition of its own at /home or /data) were missing.
+    #[test]
+    fn local_volumes_mounted_elsewhere_are_drives() {
+        let text = "\
+22 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw
+23 22 259:3 / /home rw - ext4 /dev/nvme0n1p3 rw
+24 22 8:1 / /data rw - xfs /dev/sda1 rw
+25 22 8:1 / /srv/data rw - xfs /dev/sda1 rw
+26 22 0:30 /@snapshots /.snapshots rw - btrfs /dev/sdb1 rw
+27 22 0:31 /media /home/u/media rw - ext4 /dev/sda1 rw
+28 22 259:1 / /boot rw - vfat /dev/nvme0n1p1 rw
+29 22 0:32 / /var/lib/docker rw - ext4 /dev/sdc1 rw
+30 22 7:0 / /snap/core/1 ro - squashfs /dev/loop0 ro
+31 22 0:33 / /scratch rw - tmpfs tmpfs rw";
+        let m = parse_mountinfo(text);
+        let paths: Vec<&Path> = m.iter().map(|l| l.path.as_path()).collect();
+        assert_eq!(paths, [Path::new("/"), Path::new("/home"), Path::new("/data")]);
+        assert!(m.iter().all(|l| l.kind == LocationKind::FixedDrive && l.group == LocationGroup::Drives));
+        assert_eq!(m[1].device.as_deref(), Some("/dev/nvme0n1p3"));
     }
 
     #[test]

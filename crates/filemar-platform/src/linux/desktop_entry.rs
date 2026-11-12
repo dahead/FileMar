@@ -12,7 +12,9 @@ pub struct DesktopEntry {
     pub name: String,
     pub exec: Option<String>,
     pub icon: Option<String>,
+    /// `Hidden=true`: the entry counts as deleted. (`NoDisplay` only keeps it out of menus; "Open with" lists it.)
     pub hidden: bool,
+    pub terminal: bool,
 }
 
 impl DesktopEntry {
@@ -36,7 +38,8 @@ pub fn parse(text: &str, langs: &[String]) -> DesktopEntry {
         match key {
             "Exec" => entry.exec = Some(value.to_owned()),
             "Icon" => entry.icon = Some(value.to_owned()).filter(|v| !v.is_empty()),
-            "Hidden" | "NoDisplay" if value == "true" => entry.hidden = true,
+            "Hidden" => entry.hidden = value == "true",
+            "Terminal" => entry.terminal = value == "true",
             "Name" if name_rank == usize::MAX => {
                 entry.name = value.to_owned();
                 name_rank = langs.len();
@@ -123,7 +126,7 @@ pub fn apps_for(path: &Path) -> Vec<AppInfo> {
         let Some(entry) = find_desktop_file(&id).and_then(|p| DesktopEntry::load(&p)) else { continue };
         let (Some(exec), false) = (entry.exec, entry.hidden) else { continue };
         let is_default = apps.is_empty();
-        apps.push(AppInfo { id, name: entry.name, exec, icon: entry.icon, is_default });
+        apps.push(AppInfo { id, name: entry.name, exec, icon: entry.icon, is_default, terminal: entry.terminal });
     }
     apps
 }
@@ -159,29 +162,49 @@ pub fn split_exec(exec: &str) -> Vec<String> {
     args
 }
 
-/// Command line for starting `app` with `file`: field codes expanded, the file appended if the entry has none.
-pub fn command_line(app: &AppInfo, file: &Path) -> Vec<String> {
+/// Command line for starting `app` with `file`: field codes expanded (also inside an argument, `--file=%f`), the
+/// file appended if the entry has none; an entry with `Terminal=true` runs inside `terminal` (the desktop's
+/// terminal with its option for a command to run, [`super::terminal::run_prefix`]).
+pub fn command_line(app: &AppInfo, file: &Path, terminal: Option<Vec<String>>) -> Vec<String> {
     let path = file.to_string_lossy().into_owned();
     let uri = xdg::file_uri(file);
     let mut used_file = false;
-    let mut result = Vec::new();
+    let mut result = if app.terminal { terminal.unwrap_or_default() } else { Vec::new() };
     for arg in split_exec(&app.exec) {
         match arg.as_str() {
-            "%f" | "%F" => {
-                result.push(path.clone());
-                used_file = true;
-            }
-            "%u" | "%U" => {
-                result.push(uri.clone());
-                used_file = true;
-            }
             "%i" => {
                 if let Some(icon) = &app.icon {
                     result.extend(["--icon".to_owned(), icon.clone()]);
                 }
             }
-            "%d" | "%D" | "%n" | "%N" | "%v" | "%m" | "%k" => {}
-            _ => result.push(arg.replace("%c", &app.name).replace("%%", "%")),
+            _ => {
+                let mut out = String::with_capacity(arg.len());
+                let mut chars = arg.chars();
+                while let Some(c) = chars.next() {
+                    if c != '%' {
+                        out.push(c);
+                        continue;
+                    }
+                    match chars.next() {
+                        Some('f' | 'F') => {
+                            out.push_str(&path);
+                            used_file = true;
+                        }
+                        Some('u' | 'U') => {
+                            out.push_str(&uri);
+                            used_file = true;
+                        }
+                        Some('c') => out.push_str(&app.name),
+                        Some('%') => out.push('%'),
+                        // Deprecated and unknown codes are dropped.
+                        _ => {}
+                    }
+                }
+                // A field code of its own that expands to nothing (`%k`) is no argument at all.
+                if !out.is_empty() || !arg.starts_with('%') {
+                    result.push(out);
+                }
+            }
         }
     }
     if !used_file {
@@ -201,7 +224,15 @@ mod tests {
         assert_eq!(entry.name, "Texteditor");
         assert_eq!(entry.exec.as_deref(), Some("gnome-text-editor %U"));
         assert_eq!(parse(text, &[]).name, "Text Editor");
-        assert!(parse("[Desktop Entry]\nNoDisplay=true\n", &[]).hidden);
+        assert!(parse("[Desktop Entry]\nHidden=true\n", &[]).hidden);
+        assert!(parse("[Desktop Entry]\nTerminal=true\n", &[]).terminal);
+    }
+
+    /// `NoDisplay=true` hid the entry from "Open with" (it only keeps it out of menus).
+    #[test]
+    fn entries_kept_out_of_menus_still_open_files() {
+        let entry = parse("[Desktop Entry]\nName=Viewer\nExec=viewer %f\nNoDisplay=true\n", &[]);
+        assert!(!entry.hidden);
     }
 
     #[test]
@@ -223,10 +254,44 @@ mod tests {
             exec: "ed --title=%c %i %U".into(),
             icon: Some("ed".into()),
             is_default: true,
+            terminal: false,
         };
         let file = Path::new("/tmp/a b.txt");
-        assert_eq!(command_line(&app, file), ["ed", "--title=Ed", "--icon", "ed", "file:///tmp/a%20b.txt"]);
-        let plain = AppInfo { exec: "viewer".into(), ..app };
-        assert_eq!(command_line(&plain, file), ["viewer", "/tmp/a b.txt"]);
+        assert_eq!(command_line(&app, file, None), ["ed", "--title=Ed", "--icon", "ed", "file:///tmp/a%20b.txt"]);
+        let plain = AppInfo { exec: "viewer".into(), ..app.clone() };
+        assert_eq!(command_line(&plain, file, None), ["viewer", "/tmp/a b.txt"]);
+        let empty = AppInfo { exec: "viewer %k %f".into(), ..app };
+        assert_eq!(command_line(&empty, file, None), ["viewer", "/tmp/a b.txt"]);
+    }
+
+    /// Field codes inside an argument were passed on as they were, and the file was appended a second time.
+    #[test]
+    fn field_codes_inside_an_argument() {
+        let app = AppInfo {
+            id: "v.desktop".into(),
+            name: "V".into(),
+            exec: "viewer --file=%f --rate=100%%".into(),
+            icon: None,
+            is_default: true,
+            terminal: false,
+        };
+        assert_eq!(command_line(&app, Path::new("/x/50%.txt"), None), ["viewer", "--file=/x/50%.txt", "--rate=100%"]);
+    }
+
+    /// `Terminal=true` was ignored: vim started without a window.
+    #[test]
+    fn terminal_programs_run_in_the_terminal() {
+        let app = AppInfo {
+            id: "vim.desktop".into(),
+            name: "Vim".into(),
+            exec: "vim %F".into(),
+            icon: None,
+            is_default: true,
+            terminal: true,
+        };
+        let terminal = Some(vec!["kgx".to_owned(), "--".to_owned()]);
+        assert_eq!(command_line(&app, Path::new("/a.txt"), terminal.clone()), ["kgx", "--", "vim", "/a.txt"]);
+        let windowed = AppInfo { terminal: false, ..app };
+        assert_eq!(command_line(&windowed, Path::new("/a.txt"), terminal), ["vim", "/a.txt"]);
     }
 }

@@ -79,7 +79,14 @@ pub fn launch(program: &str, args: &[String], dir: &Path) -> io::Result<()> {
 }
 
 pub fn open_with(path: &Path, app: &AppInfo) -> io::Result<()> {
-    let args = command_line(app, path);
+    let terminal = match app.terminal {
+        true => Some(
+            super::terminal::run_prefix()
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no terminal emulator found (set $TERMINAL)"))?,
+        ),
+        false => None,
+    };
+    let args = command_line(app, path, terminal);
     let (program, rest) = args.split_first().ok_or_else(|| io::Error::other("empty Exec line"))?;
     spawn_detached(program, rest, path.parent())
 }
@@ -100,6 +107,7 @@ mod tests {
             exec: format!("cp %f {}", out.display()),
             icon: None,
             is_default: true,
+            terminal: false,
         };
         open_with(&file, &app).unwrap();
         for _ in 0..100 {

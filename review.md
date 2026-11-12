@@ -952,6 +952,25 @@ Windows: the focus ring and Tab order (GPUI code shared with Linux), the IME car
 | 6.1 | Windows (on the VM, after 0.1): long paths, items from several folders, virtual-file drops, preview host, redirected folders, drive notifications | platform, app | L |
 | 6.2 | Linux: file types by name and content, desktop entries, thumbnail validity, `mimeapps.list`, link permissions, `gio` processes, mounts | platform | M |
 
+Status (2026-11-12):
+
+- 6.2 done (Linux, unit tests in the platform crate). A cached thumbnail (and a failure entry) is valid only when
+  its `Thumb::MTime` equals the file's time; one without the tag is not. File types by name follow the standard's
+  order: whole names (`Makefile`, `meson.build`, case-sensitive `core`), the longest extension, then the other
+  patterns (`*.so.[0-9]*`, `README*`, highest weight, then longest pattern). A name that tells nothing is typed by
+  content for "Open with" (`linux/mime_magic.rs` reads `mime/magic`: priorities, levels, ranges, masks, word
+  sizes; read on first use, at most the 19 KB the rules look at); a start that reads as text (or an empty file) is
+  `text/plain`. The file list's icons and type names stay by extension (no file is read for them). "Open with"
+  lists entries with `NoDisplay=true` (only `Hidden=true` counts as deleted), runs `Terminal=true` entries in the
+  desktop's terminal (`terminal::run_prefix`: `$TERMINAL -e`, `xdg-terminal-exec`, then known terminals with their
+  option for a command; `AppInfo::terminal`) and fills field codes inside an argument (`--file=%f`). "Open folders
+  with filemar" puts filemar first and keeps the other applications of the line; turning it off removes only
+  filemar; the file is written atomically (a link stays a link). The properties of a symbolic link show and change
+  its target's owner and mode (a dangling link has none). "Connect to server" waits for every gio it stops (no
+  zombies). Local volumes mounted outside /media, /run/media and /mnt (a partition at /home or /data) are drives,
+  each device once, not bind mounts or btrfs subvolumes. Not changed: opening reports `xdg-open`'s exit code since
+  stage 2.
+
 ### Stage 7 – plugin API and host (one API bump for all ABI changes)
 
 | # | Package | Crates | Size |
