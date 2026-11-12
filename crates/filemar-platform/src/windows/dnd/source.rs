@@ -41,7 +41,7 @@ pub fn start(paths: &[PathBuf], allowed: DROPEFFECT, dragging: &Arc<AtomicBool>,
     let (flag, ended) = (dragging.clone(), ended.clone());
     let spawned = std::thread::Builder::new().name("drag-source".into()).spawn(move || {
         let effect = run(&paths, allowed, ui_thread).unwrap_or_else(|e| {
-            eprintln!("drag & drop: dragging out failed: {e}");
+            crate::failure::report(filemar_core::tf!("The files cannot be dragged to other programs: {}", e));
             DropEffect::None
         });
         flag.store(false, Ordering::Release);

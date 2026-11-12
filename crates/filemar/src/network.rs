@@ -95,7 +95,7 @@ impl NetworkMonitor {
         let wake = self.wake.clone();
         let _ = std::thread::Builder::new().name("network-dialog".into()).spawn(move || {
             if let Err(e) = platform.network_dialog(map) {
-                eprintln!("network dialog: {e}");
+                crate::notice::error(filemar_core::tf!("The network drive dialog cannot be shown: {}", e));
             }
             let _ = wake.send(());
         });

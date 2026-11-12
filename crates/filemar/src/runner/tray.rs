@@ -36,7 +36,7 @@ pub(super) fn create(cx: &mut App) {
             cx.global_mut::<Runner>().tray = Some(tray);
             cx.update_global::<Shared, _>(|s, _| s.tray = true);
         }
-        Err(e) => eprintln!("no tray icon: {e}"),
+        Err(e) => crate::notice::error(filemar_core::tf!("The tray icon cannot be shown: {}", e)),
     }
 }
 

@@ -21,6 +21,8 @@ pub struct OsSwitch {
     /// `None` until the OS answered (or while a change is running).
     pub enabled: Option<bool>,
     pub error: Option<String>,
+    /// The last change failed and the state is being read again.
+    failed: bool,
 }
 
 impl OsSwitch {
@@ -47,7 +49,7 @@ impl OsSwitch {
         set: Set,
         wrap: fn(Result<bool, String>) -> Msg,
     ) -> Self {
-        let this = OsSwitch { platform, get, set, wrap, tx, enabled: None, error: None };
+        let this = OsSwitch { platform, get, set, wrap, tx, enabled: None, error: None, failed: false };
         this.run(move |p, exe| Ok(get(p, exe)));
         this
     }
@@ -65,10 +67,14 @@ impl OsSwitch {
         match result {
             Ok(enabled) => {
                 self.enabled = Some(enabled);
-                self.error = None;
+                // The state read again after a failure: the reason stays until the next try.
+                if !std::mem::take(&mut self.failed) {
+                    self.error = None;
+                }
             }
             Err(e) => {
                 self.error = Some(e);
+                self.failed = true;
                 let get = self.get;
                 self.run(move |p, exe| Ok(get(p, exe)));
             }
@@ -78,10 +84,31 @@ impl OsSwitch {
     /// Turns the setting on or off for the running executable.
     pub fn set(&mut self, on: bool) {
         self.enabled = None;
+        self.error = None;
+        self.failed = false;
         let (get, set) = (self.get, self.set);
         self.run(move |p, exe| {
             set(p, on.then_some(exe)).map_err(|e| e.to_string())?;
             Ok(get(p, exe))
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The reason of a failed change was cleared a moment later by the state that is read again, so the check box
+    /// only snapped back.
+    #[test]
+    fn the_reason_of_a_failure_stays_until_the_next_try() {
+        let (tx, _rx) = futures::channel::mpsc::unbounded();
+        // Only reads the state of the system (the workers' answers go nowhere).
+        let mut switch = OsSwitch::autostart(filemar_platform::current(), tx);
+        switch.answer(Err("no permission".into()));
+        switch.answer(Ok(false)); // the state read again
+        assert_eq!((switch.enabled, switch.error.as_deref()), (Some(false), Some("no permission")));
+        switch.answer(Ok(false));
+        assert_eq!(switch.error, None, "a later, plain answer clears it");
     }
 }

@@ -118,14 +118,14 @@ pub fn restart_elevated(cx: &mut App) {
 
 fn restart_elevated_now(cx: &mut App) {
     if let Err(e) = save_session_now(cx) {
-        eprintln!("cannot save the session before restarting: {e}");
+        crate::notice::error(filemar_core::tf!("Not restarted: the open tabs cannot be saved ({})", e));
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };
     match Shared::get(cx).platform.run_elevated(&exe, filemar_platform::RESTART_SWITCH) {
         Ok(true) => quit(cx),
         Ok(false) => {} // the user declined
-        Err(e) => eprintln!("cannot restart with administrator rights: {e}"),
+        Err(e) => crate::notice::error(filemar_core::tf!("Cannot restart with administrator rights: {}", e)),
     }
 }
 

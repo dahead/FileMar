@@ -19,7 +19,7 @@ pub(super) fn set_clipboard(clipboard: Clipboard, cx: &mut App) {
     let paths: Vec<PathBuf> = clipboard.files.iter().map(PathBuf::from).collect();
     crate::dialogs::spawn_worker("plugin clipboard", move || {
         if let Err(e) = platform.set_clipboard_files(&paths, clipboard.cut) {
-            eprintln!("filemar: a plugin's files could not be put on the clipboard: {e}");
+            crate::notice::error(filemar_core::tf!("The files cannot be put on the clipboard: {}", e));
         }
     });
 }

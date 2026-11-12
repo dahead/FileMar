@@ -43,7 +43,7 @@ pub fn details(i: usize, update: Option<&UpdateState>, p: &'static Palette, cx: 
                 let url = url.clone();
                 crate::dialogs::spawn_worker("open-url", move || {
                     if let Err(e) = platform.open(std::path::Path::new(&url), ParentWindow(0)) {
-                        eprintln!("cannot open {url}: {e}");
+                        crate::notice::error(filemar_core::tf!("Cannot open “{}”: {}", url, e));
                     }
                 });
             });

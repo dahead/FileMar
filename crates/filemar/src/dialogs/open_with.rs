@@ -59,7 +59,7 @@ impl OpenWith {
         let (platform, path) = (self.platform, self.path.clone());
         spawn_worker("open-with", move || {
             if let Err(e) = platform.open_with(&path, Some(&app), ParentWindow(0)) {
-                eprintln!("cannot open {} with {}: {e}", path.display(), app.name);
+                crate::notice::error(filemar_core::tf!("Cannot open “{}” with {}: {}", path.display(), app.name, e));
             }
         });
         cx.emit(DialogEvent::Close);

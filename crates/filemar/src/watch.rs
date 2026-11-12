@@ -90,7 +90,14 @@ impl FolderWatch {
             }
             let _ = wake_tx.unbounded_send(());
         });
-        let watcher = watcher.map_err(|e| eprintln!("folder watcher unavailable: {e}")).ok();
+        let watcher = watcher
+            .map_err(|e| {
+                crate::notice::error(filemar_core::tf!(
+                    "Changes in folders do not show by themselves: the system's watcher is not available ({})",
+                    e
+                ))
+            })
+            .ok();
         cx.set_global(FolderWatch {
             watcher,
             rx,

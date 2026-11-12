@@ -35,7 +35,7 @@ pub fn start(cx: &mut App) {
         let _ = scan_tx.send(filemar_plugin_host::manifest::scan(&folder));
     });
     if let Err(e) = spawned {
-        eprintln!("cannot scan the plugin folder: {e}");
+        crate::notice::error(filemar_core::tf!("The plugins cannot be read: {}", e));
         return;
     }
     cx.spawn(async move |cx| {
