@@ -210,6 +210,12 @@ pub trait Platform: Send + Sync {
     /// `None` = the system's default. Nothing where the system draws no such border.
     fn set_window_border_color(&self, _window: NativeWindow, _rgb: Option<[u8; 3]>) {}
 
+    /// Maximizes `window`, or restores it when it is maximized. Returns `false` where the UI toolkit's own call
+    /// already toggles (X11, Wayland), so the caller uses that.
+    fn toggle_maximized(&self, _window: NativeWindow) -> bool {
+        false
+    }
+
     /// Lets a UI toolkit's own drop target take virtual files (Outlook attachments, remote desktop files) as if
     /// they were files: they are written to a temporary folder on the drop (Windows). Call once per window on its
     /// UI thread after the toolkit registered its drop target; returns whether it worked.

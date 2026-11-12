@@ -3,6 +3,7 @@
 //! marked areas itself (moving, snap layouts on the maximize button); elsewhere the window asks the compositor.
 
 use super::Root;
+use super::frame::{system_caption, toggle_maximized};
 use crate::glyphs::{self, Glyph};
 use crate::tabs::bar::Strip;
 use crate::theme::{Palette, metrics as m, mix};
@@ -38,6 +39,7 @@ impl Root {
         };
         let tabs = self.tab_bar(area, p, window, cx);
         let maximized = window.is_maximized();
+        let system_caption = system_caption(cx);
         let mut bar = div()
             .id("title_bar")
             .relative()
@@ -55,16 +57,17 @@ impl Root {
                     window.start_window_move();
                 }
             }))
-            .on_click(|e: &ClickEvent, window, _| {
-                if e.click_count() == 2 {
-                    window.zoom_window();
+            .on_click(move |e: &ClickEvent, window, cx| {
+                // Where the system handles the title bar, its double click already toggled the window.
+                if e.click_count() == 2 && !system_caption {
+                    toggle_maximized(window, cx);
                 }
             })
             .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position))
             .child(tabs);
         if !fullscreen {
             for caption in [Caption::Minimize, Caption::Maximize, Caption::Close] {
-                bar = bar.child(self.caption_button(caption, maximized, p, cx));
+                bar = bar.child(self.caption_button(caption, maximized, system_caption, p, cx));
             }
         }
         bar
@@ -74,6 +77,7 @@ impl Root {
         &self,
         caption: Caption,
         maximized: bool,
+        system_caption: bool,
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -93,6 +97,7 @@ impl Root {
             Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("Maximize")),
             Caption::Close => (Glyph::Close, WindowControlArea::Close, t("Close  Alt+F4")),
         };
+        let system_toggles = system_caption && caption == Caption::Maximize;
         div()
             .id(("caption", caption as usize))
             .flex()
@@ -112,10 +117,17 @@ impl Root {
                     cx.notify();
                 }
             }))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                // A press the app handles never reaches the system: that is wanted for minimize (tray) and close
+                // (the app's own closing), but the system's maximize button must get its press to toggle.
+                if !system_toggles {
+                    cx.stop_propagation();
+                }
+            })
             .on_click(cx.listener(move |root, _, window, cx| match caption {
                 Caption::Minimize => root.minimize(window, cx),
-                Caption::Maximize => window.zoom_window(),
+                Caption::Maximize if system_toggles => {}
+                Caption::Maximize => toggle_maximized(window, cx),
                 Caption::Close => root.close_window(window, cx),
             }))
             .child(glyphs::glyph(glyph, 12.0, glyph_color))

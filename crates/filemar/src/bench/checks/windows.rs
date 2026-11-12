@@ -1,4 +1,4 @@
-//! `FILEMAR_BENCH_ONLY=windows`: several windows – a new window (Ctrl+N), a tab moved to a new window, a window
+//! `FILEMAR_BENCH_ONLY=windows`: maximize and restore; several windows – a new window (Ctrl+N), a tab moved to a new window, a window
 //! closed on its own (listed as closed window), reopened, the session holding every open window; when it is the
 //! last selected self-test, closing every window one after another ends filemar (nothing is saved in this mode).
 
@@ -17,6 +17,9 @@ pub struct State {
     root: PathBuf,
     closed: usize,
     second: String,
+    /// The window was maximized when the test started; `toggled` = the first toggle changed that.
+    maximized: bool,
+    toggled: bool,
 }
 
 impl State {
@@ -40,7 +43,54 @@ fn windows(n: usize) -> StepFn<State> {
     wait_until(Duration::from_secs(5), move |_, e: &mut Env| e.windows().len() == n)
 }
 
+fn maximized(e: &mut Env) -> bool {
+    e.root(|_, window, _| window.is_maximized()).unwrap_or_default()
+}
+
+fn toggle_maximized(e: &mut Env) {
+    e.root(|root, window, cx| root.toggle_maximized(window, cx));
+}
+
+/// Maximize / restore twice: the window must change its state and come back (on Windows the toolkit's own call
+/// only ever maximized, so a maximized window stayed that way).
+fn maximize_steps() -> Vec<StepFn<State>> {
+    let changed = Duration::from_secs(3);
+    vec![
+        act(|s: &mut State, e| {
+            s.maximized = maximized(e);
+            toggle_maximized(e);
+        }),
+        wait_until(changed, |s: &mut State, e: &mut Env| maximized(e) != s.maximized),
+        act(|s: &mut State, e| {
+            s.toggled = maximized(e) != s.maximized;
+            let detail = format!("maximized before: {}, now: {}", s.maximized, maximized(e));
+            if s.toggled || e.shared().platform.capabilities().system_caption {
+                e.check("Maximize / restore changes the window", s.toggled, detail);
+            } else {
+                // A tiling compositor (the headless sway) keeps its own layout.
+                e.note(format!("the compositor ignored maximize / restore ({detail}); not checked"));
+            }
+            if s.toggled {
+                toggle_maximized(e);
+            }
+        }),
+        wait_until(changed, |s: &mut State, e: &mut Env| !s.toggled || maximized(e) == s.maximized),
+        act(|s: &mut State, e| {
+            if s.toggled {
+                let back = maximized(e) == s.maximized;
+                e.check("Again: the window is back as it was", back, format!("maximized: {}", !back ^ s.maximized));
+            }
+        }),
+    ]
+}
+
 pub fn steps() -> Vec<StepFn<State>> {
+    let mut steps = maximize_steps();
+    steps.extend(window_steps());
+    steps
+}
+
+fn window_steps() -> Vec<StepFn<State>> {
     vec![
         act(|s: &mut State, e| {
             s.root = fs_util::fresh_root("windows");

@@ -45,6 +45,10 @@ pub struct Capabilities {
     /// The system draws a thin border around the window whose color can be set (Windows 11,
     /// [`crate::Platform::set_window_border_color`]); otherwise the app paints its own.
     pub system_border: bool,
+    /// The system itself acts on the window areas the UI marks: a click on the maximize button and a double click
+    /// on the title bar maximize or restore the window (Windows). The app must not do it a second time there;
+    /// elsewhere the app asks the compositor.
+    pub system_caption: bool,
     /// Volumes can be mounted and unmounted by the user ([`crate::Platform::mount`], Linux UDisks2).
     pub mount_volumes: bool,
     /// Servers can be connected by address ([`crate::Platform::connect_server`], Linux GVFS).

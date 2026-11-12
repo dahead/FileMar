@@ -63,6 +63,7 @@ impl Platform for WindowsPlatform {
             network_dialogs: true,
             shell_links: true,
             system_border: true,
+            system_caption: true,
             mount_volumes: false,
             connect_server: false,
             system_pins: true,
@@ -349,6 +350,10 @@ impl Platform for WindowsPlatform {
 
     fn set_window_border_color(&self, window: NativeWindow, rgb: Option<[u8; 3]>) {
         border::set_window_border_color(window, rgb);
+    }
+
+    fn toggle_maximized(&self, window: NativeWindow) -> bool {
+        border::toggle_maximized(window)
     }
 
     fn accept_virtual_files(&self, window: NativeWindow) -> bool {
