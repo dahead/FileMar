@@ -55,7 +55,8 @@ impl Root {
         let name = if redo { "redo" } else { "undo" };
         let _ = std::thread::Builder::new().name(name.into()).spawn(move || {
             let attrs = platform.attributes();
-            let reverted = undo::undo(&entry, platform.path_case(), &platform.trash(), &*attrs, None);
+            let reverted =
+                undo::undo(&entry, platform.path_case(), &platform.trash(), &platform.files(), &*attrs, None);
             let _ = tx.send((entry, reverted));
         });
         cx.spawn_in(window, async move |root, cx| {

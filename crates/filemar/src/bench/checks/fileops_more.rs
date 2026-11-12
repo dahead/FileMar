@@ -13,7 +13,7 @@ const SOME_BYTES: u64 = 20 << 20;
 
 /// Waits (blocking, at most 5 s) until the current operation has copied [`SOME_BYTES`]: on a fast disk the large
 /// file is copied within a frame or two, so the step watches it closely.
-fn until_some_bytes(s: &State, e: &Env) {
+pub fn until_some_bytes(s: &State, e: &Env) {
     let Some(t) = task(e, s.task) else { return };
     let until = Instant::now() + Duration::from_secs(5);
     while t.progress_now().done_bytes < SOME_BYTES && t.outcome.is_none() && Instant::now() < until {

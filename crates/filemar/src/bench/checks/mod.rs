@@ -3,6 +3,7 @@
 
 mod exit;
 mod fileops;
+mod fileops_engine;
 mod fileops_more;
 mod fs_util;
 mod groups;

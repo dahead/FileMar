@@ -1,8 +1,9 @@
-//! Permanent delete and move to trash. Links are removed as links; their targets are never touched.
+//! Permanent delete and move to trash. Links are removed as links; their targets are never touched. A read-only
+//! flag in the way is taken off through [`Files::unlock`], which opens nothing to other users.
 
-use super::copy::clear_readonly;
+use super::copy::remove_entry;
 use super::scan::is_link;
-use super::{OpContext, OpOutcome, Phase, Progress};
+use super::{Files, OpContext, OpOutcome, Phase, Progress};
 use crate::control::Control;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 /// Items per call to the trash (keeps cancel responsive and progress moving).
 const TRASH_BATCH: usize = 20;
 
-pub fn delete(sources: &[PathBuf], control: &Control, progress: &Progress, outcome: &mut OpOutcome) {
+pub fn delete(sources: &[PathBuf], files: &dyn Files, control: &Control, progress: &Progress, outcome: &mut OpOutcome) {
     let total: u64 = sources.iter().map(|s| super::scan::totals(s, control).items).sum();
     progress.set_totals(0, total);
     progress.set_phase(Phase::Running);
@@ -22,7 +23,7 @@ pub fn delete(sources: &[PathBuf], control: &Control, progress: &Progress, outco
             outcome.error(src, crate::i18n::t("Not found"));
             continue;
         }
-        if remove_tree(src, control, Some(progress), outcome) {
+        if remove_tree(src, files, control, Some(progress), outcome) {
             outcome.deleted.push(src.clone());
         }
     }
@@ -54,7 +55,13 @@ pub fn trash(sources: &[PathBuf], ctx: &OpContext, control: &Control, progress: 
 
 /// Deletes `path` with everything below it: files first, then folders deepest first. Links are removed
 /// without entering them. Continues after errors; returns true if everything was removed.
-pub fn remove_tree(path: &Path, control: &Control, progress: Option<&Progress>, outcome: &mut OpOutcome) -> bool {
+pub fn remove_tree(
+    path: &Path,
+    files: &dyn Files,
+    control: &Control,
+    progress: Option<&Progress>,
+    outcome: &mut OpOutcome,
+) -> bool {
     let mut ok = true;
     let mut folders: Vec<PathBuf> = Vec::new();
     let mut stack: Vec<PathBuf> = vec![path.to_path_buf()];
@@ -63,6 +70,7 @@ pub fn remove_tree(path: &Path, control: &Control, progress: Option<&Progress>, 
             return false;
         }
         let Ok(meta) = p.symlink_metadata() else { continue };
+        files.unlock(&p, &meta);
         if meta.is_dir() && !is_link(&meta) {
             match fs::read_dir(&p) {
                 Ok(entries) => stack.extend(entries.filter_map(Result::ok).map(|e| e.path())),
@@ -77,9 +85,8 @@ pub fn remove_tree(path: &Path, control: &Control, progress: Option<&Progress>, 
         if let Some(progress) = progress {
             progress.set_current(&p);
         }
-        clear_readonly(&p);
         // A link to a folder is a directory entry on Windows and a file on Linux.
-        let removed = fs::remove_file(&p).or_else(|e| if is_link(&meta) { fs::remove_dir(&p) } else { Err(e) });
+        let removed = if is_link(&meta) { remove_entry(&p) } else { fs::remove_file(&p) };
         if let Err(e) = removed {
             outcome.error(&p, e.to_string());
             ok = false;
@@ -90,7 +97,6 @@ pub fn remove_tree(path: &Path, control: &Control, progress: Option<&Progress>, 
     }
     // Parents were pushed before their children: remove in reverse order.
     for dir in folders.iter().rev() {
-        clear_readonly(dir);
         if let Err(e) = fs::remove_dir(dir) {
             // A folder that still has failed children: its error was reported already.
             if ok {

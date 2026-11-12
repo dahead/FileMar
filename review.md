@@ -695,6 +695,16 @@ as links; skip special files with a message; carry extended attributes and named
 reflink) for the performance list. Tests: one unit test per item, the same cases in the self-test's `fileops`
 group. Crates: core, platform, app (self-test). Size: L.
 
+Status: done on 2026-11-12 in one commit ("… (review 1)"); tests and the self-test pass on Linux (tmpfs and ext4).
+The platform hook is `file_ops::Files` (`Platform::files`): identity, `copy_file`, `copy_link`, folders, `unlock`.
+Linux: reflink, then `copy_file_range`, then the read / write loop; mode bits (without set-id), times and extended
+attributes for files and folders. Still to be tried on Windows, where `windows/files.rs` was only compiled, not
+run: `CopyFileEx` with progress, pause and cancel; named streams, hidden / system files and their replacement;
+the read-only attribute before delete and replace; the creation time after a move to another volume; paths longer
+than 248 characters; links (a junction is copied as a folder symlink, which needs Developer Mode or elevation).
+Left as it was: the tree is still walked twice (totals, then the copy – stage 4), set-id bits and the owner are
+not copied, and a replacement needs room for a new file in the target folder (it is no longer written in place).
+
 ### Stage 2 – state that goes stale, settings, archives
 
 | # | Package | Crates | Size |

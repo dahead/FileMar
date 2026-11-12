@@ -146,7 +146,10 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("No target folder", "Kein Zielordner"),
     ("Cannot copy or move a root folder", "Ein Stammordner kann nicht kopiert oder verschoben werden"),
     ("Cannot copy or move a folder into itself", "Ein Ordner kann nicht in sich selbst kopiert oder verschoben werden"),
-    ("Linked folder (junction/symlink) – skipped", "Verknüpfter Ordner (Junction/Symlink) – übersprungen"),
+    ("Link (symlink/junction) – skipped", "Verknüpfung (Symlink/Junction) – übersprungen"),
+    ("Special file (pipe, socket or device) – skipped", "Spezialdatei (Pipe, Socket oder Gerät) – übersprungen"),
+    ("Source and target are the same item", "Quelle und Ziel sind dasselbe Element"),
+    ("A file and a folder have the same name", "Eine Datei und ein Ordner haben denselben Namen"),
     ("Copied, but source not deleted: {}", "Kopiert, aber Quelle nicht gelöscht: {}"),
     ("{} not found in the archive", "{} wurde im Archiv nicht gefunden"),
     // Delete confirmation and undo

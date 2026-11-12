@@ -10,6 +10,9 @@ mod default_fm;
 mod desktop_entry;
 mod details;
 mod dir_reader;
+mod files;
+#[cfg(test)]
+mod files_tests;
 mod fonts;
 mod icons;
 mod locations;
@@ -89,6 +92,10 @@ impl Platform for LinuxPlatform {
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Sensitive))).clone()
+    }
+
+    fn files(&self) -> Arc<dyn filemar_core::file_ops::Files> {
+        Arc::new(files::LinuxFiles)
     }
 
     fn trash_id_text(&self, id: &std::ffi::OsStr) -> String {
