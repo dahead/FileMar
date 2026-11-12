@@ -3,7 +3,8 @@
 //! path of its content inside the trash (from [`crate::Platform::trash_content`]), so it can be opened, previewed
 //! and copied out like any file.
 
-use crate::TrashEntry;
+use crate::{TrashEntry, TrashRestored};
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io;
 
@@ -45,10 +46,52 @@ pub fn purge(ids: Option<&[OsString]>) -> Result<(), String> {
     trash::os_limited::purge_all(items).map_err(|e| message(&e))
 }
 
+/// Puts the items `ids` back one by one, with one listing of the trash for all of them (see
+/// [`crate::Platform::trash_restore_each`]).
+pub fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
+    let mut items: HashMap<OsString, trash::TrashItem> = match trash::os_limited::list() {
+        Ok(items) => {
+            let wanted: HashSet<&OsString> = ids.iter().collect();
+            items.into_iter().filter(|i| wanted.contains(&i.id)).map(|i| (i.id.clone(), i)).collect()
+        }
+        Err(e) => {
+            let text = message(&e);
+            for i in 0..ids.len() {
+                if !each(i, TrashRestored::Failed(std::path::PathBuf::new(), text.clone())) {
+                    return;
+                }
+            }
+            return;
+        }
+    };
+    for (i, id) in ids.iter().enumerate() {
+        let what = match items.remove(id) {
+            None => TrashRestored::NotFound,
+            Some(item) => {
+                let original = item.original_path();
+                if original.symlink_metadata().is_ok() {
+                    TrashRestored::Failed(original, filemar_core::i18n::t("Already exists").into())
+                } else {
+                    match trash::os_limited::restore_all([item]) {
+                        Ok(()) => TrashRestored::Done(original),
+                        Err(e) => TrashRestored::Failed(original, message(&e)),
+                    }
+                }
+            }
+        };
+        if !each(i, what) {
+            return;
+        }
+    }
+}
+
 fn matching(ids: Option<&[OsString]>) -> Result<Vec<trash::TrashItem>, String> {
     let items = trash::os_limited::list().map_err(|e| message(&e))?;
     Ok(match ids {
-        Some(ids) => items.into_iter().filter(|i| ids.contains(&i.id)).collect(),
+        Some(ids) => {
+            let wanted: HashSet<&OsString> = ids.iter().collect();
+            items.into_iter().filter(|i| wanted.contains(&i.id)).collect()
+        }
         None => items,
     })
 }
@@ -60,5 +103,48 @@ fn message(e: &trash::Error) -> String {
             filemar_core::tf!("“{}” already exists – move it away first", path.display())
         }
         other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::trash::SystemTrash;
+    use filemar_core::file_ops::Trash;
+    use std::path::PathBuf;
+
+    /// Restores items by id with one listing: each id is reported in order, and the caller can stop.
+    #[test]
+    fn restore_each_reports_every_id_and_stops_when_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        let files: Vec<PathBuf> =
+            (0..3).map(|i| dir.path().join(format!("filemar-restore-each-{}-{i}", std::process::id()))).collect();
+        for f in &files {
+            std::fs::write(f, "x").unwrap();
+        }
+        let failed = SystemTrash::new(crate::current().path_case()).trash(&files);
+        if !failed.is_empty() {
+            eprintln!("trash not available here: {failed:?}");
+            return;
+        }
+        let items = list(&|id| PathBuf::from(id)).unwrap();
+        let id_of = |f: &PathBuf| items.iter().find(|i| &i.original == f).map(|i| i.id.clone()).unwrap();
+        std::fs::write(&files[1], "in the way").unwrap();
+        let ids = [OsString::from("no such item"), id_of(&files[0]), id_of(&files[1]), id_of(&files[2])];
+        let mut seen = Vec::new();
+        restore_each(&ids, &mut |i, what| {
+            seen.push((i, what));
+            i < 2
+        });
+        let taken = filemar_core::i18n::t("Already exists").to_owned();
+        let expected = vec![
+            (0, TrashRestored::NotFound),
+            (1, TrashRestored::Done(files[0].clone())),
+            (2, TrashRestored::Failed(files[1].clone(), taken)),
+        ];
+        assert_eq!(seen, expected);
+        assert_eq!(std::fs::read_to_string(&files[0]).unwrap(), "x");
+        assert!(!files[2].exists(), "stopped before the last one");
+        purge(Some(&ids[2..])).unwrap();
     }
 }

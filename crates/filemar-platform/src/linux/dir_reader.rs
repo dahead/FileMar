@@ -1,21 +1,44 @@
 //! Fast folder enumeration: `getdents64` with a large buffer delivers names and types; size, times and mode come
-//! from `statx`, run in parallel for each chunk. The first chunk is small so the first rows appear early.
+//! from `statx`, run in parallel for each chunk on a pool of their own (a hanging network mount blocks those
+//! threads, not rayon's shared pool that sorts and filters). The first chunk is small so the first rows appear
+//! early. The getdents buffer is kept per thread, so recursive walks do not allocate it per folder.
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx};
+use std::cell::RefCell;
 use std::ffi::{CStr, OsStr, OsString};
 use std::io;
 use std::mem::MaybeUninit;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
+use std::sync::OnceLock;
 
-/// Buffer for getdents64; larger buffers mean fewer kernel round trips.
-const DIR_BUFFER_BYTES: usize = 1024 * 1024;
+/// Buffer for getdents64. Larger buffers mean fewer kernel round trips, but the first call fills the whole buffer
+/// before the first entry is delivered (1 MB: 5.7 ms until the first entry of 100k files, 256 KB: 1.7 ms, the
+/// whole listing equally fast), and each thread keeps its buffer.
+const DIR_BUFFER_BYTES: usize = 256 * 1024;
 const FIRST_CHUNK: usize = 1024;
 const CHUNK: usize = 16 * 1024;
+/// Most threads of the `statx` pool.
+const MAX_STAT_THREADS: usize = 16;
+
+thread_local! {
+    /// The getdents buffer of this thread (taken while a read runs, so a nested read gets a new one).
+    static DIR_BUFFER: RefCell<Option<Box<[MaybeUninit<u8>]>>> = const { RefCell::new(None) };
+}
+
+/// The threads that run `statx` for the chunks.
+fn stat_pool() -> Option<&'static rayon::ThreadPool> {
+    static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
+    POOL.get_or_init(|| {
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(MAX_STAT_THREADS));
+        rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("statx {i}")).build().ok()
+    })
+    .as_ref()
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LinuxDirReader;
@@ -52,41 +75,26 @@ impl DirReader for LinuxDirReader {
     }
 
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
+        self.read_dir_until(dir, visit, &|| false)
+    }
+
+    fn read_dir_until(
+        &self,
+        dir: &Path,
+        visit: &mut dyn FnMut(&OsStr, ItemMeta),
+        stop: &(dyn Fn() -> bool + Sync),
+    ) -> io::Result<()> {
         if filemar_core::virtual_folder::is_this_pc(dir) {
             crate::virtual_folders::list_drives(&super::locations::mounts(), visit, &mut |_, _| {});
             return Ok(());
         }
         let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
-        let mut buf = vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES];
-        let mut raw = RawDir::new(fd.as_fd(), &mut buf);
-        let mut chunk = Chunk::default();
-        let mut limit = FIRST_CHUNK;
-        while let Some(entry) = raw.next() {
-            let entry = entry?;
-            let bytes = entry.file_name().to_bytes();
-            if bytes == b"." || bytes == b".." {
-                continue;
-            }
-            let mut attrs = match entry.file_type() {
-                FileType::Directory => ATTR_DIRECTORY,
-                FileType::Symlink => ATTR_REPARSE | ATTR_LINK,
-                _ => 0,
-            };
-            if bytes.first() == Some(&b'.') {
-                attrs |= ATTR_HIDDEN;
-            }
-            let name_off = chunk.names.len() as u32;
-            chunk.names.extend_from_slice(bytes);
-            chunk.names.push(0);
-            let meta = ItemMeta { attrs, ..Default::default() };
-            chunk.items.push(Pending { name_off, name_len: bytes.len() as u32, meta });
-            if chunk.items.len() >= limit {
-                deliver(&fd, &mut chunk, visit);
-                limit = CHUNK;
-            }
-        }
-        deliver(&fd, &mut chunk, visit);
-        Ok(())
+        let mut buf = DIR_BUFFER
+            .with_borrow_mut(Option::take)
+            .unwrap_or_else(|| vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES].into_boxed_slice());
+        let result = read_entries(&fd, &mut buf, visit, stop);
+        DIR_BUFFER.with_borrow_mut(|kept| *kept = Some(buf));
+        result
     }
 
     fn stat_names(&self, dir: &Path, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
@@ -114,19 +122,79 @@ impl DirReader for LinuxDirReader {
     }
 }
 
-fn deliver(dir: &OwnedFd, chunk: &mut Chunk, visit: &mut dyn FnMut(&OsStr, ItemMeta)) {
+/// Reads the entries of the open folder `fd` into chunks and delivers them; stops between chunks (and before
+/// each `statx`) once `stop` says so.
+fn read_entries(
+    fd: &OwnedFd,
+    buf: &mut [MaybeUninit<u8>],
+    visit: &mut dyn FnMut(&OsStr, ItemMeta),
+    stop: &(dyn Fn() -> bool + Sync),
+) -> io::Result<()> {
+    let mut raw = RawDir::new(fd.as_fd(), buf);
+    let mut chunk = Chunk::default();
+    let mut limit = FIRST_CHUNK;
+    while let Some(entry) = raw.next() {
+        let entry = entry?;
+        let bytes = entry.file_name().to_bytes();
+        if bytes == b"." || bytes == b".." {
+            continue;
+        }
+        let mut attrs = match entry.file_type() {
+            FileType::Directory => ATTR_DIRECTORY,
+            FileType::Symlink => ATTR_REPARSE | ATTR_LINK,
+            _ => 0,
+        };
+        if bytes.first() == Some(&b'.') {
+            attrs |= ATTR_HIDDEN;
+        }
+        let name_off = chunk.names.len() as u32;
+        chunk.names.extend_from_slice(bytes);
+        chunk.names.push(0);
+        let meta = ItemMeta { attrs, ..Default::default() };
+        chunk.items.push(Pending { name_off, name_len: bytes.len() as u32, meta });
+        if chunk.items.len() >= limit {
+            if !deliver(fd, &mut chunk, visit, stop) {
+                return Ok(());
+            }
+            limit = CHUNK;
+        }
+    }
+    deliver(fd, &mut chunk, visit, stop);
+    Ok(())
+}
+
+/// Fills in the chunk's metadata and hands its entries to `visit`; false (nothing delivered) once stopped.
+fn deliver(
+    dir: &OwnedFd,
+    chunk: &mut Chunk,
+    visit: &mut dyn FnMut(&OsStr, ItemMeta),
+    stop: &(dyn Fn() -> bool + Sync),
+) -> bool {
     let Chunk { names, items } = chunk;
-    items.par_iter_mut().with_min_len(128).for_each(|p| {
-        let end = (p.name_off + p.name_len) as usize;
-        let name = CStr::from_bytes_with_nul(&names[p.name_off as usize..=end]).unwrap();
-        stat_into(dir, name, &mut p.meta);
-    });
+    let stat_all = |items: &mut Vec<Pending>| {
+        items.par_iter_mut().with_min_len(128).for_each(|p| {
+            if stop() {
+                return;
+            }
+            let end = (p.name_off + p.name_len) as usize;
+            let name = CStr::from_bytes_with_nul(&names[p.name_off as usize..=end]).unwrap();
+            stat_into(dir, name, &mut p.meta);
+        });
+    };
+    match stat_pool() {
+        Some(pool) => pool.install(|| stat_all(items)),
+        None => stat_all(items),
+    }
+    if stop() {
+        return false;
+    }
     for p in items.iter() {
         let start = p.name_off as usize;
         visit(OsStr::from_bytes(&names[start..start + p.name_len as usize]), p.meta);
     }
     items.clear();
     names.clear();
+    true
 }
 
 /// Fills `meta` from `statx`; false if the entry does not exist (any more).
@@ -205,5 +273,36 @@ mod tests {
             assert_eq!(meta.attrs & (ATTR_DIRECTORY | ATTR_HIDDEN | ATTR_REPARSE), std_meta.attrs & 0x412);
         }
         assert!(LinuxDirReader.read_dir(&dir.path().join("missing"), &mut |_, _| {}).is_err());
+    }
+
+    /// A stopped read ends after the chunk it is in: no `statx` and no entries for the rest of the folder.
+    #[test]
+    fn a_stopped_read_ends_early() {
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..3000 {
+            std::fs::write(dir.path().join(format!("f{i:05}")), "").unwrap();
+        }
+        let stopped = std::sync::atomic::AtomicBool::new(false);
+        let mut seen = 0;
+        let stop = || stopped.load(std::sync::atomic::Ordering::Relaxed);
+        let read = LinuxDirReader.read_dir_until(
+            dir.path(),
+            &mut |_, _| {
+                seen += 1;
+                stopped.store(true, std::sync::atomic::Ordering::Relaxed);
+            },
+            &stop,
+        );
+        assert!(read.is_ok());
+        assert_eq!(seen, FIRST_CHUNK, "only the first chunk");
+        // The thread's buffer is kept for the next read.
+        assert!(DIR_BUFFER.with_borrow(Option::is_some));
+        assert_eq!(read_all(dir.path()), 3000);
+    }
+
+    fn read_all(dir: &Path) -> usize {
+        let mut n = 0;
+        LinuxDirReader.read_dir(dir, &mut |_, _| n += 1).unwrap();
+        n
     }
 }

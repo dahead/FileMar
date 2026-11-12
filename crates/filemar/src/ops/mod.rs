@@ -2,7 +2,8 @@
 //! [`JobSpec`]: archives, links, new items, renames), as a GPUI global: started by any window ([`start`],
 //! [`start_job`]), listed in the "File operations" panel ([`panel`]) and summarized in every window's
 //! status bar. Each operation runs on its own thread (`filemar_core::file_ops`); one foreground task polls their
-//! progress while something runs and sleeps otherwise (workers wake it through [`Wake`]). Windows observe the
+//! progress while something runs and sleeps otherwise (workers wake it through [`Wake`], and every job when it
+//! ends, so a finished job is reported at once and not with the next poll). Windows observe the
 //! global; finished operations hand their undo entry to the window that started them ([`Operations::take_undo`]).
 
 pub mod card;
@@ -98,7 +99,8 @@ pub fn init(cx: &mut App) {
     let mut rx = cx.update_global::<Operations, _>(|ops, _| ops.wake_rx.take()).expect("taken once");
     cx.spawn(async move |cx| {
         loop {
-            let busy = cx.update_global::<Operations, _>(|ops, _| ops.busy());
+            // Read only: updating the global would tell every window (and redraw them) for nothing.
+            let busy = cx.read_global::<Operations, _>(|ops, _| ops.busy());
             if busy {
                 let timer = cx.background_executor().timer(POLL_INTERVAL);
                 futures::future::select(timer, rx.next()).await;
@@ -162,6 +164,10 @@ impl Operations {
                 return;
             }
         };
+        let wake = self.wake.clone();
+        job.on_end(move || {
+            let _ = wake.unbounded_send(());
+        });
         if self.active_count() == 0 {
             self.total_glide.reset();
         }

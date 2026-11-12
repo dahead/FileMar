@@ -43,6 +43,22 @@ pub trait DirReader: Send + Sync {
     /// a link to a folder has `ATTR_DIRECTORY | ATTR_REPARSE`.
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()>;
 
+    /// Like [`DirReader::read_dir`], but ends early (with `Ok`) once `stop` returns true, so a list that leaves a
+    /// slow folder (a network share) does not read it to its end. Default: `visit` is no longer called once
+    /// stopped, the folder is still read to its end.
+    fn read_dir_until(
+        &self,
+        dir: &Path,
+        visit: &mut dyn FnMut(&OsStr, ItemMeta),
+        stop: &(dyn Fn() -> bool + Sync),
+    ) -> io::Result<()> {
+        self.read_dir(dir, &mut |name, meta| {
+            if !stop() {
+                visit(name, meta);
+            }
+        })
+    }
+
     /// Like [`DirReader::read_dir`], and for a virtual folder also calls `label` with an item's display name
     /// ("System (C:)" for `C:\` in This PC). Real folders have no labels.
     fn read_dir_labeled(

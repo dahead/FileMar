@@ -823,7 +823,7 @@ sign` (an Ed25519 SSH key for releases only) instead of minisign, so neither mac
 | 4.6 | I/O: trash listed once per undo, cancelled loads stop, `statx` off the shared pool, wake-up instead of the 200 ms poll | core, platform, app | M |
 | 4.7 | Memory: decoder limit, thumbnail budget, scrollback rows, search line limit | core, platform, app | M |
 
-Status (2026-11-12): 4.1–4.5 done, one commit each ("… (review 4.x)"); 4.6–4.7 open. Numbers on dh-archmini
+Status (2026-11-12): 4.1–4.6 done, one commit each ("… (review 4.x)"); 4.7 open. Numbers on dh-archmini
 (release, headless sway on llvmpipe; `FILEMAR_BENCH_ONLY=render,…`): "Frame after a change of the list alone"
 (new in the self-test) 1.6–1.8 ms before, 0.5 ms after 4.1; the whole-window frame stays at 1.6 ms. Criterion
 before stage 4: no regression against `baseline-dh-archmini.json`.
@@ -855,8 +855,19 @@ before stage 4: no regression against `baseline-dh-archmini.json`.
 - Open, found while measuring 4.5 (already failing at 4.4's commit, not caused by 4.5): the `render` group's
   "A change of the list alone builds no bar" fails on dh-archmini with 5 bars built in 30 frames – one `Root`
   notify during the list-only frames (every part observes `Root`).
-- Also found (for 4.6): `ops/mod.rs`: the operations pump asks `busy()` through `update_global::<Operations>`,
-  which runs `Root::ops_changed` (and a notify) twice per 200 ms poll.
+- 4.6: core `Job::on_end` tells the operations pump when a job ends (the result is ready by then), so a finished
+  job no longer waits for the next 200 ms progress poll; the pump reads `busy()` through `read_global` (no
+  observer notify). Core `Trash::restore` takes all paths of an undo step and the platform lists the trash once for
+  them (before: once per item); `Platform::trash_restore_each` restores items by id with one listing (the
+  "Restore" job of plugins), id sets instead of `contains`. `DirReader::read_dir_until` stops a read: the list's
+  loader stops at the next chunk when the folder is left (Linux: no `statx` for the rest; Windows: between
+  buffers). Linux `statx` runs on a pool of its own (as many threads as CPUs, at most 16 – 8 threads were 4.6 %
+  slower on dh-archmini's 12); the getdents buffer is kept per thread and is 256 KB instead of 1 MB (the first
+  call fills the whole buffer before the first entry arrives). Self-test (`fileops`): "A cancelled job is reported
+  … ms after it ended" – 262 ms without the wake-up (FAILED), 30 ms with it. Criterion `enumerate` against the
+  state before 4.6: first entry of 100k files 5.7 → 1.7 ms, the whole listing 43.2 → 43.1–43.7 ms (noise). Not run
+  on Windows: the stop in `windows/dir_reader.rs` (cross-checked with clippy only). Still open: the `render` check
+  "A change of the list alone builds no bar" (see 4.5), not caused by the operations pump.
 
 ### Stage 5 – keyboard and dialogs (with the `filemar-ui` rules)
 

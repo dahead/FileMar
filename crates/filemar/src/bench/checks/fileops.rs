@@ -6,10 +6,10 @@
 use super::super::check::{Env, Flow, act, step};
 use super::fs_util::{self, Rng, digest};
 use crate::ops::{Compare, Operations, Task};
-use filemar_core::file_ops::{OpKind, Resolution};
+use filemar_core::file_ops::{OpKind, Phase, Resolution};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How long an operation may take before the check fails.
 pub const OP_LIMIT: Duration = Duration::from_secs(20);
@@ -24,6 +24,8 @@ pub struct State {
     /// The operation the steps look at.
     pub task: u64,
     pub numbers: (u64, u64),
+    /// When the current operation was cancelled.
+    pub cancelled: Option<Instant>,
 }
 
 impl State {
@@ -135,6 +137,46 @@ pub fn steps() -> Vec<super::super::check::StepFn<State>> {
             e.check(&format!("Copy: 603 items within {ms} ms, content identical"), same && count == 0, text);
             let ro = fs::metadata(copied.join("read-only.txt")).is_ok_and(|m| m.permissions().readonly());
             e.check("Copy: read-only flag and hidden file kept", ro && copied.join(".hidden.txt").exists(), "");
+        }),
+        // A job is reported when it ends, not with the next progress poll (every 200 ms): the paused copy is
+        // polled right after this step, the cancel follows one frame later (cancelling wakes nothing itself).
+        act(|s: &mut State, e| {
+            let (big, quick) = (s.big.join("big.bin"), s.root.join("quick"));
+            let _ = fs::create_dir_all(&quick);
+            start(s, e, OpKind::Copy, vec![big], Some(&quick));
+            super::fileops_more::until_some_bytes(s, e);
+            if let Some(t) = task_mut(e, s.task) {
+                t.toggle_pause();
+            }
+        }),
+        act(|s: &mut State, e| {
+            let at = Instant::now();
+            if let Some(t) = task_mut(e, s.task) {
+                t.cancel();
+            }
+            // Watch the worker closely until it has ended (blocking: the panel cannot see the end meanwhile).
+            let ended = |e: &Env| {
+                task(e, s.task).is_none_or(|t| matches!(t.progress_now().phase, Phase::Done | Phase::Cancelled))
+            };
+            while !ended(e) && at.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(Duration::from_micros(200));
+            }
+            s.numbers.1 = at.elapsed().as_millis() as u64;
+            s.cancelled = Some(Instant::now());
+        }),
+        // Timed in the waiting step itself: the step after it runs a frame later (50 ms at the low frame rate).
+        step(|s: &mut State, e| {
+            let done = task(e, s.task).is_none_or(Task::is_finished);
+            if done {
+                s.numbers.0 = s.cancelled.map_or(u64::MAX, |at| at.elapsed().as_millis() as u64);
+            }
+            if e.wait_while(!done, OP_LIMIT) { Flow::Wait } else { Flow::Next }
+        }),
+        act(|s: &mut State, e| {
+            let (ms, worker) = s.numbers;
+            let gone = !s.root.join("quick").join("big.bin").exists();
+            let label = format!("A cancelled job is reported {ms} ms after it ended (limit 100 ms)");
+            e.check(&label, gone && ms < 100, format!("the worker ended {worker} ms after the cancel"));
         }),
         // 2. Again: conflicts, "Skip" for all.
         act(|s: &mut State, e| {

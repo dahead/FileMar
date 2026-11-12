@@ -221,6 +221,17 @@ pub struct TrashEntry {
     pub is_dir: bool,
 }
 
+/// What became of one trash item handed to [`crate::Platform::trash_restore_each`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TrashRestored {
+    /// Back at this path.
+    Done(PathBuf),
+    /// Not restored: its original path and why (the place is taken, the move failed).
+    Failed(PathBuf, String),
+    /// No item with this id is in the trash (any more).
+    NotFound,
+}
+
 /// Extra facts about one file or folder for the properties dialog (read on a worker).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileDetails {

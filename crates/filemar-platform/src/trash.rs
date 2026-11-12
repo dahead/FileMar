@@ -4,7 +4,7 @@
 
 use filemar_core::file_ops::Trash;
 use filemar_core::paths::PathCase;
-use std::io;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub struct SystemTrash {
@@ -31,18 +31,65 @@ impl Trash for SystemTrash {
             .collect()
     }
 
-    fn restore(&self, original: &Path) -> io::Result<()> {
-        if original.symlink_metadata().is_ok() {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "The original location is taken"));
+    fn restore(&self, originals: &[PathBuf]) -> Vec<(PathBuf, String)> {
+        if originals.is_empty() {
+            return Vec::new();
         }
-        let items = trash::os_limited::list().map_err(|e| io::Error::other(message(&e)))?;
-        let keys = [self.case.path_key(original), self.case.path_key(&canonical(original))];
-        let newest = items
-            .into_iter()
-            .filter(|item| keys.contains(&self.case.path_key(&item.original_path())))
-            .max_by_key(|item| item.time_deleted)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Not found in the trash"))?;
-        trash::os_limited::restore_all([newest]).map_err(|e| io::Error::other(message(&e)))
+        let items = match trash::os_limited::list() {
+            Ok(items) => items,
+            Err(e) => {
+                let text = message(&e);
+                return originals.iter().map(|p| (p.clone(), text.clone())).collect();
+            }
+        };
+        // Each original under its own and its canonical key; items match against these (one pass over the trash).
+        let mut wanted: HashMap<String, usize> = HashMap::with_capacity(originals.len() * 2);
+        let mut parents = Canonical::default();
+        for (i, original) in originals.iter().enumerate() {
+            wanted.entry(self.case.path_key(original)).or_insert(i);
+            wanted.entry(self.case.path_key(&parents.of(original))).or_insert(i);
+        }
+        let mut newest: Vec<Option<trash::TrashItem>> = (0..originals.len()).map(|_| None).collect();
+        for item in items {
+            let Some(&i) = wanted.get(&self.case.path_key(&item.original_path())) else { continue };
+            if newest[i].as_ref().is_none_or(|n| n.time_deleted < item.time_deleted) {
+                newest[i] = Some(item);
+            }
+        }
+        let mut errors = Vec::new();
+        for (original, item) in originals.iter().zip(newest) {
+            let result = match item {
+                _ if original.symlink_metadata().is_ok() => Err("The original location is taken".to_owned()),
+                None => Err("Not found in the trash".to_owned()),
+                Some(item) => trash::os_limited::restore_all([item]).map_err(|e| message(&e)),
+            };
+            if let Err(text) = result {
+                errors.push((original.clone(), text));
+            }
+        }
+        errors
+    }
+}
+
+/// [`canonical`] with the last parent folder remembered: the items of one undo mostly share their folder.
+#[derive(Default)]
+struct Canonical {
+    last: Option<(PathBuf, PathBuf)>,
+}
+
+impl Canonical {
+    fn of(&mut self, original: &Path) -> PathBuf {
+        let (Some(parent), Some(name)) = (original.parent(), original.file_name()) else { return original.into() };
+        if let Some((from, to)) = &self.last
+            && from == parent
+        {
+            return to.join(name);
+        }
+        let done = canonical(original);
+        if let Some(to) = done.parent() {
+            self.last = Some((parent.to_path_buf(), to.to_path_buf()));
+        }
+        done
     }
 }
 
@@ -73,23 +120,37 @@ fn message(e: &trash::Error) -> String {
 mod tests {
     use super::*;
 
-    /// Moves a real file to the user's trash and restores it again.
+    /// Moves real files to the user's trash and restores them in one call; a path trashed twice gets its newest
+    /// item back.
     #[test]
     fn trash_and_restore_round_trip() {
         let dir = tempfile::tempdir().unwrap();
-        let name = format!("filemar-trash-test-{}.txt", std::process::id());
-        let file = dir.path().join(name);
-        std::fs::write(&file, "trash me").unwrap();
+        let id = std::process::id();
+        let files: Vec<PathBuf> = (0..3).map(|i| dir.path().join(format!("filemar-trash-test-{id}-{i}.txt"))).collect();
         let trash = SystemTrash::new(crate::current().path_case());
+        std::fs::write(&files[0], "older").unwrap();
         // Temp folders on some Linux systems have no usable trash (other file system than home): skip there.
-        let failed = trash.trash(std::slice::from_ref(&file));
+        let failed = trash.trash(&files[..1]);
         if !failed.is_empty() {
             eprintln!("trash not available here: {failed:?}");
             return;
         }
-        assert!(!file.exists());
-        trash.restore(&file).unwrap();
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), "trash me");
+        for (i, file) in files.iter().enumerate() {
+            std::fs::write(file, format!("trash me {i}")).unwrap();
+        }
+        assert!(trash.trash(&files).is_empty());
+        assert!(files.iter().all(|f| !f.exists()));
+        let missing = dir.path().join("never trashed");
+        let failed = trash.restore(&[files.clone(), vec![missing.clone()]].concat());
+        assert_eq!(failed.iter().map(|(p, _)| p).collect::<Vec<_>>(), [&missing]);
+        for (i, file) in files.iter().enumerate() {
+            assert_eq!(std::fs::read_to_string(file).unwrap(), format!("trash me {i}"));
+        }
+        // The older item of the first path is still in the trash: back with the place free, refused when taken.
+        assert_eq!(trash.restore(&files[..1]).len(), 1, "the place is taken");
+        std::fs::remove_file(&files[0]).unwrap();
+        assert!(trash.restore(&files[..1]).is_empty());
+        assert_eq!(std::fs::read_to_string(&files[0]).unwrap(), "older");
     }
 
     #[test]
@@ -97,7 +158,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("taken.txt");
         std::fs::write(&file, "x").unwrap();
-        let err = SystemTrash::new(PathCase::Sensitive).restore(&file).unwrap_err();
-        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        let failed = SystemTrash::new(PathCase::Sensitive).restore(std::slice::from_ref(&file));
+        assert_eq!(failed.len(), 1);
     }
 }

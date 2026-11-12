@@ -65,8 +65,10 @@ pub struct OpRequest {
 pub trait Trash: Send + Sync {
     /// Moves `paths` to the trash; returns (path, message) for every path that could not be moved.
     fn trash(&self, paths: &[PathBuf]) -> Vec<(PathBuf, String)>;
-    /// Restores the most recently trashed item that came from `original` (undo).
-    fn restore(&self, original: &Path) -> std::io::Result<()>;
+    /// Restores, for each of `originals`, the most recently trashed item that came from there (undo); returns
+    /// (path, message) for every path that could not be restored. One call for all of them, so the trash is
+    /// listed once and not once per item.
+    fn restore(&self, originals: &[PathBuf]) -> Vec<(PathBuf, String)>;
 }
 
 /// For tests and platforms without a trash: every request fails.
@@ -77,8 +79,8 @@ impl Trash for NoTrash {
         paths.iter().map(|p| (p.clone(), crate::i18n::t("No trash available").to_owned())).collect()
     }
 
-    fn restore(&self, _original: &Path) -> std::io::Result<()> {
-        Err(std::io::Error::other(crate::i18n::t("No trash available")))
+    fn restore(&self, originals: &[PathBuf]) -> Vec<(PathBuf, String)> {
+        self.trash(originals)
     }
 }
 

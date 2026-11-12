@@ -152,8 +152,8 @@ fn delete_and_trash() {
             }
             Vec::new()
         }
-        fn restore(&self, _original: &Path) -> std::io::Result<()> {
-            Ok(())
+        fn restore(&self, _originals: &[PathBuf]) -> Vec<(PathBuf, String)> {
+            Vec::new()
         }
     }
     let trash = Arc::new(FakeTrash(Mutex::new(Vec::new())));
@@ -178,8 +178,8 @@ fn trash_takes_folders_whole() {
             }
             Vec::new()
         }
-        fn restore(&self, _original: &Path) -> std::io::Result<()> {
-            Ok(())
+        fn restore(&self, _originals: &[PathBuf]) -> Vec<(PathBuf, String)> {
+            Vec::new()
         }
     }
     let trash = Arc::new(FolderTrash(Mutex::new(Vec::new())));
