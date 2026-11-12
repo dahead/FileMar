@@ -33,6 +33,7 @@ mod ops_view;
 mod outside;
 mod overlay;
 mod palette;
+pub mod parts;
 mod plugin_chips;
 mod plugin_general;
 pub mod plugin_glue;
@@ -109,6 +110,8 @@ pub struct Root {
     /// What the plugins last heard about this window (`plugin_ui.rs`).
     plugin_seen: plugin_ui::PluginSeen,
     plugin_selections: plugin_selection::SeenSelections,
+    /// The bars as cached views, made at the first render (`parts.rs`).
+    parts: Option<parts::Parts>,
 }
 
 impl Root {
@@ -138,6 +141,7 @@ impl Root {
             compare: Default::default(),
             plugin_seen: Default::default(),
             plugin_selections: Default::default(),
+            parts: None,
         };
         root.init_file_ops(window, cx);
         root.restore_terminals(&saved_tabs, window, cx);
@@ -185,7 +189,7 @@ impl Root {
         let sub = cx.subscribe_in(&list, window, move |root, _, event: &ListEvent, window, cx| {
             root.list_event(id, event, window, cx)
         });
-        let observe = cx.observe(&list, |_, _, cx| cx.notify());
+        let observe = self.observe_list(&list, cx);
         self.list_subs.push((id, sub));
         self.list_subs.push((id, observe));
         self.tabs.active_tab_mut().list = Some(list);

@@ -98,7 +98,7 @@ impl Root {
         let sub = cx.subscribe_in(&list, window, |root, list, event: &ListEvent, window, cx| {
             root.second_list_event(list.clone(), event, window, cx)
         });
-        let observe = cx.observe(&list, |_, _, cx| cx.notify());
+        let observe = self.observe_list(&list, cx);
         let width = self.chrome.dual_pane.width.max(0.0);
         self.second = Some(SecondPane {
             list,

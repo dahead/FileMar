@@ -294,10 +294,20 @@ fn errors(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) ->
         .text_color(error(p))
         .child(label)
         .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
-    let text = format!("{}\n{}", task.title(), task.errors_text);
+    // The text is put together on the click, not copied into the button on every frame.
     let copy = button(("op-copy", id), t("Copy"), p)
         .tooltip(Tooltip::text(t("Copy the errors to the clipboard")))
-        .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())));
+        .on_click(move |_, _, cx| {
+            let text = cx
+                .global::<Operations>()
+                .tasks
+                .iter()
+                .find(|t| t.id == id)
+                .map(|task| format!("{}\n{}", task.title(), task.errors_text));
+            if let Some(text) = text {
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+            }
+        });
     div()
         .flex()
         .flex_col()

@@ -20,7 +20,7 @@ const BATCH_HITS: usize = 256;
 const BATCH_TIME: Duration = Duration::from_millis(60);
 
 /// What the search box does with its text.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Scope {
     /// Filter the shown folder (live, per keystroke).
     #[default]

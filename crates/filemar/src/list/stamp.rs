@@ -1,0 +1,24 @@
+//! What the window's bars show of a list, folded into one number ([`FileList::chrome_stamp`]). The window builds its
+//! bars again (cached views, `app/parts.rs`) only when it changes – not for a hovered row, a scroll step, a new
+//! thumbnail or an animation frame of the list, which repaint the list alone.
+
+use super::FileList;
+use std::hash::{Hash, Hasher};
+
+impl FileList {
+    /// Changes whenever something the title bar, navigation bar, command bar, chips or status bar read from this
+    /// list changes: shown items, selection, loading, messages, free space, view, sort, grouping, search box,
+    /// search results, compare marks, renaming. Constant time: no walk over the items.
+    pub fn chrome_stamp(&self) -> u64 {
+        let mut h = std::hash::DefaultHasher::new();
+        (self.load_generation, self.view_version, self.view.len(), self.sel.version, self.compare_version).hash(&mut h);
+        (self.is_loading(), self.reloading, self.stale, self.rename.is_some(), self.show_hidden).hash(&mut h);
+        (self.mode, self.sort, self.group_by, self.group_override).hash(&mut h);
+        (&self.plugin_sort, &self.group_by_plugin, &self.error, &self.message).hash(&mut h);
+        self.disk.map(|d| (d.total, d.free)).hash(&mut h);
+        (&self.find.text, self.find.scope, &self.find.quick, self.find.focus_request).hash(&mut h);
+        self.search.as_ref().map(|s| (s.is_running(), s.elapsed, s.dirs.len())).hash(&mut h);
+        self.virtual_status.hash(&mut h);
+        h.finish()
+    }
+}

@@ -37,6 +37,8 @@ pub(super) struct HeaderState {
     drag: Option<(Col, f32)>,
     /// Column whose right border is dragged (pointer x and width at the start).
     resize: Option<(Col, f32, f32)>,
+    /// The width of the resized column while its border is dragged; it reaches the settings on release.
+    live_width: Option<f32>,
     /// The header bar in window coordinates and the x of the content's left edge (last paint).
     pub bar: Rect,
     left: f32,
@@ -114,7 +116,9 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
     }
     let mut x = 0.0;
     let mut push = |c: Col, h: &mut HeaderState| {
-        let w = h.key(c).and_then(|k| settings.column_widths.get(k).copied()).unwrap_or_else(|| default_width(c, h));
+        let live = h.resize.filter(|r| r.0 == c).and(h.live_width);
+        let saved = || h.key(c).and_then(|k| settings.column_widths.get(k).copied());
+        let w = live.or_else(saved).unwrap_or_else(|| default_width(c, h));
         h.cols.push((c, x, w));
         x += w;
     };
@@ -291,6 +295,7 @@ impl FileList {
         }
         if let Some((c, w)) = h.grip_at(p) {
             h.resize = Some((c, p.x, w));
+            h.live_width = None;
         } else if let Some((c, x)) = h.column_at(p) {
             h.press = Some((c, p.x, p.x - (h.left + x)));
         }
@@ -310,14 +315,13 @@ impl FileList {
     /// Pointer moved with the primary button down; returns whether the header has the pointer.
     pub(super) fn header_drag(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
         let h = &mut self.header;
-        if let Some((c, x0, w0)) = h.resize {
+        if let Some((_, x0, w0)) = h.resize {
             let width = (w0 + p.x - x0).max(m::COLUMN_MIN_WIDTH);
-            // Live while dragging; written to disk on release.
-            let key = h.key(c).unwrap_or_default().to_owned();
-            cx.update_global::<Shared, _>(|s, _| {
-                s.settings.column_widths.insert(key, width);
-            });
-            cx.notify();
+            // This list follows the pointer; the settings (and with them every other list) change on release.
+            if h.live_width != Some(width) {
+                h.live_width = Some(width);
+                cx.notify();
+            }
             return true;
         }
         if let Some((c, x0, grab)) = h.press
@@ -336,8 +340,13 @@ impl FileList {
     /// Primary release: a click sorts, a moved column lands in its new place, a resize is saved.
     pub(super) fn header_up(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
         let h = &mut self.header;
-        if h.resize.take().is_some() {
-            cx.update_global::<Shared, _>(|s, _| s.save_settings());
+        if let Some((c, ..)) = h.resize.take() {
+            if let (Some(width), Some(key)) = (h.live_width.take(), h.key(c).map(str::to_owned)) {
+                cx.update_global::<Shared, _>(|s, _| {
+                    s.settings.column_widths.insert(key, width);
+                    s.save_settings();
+                });
+            }
             return true;
         }
         if let Some((c, ..)) = h.press.take() {

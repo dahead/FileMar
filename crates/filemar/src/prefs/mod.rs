@@ -145,6 +145,9 @@ pub struct SettingsDialog {
     group_host: Rc<dyn groups::GroupHost>,
     update_host: Rc<dyn updates::UpdateHost>,
     tx: futures::channel::mpsc::UnboundedSender<Msg>,
+    /// Changes typed into fields, applied after a pause (`rows::update_settings_typed`).
+    typed: Vec<rows::SettingsChange>,
+    typed_flush: Option<Task<()>>,
     _pump: Task<()>,
     _subs: Vec<Subscription>,
 }
@@ -189,6 +192,8 @@ impl SettingsDialog {
         cx.update_global::<Shared, _>(|s, _| s.plugins.message = None);
         // Settings changed elsewhere (menus, another window, an import) show at once.
         let observe = cx.observe_global::<Shared>(|_, cx| cx.notify());
+        // What was typed last is not lost when the window closes before the pause.
+        let release = cx.on_release(|d, cx| d.flush_typed(cx));
         let platform = Shared::get(cx).platform;
         refresh_page(page, cx);
         SettingsDialog {
@@ -212,8 +217,10 @@ impl SettingsDialog {
             group_host,
             update_host,
             tx,
+            typed: Vec::new(),
+            typed_flush: None,
             _pump: task,
-            _subs: vec![sub, observe],
+            _subs: vec![sub, observe, release],
         }
     }
 

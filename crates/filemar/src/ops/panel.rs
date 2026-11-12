@@ -254,12 +254,12 @@ fn header(ops: &Operations, p: &Palette, reduced: bool, buttons: bool) -> impl I
                     .flex()
                     .gap(px(8.0))
                     .when(errors, |d| {
-                        let text = ops.all_errors_text();
                         d.child(
                             button("ops-copy-errors", t("Copy all errors"), p)
                                 .tooltip(Tooltip::text(t("Copy every error to the clipboard")))
                                 .on_click(move |_, _, cx| {
-                                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
+                                    let text = cx.global::<Operations>().all_errors_text();
+                                    cx.write_to_clipboard(ClipboardItem::new_string(text))
                                 }),
                         )
                     })

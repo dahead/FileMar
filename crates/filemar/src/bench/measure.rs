@@ -58,6 +58,12 @@ enum Step {
     Frames {
         left: usize,
     },
+    /// Frames after a change of the list alone (as a hover or a new thumbnail makes), not a refresh of the window.
+    ListFrames {
+        left: usize,
+        /// Bars built before the first of these frames.
+        bars: u64,
+    },
     /// Action `action` of scenario `index`; `issued` as for sorting.
     Scenario {
         index: usize,
@@ -148,6 +154,11 @@ impl Bench {
                 self.finish()
             }
         }
+    }
+
+    /// The next frame should come from a change of the active list alone, not from a refresh of the window.
+    pub fn list_only(&self) -> bool {
+        matches!(self.step, Step::ListFrames { .. })
     }
 
     /// Whether check `index` is the last selected group, so it may end the process itself ("windows", "exit").
@@ -272,6 +283,21 @@ impl Bench {
                     Step::Frames { left: left - 1 }
                 } else {
                     self.line("Frame, details view of 100k");
+                    Step::ListFrames { left: FRAMES, bars: crate::app::parts::bars_built() }
+                }
+            }
+            Step::ListFrames { left, bars } => {
+                if left < FRAMES {
+                    self.samples.push(f.work_ms);
+                }
+                if left > 0 {
+                    Step::ListFrames { left: left - 1, bars }
+                } else {
+                    self.line("Frame after a change of the list alone");
+                    let built = crate::app::parts::bars_built() - bars;
+                    let verdict = if built == 0 { "OK    " } else { "FAILED" };
+                    let what = format!("A change of the list alone builds no bar ({built} built in {FRAMES} frames)");
+                    let _ = writeln!(self.out, "{verdict} {what}");
                     self.next_group(Some(Group::Render), cx)
                 }
             }

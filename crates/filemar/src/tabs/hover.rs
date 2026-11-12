@@ -13,8 +13,9 @@ use gpui::{
 const PREVIEW_ITEMS: usize = 8;
 const CARD_WIDTH: f32 = 280.0;
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 enum Content {
+    #[default]
     NotOpened,
     Loading,
     /// A shell tab: the shell's title.
@@ -23,7 +24,7 @@ enum Content {
     Items(usize, Vec<(String, bool)>),
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct TabCard {
     title: SharedString,
     path: SharedString,
@@ -32,8 +33,8 @@ pub struct TabCard {
     content: Content,
 }
 
-/// The tooltip builder for tab `index` (`.tooltip(card(..))`).
-pub fn card(tabs: &Tabs, tab: &Tab, cx: &App) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+/// The card of `tab`, built when the card is shown (the tooltip builder of a tab finds the tab and calls this).
+pub fn card(tabs: &Tabs, tab: &Tab, cx: &App) -> TabCard {
     let shell = tab.terms.active_session().filter(|_| tab.terms.shell_tab);
     let content = match (&tab.list, shell) {
         (_, Some(session)) => Content::Shell(session.read(cx).title()),
@@ -46,16 +47,18 @@ pub fn card(tabs: &Tabs, tab: &Tab, cx: &App) -> impl Fn(&mut Window, &mut App) 
     };
     let group =
         tab.group.as_deref().and_then(|g| tabs.group(g)).map(|g| (menu::group_label(&g.name), menu::rgb(g.color)));
-    let card = TabCard {
+    TabCard {
         title: tab.short_title(cx).into_owned().into(),
         path: tab.path.to_string_lossy().into_owned().into(),
         group,
         pinned: tab.pinned,
         content,
-    };
-    move |_, cx| {
-        let card = card.clone();
-        cx.new(|_| card).into()
+    }
+}
+
+impl TabCard {
+    pub fn into_view(self, cx: &mut App) -> AnyView {
+        cx.new(|_| self).into()
     }
 }
 

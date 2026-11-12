@@ -24,6 +24,37 @@ pub fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     cx.refresh_windows();
 }
 
+/// A change of the settings waiting to be applied.
+pub type SettingsChange = Box<dyn FnOnce(&mut Settings)>;
+
+/// How long typing in a settings field pauses before the change is applied.
+const TYPING_PAUSE: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// A change typed into a settings field: applied with [`update_settings`] once typing pauses (or the settings
+/// window closes), not for every keystroke – each application saves and redraws every window.
+pub fn update_settings_typed(
+    d: &mut SettingsDialog,
+    cx: &mut Context<SettingsDialog>,
+    f: impl FnOnce(&mut Settings) + 'static,
+) {
+    d.typed.push(Box::new(f));
+    d.typed_flush = Some(cx.spawn(async move |this, cx| {
+        cx.background_executor().timer(TYPING_PAUSE).await;
+        let _ = this.update(cx, |d, cx| d.flush_typed(cx));
+    }));
+}
+
+impl SettingsDialog {
+    /// Applies the typed changes that wait for a pause.
+    pub fn flush_typed(&mut self, cx: &mut App) {
+        self.typed_flush = None;
+        let changes = std::mem::take(&mut self.typed);
+        if !changes.is_empty() {
+            update_settings(cx, |s| changes.into_iter().for_each(|f| f(s)));
+        }
+    }
+}
+
 pub struct Rows<'a> {
     /// Lowercase search text ("" = not searching).
     filter: &'a str,

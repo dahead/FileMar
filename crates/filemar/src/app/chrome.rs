@@ -166,9 +166,12 @@ impl Root {
         if self.chrome.tab_only && !window.is_fullscreen() {
             self.chrome.tab_only = false;
         }
-        let title = format!("{} – {}", self.tabs.active_tab().title(cx), filemar_core::APP_NAME);
-        let title_changed = title != self.chrome.title;
+        // Compared in place: this runs for every frame of the window.
+        let name = self.tabs.active_tab().title(cx);
+        let shown = self.chrome.title.strip_suffix(filemar_core::APP_NAME).and_then(|t| t.strip_suffix(" – "));
+        let title_changed = shown != Some(&*name);
         if title_changed {
+            let title = format!("{name} – {}", filemar_core::APP_NAME);
             window.set_window_title(&title);
             self.chrome.title = title;
         }

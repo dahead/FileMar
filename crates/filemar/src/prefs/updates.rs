@@ -3,7 +3,7 @@
 //! [`UpdateHost`] (`app/update_host.rs`) and starts the next step.
 
 use super::SettingsDialog;
-use super::rows::{Rows, update_settings};
+use super::rows::{Rows, update_settings_typed};
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::{busy_indicator, error_color, help_text, progress_bar};
@@ -109,10 +109,10 @@ fn sources_field(
         TextInput::new(window, cx).with_placeholder("\\\\server\\share\\filemar; https://example.org/filemar/")
     });
     field.update(cx, |f, cx| f.set_text(s.update_url.clone(), cx));
-    let sub = cx.subscribe(&field, |_, field, e: &InputEvent, cx| match e {
+    let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().to_owned();
-            update_settings(cx, |s| s.update_url = text);
+            update_settings_typed(d, cx, |s| s.update_url = text);
         }
         InputEvent::Cancel => cx.emit(super::SettingsEvent::Close),
         _ => {}

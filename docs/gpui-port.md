@@ -30,6 +30,13 @@ lists what the app must do.
   what a command does is `Root::run_command` in `app/commands.rs` – add arms there.
 - **Window:** `crate::app::Root` is one window (the egui `App`): `tabs`, `active_list()`, `open_menu(entries, at,
   window, cx)`, `focus_list`, `activate_tab`. Layout in `app/layout.rs`.
+- **Cached bars:** GPUI renders the window's root (`Root::render`) on every frame of the window, so the title bar,
+  navigation bar, command bar, navigation pane and status bar are cached views (`app/parts.rs`): GPUI reuses their
+  last output until they are notified. They follow `Root` (`cx.notify()` on `Root` builds them again) and a
+  refresh of the whole window (`window.refresh()`, `cx.refresh_windows()`, focus changes, drags). What a bar shows
+  of a list must be part of `FileList::chrome_stamp` – a list's own `cx.notify()` (hover, scrolling, thumbnails)
+  repaints the list alone. State that changes in the background reaches the bars through the repaint waker
+  (`cx.refresh_windows()`). The self-test's `render` group checks that a change of the list alone builds no bar.
 - **File list:** `crate::list::FileList` is an entity per tab; it emits `ListEvent`s (navigated, shown, context
   menu) that `Root` subscribes to. Loader messages wake it through a channel (`list/loader.rs` `Wake`): background
   threads never touch GPUI state directly – send a message and wake a foreground task (`cx.spawn`).
