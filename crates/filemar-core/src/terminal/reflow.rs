@@ -58,7 +58,14 @@ pub fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)
     }
     let excess = rows.len().saturating_sub(grid.max_history);
     grid.dropped += excess as u64;
-    grid.history = rows.into_iter().skip(excess).collect();
+    grid.history = rows
+        .into_iter()
+        .skip(excess)
+        .map(|mut row| {
+            row.trim();
+            row
+        })
+        .collect();
     grid.rows = screen;
     grid.cols = cols;
     (new_cursor.0 - start, new_cursor.1.min(cols - 1))

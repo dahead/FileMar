@@ -4,6 +4,7 @@
 //! (cloud roots); results stop at [`SearchOptions::max_results`]; cancellable at any time.
 
 mod content;
+mod scan;
 
 pub use content::{ContentHit, content_search, find_in_file};
 

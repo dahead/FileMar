@@ -595,8 +595,8 @@ default shell toggle (Ctrl+\`); available shells detected per platform.
 
 Result (2026-11-06; `egui_term`/`alacritty_terminal` could not be downloaded (no network), so the terminal is an
 own implementation – smaller, and drawn with the same row cache rules as the rest of the UI):
-- Emulator in core (`terminal/`): `vtparse` splits the byte stream; grid with scrollback (10,000 lines, ring reuse
-  without allocation once full), alternate screen, scroll regions, wide characters, DEC line drawing, SGR with 16/256/
+- Emulator in core (`terminal/`): `vtparse` splits the byte stream; grid with scrollback (10,000 lines; a row that
+  enters it keeps only its cells up to the last one that is not blank, review 4.7), alternate screen, scroll regions, wide characters, DEC line drawing, SGR with 16/256/
   true colors, cursor shapes, bracketed paste, mouse reporting (1000/1002/1003, SGR 1006), DSR/DA replies, OSC 0/2
   title and OSC 7 working folder. Key, mouse and paste encoding (xterm) in `terminal/input.rs`. No reflow on resize.
 - Platform: `Platform::shells()` (Linux: `$SHELL` + `/etc/shells`; Windows: PowerShell 7, Windows PowerShell,
