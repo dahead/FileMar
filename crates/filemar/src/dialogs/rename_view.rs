@@ -44,7 +44,7 @@ impl Render for BatchRename {
                     .flex()
                     .items_center()
                     .gap(px(12.0))
-                    .child(controls::busy_indicator("renaming", 120.0, p))
+                    .child(controls::busy_indicator(120.0, p))
                     .child(t("Renaming …")),
             );
         }

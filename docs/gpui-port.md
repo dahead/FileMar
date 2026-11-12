@@ -58,8 +58,10 @@ lists what the app must do.
   `LogsChanged` or `plugins/folder_events.rs`' collector, wakes only its observers). Messages a plugin may send as
   fast as it likes are paced in the host (`runtime/pace.rs`); folder events go through the one collector.
 - **Animations:** time-based, interruptible, ease-out, durations from `theme::metrics` (`MOTION_*`); request frames
-  only while animating (`window.request_animation_frame()`); "Reduce motion" skips to the end state
-  (`filemar-ui` skill §4).
+  only while animating, through `anim::request_frame` (20 frames per second without a graphics card), never
+  `window.request_animation_frame()` or GPUI's `with_animation` directly; "Reduce motion" skips to the end state
+  (`filemar-ui` skill §4). Looping indicators (spinners, the busy bar) are `anim::looping`: phase from the shared
+  clock, standing still with "Reduce motion: On".
 
 ## Rules that stay
 

@@ -158,7 +158,7 @@ impl FileList {
             window.set_cursor_style(CursorStyle::ResizeLeftRight, &hitbox);
         }
         if self.band_autoscroll() {
-            window.request_animation_frame();
+            crate::anim::request_frame(window, cx);
         }
         listen(this, hitbox, window);
     }

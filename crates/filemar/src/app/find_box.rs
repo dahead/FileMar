@@ -14,12 +14,11 @@ use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, pen};
 use filemar_core::i18n::t;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, AppContext as _, ClickEvent, Context, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, point,
-    prelude::FluentBuilder as _, px,
+    AnyElement, AppContext as _, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _,
+    px,
 };
 use std::f32::consts::TAU;
-use std::time::Duration;
 
 impl Root {
     /// The search UI's state with its text field (created with the window).
@@ -198,9 +197,9 @@ impl Root {
 /// A small spinning arc (a search is running); asks for frames only while shown.
 fn spinner(p: &Palette) -> gpui::Div {
     let color = p.text_secondary;
-    div().flex_none().size(px(14.0)).child(div().size(px(14.0)).with_animation(
-        "find_spinner",
-        Animation::new(Duration::from_millis(900)).repeat(),
+    div().flex_none().size(px(14.0)).child(crate::anim::looping(
+        div().size(px(14.0)),
+        m::SPINNER_PERIOD,
         move |d, t| {
             d.child(pen::icon(14.0, color, move |pen| {
                 pen.width = 1.6;

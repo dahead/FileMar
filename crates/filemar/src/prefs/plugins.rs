@@ -91,7 +91,7 @@ pub fn rows(
                     .flex()
                     .items_center()
                     .gap(px(8.0))
-                    .child(busy_indicator("plugin-change", 80.0, p))
+                    .child(busy_indicator(80.0, p))
                     .child(help_text(t("Applying the change …"), p)),
             );
         } else if let Some((text, error)) = &plugins.message {

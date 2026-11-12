@@ -88,7 +88,7 @@ impl Render for OpenWith {
                 .flex()
                 .items_center()
                 .gap(px(12.0))
-                .child(controls::busy_indicator("apps", 80.0, p))
+                .child(controls::busy_indicator(80.0, p))
                 .child(div().text_color(p.text_secondary).child(t("Looking for applications …"))),
             Some(apps) if apps.is_empty() => {
                 div().text_color(p.text_secondary).child(t("No application for this file type was found."))

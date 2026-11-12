@@ -4,12 +4,11 @@
 
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Rgba, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px, relative,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    relative,
 };
 use std::rc::Rc;
-use std::time::Duration;
 
 /// A folder/group color of `filemar_core::folder_colors` as a GPUI color.
 pub fn rgb(c: filemar_core::folder_colors::Rgb) -> Rgba {
@@ -198,7 +197,7 @@ pub fn progress_bar(fraction: f32, width: f32, p: &Palette) -> Div {
 
 /// A calm indeterminate indicator (work of unknown length): a short segment sliding along a track. It only asks
 /// for frames while it is shown.
-pub fn busy_indicator(id: impl Into<ElementId>, width: f32, p: &Palette) -> AnyElement {
+pub fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
     let accent = p.accent;
     let segment = width * 0.3;
     div()
@@ -209,9 +208,9 @@ pub fn busy_indicator(id: impl Into<ElementId>, width: f32, p: &Palette) -> AnyE
         .rounded(px(2.0))
         .overflow_hidden()
         .bg(mix(p.layer, p.text, 0.15))
-        .child(div().absolute().top_0().h_full().w(px(segment)).rounded(px(2.0)).bg(accent).with_animation(
-            id,
-            Animation::new(Duration::from_millis(1200)).repeat(),
+        .child(crate::anim::looping(
+            div().absolute().top_0().h_full().w(px(segment)).rounded(px(2.0)).bg(accent),
+            m::BUSY_PERIOD,
             move |d, t| d.left(px(-segment + (width + segment) * t)),
         ))
         .into_any_element()

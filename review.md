@@ -823,7 +823,7 @@ sign` (an Ed25519 SSH key for releases only) instead of minisign, so neither mac
 | 4.6 | I/O: trash listed once per undo, cancelled loads stop, `statx` off the shared pool, wake-up instead of the 200 ms poll | core, platform, app | M |
 | 4.7 | Memory: decoder limit, thumbnail budget, scrollback rows, search line limit | core, platform, app | M |
 
-Status (2026-11-12): 4.1–4.4 done, one commit each ("… (review 4.x)"); 4.5–4.7 open. Numbers on dh-archmini
+Status (2026-11-12): 4.1–4.5 done, one commit each ("… (review 4.x)"); 4.6–4.7 open. Numbers on dh-archmini
 (release, headless sway on llvmpipe; `FILEMAR_BENCH_ONLY=render,…`): "Frame after a change of the list alone"
 (new in the self-test) 1.6–1.8 ms before, 0.5 ms after 4.1; the whole-window frame stays at 1.6 ms. Criterion
 before stage 4: no regression against `baseline-dh-archmini.json`.
@@ -845,6 +845,16 @@ before stage 4: no regression against `baseline-dh-archmini.json`.
   (`plugins`): a flood of 300 log lines, progress updates and status texts changes the shared state 3 times (before:
   once per message, 900) and the newest state arrives; `get_list` of the 100k virtual folder 143–144 ms. Not changed
   here: a selection event still carries every path (an API change, 7.2).
+- 4.5: looping indicators (search spinner, preview dots, busy bar) are `anim::looping` (`anim/looping.rs`): phase
+  from the shared clock, frames through `anim::request_frame`, standing still with "Reduce motion: On"; Quick Look's
+  fade and the rubber band's edge scrolling ask through `request_frame` too; a tab drag no longer asks for frames
+  of its own (the pointer's events move it; tabs sliding aside still animate). The low frame rate's delayed frame
+  now notifies the view that asked instead of refreshing the window (which built every cached bar again). Self-test
+  (`search`): the spinner's frame requests during the search – "Off" 3 at once / 0 delayed, "Automatic" on llvmpipe
+  0 / 1, "On" 0 / 0 (all OK); headless screenshots show the spinner turning at 20 frames per second on its own.
+- Open, found while measuring 4.5 (already failing at 4.4's commit, not caused by 4.5): the `render` group's
+  "A change of the list alone builds no bar" fails on dh-archmini with 5 bars built in 30 frames – one `Root`
+  notify during the list-only frames (every part observes `Root`).
 - Also found (for 4.6): `ops/mod.rs`: the operations pump asks `busy()` through `update_global::<Operations>`,
   which runs `Root::ops_changed` (and a notify) twice per 200 ms poll.
 
