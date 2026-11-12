@@ -1,3 +1,4 @@
 # Public keys of filemar's releases, one per line as in an OpenSSH .pub file (ssh-ed25519 ...). They are compiled
 # into filemar; an update whose manifest is not signed with one of them is refused. Without a key here, this
 # build takes no updates at all. How to make the key and sign: docs/releases.md, "Signing".
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAjO0uelmQ7smdV8oTGwC8pCPj3Jn9K0MNjQUd57MkRd filemar releases
