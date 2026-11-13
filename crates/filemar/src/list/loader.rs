@@ -5,8 +5,8 @@
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::i18n::t;
-use filemar_core::listing::Listing;
 use filemar_core::listing::sort::{self, SortOrder};
+use filemar_core::listing::{ATTR_DIRECTORY, Listing};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,6 +63,9 @@ impl Loader {
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
         let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
+            if crate::archive::looks_archived(&folder) {
+                crate::archive::learn(&folder);
+            }
             if crate::archive::in_archive(&folder)
                 && let Some((archive, inner)) = crate::archive::resolve_nested(&folder)
                     .ok()
@@ -85,9 +88,13 @@ impl Loader {
             let streamed = sorted.is_none();
             let mut batch = Listing::with_capacity(FIRST_BATCH);
             let mut limit = FIRST_BATCH;
-            let mut visit = |name: &std::ffi::OsStr, meta| {
+            let mut visit = |name: &std::ffi::OsStr, meta: filemar_core::listing::ItemMeta| {
                 if stop.load(Ordering::Relaxed) {
                     return;
+                }
+                if meta.attrs & ATTR_DIRECTORY != 0 {
+                    // A folder named like an archive (`backup.zip/`) is no archive.
+                    crate::archive::note_folder(&folder, name);
                 }
                 batch.push_os(name, meta);
                 if streamed && batch.len() >= limit {

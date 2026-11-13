@@ -27,8 +27,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## File operations and archives
 
-- **Real folders with an archive ending count as archives** (`backup.zip/`): only the name is checked, so the folder
-  and everything below it is read-only, takes no drops and is not watched. `crates/filemar/src/archive.rs:22`
 - **Case-only renames fail on case-insensitive file systems under Linux** (FAT, exFAT, NTFS mounts): "already
   exists". `crates/filemar/src/list/rename.rs:130`, `crates/filemar-core/src/rename/execute.rs:51`
 - Copy engine: the tree is walked twice (totals, then the copy); set-id bits and the owner are not copied; a
