@@ -70,6 +70,10 @@ public static class Native {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT r, int size);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+    // The process of the foreground window (0 when there is none).
+    public static int ForegroundPid() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return (int)pid; }
 
     const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1;
     const uint KEYUP = 2, UNICODE = 4, EXTENDED = 1;
@@ -192,6 +196,12 @@ function Save-Shot([string]$Name) {
     $file = Join-Path $dir "$Name.png"
     try { $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() }
     Write-Output ("{0} ({1}x{2} at {3},{4})" -f $file, $area.Width, $area.Height, $area.X, $area.Y)
+}
+
+# With -Id, input goes out only while that process has the foreground: never into another app the user works in.
+if ($Id -and $Command -in @('click', 'dblclick', 'rclick', 'drag', 'keys', 'type')) {
+    $fg = [FilemarUi.Native]::ForegroundPid()
+    if ($fg -ne $Id) { throw "The foreground window belongs to process $fg, not ${Id}: no input sent." }
 }
 
 switch ($Command) {
