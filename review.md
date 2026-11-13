@@ -1184,6 +1184,27 @@ Checks 11–46 of `manual-checks.psd1`:
 - 24 Clipboard: passed, checked through the formats Explorer uses (an Explorer window opens in filemar while "Open
   folders with filemar" is on): Ctrl+C in filemar puts the file list with "Preferred DropEffect" 5 (copy) on the
   clipboard; a file list with effect 2 (cut, as Explorer's Ctrl+X) pasted with Ctrl+V in filemar moves the file.
+- 20 Recycle Bin: passed (Del, the Recycle Bin folder in filemar lists it with its original place, Restore puts it
+  back with its date).
+- 22 Show more options: the Windows menu opens for one item and its verbs work (Mount); not tried with two search
+  results.
+- 29 Quick look: text shows, arrow keys switch files, Esc closes and no `prevhost` stays behind. **New finding:**
+  the PDF goes to Edge's preview handler (`prevhost.exe` and WebView2 start), but the area stays empty after
+  12 s on the VM (WARP); not investigated.
+- 27 Preview pane: shows the PDF as text. By design: the pane passes `native = false`, Windows preview handlers are
+  used in quick look only (`docs/fileman-features.md` names them for quick look). The checklist expects handlers in
+  the pane: the check text or the design needs a decision.
+- 37 Disc: Mount from "Show more options" works, the drive appears in the navigation pane (as "DVD Drive (F:)",
+  without the label "FILEMAR_BD" that Explorer shows). **New bug:** Eject in filemar fails with "Cannot remove F:\:
+  Access is denied. (os error -2147024891)" – the KB165721 lock / dismount of the volume needs more rights than
+  a user has for a mounted image; Explorer ejects it (the image was dismounted by hand afterwards).
+- 41 Shells: PowerShell 7 starts in the folder, input, colors and line wrapping are right (cmd / Git Bash not tried).
+- 42 Terminal follows the list: passed once "Shell follows folder" is on (off by default, the check should say
+  so); `R&D 50%` arrives quoted with `Set-Location -LiteralPath`.
+- 43 No cd into a running program: passed (nothing typed into `ping -t`, after Ctrl+C the terminal follows again).
+- 13 Copy progress in the UI: the 2 GB `big.bin` (sparse) copies in under a second on the VM, so pause and cancel
+  cannot be caught by hand; the panel lists the operation as done. The engine's progress and cancel are covered by
+  the unit tests.
 - 12 Menus by keyboard: passed (F10 shows the bar and opens menus, arrows move, Right on a plain item goes to the
   next menu, Alt alone highlights "File" like Explorer). Deviation: one Esc closes the menu **and** leaves the
   bar's keyboard mode (Explorer goes back to the bar first); the self-test expects that on purpose.
@@ -1198,7 +1219,8 @@ Checks 11–46 of `manual-checks.psd1`:
   administrator (UAC on the secure desktop: needs the user), 39 share list and 40 network change (the VM is on the
   company network over RDP; unplugging would end the session), 44–46 plugins (Git / VLC / plugin packages not
   installed on the VM).
-- Not done yet: 20–23, 27–31, 33, 34, 37, 41–43 (stopped twice because the user was working on the desktop; the
+- Not done yet: 21 and 23 (drag between filemar and Explorer), 28 thumbnails (no pictures among the fixtures), 30
+  send to ZIP, 31 open with, 33 open folders with filemar, 34 start with Windows (stopped twice because the user was working on the desktop; the
   first time a click and three Tab keys went to another window, since then `ui.ps1` sends input with `-Id` only
   while that filemar process has the foreground).
 
@@ -1206,4 +1228,7 @@ New bugs found on the way:
 
 - The address bar takes "This PC" as a relative path (`C:\Windows\This PC`) instead of the virtual folder.
 - A folder that cannot be read shows the HRESULT as the OS code ("os error -2147024894"); the same conversion as
-  the copy bug above, elsewhere (folder reading).
+  the copy bug above, elsewhere (folder reading, eject: "os error -2147024891"). `windows/files.rs`
+  `win32_error` could serve every place that turns a `windows::core::Error` into an `io::Error`.
+- Eject of a mounted disc image fails (see 37).
+- A drive's label is missing in the navigation pane for a mounted image (see 37).
