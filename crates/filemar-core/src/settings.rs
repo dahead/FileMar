@@ -143,6 +143,19 @@ pub enum ReduceMotion {
     Off,
 }
 
+/// Where a new tab opens (Ctrl+T, the "+" button, "Open in new tab", middle click). Pinned tabs stay in front;
+/// a reopened closed tab returns to where it was, a duplicate stands right of its original.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NewTabPosition {
+    /// Right of the current tab (in its group when the new tab belongs to it).
+    #[default]
+    NextToCurrent,
+    /// At the left end, right of the pinned tabs.
+    Left,
+    /// At the right end.
+    Right,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -219,6 +232,8 @@ pub struct Settings {
     pub keep_running_in_tray: bool,
     /// Ask before closing three or more tabs at once (close other tabs, tabs to the right, close group).
     pub confirm_close_tabs: bool,
+    /// Where new tabs open.
+    pub new_tab_position: NewTabPosition,
     /// Tab titles show the folder's full path instead of its name (shortened in the middle when it does not fit).
     pub tab_title_full_path: bool,
     /// The file operations panel closes by itself shortly after all operations are done (not after errors).
@@ -299,6 +314,7 @@ impl Default for Settings {
             start_minimized: false,
             keep_running_in_tray: false,
             confirm_close_tabs: false,
+            new_tab_position: NewTabPosition::NextToCurrent,
             tab_title_full_path: false,
             ops_panel_auto_close: true,
             default_shell: String::new(),

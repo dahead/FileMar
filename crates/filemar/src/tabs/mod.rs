@@ -22,7 +22,7 @@ use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::history::History;
 use filemar_core::session::{TabGroup, TabState};
-use filemar_core::settings::ViewMode;
+use filemar_core::settings::{NewTabPosition, ViewMode};
 use gpui::{App, Entity};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -162,12 +162,23 @@ pub struct Tabs {
     pub changed: bool,
     /// Ask before closing many tabs at once (the setting, kept in sync by the window).
     pub confirm_close: bool,
+    /// Where [`Tabs::open`] puts a tab without a given place (the setting, kept in sync by the window).
+    pub new_tab_position: NewTabPosition,
 }
 
 impl Tabs {
     pub fn new(tabs: Vec<Tab>, groups: Vec<Group>, active: usize) -> Self {
         let bar = Default::default();
-        let mut t = Self { tabs, groups, active, closed: Vec::new(), bar, changed: false, confirm_close: false };
+        let mut t = Self {
+            tabs,
+            groups,
+            active,
+            closed: Vec::new(),
+            bar,
+            changed: false,
+            confirm_close: false,
+            new_tab_position: NewTabPosition::default(),
+        };
         if t.tabs.is_empty() {
             t.tabs.push(Tab::new(std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"))));
         }
@@ -221,9 +232,22 @@ impl Tabs {
         }
     }
 
-    /// Opens a tab for `path` at `at` (default: after the active tab), in `group`, and optionally shows it.
-    pub fn open(&mut self, path: PathBuf, at: Option<usize>, group: Option<String>, activate: bool) -> usize {
-        let at = at.unwrap_or(self.active + 1).min(self.tabs.len());
+    /// Opens a tab for `path` at `at` (default: where [`Tabs::new_tab_position`] says), in `group`, and optionally
+    /// shows it. At the left or right end the tab stays out of `group`: a group stays in one piece.
+    pub fn open(&mut self, path: PathBuf, at: Option<usize>, mut group: Option<String>, activate: bool) -> usize {
+        let at = match (at, self.new_tab_position) {
+            (Some(at), _) => at,
+            (None, NewTabPosition::NextToCurrent) => self.active + 1,
+            (None, NewTabPosition::Left) => {
+                group = None;
+                self.pinned_count()
+            }
+            (None, NewTabPosition::Right) => {
+                group = None;
+                self.tabs.len()
+            }
+        }
+        .min(self.tabs.len());
         let mut tab = Tab::new(path);
         tab.group = group;
         let id = tab.id;

@@ -212,3 +212,40 @@ fn collapsed_group_members_shrink_into_the_chip() {
     lay_out(&mut tabs, 1.0);
     assert_eq!(tabs.bar.items.iter().find(|i| i.key == b1).map(|i| i.w), Some(0.0));
 }
+
+/// Tabs: pinned, [a1 a2] (group a), plain; the first tab of group a is active.
+fn with_pinned(position: filemar_core::settings::NewTabPosition) -> Tabs {
+    let mut pinned = tab(None);
+    pinned.pinned = true;
+    let tabs = vec![pinned, tab(Some("a")), tab(Some("a")), tab(None)];
+    let mut tabs = Tabs::new(tabs, vec![group("a", (1, 2, 3))], 1);
+    tabs.new_tab_position = position;
+    tabs
+}
+
+#[test]
+fn new_tab_next_to_current_joins_the_current_group() {
+    let mut tabs = with_pinned(filemar_core::settings::NewTabPosition::NextToCurrent);
+    let at = tabs.open(PathBuf::from("/new"), None, Some("a".into()), false);
+    assert_eq!((at, tabs.tabs[at].group.as_deref()), (2, Some("a")));
+}
+
+#[test]
+fn new_tab_at_the_left_end_stays_behind_the_pinned_tabs_and_out_of_groups() {
+    let mut tabs = with_pinned(filemar_core::settings::NewTabPosition::Left);
+    let at = tabs.open(PathBuf::from("/new"), None, Some("a".into()), false);
+    assert_eq!((at, tabs.tabs[at].group.as_deref(), tabs.group_span("a")), (1, None, 2..4));
+}
+
+#[test]
+fn new_tab_at_the_right_end_is_last_and_out_of_groups() {
+    let mut tabs = with_pinned(filemar_core::settings::NewTabPosition::Right);
+    let at = tabs.open(PathBuf::from("/new"), None, Some("a".into()), true);
+    assert_eq!((at, tabs.active, tabs.tabs[at].group.as_deref()), (4, 4, None));
+}
+
+#[test]
+fn a_given_place_wins_over_the_setting() {
+    let mut tabs = with_pinned(filemar_core::settings::NewTabPosition::Right);
+    assert_eq!(tabs.open(PathBuf::from("/new"), Some(3), None, false), 3);
+}

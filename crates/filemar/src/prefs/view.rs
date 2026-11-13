@@ -143,7 +143,7 @@ impl SettingsDialog {
             Page::Favorites => places::favorites(self, r, s, cx),
             Page::Bookmarks => places::bookmarks(self, r, s, cx),
             Page::Shell => files::shell(r, s, cx),
-            Page::Windows => pages::windows(r, s),
+            Page::Windows => pages::windows(r, s, cx),
             Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),
             Page::Updates => updates::rows(r, s, self.update_host.clone(), self, window, cx),
             Page::Commands => custom::rows(self, r, s, window, cx),

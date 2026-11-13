@@ -74,9 +74,6 @@ Planned (user, 2026-11-13); starts when the user starts it.
 
 - [ ] **Text viewer plugin** (user, 2026-11-12): when the path of a text file is pasted into the address bar, a new
   tab opens with the file in a read-only text editor; the same for Markdown files.
-- [ ] **Where new tabs open** (user, 2026-11-13): a setting with three choices – next to the current tab (today,
-  `TabSet::open` inserts after the active tab), always at the left end, always at the right end. Pinned tabs stay in
-  front; a reopened closed tab keeps returning to where it was.
 - [ ] **Soak test:** the self-test in a loop for hours; own memory must stay flat.
 - [ ] **Release key:** the key in `assets/update-key.pub` is a test key without a passphrase. Before the first public
   signed release: make the real key with a passphrase, replace the line (a build only takes updates signed with the
