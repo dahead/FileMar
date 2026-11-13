@@ -79,6 +79,7 @@ impl Platform for WindowsPlatform {
             connect_server: false,
             system_pins: true,
             bookmarks: false,
+            preview_handlers: true,
         }
     }
 

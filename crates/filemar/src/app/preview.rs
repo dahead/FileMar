@@ -81,9 +81,23 @@ impl Root {
         }
         if let Some(pane) = self.previews.pane.clone() {
             let target = pinned(false, self).or(target);
-            pane.update(cx, |pane, cx| pane.set_target(target, cx));
+            let covered = self.covers_pane(quick_look_open);
+            pane.update(cx, |pane, cx| {
+                pane.set_target(target, cx);
+                pane.set_covered(covered, cx);
+            });
         }
         self.previews.quick_look.update(cx, |q, cx| q.set_target(look_target, cx));
+    }
+
+    /// Something of filemar's may lie over the preview pane, where the system's native preview would stay on top:
+    /// quick look, a dialog or question, a popup menu, a menu of the menu bar, the command palette.
+    fn covers_pane(&self, quick_look_open: bool) -> bool {
+        quick_look_open
+            || self.is_modal()
+            || self.menu.is_some()
+            || self.menu_bar.menu.is_some()
+            || self.palette.is_some()
     }
 
     /// What ends a plugin's preview: the active list and its selection.

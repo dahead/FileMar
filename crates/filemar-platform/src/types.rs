@@ -59,6 +59,9 @@ pub struct Capabilities {
     /// The system keeps a bookmarks file filemar lists and edits ([`crate::Platform::bookmarks`], Linux: the GTK
     /// bookmarks shared with Nautilus and the GTK file dialog).
     pub bookmarks: bool,
+    /// The system's preview handlers can show files in a native window ([`crate::Platform::attach_preview_host`],
+    /// Windows: PDF, Office, mail as in Explorer's preview pane).
+    pub preview_handlers: bool,
 }
 
 /// A change to the system's bookmarks ([`crate::Platform::edit_bookmarks`]). Entries are named by path, so a

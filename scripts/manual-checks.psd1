@@ -92,8 +92,8 @@
         ) }
         @{ Id = 'preview'; Title = 'Preview'; Checks = @(
             @{ Id = 'preview-handlers'; Title = 'Preview pane with Windows handlers'
-               Steps = 'Turn on the preview pane; select {fixtures}\preview\sample.pdf and an Office file of your own; switch fast between files; close the window while a preview shows.'
-               Expect = 'Previews show, nothing hangs, and no preview host process stays behind (Task Manager).' }
+               Steps = 'Turn on the preview pane and, in Settings -> Files and folders, "Use Windows previews in the preview pane" (off by default); select {fixtures}\preview\sample.pdf and an Office file of your own; switch fast between files; open a menu and quick look over the pane; turn the setting off and on again; close the window while a preview shows.'
+               Expect = 'Previews show and hide while a menu or quick look covers the pane; with the setting off the pane shows no Windows preview; nothing hangs, and no preview host process stays behind (Task Manager).' }
             @{ Id = 'thumbnails'; Title = 'Thumbnails'
                Steps = 'Open a folder with pictures and videos in the large icon view.'
                Expect = 'Thumbnails as in Explorer.' }

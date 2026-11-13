@@ -1,13 +1,15 @@
 //! Previews of the focused item: the preview pane right of the list (Alt+P, [`pane`]) and quick look (Space,
 //! [`quick_look`]), both showing images, text and folder contents (documents with a system thumbnail show that),
-//! and what plugins provide (Markdown, source code, JSON, tables, ZIP contents, hex dumps). Quick look leaves other types with a system preview handler
-//! (Windows: PDF, Office, mail) to it. Files are read by one worker per preview that always takes the newest
+//! and what plugins provide (Markdown, source code, JSON, tables, ZIP contents, hex dumps). Quick look (and the pane
+//! with the setting `pane_system_previews`) leaves other types with a system preview handler (Windows: PDF, Office,
+//! mail) to it, shown in a native window ([`native`]). Files are read by one worker per preview that always takes the newest
 //! request, so moving quickly through a list never queues up reads; everything is decoded and styled there.
 
 mod doc;
 mod folder;
 mod image_view;
 mod load;
+mod native;
 pub mod pane;
 mod plugin;
 pub mod quick_look;
@@ -48,6 +50,7 @@ struct Request {
     id: u64,
     path: PathBuf,
     is_dir: bool,
+    native: bool,
 }
 
 /// Owners of a [`Preview`] (pane, quick look): the body's listeners reach the preview through this.
@@ -62,7 +65,7 @@ pub struct Preview {
     requests: Option<Sender<Request>>,
     results: Option<Receiver<(u64, Loaded)>>,
     request_id: u64,
-    /// Types with a system preview handler are left to it (quick look).
+    /// Types with a system preview handler are left to it (quick look; the pane when the setting says so).
     native: bool,
     /// The state of the native preview, drawn below it (spinner, failure message).
     pub native_state: HostState,
@@ -115,6 +118,18 @@ impl Preview {
         self.native_area.get().filter(|_| matches!(self.content, Content::Native))
     }
 
+    /// Lets the system's preview handlers show the types they handle, or not; reloads the shown item when that
+    /// changes. Returns whether it changed.
+    pub fn set_native(&mut self, native: bool) -> bool {
+        if self.native == native {
+            return false;
+        }
+        self.native = native;
+        let target = self.target.take();
+        self.set_target(target);
+        true
+    }
+
     /// Shows `target` (path, is folder); loads it when it changed. Returns whether it changed.
     pub fn set_target(&mut self, target: Option<(PathBuf, bool)>) -> bool {
         if self.target == target {
@@ -131,7 +146,7 @@ impl Preview {
         }
         self.set_content(Content::Loading);
         if let Some(tx) = &self.requests {
-            let _ = tx.send(Request { id: self.request_id, path, is_dir });
+            let _ = tx.send(Request { id: self.request_id, path, is_dir, native: self.native });
         }
         true
     }
@@ -146,14 +161,14 @@ impl Preview {
     fn spawn_worker(&mut self) {
         let (req_tx, req_rx) = channel::<Request>();
         let (res_tx, res_rx) = channel();
-        let (platform, native, wake) = (self.platform, self.native, self.wake.clone());
+        let (platform, wake) = (self.platform, self.wake.clone());
         let spawned = std::thread::Builder::new().name("preview".into()).spawn(move || {
             while let Ok(mut request) = req_rx.recv() {
                 // Only the newest request matters.
                 while let Ok(newer) = req_rx.try_recv() {
                     request = newer;
                 }
-                let loaded = load::load(platform, &request.path, request.is_dir, native);
+                let loaded = load::load(platform, &request.path, request.is_dir, request.native);
                 if res_tx.send((request.id, loaded)).is_err() {
                     return;
                 }

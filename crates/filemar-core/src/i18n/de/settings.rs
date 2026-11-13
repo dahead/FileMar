@@ -62,6 +62,11 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Columns of the details view", "Spalten der Detailansicht"),
     ("Shown only in cloud folders (OneDrive).", "Nur in Cloud-Ordnern (OneDrive) sichtbar."),
     ("Panes", "Bereiche"),
+    ("Use Windows previews in the preview pane", "Windows-Vorschauen im Vorschaufenster verwenden"),
+    (
+        "PDF, Office documents and mail as in Explorer. Each preview starts a program, which costs time and memory; quick look always uses them.",
+        "PDF, Office-Dokumente und E-Mails wie im Explorer. Jede Vorschau startet ein Programm, das kostet Zeit und Speicher; die Schnellvorschau verwendet sie immer.",
+    ),
     // Shell
     ("Looking for installed shells …", "Installierte Shells werden gesucht …"),
     (

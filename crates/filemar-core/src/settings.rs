@@ -191,6 +191,9 @@ pub struct Settings {
     /// Preview pane right of the list, and its width (0 = default).
     pub show_preview: bool,
     pub preview_width: f32,
+    /// The preview pane lets the system's preview handlers show the types they handle (Windows: PDF, Office, mail);
+    /// off by default because they start a program per file. Quick look always uses them.
+    pub pane_system_previews: bool,
 
     // Sidebar
     pub show_sidebar: bool,
@@ -281,6 +284,7 @@ impl Default for Settings {
             search_recursive: false,
             show_preview: false,
             preview_width: 0.0,
+            pane_system_previews: false,
             show_sidebar: true,
             show_status_bar: true,
             show_command_bar: true,
