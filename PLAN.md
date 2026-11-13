@@ -1331,7 +1331,7 @@ Decided by the user (2026-11-13): filemar keeps only the essential features; the
 
 - [x] (2026-11-13, Linux checked headless) `markdown`: the Markdown preview (headings, lists, quotes, code blocks, inline code, bold) as a preview
   provider; without it filemar shows Markdown as plain text.
-- [ ] `code-preview`: syntax highlighting, JSON (pretty-printed, colored), CSV / TSV as a table, hex dumps and the
+- [x] (2026-11-13, Linux checked headless) `code-preview`: syntax highlighting, JSON (pretty-printed, colored), CSV / TSV as a table, hex dumps and the
   contents of ZIP files as preview providers; filemar keeps images, plain text, folder contents, system thumbnails
   and the Windows preview handlers (opening and extracting ZIP files stays in filemar).
 - [ ] `media-columns`: the columns "Dimensions" and "Duration" (core `media`), from folder data for the whole folder

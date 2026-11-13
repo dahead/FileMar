@@ -1,7 +1,7 @@
 //! Reading a file for the preview, on a worker thread: images are decoded (or the system thumbnail is used),
-//! text is read up to a limit and recognized as plain text or JSON (pretty-printed); Markdown is plain text unless
-//! the Markdown plugin shows it. Everything the UI thread needs is prepared here: styled lines ([`TextDoc`]) and
-//! images in GPUI's BGRA format.
+//! text is read up to a limit and shown as plain text. Markdown, source code, JSON, tables, ZIP contents and hex dumps
+//! come from plugins (Markdown, code and data preview), which are asked first. Everything the UI thread needs is
+//! prepared here: styled lines ([`TextDoc`]) and images in GPUI's BGRA format.
 
 use super::doc::{self, TextDoc};
 use crate::theme::metrics as m;
@@ -15,19 +15,6 @@ use std::sync::Arc;
 const IMAGE_MAX: u32 = 2048;
 /// Text previews show at most this many lines.
 const MAX_LINES: usize = 3000;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Syntax {
-    Plain,
-    Json,
-    /// Source code with this comment style.
-    Code(super::highlight::CommentStyle),
-    /// Folder or archive contents (folders highlighted).
-    Listing,
-    /// An aligned table (the first line is the header).
-    Table,
-    Hex,
-}
 
 pub enum Loaded {
     Text {
@@ -108,13 +95,6 @@ const TEXT_EXTENSIONS: &[&str] = &[
     "srt",
 ];
 
-fn syntax_of(ext: &str) -> Syntax {
-    match ext {
-        "json" | "jsonc" => Syntax::Json,
-        _ => super::highlight::style_of(ext).map_or(Syntax::Plain, Syntax::Code),
-    }
-}
-
 /// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
 /// images and known text types, like FileMan's quick look).
 pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) -> Loaded {
@@ -124,10 +104,7 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
         return loaded;
     }
     if is_dir {
-        return super::formats::folder(platform, path);
-    }
-    if ext == "zip" {
-        return super::formats::zip(path);
+        return super::folder::folder(platform, path);
     }
     if filemar_platform::thumbnail::is_image_ext(&ext) {
         let original = image_dimensions(path);
@@ -140,33 +117,16 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
         return Loaded::Native;
     }
     match read_text(path, m::PREVIEW_MAX_TEXT) {
-        Ok(Some((text, truncated))) if matches!(ext.as_str(), "csv" | "tsv") => {
-            super::formats::table(&text, if ext == "tsv" { '\t' } else { ',' }, truncated)
-        }
         Ok(Some((text, truncated))) if known_text || !text.is_empty() => {
-            let syntax = syntax_of(&ext);
-            let text = if syntax == Syntax::Json && !truncated { pretty_json(&text).unwrap_or(text) } else { text };
             let (text, cut) = limit_lines(text);
-            Loaded::Text { doc: build(&text, syntax), truncated: truncated || cut, caption: None }
+            Loaded::Text { doc: doc::plain(&text), truncated: truncated || cut, caption: None }
         }
         Ok(_) => match platform.thumbnail(path, 512) {
             // Documents with a system thumbnail (PDF, Office, video).
             Some(image) => image_loaded(image, None),
-            None => super::formats::hex(path),
+            None => Loaded::Message(filemar_core::i18n::t("No preview for this file type").into()),
         },
         Err(e) => Loaded::Message(filemar_core::tf!("Cannot read the file: {}", e)),
-    }
-}
-
-/// Styled lines for `text`.
-pub fn build(text: &str, syntax: Syntax) -> TextDoc {
-    match syntax {
-        Syntax::Plain => doc::plain(text),
-        Syntax::Json => doc::json(text),
-        Syntax::Code(style) => super::highlight::code(text, style),
-        Syntax::Listing => doc::listing(text),
-        Syntax::Table => doc::table(text),
-        Syntax::Hex => doc::hex(text),
     }
 }
 
@@ -213,11 +173,6 @@ fn read_text(path: &Path, max: usize) -> std::io::Result<Option<(String, bool)>>
         }
     };
     Ok(Some((text.trim_start_matches('\u{feff}').to_owned(), truncated)))
-}
-
-fn pretty_json(text: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_str(text).ok()?;
-    serde_json::to_string_pretty(&value).ok()
 }
 
 fn limit_lines(text: String) -> (String, bool) {

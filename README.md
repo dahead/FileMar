@@ -67,7 +67,7 @@ The first build takes several minutes. More in [docs/development.md](docs/develo
 | **Search** | Filter as you type, search subfolders, search file contents |
 | **Quick filters** | By size, date and type |
 | **Archives** | Open ZIP and tar archives like folders, extract 7z |
-| **Quick look** | Space previews images, text and code (Markdown with the Markdown plugin) |
+| **Quick look** | Space previews images, text and folders (Markdown, code, JSON, tables and ZIP contents with plugins) |
 | **Preview pane** | The selected file beside the list |
 | **Embedded terminals** | Your shell as a tab or split beside the files |
 | **Properties** | Sizes, dates, permissions and file hashes |
@@ -77,7 +77,7 @@ The first build takes several minutes. More in [docs/development.md](docs/develo
 | **Themes** | Light, dark and eight color schemes |
 | **Custom commands** | Your own programs and scripts in menus and the toolbar |
 | **Keyboard shortcuts** | Every command, freely assignable |
-| **Plugins** | Git status, file tags, duplicate finder, Blu-ray playback, Markdown preview |
+| **Plugins** | Git status, file tags, duplicate finder, Blu-ray playback, Markdown preview, code and data preview |
 | **Languages** | English and German |
 
 ## Why filemar

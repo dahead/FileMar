@@ -1,0 +1,20 @@
+# filemar's code and data preview plugin: syntax highlighting, JSON, CSV / TSV tables, ZIP contents and hex dumps in
+# the preview pane and quick look. A separate package (plugin.toml, scripts/plugins.py); its version is the one in
+# plugin.toml.
+[package]
+name = "filemar-code-preview-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_code_preview"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }
+serde_json = "1.0.154"
+# Only the ZIP file's directory is read, nothing is unpacked.
+zip = { version = "9.4.1", default-features = false }

@@ -1,0 +1,8 @@
+# German texts of the code and data preview plugin (filemar's plugin translations: English = German).
+"Only the beginning of the file is shown." = "Nur der Anfang der Datei wird angezeigt."
+"ZIP file: {} files, {} unpacked" = "ZIP-Datei: {} Dateien, {} entpackt"
+"{} rows, {} columns" = "{} Zeilen, {} Spalten"
+"Binary file, {}" = "Binärdatei, {}"
+"Cannot read the ZIP file: {}" = "Die ZIP-Datei kann nicht gelesen werden: {}"
+"Cannot read the file: {}" = "Die Datei kann nicht gelesen werden: {}"
+"bytes" = "Bytes"

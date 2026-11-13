@@ -1938,6 +1938,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "filemar-code-preview-plugin"
+version = "1.0.0"
+dependencies = [
+ "filemar-plugin-api",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
 name = "filemar-core"
 version = "0.3.0"
 dependencies = [

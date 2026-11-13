@@ -1,12 +1,11 @@
 //! Previews of the focused item: the preview pane right of the list (Alt+P, [`pane`]) and quick look (Space,
-//! [`quick_look`]), both showing images, text, JSON, source code, tables, folder and ZIP contents and hex
-//! dumps (documents with a system thumbnail show that). Quick look leaves other types with a system preview handler
+//! [`quick_look`]), both showing images, text and folder contents (documents with a system thumbnail show that),
+//! and what plugins provide (Markdown, source code, JSON, tables, ZIP contents, hex dumps). Quick look leaves other types with a system preview handler
 //! (Windows: PDF, Office, mail) to it. Files are read by one worker per preview that always takes the newest
 //! request, so moving quickly through a list never queues up reads; everything is decoded and styled there.
 
 mod doc;
-mod formats;
-mod highlight;
+mod folder;
 mod image_view;
 mod load;
 pub mod pane;

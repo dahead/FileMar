@@ -1,7 +1,6 @@
 //! A text preview as styled lines, built on the preview worker: every line keeps its text and runs of token kinds
-//! ([`Tok`]); the colors are picked when drawing, so a theme change needs no reload. Plain text, folder listings,
-//! tables, hex dumps and JSON are built here, source code in [`super::highlight`], documents of plugins (such as the
-//! Markdown plugin) in [`super::plugin`].
+//! ([`Tok`]); the colors are picked when drawing, so a theme change needs no reload. Plain text and folder listings
+//! are built here, documents of plugins (Markdown, code and data previews) in [`super::plugin`].
 
 use gpui::SharedString;
 
@@ -16,8 +15,6 @@ pub enum Tok {
     Str,
     Number,
     Keyword,
-    /// JSON object keys.
-    Key,
     /// Inline code in a document (monospace on a tinted background).
     Code,
     /// A line of a code block in a document.
@@ -27,7 +24,7 @@ pub enum Tok {
 /// How a whole line is set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineStyle {
-    /// Monospace (plain text, code, listings, tables, hex).
+    /// Monospace (plain text, listings, code and tables of plugins).
     Mono,
     /// Proportional body text (documents of plugins).
     Body,
@@ -120,7 +117,7 @@ pub fn plain(text: &str) -> TextDoc {
     b.finish(true)
 }
 
-/// Folder and archive contents: folders (ending in a separator) in the text color, files dimmer, sizes dimmest.
+/// Folder contents: folders (ending in a separator) in the text color, files dimmer, sizes dimmest.
 pub fn listing(text: &str) -> TextDoc {
     let mut b = DocBuilder::new(LineStyle::Mono);
     for line in text.lines() {
@@ -134,79 +131,6 @@ pub fn listing(text: &str) -> TextDoc {
         }
         b.end_line();
     }
-    b.finish(true)
-}
-
-/// A table: the header line in the accent color.
-pub fn table(text: &str) -> TextDoc {
-    let mut b = DocBuilder::new(LineStyle::Mono);
-    let (head, body) = text.split_once('\n').unwrap_or((text, ""));
-    b.push(head, Tok::Accent);
-    b.end_line();
-    b.push(body, Tok::Text);
-    b.finish(false)
-}
-
-/// A hex dump: offsets and characters dimmer than the bytes.
-pub fn hex(text: &str) -> TextDoc {
-    let mut b = DocBuilder::new(LineStyle::Mono);
-    for line in text.lines() {
-        let (offset, rest) = line.split_at(line.len().min(10));
-        let split = rest.len().min(50);
-        b.push(offset, Tok::Tertiary);
-        b.push(&rest[..split], Tok::Text);
-        b.push(&rest[split..], Tok::Secondary);
-        b.end_line();
-    }
-    b.finish(false)
-}
-
-pub fn json(text: &str) -> TextDoc {
-    let mut b = DocBuilder::new(LineStyle::Mono);
-    let bytes = text.as_bytes();
-    let (mut i, mut start) = (0, 0);
-    let flush = |b: &mut DocBuilder, from: usize, to: usize, tok: Tok| {
-        if to > from {
-            b.push(&text[from..to], tok);
-        }
-    };
-    while i < bytes.len() {
-        match bytes[i] {
-            b'"' => {
-                flush(&mut b, start, i, Tok::Secondary);
-                let mut j = i + 1;
-                while j < bytes.len() && bytes[j] != b'"' {
-                    j += if bytes[j] == b'\\' { 2 } else { 1 };
-                }
-                let end = (j + 1).min(bytes.len());
-                let tok = if text[end..].trim_start().starts_with(':') { Tok::Key } else { Tok::Str };
-                flush(&mut b, i, end, tok);
-                i = end;
-                start = i;
-            }
-            b'-' | b'0'..=b'9' => {
-                flush(&mut b, start, i, Tok::Secondary);
-                let mut j = i + 1;
-                while j < bytes.len() && matches!(bytes[j], b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-') {
-                    j += 1;
-                }
-                flush(&mut b, i, j, Tok::Number);
-                i = j;
-                start = i;
-            }
-            b't' | b'f' | b'n'
-                if text[i..].starts_with("true") || text[i..].starts_with("false") || text[i..].starts_with("null") =>
-            {
-                flush(&mut b, start, i, Tok::Secondary);
-                let len = if text[i..].starts_with("false") { 5 } else { 4 };
-                flush(&mut b, i, i + len, Tok::Accent);
-                i += len;
-                start = i;
-            }
-            _ => i += 1,
-        }
-    }
-    flush(&mut b, start, bytes.len(), Tok::Secondary);
     b.finish(true)
 }
 

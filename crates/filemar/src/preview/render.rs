@@ -19,13 +19,10 @@ struct SyntaxColors {
     string: u32,
     number: u32,
     keyword: u32,
-    key: u32,
 }
 
-const DARK: SyntaxColors =
-    SyntaxColors { comment: 0x6A9955, string: 0xCE9178, number: 0xB5CEA8, keyword: 0x569CD6, key: 0x9CDCFE };
-const LIGHT: SyntaxColors =
-    SyntaxColors { comment: 0x008000, string: 0xA31515, number: 0x098658, keyword: 0x0000FF, key: 0x00519E };
+const DARK: SyntaxColors = SyntaxColors { comment: 0x6A9955, string: 0xCE9178, number: 0xB5CEA8, keyword: 0x569CD6 };
+const LIGHT: SyntaxColors = SyntaxColors { comment: 0x008000, string: 0xA31515, number: 0x098658, keyword: 0x0000FF };
 
 fn color(tok: Tok, p: &Palette) -> Rgba {
     let s = if p.dark { &DARK } else { &LIGHT };
@@ -38,7 +35,6 @@ fn color(tok: Tok, p: &Palette) -> Rgba {
         Tok::Str => rgb(s.string),
         Tok::Number => rgb(s.number),
         Tok::Keyword => rgb(s.keyword),
-        Tok::Key => rgb(s.key),
     }
 }
 

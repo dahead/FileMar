@@ -1,7 +1,8 @@
-//! Light syntax highlighting for source code in the preview: comments, strings, numbers and keywords, with one
-//! generic tokenizer per comment style (no grammar per language – fast and good enough for a glance).
+//! Light syntax highlighting for source code: comments, strings, numbers and keywords, with one generic tokenizer
+//! per comment style (no grammar per language – fast and good enough for a glance).
 
-use super::doc::{DocBuilder, LineStyle, TextDoc, Tok};
+use crate::doc::Builder;
+use filemar_plugin_api::{DocLine, SpanStyle};
 
 /// How a language writes comments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,18 +17,58 @@ pub enum CommentStyle {
     Markup,
 }
 
-/// The comment style for a file extension, if it is source code.
+/// Extensions of source code by comment style.
+const LANGUAGES: [(CommentStyle, &[&str]); 4] = [
+    (
+        CommentStyle::Slashes,
+        &[
+            "rs", "c", "h", "cpp", "hpp", "cc", "cs", "java", "kt", "go", "js", "ts", "tsx", "jsx", "swift", "gradle",
+            "css", "jsonc", "dart", "scala",
+        ],
+    ),
+    (
+        CommentStyle::Hash,
+        &[
+            "sh",
+            "bash",
+            "zsh",
+            "fish",
+            "py",
+            "rb",
+            "toml",
+            "yaml",
+            "yml",
+            "ps1",
+            "psm1",
+            "conf",
+            "cfg",
+            "ini",
+            "properties",
+            "env",
+            "gitignore",
+            "gitattributes",
+            "editorconfig",
+            "desktop",
+            "service",
+            "r",
+            "pl",
+            "nix",
+            "mk",
+            "cmake",
+        ],
+    ),
+    (CommentStyle::Dashes, &["sql", "lua", "hs"]),
+    (CommentStyle::Markup, &["xml", "html", "htm", "svg", "xaml", "csproj", "props", "vue"]),
+];
+
+/// The comment style for a (lowercase) file extension, if it is source code.
 pub fn style_of(ext: &str) -> Option<CommentStyle> {
-    Some(match ext {
-        "rs" | "c" | "h" | "cpp" | "hpp" | "cc" | "cs" | "java" | "kt" | "go" | "js" | "ts" | "tsx" | "jsx"
-        | "swift" | "gradle" | "css" | "jsonc" | "dart" | "scala" => CommentStyle::Slashes,
-        "sh" | "bash" | "zsh" | "fish" | "py" | "rb" | "toml" | "yaml" | "yml" | "ps1" | "psm1" | "conf" | "cfg"
-        | "ini" | "properties" | "env" | "gitignore" | "gitattributes" | "editorconfig" | "desktop" | "service"
-        | "r" | "pl" | "nix" | "mk" | "cmake" => CommentStyle::Hash,
-        "sql" | "lua" | "hs" => CommentStyle::Dashes,
-        "xml" | "html" | "htm" | "svg" | "xaml" | "csproj" | "props" | "vue" => CommentStyle::Markup,
-        _ => return None,
-    })
+    LANGUAGES.iter().find(|(_, exts)| exts.contains(&ext)).map(|(style, _)| *style)
+}
+
+/// Every extension of source code.
+pub fn extensions() -> impl Iterator<Item = &'static str> {
+    LANGUAGES.iter().flat_map(|(_, exts)| exts.iter().copied())
 }
 
 const KEYWORDS: &[&str] = &[
@@ -125,9 +166,9 @@ const KEYWORDS: &[&str] = &[
 ];
 
 /// `text` highlighted for `style`.
-pub fn code(text: &str, style: CommentStyle) -> TextDoc {
-    let mut job = DocBuilder::new(LineStyle::Mono);
-    let put = |job: &mut DocBuilder, s: &str, tok: Tok| job.push(s, tok);
+pub fn code(text: &str, style: CommentStyle) -> Vec<DocLine> {
+    let mut job = Builder::new();
+    let put = |job: &mut Builder, s: &str, tok: SpanStyle| job.push(s, tok);
     let (line_comment, block): (&str, Option<(&str, &str)>) = match style {
         CommentStyle::Slashes => ("//", Some(("/*", "*/"))),
         CommentStyle::Hash => ("#", None),
@@ -139,26 +180,29 @@ pub fn code(text: &str, style: CommentStyle) -> TextDoc {
     let mut plain_len = 0;
     while !rest.is_empty() {
         let token_end = if rest.starts_with(line_comment) {
-            Some((rest.find('\n').unwrap_or(rest.len()), Tok::Comment))
+            Some((rest.find('\n').unwrap_or(rest.len()), SpanStyle::Comment))
         } else if let Some((open, close)) = block.filter(|(open, _)| rest.starts_with(open)) {
-            Some((rest[open.len()..].find(close).map_or(rest.len(), |e| open.len() + e + close.len()), Tok::Comment))
+            Some((
+                rest[open.len()..].find(close).map_or(rest.len(), |e| open.len() + e + close.len()),
+                SpanStyle::Comment,
+            ))
         } else if rest.starts_with(['"', '\'', '`']) && !apostrophe(rest, style) {
-            Some((string_end(rest), Tok::Str))
+            Some((string_end(rest), SpanStyle::String))
         } else if rest.starts_with(|ch: char| ch.is_ascii_digit()) && !prev_is_word(plain_start, plain_len) {
             Some((
                 rest.find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '.' || ch == '_')).unwrap_or(rest.len()),
-                Tok::Number,
+                SpanStyle::Number,
             ))
         } else if rest.starts_with(|ch: char| ch.is_alphabetic() || ch == '_') && !prev_is_word(plain_start, plain_len)
         {
             let end = rest.find(|ch: char| !(ch.is_alphanumeric() || ch == '_')).unwrap_or(rest.len());
-            KEYWORDS.contains(&&rest[..end]).then_some((end, Tok::Keyword)).or(Some((end, Tok::Text)))
+            KEYWORDS.contains(&&rest[..end]).then_some((end, SpanStyle::Keyword)).or(Some((end, SpanStyle::Text)))
         } else {
             None
         };
         match token_end {
             Some((end, tok)) => {
-                put(&mut job, &plain_start[..plain_len], Tok::Text);
+                put(&mut job, &plain_start[..plain_len], SpanStyle::Text);
                 put(&mut job, &rest[..end], tok);
                 rest = &rest[end..];
                 plain_start = rest;
@@ -171,8 +215,8 @@ pub fn code(text: &str, style: CommentStyle) -> TextDoc {
             }
         }
     }
-    put(&mut job, &plain_start[..plain_len], Tok::Text);
-    job.finish(true)
+    put(&mut job, &plain_start[..plain_len], SpanStyle::Text);
+    job.finish()
 }
 
 /// A `'` that does not start a string: in markup, and in C-like code anything but a short char literal
@@ -212,16 +256,7 @@ mod tests {
 
     /// The runs of `text` as strings (neighbors of the same kind form one run).
     fn sections(text: &str, style: CommentStyle) -> Vec<String> {
-        let doc = code(text, style);
-        let mut out = Vec::new();
-        for line in &doc.lines {
-            let mut at = 0;
-            for &(len, _) in &line.spans {
-                out.push(line.text[at..at + len as usize].to_owned());
-                at += len as usize;
-            }
-        }
-        out
+        code(text, style).into_iter().flat_map(|line| line.spans.into_iter().map(|(s, _)| s)).collect()
     }
 
     #[test]
