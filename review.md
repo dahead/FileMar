@@ -1063,3 +1063,53 @@ the `install.ps1` findings under "Scripts, self-test and tests"; `install.sh` st
 person is `scripts/manual-checks.ps1` with the list in `scripts/manual-checks.psd1` (46 checks in 9 topics, test
 files prepared, answers recorded). None of it has run on Windows yet; the Windows tests pass clippy on Linux
 (`scripts/test.sh --cross`).
+
+### Results of the first Windows run (2026-11-13, VM, commit 558ebac)
+
+The user ran `scripts/windows-checks.ps1` and stopped the checks by hand after check 11 of 46. The other 35
+checks are too much to do by hand: they stay in the list, but do not ask for a complete run again.
+
+Bugs the user found by hand:
+
+- **Maximize button:** a single click does nothing. Only a double click on the button maximizes, probably
+  because the title bar's double-click handling takes the first click.
+- **Snap keys:** Win+Up, Win+Down, Win+Left and Win+Right do nothing. Dragging the window against a screen edge
+  does not snap it either.
+- **Status bar:** after the status bar is turned off and on again, its right-hand part (the text and the "snap
+  edges") is drawn at the left of the status bar instead of at the right.
+- **Tray:** the user found no "keep running in the tray" option in the settings. It is on the page "Windows and
+  tray" (`prefs/pages.rs` `windows`) and stays greyed out until "Show an icon in the notification area" is on, so
+  it is hard to find. The page name and the dependency need a look.
+- **Second start (bug in the checklist):** the step text `"…\filemar.exe" C:\Windows` only echoes the string in
+  PowerShell. It needs `& "…\filemar.exe" C:\Windows`. Not yet checked with the right command.
+
+Skipped by the user: AltGr characters, undo and redo in a text field, input method. Passed: title bar
+double-click, frame and theme.
+
+Automated part (`test.ps1 -Release`):
+
+- **`cargo test` failed in `filemar-core` on Windows.** In
+  `update::plugin::tests::a_web_file_may_not_name_local_or_unencrypted_packages` and
+  `update::tests::a_web_manifest_may_not_name_local_or_unencrypted_packages`, a package next to an update file on
+  a share comes out as `/srv/up\f.tar.gz`, because the join uses `\` on Windows. The tests expect `/`.
+- **The Windows-only tests probably did not run.** `cargo test --workspace` stops after the first failing test
+  binary, so the platform crate (`windows/files_tests.rs`, `shell_tests.rs`, `pty_tree`, `local_socket`) is
+  most likely still untested. `test.ps1` and `test.sh` should pass `--no-fail-fast`.
+- **Self-test, group "Plugin API":** 98 passed, 1 failed. The FAILED line is only in the VM's
+  `target\selftest\20261113-080844\selftest.log`.
+- **Self-test, memory budget (release build, VM with WARP):**
+  - own memory with the 100k virtual folder is 141.6 MB;
+  - at the end it is 108.4 MB;
+  - the budget is 100 MB.
+  These are phase 17's open Windows memory numbers.
+
+Install (`check-install.ps1`, 30 of 33 passed), all three failures in the check script:
+
+- **"PATH stays an expandable string" after the first install: `String`.** The install folder was already on the
+  VM's PATH, which was a `REG_SZ` (from an older install), so `install.ps1` did not write it. After the uninstall
+  and the second install, the PATH is an `ExpandString`. `install.ps1` should also repair the value's kind when
+  the folder is already there.
+- **"folder association undone (Directory / CLSID…)": the default verb is 'FileMan', expected 'filemar'.** The VM
+  already had "Open folders with filemar" on (default `filemar`, `filemarPrevious` = `FileMan`). The uninstall
+  correctly brought back FileMan. The check took the default before the test (`filemar`) as the expected value;
+  when that default is `filemar`, it should expect `filemarPrevious` instead.
