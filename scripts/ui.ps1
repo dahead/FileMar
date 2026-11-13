@@ -128,10 +128,11 @@ public static class Native {
         return found.ToArray();
     }
 
-    // Foreground rules: a process may only take the foreground after input of its own; an Alt tap counts.
+    // Foreground rules: a process may only take the foreground after input of its own. An F24 tap counts and,
+    // unlike Alt, does nothing in the app (Alt alone toggles filemar's menu bar).
     public static void Focus(IntPtr h) {
         if (IsIconic(h)) ShowWindow(h, 9);
-        Send(new List<INPUT> { Key(0x12, 0, 0), Key(0x12, 0, KEYUP) });
+        Send(new List<INPUT> { Key(0x87, 0, 0), Key(0x87, 0, KEYUP) });
         SetForegroundWindow(h);
     }
 }
