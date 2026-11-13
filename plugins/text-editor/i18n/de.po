@@ -1,0 +1,36 @@
+# German texts of the text editor plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "The file cannot be read: {}"
+msgstr "Die Datei kann nicht gelesen werden: {}"
+
+msgid "The file could not be saved: {}"
+msgstr "Die Datei konnte nicht gespeichert werden: {}"
+
+msgid "{} cannot be saved in the file's encoding (Latin-1)."
+msgstr "{} kann in der Kodierung der Datei (Latin-1) nicht gespeichert werden."
+
+msgid "{} · Only the beginning of the file is shown; it is too large to edit."
+msgstr "{} · Nur der Anfang der Datei wird angezeigt; sie ist zu groß zum Bearbeiten."
+
+msgid "Western (Latin-1)"
+msgstr "Westeuropäisch (Latin-1)"
+
+msgid "UTF-8 with BOM"
+msgstr "UTF-8 mit BOM"
+
+msgid "Open in new tab"
+msgstr "In neuem Tab öffnen"
+
+msgid "Opens the text file in a tab of its own."
+msgstr "Öffnet die Textdatei in einem eigenen Tab."
+
+msgid "{} cannot be opened in a new tab: {}"
+msgstr "{} kann nicht in einem neuen Tab geöffnet werden: {}"
+
+msgid "No text file is selected."
+msgstr "Keine Textdatei ausgewählt."

@@ -12,6 +12,7 @@ use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::ViewMode;
+use filemar_core::tr_mark;
 use gpui::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div, px,
@@ -50,14 +51,14 @@ const VIEW_MENU: &[Option<Cmd>] = &[
 
 /// The toggle buttons on the right (`None`: a divider): id, glyph, command, tooltip.
 const TOGGLES: &[Option<(&str, Glyph, Cmd, &str)>] = &[
-    Some(("favorite", Glyph::Star, Cmd::ToggleFavorite, "Add to favorites")),
-    Some(("hidden", Glyph::Eye, Cmd::HiddenItems, "Show hidden items")),
+    Some(("favorite", Glyph::Star, Cmd::ToggleFavorite, tr_mark!("Add to favorites"))),
+    Some(("hidden", Glyph::Eye, Cmd::HiddenItems, tr_mark!("Show hidden items"))),
     None,
-    Some(("nav_pane", Glyph::NavPane, Cmd::Sidebar, "Navigation pane")),
-    Some(("preview_pane", Glyph::PreviewPane, Cmd::PreviewPane, "Preview pane")),
-    Some(("command_bar", Glyph::CommandBar, Cmd::CommandBar, "Command bar")),
+    Some(("nav_pane", Glyph::NavPane, Cmd::Sidebar, tr_mark!("Navigation pane"))),
+    Some(("preview_pane", Glyph::PreviewPane, Cmd::PreviewPane, tr_mark!("Preview pane"))),
+    Some(("command_bar", Glyph::CommandBar, Cmd::CommandBar, tr_mark!("Command bar"))),
     None,
-    Some(("shell", Glyph::Terminal, Cmd::ToggleShell, "Show or hide the shell")),
+    Some(("shell", Glyph::Terminal, Cmd::ToggleShell, tr_mark!("Show or hide the shell"))),
 ];
 
 /// The drop-down menu open under a command bar button.
@@ -75,7 +76,7 @@ impl Root {
         let compact = window.viewport_size().width < px(m::COMMAND_BAR_COMPACT);
         let label = |text: &'static str| (!compact).then(|| t(text));
         let mut left = div().flex().flex_1().min_w_0().overflow_hidden().items_center().gap(px(2.0));
-        let new = Item::icon("new", Glyph::New).dropdown().label(label("New"));
+        let new = Item::icon("new", Glyph::New).dropdown().label(label(tr_mark!("New")));
         left = left.child(self.drop_down(
             "new",
             new.tooltip(t("New: folder, text document, tab, window")),
@@ -97,10 +98,12 @@ impl Root {
             left = left.child(self.run_button(item, cmd, p, cx));
         }
         left = left.child(toolbar::divider(p));
-        let sort = Item::icon("sort", Glyph::Sort).dropdown().label(label("Sort")).tooltip(t("Sort"));
+        let sort = Item::icon("sort", Glyph::Sort).dropdown().label(label(tr_mark!("Sort"))).tooltip(t("Sort"));
         left = left.child(self.drop_down("sort", sort, DropDown::Commands(SORT_MENU), p, cx));
-        let view =
-            Item::icon("view", Glyph::View).dropdown().label(label("View")).tooltip(t("View (Ctrl+mouse wheel)"));
+        let view = Item::icon("view", Glyph::View)
+            .dropdown()
+            .label(label(tr_mark!("View")))
+            .tooltip(t("View (Ctrl+mouse wheel)"));
         left = left.child(self.drop_down("view", view, DropDown::Commands(VIEW_MENU), p, cx));
         for (i, name, program, enabled) in self.custom_buttons(cx) {
             let mut item = Item::icon(("custom", i), Glyph::New).tooltip(name.clone()).enabled(enabled);

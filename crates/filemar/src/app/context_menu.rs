@@ -8,6 +8,7 @@ use crate::commands::{COMMANDS, Cmd, Command};
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
+use filemar_core::tr_mark;
 use gpui::{Context, Entity, Pixels, Point, Window};
 
 /// Builds the menu: entries grouped, a separator between groups.
@@ -245,7 +246,7 @@ impl MenuBuilder<'_> {
             self.entry(1, Cmd::PasteIntoFolder);
         }
         self.entry(1, Cmd::CopyPath);
-        self.submenu(1, "Copy path as");
+        self.submenu(1, tr_mark!("Copy path as"));
         if files > 0 {
             self.entry(1, Cmd::CopyHash);
         }
@@ -269,7 +270,7 @@ impl MenuBuilder<'_> {
             self.entry(3, Cmd::AddToFavorites);
         }
         if folders > 0 && folders == count {
-            self.submenu(3, "Folder color");
+            self.submenu(3, tr_mark!("Folder color"));
         }
         self.custom_entries(4);
         self.plugin_entries(4, true);
@@ -315,20 +316,20 @@ impl MenuBuilder<'_> {
 
     fn background_menu(&mut self) {
         if self.root.active_list().is_some_and(|l| l.read(self.cx).in_trash()) {
-            self.submenu_of(0, "View", |c| matches!(c.id, Cmd::View(_)));
-            self.submenu(0, "Sort by");
+            self.submenu_of(0, tr_mark!("View"), |c| matches!(c.id, Cmd::View(_)));
+            self.submenu(0, tr_mark!("Sort by"));
             self.entry(0, Cmd::Refresh);
             self.entry(1, Cmd::EmptyTrash);
             return;
         }
-        self.submenu_of(0, "View", |c| matches!(c.id, Cmd::View(_)));
-        self.submenu(0, "Sort by");
+        self.submenu_of(0, tr_mark!("View"), |c| matches!(c.id, Cmd::View(_)));
+        self.submenu(0, tr_mark!("Sort by"));
         self.entry(0, Cmd::Refresh);
         self.entry(1, Cmd::Paste);
-        self.submenu(1, "Paste special");
-        self.submenu_of(1, "New", |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        self.submenu(1, tr_mark!("Paste special"));
+        self.submenu_of(1, tr_mark!("New"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(1, Cmd::CopyPath);
-        self.submenu(1, "Copy path as");
+        self.submenu(1, tr_mark!("Copy path as"));
         self.entry(2, Cmd::ToggleFavorite);
         self.entry(2, Cmd::OpenInSystemFileManager);
         self.entry(2, Cmd::OpenInTerminal);

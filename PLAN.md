@@ -89,11 +89,6 @@ Planned (user, 2026-11-13); starts when the user starts it.
 
 ## Todo (no phase yet)
 
-- [ ] **Translations the way it is done in Rust today** (user, 2026-11-13): every user-facing text (labels,
-  tooltips, messages …) is translated, but no language's text sits in the code as string pairs (today:
-  `crates/filemar-core/src/i18n/de/*.rs`). Translations live in external files, one per language with a language
-  id (e.g. Fluent `.ftl` or gettext `.po`), so more languages (French, Simplified Chinese …) can be added without
-  code changes.
 - [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
   61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
 - [ ] **Mouse-down lost while filemar is starved of CPU** (headless sway, 2026-11-13): with filemar stopped 90 % of

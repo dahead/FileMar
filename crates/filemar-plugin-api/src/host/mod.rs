@@ -210,7 +210,7 @@ impl Host {
         self.host_string(self.api.app_version)
     }
 
-    /// `text` in filemar's language from the plugin's translations (`i18n/<language>.toml` next to its library);
+    /// `text` in filemar's language from the plugin's translations (`i18n/<language>.po` next to its library);
     /// `text` itself when there is none. Texts the plugin registers are translated by the host already.
     pub fn translate(&self, text: &str) -> String {
         // SAFETY: valid table; the argument is borrowed for the call, the result lives at least as long as the

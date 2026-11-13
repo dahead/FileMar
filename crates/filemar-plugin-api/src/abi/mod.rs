@@ -43,7 +43,8 @@
 //!   settings, navigation pane sections, virtual folders) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
 //!   bytes.
 //! - Texts a plugin registers (titles, labels, descriptions) are translated by the host when the plugin ships a
-//!   translation for filemar's language (`i18n/<language>.toml` next to its library: `"English" = "Deutsch"`).
+//!   translation for filemar's language (`i18n/<language>.po` next to its library, a gettext catalog:
+//!   `msgid "English"` / `msgstr "Deutsch"`).
 //!
 //! # Versions
 //!
@@ -336,7 +337,7 @@ pub struct FmHostApi {
     pub clear_folder_data: unsafe extern "C" fn(host: *mut c_void, folder: FmStr) -> FmStatus,
     /// filemar's version (`"1.4.0"`).
     pub app_version: unsafe extern "C" fn(host: *mut c_void) -> FmStr,
-    /// `text` in filemar's language from the plugin's translations (`i18n/<language>.toml`); `text` itself when there
+    /// `text` in filemar's language from the plugin's translations (`i18n/<language>.po`); `text` itself when there
     /// is none. A translation lives until `shutdown`; `text` returned as it is lives only as long as the argument
     /// (API 0.6: before, every result was kept until `shutdown`, so changing texts made the host grow).
     pub translate: unsafe extern "C" fn(host: *mut c_void, text: FmStr) -> FmStr,

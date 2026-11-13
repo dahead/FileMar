@@ -36,6 +36,7 @@ over again (instructions in the file header). Before implementing a feature, che
   cargo test -p filemar <test_name>                # single test in one crate
   cargo test -p filemar-core --test loc_limit      # line limit only
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
+  cargo run -p filemar-i18n -- update              # new UI texts into filemar.pot and every <code>.po
   cargo run --release -p filemar                   # release build (no console window); `cargo build` also builds filemar-plugin-host
   .\scripts\build.ps1                              # release build into publish\ only: no tests, no version change
   .\scripts\test.ps1 [-Pull] [-Release] [-Quick]    # after a pull: fmt, clippy, tests, build, self-test, summary
@@ -73,7 +74,11 @@ over again (instructions in the file header). Before implementing a feature, che
 ## Architecture
 
 - `crates/filemar-core`: pure logic, no UI, no platform code. `tests/loc_limit.rs` is registered as an integration
-  test of this crate (`[[test]]` in its `Cargo.toml`) because a virtual workspace root cannot own tests.
+  test of this crate (`[[test]]` in its `Cargo.toml`) because a virtual workspace root cannot own tests; so is
+  `tests/i18n_catalogs.rs` (catalogs agree with the source, German complete).
+- `crates/filemar-i18n` (no dependencies): gettext catalogs (`po`), plural rules, the text extractor for `t` / `tf!` /
+  `tn!` / `tr_mark!`, and the `filemar-i18n` tool (`update`, `check`, `status`, `new`). Core's build script uses it
+  to check and embed `crates/filemar-core/i18n/*.po`; the plugin host reads plugin catalogs with it.
 - Core conventions: no `#[cfg(target_os)]` – platform differences come in as values/traits: `paths::PathCase`
   (case-insensitive paths on Windows), `naming::NameRules`, `dir_reader::DirReader` (fast native enumeration),
   `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints). The file list works on
@@ -101,7 +106,7 @@ over again (instructions in the file header). Before implementing a feature, che
   workspace) into `target/tmp`.
 - `plugins/<name>/`: filemar's own plugins (`git`, `bluray`, `tags`, `dupes`), workspace members built as `cdylib` against the public
   API only, each with `plugin.toml` (its version and API version – raise `api` only when the plugin uses something new) and
-  `i18n/de.toml` (their German texts live there, not in core `i18n`). They ship inside filemar's packages
+  `i18n/de.po` (their German texts live there, not in core `i18n`). They ship inside filemar's packages
   (`publish/plugins/`, installed into the program's plugin folder, off until turned on – `install.sh
   --enable-plugins` / `install.ps1 -EnablePlugins` turns them on) and are also released as separate packages for
   updates (`docs/plugins.md`). Git support is only this plugin; filemar itself has no Git code.
@@ -130,8 +135,13 @@ over again (instructions in the file header). Before implementing a feature, che
   budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
   delay, own-memory figure, optional dhat heap profile), `theme/` palettes, metrics (all sizes/durations),
   monospace font. `machine.toml` (core `machine`) caches the UI font family; no migration code for any file format.
-- UI texts go through core `i18n`: `t("US English text")` or `filemar_core::tf!("{} items", n)`; the English text is
-  the key, German lives in `crates/filemar-core/src/i18n/de/*.rs`. Every new visible text needs a German entry.
+- UI texts go through core `i18n` (gettext catalogs, the US English text is the key): `t("US English text")`,
+  `filemar_core::tf!("{} of {}", a, b)`, counts with `filemar_core::tn!("{} item", "{} items", n)` (never
+  `if n == 1`), labels in tables with `tr_mark!("…")` (translated where shown with `t(label)`; the platform crate has
+  its own `tr_mark!`). Languages are `crates/filemar-core/i18n/<code>.po`, built in (a new file is a new language,
+  `cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"`); dates and number marks come from them too.
+  After adding texts run `cargo run -p filemar-i18n -- update` (rewrites `filemar.pot` and every `.po`), then give
+  every new text its German in `de.po` – `cargo test` (`i18n_catalogs`) fails until both are done.
 - GPUI: background threads never touch GPUI state – they send a message and wake a foreground task (`cx.spawn`);
   `window.request_animation_frame()` only while painting (from event handlers use `window.refresh()`); a plain-key
   shortcut never fires while a text field has the focus (`app/keyboard.rs` `typing`).
@@ -149,7 +159,7 @@ when it is done – the user starts each phase explicitly.
   comments and blank lines. No exceptions. Split by responsibility into submodules before a file reaches the limit;
   aim for ≤ 400 lines. `tests/loc_limit.rs` enforces this – `cargo test` must pass.
 - **US English only** in the project: code, identifiers, types, comments, file and folder names, commit messages,
-  log and error texts, UI texts. Other languages only as translation tables (`i18n/<lang>/`).
+  log and error texts, UI texts. Other languages only as translation catalogs (`i18n/<code>.po`).
 - The name is **filemar** (crates `filemar-*`, binary `filemar`, config folder `filemar`).
 - Platform-specific code only in `crates/filemar-platform/src/{windows,linux}/` behind the `Platform` trait.
 - **Performance is the top priority.** Meet the performance targets in `PLAN.md` (e.g. first rows of a 100k-file folder in

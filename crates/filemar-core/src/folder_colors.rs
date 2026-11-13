@@ -1,6 +1,7 @@
 //! Folder colors: a color per folder path, inherited by all subfolders. Tabs show the inherited color.
 
 use crate::paths::PathCase;
+use crate::tr_mark;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -38,15 +39,15 @@ impl<'de> Deserialize<'de> for Rgb {
 
 /// The colors offered for folders, tabs and tab groups (name, color).
 pub const PALETTE: [(&str, Rgb); 9] = [
-    ("Red", Rgb(0xE7, 0x48, 0x56)),
-    ("Orange", Rgb(0xF7, 0x63, 0x0C)),
-    ("Yellow", Rgb(0xFF, 0xB9, 0x00)),
-    ("Green", Rgb(0x16, 0xC6, 0x0C)),
-    ("Teal", Rgb(0x00, 0xB7, 0xC3)),
-    ("Blue", Rgb(0x00, 0x78, 0xD4)),
-    ("Purple", Rgb(0x87, 0x64, 0xB8)),
-    ("Pink", Rgb(0xE3, 0x00, 0x8C)),
-    ("Gray", Rgb(0x7A, 0x75, 0x74)),
+    (tr_mark!("Red"), Rgb(0xE7, 0x48, 0x56)),
+    (tr_mark!("Orange"), Rgb(0xF7, 0x63, 0x0C)),
+    (tr_mark!("Yellow"), Rgb(0xFF, 0xB9, 0x00)),
+    (tr_mark!("Green"), Rgb(0x16, 0xC6, 0x0C)),
+    (tr_mark!("Teal"), Rgb(0x00, 0xB7, 0xC3)),
+    (tr_mark!("Blue"), Rgb(0x00, 0x78, 0xD4)),
+    (tr_mark!("Purple"), Rgb(0x87, 0x64, 0xB8)),
+    (tr_mark!("Pink"), Rgb(0xE3, 0x00, 0x8C)),
+    (tr_mark!("Gray"), Rgb(0x7A, 0x75, 0x74)),
 ];
 
 /// Path -> color. Keys are path keys ([`PathCase::path_key`]); set `case` after loading.

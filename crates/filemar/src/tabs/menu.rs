@@ -7,6 +7,7 @@ use crate::commands::{Cmd, Command};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::i18n::t;
+use filemar_core::tr_mark;
 use gpui::{App, Point, Rgba, Window};
 use std::rc::Rc;
 
@@ -241,14 +242,26 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, secon
     let n = tabs.tabs.len();
     let (id, pinned) = (tabs.tabs[i].id, tabs.tabs[i].pinned);
     let mut entries = vec![
-        item(send, "New tab", Some(Cmd::NewTab), true, TabCmd::NewTab),
-        item(send, "Duplicate tab", None, true, TabCmd::Duplicate(id)),
+        item(send, tr_mark!("New tab"), Some(Cmd::NewTab), true, TabCmd::NewTab),
+        item(send, tr_mark!("Duplicate tab"), None, true, TabCmd::Duplicate(id)),
         // F5 is "Copy to second list" while the second list is shown.
-        item_with(send, "Refresh", Command::get(Cmd::Refresh).shortcut_label_in(second), true, TabCmd::Refresh(id)),
-        item(send, if pinned { "Unpin tab" } else { "Pin tab" }, Some(Cmd::PinTab), true, TabCmd::Pin(id, !pinned)),
+        item_with(
+            send,
+            tr_mark!("Refresh"),
+            Command::get(Cmd::Refresh).shortcut_label_in(second),
+            true,
+            TabCmd::Refresh(id),
+        ),
+        item(
+            send,
+            if pinned { tr_mark!("Unpin tab") } else { tr_mark!("Pin tab") },
+            Some(Cmd::PinTab),
+            true,
+            TabCmd::Pin(id, !pinned),
+        ),
         folder_color_menu(id, send),
         MenuEntry::Separator,
-        item(send, "Add tab to new group", None, true, TabCmd::AddToNewGroup(id)),
+        item(send, tr_mark!("Add tab to new group"), None, true, TabCmd::AddToNewGroup(id)),
     ];
     let own = tabs.tabs[i].group.clone();
     let others_groups: Vec<MenuEntry> = tabs
@@ -268,22 +281,22 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, secon
         entries.push(MenuEntry::Submenu { label: t("Add tab to group").into(), entries: others_groups });
     }
     if own.is_some() {
-        entries.push(item(send, "Remove from group", None, true, TabCmd::RemoveFromGroup(id)));
+        entries.push(item(send, tr_mark!("Remove from group"), None, true, TabCmd::RemoveFromGroup(id)));
     }
     entries.push(MenuEntry::Separator);
     if others.is_empty() {
-        entries.push(item(send, "Move tab to new window", None, n > 1, TabCmd::MoveToNewWindow(id)));
+        entries.push(item(send, tr_mark!("Move tab to new window"), None, n > 1, TabCmd::MoveToNewWindow(id)));
     } else {
-        let mut sub = vec![item(send, "New window", None, n > 1, TabCmd::MoveToNewWindow(id))];
+        let mut sub = vec![item(send, tr_mark!("New window"), None, n > 1, TabCmd::MoveToNewWindow(id))];
         other_windows(&mut sub, others, send, move |w| TabCmd::MoveToWindow(id, w));
         entries.push(MenuEntry::Submenu { label: t("Move tab to window").into(), entries: sub });
     }
     entries.extend([
         MenuEntry::Separator,
-        item(send, "Close tab", Some(Cmd::CloseTab), true, TabCmd::Close(id)),
-        item(send, "Close other tabs", None, n > 1, TabCmd::CloseOthers(id)),
-        item(send, "Close tabs to the right", None, i + 1 < n, TabCmd::CloseRight(id)),
-        item(send, "Reopen closed tab", Some(Cmd::ReopenClosedTab), tabs.can_reopen(), TabCmd::ReopenClosed),
+        item(send, tr_mark!("Close tab"), Some(Cmd::CloseTab), true, TabCmd::Close(id)),
+        item(send, tr_mark!("Close other tabs"), None, n > 1, TabCmd::CloseOthers(id)),
+        item(send, tr_mark!("Close tabs to the right"), None, i + 1 < n, TabCmd::CloseRight(id)),
+        item(send, tr_mark!("Reopen closed tab"), Some(Cmd::ReopenClosedTab), tabs.can_reopen(), TabCmd::ReopenClosed),
     ]);
     entries
 }
@@ -317,24 +330,24 @@ pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> 
         .collect();
     // Only a group with tabs has a chip, so this menu always has tabs to fold, move and close.
     let span = tabs.group_span(id);
-    let collapse = if group.collapsed { "Expand group" } else { "Collapse group" };
+    let collapse = if group.collapsed { tr_mark!("Expand group") } else { tr_mark!("Collapse group") };
     let mut move_to =
-        vec![item(send, "New window", None, members < tabs.tabs.len(), TabCmd::MoveGroupToNewWindow(gid()))];
+        vec![item(send, tr_mark!("New window"), None, members < tabs.tabs.len(), TabCmd::MoveGroupToNewWindow(gid()))];
     other_windows(&mut move_to, others, send, |w| TabCmd::MoveGroupToWindow(gid(), w));
     let (start, end) = (span.start, span.end);
     vec![
-        item(send, "Rename group …", None, true, TabCmd::StartRename(gid())),
+        item(send, tr_mark!("Rename group …"), None, true, TabCmd::StartRename(gid())),
         MenuEntry::Submenu { label: t("Color").into(), entries: colors },
         item(send, collapse, None, true, TabCmd::ToggleGroup(gid())),
         MenuEntry::Separator,
-        item(send, "Move group left", None, start > tabs.pinned_count(), TabCmd::MoveGroup(gid(), false)),
-        item(send, "Move group right", None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
+        item(send, tr_mark!("Move group left"), None, start > tabs.pinned_count(), TabCmd::MoveGroup(gid(), false)),
+        item(send, tr_mark!("Move group right"), None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
         MenuEntry::Separator,
-        item(send, "New tab in group", None, true, TabCmd::NewTabInGroup(gid())),
+        item(send, tr_mark!("New tab in group"), None, true, TabCmd::NewTabInGroup(gid())),
         MenuEntry::Submenu { label: t("Move group to window").into(), entries: move_to },
         MenuEntry::Separator,
-        item(send, "Ungroup", None, true, TabCmd::Ungroup(gid())),
-        item(send, "Close group", None, true, TabCmd::CloseGroup(gid())),
+        item(send, tr_mark!("Ungroup"), None, true, TabCmd::Ungroup(gid())),
+        item(send, tr_mark!("Close group"), None, true, TabCmd::CloseGroup(gid())),
     ]
 }
 
@@ -349,7 +362,7 @@ fn folder_color_menu(id: TabId, send: &Send) -> MenuEntry {
         })
         .collect();
     entries.push(MenuEntry::Separator);
-    entries.push(item(send, "No color", None, true, TabCmd::FolderColor(id, None)));
+    entries.push(item(send, tr_mark!("No color"), None, true, TabCmd::FolderColor(id, None)));
     MenuEntry::Submenu { label: t("Folder color").into(), entries }
 }
 

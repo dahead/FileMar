@@ -18,7 +18,7 @@ NOTES ?=
 # The config folder filemar reads plugins from (core store::config_dir): FILEMAR_CONFIG_DIR, else the XDG one.
 CONFIG_DIR ?= $(or $(FILEMAR_CONFIG_DIR),$(or $(XDG_CONFIG_HOME),$(HOME)/.config)/filemar)
 
-.PHONY: help build debug run test quick fmt clippy bench bench-baseline install install-system uninstall \
+.PHONY: help build debug run test quick fmt clippy i18n bench bench-baseline install install-system uninstall \
 	uninstall-system plugins install-plugins deploy release clean
 
 help: ## this list
@@ -44,6 +44,9 @@ fmt: ## format all code
 
 clippy: ## clippy on all targets
 	cargo clippy --all-targets
+
+i18n: ## take new UI texts from the source into the translation catalogs (then translate them in de.po)
+	cargo run -q -p filemar-i18n -- update
 
 bench: ## benchmarks compared with this machine's baseline (fails at > 10 % slower)
 	scripts/bench.sh

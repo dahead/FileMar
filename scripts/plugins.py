@@ -97,7 +97,7 @@ def contents(plugin: Plugin) -> list:
     """(path inside the plugin's folder <id>/, the file's bytes) of everything a plugin ships."""
     out = [(f"{plugin.id}/plugin.toml", packaged_manifest(plugin).encode("utf-8"))]
     out.append((f"{plugin.id}/{plugin.library().name}", plugin.library().read_bytes()))
-    for text in sorted((plugin.folder / "i18n").glob("*.toml")):
+    for text in sorted((plugin.folder / "i18n").glob("*.po")):
         out.append((f"{plugin.id}/i18n/{text.name}", text.read_bytes()))
     return out
 

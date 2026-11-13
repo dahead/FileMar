@@ -1,10 +1,12 @@
-//! A plugin's language and translations: `i18n/<language>.toml` in the plugin's folder maps English texts to the
-//! language's (`"Say hello" = "Hallo sagen"`). Registered texts are translated before they go to filemar; strings
+//! A plugin's language and translations: `i18n/<language>.po` in the plugin's folder is a gettext catalog that maps
+//! English texts to the language's (`msgid "Say hello"` / `msgstr "Hallo sagen"`); for a language with a region
+//! ("pt_BR") the catalog of the language alone ("pt") stands in when there is none for the region. Registered texts are translated before they go to filemar; strings
 //! handed to the plugin (`language`, the translations `translate` finds) are interned so they live until it is shut
 //! down. Only texts of the translation files are interned, so the pool cannot grow with what the plugin asks for.
 
 use super::lock;
 use crate::protocol::Contribution;
+use filemar_i18n::Catalog;
 use filemar_plugin_api::abi::FmStr;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -34,11 +36,15 @@ impl Strings {
     /// Switches to `language` and reads its translations (none when the plugin ships no file for it).
     pub fn set_language(&self, language: &str) {
         *lock(&self.language) = language.to_owned();
-        let file = self.dir.join("i18n").join(format!("{language}.toml"));
-        let table = std::fs::read_to_string(file)
-            .ok()
-            .and_then(|text| toml::from_str::<HashMap<String, String>>(&text).ok())
-            .unwrap_or_default();
+        let dir = self.dir.join("i18n");
+        let base = language.split(['_', '-']).next().unwrap_or(language);
+        let text = std::fs::read_to_string(dir.join(format!("{language}.po")))
+            .or_else(|_| std::fs::read_to_string(dir.join(format!("{base}.po"))));
+        let table = text.ok().and_then(|text| Catalog::parse(&text).ok()).map_or_else(HashMap::new, |catalog| {
+            // Plain texts only: the plugin API has no plural or context lookups.
+            let entries = catalog.entries.into_iter().filter(|e| e.context.is_none() && e.translated());
+            entries.filter_map(|mut e| Some((e.id, e.strings.drain(..).next()?))).collect()
+        });
         *lock(&self.translations) = table;
     }
 
@@ -104,8 +110,9 @@ mod tests {
     fn texts_follow_the_language() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("i18n")).unwrap();
-        std::fs::write(dir.path().join("i18n/de.toml"), "\"Say hello\" = \"Hallo sagen\"\n").unwrap();
-        let strings = Strings::new(dir.path().to_path_buf(), "de");
+        let po = "msgid \"\"\nmsgstr \"Language: de\\n\"\n\nmsgid \"Say hello\"\nmsgstr \"Hallo sagen\"\n";
+        std::fs::write(dir.path().join("i18n/de.po"), po).unwrap();
+        let strings = Strings::new(dir.path().to_path_buf(), "de_AT");
         assert_eq!(strings.text("Say hello"), "Hallo sagen");
         assert_eq!(strings.text("Other"), "Other");
         // SAFETY: interned strings live as long as `strings`.

@@ -1,0 +1,27 @@
+# German texts of the code and data preview plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Only the beginning of the file is shown."
+msgstr "Nur der Anfang der Datei wird angezeigt."
+
+msgid "ZIP file: {} files, {} unpacked"
+msgstr "ZIP-Datei: {} Dateien, {} entpackt"
+
+msgid "{} rows, {} columns"
+msgstr "{} Zeilen, {} Spalten"
+
+msgid "Binary file, {}"
+msgstr "Binärdatei, {}"
+
+msgid "Cannot read the ZIP file: {}"
+msgstr "Die ZIP-Datei kann nicht gelesen werden: {}"
+
+msgid "Cannot read the file: {}"
+msgstr "Die Datei kann nicht gelesen werden: {}"
+
+msgid "bytes"
+msgstr "Bytes"

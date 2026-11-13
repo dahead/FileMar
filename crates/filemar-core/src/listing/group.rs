@@ -4,6 +4,7 @@
 //! thresholds (Tiny up to 16 KB, Small up to 1 MB, …).
 
 use super::Listing;
+use crate::tr_mark;
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use serde::{Deserialize, Serialize};
 
@@ -39,25 +40,25 @@ pub enum GroupLabel {
 
 /// Date group names, newest first.
 const DATE_GROUPS: [&str; 8] = [
-    "Today",
-    "Yesterday",
-    "Earlier this week",
-    "Last week",
-    "Earlier this month",
-    "Last month",
-    "Earlier this year",
-    "A long time ago",
+    tr_mark!("Today"),
+    tr_mark!("Yesterday"),
+    tr_mark!("Earlier this week"),
+    tr_mark!("Last week"),
+    tr_mark!("Earlier this month"),
+    tr_mark!("Last month"),
+    tr_mark!("Earlier this year"),
+    tr_mark!("A long time ago"),
 ];
 
 /// Size groups (upper bound inclusive, name), smallest first; folders come last.
 const SIZE_GROUPS: [(u64, &str); 7] = [
-    (0, "Empty"),
-    (16 << 10, "Tiny (0 – 16 KB)"),
-    (1 << 20, "Small (16 KB – 1 MB)"),
-    (128 << 20, "Medium (1 – 128 MB)"),
-    (1 << 30, "Large (128 MB – 1 GB)"),
-    (4 << 30, "Huge (1 – 4 GB)"),
-    (u64::MAX, "Gigantic (> 4 GB)"),
+    (0, tr_mark!("Empty")),
+    (16 << 10, tr_mark!("Tiny (0 – 16 KB)")),
+    (1 << 20, tr_mark!("Small (16 KB – 1 MB)")),
+    (128 << 20, tr_mark!("Medium (1 – 128 MB)")),
+    (1 << 30, tr_mark!("Large (128 MB – 1 GB)")),
+    (4 << 30, tr_mark!("Huge (1 – 4 GB)")),
+    (u64::MAX, tr_mark!("Gigantic (> 4 GB)")),
 ];
 
 /// Start (Unix seconds, local time) of each date group but "A long time ago", newest first.
@@ -92,7 +93,7 @@ pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Ve
         let it = l.item(i as usize);
         match by {
             GroupBy::None => (0, GroupLabel::Text("")),
-            GroupBy::Type if it.is_dir() => (0, GroupLabel::Text("Folder")),
+            GroupBy::Type if it.is_dir() => (0, GroupLabel::Text(tr_mark!("Folder"))),
             GroupBy::Type => (1 + u32::from(ranks[it.ext_id as usize]), GroupLabel::Extension(it.ext_id)),
             GroupBy::Modified | GroupBy::Created | GroupBy::Accessed | GroupBy::Changed => {
                 let time = match by {
@@ -104,7 +105,7 @@ pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Ve
                 let g = starts.iter().position(|&s| time >= s).unwrap_or(7);
                 (g as u32, GroupLabel::Text(DATE_GROUPS[g]))
             }
-            GroupBy::Size if it.is_dir() => (SIZE_GROUPS.len() as u32, GroupLabel::Text("Folders")),
+            GroupBy::Size if it.is_dir() => (SIZE_GROUPS.len() as u32, GroupLabel::Text(tr_mark!("Folders"))),
             GroupBy::Size => {
                 let g = SIZE_GROUPS.iter().position(|&(max, _)| it.size <= max).unwrap_or(SIZE_GROUPS.len() - 1);
                 (g as u32, GroupLabel::Text(SIZE_GROUPS[g].1))
@@ -174,10 +175,10 @@ mod tests {
         assert_eq!(
             labels,
             [
-                GroupLabel::Text("Empty"),
-                GroupLabel::Text("Tiny (0 – 16 KB)"),
-                GroupLabel::Text("Small (16 KB – 1 MB)"),
-                GroupLabel::Text("Folders")
+                GroupLabel::Text(tr_mark!("Empty")),
+                GroupLabel::Text(tr_mark!("Tiny (0 – 16 KB)")),
+                GroupLabel::Text(tr_mark!("Small (16 KB – 1 MB)")),
+                GroupLabel::Text(tr_mark!("Folders"))
             ]
         );
     }

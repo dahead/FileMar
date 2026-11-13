@@ -8,6 +8,7 @@ use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use filemar_core::tf;
+use filemar_core::tr_mark;
 use filemar_platform::LocationKind;
 use gpui::{App, Context, WeakEntity};
 use std::path::{Path, PathBuf};
@@ -115,16 +116,16 @@ impl Root {
         let snapshot = shared.network.snapshot();
         let mut entries = Vec::new();
         if let Some(device) = filemar_core::virtual_folder::mount_device(path) {
-            entries.push(volume_entry("Mount", VolumeOp::Mount(device.to_owned()), root));
+            entries.push(volume_entry(tr_mark!("Mount"), VolumeOp::Mount(device.to_owned()), root));
             return entries;
         }
         let Some(loc) = snapshot.drives.iter().find(|l| l.path == path) else { return entries };
         if matches!(loc.kind, LocationKind::RemovableDrive | LocationKind::OpticalDrive) {
-            entries.push(volume_entry("Eject", VolumeOp::Eject(path.to_path_buf()), root));
+            entries.push(volume_entry(tr_mark!("Eject"), VolumeOp::Eject(path.to_path_buf()), root));
         }
         // The system's root cannot be unmounted; other volumes can (Linux).
         if shared.platform.capabilities().mount_volumes && path != Path::new("/") {
-            entries.push(volume_entry("Unmount", VolumeOp::Unmount(path.to_path_buf()), root));
+            entries.push(volume_entry(tr_mark!("Unmount"), VolumeOp::Unmount(path.to_path_buf()), root));
         }
         entries
     }

@@ -3,20 +3,22 @@
 
 use filemar_core::i18n::t;
 use filemar_core::listing::filter::{Age, Kind, MinSize, QuickFilter};
+use filemar_core::tr_mark;
 
-pub const KINDS: [(Kind, &str); 3] = [(Kind::Any, "Any"), (Kind::Files, "Files only"), (Kind::Folders, "Folders only")];
+pub const KINDS: [(Kind, &str); 3] =
+    [(Kind::Any, tr_mark!("Any")), (Kind::Files, tr_mark!("Files only")), (Kind::Folders, tr_mark!("Folders only"))];
 pub const SIZES: [(MinSize, &str); 4] = [
-    (MinSize::Any, "Any size"),
-    (MinSize::OneMb, "At least 1 MB"),
-    (MinSize::HundredMb, "At least 100 MB"),
-    (MinSize::OneGb, "At least 1 GB"),
+    (MinSize::Any, tr_mark!("Any size")),
+    (MinSize::OneMb, tr_mark!("At least 1 MB")),
+    (MinSize::HundredMb, tr_mark!("At least 100 MB")),
+    (MinSize::OneGb, tr_mark!("At least 1 GB")),
 ];
 pub const AGES: [(Age, &str); 5] = [
-    (Age::Any, "Any time"),
-    (Age::Today, "Today"),
-    (Age::ThisWeek, "This week"),
-    (Age::ThisMonth, "This month"),
-    (Age::ThisYear, "This year"),
+    (Age::Any, tr_mark!("Any time")),
+    (Age::Today, tr_mark!("Today")),
+    (Age::ThisWeek, tr_mark!("This week")),
+    (Age::ThisMonth, tr_mark!("This month")),
+    (Age::ThisYear, tr_mark!("This year")),
 ];
 
 /// The four chips, left to right.
@@ -34,10 +36,10 @@ impl Chip {
     /// Name of the inactive chip.
     pub fn name(self) -> &'static str {
         t(match self {
-            Chip::Kind => "Kind",
-            Chip::Size => "Size",
-            Chip::Age => "Date modified",
-            Chip::Type => "Type",
+            Chip::Kind => tr_mark!("Kind"),
+            Chip::Size => tr_mark!("Size"),
+            Chip::Age => tr_mark!("Date modified"),
+            Chip::Type => tr_mark!("Type"),
         })
     }
 
@@ -73,10 +75,10 @@ impl Chip {
     /// Tooltip of the remove button.
     pub fn remove_tip(self) -> &'static str {
         t(match self {
-            Chip::Kind => "Remove the kind filter",
-            Chip::Size => "Remove the size filter",
-            Chip::Age => "Remove the date modified filter",
-            Chip::Type => "Remove the type filter",
+            Chip::Kind => tr_mark!("Remove the kind filter"),
+            Chip::Size => tr_mark!("Remove the size filter"),
+            Chip::Age => tr_mark!("Remove the date modified filter"),
+            Chip::Type => tr_mark!("Remove the type filter"),
         })
     }
 }

@@ -46,7 +46,7 @@ Changing the API:
 plugins/<id>/
     Cargo.toml        # cdylib, depends only on filemar-plugin-api; version == plugin.toml's
     plugin.toml
-    i18n/de.toml      # German texts of the plugin (not in core i18n)
+    i18n/de.po        # German texts of the plugin (not in core i18n)
     src/lib.rs
 ```
 
@@ -88,10 +88,19 @@ platforms = ["linux", "windows"]
 
 `update_key` is written by `plugins.py build` (filemar's release key), never by hand.
 
-`i18n/de.toml` – the English text is the key:
+`i18n/de.po` – a gettext catalog, the English text is the key (`Language` and `Plural-Forms` in the header;
+`cargo test` checks the header and that the `{}` placeholders agree):
 
-```toml
-"Only the beginning of the file is shown." = "Nur der Anfang der Datei wird angezeigt."
+```po
+# German texts of the … plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Only the beginning of the file is shown."
+msgstr "Nur der Anfang der Datei wird angezeigt."
 ```
 
 In code: `host.translate("English text")` (returns the text itself when untranslated). Every visible text needs

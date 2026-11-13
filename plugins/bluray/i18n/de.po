@@ -1,0 +1,24 @@
+# German texts of the Blu-ray plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Play with mpv"
+msgstr "Mit mpv abspielen"
+
+msgid "Play with VLC"
+msgstr "Mit VLC abspielen"
+
+msgid "Plays the Blu-ray or DVD in the drive."
+msgstr "Spielt die Blu-ray oder DVD im Laufwerk ab."
+
+msgid "No drive selected."
+msgstr "Kein Laufwerk ausgewählt."
+
+msgid "“{}” holds neither a Blu-ray nor a video DVD."
+msgstr "„{}“ enthält weder eine Blu-ray noch eine Video-DVD."
+
+msgid "Cannot start {}: {}"
+msgstr "{} kann nicht gestartet werden: {}"

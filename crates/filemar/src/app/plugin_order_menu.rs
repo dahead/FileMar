@@ -5,6 +5,7 @@
 use super::Root;
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
+use filemar_core::tr_mark;
 use gpui::{App, Context};
 
 /// "Sort by" entries of the plugins' sortable columns for the active list.
@@ -62,8 +63,8 @@ pub(super) fn group_entries(root: &Root, cx: &App) -> Vec<MenuEntry> {
 /// The plugins' entries for the submenu `submenu` of a menu bar menu ("Sort by", "Group by").
 pub(super) fn submenu_entries(root: &Root, submenu: &str, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     match submenu {
-        "Sort by" => sort_entries(root, cx),
-        "Group by" => group_entries(root, cx),
+        tr_mark!("Sort by") => sort_entries(root, cx),
+        tr_mark!("Group by") => group_entries(root, cx),
         _ => Vec::new(),
     }
 }

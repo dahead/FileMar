@@ -181,8 +181,7 @@ impl BatchRename {
         if problems > 0 {
             summary.push_str(&filemar_core::tf!(" · {} with problems (skipped)", problems));
         }
-        let label =
-            if changes == 1 { t("Rename 1 item").to_owned() } else { filemar_core::tf!("Rename {} items", changes) };
+        let label = filemar_core::tn!("Rename {} item", "Rename {} items", changes);
         let rename = if changes > 0 {
             primary_button("rename", label, p).on_click(cx.listener(|this, _, _, cx| this.start(cx))).into_any_element()
         } else {

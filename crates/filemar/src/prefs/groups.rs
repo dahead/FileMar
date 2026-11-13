@@ -138,8 +138,7 @@ impl GroupsPage {
                 let gid = group.id.clone();
                 let tabs_text = match group.tabs {
                     0 => t("No tabs").to_owned(),
-                    1 => t("1 tab").to_owned(),
-                    n => tf!("{} tabs", n),
+                    n => filemar_core::tn!("{} tab", "{} tabs", n),
                 };
                 let (first, last) = (k == 0, k + 1 == w.groups.len());
                 let up = small_button(gpui::SharedString::from(format!("{gid}-up")), "↑", !first, p)

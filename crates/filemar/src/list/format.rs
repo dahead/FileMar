@@ -1,13 +1,13 @@
 //! Text formatting for the file list: sizes, dates, attributes and names shortened in the middle. Everything
 //! writes into a caller-provided buffer, so formatting the visible rows does not allocate per frame.
 
-use filemar_core::i18n::{Language, language, t};
+use filemar_core::i18n::{language, t};
 use filemar_core::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, FileItem};
 use std::fmt::Write;
 
 /// Thousands separator and decimal mark of the UI language ("1,234.5" / "1.234,5").
-fn separators() -> (char, char) {
-    if language() == Language::German { ('.', ',') } else { (',', '.') }
+fn separators() -> (&'static str, char) {
+    language().number_marks()
 }
 
 /// `{v:.decimals$}` with the decimal mark of the UI language ("0.8" / "0,8").
@@ -18,7 +18,7 @@ pub fn decimal(v: f64, decimals: usize, out: &mut String) {
     if mark != '.'
         && let Some(i) = out[start..].find('.')
     {
-        out.replace_range(start + i..start + i + 1, ",");
+        out.replace_range(start + i..start + i + 1, mark.encode_utf8(&mut [0; 4]));
     }
 }
 
@@ -100,7 +100,7 @@ pub fn thousands(n: u64, out: &mut String) {
     for i in (0..len).rev() {
         out.push(digits[i] as char);
         if i > 0 && i % 3 == 0 {
-            out.push(sep);
+            out.push_str(sep);
         }
     }
 }

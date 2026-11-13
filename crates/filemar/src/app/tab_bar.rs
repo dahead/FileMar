@@ -282,11 +282,7 @@ impl Root {
         let key = item.key;
         let hovered = !dragging && self.tabs.bar.hovered == Some(key);
         let name = group_label(&group.name);
-        let tip = if count == 1 {
-            filemar_core::tf!("{} – 1 tab", name)
-        } else {
-            filemar_core::tf!("{} – {} tabs", name, count)
-        };
+        let tip = filemar_core::tn!("{} – {} tab", "{} – {} tabs", count, name, count);
         let width = item.w + if group.collapsed { 0.0 } else { count as f32 * self.tabs.bar.tab_width };
         let grab_x = item.x;
         let (toggle_id, menu_id, drag_id) = (gid.clone(), gid.clone(), gid);

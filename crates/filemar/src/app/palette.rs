@@ -7,6 +7,7 @@ use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::i18n::t;
+use filemar_core::tr_mark;
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
@@ -342,16 +343,18 @@ impl super::Root {
             sources.tabs.push((i, tab.short_title(cx).into_owned(), tab.path.to_string_lossy().into_owned()));
         }
         let s = &shared.settings;
-        sources.folders.extend(s.favorites.iter().map(|f| (f.clone(), "Favorite")));
+        sources.folders.extend(s.favorites.iter().map(|f| (f.clone(), tr_mark!("Favorite"))));
         match &shared.pins.snapshot().folders {
-            Some(pins) => sources.folders.extend(pins.iter().map(|f| (f.to_string_lossy().into_owned(), "Pinned"))),
-            None => sources.folders.extend(s.pinned_folders.iter().map(|f| (f.clone(), "Pinned"))),
+            Some(pins) => {
+                sources.folders.extend(pins.iter().map(|f| (f.to_string_lossy().into_owned(), tr_mark!("Pinned"))))
+            }
+            None => sources.folders.extend(s.pinned_folders.iter().map(|f| (f.clone(), tr_mark!("Pinned")))),
         }
         let current = self.tabs.active_tab().path.to_string_lossy();
         let case = shared.platform.path_case();
         sources
             .folders
-            .extend(shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), "Recent")));
+            .extend(shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), tr_mark!("Recent"))));
         sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
         sources.custom = custom_names(cx);
         sources.plugins = plugin_entries(cx);

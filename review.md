@@ -13,6 +13,9 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## Self-test
 
+- The `fileops` check "Copy a folder into itself: an error instead of an endless loop" fails on Linux (headless
+  sway, 2026-11-13, four runs of four, also without the gettext change): the job does not end with exactly one error.
+
 - The `render` check "A change of the list alone builds no bar" fails on Linux: 5 bars built in 30 frames, one
   `Root` notify during the list-only frames (every bar observes `Root`).
 - One release run of three (2026-11-12, Linux) had 49.5 MB own memory right after the start instead of 14 MB and

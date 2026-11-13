@@ -139,7 +139,7 @@ fn sub_line(task: &Task, p: &Palette) -> gpui::Div {
                 if s.done_bytes > 0 { tf!("{} in {}", size(s.done_bytes), took) } else { tf!("Done in {}", took) };
             return line.child(text);
         }
-        let failed = if errors == 1 { t("1 item failed").to_owned() } else { tf!("{} items failed", errors) };
+        let failed = filemar_core::tn!("{} item failed", "{} items failed", errors);
         let list = if task.errors_open { t("Hide list") } else { t("Show list") };
         let toggle = look::link(("op-errors", id), list, p)
             .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
@@ -204,8 +204,7 @@ pub fn summary_line(ops: &Operations) -> String {
     let mut parts = vec![format!("{} %", (ops.fraction() * 100.0).floor() as u32)];
     match ops.tasks.iter().filter(|t| t.conflict.is_some()).count() {
         0 => {}
-        1 => parts.push(t("1 waits for a decision").to_owned()),
-        n => parts.push(tf!("{} wait for a decision", n)),
+        n => parts.push(filemar_core::tn!("{} waits for a decision", "{} wait for a decision", n)),
     }
     // Operations run side by side: the slowest decides.
     if let Some(left) = ops.active().filter_map(time_left).reduce(f64::max) {

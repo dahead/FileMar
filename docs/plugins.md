@@ -187,7 +187,8 @@ address bar and filled by a viewer provider (text the user may edit and save, or
   another tab, `EVENT_THEME` and `EVENT_LANGUAGE` (every plugin's host side is updated; only subscribers are
   called), `EVENT_APP`: `APP_STARTED` right after the plugin subscribed (filemar is running by then), `APP_EXITING`
   when filemar quits – the host then shuts the plugins down (filemar waits up to 3 s).
-- **Translations (0.3):** `i18n/<language>.toml` next to the library maps English texts to the language's. The host
+- **Translations (0.3):** `i18n/<language>.po` next to the library, a gettext catalog (`msgid` English, `msgstr` the
+  language's), maps English texts to the language's; for "pt_BR" the host falls back to `pt.po`. Plural and context entries are not used by the API. The host
   translates what the plugin registers (titles, labels, descriptions, tooltips, choices) and sends it again when the
   language changes; `translate` translates any text. A translation lives until `shutdown`; a text without one
   comes back as it is and lives only as long as the argument (0.6), so changing texts do not pile up in the host.
@@ -309,7 +310,7 @@ address bar and filled by a viewer provider (text the user may edit and save, or
 <config>/plugins/<folder>/
     plugin.toml
     libtags.so | tags.dll
-    i18n/de.toml        # optional: translations
+    i18n/de.po          # optional: translations (gettext catalog)
 ```
 
 `plugin.toml`:
@@ -378,7 +379,7 @@ may name another `update_key`; it counts from the next update on.
 ## filemar's own plugins (`plugins/`)
 
 Each folder below `plugins/` is a plugin crate of the workspace (`cdylib`, only the public API) with its
-`plugin.toml` and `i18n/de.toml`. They come with filemar – every package carries them, installed in the program's
+`plugin.toml` and `i18n/de.po`. They come with filemar – every package carries them, installed in the program's
 plugin folder and off until turned on – and are also released on their own: they update through their `update_url` (the Codeberg
 release `plugins`), and other users can add a package from Settings → Plugins.
 `scripts/plugins.py build` writes filemar's release key (`assets/update-key.pub`) as `update_key` into each
@@ -643,7 +644,7 @@ entries (Go, Help → Fault notification), a status bar item following the selec
 (icon, thumbnail, preview) and `.txt` files (a Properties section), four settings, a dialog chain (question → text
 field → choice → message), a cancellable progress card, a query of the list, windows, clipboard and theme shown in
 the status bar, "Fault navigate" (its storage folder in a new tab), "Fault copy names" (clipboard), "Fault copy to
-storage" (a copy through filemar's engine, its result in the status bar) and German texts in `i18n/de.toml`. API 0.4: the
+storage" (a copy through filemar's engine, its result in the status bar) and German texts in `i18n/de.po`. API 0.4: the
 "Fault" column sorts, groups and filters, `.txt` files whose name has an "e" get a second mark ("E"), and a navigation
 pane section "Fault places" holds the virtual folder "Text files" (every `.txt` file of the folders shown so far, with
 the "Folder" column and the marks; refreshed when a new folder is shown) and the plugin's storage folder (a dot);

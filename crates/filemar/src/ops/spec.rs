@@ -9,6 +9,7 @@ use filemar_core::file_ops::{self, ConflictPolicy, Job, OpContext, OpKind, OpReq
 use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
 use filemar_core::tf;
+use filemar_core::tr_mark;
 use filemar_platform::Platform;
 use std::path::{Path, PathBuf};
 
@@ -96,13 +97,13 @@ impl JobSpec {
             }
             JobSpec::Extract { archives, target } => {
                 let files = ctx.files;
-                Job::spawn("Extract", move |c, p| {
+                Job::spawn(tr_mark!("Extract"), move |c, p| {
                     archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref())
                 })
             }
             // A taken name fails, unless the policy keeps both.
             JobSpec::NewItem { path, folder } => {
-                Job::spawn("New", move |_, p| file_ops::new_item_job(&path, folder, conflict, p))
+                Job::spawn(tr_mark!("New"), move |_, p| file_ops::new_item_job(&path, folder, conflict, p))
             }
             JobSpec::Links { sources, target, names, kind, shell } => Job::spawn("Links", move |_, p| {
                 let symlink = |source: &Path, link: &Path| {
@@ -111,15 +112,17 @@ impl JobSpec {
                 links_job(&sources, &target, &names, kind, &symlink, p)
             }),
             JobSpec::RenameMany { pairs } => {
-                Job::spawn("Rename", move |_, p| filemar_core::rename::rename_many_job(&pairs, case, p))
+                Job::spawn(tr_mark!("Rename"), move |_, p| filemar_core::rename::rename_many_job(&pairs, case, p))
             }
-            JobSpec::Attributes { paths, change } => {
-                Job::spawn("Attributes", move |c, p| set_attributes(&paths, &change, &*platform.attributes(), c, p))
-            }
+            JobSpec::Attributes { paths, change } => Job::spawn(tr_mark!("Attributes"), move |c, p| {
+                set_attributes(&paths, &change, &*platform.attributes(), c, p)
+            }),
             JobSpec::Restore { ids } => {
-                Job::spawn("Restore", move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
+                Job::spawn(tr_mark!("Restore"), move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
             }
-            JobSpec::EmptyTrash => Job::spawn("Empty trash", move |_, p| super::trash_jobs::empty(platform, p)),
+            JobSpec::EmptyTrash => {
+                Job::spawn(tr_mark!("Empty trash"), move |_, p| super::trash_jobs::empty(platform, p))
+            }
         }
     }
 

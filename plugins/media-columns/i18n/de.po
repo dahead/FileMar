@@ -1,0 +1,18 @@
+# German texts of the media columns plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Dimensions"
+msgstr "Abmessungen"
+
+msgid "Duration"
+msgstr "Dauer"
+
+msgid "Width × height of images and videos in pixels."
+msgstr "Breite × Höhe von Bildern und Videos in Pixeln."
+
+msgid "Playing time of video and audio files."
+msgstr "Spieldauer von Video- und Audiodateien."

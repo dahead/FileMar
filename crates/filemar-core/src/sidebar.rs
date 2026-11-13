@@ -2,6 +2,7 @@
 //! not wanted (setting, header context menu); sections missing from a stored order (added in a later version) are
 //! appended in their default place.
 
+use crate::tr_mark;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -36,14 +37,14 @@ impl SidebarSection {
     /// The header text (US English key).
     pub fn title(self) -> &'static str {
         match self {
-            SidebarSection::Pinned => "Pinned",
-            SidebarSection::Favorites => "Favorites",
-            SidebarSection::QuickAccess => "Quick access",
-            SidebarSection::Cloud => "Cloud",
-            SidebarSection::Bookmarks => "Bookmarks",
-            SidebarSection::Drives => "Drives",
-            SidebarSection::Network => "Network",
-            SidebarSection::Plugins => "Plugins",
+            SidebarSection::Pinned => tr_mark!("Pinned"),
+            SidebarSection::Favorites => tr_mark!("Favorites"),
+            SidebarSection::QuickAccess => tr_mark!("Quick access"),
+            SidebarSection::Cloud => tr_mark!("Cloud"),
+            SidebarSection::Bookmarks => tr_mark!("Bookmarks"),
+            SidebarSection::Drives => tr_mark!("Drives"),
+            SidebarSection::Network => tr_mark!("Network"),
+            SidebarSection::Plugins => tr_mark!("Plugins"),
         }
     }
 }

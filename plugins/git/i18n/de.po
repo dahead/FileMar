@@ -1,0 +1,36 @@
+# German texts of the Git plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Git state of the item (in repositories)"
+msgstr "Git-Status des Elements (in Repositorys)"
+
+msgid "Modified"
+msgstr "Geändert"
+
+msgid "Added"
+msgstr "Hinzugefügt"
+
+msgid "Untracked"
+msgstr "Nicht versioniert"
+
+msgid "Renamed"
+msgstr "Umbenannt"
+
+msgid "Deleted"
+msgstr "Gelöscht"
+
+msgid "Conflict"
+msgstr "Konflikt"
+
+msgid "Ignored"
+msgstr "Ignoriert"
+
+msgid "Git: {}"
+msgstr "Git: {}"
+
+msgid "Git: detached HEAD"
+msgstr "Git: losgelöster HEAD"

@@ -13,6 +13,7 @@ use crate::widgets::{Tooltip, button, modal, text_field};
 use filemar_core::folder_sizes::FolderSize;
 use filemar_core::i18n::t;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use filemar_core::tr_mark;
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -153,7 +154,11 @@ impl Properties {
         grid = self.size_rows(grid, counted, contents, dir, p, cx);
         grid = dates(grid, &meta, &self.selection, p, cx);
         let mut attrs = Vec::new();
-        for (bit, name) in [(ATTR_READONLY, "Read-only"), (ATTR_HIDDEN, "Hidden"), (ATTR_REPARSE, "Link")] {
+        for (bit, name) in [
+            (ATTR_READONLY, tr_mark!("Read-only")),
+            (ATTR_HIDDEN, tr_mark!("Hidden")),
+            (ATTR_REPARSE, tr_mark!("Link")),
+        ] {
             if meta.attrs & bit != 0 {
                 attrs.push(t(name));
             }
@@ -198,11 +203,12 @@ impl Properties {
             grid = grid.child(row(t("Size on disk"), sel("size_on_disk", buf), p));
         }
         if contains {
-            let mut contains = String::new();
-            format::thousands(total.files, &mut contains);
-            contains.push_str(if total.files == 1 { t(" file, ") } else { t(" files, ") });
-            format::thousands(total.folders, &mut contains);
-            contains.push_str(if total.folders == 1 { t(" folder") } else { t(" folders") });
+            let (mut files, mut folders) = (String::new(), String::new());
+            format::thousands(total.files, &mut files);
+            format::thousands(total.folders, &mut folders);
+            let mut contains = filemar_core::tn!("{} file", "{} files", total.files, files);
+            contains.push_str(", ");
+            contains.push_str(&filemar_core::tn!("{} folder", "{} folders", total.folders, folders));
             grid = grid.child(row(t("Contains"), sel("contains", contains), p));
         }
         grid
@@ -318,9 +324,11 @@ fn space_rows(
     let used = space.total.saturating_sub(space.free);
     let mut text = String::new();
     let mut grid = grid;
-    for (id, label, bytes) in
-        [("capacity", "Capacity", space.total), ("used", "Used space", used), ("free", "Free space", space.free)]
-    {
+    for (id, label, bytes) in [
+        ("capacity", tr_mark!("Capacity"), space.total),
+        ("used", tr_mark!("Used space"), used),
+        ("free", tr_mark!("Free space"), space.free),
+    ] {
         size_text(bytes, &mut text);
         grid = grid.child(row(t(label), selectable::label(selection, id, text.clone(), p, cx), p));
     }
@@ -341,10 +349,10 @@ fn dates(
 ) -> Div {
     let mut text = String::new();
     for (id, label, time) in [
-        ("created", "Created", meta.created),
-        ("modified", "Modified", meta.modified),
-        ("accessed", "Accessed", meta.accessed),
-        ("changed", "Changed", meta.changed),
+        ("created", tr_mark!("Created"), meta.created),
+        ("modified", tr_mark!("Modified"), meta.modified),
+        ("accessed", tr_mark!("Accessed"), meta.accessed),
+        ("changed", tr_mark!("Changed"), meta.changed),
     ] {
         format::date(time, &mut text);
         if !text.is_empty() {

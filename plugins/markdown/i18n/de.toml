@@ -1,8 +1,0 @@
-# German texts of the Markdown plugin (filemar's plugin translations: English = German).
-"Only the beginning of the file is shown." = "Nur der Anfang der Datei wird angezeigt."
-"The file cannot be read: {}" = "Die Datei kann nicht gelesen werden: {}"
-"Markdown · read-only" = "Markdown · schreibgeschützt"
-"Open in new tab" = "In neuem Tab öffnen"
-"Opens the Markdown file in a tab of its own." = "Öffnet die Markdown-Datei in einem eigenen Tab."
-"{} cannot be opened in a new tab: {}" = "{} kann nicht in einem neuen Tab geöffnet werden: {}"
-"No Markdown file is selected." = "Keine Markdown-Datei ausgewählt."

@@ -31,12 +31,21 @@ ruzstd = "0.9"
 sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
 base64 = "0.23.1"
 ed25519-dalek = { version = "3.0.0", default-features = false }
+filemar-i18n = { path = "../filemar-i18n" }
+
+# Checks the translation catalogs and builds them in.
+[build-dependencies]
+filemar-i18n = { path = "../filemar-i18n" }
 
 # Repository-wide checks live in the top-level tests/ folder; they run with this crate
 # because it builds fastest (no UI or platform dependencies).
 [[test]]
 name = "loc_limit"
 path = "../../tests/loc_limit.rs"
+
+[[test]]
+name = "i18n_catalogs"
+path = "../../tests/i18n_catalogs.rs"
 
 [dev-dependencies]
 criterion = "0.8.2"

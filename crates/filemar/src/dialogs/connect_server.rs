@@ -8,6 +8,7 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::i18n::t;
+use filemar_core::tr_mark;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -139,11 +140,11 @@ impl Render for ConnectServer {
                 }
             }))
             .child(controls::heading(t("Connect to server"), m::FONT_HEADING))
-            .child(label("Server address"))
+            .child(label(tr_mark!("Server address")))
             .child(widgets::text_field(&self.address, p, window, cx))
-            .child(label("User name"))
+            .child(label(tr_mark!("User name")))
             .child(widgets::text_field(&self.user, p, window, cx))
-            .child(label("Password"))
+            .child(label(tr_mark!("Password")))
             .child(widgets::text_field(&self.password, p, window, cx))
             .child(div().mt(px(8.0)).min_h(px(16.0)).text_size(px(m::FONT_SMALL)).text_color(color).child(status))
             .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))

@@ -1,0 +1,138 @@
+# German texts of the Duplicate finder plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Find duplicates"
+msgstr "Duplikate suchen"
+
+msgid "Find files with the same contents in the selected files and folders, or in the shown folder"
+msgstr "Dateien mit gleichem Inhalt in den ausgewählten Dateien und Ordnern oder im angezeigten Ordner suchen"
+
+msgid "Select duplicates …"
+msgstr "Duplikate auswählen …"
+
+msgid "Select every copy but one in each group of duplicates"
+msgstr "In jeder Gruppe von Duplikaten alle Kopien bis auf eine auswählen"
+
+msgid "Duplicate group"
+msgstr "Duplikatgruppe"
+
+msgid "Files with the same contents share a group"
+msgstr "Dateien mit gleichem Inhalt teilen sich eine Gruppe"
+
+msgid "Duplicates"
+msgstr "Duplikate"
+
+msgid "Smallest file size (KB)"
+msgstr "Kleinste Dateigröße (KB)"
+
+msgid "Smaller files are not compared; empty files never are"
+msgstr "Kleinere Dateien werden nicht verglichen, leere Dateien nie"
+
+msgid "Include hidden files and folders"
+msgstr "Versteckte Dateien und Ordner einbeziehen"
+
+msgid "Skip these names"
+msgstr "Diese Namen überspringen"
+
+msgid "Files and folders to leave out, separated by ;  – * and ? are wildcards (node_modules;*.tmp)"
+msgstr "Auszulassende Dateien und Ordner, getrennt durch ;  – * und ? sind Platzhalter (node_modules;*.tmp)"
+
+msgid "bytes"
+msgstr "Bytes"
+
+msgid "A search for duplicates is running already."
+msgstr "Es läuft bereits eine Suche nach Duplikaten."
+
+msgid "Pick the folders to search for duplicates."
+msgstr "Wählen Sie die Ordner aus, in denen nach Duplikaten gesucht werden soll."
+
+msgid "Finding duplicates"
+msgstr "Duplikate suchen"
+
+msgid "Reading folders: 1 file"
+msgstr "Ordner lesen: 1 Datei"
+
+msgid "Reading folders: {} files"
+msgstr "Ordner lesen: {} Dateien"
+
+msgid "Comparing contents: {} of {}"
+msgstr "Inhalte vergleichen: {} von {}"
+
+msgid "The search for duplicates was cancelled."
+msgstr "Die Suche nach Duplikaten wurde abgebrochen."
+
+msgid "No duplicates among 1 file"
+msgstr "Keine Duplikate unter 1 Datei"
+
+msgid "No duplicates among {} files"
+msgstr "Keine Duplikate unter {} Dateien"
+
+msgid "No duplicates left among 1 file"
+msgstr "Keine Duplikate mehr unter 1 Datei"
+
+msgid "No duplicates left among {} files"
+msgstr "Keine Duplikate mehr unter {} Dateien"
+
+msgid "1 group of duplicates"
+msgstr "1 Gruppe von Duplikaten"
+
+msgid "{} groups of duplicates"
+msgstr "{} Gruppen von Duplikaten"
+
+msgid "1 file"
+msgstr "1 Datei"
+
+msgid "{} files"
+msgstr "{} Dateien"
+
+msgid "Found {} among {}; {} can be freed"
+msgstr "{} unter {} gefunden, {} können freigegeben werden"
+
+msgid "1 item could not be read"
+msgstr "1 Element konnte nicht gelesen werden"
+
+msgid "{} items could not be read"
+msgstr "{} Elemente konnten nicht gelesen werden"
+
+msgid "Group {} · {} × {}"
+msgstr "Gruppe {} · {} × {}"
+
+msgid "{} · {} can be freed · Edit → Select duplicates … picks the copies to delete"
+msgstr "{} · {} können freigegeben werden · Bearbeiten → Duplikate auswählen … wählt die zu löschenden Kopien aus"
+
+msgid "No search yet: “Find duplicates” is in the command bar and the context menu."
+msgstr "Noch keine Suche: „Duplikate suchen“ steht in der Befehlsleiste und im Kontextmenü."
+
+msgid "This works in the Duplicates folder that “Find duplicates” opens."
+msgstr "Das geht im Ordner „Duplikate“, den „Duplikate suchen“ öffnet."
+
+msgid "Select duplicates"
+msgstr "Duplikate auswählen"
+
+msgid "Which file of each group stays unselected? Delete then removes the selected copies."
+msgstr "Welche Datei jeder Gruppe bleibt nicht ausgewählt? Löschen entfernt dann die ausgewählten Kopien."
+
+msgid "Keep the oldest file of each group"
+msgstr "Die älteste Datei jeder Gruppe behalten"
+
+msgid "Keep the newest file of each group"
+msgstr "Die neueste Datei jeder Gruppe behalten"
+
+msgid "Keep the file with the shortest path"
+msgstr "Die Datei mit dem kürzesten Pfad behalten"
+
+msgid "Keep the files in “{}”"
+msgstr "Die Dateien in „{}“ behalten"
+
+msgid "Selected 1 copy"
+msgstr "1 Kopie ausgewählt"
+
+msgid "Selected {} copies"
+msgstr "{} Kopien ausgewählt"
+
+msgid "The Duplicates folder is not shown any more."
+msgstr "Der Ordner „Duplikate“ wird nicht mehr angezeigt."

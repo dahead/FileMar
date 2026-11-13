@@ -1,0 +1,42 @@
+# German texts of the fault plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Fault dialogs"
+msgstr "Fault-Dialoge"
+
+msgid "Fault progress"
+msgstr "Fault-Fortschritt"
+
+msgid "Fault tools"
+msgstr "Fault-Werkzeuge"
+
+msgid "Greet in notifications"
+msgstr "In Benachrichtigungen grüßen"
+
+msgid "Seconds of progress"
+msgstr "Sekunden Fortschritt"
+
+msgid "A text file"
+msgstr "Eine Textdatei"
+
+msgid "Has an e"
+msgstr "Hat ein e"
+
+msgid "Text files"
+msgstr "Textdateien"
+
+msgid "Fault places"
+msgstr "Fault-Orte"
+
+msgid "Fault status bar progress"
+msgstr "Fault-Fortschritt in der Statusleiste"
+
+msgid "Status bar"
+msgstr "Statusleiste"
+
+msgid "Initial"
+msgstr "Anfangsbuchstabe"

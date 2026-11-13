@@ -293,10 +293,7 @@ fn plugin_files_stay_below_the_plugin_folder() {
     let exe = Path::new("/home/u/.local/bin/filemar");
     let file = |path: &str| PackageFile { path: path.into(), sha256: "ab".into() };
     let lib = Path::new("/home/u/.local/lib/filemar/plugins");
-    assert_eq!(
-        plugin_file_path(exe, &file("filemar-1.0/plugins/git/i18n/de.toml")),
-        Some(lib.join("git/i18n/de.toml"))
-    );
+    assert_eq!(plugin_file_path(exe, &file("filemar-1.0/plugins/git/i18n/de.po")), Some(lib.join("git/i18n/de.po")));
     assert_eq!(plugin_file_path(exe, &file("plugins/git/plugin.toml")), Some(lib.join("git/plugin.toml")));
     for bad in ["plugins/git", "filemar-1.0/plugins/../x/y", "a/b/plugins/git/x", "filemar-1.0/git/x", "plugins/c:/x"] {
         assert_eq!(plugin_file_path(exe, &file(bad)), None, "{bad}");

@@ -1,0 +1,174 @@
+# German texts of the File tags plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Tags …"
+msgstr "Tags …"
+
+msgid "Add a tag to the selected items or remove it"
+msgstr "Den ausgewählten Elementen einen Tag geben oder ihn entfernen"
+
+msgid "New tag …"
+msgstr "Neuer Tag …"
+
+msgid "Make a new tag"
+msgstr "Einen neuen Tag anlegen"
+
+msgid "Rename tag …"
+msgstr "Tag umbenennen …"
+
+msgid "Rename the tag in every file filemar knows to have it"
+msgstr "Den Tag in jeder Datei umbenennen, von der filemar weiß, dass sie ihn hat"
+
+msgid "Change tag color …"
+msgstr "Tag-Farbe ändern …"
+
+msgid "Delete tag …"
+msgstr "Tag löschen …"
+
+msgid "Remove the tag from every file filemar knows to have it"
+msgstr "Den Tag aus jeder Datei entfernen, von der filemar weiß, dass sie ihn hat"
+
+msgid "Tags"
+msgstr "Tags"
+
+msgid "The item's tags"
+msgstr "Die Tags des Elements"
+
+msgid "All tagged items"
+msgstr "Alle Elemente mit Tags"
+
+msgid "Red"
+msgstr "Rot"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Yellow"
+msgstr "Gelb"
+
+msgid "Green"
+msgstr "Grün"
+
+msgid "Blue"
+msgstr "Blau"
+
+msgid "Purple"
+msgstr "Lila"
+
+msgid "Pink"
+msgstr "Pink"
+
+msgid "Gray"
+msgstr "Grau"
+
+msgid "{} items"
+msgstr "{} Elemente"
+
+msgid "1 item"
+msgstr "1 Element"
+
+msgid "1 item tagged “{}”"
+msgstr "1 Element mit dem Tag „{}“"
+
+msgid "1 tagged item"
+msgstr "1 Element mit Tags"
+
+msgid "Removed the tag “{}” from 1 item"
+msgstr "Tag „{}“ von 1 Element entfernt"
+
+msgid "Tagged 1 item with “{}”"
+msgstr "1 Element mit dem Tag „{}“ versehen"
+
+msgid "Delete the tag “{}”?"
+msgstr "Den Tag „{}“ löschen?"
+
+msgid "Delete the tag “{}”? It is removed from the item filemar knows to have it."
+msgstr "Den Tag „{}“ löschen? Er wird aus dem Element entfernt, von dem filemar weiß, dass es ihn hat."
+
+msgid "{} items tagged “{}”"
+msgstr "{} Elemente mit dem Tag „{}“"
+
+msgid "{} tagged items"
+msgstr "{} Elemente mit Tags"
+
+msgid "“{}” cannot hold tags: its file system has no room for them (e.g. FAT, exFAT or some network shares)."
+msgstr "„{}“ kann keine Tags speichern: Sein Dateisystem hat keinen Platz dafür (z. B. FAT, exFAT oder manche Netzwerkfreigaben)."
+
+msgid "Cannot change the tags of “{}”: {}"
+msgstr "Die Tags von „{}“ können nicht geändert werden: {}"
+
+msgid "Changing tags"
+msgstr "Tags werden geändert"
+
+msgid "Removed the tag “{}” from {} items"
+msgstr "Tag „{}“ von {} Elementen entfernt"
+
+msgid "Tagged {} items with “{}”"
+msgstr "{} Elemente mit dem Tag „{}“ versehen"
+
+msgid "Renaming a tag"
+msgstr "Tag wird umbenannt"
+
+msgid "Renamed the tag “{}” to “{}”"
+msgstr "Tag „{}“ in „{}“ umbenannt"
+
+msgid "Deleting a tag"
+msgstr "Tag wird gelöscht"
+
+msgid "Deleted the tag “{}”"
+msgstr "Tag „{}“ gelöscht"
+
+msgid "Pick a tag to add it to the selected items, or to remove it when they all have it."
+msgstr "Wählen Sie einen Tag, um ihn den ausgewählten Elementen zu geben – oder um ihn zu entfernen, wenn alle ihn schon haben."
+
+msgid "New tag"
+msgstr "Neuer Tag"
+
+msgid "Name of the new tag:"
+msgstr "Name des neuen Tags:"
+
+msgid "e.g. Work"
+msgstr "z. B. Arbeit"
+
+msgid "Rename tag"
+msgstr "Tag umbenennen"
+
+msgid "New name of “{}”:"
+msgstr "Neuer Name für „{}“:"
+
+msgid "Change tag color"
+msgstr "Tag-Farbe ändern"
+
+msgid "Delete tag"
+msgstr "Tag löschen"
+
+msgid "Delete the tag “{}”? It is removed from the {} items filemar knows to have it."
+msgstr "Den Tag „{}“ löschen? Er wird aus den {} Elementen entfernt, von denen filemar weiß, dass sie ihn haben."
+
+msgid "Delete"
+msgstr "Löschen"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Color of “{}”:"
+msgstr "Farbe von „{}“:"
+
+msgid "Enter a name."
+msgstr "Geben Sie einen Namen ein."
+
+msgid "A tag name cannot contain a comma."
+msgstr "Ein Tag-Name darf kein Komma enthalten."
+
+msgid "The name is too long."
+msgstr "Der Name ist zu lang."
+
+msgid "A tag of this name exists already."
+msgstr "Einen Tag mit diesem Namen gibt es schon."
+
+msgid "Pick one of the tags in the navigation pane."
+msgstr "Wählen Sie einen der Tags im Navigationsbereich."

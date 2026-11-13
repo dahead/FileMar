@@ -11,6 +11,7 @@ use crate::widgets::{InputEvent, TextInput, Tooltip, checkbox, primary_button, t
 use filemar_core::custom_commands::{CommandTarget, CustomCommand};
 use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
+use filemar_core::tr_mark;
 use gpui::{
     AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
@@ -18,12 +19,12 @@ use gpui::{
 
 /// Placeholders of the arguments, each with what it stands for (shown as chips with a tooltip).
 const PLACEHOLDERS: [(&str, &str); 6] = [
-    ("{path}", "The first selected item (the folder if nothing is selected)"),
-    ("{paths}", "All selected items"),
-    ("{name}", "Name of the first selected item"),
-    ("{nameNoExt}", "Name without extension"),
-    ("{ext}", "Extension"),
-    ("{folder}", "The current folder"),
+    ("{path}", tr_mark!("The first selected item (the folder if nothing is selected)")),
+    ("{paths}", tr_mark!("All selected items")),
+    ("{name}", tr_mark!("Name of the first selected item")),
+    ("{nameNoExt}", tr_mark!("Name without extension")),
+    ("{ext}", tr_mark!("Extension")),
+    ("{folder}", tr_mark!("The current folder")),
 ];
 
 /// The text fields of a command, in the order of [`FIELDS`].
@@ -34,11 +35,11 @@ type Fields = (usize, Vec<Entity<TextInput>>, Vec<Subscription>);
 type FieldAccess = fn(&mut CustomCommand) -> &mut String;
 
 const FIELDS: [(&str, &str, FieldAccess); 5] = [
-    ("Name", "e.g. Open in VS Code", |c| &mut c.name),
-    ("Program", "e.g. code, or the full path of a program or script", |c| &mut c.program),
-    ("Arguments", "{paths}", |c| &mut c.arguments),
-    ("Working folder", "The current folder", |c| &mut c.working_dir),
-    ("File types", "e.g. .jpg; .png (empty: all)", |c| &mut c.extensions),
+    (tr_mark!("Name"), tr_mark!("e.g. Open in VS Code"), |c| &mut c.name),
+    (tr_mark!("Program"), tr_mark!("e.g. code, or the full path of a program or script"), |c| &mut c.program),
+    (tr_mark!("Arguments"), "{paths}", |c| &mut c.arguments),
+    (tr_mark!("Working folder"), tr_mark!("The current folder"), |c| &mut c.working_dir),
+    (tr_mark!("File types"), tr_mark!("e.g. .jpg; .png (empty: all)"), |c| &mut c.extensions),
 ];
 
 #[derive(Default)]

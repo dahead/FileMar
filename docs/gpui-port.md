@@ -23,8 +23,9 @@ lists what the app must do.
 - **Palette:** `crate::theme::palette(Shared::get(cx).settings.theme, window)` → `&'static Palette` (`window`,
   `layer`, `content`, `popup`, `text`, `text_secondary`, `text_tertiary`, `divider`, `accent`, `dark`).
   `theme::mix(a, b, t)` blends. Sizes and durations only from `theme::metrics` (`m::LIST_ROW_HEIGHT`, …).
-- **Texts:** `filemar_core::i18n::t("US English")` / `filemar_core::tf!("{} items", n)`; every new visible text
-  needs a German entry in `crates/filemar-core/src/i18n/de/*.rs`.
+- **Texts:** `filemar_core::i18n::t("US English")` / `filemar_core::tf!("{} of {}", a, b)`, counts with
+  `filemar_core::tn!("{} item", "{} items", n)`, labels in tables with `tr_mark!("…")` (translated where shown).
+  New texts: `cargo run -p filemar-i18n -- update`, then their German in `crates/filemar-core/i18n/de.po`.
 - **Commands:** `crate::commands` is the egui registry ported 1:1 (`Cmd`, `Command::get(cmd).text()`,
   `.shortcut_label()`, `keymap`). Shortcuts are handled by `app/keyboard.rs` (keys that bubble up to the window);
   what a command does is `Root::run_command` in `app/commands.rs` – add arms there.

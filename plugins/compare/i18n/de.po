@@ -1,0 +1,132 @@
+# German texts of the Compare plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Compare the two lists"
+msgstr "Die beiden Listen vergleichen"
+
+msgid "Mark what differs between the folders of the two lists, or stop marking"
+msgstr "Markieren, was sich zwischen den Ordnern der beiden Listen unterscheidet, oder das Markieren beenden"
+
+msgid "Select differences"
+msgstr "Unterschiede auswählen"
+
+msgid "Select the items the other list's folder lacks or has older"
+msgstr "Die Elemente auswählen, die im Ordner der anderen Liste fehlen oder dort älter sind"
+
+msgid "Compare files"
+msgstr "Dateien vergleichen"
+
+msgid "Compare two selected files byte by byte or by checksums"
+msgstr "Zwei ausgewählte Dateien Byte für Byte oder über Prüfsummen vergleichen"
+
+msgid "Compare"
+msgstr "Vergleich"
+
+msgid "How the item differs from the other list's folder"
+msgstr "Wie sich das Element vom Ordner der anderen Liste unterscheidet"
+
+msgid "Only here"
+msgstr "Nur hier"
+
+msgid "No item of this name in the other list's folder"
+msgstr "Kein Element dieses Namens im Ordner der anderen Liste"
+
+msgid "Newer"
+msgstr "Neuer"
+
+msgid "Modified later than the item in the other list's folder"
+msgstr "Später geändert als das Element im Ordner der anderen Liste"
+
+msgid "Older"
+msgstr "Älter"
+
+msgid "Modified earlier than the item in the other list's folder"
+msgstr "Früher geändert als das Element im Ordner der anderen Liste"
+
+msgid "Different"
+msgstr "Verschieden"
+
+msgid "Same time but another size, or a file and a folder of the same name"
+msgstr "Gleiche Zeit, aber andere Größe, oder eine Datei und ein Ordner gleichen Namens"
+
+msgid "Ask how to compare files"
+msgstr "Fragen, wie Dateien verglichen werden"
+
+msgid "Off: Compare files compares byte by byte right away. On: a dialog offers byte by byte or checksums (SHA-256, SHA-1, MD5, SHA-384, SHA-512)."
+msgstr "Aus: „Dateien vergleichen“ vergleicht sofort Byte für Byte. Ein: Ein Dialog bietet Byte für Byte oder Prüfsummen an (SHA-256, SHA-1, MD5, SHA-384, SHA-512)."
+
+msgid "{} only here"
+msgstr "{} nur hier"
+
+msgid "{} newer"
+msgstr "{} neuer"
+
+msgid "{} older"
+msgstr "{} älter"
+
+msgid "{} different"
+msgstr "{} verschieden"
+
+msgid "Compare: same contents"
+msgstr "Vergleich: gleicher Inhalt"
+
+msgid "Compare: {}"
+msgstr "Vergleich: {}"
+
+msgid "Turn on “Compare the two lists” first."
+msgstr "Schalten Sie zuerst „Die beiden Listen vergleichen“ ein."
+
+msgid "The two lists can be compared in folders only."
+msgstr "Die beiden Listen lassen sich nur in Ordnern vergleichen."
+
+msgid "Select two files to compare – in one list, or one in each of the two lists."
+msgstr "Wählen Sie zwei Dateien zum Vergleichen aus – in einer Liste oder je eine in beiden Listen."
+
+msgid "Byte by byte"
+msgstr "Byte für Byte"
+
+msgid "{} checksums"
+msgstr "{}-Prüfsummen"
+
+msgid "How should “{}” and “{}” be compared?"
+msgstr "Wie sollen „{}“ und „{}“ verglichen werden?"
+
+msgid "A comparison of files is running already."
+msgstr "Es läuft bereits ein Vergleich von Dateien."
+
+msgid "Cannot compare the files: {}"
+msgstr "Die Dateien lassen sich nicht vergleichen: {}"
+
+msgid "“{}” and “{}” differ in size: {} and {} bytes."
+msgstr "„{}“ und „{}“ sind verschieden groß: {} und {} Bytes."
+
+msgid "Comparing files"
+msgstr "Dateien werden verglichen"
+
+msgid "{} of {}"
+msgstr "{} von {}"
+
+msgid "“{}” and “{}” have the same contents ({})."
+msgstr "„{}“ und „{}“ haben den gleichen Inhalt ({})."
+
+msgid "“{}” and “{}” differ first at byte offset {} ({})."
+msgstr "„{}“ und „{}“ unterscheiden sich zuerst an Byte-Offset {} ({})."
+
+msgid "The checksums are the same: the files have the same contents."
+msgstr "Die Prüfsummen sind gleich: Die Dateien haben den gleichen Inhalt."
+
+msgid "The checksums differ: the files have different contents."
+msgstr "Die Prüfsummen unterscheiden sich: Die Dateien haben verschiedenen Inhalt."
+
+msgid "The comparison of the files was cancelled."
+msgstr "Der Vergleich der Dateien wurde abgebrochen."
+
+msgid "Cannot read “{}”: {}"
+msgstr "„{}“ kann nicht gelesen werden: {}"
+
+msgid "bytes"
+msgstr "Bytes"

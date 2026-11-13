@@ -107,7 +107,7 @@ impl Render for TabCard {
                     let more = filemar_core::tf!("… and {} more", count - PREVIEW_ITEMS);
                     card = card.child(small(more, p.text_secondary));
                 }
-                let total = if *count == 1 { t("1 item").to_owned() } else { filemar_core::tf!("{} items", count) };
+                let total = filemar_core::tn!("{} item", "{} items", *count);
                 card = card.child(small(total, p.text_secondary).font_weight(FontWeight::SEMIBOLD));
             }
         }

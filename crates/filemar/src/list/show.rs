@@ -95,7 +95,7 @@ impl FileList {
     pub fn status_text(&self) -> StatusText {
         let mut number = String::new();
         super::format::thousands(self.view.len() as u64, &mut number);
-        let mut text = if self.view.len() == 1 { t("1 item").to_owned() } else { tf!("{} items", number) };
+        let mut text = filemar_core::tn!("{} item", "{} items", self.view.len(), number);
         if self.is_loading() {
             text.push_str(t("  ·  loading …"));
         }
