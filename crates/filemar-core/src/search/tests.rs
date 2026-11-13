@@ -23,7 +23,7 @@ fn names_found(root: &Path, text: &str, options: SearchOptions) -> Vec<String> {
     let filter = TextFilter::new(text).unwrap();
     let mut found = Vec::new();
     name_search(root, &filter, &StdDirReader, &options, &Control::new(), &mut |hit| {
-        found.push(hit.path.file_name().unwrap().to_string_lossy().into_owned())
+        found.push(hit.name.to_string_lossy().into_owned())
     });
     found.sort();
     found

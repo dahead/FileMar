@@ -152,7 +152,7 @@ fn run(
     let in_flight: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
     loop {
         let (locations, drives): (Vec<Location>, Vec<Location>) = platform
-            .locations()
+            .drive_locations()
             .into_iter()
             .filter(|l| matches!(l.group, LocationGroup::Network | LocationGroup::Drives))
             .partition(|l| l.group == LocationGroup::Network);

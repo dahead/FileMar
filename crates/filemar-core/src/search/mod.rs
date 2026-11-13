@@ -68,10 +68,11 @@ pub fn walk(
     }
 }
 
-/// An item found by name.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NameHit {
-    pub path: PathBuf,
+/// An item found by name: its folder and its name, borrowed from the walk (no path is built per hit).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NameHit<'a> {
+    pub dir: &'a Path,
+    pub name: &'a OsStr,
     pub meta: ItemMeta,
 }
 
@@ -83,17 +84,16 @@ pub fn name_search(
     reader: &dyn DirReader,
     options: &SearchOptions,
     control: &Control,
-    on_hit: &mut dyn FnMut(NameHit),
+    on_hit: &mut dyn FnMut(NameHit<'_>),
 ) -> usize {
     let mut hits = 0;
     let mut lower = String::new();
     walk(root, reader, options, control, &mut |dir, name, meta| {
         lower.clear();
-        let name = name.to_string_lossy();
-        lower.extend(name.chars().flat_map(char::to_lowercase));
+        lower.extend(name.to_string_lossy().chars().flat_map(char::to_lowercase));
         if filter.matches(&lower) {
             hits += 1;
-            on_hit(NameHit { path: dir.join(name.as_ref()), meta: *meta });
+            on_hit(NameHit { dir, name, meta: *meta });
         }
         hits < options.max_results
     });

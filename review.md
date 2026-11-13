@@ -44,12 +44,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## Performance
 
-- The search builds a path per hit (`folder.join`). `crates/filemar/src/list/search.rs:225`
-- Thumbnailers are polled every 15 ms, which adds that delay to every thumbnail.
-  `crates/filemar-platform/src/linux/thumbnailers.rs:17`
-- The network monitor reads all locations every 90 s and throws most away. `crates/filemar/src/network.rs:16`
-- The watcher's limit of 20,000 entries counts repeats: a file written continuously forces full reloads.
-  `crates/filemar/src/watch.rs:212`
 - Photos larger than 42 megapixels get no own thumbnail (decode budget); a decoder that scales JPEGs while decoding
   would lift that.
 

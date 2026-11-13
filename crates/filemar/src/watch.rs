@@ -13,7 +13,8 @@ use crate::list::FileList;
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _, Global, WeakEntity};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-use std::ffi::OsString;
+use std::collections::HashSet;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
@@ -21,7 +22,7 @@ use std::time::{Duration, Instant};
 const DEBOUNCE: Duration = Duration::from_millis(30);
 /// A folder that changes continuously is still updated at least this often.
 const MAX_DELAY: Duration = Duration::from_millis(500);
-/// More changed entries than this in one batch: reading the folder again is cheaper.
+/// More distinct changed entries than this in one batch: reading the folder again is cheaper.
 const MAX_ENTRIES: usize = 20_000;
 
 #[derive(Clone)]
@@ -40,7 +41,9 @@ enum Event {
 
 struct Dirty {
     folder: PathBuf,
-    entries: Vec<OsString>,
+    /// The changed names, each once: a file written continuously sends an event per write, and repeats must
+    /// neither allocate nor count towards [`MAX_ENTRIES`].
+    entries: HashSet<OsString>,
     all: bool,
     first: Instant,
     last: Instant,
@@ -197,11 +200,12 @@ impl FolderWatch {
         self.watched = watched;
     }
 
-    fn mark(&mut self, folder: &Path, entry: Option<OsString>, now: Instant) {
+    fn mark(&mut self, folder: &Path, entry: Option<&OsStr>, now: Instant) {
         let i = match self.dirty.iter().position(|d| d.folder == folder) {
             Some(i) => i,
             None => {
-                let d = Dirty { folder: folder.to_path_buf(), entries: Vec::new(), all: false, first: now, last: now };
+                let entries = HashSet::new();
+                let d = Dirty { folder: folder.to_path_buf(), entries, all: false, first: now, last: now };
                 self.dirty.push(d);
                 self.dirty.len() - 1
             }
@@ -209,10 +213,14 @@ impl FolderWatch {
         let d = &mut self.dirty[i];
         d.last = now;
         match entry {
-            Some(name) if !d.all && d.entries.len() < MAX_ENTRIES => d.entries.push(name),
+            _ if d.all => {}
+            Some(name) if d.entries.contains(name) => {}
+            Some(name) if d.entries.len() < MAX_ENTRIES => {
+                d.entries.insert(name.to_owned());
+            }
             _ => {
                 d.all = true;
-                d.entries = Vec::new();
+                d.entries = HashSet::new();
             }
         }
     }
@@ -235,8 +243,7 @@ impl FolderWatch {
                     } else if let (Some(parent), Some(name)) = (path.parent(), path.file_name())
                         && self.watched.iter().any(|w| w == parent)
                     {
-                        let parent = parent.to_path_buf();
-                        self.mark(&parent, Some(name.to_owned()), now);
+                        self.mark(parent, Some(name), now);
                     }
                 }
             }
@@ -253,13 +260,13 @@ impl FolderWatch {
                 i += 1;
                 continue;
             }
-            let mut d = self.dirty.swap_remove(i);
+            let d = self.dirty.swap_remove(i);
             let changed = if d.all {
                 Changed::All
             } else {
-                d.entries.sort_unstable();
-                d.entries.dedup();
-                Changed::Entries(d.entries)
+                let mut entries: Vec<OsString> = d.entries.into_iter().collect();
+                entries.sort_unstable();
+                Changed::Entries(entries)
             };
             let lists = self.lists.iter().filter(|(_, f)| *f == d.folder).map(|(l, _)| l.clone()).collect();
             out.push((d.folder, lists, changed));

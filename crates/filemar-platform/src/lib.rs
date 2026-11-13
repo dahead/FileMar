@@ -280,6 +280,9 @@ pub trait Platform: Send + Sync {
     /// Sidebar locations: user folders, cloud folders, bookmarks, drives/mounts, network. Fast: never waits for
     /// a network server (reachability is checked separately).
     fn locations(&self) -> Vec<Location>;
+    /// Only the drives / mounts and the network locations of [`Platform::locations`]: what the network monitor
+    /// reads every round, without reading the user folders, cloud folders and bookmarks again. Fast as well.
+    fn drive_locations(&self) -> Vec<Location>;
     /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux), for
     /// "Import pinned folders". Blocking: call it from a worker.
     fn system_pinned_folders(&self) -> Vec<PathBuf>;

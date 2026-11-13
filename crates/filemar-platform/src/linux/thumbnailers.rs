@@ -7,14 +7,15 @@ use super::thumbnailer_sandbox as sandbox;
 use super::xdg;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// A thumbnailer that runs longer than this is stopped (a broken or huge file must not block a worker).
 const TIMEOUT: Duration = Duration::from_secs(15);
-/// How often a running thumbnailer is checked.
-const POLL: Duration = Duration::from_millis(15);
+/// How often a running thumbnailer is checked on kernels without pidfd (before 5.3); otherwise its end wakes the
+/// waiting worker at once.
+const FALLBACK_POLL: Duration = Duration::from_millis(15);
 
 /// Thumbnailer command lines (`Exec=`) per MIME type.
 struct Thumbnailers {
@@ -138,16 +139,38 @@ fn run(exec: &str, path: &Path, uri: &str, out: &Path, size: u32) -> bool {
     };
     let child = command.args(parts).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     let Ok(mut child) = child else { return false };
-    let start = Instant::now();
+    if !exits_within(&mut child, TIMEOUT) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return false;
+    }
+    child.wait().is_ok_and(|status| status.success()) && out.is_file()
+}
+
+/// Waits until `child` ends or `limit` passes and returns whether it ended. The child's pidfd becomes readable
+/// when it ends, so the wait is one `poll` that wakes at once – no sleeping in steps that would delay every
+/// thumbnail.
+fn exits_within(child: &mut Child, limit: Duration) -> bool {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use rustix::process::{Pid, PidfdFlags, pidfd_open};
+    let deadline = Instant::now() + limit;
+    if let Ok(fd) = pidfd_open(Pid::from_child(child), PidfdFlags::empty()) {
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let Ok(timeout) = Timespec::try_from(left) else { break };
+            match poll(&mut [PollFd::new(&fd, PollFlags::IN)], Some(&timeout)) {
+                Ok(0) => return false,
+                Ok(_) => return true,
+                Err(rustix::io::Errno::INTR) => {}
+                Err(_) => break,
+            }
+        }
+    }
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => return status.success() && out.is_file(),
-            Ok(None) if start.elapsed() < TIMEOUT => std::thread::sleep(POLL),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return false;
-            }
+            Ok(Some(_)) => return true,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(FALLBACK_POLL),
+            _ => return false,
         }
     }
 }
@@ -219,6 +242,18 @@ mod tests {
     fn field_codes_are_replaced() {
         let arg = expand("--size=%s%%", Path::new("/a b.mp4"), "file:///a%20b.mp4", Path::new("/o.png"), 256);
         assert_eq!(arg, "--size=256%");
+    }
+
+    #[test]
+    fn the_wait_ends_when_the_child_ends_and_at_the_limit() {
+        let mut quick = Command::new("true").spawn().unwrap();
+        let start = Instant::now();
+        assert!(exits_within(&mut quick, Duration::from_secs(5)));
+        assert!(start.elapsed() < Duration::from_secs(2));
+        let mut slow = Command::new("sleep").arg("5").spawn().unwrap();
+        assert!(!exits_within(&mut slow, Duration::from_millis(50)));
+        let _ = slow.kill();
+        let _ = slow.wait();
     }
 
     #[test]

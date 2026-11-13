@@ -292,6 +292,10 @@ impl Platform for LinuxPlatform {
         all
     }
 
+    fn drive_locations(&self) -> Vec<Location> {
+        locations::mounts()
+    }
+
     fn disk_space(&self, path: &Path) -> Option<DiskSpace> {
         locations::disk_space(path)
     }

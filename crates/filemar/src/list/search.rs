@@ -10,6 +10,7 @@ use filemar_core::listing::filter::TextFilter;
 use filemar_core::search::{self, SearchOptions};
 use gpui::Context;
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
@@ -218,12 +219,17 @@ impl FileList {
         }
         match &self.search {
             Some(r) => {
+                // One allocation: folder, relative folder and name pushed into a path of the right size.
                 let dir = &r.dirs[r.item_dir[i] as usize];
-                if dir.is_empty() {
-                    self.listing.path(&self.folder, i)
-                } else {
-                    self.listing.path(&self.folder.join(dir), i)
+                let name = self.listing.os_name(i);
+                let size = self.folder.as_os_str().len() + dir.len() + name.len() + 2;
+                let mut path = PathBuf::with_capacity(size);
+                path.push(&self.folder);
+                if !dir.is_empty() {
+                    path.push(dir);
                 }
+                path.push(name);
+                path
             }
             None => self.listing.path(&self.folder, i),
         }
@@ -279,8 +285,8 @@ struct Collector {
 }
 
 impl Collector {
-    fn add(&mut self, path: &Path, meta: filemar_core::listing::ItemMeta, matched: Option<String>) {
-        let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { return };
+    /// Adds the hit `name` in folder `parent`.
+    fn add(&mut self, parent: &Path, name: &OsStr, meta: filemar_core::listing::ItemMeta, matched: Option<String>) {
         // Looked up by reference: most hits share a folder seen before, which costs no allocation.
         let dir = match self.dirs.get(parent) {
             Some(&dir) => dir,
@@ -332,13 +338,14 @@ fn spawn(list: &FileList, scope: Scope, query: String, options: SearchOptions, c
             Scope::Subfolders => {
                 if let Some(filter) = TextFilter::new(&query) {
                     search::name_search(&root, &filter, reader.as_ref(), &options, &control, &mut |hit| {
-                        lock().add(&hit.path, hit.meta, None);
+                        lock().add(hit.dir, hit.name, hit.meta, None);
                     });
                 }
             }
             Scope::Contents => {
                 search::content_search(&root, &query, reader.as_ref(), &options, &control, &|hit| {
-                    lock().add(&hit.path, hit.meta, Some(format!("{}: {}", hit.line, hit.snippet)));
+                    let (Some(parent), Some(name)) = (hit.path.parent(), hit.path.file_name()) else { return };
+                    lock().add(parent, name, hit.meta, Some(format!("{}: {}", hit.line, hit.snippet)));
                 });
             }
             Scope::Folder => {}
