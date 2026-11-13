@@ -21,17 +21,24 @@ No `cargo build/test/clippy` without the user's approval.
 
 ## API version
 
-Current: **0.8** (`API_MAJOR` / `API_MINOR` in `crates/filemar-plugin-api/src/abi/mod.rs`). While the major is 0,
-the host loads only plugins built for exactly its version – no compatibility code for older minors.
+Current: **0.8** (`API_MAJOR` / `API_MINOR` in `crates/filemar-plugin-api/src/abi/mod.rs`). The host also runs
+plugins built for an older minor of the same major down to `API_MINOR_MIN` (today 0.8) unchanged (`abi::host_runs`):
+they use only what their version knows.
 
 Changing the API:
-- additions → bump `API_MINOR`; breaking change → `API_MAJOR`;
+- additions → bump `API_MINOR`; a breaking change (field moved or removed, changed meaning) → raise
+  `API_MINOR_MIN` (while the major is 0) or `API_MAJOR`;
 - changing the IPC messages between filemar and the host → bump `PROTOCOL_REVISION` (`filemar-plugin-host`);
-- raise `api = "x.y"` in **every** `plugins/*/plugin.toml`;
+- raise `api = "x.y"` only in the plugins that use the new calls – the others keep running without a rebuild;
 - add a row to the version table in `docs/plugins.md`;
 - ABI rules: every struct passed by pointer and every array element starts with `size` (new fields only at the
   end, arrays walked by the element's `size`); strings are `FmStr` (UTF-8, not NUL-terminated, borrowed for the
-  call); no panic or exception may cross the ABI.
+  call); no panic or exception may cross the ABI;
+- old plugins: a new field must mean the old behavior when it is zero (an older plugin's smaller struct reads it
+  as zero); a struct that grows moves out of the `growable!` list in `abi/elements.rs` into its own
+  `unsafe impl Growable` with `MIN_SIZE = offset_of!(Struct, first_new_field)`; a new event is left out of
+  `abi::events_of` for older minors; new `PROVIDE_*` reasons and flags go only to plugins built for the version
+  that has them.
 
 ## Layout of one of filemar's plugins
 

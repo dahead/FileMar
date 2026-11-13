@@ -27,6 +27,14 @@ pub const EVENT_OPERATION_PROGRESS: u32 = 1 << 6;
 pub const EVENT_ALL: u32 =
     EVENT_FOLDER | EVENT_SELECTION | EVENT_TAB | EVENT_THEME | EVENT_LANGUAGE | EVENT_APP | EVENT_OPERATION_PROGRESS;
 
+/// The events a plugin built for minor version `minor` of [`super::API_MAJOR`] can subscribe to, so an event added
+/// later never reaches it. Every event of [`EVENT_ALL`] existed in [`super::API_MINOR_MIN`]; a new one is left out
+/// here for the minors before it.
+pub const fn events_of(minor: u16) -> u32 {
+    let _ = minor;
+    EVENT_ALL
+}
+
 /// A dialog was closed (`id`: the dialog's, `value`: the button index or -1 when it was cancelled – Esc, the close
 /// button or the cancel button, see `FmDialog` –, `text`: the input of a text dialog, `choice`: the chosen entry of
 /// a choice dialog or -1). Always delivered.

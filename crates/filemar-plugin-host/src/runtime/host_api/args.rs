@@ -3,7 +3,7 @@
 
 use super::HostContext;
 use crate::protocol::ListRef;
-use filemar_plugin_api::abi::{FmListRef, FmStatus, FmStr, FmStrList, PANE_SECOND};
+use filemar_plugin_api::abi::{self, FmListRef, FmStatus, FmStr, FmStrList, Growable, PANE_SECOND};
 use std::ffi::c_void;
 
 /// # Safety
@@ -43,21 +43,14 @@ pub(super) unsafe fn texts(list: FmStrList) -> Result<Vec<String>, FmStatus> {
     unsafe { list.as_slice().iter().map(|&s| text(s).map(str::to_owned)).collect() }
 }
 
-/// Copies a struct the plugin passed by pointer; its `size` (the first field) must cover the whole struct.
+/// Copies a struct the plugin passed by pointer; its `size` (the first field) must reach the struct's size in the
+/// oldest API version the host runs, the fields of later versions read as zero from an older plugin.
 ///
 /// # Safety
 /// `ptr` must be null or point to `size` readable bytes starting with a `usize` size.
-pub(in crate::runtime) unsafe fn read<T: Copy>(ptr: *const T) -> Result<T, FmStatus> {
-    if ptr.is_null() {
-        return Err(FmStatus::INVALID_ARGUMENT);
-    }
-    // SAFETY: the caller guarantees a leading `usize`; the whole `T` is read only when `size` covers it.
-    unsafe {
-        if ptr.cast::<usize>().read_unaligned() < size_of::<T>() {
-            return Err(FmStatus::INVALID_ARGUMENT);
-        }
-        Ok(ptr.read_unaligned())
-    }
+pub(in crate::runtime) unsafe fn read<T: Growable>(ptr: *const T) -> Result<T, FmStatus> {
+    // SAFETY: forwarded.
+    unsafe { abi::read_struct(ptr) }.ok_or(FmStatus::INVALID_ARGUMENT)
 }
 
 /// Copies a list reference the plugin passed by pointer; null: the focused list of the window the user works in.

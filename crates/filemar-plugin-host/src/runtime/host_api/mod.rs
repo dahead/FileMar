@@ -84,6 +84,8 @@ pub struct HostContext {
     settings: Mutex<HashMap<String, String>>,
     /// `EVENT_*` flags the plugin subscribed to.
     subscribed: AtomicU32,
+    /// Minor API version the plugin was built for.
+    api_minor: u16,
     shared: std::sync::Arc<HostShared>,
 }
 
@@ -99,6 +101,8 @@ pub struct ContextSpec {
     pub app_version: String,
     pub theme: Theme,
     pub settings: Vec<(String, String)>,
+    /// Minor API version the plugin was built for.
+    pub api_minor: u16,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -118,6 +122,7 @@ impl HostContext {
             theme: Mutex::new(spec.theme),
             settings: Mutex::new(spec.settings.into_iter().collect()),
             subscribed: AtomicU32::new(0),
+            api_minor: spec.api_minor,
             shared,
         }
     }

@@ -104,6 +104,7 @@ fn start(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, shared: Arc<Ho
         app_version: spec.app_version,
         theme: spec.theme,
         settings: spec.settings,
+        api_minor: filemar_plugin_api::abi::unpack_version(module.api_version).1,
     };
     // Never freed, see `Running`.
     let module: &'static Module = Box::leak(Box::new(module));

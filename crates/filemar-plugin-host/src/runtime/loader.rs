@@ -22,9 +22,7 @@ impl Module {
     /// Whether this host can run a plugin built for the module's API version.
     pub fn check_version(&self) -> Result<(), String> {
         let (major, minor) = abi::unpack_version(self.api_version);
-        // While the major is 0 every minor version is a version of its own.
-        let fits = if abi::API_MAJOR == 0 { minor == abi::API_MINOR } else { minor <= abi::API_MINOR };
-        if major == abi::API_MAJOR && fits {
+        if abi::host_runs(major, minor) {
             Ok(())
         } else {
             Err(format!("built for plugin API {major}.{minor}, this filemar has {}.{}", abi::API_MAJOR, abi::API_MINOR))

@@ -4,8 +4,8 @@ filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a 
 process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
 restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
 
-Status: in development. API version **0.8** – unstable while the major is 0: the host loads only
-plugins built for exactly its version (no compatibility code for older minors). Done: the ABI, the Rust SDK, the host
+Status: in development. API version **0.8**; the host also runs plugins built for an older minor of the same
+major down to `API_MINOR_MIN` (today 0.8) without a rebuild. Done: the ABI, the Rust SDK, the host
 process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette, Tools → Plugins,
 shortcuts and the context menus, the message when a plugin is turned off, shipping the host, Settings → Plugins
 (install, remove, on / off, log, updates). API 0.2: status messages, folder events, list columns, item marks with
@@ -329,8 +329,10 @@ library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
 ```
 
-A plugin built for another API version than filemar's is not loaded (while the major is 0, every minor is a version
-of its own). Fields filemar does not know are ignored, so a manifest written for a later version can be read. The plugin's data lives in its
+A plugin built for a newer API version than filemar's, another major or a minor below `API_MINOR_MIN` (today 0.8) is
+not loaded. A plugin built for an older minor runs unchanged and uses only what its version knows: its smaller
+structs are read with the newer fields as zero (the old behavior), and no event, reason or flag newer than its
+version reaches it. So a plugin raises `api` only when it uses something new. Fields filemar does not know are ignored, so a manifest written for a later version can be read. The plugin's data lives in its
 own storage folder (handed over by the host; kept across updates).
 
 ## Distributing a plugin

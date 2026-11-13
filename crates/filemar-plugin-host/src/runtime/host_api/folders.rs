@@ -2,18 +2,19 @@
 
 use super::{context, id, read, status, text};
 use crate::protocol::{Cell, FolderData, FromHost};
-use filemar_plugin_api::abi::{EVENT_ALL, FmFolderData, FmStatus, FmStr};
+use filemar_plugin_api::abi::{FmFolderData, FmStatus, FmStr, events_of};
 use std::ffi::c_void;
 
 /// Most items (and most cells) one folder's data may name (a folder rarely has more; filemar's lists handle a few hundred thousand).
 const MAX_ITEMS: usize = 1 << 20;
 
 pub(super) unsafe extern "C" fn subscribe(host: *mut c_void, events: u32) -> FmStatus {
-    if events & !EVENT_ALL != 0 {
-        return FmStatus::UNSUPPORTED;
-    }
     // SAFETY: our pointer (ABI contract).
     let ctx = unsafe { context(host) };
+    // Events newer than the plugin's API version are unknown to it.
+    if events & !events_of(ctx.api_minor) != 0 {
+        return FmStatus::UNSUPPORTED;
+    }
     ctx.subscribed.store(events, std::sync::atomic::Ordering::Relaxed);
     ctx.send(FromHost::Subscribe { plugin: ctx.plugin, events });
     FmStatus::OK

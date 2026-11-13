@@ -82,7 +82,7 @@ pub(super) fn linked(path: &Path) -> Option<Module> {
         Some(Module::linked(marks_init))
     } else if path == Path::new("old") {
         let mut module = Module::linked(marks_init);
-        module.api_version = abi::pack_version(0, abi::API_MINOR - 1);
+        module.api_version = abi::pack_version(abi::API_MAJOR, abi::API_MINOR_MIN - 1);
         Some(module)
     } else {
         None

@@ -95,11 +95,12 @@ over again (instructions in the file header). Before implementing a feature, che
 - `crates/filemar-plugin-api` (public plugin API: C ABI in `abi`, Rust SDK; no dependencies) and
   `crates/filemar-plugin-host` (the `filemar-plugin-host` process that loads plugin libraries, plus filemar's side
   `client::PluginHost` with crash / hang recovery, `manifest`, the internal postcard IPC `protocol`): phase 22, see
-  `docs/plugins.md`. Changing the ABI means bumping `API_MINOR` (additions) or `API_MAJOR`; changing the IPC messages
-  means bumping `PROTOCOL_REVISION`. `cargo test -p filemar-plugin-host` builds `tests/fault-plugin` (its own
+  `docs/plugins.md`. Changing the ABI means bumping `API_MINOR` (additions; plugins of older minors down to
+  `API_MINOR_MIN` keep running unchanged) or `API_MAJOR`; changing the IPC messages means bumping
+  `PROTOCOL_REVISION`. `cargo test -p filemar-plugin-host` builds `tests/fault-plugin` (its own
   workspace) into `target/tmp`.
 - `plugins/<name>/`: filemar's own plugins (`git`, `bluray`, `tags`, `dupes`), workspace members built as `cdylib` against the public
-  API only, each with `plugin.toml` (its version and API version – raise `api` with every ABI bump) and
+  API only, each with `plugin.toml` (its version and API version – raise `api` only when the plugin uses something new) and
   `i18n/de.toml` (their German texts live there, not in core `i18n`). They ship inside filemar's packages
   (`publish/plugins/`, installed into the program's plugin folder, off until turned on – `install.sh
   --enable-plugins` / `install.ps1 -EnablePlugins` turns them on) and are also released as separate packages for

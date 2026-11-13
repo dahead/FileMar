@@ -5,7 +5,7 @@ use super::{context, list_ref, lock, status};
 use crate::protocol::{Clipboard, CommandInfo, ListInfo, Query, Reply, WindowInfo};
 use filemar_plugin_api::abi::{
     FmClipboard, FmClipboardSink, FmCommandInfo, FmCommandsSink, FmItem, FmListInfo, FmListRef, FmListSink, FmStatus,
-    FmStr, FmStrList, FmTabInfo, FmTheme, FmWindowInfo, FmWindowsSink,
+    FmStr, FmStrList, FmTabInfo, FmTheme, FmWindowInfo, FmWindowsSink, Growable,
 };
 use std::ffi::c_void;
 
@@ -116,27 +116,31 @@ pub(super) unsafe extern "C" fn get_theme(host: *mut c_void, out: *mut FmTheme) 
     if out.is_null() {
         return FmStatus::INVALID_ARGUMENT;
     }
-    // SAFETY: our pointer; `out` is writable for its `size` (ABI contract), checked to cover the struct.
-    unsafe {
-        if (*out).size < size_of::<FmTheme>() {
-            return FmStatus::INVALID_ARGUMENT;
-        }
-        let t = *lock(&context(host).theme);
-        *out = FmTheme {
-            size: size_of::<FmTheme>(),
-            dark: u32::from(t.dark),
-            window: t.window,
-            content: t.content,
-            layer: t.layer,
-            text: t.text,
-            text_secondary: t.text_secondary,
-            accent: t.accent,
-            divider: t.divider,
-            error: t.error,
-            warning: t.warning,
-            success: t.success,
-        };
+    // SAFETY: `out` is writable for its `size` (ABI contract), which leads it.
+    let size = unsafe { out.cast::<usize>().read_unaligned() };
+    if size < FmTheme::MIN_SIZE {
+        return FmStatus::INVALID_ARGUMENT;
     }
+    // A plugin built for an older version gets only the fields it knows.
+    let size = size.min(size_of::<FmTheme>());
+    // SAFETY: our pointer (ABI contract).
+    let t = *lock(&unsafe { context(host) }.theme);
+    let theme = FmTheme {
+        size,
+        dark: u32::from(t.dark),
+        window: t.window,
+        content: t.content,
+        layer: t.layer,
+        text: t.text,
+        text_secondary: t.text_secondary,
+        accent: t.accent,
+        divider: t.divider,
+        error: t.error,
+        warning: t.warning,
+        success: t.success,
+    };
+    // SAFETY: `size` writable bytes at `out` (checked above, at most a whole `FmTheme`).
+    unsafe { std::ptr::copy_nonoverlapping((&raw const theme).cast::<u8>(), out.cast::<u8>(), size) };
     FmStatus::OK
 }
 

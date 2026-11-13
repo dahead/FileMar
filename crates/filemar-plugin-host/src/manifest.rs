@@ -1,6 +1,6 @@
 //! A plugin's manifest (`plugin.toml` in its folder) and the scan of the plugin folder.
 
-use filemar_plugin_api::abi::{API_MAJOR, API_MINOR};
+use filemar_plugin_api::abi::{API_MAJOR, API_MINOR, host_runs};
 use serde::Deserialize;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -110,8 +110,7 @@ impl Manifest {
         if major > API_MAJOR || (major == API_MAJOR && minor > API_MINOR) {
             return Err(Incompatible::NeedsNewerApi { major, minor });
         }
-        // While the major is 0 every minor version is a version of its own.
-        if major != API_MAJOR || (API_MAJOR == 0 && minor != API_MINOR) {
+        if !host_runs(major, minor) {
             return Err(Incompatible::ApiTooOld { major, minor });
         }
         if !self.platforms.iter().any(|p| p.eq_ignore_ascii_case(std::env::consts::OS)) {
@@ -160,6 +159,7 @@ pub fn scan(plugins_dir: &Path) -> Vec<Installed> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use filemar_plugin_api::abi::API_MINOR_MIN;
 
     fn manifest(api: &str, platforms: &str) -> String {
         format!(
@@ -201,9 +201,18 @@ mod tests {
     }
 
     #[test]
-    fn older_minor_is_incompatible_while_the_major_is_0() {
-        let m = Manifest::parse(&manifest(&format!("0.{}", API_MINOR - 1), "\"linux\", \"windows\"")).unwrap();
-        assert_eq!(m.check_compatible(), Err(Incompatible::ApiTooOld { major: 0, minor: API_MINOR - 1 }));
+    fn minor_below_the_oldest_supported_is_incompatible() {
+        let old = API_MINOR_MIN - 1;
+        let m = Manifest::parse(&manifest(&format!("{API_MAJOR}.{old}"), "\"linux\", \"windows\"")).unwrap();
+        assert_eq!(m.check_compatible(), Err(Incompatible::ApiTooOld { major: API_MAJOR, minor: old }));
+    }
+
+    #[test]
+    fn every_minor_from_the_oldest_supported_on_is_compatible() {
+        for minor in API_MINOR_MIN..=API_MINOR {
+            let m = Manifest::parse(&manifest(&format!("{API_MAJOR}.{minor}"), "\"linux\", \"windows\"")).unwrap();
+            assert_eq!(m.check_compatible(), Ok(()), "0.{minor}");
+        }
     }
 
     #[test]

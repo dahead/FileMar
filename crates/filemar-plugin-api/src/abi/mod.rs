@@ -8,7 +8,8 @@
 //!
 //! A plugin library exports two functions:
 //! - [`VERSION_SYMBOL`] (`u32 filemar_plugin_api_version(void)`): the API version it was built against,
-//!   `major << 16 | minor` ([`API_VERSION`]). The host refuses a different major or a newer minor.
+//!   `major << 16 | minor` ([`API_VERSION`]). The host refuses a different major, a newer minor and a minor below
+//!   [`API_MINOR_MIN`] ([`host_runs`]).
 //! - [`INIT_SYMBOL`] (`const FmPluginApi *filemar_plugin_init(const FmHostApi *host)`): called once on the plugin's
 //!   thread. The plugin registers its contributions through `host` and returns its own function table, or null if it
 //!   cannot start (it should log why first).
@@ -19,7 +20,8 @@
 //!   keep). Strings the host returns ([`FmHostApi::storage_dir`], [`FmHostApi::language`]) live until `shutdown`.
 //! - Every struct passed by pointer starts with `size`: the `size_of` the caller was built with. So do the elements
 //!   of arrays ([`FmItem`], [`FmDocLine`], …, API 0.6): an array is walked by its elements' `size`, not by the
-//!   reader's own `size_of` ([`elements`]), so later versions can add fields at their end.
+//!   reader's own `size_of` ([`elements`]), so later versions can add fields at their end. The host reads the
+//!   smaller structs of a plugin built for an older minor with the fields it does not know as zero ([`Growable`]).
 //! - The host calls a plugin's functions ([`FmPluginApi`]) from one thread at a time, never concurrently, and never
 //!   after `shutdown`. A plugin may call the [`FmHostApi`] functions from any thread until `shutdown` returns; it
 //!   stops its threads in `shutdown`. Calls after that do nothing (queries fail) and do not crash the host: the host
@@ -45,7 +47,11 @@
 //!
 //! # Versions
 //!
-//! While the major version is 0 the API is unstable: the host loads only plugins built for exactly its version.
+//! A plugin built for an older minor of the same major, down to [`API_MINOR_MIN`], runs unchanged on a newer host and
+//! uses only what its version knows: nothing newer reaches it (no events, reasons or flags it cannot know), and a
+//! new field reads as zero from it, which keeps the old behavior. A plugin raises its version only when it uses
+//! something new. A change that breaks this (a field moved, a changed meaning) raises [`API_MINOR_MIN`] (while the
+//! major is 0) or [`API_MAJOR`].
 //!
 //! - 0.1: commands, context menu entries, log, storage folder, language.
 //! - 0.2 ([`view`]): status messages, folder events, list columns, item marks with folder data, icons for drives,
@@ -94,7 +100,7 @@ pub mod view;
 mod elements;
 
 pub use actions::*;
-pub use elements::elements;
+pub use elements::{Growable, elements, read_sized, read_struct};
 pub use events::*;
 pub use general::*;
 pub use info::*;
@@ -112,8 +118,10 @@ use std::str::Utf8Error;
 
 /// Major API version: changes break plugins built for another major.
 pub const API_MAJOR: u16 = 0;
-/// Minor API version. While the major is 0 every minor version is incompatible with the others.
+/// Minor API version: additions; plugins built for an older minor down to [`API_MINOR_MIN`] keep running.
 pub const API_MINOR: u16 = 8;
+/// The oldest minor version of [`API_MAJOR`] the host still runs.
+pub const API_MINOR_MIN: u16 = 8;
 /// [`API_MAJOR`] and [`API_MINOR`] packed as `major << 16 | minor`.
 pub const API_VERSION: u32 = pack_version(API_MAJOR, API_MINOR);
 
@@ -130,6 +138,11 @@ pub type VersionFn = unsafe extern "C" fn() -> u32;
 /// Packs a version as `major << 16 | minor`.
 pub const fn pack_version(major: u16, minor: u16) -> u32 {
     (major as u32) << 16 | minor as u32
+}
+
+/// Whether this host runs a plugin built for API `major.minor`.
+pub const fn host_runs(major: u16, minor: u16) -> bool {
+    major == API_MAJOR && minor >= API_MINOR_MIN && minor <= API_MINOR
 }
 
 /// Splits a packed version into `(major, minor)`.
