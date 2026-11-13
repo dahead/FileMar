@@ -221,7 +221,12 @@ try {
 
     # ---- filemar's own settings that name the program ----------------------------------------------------------
     $defaults = @{}
-    foreach ($class in $classes) { $defaults[$class] = Get-ClassValue "$class\shell" '' }
+    foreach ($class in $classes) {
+        # With "Open folders with filemar" already on, the uninstall brings back the default filemar replaced.
+        $default = Get-ClassValue "$class\shell" ''
+        if ($default -eq 'filemar') { $default = Get-ClassValue "$class\shell" 'filemarPrevious' }
+        $defaults[$class] = $default
+    }
     if (-not $System) {
         # The Drive class gets a previous default verb, which the uninstall has to bring back.
         $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Classes\Drive\shell')
@@ -244,14 +249,14 @@ try {
 
     # ---- Install again -------------------------------------------------------------------------------------------
     if (-not $Remove) {
+        # The folder already on a PATH stored as REG_SZ (an older install did that): the install repairs the kind.
+        $before = Get-RawPath
+        Set-RawPath (@($before.Entries) + $dir) ([Microsoft.Win32.RegistryValueKind]::String)
         $code = Invoke-Installer (@('-Binary', $Binary) + $scopeArgs)
         Check 'install again' ($code -eq 0) "exit code $code"
         Test-Installed 'After the second install'
     }
 } catch {
-        # The folder already on a PATH stored as REG_SZ (an older install did that): the install repairs the kind.
-        $before = Get-RawPath
-        Set-RawPath (@($before.Entries) + $dir) ([Microsoft.Win32.RegistryValueKind]::String)
     Check 'check script ran through' $false "$_"
 } finally {
     # ---- Put back what the check changed ------------------------------------------------------------------------
