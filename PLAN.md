@@ -96,6 +96,13 @@ Planned (user, 2026-11-13); starts when the user starts it.
 - [ ] **File operation dialogs, lean and elegant** (user, 2026-11-13): the copy / move dialogs and the operations
   panel are too colorful; redesign them slim and calm like the task card of "Copy hash" (`app/task_cards.rs`: a
   rounded card with text, a thin progress bar, Cancel and ✕).
+- [ ] **Skill for plugin development** (user, 2026-11-13): a project skill with the basic knowledge needed to
+  develop plugins next to the core (public API, manifest, i18n, build and packaging).
+- [ ] **Translations the way it is done in Rust today** (user, 2026-11-13): every user-facing text (labels,
+  tooltips, messages …) is translated, but no language's text sits in the code as string pairs (today:
+  `crates/filemar-core/src/i18n/de/*.rs`). Translations live in external files, one per language with a language
+  id (e.g. Fluent `.ftl` or gettext `.po`), so more languages (French, Simplified Chinese …) can be added without
+  code changes.
 - [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
   61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
 - Later option: run a single plugin in a process of its own.
