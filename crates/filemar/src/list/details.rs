@@ -24,7 +24,6 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st: ItemState = list.item_state(item, row);
         let under = paint::background(painter, rect.shrink2(v2(0.0, 1.0)), st, p);
-        super::compare::bar(painter, rect, list.compare_mark(item), p);
         let it = *list.listing.item(item as usize);
         let fade = list.fade(item, &it);
         for &(c, x, w) in &cols {

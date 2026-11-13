@@ -1,0 +1,23 @@
+# filemar's Compare plugin: compares the folders of the two lists (marks, status bar totals, "Select differences")
+# and two files (byte by byte or by checksums). A separate package (plugin.toml, scripts/plugins.py); its version is
+# the one in plugin.toml.
+[package]
+name = "filemar-compare-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_compare"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }
+sha2 = "0.11.0"
+md-5 = "0.11.0"
+sha1_smol = "1.0.1"
+
+[dev-dependencies]
+tempfile = "3"

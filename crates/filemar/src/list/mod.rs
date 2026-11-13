@@ -10,7 +10,6 @@ pub mod budget;
 mod canvas;
 mod column_menu;
 mod columns;
-mod compare;
 mod custom;
 mod details;
 mod drag;
@@ -161,13 +160,9 @@ pub struct FileList {
     cloud: Option<bool>,
     /// What plugins show for the shown folder (marks, status texts, drive icons).
     plugins: plugin_view::PluginView,
-    /// Marks of "Compare the two lists", indexed like the listing.
-    compare: Option<Vec<filemar_core::compare::CompareMark>>,
-    /// Bumped whenever the shown items change (compare marks follow it).
+    /// Bumped whenever the shown items change (the selection's totals follow it).
     view_version: u64,
-    /// Bumped whenever the compare marks are set or removed.
-    compare_version: u64,
-    /// Totals of the selection and the compare marks, counted once per change.
+    /// Totals of the selection, counted once per change.
     summaries: summary::Summaries,
     disk: Option<DiskSpace>,
     /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
@@ -301,9 +296,7 @@ impl FileList {
             locations: Shared::get(cx).locations.clone(),
             cloud: None,
             plugins: Default::default(),
-            compare: None,
             view_version: 0,
-            compare_version: 0,
             summaries: Default::default(),
             disk: None,
             names: NameIndex::default(),

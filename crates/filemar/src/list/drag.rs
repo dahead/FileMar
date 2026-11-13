@@ -53,12 +53,10 @@ impl FileList {
         }
     }
 
-    /// Opacity of an item: hidden, cut, unreachable (network drives in This PC) and (while comparing) unchanged
-    /// items are faded.
+    /// Opacity of an item: hidden, cut and unreachable items (network drives in This PC) are faded.
     pub(super) fn fade(&self, item: u32, it: &FileItem) -> f32 {
-        let same = self.compare_mark(item) == Some(filemar_core::compare::CompareMark::Same);
         let cut = !self.cut.items.is_empty() && self.cut.items.contains(&item);
-        if same || it.is_hidden() || cut || self.is_unreachable(item) { m::HIDDEN_OPACITY } else { 1.0 }
+        if it.is_hidden() || cut || self.is_unreachable(item) { m::HIDDEN_OPACITY } else { 1.0 }
     }
 
     /// A file drag is over the window at `pos` (window coordinates): returns the folder a drop would go to – a

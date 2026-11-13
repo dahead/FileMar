@@ -15,7 +15,7 @@ This file holds only what is open. What is done lives in the code and in the git
 |---|---|
 | 0–21 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM, many parts never tried by hand (list below) |
 | 22 – Plugin API | **in progress**: API 0.6, host with crash / hang recovery, Settings → Plugins, plugins Git, Blu-ray, File tags, Duplicate finder; Linux checked headless, the self-test group `plugins` passes on the Windows VM |
-| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns and the Makefile done; next is the `compare` plugin |
+| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare and the Makefile done; next is the Authenticode plugin |
 
 ## Rules for all work
 
@@ -69,13 +69,6 @@ Decided by the user (2026-11-13): filemar keeps only the essential features; the
 plugins (`plugins/`) and its code leaves the app. Stay in filemar: Copy hash (the updater needs `hash.rs`), the
 search (names and contents), opening and extracting ZIP files.
 
-- [ ] `compare`: folder compare (View → Compare the two lists) moves into a plugin, together with comparing two
-  files (user, 2026-11-13). With exactly two files selected (in one list, or one in each of the two lists), the
-  command "Compare files" (palette, context menu) compares them by checksum (both hashes side by side) or byte by
-  byte (stops at the first difference and reports its offset), on the plugin's thread with progress and Cancel;
-  different sizes are reported at once without reading. A plugin setting decides whether a dialog comes first
-  (checksum and algorithm, or byte by byte) or the files are compared byte by byte right away and only the result
-  is shown.
 - [ ] Authenticode signature in Properties (Windows) as a plugin (Properties provider).
 - [ ] Shipping: every plugin filemar develops is part of filemar's packages – installed and set up, but turned off;
   a setup flag can turn them on.

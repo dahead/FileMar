@@ -71,8 +71,6 @@ pub enum Cmd {
     /// Select / deselect the items matching a name pattern (`*.jpg`).
     SelectByPattern,
     DeselectByPattern,
-    /// Select what differs from the other list (while comparing).
-    SelectDifferences,
     CopyPath,
     /// Copy path variants (Edit → Copy path as).
     CopyPathAs(filemar_core::copy_path::PathFormat),
@@ -87,8 +85,6 @@ pub enum Cmd {
     HiddenItems,
     ShowThumbnails,
     SecondList,
-    /// Mark what differs between the two lists.
-    CompareLists,
     PreviewPane,
     Sidebar,
     StatusBar,

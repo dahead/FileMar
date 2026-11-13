@@ -13,7 +13,6 @@ mod chrome;
 mod clipboard;
 mod command_state;
 mod commands;
-mod compare;
 mod context_menu;
 mod dialog;
 mod dnd;
@@ -108,8 +107,6 @@ pub struct Root {
     /// The second list (dual pane, `second.rs`) and whether it has the focus.
     second: Option<second::SecondPane>,
     second_focused: bool,
-    /// Comparing the two lists (`compare.rs`).
-    compare: compare::CompareState,
     /// What the plugins last heard about this window (`plugin_ui.rs`).
     plugin_seen: plugin_ui::PluginSeen,
     plugin_selections: plugin_selection::SeenSelections,
@@ -141,7 +138,6 @@ impl Root {
             find,
             second: None,
             second_focused: false,
-            compare: Default::default(),
             plugin_seen: Default::default(),
             plugin_selections: Default::default(),
             parts: None,

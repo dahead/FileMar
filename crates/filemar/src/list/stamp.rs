@@ -8,10 +8,10 @@ use std::hash::{Hash, Hasher};
 impl FileList {
     /// Changes whenever something the title bar, navigation bar, command bar, chips or status bar read from this
     /// list changes: shown items, selection, loading, messages, free space, view, sort, grouping, search box,
-    /// search results, compare marks, renaming. Constant time: no walk over the items.
+    /// search results, renaming. Constant time: no walk over the items.
     pub fn chrome_stamp(&self) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
-        (self.load_generation, self.view_version, self.view.len(), self.sel.version, self.compare_version).hash(&mut h);
+        (self.load_generation, self.view_version, self.view.len(), self.sel.version).hash(&mut h);
         (self.is_loading(), self.reloading, self.stale, self.rename.is_some(), self.show_hidden).hash(&mut h);
         (self.mode, self.sort, self.group_by, self.group_override).hash(&mut h);
         (&self.plugin_sort, &self.group_by_plugin, &self.error, &self.message).hash(&mut h);

@@ -165,7 +165,6 @@ impl Root {
             Cmd::OpenInSystemFileManager | Cmd::DiskUsage | Cmd::OpenInTerminal => !no_new,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !no_new,
             Cmd::Open | Cmd::Copy => l.has_selection(),
-            Cmd::SelectDifferences => l.is_comparing(),
             Cmd::CopyHash => l.selected_files() > 0 && !ro,
             Cmd::OpenInNewTab => l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),
@@ -192,7 +191,6 @@ impl Root {
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
             Cmd::SecondList => Some(self.second.is_some()),
-            Cmd::CompareLists => Some(self.compare.on && self.second.is_some()),
             _ => None,
         }
     }
@@ -218,7 +216,6 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::Refresh => l.refresh(cx),
         Cmd::SelectAll => l.select_all(cx),
         Cmd::InvertSelection => l.invert_selection(cx),
-        Cmd::SelectDifferences => l.select_differences(cx),
         Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
         Cmd::NewFolder => l.create_new(true),
         Cmd::NewTextDocument => l.create_new(false),

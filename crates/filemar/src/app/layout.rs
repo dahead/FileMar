@@ -29,7 +29,6 @@ impl Render for Root {
             _ => m::PREVIEW_WIDTH,
         };
         let bars = !self.chrome.tab_only;
-        self.sync_compare(cx);
         self.sync_plugin_events(p, cx);
         if let Some(message) = Shared::get(cx).network.take_message() {
             self.show_message(message, true, cx);

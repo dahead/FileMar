@@ -114,15 +114,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Used by Copy hash and in Properties.", "Für „Hash kopieren“ und in den Eigenschaften."),
     // ---- Copy hash (errors)
     ("Cannot read “{}”: {}", "„{}“ kann nicht gelesen werden: {}"),
-    // ---- Compare folders
-    ("Compare the two lists", "Die beiden Listen vergleichen"),
-    ("Select differences", "Unterschiede auswählen"),
-    ("{} only here", "{} nur hier"),
-    ("{} newer", "{} neuer"),
-    ("{} older", "{} älter"),
-    ("{} different", "{} verschieden"),
-    ("Compare: same contents", "Vergleich: gleicher Inhalt"),
-    ("Compare: {}", "Vergleich: {}"),
     // ---- Disk usage
     ("Disk usage …", "Speicherbelegung …"),
     ("Disk usage", "Speicherbelegung"),

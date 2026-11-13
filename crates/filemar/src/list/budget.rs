@@ -128,7 +128,6 @@ impl FileList {
         self.order = Vec::new();
         self.view = Vec::new();
         self.sel.reset(0);
-        self.compare = None;
         self.reset_names();
         self.stale = true;
         true

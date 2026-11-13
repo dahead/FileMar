@@ -46,7 +46,6 @@ const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::StatusBar),
     Some(Cmd::PreviewPane),
     Some(Cmd::SecondList),
-    Some(Cmd::CompareLists),
 ];
 
 /// The toggle buttons on the right (`None`: a divider): id, glyph, command, tooltip.

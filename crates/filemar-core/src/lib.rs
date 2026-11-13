@@ -3,7 +3,6 @@
 
 pub mod archive;
 pub mod command_line;
-pub mod compare;
 pub mod control;
 pub mod copy_path;
 pub mod custom_commands;

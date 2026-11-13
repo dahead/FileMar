@@ -44,7 +44,6 @@ impl Root {
                 }
             }
             Cmd::SecondList => self.toggle_second_list(window, cx),
-            Cmd::CompareLists => self.toggle_compare(window, cx),
             Cmd::EnterAddress => self.begin_address_edit(window, cx),
             Cmd::RecentFolders => {
                 let x = f32::from(window.viewport_size().width) - 340.0;

@@ -90,8 +90,7 @@ impl FileList {
         (self.body.left(), self.body.top() - top)
     }
 
-    /// Status bar text: item count, selection with total size, loading state, free space and compare state, and
-    /// the last message.
+    /// Status bar text: item count, selection with total size, loading state, free space, and the last message.
     pub fn status_text(&self) -> StatusText {
         let mut text = String::new();
         super::format::thousands(self.view.len() as u64, &mut text);
@@ -119,7 +118,6 @@ impl FileList {
             text.push_str(&free);
             text.push_str(t(" free"));
         }
-        self.compare_summary(&mut text);
         StatusText { main: text, message: self.message.clone() }
     }
 }
