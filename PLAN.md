@@ -15,7 +15,7 @@ This file holds only what is open. What is done lives in the code and in the git
 |---|---|
 | 0–21 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM, many parts never tried by hand (list below) |
 | 22 – Plugin API | **in progress**: API 0.6, host with crash / hang recovery, Settings → Plugins, plugins Git, Blu-ray, File tags, Duplicate finder; Linux checked headless, the self-test group `plugins` passes on the Windows VM |
-| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare and the Makefile done; next is the Authenticode plugin |
+| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare and the Makefile done; next is shipping the plugins with filemar |
 
 ## Rules for all work
 
@@ -67,9 +67,9 @@ network shares are measured separately and never block the UI. Measured with cri
 
 Decided by the user (2026-11-13): filemar keeps only the essential features; the rest moves into filemar's own
 plugins (`plugins/`) and its code leaves the app. Stay in filemar: Copy hash (the updater needs `hash.rs`), the
-search (names and contents), opening and extracting ZIP files.
+search (names and contents), opening and extracting ZIP files, the Authenticode signature in Properties (Windows
+only; user, 2026-11-13).
 
-- [ ] Authenticode signature in Properties (Windows) as a plugin (Properties provider).
 - [ ] Shipping: every plugin filemar develops is part of filemar's packages – installed and set up, but turned off;
   a setup flag can turn them on.
 - [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.7
