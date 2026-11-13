@@ -112,6 +112,15 @@ function Get-PathEntries {
     return @($value.Split(';') | Where-Object { $_ })
 }
 
+# True when the PATH value is missing or already a REG_EXPAND_SZ (a REG_SZ would not expand its %VAR% entries).
+function Test-PathExpandable {
+    $key = Open-EnvironmentKey
+    try {
+        if ($null -eq $key.GetValue('Path')) { return $true }
+        return $key.GetValueKind('Path') -eq [Microsoft.Win32.RegistryValueKind]::ExpandString
+    } finally { $key.Dispose() }
+}
+
 function Set-PathEntries([string[]]$entries) {
     $key = Open-EnvironmentKey
     try { $key.SetValue('Path', ($entries -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString) }
@@ -269,6 +278,9 @@ if ($usePath) {
     if (-not ($entries | Where-Object { Test-SameDir $_ $dir })) {
         Set-PathEntries (@($entries) + $dir)
         Write-Host "PATH:       added $dir ($scope; new terminals see it)"
+    } elseif (-not (Test-PathExpandable)) {
+        Set-PathEntries $entries
+        Write-Host "PATH:       $dir already there; the value made an expandable string again ($scope)"
     }
 }
 

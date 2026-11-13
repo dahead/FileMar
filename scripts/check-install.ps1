@@ -249,6 +249,9 @@ try {
         Test-Installed 'After the second install'
     }
 } catch {
+        # The folder already on a PATH stored as REG_SZ (an older install did that): the install repairs the kind.
+        $before = Get-RawPath
+        Set-RawPath (@($before.Entries) + $dir) ([Microsoft.Win32.RegistryValueKind]::String)
     Check 'check script ran through' $false "$_"
 } finally {
     # ---- Put back what the check changed ------------------------------------------------------------------------
