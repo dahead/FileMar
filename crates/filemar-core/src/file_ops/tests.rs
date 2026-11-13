@@ -69,6 +69,16 @@ fn copy_into_same_folder_and_into_itself() {
 }
 
 #[test]
+fn into_itself_is_found_by_the_paths() {
+    let sources = [PathBuf::from("/a/b"), PathBuf::from("/a/Docs")];
+    assert_eq!(into_itself(&sources, Path::new("/a/b"), PathCase::Sensitive), Some(Path::new("/a/b")));
+    assert_eq!(into_itself(&sources, Path::new("/a/docs/x"), PathCase::Insensitive), Some(Path::new("/a/Docs")));
+    assert_eq!(into_itself(&sources, Path::new("/a/docs/x"), PathCase::Sensitive), None);
+    assert_eq!(into_itself(&sources, Path::new("/a"), PathCase::Sensitive), None);
+    assert_eq!(into_itself(&sources, Path::new("/a/bc"), PathCase::Sensitive), None);
+}
+
+#[test]
 fn move_renames_and_merges() {
     let (_d, src, dst) = setup();
     fs::create_dir_all(dst.join("dir")).unwrap();

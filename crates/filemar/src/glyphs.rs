@@ -85,19 +85,18 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
         Glyph::Down => line(&mut b, &[(-4.0, -2.0), (0.0, 2.0), (4.0, -2.0)]),
         Glyph::Right => line(&mut b, &[(-1.5, -3.5), (2.0, 0.0), (-1.5, 3.5)]),
         Glyph::Refresh => {
-            let r = 5.5;
-            let points: Vec<(f32, f32)> = (0..=20)
+            // A clockwise circle from the right side round to the upper right (315°), then a short straight end
+            // and an L-shaped arrowhead pointing down-right: the circle reads as nearly closed, the head as turning.
+            let r = 5.0_f32;
+            let mut points: Vec<(f32, f32)> = (0..=30)
                 .map(|i| {
-                    let a = -0.6 + i as f32 / 20.0 * 5.0;
+                    let a = (i as f32 / 30.0 * 315.0).to_radians();
                     (a.cos() * r, a.sin() * r)
                 })
                 .collect();
+            points.push((r, -2.2));
             line(&mut b, &points);
-            let a = -0.6 + 5.0_f32;
-            let end = points[20];
-            let (t, n) = ((-a.sin(), a.cos()), (a.cos(), a.sin()));
-            line(&mut b, &[(end.0 - t.0 * 4.0 + n.0 * 2.5, end.1 - t.1 * 4.0 + n.1 * 2.5), end]);
-            line(&mut b, &[(end.0 - t.0 * 4.0 - n.0 * 2.5, end.1 - t.1 * 4.0 - n.1 * 2.5), end]);
+            line(&mut b, &[(r, -r), (r, -2.2), (2.2, -2.2)]);
         }
         Glyph::Grip => {
             for len in [4.0, 8.0, 12.0] {

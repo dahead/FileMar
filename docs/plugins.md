@@ -247,9 +247,10 @@ address bar and filled by a viewer provider (text the user may edit and save, or
   navigate and select without polling; a slow folder can reach the timeout. The answer says how many items matched.
   Search results are not waited for. Matching in a real folder compares only names below it, without allocating per
   item, so selecting 100,000 paths is fast. `EVENT_SELECTION` now comes for every list (tab, pane, the focused item).
-- **File operations (0.5):** `file_operation` runs every kind of filemar's engine as a task of the operations panel
-  in the window `list` names, on that window's undo stack: copy, move, copy to a new name (`OP_COPY_AS`, also a
-  duplicate in the same folder), trash, delete, rename one item or many in any folders (one undo step), compress
+- **File operations (0.5):** `file_operation` runs every kind of filemar's engine like the user's own operations
+  (a card at the bottom of the file list) in the window `list` names, on that window's undo stack: copy, move,
+  copy to a new name (`OP_COPY_AS`, also a duplicate in the same folder), trash, delete, rename one item or many in
+  any folders (one undo step), compress
   (zip, tar, tar.gz, tar.xz, tar.zst; level 0–9 – tar.zst stores at 0 and is zstd's "fastest" above), extract (every
   format filemar reads), new folder / file at a full path, links (`OP_LINK`: shell links where the platform has them,
   else symbolic links) and symbolic links, restore from the trash (ids from `get_trash`), empty the trash, set
@@ -589,7 +590,7 @@ impl Plugin for Pack {
         if matched == 0 {
             return Ok(());
         }
-        // Compress them with filemar's engine: a task in the operations panel, undoable with Ctrl+Z.
+        // Compress them with filemar's engine: a file operation with its card, undoable with Ctrl+Z.
         let pictures = host.selection(&ListRef::ACTIVE).map_err(|e| e.to_string())?.paths;
         let sources: Vec<&str> = pictures.iter().map(String::as_str).collect();
         let archive = format!("{folder}/pictures.tar.xz");

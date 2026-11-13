@@ -1,16 +1,18 @@
-//! What an operation of the panel does ([`JobSpec`]), how it starts as a core job, and the texts of its card: the
-//! title while it runs and when it is done, where it works, and which folders it changes.
+//! What a file operation does ([`JobSpec`]), how it starts as a core job, and the texts of its card: the
+//! title while it runs and when it is done, where it works, its icon, and which folders it changes.
 
+use super::look::Icon;
 use filemar_core::archive::{self, ArchiveFormat};
 use filemar_core::file_ops::attrs::{AttrChange, set_attributes};
 use filemar_core::file_ops::links::{LinkKind, links_job};
 use filemar_core::file_ops::{self, ConflictPolicy, Job, OpContext, OpKind, OpRequest};
 use filemar_core::i18n::t;
+use filemar_core::paths::PathCase;
 use filemar_core::tf;
 use filemar_platform::Platform;
 use std::path::{Path, PathBuf};
 
-/// One operation for the panel.
+/// One file operation.
 #[derive(Clone, Debug)]
 pub enum JobSpec {
     /// Copy, move, trash or delete (`target`: the folder copy and move go to).
@@ -41,6 +43,7 @@ pub struct TaskText {
     pub running: String,
     pub done: String,
     pub detail: String,
+    pub icon: Icon,
     /// Folders the operation changes: lists showing them reload when it ends.
     pub folders: Vec<PathBuf>,
 }
@@ -57,6 +60,20 @@ impl JobSpec {
             JobSpec::Extract { archives, .. } => archives.is_empty(),
             JobSpec::Restore { ids } => ids.is_empty(),
             JobSpec::NewItem { .. } | JobSpec::EmptyTrash => false,
+        }
+    }
+
+    /// A source that a copy or move would put into itself (found by the paths, before anything starts).
+    pub fn folder_into_itself(&self, case: PathCase) -> Option<&Path> {
+        match self {
+            JobSpec::Transfer { kind: OpKind::Copy | OpKind::Move, sources, target: Some(target) } => {
+                file_ops::into_itself(sources, target, case)
+            }
+            JobSpec::CopyAs { pairs } => pairs
+                .iter()
+                .find(|(source, dest)| dest.parent().is_some_and(|folder| case.is_under(folder, source)))
+                .map(|(source, _)| source.as_path()),
+            _ => None,
         }
     }
 
@@ -183,7 +200,16 @@ impl JobSpec {
                 unique.push(folder);
             }
         }
-        TaskText { running, done, detail, folders: unique }
+        let icon = match self {
+            JobSpec::Transfer { kind: OpKind::Copy, .. } | JobSpec::CopyAs { .. } => Icon::Copy,
+            JobSpec::Transfer { kind: OpKind::Move, .. } => Icon::Move,
+            JobSpec::Transfer { kind: OpKind::Delete, .. } => Icon::Delete,
+            JobSpec::Transfer { kind: OpKind::Trash, .. } | JobSpec::Restore { .. } | JobSpec::EmptyTrash => {
+                Icon::Trash
+            }
+            _ => Icon::Other,
+        };
+        TaskText { running, done, detail, icon, folders: unique }
     }
 }
 

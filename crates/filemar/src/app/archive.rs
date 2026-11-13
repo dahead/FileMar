@@ -1,4 +1,4 @@
-//! Extract here, Extract to … and Compress to ZIP: jobs of the operations panel ([`JobSpec`]). Their created items
+//! Extract here, Extract to … and Compress to ZIP: file operations ([`JobSpec`]). Their created items
 //! are one undo step and are selected in the lists showing their folder when the job ends.
 
 use super::Root;

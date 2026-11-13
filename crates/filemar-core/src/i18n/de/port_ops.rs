@@ -1,7 +1,6 @@
 //! German texts added by the GPUI port (ops area).
 
 pub(super) static TEXTS: &[(&str, &str)] = &[
-    ("Close (the operations keep running)", "Schließen (die Vorgänge laufen weiter)"),
     ("The clipboard could not be read", "Die Zwischenablage konnte nicht gelesen werden"),
     ("… {} more (Copy shows all)", "… {} weitere (Kopieren liefert alle)"),
     ("Target folder not found", "Zielordner nicht gefunden"),
@@ -47,5 +46,34 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     (
         "The plugin “{}” wants to empty the {}. This cannot be undone.",
         "Das Plugin „{}“ möchte den {} leeren. Das kann nicht rückgängig gemacht werden.",
+    ),
+    ("Hide; the operation goes on", "Ausblenden; der Vorgang läuft weiter"),
+    ("Hide; the operations go on", "Ausblenden; die Vorgänge laufen weiter"),
+    ("Undo this operation", "Diesen Vorgang rückgängig machen"),
+    ("{} in {}", "{} in {}"),
+    ("Done in {}", "Fertig in {}"),
+    ("1 item failed", "1 Element fehlgeschlagen"),
+    ("{} items failed", "{} Elemente fehlgeschlagen"),
+    ("Show list", "Liste zeigen"),
+    ("Hide list", "Liste ausblenden"),
+    ("about {} left", "noch etwa {}"),
+    ("1 waits for a decision", "1 wartet auf eine Entscheidung"),
+    ("{} wait for a decision", "{} warten auf eine Entscheidung"),
+    ("For all remaining conflicts", "Für alle weiteren Konflikte"),
+    ("Existing", "Vorhanden"),
+    ("Both {}", "Beide {}"),
+    ("{} file operations", "{} Dateivorgänge"),
+    ("Show the operations", "Vorgänge zeigen"),
+    ("Hide the operations", "Vorgänge ausblenden"),
+    ("More", "Mehr"),
+    ("{} operations · {} %", "{} Vorgänge · {} %"),
+    ("“{}” cannot be copied or moved into itself", "„{}“ kann nicht in sich selbst kopiert oder verschoben werden"),
+    (
+        "Hide the card of a finished file operation by itself",
+        "Karte eines beendeten Dateivorgangs von selbst ausblenden",
+    ),
+    (
+        "5 seconds after it ends; cards with failed items stay, and none goes while the pointer is on it.",
+        "5 Sekunden nach dem Ende; Karten mit fehlgeschlagenen Elementen bleiben, und keine verschwindet, solange der Mauszeiger darauf ist.",
     ),
 ];

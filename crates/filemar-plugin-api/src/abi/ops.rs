@@ -1,7 +1,7 @@
 //! File operations (API 0.5): every kind filemar's engine runs, with conflict policies, progress, cancel, undo and
 //! redo, and the items of the trash.
 //!
-//! An operation runs in filemar's file operations panel like the user's own: [`super::FmHostApi::file_operation`]
+//! An operation runs among filemar's file operations like the user's own: [`super::FmHostApi::file_operation`]
 //! returns its id at once, `EVENT_OPERATION_PROGRESS` reports progress (when subscribed), and `EVENT_OPERATION`
 //! always reports the end. Undoable operations go on the undo stack of the window of [`FmFileOperation::list`].
 

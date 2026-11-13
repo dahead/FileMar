@@ -427,7 +427,7 @@ pub struct FmHostApi {
     /// list. Blocks.
     pub get_trash: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmTrashSink) -> FmStatus,
     // ---- File operations (API 0.5, [`ops`]) ----
-    /// Cancels one of the plugin's file operations (as the user's ✕ in the operations panel; its
+    /// Cancels one of the plugin's file operations (as the user's Cancel on its card; its
     /// `EVENT_OPERATION` follows). `NOT_FOUND` when it ended already or is not the plugin's. Blocks.
     pub cancel_operation: unsafe extern "C" fn(host: *mut c_void, id: u64) -> FmStatus,
     /// Undoes the last step on the undo stack of `window` (empty: the window the user works in), like Ctrl+Z – the

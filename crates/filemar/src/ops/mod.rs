@@ -1,24 +1,28 @@
 //! Background file operations of the whole process (copy, move, delete, move to trash, and the other jobs of
 //! [`JobSpec`]: archives, links, new items, renames), as a GPUI global: started by any window ([`start`],
-//! [`start_job`]), listed in the "File operations" panel ([`panel`]) and summarized in every window's
-//! status bar. Each operation runs on its own thread (`filemar_core::file_ops`); one foreground task polls their
-//! progress while something runs and sleeps otherwise (workers wake it through [`Wake`], and every job when it
-//! ends, so a finished job is reported at once and not with the next poll). Windows observe the
-//! global; finished operations hand their undo entry to the window that started them ([`Operations::take_undo`]).
+//! [`start_job`]), each shown as a card at the bottom of one window's file list ([`card`], [`Task::card`]) and
+//! summarized in every window's status bar. Each operation runs on its own thread (`filemar_core::file_ops`); one
+//! foreground task polls their progress while something runs and sleeps otherwise (workers wake it through
+//! [`Wake`], and every job when it ends, so a finished job is reported at once and not with the next poll). Windows
+//! observe the global; finished operations hand their undo entry to the window that started them
+//! ([`Operations::take_undo`]). A card appears once its operation runs longer than 1.5 s, waits for a decision or
+//! ends with failed items; a finished card without errors goes away by itself after 5 s.
 
 pub mod card;
 pub mod clip;
 mod conflict;
-pub mod panel;
+pub mod look;
 mod plugin;
 pub mod progress;
 mod spec;
 mod task;
 mod trash_jobs;
+mod visible;
 
 pub use plugin::{PluginOwner, PluginResult};
 pub use spec::JobSpec;
 pub use task::{Compare, Task};
+pub use visible::expire;
 
 use filemar_core::file_ops::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
 use filemar_core::i18n::t;
@@ -33,11 +37,10 @@ use progress::Glide;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// A running operation opens the panel in its window after this long (FileMan: 1.5 s).
-const AUTO_OPEN_AFTER: Duration = Duration::from_millis(1500);
-/// A task that wants the panel and whose window does not take it within this time goes to any window
-/// (its window was closed).
-const CLAIM_GRACE: Duration = Duration::from_millis(500);
+/// A running operation shows its card in its window after this long (FileMan: 1.5 s).
+const AUTO_SHOW_AFTER: Duration = Duration::from_millis(1500);
+/// A finished card without errors goes away after this long.
+const DONE_SHOWN: Duration = crate::theme::metrics::OPS_DONE_SHOWN;
 /// Progress is polled this often while operations run.
 pub const POLL_INTERVAL: Duration = Duration::from_millis(200);
 
@@ -52,9 +55,9 @@ pub struct Operations {
     case: PathCase,
     pub tasks: Vec<Task>,
     next_id: u64,
-    /// Undo entries of finished operations with the window that started them, and whether the window selects
-    /// their results (not for plugins' operations: `OPF_SELECT` decides there).
-    undo: Vec<(String, UndoEntry, bool)>,
+    /// Undo entries of finished operations with the window that started them, whether the window selects their
+    /// results (not for plugins' operations: `OPF_SELECT` decides there) and the operation's id.
+    undo: Vec<(String, UndoEntry, bool, u64)>,
     /// (from, to) of moved items: folder colors follow them.
     pub moved: Vec<(PathBuf, PathBuf)>,
     /// Bumped whenever an operation finishes (search results check their hits then).
@@ -67,6 +70,10 @@ pub struct Operations {
     pub plugin_results: Vec<PluginResult>,
     /// Progress events for the plugins that own running operations (plugin id, event), taken there too.
     pub plugin_progress: Vec<(String, filemar_plugin_host::client::Event)>,
+    /// Operations refused before they started, as (window, message) for the window's status bar.
+    refused: Vec<(String, String)>,
+    /// The window whose cards are under the pointer: its finished cards stay until the pointer leaves.
+    hover: Option<String>,
     wake: Wake,
     /// Taken by the poll task when it starts.
     wake_rx: Option<UnboundedReceiver<()>>,
@@ -93,6 +100,8 @@ pub fn init(cx: &mut App) {
         total_glide: Glide::default(),
         plugin_results: Vec::new(),
         plugin_progress: Vec::new(),
+        refused: Vec::new(),
+        hover: None,
         wake,
         wake_rx: Some(rx),
     });
@@ -108,8 +117,16 @@ pub fn init(cx: &mut App) {
                 break;
             }
             while rx.try_recv().is_ok() {}
-            cx.update_global::<Operations, _>(|ops, _| ops.poll());
+            let ended = cx.update_global::<Operations, _>(|ops, _| ops.poll());
             cx.update(crate::plugins::events::operations_ended);
+            if ended {
+                // Its card goes away once it has been seen long enough.
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(DONE_SHOWN).await;
+                    cx.update(expire);
+                })
+                .detach();
+            }
         }
     })
     .detach();
@@ -140,6 +157,17 @@ impl Operations {
                 self.plugin_results.push(PluginResult { owner, result, text: String::new(), paths: Vec::new() });
                 let _ = self.wake.unbounded_send(());
             }
+            return;
+        }
+        // A folder into itself is refused before anything happens (the job would only collect errors).
+        if let Some(source) = spec.folder_into_itself(self.case) {
+            let name = source.file_name().map_or_else(|| source.to_string_lossy(), |n| n.to_string_lossy());
+            let text = tf!("“{}” cannot be copied or moved into itself", name);
+            match owner {
+                Some(owner) => self.plugin_results.push(PluginResult::failed(owner, text)),
+                None => self.refused.push((origin.to_owned(), text)),
+            }
+            let _ = self.wake.unbounded_send(());
             return;
         }
         let (conflicts, receiver) = match conflict {
@@ -204,13 +232,15 @@ impl Operations {
         self.tasks.iter().map(Task::error_count).sum()
     }
 
-    /// Takes progress, conflicts and outcomes of the running operations.
-    fn poll(&mut self) {
+    /// Takes progress, conflicts and outcomes of the running operations; true when one has just ended.
+    fn poll(&mut self) -> bool {
         let now = Instant::now();
+        let mut ended = false;
         for task in &mut self.tasks {
             if task.poll(now).is_some()
                 && let Some(outcome) = &task.outcome
             {
+                ended = true;
                 self.finished += 1;
                 let seq = self.finished;
                 self.changed.extend(task.folders.iter().map(|f| (seq, f.clone())));
@@ -223,33 +253,31 @@ impl Operations {
                     self.plugin_results.push(result);
                 }
                 if let Some(entry) = task.undo.take() {
-                    self.undo.push((task.origin.clone(), entry, task.owner.is_none()));
+                    self.undo.push((task.origin.clone(), entry, task.owner.is_none(), task.id));
                 }
                 continue;
             }
             if let Some(progress) = task.plugin_progress(now) {
                 self.plugin_progress.push(progress);
             }
-            if !task.is_finished() && !task.auto_opened && now.duration_since(task.started) >= AUTO_OPEN_AFTER {
-                task.auto_opened = true;
-                task.wants_panel.get_or_insert(now);
+            if !task.is_finished() && !task.auto_shown && now.duration_since(task.started) >= AUTO_SHOW_AFTER {
+                task.auto_shown = true;
+                if task.card.is_none() {
+                    task.wants_card.get_or_insert(now);
+                }
             }
         }
         let fraction = self.fraction();
         self.total_glide.set(fraction, now);
+        ended
     }
 
-    /// Whether `window` has undo entries waiting ([`Operations::take_undo`]).
-    pub fn has_undo_for(&self, window: &str) -> bool {
-        self.undo.iter().any(|(origin, ..)| origin == window)
-    }
-
-    /// Undo entries of operations started by `window`, with whether the window selects their results.
-    pub fn take_undo(&mut self, window: &str) -> Vec<(UndoEntry, bool)> {
+    /// Messages of operations `window` started that were refused before they began.
+    pub fn take_refused(&mut self, window: &str) -> Vec<String> {
         let mut taken = Vec::new();
-        self.undo.retain(|(origin, entry, select)| {
+        self.refused.retain(|(origin, text)| {
             if origin == window {
-                taken.push((entry.clone(), *select));
+                taken.push(text.clone());
                 false
             } else {
                 true
@@ -258,29 +286,28 @@ impl Operations {
         taken
     }
 
-    /// Whether `window` would get the panel from [`Operations::claim_panel`] (read-only check first, so observers
-    /// only change the global when there is something to claim).
-    pub fn wants_panel(&self, window: &str) -> bool {
-        let now = Instant::now();
-        self.tasks
-            .iter()
-            .any(|t| t.wants_panel.is_some_and(|since| t.origin == window || now.duration_since(since) >= CLAIM_GRACE))
+    pub fn has_refused_for(&self, window: &str) -> bool {
+        self.refused.iter().any(|(origin, _)| origin == window)
     }
 
-    /// Whether `window` should open the panel now (an operation of it takes long or waits for a decision).
-    /// The request is consumed.
-    pub fn claim_panel(&mut self, window: &str) -> bool {
-        let now = Instant::now();
-        let mut claimed = false;
-        for task in &mut self.tasks {
-            if let Some(since) = task.wants_panel
-                && (task.origin == window || now.duration_since(since) >= CLAIM_GRACE)
-            {
-                task.wants_panel = None;
-                claimed = true;
+    /// Whether `window` has undo entries waiting ([`Operations::take_undo`]).
+    pub fn has_undo_for(&self, window: &str) -> bool {
+        self.undo.iter().any(|(origin, ..)| origin == window)
+    }
+
+    /// Undo entries of operations started by `window`, with whether the window selects their results and the
+    /// operation's id.
+    pub fn take_undo(&mut self, window: &str) -> Vec<(UndoEntry, bool, u64)> {
+        let mut taken = Vec::new();
+        self.undo.retain(|(origin, entry, select, id)| {
+            if origin == window {
+                taken.push((entry.clone(), *select, *id));
+                false
+            } else {
+                true
             }
-        }
-        claimed
+        });
+        taken
     }
 
     /// Overall progress of the running operations (0..=1), by bytes where known.
@@ -301,12 +328,12 @@ impl Operations {
         self.active().all(|t| t.snapshot.phase == file_ops::Phase::Scanning)
     }
 
-    /// One line for the status bar and the panel header.
+    /// One line for the status bar.
     pub fn summary(&self) -> String {
         let active = self.active_count();
         let percent = (self.fraction() * 100.0).floor() as u32;
         if self.any_conflict() {
-            return t("File operations: waiting for a decision").to_owned();
+            return t("Waiting for your decision").to_owned();
         }
         match active {
             0 => match self.error_count() {
@@ -317,9 +344,9 @@ impl Operations {
             },
             1 => {
                 let task = self.active().next().map_or("", Task::title);
-                format!("{task} – {percent} %")
+                format!("{task} · {percent} %")
             }
-            n => tf!("{} file operations – {} %", n, percent),
+            n => tf!("{} operations · {} %", n, percent),
         }
     }
 
@@ -338,8 +365,18 @@ impl Operations {
         text
     }
 
+    /// Operations that Pause all acts on: running and not waiting for a decision.
+    fn pausable(&self) -> impl Iterator<Item = &Task> {
+        self.active().filter(|t| t.conflict.is_none())
+    }
+
+    /// Whether Pause all has anything to act on.
+    pub fn any_pausable(&self) -> bool {
+        self.pausable().next().is_some()
+    }
+
     pub fn all_paused(&self) -> bool {
-        self.active().all(|t| t.is_paused() || t.conflict.is_some())
+        self.pausable().all(Task::is_paused)
     }
 
     pub fn pause_or_resume_all(&mut self) {

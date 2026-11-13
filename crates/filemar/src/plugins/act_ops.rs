@@ -1,5 +1,5 @@
-//! File operations a plugin asks for (API 0.5): every `OP_*` kind runs as a task of filemar's operations panel
-//! (progress, cancel, conflicts after the plugin's policy, undo on the stack of the window its `list` names).
+//! File operations a plugin asks for (API 0.5): every `OP_*` kind runs as one of filemar's file operations with its
+//! card (progress, cancel, conflicts after the plugin's policy, undo on the stack of the window its `list` names).
 //! Permanent deletes and emptying the trash ask the user first. The host checked the arguments already.
 
 use super::targets::window_of;

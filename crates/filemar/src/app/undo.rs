@@ -26,6 +26,7 @@ impl Root {
             return false;
         }
         let Some(entry) = self.fops.undo.pop() else { return false };
+        self.fops.undo_top = None;
         self.revert(entry, false, window, cx);
         true
     }
@@ -36,6 +37,7 @@ impl Root {
             return false;
         }
         let Some(entry) = self.fops.undo.pop_redo() else { return false };
+        self.fops.undo_top = None;
         self.revert(entry, true, window, cx);
         true
     }

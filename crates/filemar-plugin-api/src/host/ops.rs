@@ -7,7 +7,7 @@ use crate::abi::{FmStatus, FmStr, FmTrashItem};
 use std::ffi::c_void;
 
 impl Host {
-    /// Runs a file operation with filemar's engine (operations panel, conflicts, undo); [`crate::Event::Operation`]
+    /// Runs a file operation with filemar's engine (its card, conflicts, undo); [`crate::Event::Operation`]
     /// with the returned id tells the result, [`crate::Event::OperationProgress`] the progress (when subscribed).
     pub fn file_operation(
         &self,

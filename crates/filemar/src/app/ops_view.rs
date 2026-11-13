@@ -1,10 +1,10 @@
-//! What the file operations draw in the window: the status bar entry (summary and overall progress, a click opens
-//! the panel; short messages), and the layers above the content – the "File operations" panel and the modal
-//! dialogs (permanent delete, extract to).
+//! What the file operations draw in the window: the status bar entry (summary and overall progress, a click shows
+//! the cards; short messages) and the modal dialogs above the content (permanent delete, extract to). The cards
+//! themselves are `op_cards.rs`.
 
 use super::Root;
 use super::file_ops::OpsDialog;
-use crate::ops::{Operations, card, panel, progress};
+use crate::ops::{Operations, look, progress};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, button, primary_button, text_field};
@@ -12,11 +12,10 @@ use filemar_core::i18n::t;
 use filemar_core::settings::ReduceMotion;
 use filemar_core::tf;
 use gpui::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, BorrowAppContext as _, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use std::path::Path;
-use std::rc::Rc;
 
 impl Root {
     /// The UI font family (popups drawn outside the window's element tree, like the drag badge, set it themselves).
@@ -24,46 +23,34 @@ impl Root {
         self.font.clone()
     }
 
-    /// The pointer moved while the operations panel is being moved or resized.
-    pub(super) fn ops_panel_drag(&mut self, e: &gpui::MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(drag) = self.fops.panel_drag else { return };
-        if e.pressed_button != Some(gpui::MouseButton::Left) {
-            self.fops.panel_drag = None;
-            return;
-        }
-        let place = drag.place(e.position, window.viewport_size());
-        if place != self.fops.panel_place {
-            self.fops.panel_place = place;
-            cx.notify();
-        }
+    pub(super) fn reduced_motion(cx: &gpui::App) -> bool {
+        Shared::get(cx).settings.reduce_motion == ReduceMotion::On
     }
 
-    fn reduced_motion(cx: &gpui::App) -> bool {
-        Shared::get(cx).settings.reduce_motion == ReduceMotion::On
+    /// Shows the card of every operation in this window, folded out (status bar, Edit → Show file operations).
+    pub(super) fn show_op_cards(&mut self, cx: &mut Context<Self>) {
+        let id = self.id.clone();
+        cx.update_global::<Operations, _>(|ops, _| ops.show_all(&id));
+        self.fops.stack_open = true;
+        cx.notify();
     }
 
     /// The file operations' message in the status bar (left, after the list's text).
     pub(super) fn ops_message(&self, p: &Palette) -> Option<AnyElement> {
         let (text, error) = self.fops.message.as_ref()?;
-        let color = if *error { card::error(p) } else { p.text_secondary };
+        let color = if *error { look::warn(p) } else { p.text_secondary };
         Some(div().min_w_0().truncate().text_color(color).child(text.clone()).into_any_element())
     }
 
-    /// While operations run (or finished with errors): their summary and overall progress for the right end of the
-    /// status bar; a click opens the panel.
+    /// While operations run (or finished with errors): their summary (`2 operations · 28 %`) and overall progress
+    /// for the right end of the status bar; a click shows the cards again.
     pub(super) fn ops_status(&self, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let ops = Operations::get(cx);
         let active = ops.active_count();
         if active == 0 && ops.error_count() == 0 {
             return None;
         }
-        let color = if ops.any_conflict() {
-            card::warn(p)
-        } else if active == 0 {
-            card::error(p)
-        } else {
-            p.text_secondary
-        };
+        let color = if ops.any_conflict() || active == 0 { look::warn(p) } else { p.text_secondary };
         let summary = div()
             .id("ops-status")
             .flex()
@@ -72,10 +59,7 @@ impl Root {
             .max_w(px(m::OPS_STATUS_MAX_WIDTH + m::OPS_STATUS_BAR_WIDTH))
             .cursor_pointer()
             .tooltip(Tooltip::text(t("Show file operations")))
-            .on_click(cx.listener(|root, _, _, cx| {
-                root.fops.panel_open = true;
-                cx.notify();
-            }))
+            .on_click(cx.listener(|root, _, _, cx| root.show_op_cards(cx)))
             .child(div().min_w_0().truncate().text_color(color).child(ops.summary()));
         let summary = if active > 0 {
             let bar = progress::bar(&ops.total_glide, ops.is_indeterminate(), 4.0, p, Self::reduced_motion(cx));
@@ -86,59 +70,14 @@ impl Root {
         Some(summary.into_any_element())
     }
 
-    /// The panel and the modal dialog, drawn above the window's content.
+    /// The modal dialog of the file operations, drawn above the window's content.
     pub(super) fn ops_layers(
         &self,
         p: &'static Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let mut layers = Vec::new();
-        if self.fops.panel_open {
-            let (e1, e2, e3, e4, e5) = (cx.entity(), cx.entity(), cx.entity(), cx.entity(), cx.entity());
-            let actions = panel::Actions {
-                close: Rc::new(move |window, cx| {
-                    e1.update(cx, |root, cx| {
-                        root.fops.panel_open = false;
-                        root.fops.panel_hovered = false;
-                        root.focus_list(window, cx);
-                        cx.notify();
-                    })
-                }),
-                minimize: Rc::new(move |_, cx| {
-                    e4.update(cx, |root, cx| {
-                        root.fops.panel_minimized = !root.fops.panel_minimized;
-                        cx.notify();
-                    })
-                }),
-                hover: Rc::new(move |hovered, cx| {
-                    e5.update(cx, |root, cx| {
-                        root.fops.panel_hovered = hovered;
-                        if !hovered {
-                            root.try_auto_close(cx);
-                        }
-                    })
-                }),
-                grab: Rc::new(move |grab, at, cx| {
-                    e2.update(cx, |root, _| {
-                        let from = root.fops.panel_place;
-                        root.fops.panel_drag = Some(panel::PanelDrag { grab, start: at, from });
-                    })
-                }),
-                moved: Rc::new(move |e, window, cx| e3.update(cx, |root, cx| root.ops_panel_drag(e, window, cx))),
-            };
-            let view = panel::View {
-                place: self.fops.panel_place,
-                minimized: self.fops.panel_minimized,
-                selection: &self.fops.selection,
-                anims: &self.fops.card_anims,
-            };
-            layers.push(panel::panel(p, Self::reduced_motion(cx), view, actions, window, cx));
-        }
-        if let Some(dialog) = &self.fops.dialog {
-            layers.push(self.ops_dialog(dialog, p, window, cx));
-        }
-        layers
+    ) -> Option<AnyElement> {
+        self.fops.dialog.as_ref().map(|dialog| self.ops_dialog(dialog, p, window, cx))
     }
 
     fn ops_dialog(&self, dialog: &OpsDialog, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

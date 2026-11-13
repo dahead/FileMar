@@ -51,15 +51,13 @@ impl Render for Root {
             .on_key_down(cx.listener(Self::key_down))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_drag_move(cx.listener(Self::file_drag_moved))
-            // Any click drops a text selection in the operations panel (a click on its text selects anew after).
+            // Any click drops a text selection in an operation's card (a click on its text selects anew after).
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| {
                 root.fops.selection.update(cx, |s, cx| s.clear(cx));
                 // Alt+click is not "Alt alone"; a click leaves the menu bar's keyboard mode.
                 root.alt_used();
                 root.menu_bar.keyboard = None;
             }))
-            .on_mouse_move(cx.listener(Self::ops_panel_drag))
-            .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.fops.panel_drag = None))
             // Mouse back / forward buttons; a press over the second list focuses it first (its capture handler),
             // so Back / Forward act on that list.
             .on_mouse_down(
@@ -112,7 +110,7 @@ impl Render for Root {
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| root.set_second_focused(false, cx)))
             .child(content)
             .children(self.main_list_marker(p))
-            .children(self.task_cards(p, cx));
+            .children(self.card_stack(p, window, cx));
         row = row.child(main);
         let sidebar_width = if bars && show_sidebar { self.chrome.sidebar_width } else { 0.0 };
         let row_width =

@@ -1,7 +1,7 @@
 //! The window's side of the file operations: starting them (delete, move to trash), following the process-wide
-//! [`Operations`] global (undo entries handed back, the panel claimed, lists reloaded, folder colors following
-//! moved folders), the confirmation for permanent deletes, recording undo steps (undo and redo: `undo.rs`), and
-//! short messages in the status bar.
+//! [`Operations`] global (undo entries handed back, cards claimed, lists reloaded, folder colors following moved
+//! folders, refused operations reported), the confirmation for permanent deletes, recording undo steps (undo and
+//! redo: `undo.rs`), and short messages in the status bar.
 
 use super::Root;
 use crate::ops::{self, Operations};
@@ -30,8 +30,13 @@ pub enum OpsDialog {
 }
 
 pub struct FileOpsState {
-    /// The "File operations" panel is shown in this window.
-    pub panel_open: bool,
+    /// With three or more cards: the single cards are folded out above the summary card.
+    pub stack_open: bool,
+    /// The fold-out as it animates (0 = folded in), and the height of the single cards, measured while painting.
+    pub stack_anim: crate::anim::Anim,
+    pub stack_height: std::rc::Rc<std::cell::Cell<f32>>,
+    /// The operation whose undo step is the newest on [`FileOpsState::undo`] (its done card offers Undo).
+    pub undo_top: Option<u64>,
     /// `Operations::finished` last seen (lists showing changed folders reload).
     finished_seen: u64,
     pub dialog: Option<OpsDialog>,
@@ -47,28 +52,17 @@ pub struct FileOpsState {
     pub(super) open_with: HashMap<String, Vec<AppInfo>>,
     /// The file drag (its address) that was already handed to the system or refused there.
     pub(super) drag_out_tried: usize,
-    /// Selected error text in the operations panel (Ctrl+C copies it; any click elsewhere drops it).
+    /// Selected error text in an operation's card (Ctrl+C copies it; any click elsewhere drops it).
     pub selection: Entity<crate::widgets::selectable::Selectable>,
-    /// Where the panel is (moved / resized by the user, kept while the window is open).
-    pub panel_place: crate::ops::panel::Place,
-    /// A move or resize of the panel in progress.
-    pub panel_drag: Option<crate::ops::panel::PanelDrag>,
-    /// The panel shows only its header (kept while the window is open).
-    pub panel_minimized: bool,
-    /// The pointer is over the panel (it does not close by itself then).
-    pub panel_hovered: bool,
-    /// Operations were running at the last look (their end starts the automatic close).
-    was_active: bool,
-    /// The panel closes once the delay is over and the pointer is not on it.
-    close_pending: bool,
-    /// The cards' collapse animations.
-    pub card_anims: crate::ops::card::CardAnims,
 }
 
 impl FileOpsState {
     pub fn new(cx: &mut Context<Root>) -> Self {
         FileOpsState {
-            panel_open: false,
+            stack_open: false,
+            stack_anim: crate::anim::Anim::new(0.0),
+            stack_height: Default::default(),
+            undo_top: None,
             finished_seen: 0,
             dialog: None,
             dialog_focus: cx.focus_handle(),
@@ -80,13 +74,6 @@ impl FileOpsState {
             open_with: HashMap::new(),
             drag_out_tried: 0,
             selection: cx.new(crate::widgets::selectable::Selectable::new),
-            panel_place: Default::default(),
-            panel_drag: None,
-            panel_minimized: false,
-            panel_hovered: false,
-            was_active: false,
-            close_pending: false,
-            card_anims: Default::default(),
         }
     }
 }
@@ -104,15 +91,13 @@ impl Root {
     fn ops_changed(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let id = self.id.clone();
         let ops = Operations::get(cx);
-        let (finished, has_undo, wants, moved) =
-            (ops.finished, ops.has_undo_for(&id), ops.wants_panel(&id), !ops.moved.is_empty());
-        let active = ops.active_count() > 0;
-        if active {
-            self.fops.close_pending = false;
-        } else if self.fops.was_active && self.fops.panel_open && Shared::get(cx).settings.ops_panel_auto_close {
-            self.schedule_auto_close(cx);
-        }
-        self.fops.was_active = active;
+        let (finished, has_undo, wants, moved, refused) = (
+            ops.finished,
+            ops.has_undo_for(&id),
+            ops.wants_cards(&id),
+            !ops.moved.is_empty(),
+            ops.has_refused_for(&id),
+        );
         // The folder watcher brings the changes into the lists; search results check on a worker which hits are
         // gone (results are not watched); plugins' virtual folders with items in the changed folders are read again.
         if finished != self.fops.finished_seen {
@@ -128,12 +113,13 @@ impl Root {
         }
         if has_undo {
             let entries = cx.update_global::<Operations, _>(|ops, _| ops.take_undo(&id));
-            for (entry, select) in entries {
+            for (entry, select, op) in entries {
                 // The target folder reloads with the results selected.
                 if select {
                     self.select_results(&entry, cx);
                 }
                 self.record_undo(entry, cx);
+                self.fops.undo_top = Some(op);
             }
         }
         if moved {
@@ -147,43 +133,15 @@ impl Root {
                 }
             });
         }
-        if wants && cx.update_global::<Operations, _>(|ops, _| ops.claim_panel(&id)) {
-            self.fops.panel_open = true;
-            // A conflict needs its buttons: a minimized panel shows its cards again.
-            if Operations::get(cx).any_conflict() {
-                self.fops.panel_minimized = false;
+        // A decision is waiting: folded single cards fold out, so its buttons are in reach.
+        if wants && cx.update_global::<Operations, _>(|ops, _| ops.claim_cards(&id)) {
+            self.fops.stack_open = true;
+        }
+        if refused {
+            for text in cx.update_global::<Operations, _>(|ops, _| ops.take_refused(&id)) {
+                self.show_message(text, true, cx);
             }
         }
-        cx.notify();
-    }
-
-    /// All operations are done: the panel closes after `metrics::OPS_AUTO_CLOSE` (time to see the result).
-    fn schedule_auto_close(&mut self, cx: &mut Context<Self>) {
-        self.fops.close_pending = true;
-        cx.spawn(async move |root, cx| {
-            cx.background_executor().timer(crate::theme::metrics::OPS_AUTO_CLOSE).await;
-            let _ = root.update(cx, |root, cx| root.try_auto_close(cx));
-        })
-        .detach();
-    }
-
-    /// Closes the panel if the automatic close is due: nothing runs, nothing failed, no conflict waits, the setting
-    /// allows it and the pointer is not on the panel (leaving it tries again).
-    pub(super) fn try_auto_close(&mut self, cx: &mut Context<Self>) {
-        if !self.fops.close_pending {
-            return;
-        }
-        let ops = Operations::get(cx);
-        let keep = ops.active_count() > 0 || ops.any_conflict() || ops.error_count() > 0;
-        if keep || !Shared::get(cx).settings.ops_panel_auto_close || !self.fops.panel_open {
-            self.fops.close_pending = false;
-            return;
-        }
-        if self.fops.panel_hovered {
-            return;
-        }
-        self.fops.close_pending = false;
-        self.fops.panel_open = false;
         cx.notify();
     }
 
@@ -203,7 +161,7 @@ impl Root {
                 list.update(cx, |l, cx| l.refresh_selecting(None, cx));
             } else {
                 // A plugin's virtual folder with items in the changed folders (undo and redo do not go through
-                // the operations panel, whose end rechecks them).
+                // the file operations, whose end rechecks them).
                 list.update(cx, |l, cx| l.recheck_plugin_folder(folders, cx));
             }
         }
@@ -311,6 +269,8 @@ impl Root {
             });
         }
         self.fops.undo.push(entry);
+        // The caller names the operation when the step is one (`ops_changed`).
+        self.fops.undo_top = None;
     }
 
     /// Shows a message in the status bar for a few seconds (`error`: in the error color).

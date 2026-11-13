@@ -13,8 +13,10 @@ impl Root {
         if self.is_modal() {
             return;
         }
-        // Text selected in the operations panel: Ctrl+C copies it (a click anywhere else drops the selection).
-        if self.fops.panel_open && crate::widgets::selectable::handle_key(&self.fops.selection, e, cx) {
+        // Text selected in an operation's card: Ctrl+C copies it (a click anywhere else drops the selection).
+        if crate::ops::Operations::get(cx).has_cards(&self.id)
+            && crate::widgets::selectable::handle_key(&self.fops.selection, e, cx)
+        {
             cx.stop_propagation();
             return;
         }

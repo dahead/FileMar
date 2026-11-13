@@ -30,6 +30,7 @@ mod menu_bar;
 mod menu_extras;
 mod nav_bar;
 mod navigation;
+mod op_cards;
 mod ops_commands;
 mod ops_view;
 mod outside;
