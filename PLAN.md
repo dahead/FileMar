@@ -15,6 +15,7 @@ This file holds only what is open. What is done lives in the code and in the git
 |---|---|
 | 0–22 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM (incl. the group `plugins`), many parts never tried by hand (list below) |
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare and the Makefile done; next is shipping the plugins with filemar |
+| 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 
 ## Rules for all work
 
@@ -67,6 +68,25 @@ only; user, 2026-11-13).
 - [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.7
   with a masked text field in plugin dialogs (approved by the user).
 
+## Phase 24 – Text viewer, tab placement, soak test, release key, open ends
+
+Planned (user, 2026-11-13); starts when the user starts it.
+
+- [ ] **Text viewer plugin** (user, 2026-11-12): when the path of a text file is pasted into the address bar, a new
+  tab opens with the file in a read-only text editor; the same for Markdown files.
+- [ ] **Active tab marked on the left edge** (user, 2026-11-13): the active tab shows its bright bar along its left
+  edge instead of along the top (`tabs/paint.rs`; same color as today: the group color, else the accent).
+- [ ] **Where new tabs open** (user, 2026-11-13): a setting with three choices – next to the current tab (today,
+  `TabSet::open` inserts after the active tab), always at the left end, always at the right end. Pinned tabs stay in
+  front; a reopened closed tab keeps returning to where it was.
+- [ ] **Soak test:** the self-test in a loop for hours; own memory must stay flat.
+- [ ] **Release key:** the key in `assets/update-key.pub` is a test key without a passphrase. Before the first public
+  signed release: make the real key with a passphrase, replace the line (a build only takes updates signed with the
+  key it was built with) and run a signed update end to end (`publish.py --share`, then an older build updates).
+- [ ] Drag out of filemar on X11 (GPUI's X11 backend has no drag source).
+- [ ] Search results do not follow changes made by other programs in searched subfolders (only filemar's own
+  operations).
+
 ## Decided, not done yet (user, 2026-11-13)
 
 - [ ] **Memory on Windows:** the self-test measures mimalloc's committed memory there (108.4 MB at the end of the
@@ -84,20 +104,6 @@ only; user, 2026-11-13).
 - [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
   61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
 - Later option: run a single plugin in a process of its own.
-- [ ] **Text viewer plugin** (user, 2026-11-12): when the path of a text file is pasted into the address bar, a new
-  tab opens with the file in a read-only text editor; the same for Markdown files.
-- [ ] **Active tab marked on the left edge** (user, 2026-11-13): the active tab shows its bright bar along its left
-  edge instead of along the top (`tabs/paint.rs`; same color as today: the group color, else the accent).
-- [ ] **Where new tabs open** (user, 2026-11-13): a setting with three choices – next to the current tab (today,
-  `TabSet::open` inserts after the active tab), always at the left end, always at the right end. Pinned tabs stay in
-  front; a reopened closed tab keeps returning to where it was.
-- [ ] **Soak test:** the self-test in a loop for hours; own memory must stay flat.
-- [ ] **Release key:** the key in `assets/update-key.pub` is a test key without a passphrase. Before the first public
-  signed release: make the real key with a passphrase, replace the line (a build only takes updates signed with the
-  key it was built with) and run a signed update end to end (`publish.py --share`, then an older build updates).
-- [ ] Drag out of filemar on X11 (GPUI's X11 backend has no drag source).
-- [ ] Search results do not follow changes made by other programs in searched subfolders (only filemar's own
-  operations).
 
 ## Not verified yet
 
