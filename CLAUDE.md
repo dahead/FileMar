@@ -19,7 +19,7 @@ over again (instructions in the file header). Before implementing a feature, che
 - Commit identity for this repo (set repo-local, never globally): `user.email = dahead@mailbox.org`.
 - Remote: `ssh://git@codeberg.org/dahead/FileMar.git` (Codeberg). Linux is tested by pulling from there on a Linux machine.
 - Line endings LF (`.gitattributes`), so scripts work on Linux.
-- Claude commits locally (unsigned, `commit.gpgsign=false` repo-local); the user pushes. Claude never pushes.
+- Claude commits (unsigned, `commit.gpgsign=false` repo-local) and pushes to `origin` after each commit, so the Windows VM can pull it.
 
 ## Building
 
@@ -50,7 +50,7 @@ over again (instructions in the file header). Before implementing a feature, che
   Linux: same cargo commands, `scripts/build.sh` (no arguments), `scripts/test.sh [--pull] [--release] [--quick]` (self-test in the headless sway), `scripts/bench.sh [--save-baseline|--add-new]`,
   `scripts/deploy.sh [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
-  Claude may run `publish.py --dry-run` but never publishes (same rule as pushing). Updates are signed with the
+  Claude may run `publish.py --dry-run` but never publishes a release. Updates are signed with the
   release key (`scripts/signing.py`, public half in `assets/update-key.pub`); Claude never creates, reads or uses
   the private key.
   filemar's own plugins (`plugins/`): `python scripts/plugins.py build [--install DIR] [ID ...]` packs them into
