@@ -41,6 +41,11 @@ newer than this plan go into the phase whose area they belong to.
 
 - **Text viewer plugin** (user, 2026-11-12): when the path of a text file is pasted into the address bar, a new tab
   opens with the file in a read-only text editor; the same for Markdown files.
+- **Active tab marked on the left edge** (user, 2026-11-13): the active tab shows its bright bar along its left edge
+  instead of along the top (`tabs/paint.rs`; same color as today: the group color, else the accent).
+- **Where new tabs open** (user, 2026-11-13): a new setting with three choices – next to the current tab (today's
+  behavior, `TabSet::open` inserts after the active tab), always at the left end, always at the right end. Pinned tabs
+  stay in front; a reopened closed tab keeps returning to where it was.
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
