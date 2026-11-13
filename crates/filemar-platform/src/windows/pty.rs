@@ -6,6 +6,7 @@
 
 use super::util::wide;
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
+use crate::windows::util::WinIo;
 use filemar_core::terminal::shell::{ShellFamily, ShellInfo};
 use std::fs::File;
 use std::io;
@@ -78,7 +79,7 @@ fn pipe() -> io::Result<(OwnedHandle, OwnedHandle)> {
     let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
     // SAFETY: both out-pointers are valid; on success the handles are owned by the returned values.
     unsafe {
-        CreatePipe(&mut read, &mut write, None, 0)?;
+        CreatePipe(&mut read, &mut write, None, 0).io()?;
         Ok((OwnedHandle::from_raw_handle(read.0 as RawHandle), OwnedHandle::from_raw_handle(write.0 as RawHandle)))
     }
 }
@@ -103,7 +104,7 @@ pub fn spawn(shell: &ShellInfo, dir: &Path, size: PtySize) -> io::Result<Spawned
     let (input_read, input_write) = pipe()?;
     let (output_read, output_write) = pipe()?;
     // SAFETY: the pipe handles are valid; the console duplicates them, ours are closed when they drop below.
-    let hpc = unsafe { CreatePseudoConsole(coord(size), raw(&input_read), raw(&output_write), 0)? };
+    let hpc = unsafe { CreatePseudoConsole(coord(size), raw(&input_read), raw(&output_write), 0).io()? };
     drop((input_read, output_write));
     let console = Arc::new(Console(Mutex::new(Some(hpc))));
     let process = match start_process(shell, dir, hpc) {
@@ -135,7 +136,7 @@ fn start_process(shell: &ShellInfo, dir: &Path, hpc: HPCON) -> io::Result<OwnedH
     let mut buffer = vec![0u8; size];
     let list = LPPROC_THREAD_ATTRIBUTE_LIST(buffer.as_mut_ptr().cast());
     // SAFETY: `buffer` has the size the system asked for and outlives every use of `list`.
-    unsafe { InitializeProcThreadAttributeList(Some(list), 1, None, &mut size)? };
+    unsafe { InitializeProcThreadAttributeList(Some(list), 1, None, &mut size).io()? };
     let result = (|| {
         // SAFETY: the attribute value is the HPCON itself (by value, as documented for this attribute).
         unsafe {
@@ -147,7 +148,8 @@ fn start_process(shell: &ShellInfo, dir: &Path, hpc: HPCON) -> io::Result<OwnedH
                 size_of::<HPCON>(),
                 None,
                 None,
-            )?
+            )
+            .io()?
         };
         let mut info = STARTUPINFOEXW::default();
         info.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32;
@@ -173,7 +175,8 @@ fn start_process(shell: &ShellInfo, dir: &Path, hpc: HPCON) -> io::Result<OwnedH
                 dir.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),
                 &info.StartupInfo,
                 &mut pi,
-            )?;
+            )
+            .io()?;
             drop(OwnedHandle::from_raw_handle(pi.hThread.0 as RawHandle));
             Ok(OwnedHandle::from_raw_handle(pi.hProcess.0 as RawHandle))
         }
@@ -193,7 +196,7 @@ impl PtyControl for ConPty {
         let console = self.console.0.lock().map_err(|_| io::Error::other("console lock poisoned"))?;
         if let Some(hpc) = *console {
             // SAFETY: `hpc` is open while it is in the option (closing takes it out under the same lock).
-            unsafe { ResizePseudoConsole(hpc, coord(size))? };
+            unsafe { ResizePseudoConsole(hpc, coord(size)).io()? };
         }
         Ok(())
     }

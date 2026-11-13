@@ -3,6 +3,7 @@
 
 use super::util::from_wide;
 use crate::ClipboardFiles;
+use crate::windows::util::{WinIo, win32_error};
 use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
@@ -36,7 +37,7 @@ impl OpenClipboardGuard {
         for attempt in 0.. {
             match unsafe { OpenClipboard(owner) } {
                 Ok(()) => return Ok(Self),
-                Err(e) if attempt >= 10 => return Err(e.into()),
+                Err(e) if attempt >= 10 => return Err(win32_error(&e)),
                 Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
             }
         }
@@ -72,7 +73,8 @@ impl OwnerWindow {
                 None,
                 None,
             )
-        }?;
+        }
+        .io()?;
         Ok(Self(hwnd))
     }
 }
@@ -87,7 +89,7 @@ impl Drop for OwnerWindow {
 
 /// Copies `bytes` into a movable global memory block (ownership passes to the clipboard on success).
 pub(super) fn global_from(bytes: &[u8]) -> io::Result<HGLOBAL> {
-    let global = unsafe { GlobalAlloc(GMEM_MOVEABLE, bytes.len()) }?;
+    let global = unsafe { GlobalAlloc(GMEM_MOVEABLE, bytes.len()) }.io()?;
     let ptr = unsafe { GlobalLock(global) };
     if ptr.is_null() {
         unsafe {
@@ -108,7 +110,7 @@ fn set_data(format: u32, bytes: &[u8]) -> io::Result<()> {
         unsafe {
             let _ = GlobalFree(Some(global));
         }
-        return Err(e.into());
+        return Err(win32_error(&e));
     }
     Ok(())
 }
@@ -128,7 +130,7 @@ pub(super) fn hdrop_bytes(paths: &[PathBuf]) -> Vec<u8> {
 pub fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
     let owner = OwnerWindow::new()?;
     let _open = OpenClipboardGuard::open(Some(owner.0))?;
-    unsafe { EmptyClipboard() }?;
+    unsafe { EmptyClipboard() }.io()?;
     set_data(CF_HDROP.0 as u32, &hdrop_bytes(paths))?;
     let effect = if cut { DROPEFFECT_MOVE } else { DROPEFFECT_COPY | DROPEFFECT_LINK };
     set_data(drop_effect_format(), &effect.to_le_bytes())
@@ -154,7 +156,7 @@ fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
     }
     let _ole = super::util::Ole::init()?;
     // SAFETY: OLE is initialized on this thread for the lifetime of `_ole`.
-    let data = unsafe { windows::Win32::System::Ole::OleGetClipboard() }.map_err(io::Error::other)?;
+    let data = unsafe { windows::Win32::System::Ole::OleGetClipboard() }.io()?;
     let Some(found) = virtual_files::describe(&data) else { return Ok(None) };
     virtual_files::write(&data, &found.dir)?;
     Ok(Some(ClipboardFiles { paths: found.paths, cut: false }))

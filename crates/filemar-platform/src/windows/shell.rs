@@ -2,6 +2,7 @@
 
 use super::util::{ensure_com, wide, wide_shell};
 use crate::ParentWindow;
+use crate::windows::util::win32_error;
 use std::io;
 use std::path::Path;
 use windows::Win32::Foundation::{ERROR_CANCELLED, ERROR_NO_ASSOCIATION, HWND};
@@ -63,7 +64,7 @@ pub fn launch(program: &str, args: &[String], dir: &Path, elevated: bool) -> io:
     let verb = elevated.then_some("runas");
     let params = (!line.is_empty()).then_some(line.as_str());
     match execute_in(&resolved, verb, params, Some(dir), ParentWindow(0)) {
-        Err(e) if !cancelled(&e) => Err(e.into()),
+        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
         _ => Ok(()),
     }
 }
@@ -111,13 +112,13 @@ pub fn open(path: &Path, parent: ParentWindow) -> io::Result<()> {
         Ok(()) => Ok(()),
         Err(e) if e.code() == ERROR_NO_ASSOCIATION.to_hresult() => open_with_dialog(path, parent),
         Err(e) if cancelled(&e) => Ok(()),
-        Err(e) => Err(e.into()),
+        Err(e) => Err(win32_error(&e)),
     }
 }
 
 pub fn run_as_admin(path: &Path, parent: ParentWindow) -> io::Result<()> {
     match execute(path, Some("runas"), parent) {
-        Err(e) if !cancelled(&e) => Err(e.into()),
+        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
         _ => Ok(()), // started, or the UAC prompt was declined
     }
 }
@@ -127,14 +128,14 @@ pub fn run_elevated(exe: &Path, args: &str) -> io::Result<bool> {
     match execute_with(exe, Some("runas"), Some(args), ParentWindow(0)) {
         Ok(()) => Ok(true),
         Err(e) if cancelled(&e) => Ok(false),
-        Err(e) => Err(e.into()),
+        Err(e) => Err(win32_error(&e)),
     }
 }
 
 /// Starts `exe` as another user (the system's credential prompt).
 pub fn run_as_user(exe: &Path) -> io::Result<()> {
     match execute(exe, Some("runasuser"), ParentWindow(0)) {
-        Err(e) if !cancelled(&e) => Err(e.into()),
+        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
         _ => Ok(()),
     }
 }
@@ -175,7 +176,7 @@ pub fn open_with_dialog(path: &Path, parent: ParentWindow) -> io::Result<()> {
         oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_EXEC,
     };
     match unsafe { SHOpenWithDialog(Some(hwnd(parent)), &info) } {
-        Err(e) if !cancelled(&e) => Err(e.into()),
+        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
         _ => Ok(()),
     }
 }

@@ -8,8 +8,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 - **Eject of a mounted disc image fails:** "Cannot remove F:\: Access is denied. (os error -2147024891)". The lock /
   dismount of the volume needs more rights than a user has for a mounted image; Explorer ejects it.
 - **The label of a mounted image is missing** in the navigation pane ("DVD Drive (F:)" instead of "FILEMAR_BD").
-- **HRESULTs shown as OS codes** ("os error -2147024894" for a folder that cannot be read, eject): turn every
-  `windows::core::Error` into an `io::Error` through `windows/files.rs` `win32_error`.
 - **PDF in quick look stays empty** on the VM (Edge's preview handler, `prevhost.exe` and WebView2 start; WARP); not
   investigated.
 - Manual checklist texts (`scripts/manual-checks.psd1`): 21 needs other names (two results of the same name stop at

@@ -8,6 +8,30 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 
+/// A Windows error as an `io::Error`. A Win32 error inside the HRESULT keeps its code and so its kind
+/// (`AlreadyExists` for `ERROR_FILE_EXISTS`, which a copy onto a file in the way needs); any other HRESULT keeps its
+/// message only. The `windows` crate's own conversion (`?`, `into`) makes the HRESULT the OS code: no kind, and the
+/// user reads "os error -2147024891".
+pub(crate) fn win32_error(e: &windows::core::Error) -> io::Error {
+    let code = e.code().0 as u32;
+    if code & 0xFFFF_0000 == 0x8007_0000 {
+        return io::Error::from_raw_os_error((code & 0xFFFF) as i32);
+    }
+    let message = e.message();
+    io::Error::other(if message.is_empty() { format!("{}", e.code()) } else { message })
+}
+
+/// `windows::core::Result` into `io::Result` through [`win32_error`]; use it instead of a bare `?`.
+pub(crate) trait WinIo<T> {
+    fn io(self) -> io::Result<T>;
+}
+
+impl<T> WinIo<T> for windows::core::Result<T> {
+    fn io(self) -> io::Result<T> {
+        self.map_err(|e| win32_error(&e))
+    }
+}
+
 /// NUL-terminated UTF-16 copy of a path or string.
 pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     s.as_ref().encode_wide().chain(std::iter::once(0)).collect()
@@ -80,7 +104,7 @@ pub struct Ole;
 impl Ole {
     pub fn init() -> io::Result<Self> {
         // SAFETY: called once per thread, balanced by `OleUninitialize` in `drop`.
-        unsafe { OleInitialize(None) }?;
+        unsafe { OleInitialize(None) }.io()?;
         Ok(Self)
     }
 }
@@ -123,5 +147,14 @@ mod tests {
         let verbatim = format!(r"\\?\C:\{name}");
         assert_eq!(text(&wide_path(Path::new(&verbatim))), verbatim);
         assert_eq!(text(&wide_shell(Path::new(&long))), long, "the shell gets the path as it is");
+    }
+
+    #[test]
+    fn windows_errors_keep_win32_codes_and_show_no_hresult() {
+        let denied = win32_error(&windows::core::Error::from(windows::Win32::Foundation::E_ACCESSDENIED));
+        assert_eq!(denied.raw_os_error(), Some(5));
+        assert_eq!(denied.kind(), io::ErrorKind::PermissionDenied);
+        let failed = win32_error(&windows::core::Error::from(windows::Win32::Foundation::E_FAIL)).to_string();
+        assert!(!failed.contains("0x") && !failed.contains("os error"), "{failed}");
     }
 }

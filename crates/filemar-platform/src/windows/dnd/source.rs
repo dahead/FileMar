@@ -17,6 +17,7 @@ use super::super::pidl::FolderItems;
 use super::super::util::Ole;
 use super::{data, from_dropeffect};
 use crate::dnd::{DragEnded, DropEffect};
+use crate::windows::util::WinIo;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -86,7 +87,7 @@ fn run(paths: &[PathBuf], allowed: DROPEFFECT, ui_thread: u32) -> io::Result<Dro
         let _input = AttachedInput::new(ui_thread);
         // SAFETY: `data` is a valid data object of this apartment; `None` makes the shell use its default drop
         // source (Esc cancels, releasing the button drops) and draw the drag image.
-        unsafe { SHDoDragDrop(None, &data, None::<&IDropSource>, allowed) }?
+        unsafe { SHDoDragDrop(None, &data, None::<&IDropSource>, allowed) }.io()?
     };
     // An optimized move returns DROPEFFECT_NONE; the logical effect still says what the user did.
     let logical = data::get_u32(&data, data::LOGICAL_PERFORMED).filter(|&e| e != 0);

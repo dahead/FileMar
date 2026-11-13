@@ -3,6 +3,7 @@
 
 use super::gdi::create_icon;
 use super::util::wide;
+use crate::windows::util::win32_error;
 use crate::{TrayCallback, TrayEvent, TrayHandle, TraySpec};
 use std::io;
 use std::sync::mpsc;
@@ -109,7 +110,7 @@ fn run(spec: TraySpec, tooltip: Arc<Mutex<String>>, on_event: TrayCallback, read
             unsafe {
                 let _ = DestroyIcon(icon);
             }
-            let _ = ready.send(Err(e.into()));
+            let _ = ready.send(Err(win32_error(&e)));
             return;
         }
     };
