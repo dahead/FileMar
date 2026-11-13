@@ -24,7 +24,7 @@
                Steps = 'With "keep running in the tray" on, close the last window; use the tray menu to open and to exit.'
                Expect = 'The icon stays, its menu opens a window again, Exit ends filemar.' }
             @{ Id = 'second-instance'; Title = 'Second start'
-               Steps = 'While filemar runs, start "{filemar}" C:\Windows from a terminal.'
+               Steps = 'While filemar runs, run & "{filemar}" C:\Windows in PowerShell.'
                Expect = 'C:\Windows opens in the running filemar; Task Manager shows no second filemar process.' }
         ) }
         @{ Id = 'keyboard'; Title = 'Keyboard'; Checks = @(
