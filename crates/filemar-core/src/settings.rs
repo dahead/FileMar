@@ -37,14 +37,10 @@ pub enum Column {
     Folder,
     /// First matching line of a full-text search result; shown only for those results.
     Match,
-    /// Width × height of images (read from their headers).
-    Dimensions,
-    /// Playing time of audio and video files (read from their headers).
-    Duration,
 }
 
 impl Column {
-    pub const ALL: [Column; 11] = [
+    pub const ALL: [Column; 9] = [
         Column::Name,
         Column::Modified,
         Column::Type,
@@ -53,8 +49,6 @@ impl Column {
         Column::Accessed,
         Column::Changed,
         Column::Attributes,
-        Column::Dimensions,
-        Column::Duration,
         Column::Status,
     ];
     pub const DEFAULT: [Column; 5] = [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
@@ -73,8 +67,6 @@ impl Column {
             Column::Status => "status",
             Column::Folder => "folder",
             Column::Match => "match",
-            Column::Dimensions => "dimensions",
-            Column::Duration => "duration",
         }
     }
 }

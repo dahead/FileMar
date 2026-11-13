@@ -100,6 +100,4 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("The server does not answer", "Der Server antwortet nicht"),
     ("Wrong user name or password", "Falscher Benutzername oder falsches Passwort"),
     ("The share has no local folder", "Die Freigabe hat keinen lokalen Ordner"),
-    ("Dimensions", "Abmessungen"),
-    ("Duration", "Dauer"),
 ];

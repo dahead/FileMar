@@ -1957,7 +1957,6 @@ dependencies = [
  "ed25519-dalek",
  "filetime",
  "flate2",
- "imagesize 0.15.0",
  "lzma-rust2",
  "md-5 0.11.0",
  "memchr",
@@ -1999,6 +1998,15 @@ name = "filemar-markdown-plugin"
 version = "1.0.0"
 dependencies = [
  "filemar-plugin-api",
+]
+
+[[package]]
+name = "filemar-media-columns-plugin"
+version = "1.0.0"
+dependencies = [
+ "filemar-plugin-api",
+ "imagesize 0.15.0",
+ "tempfile",
 ]
 
 [[package]]

@@ -1,0 +1,20 @@
+# filemar's media columns plugin: the columns "Dimensions" and "Duration", read from the file headers. A separate
+# package (plugin.toml, scripts/plugins.py); its version is the one in plugin.toml.
+[package]
+name = "filemar-media-columns-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_media_columns"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }
+imagesize = "0.15"
+
+[dev-dependencies]
+tempfile = "3"

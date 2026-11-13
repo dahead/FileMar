@@ -1334,7 +1334,7 @@ Decided by the user (2026-11-13): filemar keeps only the essential features; the
 - [x] (2026-11-13, Linux checked headless) `code-preview`: syntax highlighting, JSON (pretty-printed, colored), CSV / TSV as a table, hex dumps and the
   contents of ZIP files as preview providers; filemar keeps images, plain text, folder contents, system thumbnails
   and the Windows preview handlers (opening and extracting ZIP files stays in filemar).
-- [ ] `media-columns`: the columns "Dimensions" and "Duration" (core `media`), from folder data for the whole folder
+- [x] (2026-11-13, Linux checked headless) `media-columns`: the columns "Dimensions" and "Duration" (core `media`), from folder data for the whole folder
   on the plugin's own thread, sent in parts and cached by size and modification time; sortable, groupable.
 - [ ] Folder compare (View → Compare the two lists) as a plugin.
 - [ ] Authenticode signature in Properties (Windows) as a plugin (Properties provider).

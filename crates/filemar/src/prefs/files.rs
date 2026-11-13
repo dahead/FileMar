@@ -170,8 +170,6 @@ fn column_label(c: Column) -> &'static str {
         Column::Status => "Status",
         Column::Folder => "Folder",
         Column::Match => "Match",
-        Column::Dimensions => "Dimensions",
-        Column::Duration => "Duration",
     })
 }
 

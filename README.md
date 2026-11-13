@@ -77,7 +77,7 @@ The first build takes several minutes. More in [docs/development.md](docs/develo
 | **Themes** | Light, dark and eight color schemes |
 | **Custom commands** | Your own programs and scripts in menus and the toolbar |
 | **Keyboard shortcuts** | Every command, freely assignable |
-| **Plugins** | Git status, file tags, duplicate finder, Blu-ray playback, Markdown preview, code and data preview |
+| **Plugins** | Git status, file tags, duplicate finder, Blu-ray playback, Markdown preview, code and data preview, media columns |
 | **Languages** | English and German |
 
 ## Why filemar

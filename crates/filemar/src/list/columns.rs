@@ -167,8 +167,6 @@ fn default_width(c: Col, h: &HeaderState) -> f32 {
         Column::Status => 64.0,
         Column::Folder => 260.0,
         Column::Match => 360.0,
-        Column::Dimensions => 110.0,
-        Column::Duration => 80.0,
     }
 }
 
@@ -185,8 +183,6 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Status => t("Status"),
         Column::Folder => t("Folder"),
         Column::Match => t("Match"),
-        Column::Dimensions => t("Dimensions"),
-        Column::Duration => t("Duration"),
     }
 }
 
@@ -209,12 +205,7 @@ fn sort_key(c: Col) -> Option<SortKey> {
         Column::Created => Some(SortKey::Created),
         Column::Accessed => Some(SortKey::Accessed),
         Column::Changed => Some(SortKey::Changed),
-        Column::Attributes
-        | Column::Status
-        | Column::Folder
-        | Column::Match
-        | Column::Dimensions
-        | Column::Duration => None,
+        Column::Attributes | Column::Status | Column::Folder | Column::Match => None,
     }
 }
 
