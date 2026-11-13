@@ -18,7 +18,6 @@
 "Reading folders: 1 file" = "Ordner lesen: 1 Datei"
 "Reading folders: {} files" = "Ordner lesen: {} Dateien"
 "Comparing contents: {} of {}" = "Inhalte vergleichen: {} von {}"
-"Comparing bytes: group {} of {}" = "Bytes vergleichen: Gruppe {} von {}"
 "The search for duplicates was cancelled." = "Die Suche nach Duplikaten wurde abgebrochen."
 "No duplicates among 1 file" = "Keine Duplikate unter 1 Datei"
 "No duplicates among {} files" = "Keine Duplikate unter {} Dateien"

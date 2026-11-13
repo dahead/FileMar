@@ -41,7 +41,7 @@ MANIFEST = re.compile(r"^filemar-update-(?P<target>[a-z0-9_]+-[a-z0-9_]+)\.json$
 
 def workspace_version() -> str:
     text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
-    match = re.search(r'^\[workspace\.package\][^\[]*?^version\s*=\s*"([0-9.]+)"', text, re.M | re.S)
+    match = re.search(r'^\[workspace\.package\][ \t]*$(?:(?!^\[).)*?^version\s*=\s*"([0-9.]+)"', text, re.M | re.S)
     if not match:
         sys.exit("no version found in [workspace.package] of Cargo.toml")
     return match.group(1)

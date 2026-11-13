@@ -1,7 +1,6 @@
 //! The duplicate search, pure logic without host calls (unit-tested): files of the same size ([`walk`]), then the
-//! same checksum of their first 64 KiB and of the whole file ([`hash`]), then the same bytes at random places
-//! ([`verify`]). Two names of one file (hard links) count once. Each stage reports its progress; the reporter can
-//! cancel.
+//! same checksum of their first 64 KiB ([`hash`]), then the same bytes, compared whole ([`verify`]). Two names of
+//! one file (hard links) count once. Each stage reports its progress; the reporter can cancel.
 
 mod hash;
 mod os;
@@ -76,10 +75,8 @@ pub struct Outcome {
 pub enum Stage {
     /// Walking the folders: files found so far.
     Reading { files: usize },
-    /// Checksums: bytes read of (at most) `total`.
+    /// Checksums of the first bytes, then the byte comparison: bytes read of (at most) `total`.
     Comparing { done: u64, total: u64 },
-    /// Byte comparison: groups done.
-    Verifying { done: usize, total: usize },
 }
 
 /// The reporter cancelled the search.
@@ -110,16 +107,15 @@ fn drop_links(files: &Files, groups: Groups) -> Groups {
         .collect()
 }
 
-/// Hashes the files of `groups` (`limit` as [`hash::hash_all`]) and splits the groups by checksum. Also returns
-/// how many files could not be read.
+/// Hashes the first [`HEAD`] bytes of the files of `groups` and splits the groups by checksum. Also returns how
+/// many files could not be read.
 fn by_checksum(
     files: &mut Files,
     groups: Groups,
-    limit: Option<u64>,
     report: &mut dyn FnMut(u64) -> bool,
 ) -> Result<(Groups, usize), Cancelled> {
     let jobs: Vec<u32> = groups.iter().flatten().copied().collect();
-    let hashes: Vec<Option<Hashed>> = hash::hash_all(files, &jobs, limit, report)?;
+    let hashes: Vec<Option<Hashed>> = hash::hash_all(files, &jobs, Some(HEAD), report)?;
     let unreadable = hashes.iter().filter(|h| h.is_none()).count();
     let mut out: Groups = Vec::with_capacity(groups.len());
     let mut hashes = hashes.into_iter();
@@ -138,53 +134,41 @@ fn by_checksum(
     Ok((out, unreadable))
 }
 
-/// Finds the files with the same contents below `roots` (folders or files). `seed` picks the compared chunks.
-pub fn find(
-    roots: &[String],
-    o: &Options,
-    seed: u64,
-    report: &mut dyn FnMut(Stage) -> bool,
-) -> Result<Outcome, Cancelled> {
+/// Finds the files with the same contents below `roots` (folders or files).
+pub fn find(roots: &[String], o: &Options, report: &mut dyn FnMut(Stage) -> bool) -> Result<Outcome, Cancelled> {
     let mut files = walk::walk(roots, o, report)?;
     let mut unreadable = files.unreadable;
     let mut by_size: Groups = Vec::new();
     let sized = (0..files.entries.len() as u32).map(|i| (files.entry(i).size, i)).filter(|&(s, _)| s > 0);
     push_runs(sized.collect(), &mut by_size);
-    let mut groups = drop_links(&files, by_size);
-    // The bytes the checksums read at most: the first 64 KiB of every candidate, then the rest of the large ones.
+    let groups = drop_links(&files, by_size);
+    // The bytes read at most: the first 64 KiB of every candidate, then every file left compared whole (the
+    // total shrinks to what is left once the checksums are known).
     let size = |files: &Files, g: &Vec<u32>| files.entry(g[0]).size;
+    let whole =
+        |files: &Files, groups: &Groups| -> u64 { groups.iter().map(|g| size(files, g) * g.len() as u64).sum() };
     let head_total: u64 = groups.iter().map(|g| size(&files, g).min(HEAD) * g.len() as u64).sum();
-    let rest = |files: &Files, groups: &Groups| -> u64 {
-        groups.iter().filter(|g| size(files, g) > HEAD).map(|g| size(files, g) * g.len() as u64).sum()
-    };
-    let total = head_total + rest(&files, &groups);
-    let (heads, missing) =
-        by_checksum(&mut files, groups, Some(HEAD), &mut |done| report(Stage::Comparing { done, total }))?;
+    let total = head_total + whole(&files, &groups);
+    let (heads, missing) = by_checksum(&mut files, groups, &mut |done| report(Stage::Comparing { done, total }))?;
     unreadable += missing;
-    groups = drop_links(&files, heads);
-    let (small, large): (Groups, Groups) = groups.into_iter().partition(|g| size(&files, g) <= HEAD);
-    let total = head_total + rest(&files, &large);
-    let (mut whole, missing) =
-        by_checksum(&mut files, large, None, &mut |done| report(Stage::Comparing { done: head_total + done, total }))?;
-    unreadable += missing;
-    whole.extend(small);
-    let mut out: Vec<Group> = Vec::with_capacity(whole.len());
-    let count = whole.len();
-    for (k, group) in whole.into_iter().enumerate() {
-        if !report(Stage::Verifying { done: k, total: count }) {
-            return Err(Cancelled);
-        }
-        let size = size(&files, &group);
-        let paths: Vec<&str> = group.iter().map(|&i| files.path(i)).collect();
-        let (classes, missing) = verify::split(&paths, size, seed);
-        unreadable += missing;
-        for class in classes {
+    let groups = drop_links(&files, heads);
+    let total = head_total + whole(&files, &groups);
+    let splits =
+        verify::split_all(&files, &groups, &mut |done| report(Stage::Comparing { done: head_total + done, total }))?;
+    let mut out: Vec<Group> = Vec::with_capacity(groups.len());
+    for (group, split) in groups.iter().zip(splits) {
+        unreadable += split.unreadable;
+        for class in split.classes {
             let mut found: Vec<Found> = class
                 .into_iter()
-                .map(|k| Found { path: paths[k].to_owned(), modified: files.entry(group[k]).modified, away: false })
+                .map(|k| Found {
+                    path: files.path(group[k]).to_owned(),
+                    modified: files.entry(group[k]).modified,
+                    away: false,
+                })
                 .collect();
             found.sort_unstable_by(|a, b| a.path.cmp(&b.path));
-            out.push(Group { size, files: found });
+            out.push(Group { size: size(&files, group), files: found });
         }
     }
     out.sort_by(|a, b| b.wasted().cmp(&a.wasted()).then_with(|| a.files[0].path.cmp(&b.files[0].path)));

@@ -35,7 +35,7 @@ fn finds_files_with_the_same_contents_most_wasted_first() {
     write(base, "empty1", b"");
     write(base, "empty2", b"");
     let mut stages: Vec<Stage> = Vec::new();
-    let outcome = find(&root(base), &Options::default(), 42, &mut |s| {
+    let outcome = find(&root(base), &Options::default(), &mut |s| {
         stages.push(s);
         true
     })
@@ -49,7 +49,6 @@ fn finds_files_with_the_same_contents_most_wasted_first() {
         panic!("no checksum progress: {stages:?}");
     };
     assert!(done <= total && *total > 0);
-    assert!(matches!(stages.last(), Some(Stage::Verifying { done: 1, total: 2 })));
 }
 
 #[test]
@@ -60,17 +59,17 @@ fn options_narrow_the_search() {
     write(base, "two/a.bin", b"0123456789");
     write(base, "one/b.tmp", b"abc");
     write(base, "two/b.tmp", b"abc");
-    let all = find(&root(base), &Options::default(), 1, &mut |_| true).unwrap();
+    let all = find(&root(base), &Options::default(), &mut |_| true).unwrap();
     assert_eq!(all.groups.len(), 2);
     let o = Options { min_size: 4, ..Options::default() };
-    assert_eq!(names(&find(&root(base), &o, 1, &mut |_| true).unwrap(), base), [vec!["one/a.bin", "two/a.bin"]]);
+    assert_eq!(names(&find(&root(base), &o, &mut |_| true).unwrap(), base), [vec!["one/a.bin", "two/a.bin"]]);
     let o = Options { skip: Patterns::parse("*.bin"), ..Options::default() };
-    assert_eq!(names(&find(&root(base), &o, 1, &mut |_| true).unwrap(), base), [vec!["one/b.tmp", "two/b.tmp"]]);
+    assert_eq!(names(&find(&root(base), &o, &mut |_| true).unwrap(), base), [vec!["one/b.tmp", "two/b.tmp"]]);
     // Two folders scanned side by side.
     let roots = vec![base.join("one").to_string_lossy().into_owned(), base.join("two").to_string_lossy().into_owned()];
-    assert_eq!(find(&roots, &Options::default(), 1, &mut |_| true).unwrap().groups.len(), 2);
+    assert_eq!(find(&roots, &Options::default(), &mut |_| true).unwrap().groups.len(), 2);
     let roots = vec![base.join("one").to_string_lossy().into_owned()];
-    assert!(find(&roots, &Options::default(), 1, &mut |_| true).unwrap().groups.is_empty());
+    assert!(find(&roots, &Options::default(), &mut |_| true).unwrap().groups.is_empty());
 }
 
 #[test]
@@ -79,9 +78,9 @@ fn hard_links_are_one_file() {
     let base = dir.path();
     write(base, "a", b"linked contents");
     std::fs::hard_link(base.join("a"), base.join("b")).unwrap();
-    assert!(find(&root(base), &Options::default(), 1, &mut |_| true).unwrap().groups.is_empty());
+    assert!(find(&root(base), &Options::default(), &mut |_| true).unwrap().groups.is_empty());
     write(base, "c", b"linked contents");
-    let outcome = find(&root(base), &Options::default(), 1, &mut |_| true).unwrap();
+    let outcome = find(&root(base), &Options::default(), &mut |_| true).unwrap();
     assert_eq!(outcome.groups.len(), 1);
     let group = &names(&outcome, base)[0];
     assert_eq!(group.len(), 2, "one name of the linked file and the copy: {group:?}");
@@ -100,7 +99,7 @@ fn one_file_reached_by_two_paths_is_one_file() {
     std::os::unix::fs::symlink(base.join("real"), base.join("link")).unwrap();
     let roots =
         vec![base.join("real").to_string_lossy().into_owned(), format!("{}/", base.join("link").to_string_lossy())];
-    let outcome = find(&roots, &Options::default(), 1, &mut |_| true).unwrap();
+    let outcome = find(&roots, &Options::default(), &mut |_| true).unwrap();
     assert_eq!(outcome.files, 2, "the file is found below both roots");
     assert!(outcome.groups.is_empty(), "{:?}", outcome.groups);
 }
@@ -113,9 +112,9 @@ fn the_reporter_cancels() {
         write(base, &format!("f{i}"), b"same");
     }
     let mut calls = 0;
-    let cancelled = find(&root(base), &Options::default(), 1, &mut |s| {
+    let cancelled = find(&root(base), &Options::default(), &mut |s| {
         calls += 1;
-        !matches!(s, Stage::Verifying { .. })
+        !matches!(s, Stage::Comparing { .. })
     });
     assert_eq!(cancelled, Err(Cancelled));
     assert!(calls > 0);

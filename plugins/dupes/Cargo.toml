@@ -1,5 +1,5 @@
 # filemar's Duplicate finder plugin: finds files with the same contents in the selected folders (size, then a
-# checksum, then a byte comparison of random chunks) and lists them in a virtual folder, grouped per content, to be
+# checksum of the first 64 KiB, then a byte comparison of the whole files) and lists them in a virtual folder, grouped per content, to be
 # selected and deleted there. A separate package (plugin.toml, scripts/plugins.py); its version is the one in
 # plugin.toml.
 [package]

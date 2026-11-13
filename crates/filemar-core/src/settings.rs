@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+/// Folders whose own view is remembered at most ([`Settings::set_folder_view`]).
+pub const MAX_FOLDER_VIEWS: usize = 2000;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ViewMode {
     #[default]
@@ -404,7 +407,14 @@ impl Settings {
         for view in [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons] {
             self.set_icon_size(view, self.icon_size(view));
         }
-        self.columns.dedup();
+        // Keeps the first of each column, wherever the duplicates are (the list is a handful long).
+        let mut seen: Vec<Column> = Vec::with_capacity(self.columns.len());
+        self.columns.retain(|c| {
+            !seen.contains(c) && {
+                seen.push(*c);
+                true
+            }
+        });
         if !self.columns.contains(&Column::Name) {
             self.columns.insert(0, Column::Name);
         }
@@ -420,8 +430,18 @@ impl Settings {
         self.folder_views.get(&case.path_key(folder)).copied().or(tab_view).unwrap_or(self.default_view)
     }
 
+    /// Remembers `view` for `folder`. The default view needs no entry, and at most [`MAX_FOLDER_VIEWS`] folders are
+    /// kept (beyond that the first in key order goes), so the settings file does not grow with every folder.
     pub fn set_folder_view(&mut self, folder: &Path, case: PathCase, view: ViewMode) {
-        self.folder_views.insert(case.path_key(folder), view);
+        let key = case.path_key(folder);
+        if view == self.default_view {
+            self.folder_views.remove(&key);
+            return;
+        }
+        if self.folder_views.len() >= MAX_FOLDER_VIEWS && !self.folder_views.contains_key(&key) {
+            self.folder_views.pop_first();
+        }
+        self.folder_views.insert(key, view);
     }
 }
 
@@ -509,6 +529,26 @@ mod tests {
         let file = dir.path().join("broken.toml");
         std::fs::write(&file, "theme = [").unwrap();
         assert!(Settings::import(&file, PathCase::Sensitive).is_err());
+    }
+
+    #[test]
+    fn duplicate_columns_keep_the_first() {
+        let columns = vec![Column::Name, Column::Size, Column::Name, Column::Modified, Column::Size];
+        let s = Settings { columns, ..Settings::default() }.normalized(PathCase::Sensitive);
+        assert_eq!(s.columns, [Column::Name, Column::Size, Column::Modified]);
+    }
+
+    #[test]
+    fn folder_views_stay_bounded_and_skip_the_default() {
+        let mut s = Settings::default();
+        let case = PathCase::Sensitive;
+        s.set_folder_view(Path::new("/a"), case, ViewMode::Tiles);
+        s.set_folder_view(Path::new("/a"), case, s.default_view);
+        assert!(s.folder_views.is_empty());
+        for i in 0..MAX_FOLDER_VIEWS + 5 {
+            s.set_folder_view(Path::new(&format!("/f{i}")), case, ViewMode::List);
+        }
+        assert_eq!(s.folder_views.len(), MAX_FOLDER_VIEWS);
     }
 
     #[test]

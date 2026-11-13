@@ -55,24 +55,9 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## Smaller points
 
-- Untranslated texts: "The original location is taken", "Not found in the trash", "… already exists".
-  `crates/filemar-platform/src/trash.rs:80`, `crates/filemar-platform/src/trash.rs:132`
-- German texts: "Extract" is "Entpacken" in the commands and "Extrahieren" in its dialog; "file operations" is
-  "Dateivorgänge" and twice "Dateioperationen"; several texts are joined from fragments, which fixes the word order.
-- `columns.dedup()` removes only neighboring duplicates; `folder_views` grows with every folder a view was chosen in.
-  `crates/filemar-core/src/settings.rs:407`
-- `FolderSizeCache` is used by its test only. `crates/filemar-core/src/folder_sizes.rs:62`
-- The overlay scroll bar of dialogs and settings cannot be dragged or clicked; a slider follows the pointer only while
-  it is over the slider. `crates/filemar/src/widgets/scroll.rs`, `crates/filemar/src/widgets/slider.rs`
-- A window at exactly (0, 0) counts as "position unknown" and is not restored there (not checked again).
-- `Command::get` and the keymap index panic for a command that is not in the table; no test walks the parametrized
-  variants. `crates/filemar/src/commands/mod.rs:273`
-- If the worker for a plugin change cannot be started, the page stays at "Applying the change …" for good.
-  `crates/filemar/src/plugins/manage.rs:95`
-- The drop target wrapper (Windows) relies on OLE's undocumented window property `OleDropTargetInterface`.
-- `install.sh`'s uninstall does not undo "Open folders with filemar" or the autostart entry (`install.ps1` does).
-- `deploy.ps1` finds the version only when it is the first key of `[workspace.package]`; `dhat_top.py` names
-  `heap_profile.rs`, which does not exist.
-- Duplicate finder: files over 32 KiB are compared at 8 places of 4 KiB, the rest rests on XXH3-128 (not made to
-  resist crafted files); a full comparison before a permanent delete would be the strict variant. Searching `/`
-  reads pseudo file systems.
+- The drop target wrapper (Windows) relies on OLE's undocumented window property `OleDropTargetInterface` to reach
+  GPUI's registered target. Without the property filemar keeps GPUI's target (no virtual files, drops still work).
+  The documented way is a complete drop target of filemar's own that feeds GPUI the drop events; only worth it if
+  the property ever goes. `crates/filemar-platform/src/windows/dnd/wrap.rs:38`
+- The scroll speed slider in the settings reads "1 rows": the slider's unit is one suffix for every value.
+  `crates/filemar/src/prefs/files.rs:28`

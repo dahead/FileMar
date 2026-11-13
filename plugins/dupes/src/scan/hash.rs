@@ -1,5 +1,6 @@
-//! The checksum stage: XXH3-128 of a file's first bytes, then of the whole file for the candidates left. Several
-//! threads read at once (fast on SSDs, few enough for disks); the caller polls the bytes read for its progress.
+//! The checksum stage: XXH3-128 of a file's first bytes, which sorts out most files of the same size before they
+//! are compared whole. Several threads read at once (fast on SSDs, few enough for disks); the caller polls the
+//! bytes read for its progress.
 
 use super::Cancelled;
 use super::os::{self, FileId};

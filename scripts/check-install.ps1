@@ -149,7 +149,7 @@ function Test-Installed([string]$When) {
     Check '"Installed apps" entry' ($entry -and $entry.DisplayVersion -eq $version -and $entry.InstallLocation -ieq $dir -and
         $entry.UninstallString -like "*$dir\install.ps1*-Uninstall*") "version $version"
     $cargo = Join-Path $root 'Cargo.toml'
-    if ((Test-Path $cargo) -and ((Get-Content $cargo -Raw) -match '(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"')) {
+    if ((Test-Path $cargo) -and ((Get-Content $cargo -Raw) -match '(?ms)^\[workspace\.package\][ \t]*$(?:(?!^\[).)*?^version\s*=\s*"([^"]+)"')) {
         Check 'version matches Cargo.toml' ($version -like "$($Matches[1])*") "$version / $($Matches[1])"
     }
 }

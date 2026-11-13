@@ -7,6 +7,7 @@ use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
 use crate::widgets::{self, Tooltip};
 use filemar_core::i18n::t;
+use filemar_core::tf;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -92,17 +93,18 @@ impl FileList {
 
     /// Status bar text: item count, selection with total size, loading state, free space, and the last message.
     pub fn status_text(&self) -> StatusText {
-        let mut text = String::new();
-        super::format::thousands(self.view.len() as u64, &mut text);
-        text.push_str(t(if self.view.len() == 1 { " item" } else { " items" }));
+        let mut number = String::new();
+        super::format::thousands(self.view.len() as u64, &mut number);
+        let mut text = if self.view.len() == 1 { t("1 item").to_owned() } else { tf!("{} items", number) };
         if self.is_loading() {
             text.push_str(t("  ·  loading …"));
         }
         let count = self.sel.count();
         if count > 0 {
+            number.clear();
+            super::format::thousands(count as u64, &mut number);
             text.push_str("  ·  ");
-            super::format::thousands(count as u64, &mut text);
-            text.push_str(t(" selected"));
+            text.push_str(&tf!("{} selected", number));
             let summary = self.selection_summary();
             if summary.files > 0 {
                 let mut size = String::new();
@@ -115,8 +117,7 @@ impl FileList {
             let mut free = String::new();
             super::format::size_human(disk.free, &mut free);
             text.push_str("  ·  ");
-            text.push_str(&free);
-            text.push_str(t(" free"));
+            text.push_str(&tf!("{} free", free));
         }
         StatusText { main: text, message: self.message.clone() }
     }

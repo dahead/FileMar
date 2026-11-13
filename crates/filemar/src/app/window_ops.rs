@@ -70,9 +70,8 @@ impl Root {
     }
 
     /// Whether window positions are known (not on Wayland).
-    fn positions_known(window: &Window) -> bool {
-        let o = window.bounds().origin;
-        o.x != Pixels::ZERO || o.y != Pixels::ZERO
+    fn positions_known(cx: &gpui::App) -> bool {
+        Windows::get(cx).positions_known
     }
 
     /// A tab drag outside the bar moved to `pointer`: the window under it shows where the tabs would land; outside
@@ -83,7 +82,7 @@ impl Root {
             let (handle, x) = Windows::get(cx).window_at(Self::to_screen(window, p), &self.id)?;
             Some((handle, x, n))
         });
-        let known = Self::positions_known(window);
+        let known = Self::positions_known(cx);
         let screen = hover.filter(|_| target.is_none() && known).map(|(p, _)| screen_xy(Self::to_screen(window, p)));
         crate::runner::hover_peer(screen, hover.map_or(1, |(_, n)| n), cx);
         let previous = self.chrome.hover_target.take();
@@ -111,7 +110,7 @@ impl Root {
     ) {
         self.chrome.hover_target = None;
         let screen = Self::to_screen(window, pointer);
-        let known = Self::positions_known(window);
+        let known = Self::positions_known(cx);
         let target = Windows::get(cx).window_at(screen, &self.id);
         let bundle = self.take_moving(&ids, cx);
         match target {
@@ -136,7 +135,7 @@ impl Root {
         let screen = Self::to_screen(window, pointer);
         if let Some((handle, x)) = Windows::get(cx).window_at(screen, &self.id) {
             self.merge_into(handle, Some(x), window, cx);
-        } else if Self::positions_known(window) && crate::runner::peer_at(screen_xy(screen), cx).is_some() {
+        } else if Self::positions_known(cx) && crate::runner::peer_at(screen_xy(screen), cx).is_some() {
             // Every tab moves to another process' window: this window closes.
             let bundle = self.take_all_moving(cx);
             if let Some(bundle) = crate::runner::drop_on_peer(Some(screen_xy(screen)), bundle, cx) {

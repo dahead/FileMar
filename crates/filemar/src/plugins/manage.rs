@@ -7,6 +7,7 @@
 use super::package::{self, Staged};
 use super::{Notice, Plugins};
 use crate::shared::Shared;
+use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
@@ -112,7 +113,18 @@ pub(super) fn run(cx: &mut App) {
         let _ = tx.send((messages, filemar_plugin_host::manifest::scan(&folder)));
     });
     cx.spawn(async move |cx| {
-        let Ok((messages, scanned)) = rx.await else { return };
+        let Ok((messages, scanned)) = rx.await else {
+            // The worker did not start (`spawn_worker` told the user why): nothing changed, the plugins run again.
+            cx.update(|cx| {
+                cx.update_global::<Shared, _>(|s, _| {
+                    s.plugins.changes.phase = Phase::None;
+                    s.plugins.message = Some((t("The change could not be applied.").to_owned(), true));
+                    s.plugins.sync(&s.settings);
+                });
+                cx.refresh_windows();
+            });
+            return;
+        };
         cx.update(|cx| {
             let more = cx.update_global::<Shared, _>(|s, _| {
                 let plugins = &mut s.plugins;

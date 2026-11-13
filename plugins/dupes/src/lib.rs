@@ -2,7 +2,7 @@
 //!
 //! - "Find duplicates" (command bar button, context menu of files, folders and a folder's background, Tools menu)
 //!   searches the selected folders and files, or the shown folder, on its own thread ([`job`], [`scan`]): files of the same size, then the
-//!   same checksum (XXH3-128 of the first 64 KiB, then of the whole file), then the same bytes at random places.
+//!   same checksum (XXH3-128 of the first 64 KiB), then the same bytes, compared whole.
 //!   The settings (Settings → Plugins) set the smallest size, hidden items and names to skip.
 //! - The result is the editable virtual folder "Duplicates" ([`view`]), grouped by the "Duplicate group" column;
 //!   Delete there removes files, and the list drops what is gone. It is kept across restarts ([`saved`]).

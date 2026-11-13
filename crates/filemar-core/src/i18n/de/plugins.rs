@@ -120,4 +120,5 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "Dieser Ordner gehört zum Plugin „{}“, das nicht läuft.",
     ),
     ("The plugin “{}” did not list this folder.", "Das Plugin „{}“ hat diesen Ordner nicht aufgelistet."),
+    ("The change could not be applied.", "Die Änderung konnte nicht angewendet werden."),
 ];

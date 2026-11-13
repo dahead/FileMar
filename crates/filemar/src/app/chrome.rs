@@ -89,7 +89,7 @@ impl Root {
             weak.update(cx, |root, cx| root.close_requested(window, cx)).unwrap_or(true)
         });
         let bounds = cx.observe_window_bounds(window, |root, window, cx| {
-            root.track_geometry(window);
+            root.track_geometry(window, cx);
             root.publish(window, cx);
             windows::session::schedule_save(cx);
         });
@@ -105,12 +105,13 @@ impl Root {
         if let Some(native) = super::frame::native_window(window) {
             Shared::get(cx).platform.accept_virtual_files(native);
         }
-        self.track_geometry(window);
+        self.track_geometry(window, cx);
         self.publish(window, cx);
     }
 
     /// Remembers position and size of a window that is neither maximized nor full screen.
-    fn track_geometry(&mut self, window: &Window) {
+    fn track_geometry(&mut self, window: &Window, cx: &gpui::App) {
+        let known = windows::Windows::get(cx).positions_known;
         let g = &mut self.chrome.geometry;
         match window.window_bounds() {
             WindowBounds::Windowed(b) => {
@@ -118,7 +119,6 @@ impl Root {
                 g.width = f32::from(b.size.width).round() as u32;
                 g.height = f32::from(b.size.height).round() as u32;
                 // Wayland does not tell the position: let the compositor place the window next time.
-                let known = b.origin.x != gpui::Pixels::ZERO || b.origin.y != gpui::Pixels::ZERO;
                 g.x = known.then(|| f32::from(b.origin.x).round() as i32);
                 g.y = known.then(|| f32::from(b.origin.y).round() as i32);
             }

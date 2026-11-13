@@ -50,6 +50,8 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Original location", "Ursprünglicher Ort"),
     ("Date deleted", "Gelöscht am"),
     ("The trash cannot be read: {}", "Der Papierkorb kann nicht gelesen werden: {}"),
+    ("The original location is taken", "Der ursprüngliche Ort ist belegt"),
+    ("Not found in the trash", "Nicht im Papierkorb gefunden"),
     ("“{}” already exists – move it away first", "„{}“ existiert bereits – zuerst verschieben"),
     ("Delete this item permanently?", "Dieses Element endgültig löschen?"),
     ("Delete these {} items permanently?", "Diese {} Elemente endgültig löschen?"),

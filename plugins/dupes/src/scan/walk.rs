@@ -1,6 +1,7 @@
 //! The first stage: every file below the scanned folders with its size, time and (for hard links) identity. Paths
 //! go into one arena instead of a string per file. Links are not followed, hidden items and skipped names are left
 //! out (a file the user picked directly is always taken), a folder inside another scanned folder is walked once.
+//! Pseudo file systems below a scanned folder (Linux `/proc`, `/sys`, `/dev`, …) are not entered.
 
 use super::os::{self, FileId};
 use super::{Cancelled, Options, Stage};
@@ -89,6 +90,7 @@ pub(super) fn walk(roots: &[String], o: &Options, report: &mut dyn FnMut(Stage) 
             _ => files.unreadable += 1,
         }
     }
+    let pseudo = os::pseudo_mounts();
     let mut buf: Vec<char> = Vec::new();
     let mut next_report = REPORT_EVERY;
     while let Some(dir) = dirs.pop() {
@@ -104,7 +106,10 @@ pub(super) fn walk(roots: &[String], o: &Options, report: &mut dyn FnMut(Stage) 
             }
             let Ok(kind) = entry.file_type() else { continue };
             if kind.is_dir() {
-                dirs.push(entry.path());
+                let path = entry.path();
+                if pseudo.binary_search(&path).is_err() {
+                    dirs.push(path);
+                }
             } else if kind.is_file()
                 && let Ok(meta) = entry.metadata()
                 && meta.len() >= o.min_size.max(1)

@@ -6,8 +6,8 @@
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, Pixels, Render, SharedString, Styled as _, Window,
-    canvas, div, px,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, Render, SharedString, Styled as _, Window, canvas,
+    div, prelude::FluentBuilder as _, px,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -104,14 +104,15 @@ impl Slider {
         self.set(v, false, cx);
     }
 
-    fn mouse_move(&mut self, e: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.dragging && e.pressed_button == Some(MouseButton::Left) {
-            let v = self.value_at(e.position.x);
+    /// The pointer during a drag, anywhere in the window ([`super::drag::tracker`]).
+    fn drag_to(&mut self, position: Point<Pixels>, _: &mut Window, cx: &mut Context<Self>) {
+        if self.dragging {
+            let v = self.value_at(position.x);
             self.set(v, false, cx);
         }
     }
 
-    fn mouse_up(&mut self, cx: &mut Context<Self>) {
+    fn drag_end(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         if std::mem::take(&mut self.dragging) {
             cx.emit(SliderEvent::Committed(self.value));
             cx.notify();
@@ -183,9 +184,7 @@ impl Render for Slider {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
-            .on_mouse_move(cx.listener(Self::mouse_move))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.mouse_up(cx)))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.mouse_up(cx)))
+            .when(self.dragging, |d| d.child(super::drag::tracker(cx, Self::drag_to, Self::drag_end)))
             .flex()
             .items_center()
             .gap(px(12.0))

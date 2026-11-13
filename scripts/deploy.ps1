@@ -21,7 +21,7 @@ if (-not (Test-Path $exe)) { throw "No program at $exe (run scripts\build.ps1 fi
 if (-not (Test-Path $hostExe)) { throw "No plugin host at $hostExe (run scripts\build.ps1 first)." }
 
 $content = [IO.File]::ReadAllText((Join-Path $root 'Cargo.toml'))
-$match = [regex]::Match($content, '(?ms)^\[workspace\.package\]\s*?^version\s*=\s*"(\d+\.\d+\.\d+)"')
+$match = [regex]::Match($content, '(?ms)^\[workspace\.package\][ \t]*$(?:(?!^\[).)*?^version\s*=\s*"(\d+\.\d+\.\d+)"')
 if (-not $match.Success) { throw 'No version found in [workspace.package] of Cargo.toml.' }
 $version = $match.Groups[1].Value
 

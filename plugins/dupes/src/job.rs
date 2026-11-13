@@ -8,12 +8,10 @@ use filemar_plugin_api::{ListRef, NavTarget, Pane, ProgressFlags, TabAction};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 /// Time between two progress updates.
 const UPDATE: Duration = Duration::from_millis(100);
-/// Share of the bar the checksums take; the byte comparison the rest.
-const CHECKSUMS: f32 = 0.95;
 
 /// Starts a search of `roots` unless one runs.
 pub fn start(shared: &Arc<Shared>, roots: Vec<String>) -> Option<JoinHandle<()>> {
@@ -36,27 +34,15 @@ pub fn start(shared: &Arc<Shared>, roots: Vec<String>) -> Option<JoinHandle<()>>
     }
 }
 
-/// Chunks compared differ from search to search.
-fn seed() -> u64 {
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
-    nanos ^ (u64::from(std::process::id()) << 32)
-}
-
 fn describe(shared: &Shared, stage: Stage) -> (Option<f32>, String) {
     match stage {
         Stage::Reading { files } => {
             (None, shared.count(files, "Reading folders: 1 file", "Reading folders: {} files", &[]))
         }
         Stage::Comparing { done, total } => {
-            let fraction = if total == 0 { 0.0 } else { done as f32 / total as f32 };
+            let fraction = if total == 0 { 0.0 } else { (done as f32 / total as f32).min(1.0) };
             let (done, total) = (shared.size(done), shared.size(total));
-            (Some(CHECKSUMS * fraction), shared.text("Comparing contents: {} of {}", &[&done, &total]))
-        }
-        Stage::Verifying { done, total } => {
-            let fraction = if total == 0 { 1.0 } else { done as f32 / total as f32 };
-            let (n, total) = ((done + 1).min(total).to_string(), total.to_string());
-            let text = shared.text("Comparing bytes: group {} of {}", &[&n, &total]);
-            (Some(CHECKSUMS + (1.0 - CHECKSUMS) * fraction), text)
+            (Some(fraction), shared.text("Comparing contents: {} of {}", &[&done, &total]))
         }
     }
 }
@@ -68,7 +54,7 @@ fn run(shared: &Shared, roots: Vec<String>) {
         ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR,
     );
     let mut last: Option<Instant> = None;
-    let found = scan::find(&roots, &shared.options(), seed(), &mut |stage| {
+    let found = scan::find(&roots, &shared.options(), &mut |stage| {
         if shared.stop.load(Ordering::Relaxed) || host.progress_cancelled(progress) {
             return false;
         }

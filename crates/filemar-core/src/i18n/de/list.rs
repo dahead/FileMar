@@ -16,7 +16,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Match", "Treffer"),
     ("Status (cloud folders)", "Status (Cloud-Ordner)"),
     // File list: messages
-    ("Cannot extract from the ZIP file: {}", "Aus der ZIP-Datei kann nicht extrahiert werden: {}"),
     ("Cannot open “{}”: {}", "„{}“ kann nicht geöffnet werden: {}"),
     ("New folder", "Neuer Ordner"),
     ("New text document.txt", "Neues Textdokument.txt"),
@@ -41,11 +40,9 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("No items match the filter.", "Keine Elemente entsprechen dem Filter."),
     ("This folder is empty.", "Dieser Ordner ist leer."),
     // Status bar
-    (" item", " Element"),
-    (" items", " Elemente"),
     ("  ·  loading …", "  ·  wird geladen …"),
-    (" selected", " ausgewählt"),
-    (" free", " frei"),
+    ("{} selected", "{} ausgewählt"),
+    ("{} free", "{} frei"),
     // Search box and scopes
     ("This folder", "Dieser Ordner"),
     ("Subfolders", "Unterordner"),
@@ -57,8 +54,8 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Clear", "Löschen"),
     ("Searching file contents … ", "Dateiinhalte werden durchsucht … "),
     ("Searching … ", "Suche läuft … "),
-    (" result", " Ergebnis"),
-    (" results", " Ergebnisse"),
+    ("1 result", "1 Ergebnis"),
+    ("{} results", "{} Ergebnisse"),
     (" in {} s", " in {} s"),
     ("{} of {} items", "{} von {} Elementen"),
     // Quick filter chips

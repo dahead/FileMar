@@ -51,9 +51,9 @@ pub fn id(cmd: Cmd) -> String {
     format!("{cmd:?}")
 }
 
-/// The position of `cmd` in [`COMMANDS`].
-pub(super) fn index(cmd: Cmd) -> usize {
-    INDEX.get(&cmd).copied().expect("every Cmd is in the table") as usize
+/// The position of `cmd` in [`COMMANDS`]; `None` for a parametrized command whose value has no entry (a bug).
+pub(super) fn index(cmd: Cmd) -> Option<usize> {
+    INDEX.get(&cmd).map(|&i| i as usize)
 }
 
 /// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none); nothing to do
@@ -68,7 +68,7 @@ pub fn apply(overrides: &BTreeMap<String, String>) {
 
 /// The shortcut of `cmd` in effect.
 pub fn shortcut(cmd: Cmd) -> Option<KeyboardShortcut> {
-    table().by_command[index(cmd)]
+    index(cmd).and_then(|i| table().by_command[i])
 }
 
 /// Commands for the second list (dual pane). Their shortcuts may be those of another command – by default F5 and
@@ -230,6 +230,51 @@ mod tests {
             for second in [false, true] {
                 assert_eq!(command_in(s, second).map(|c| c.id), walk(s, second), "{}", format(s));
             }
+        }
+    }
+
+    /// Every value the app builds a parametrized command with has its entry, so [`Command::get`] never falls back.
+    #[test]
+    fn every_parametrized_command_is_in_the_table() {
+        use filemar_core::copy_path::PathFormat;
+        use filemar_core::listing::{group::GroupBy, sort::SortKey};
+        use filemar_core::settings::{Theme, ViewMode};
+        let views = [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons, ViewMode::LargeIcons];
+        let keys = [
+            SortKey::Name,
+            SortKey::Modified,
+            SortKey::Type,
+            SortKey::Size,
+            SortKey::Created,
+            SortKey::Accessed,
+            SortKey::Changed,
+        ];
+        let groups = [
+            GroupBy::None,
+            GroupBy::Type,
+            GroupBy::Modified,
+            GroupBy::Size,
+            GroupBy::Created,
+            GroupBy::Accessed,
+            GroupBy::Changed,
+        ];
+        // The full path is `Cmd::CopyPath`.
+        let formats =
+            [PathFormat::Name, PathFormat::Folder, PathFormat::Quoted, PathFormat::Uri, PathFormat::ForwardSlashes];
+        let colors = (0..=8).chain([super::super::NO_FOLDER_COLOR]);
+        let all: Vec<Cmd> = views
+            .into_iter()
+            .map(Cmd::View)
+            .chain(Theme::ALL.into_iter().map(Cmd::Theme))
+            .chain(keys.into_iter().map(Cmd::SortBy))
+            .chain(groups.into_iter().map(Cmd::GroupBy))
+            .chain(formats.into_iter().map(Cmd::CopyPathAs))
+            .chain([true, false].into_iter().flat_map(|b| [Cmd::Zoom(b), Cmd::SortDescending(b)]))
+            .chain(colors.map(Cmd::FolderColor))
+            .chain((1..=9).map(Cmd::SwitchTab))
+            .collect();
+        for cmd in all {
+            assert!(index(cmd).is_some(), "{cmd:?} is not in the command table");
         }
     }
 

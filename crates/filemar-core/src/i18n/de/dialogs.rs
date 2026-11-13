@@ -67,7 +67,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Paste a hash to compare", "Hashwert zum Vergleichen einfügen"),
     ("✔ The hashes match.", "✔ Die Hashwerte stimmen überein."),
     ("✖ The hashes differ.", "✖ Die Hashwerte unterscheiden sich."),
-    (" bytes)", " Bytes)"),
+    ("{} ({} bytes)", "{} ({} Bytes)"),
     ("{} bytes", "{} Bytes"),
     // File operations panel
     ("File operations", "Dateivorgänge"),
@@ -107,7 +107,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Waiting for your decision", "Wartet auf Ihre Entscheidung"),
     ("Paused", "Angehalten"),
     ("Counting items …", "Elemente werden gezählt …"),
-    (" of ", " von "),
     ("  ·  {} left", "  ·  noch {}"),
     ("“{}” already exists in “{}”", "„{}“ ist in „{}“ bereits vorhanden"),
     ("“{}” already exists", "„{}“ ist bereits vorhanden"),
@@ -174,18 +173,18 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Copied {} – paste with {}", "{} kopiert – mit {} einfügen"),
     ("Cut {}", "{} ausgeschnitten"),
     ("Copied {}", "{} kopiert"),
-    ("Cannot extract from the ZIP file: {}", "Aus der ZIP-Datei kann nicht extrahiert werden: {}"),
+    ("Cannot extract from the ZIP file: {}", "Aus der ZIP-Datei kann nicht entpackt werden: {}"),
     ("Could not use the clipboard: {}", "Die Zwischenablage konnte nicht verwendet werden: {}"),
     ("There are no files on the clipboard", "In der Zwischenablage befinden sich keine Dateien"),
     ("Could not read the clipboard: {}", "Die Zwischenablage konnte nicht gelesen werden: {}"),
     // ZIP archives
     ("Created “{}”", "„{}“ erstellt"),
-    ("Extract to", "Extrahieren nach"),
+    ("Extract to", "Entpacken nach"),
     (
         "Target folder (created if needed; existing files are kept):",
         "Zielordner (wird bei Bedarf erstellt; vorhandene Dateien bleiben erhalten):",
     ),
-    ("Extract", "Extrahieren"),
+    ("Extract", "Entpacken"),
     // Window, context menu, drag & drop, tray
     ("Minimize", "Minimieren"),
     ("Restore down", "Verkleinern"),

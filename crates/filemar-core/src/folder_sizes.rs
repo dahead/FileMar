@@ -1,16 +1,13 @@
-//! Folder sizes: total bytes, files and folders below a folder, computed on demand and cached for the
-//! session. Hidden and system items count; linked folders count as one folder but are not entered, except cloud
-//! folders (`DirReader::enter_link`). The walk stays on the folder's file system: another one mounted below counts
-//! as a folder and is not entered, and a file system with invented file sizes adds no bytes
+//! Folder sizes: total bytes, files and folders below a folder, computed on demand (the file list keeps the results
+//! for the folder it shows). Hidden and system items count; linked folders count as one folder but are not entered,
+//! except cloud folders (`DirReader::enter_link`). The walk stays on the folder's file system: another one mounted
+//! below counts as a folder and is not entered, and a file system with invented file sizes adds no bytes
 //! ([`crate::dir_reader::Volumes`]).
 
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::DirReader;
 use crate::listing::ATTR_DIRECTORY;
-use crate::paths::PathCase;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
@@ -58,42 +55,6 @@ pub fn compute(
     Ok(total)
 }
 
-/// Results of finished computations for this session (no invalidation, like FileMan).
-pub struct FolderSizeCache {
-    case: PathCase,
-    sizes: Mutex<HashMap<String, FolderSize>>,
-}
-
-impl FolderSizeCache {
-    pub fn new(case: PathCase) -> Self {
-        Self { case, sizes: Mutex::new(HashMap::new()) }
-    }
-
-    pub fn get(&self, path: &Path) -> Option<FolderSize> {
-        self.sizes.lock().unwrap_or_else(|e| e.into_inner()).get(&self.case.path_key(path)).copied()
-    }
-
-    pub fn insert(&self, path: &Path, size: FolderSize) {
-        self.sizes.lock().unwrap_or_else(|e| e.into_inner()).insert(self.case.path_key(path), size);
-    }
-
-    /// Cached size, or computes and caches it.
-    pub fn get_or_compute(
-        &self,
-        path: &Path,
-        reader: &dyn DirReader,
-        control: &Control,
-        progress: &mut dyn FnMut(FolderSize),
-    ) -> Result<FolderSize, Cancelled> {
-        if let Some(size) = self.get(path) {
-            return Ok(size);
-        }
-        let size = compute(path, reader, control, progress)?;
-        self.insert(path, size);
-        Ok(size)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,11 +71,6 @@ mod tests {
         fs::write(d.join("a/b/y"), [0u8; 7]).unwrap();
         let size = compute(d, &StdDirReader, &Control::new(), &mut |_| {}).unwrap();
         assert_eq!(size, FolderSize { bytes: 22, files: 3, folders: 2 });
-
-        let cache = FolderSizeCache::new(PathCase::Sensitive);
-        assert_eq!(cache.get_or_compute(d, &StdDirReader, &Control::new(), &mut |_| {}), Ok(size));
-        fs::write(d.join("z"), [0u8; 100]).unwrap();
-        assert_eq!(cache.get(d), Some(size), "cached for the session");
     }
 
     #[test]
