@@ -83,7 +83,9 @@ impl Root {
         if bars.is_empty() {
             return None;
         }
-        let mut row = div().flex().flex_none().items_center().h(px(m::COMMAND_BAR_HEIGHT)).px(px(6.0)).bg(p.layer);
+        // `w_full`: as a cached part the row is laid out as a root and would end after its last button.
+        let mut row =
+            div().flex().flex_none().w_full().items_center().h(px(m::COMMAND_BAR_HEIGHT)).px(px(6.0)).bg(p.layer);
         for (i, (title, buttons)) in bars.iter().enumerate() {
             if i > 0 {
                 row = row.child(toolbar::divider(p));

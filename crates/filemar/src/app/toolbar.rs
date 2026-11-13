@@ -165,6 +165,9 @@ impl Root {
         div()
             .flex()
             .flex_none()
+            // Across the window: as a cached part the bar is laid out as a root and took only its content's width,
+            // so the right group followed the left one instead of the window's right edge.
+            .w_full()
             .items_center()
             .h(px(m::COMMAND_BAR_HEIGHT))
             .px(px(6.0))
