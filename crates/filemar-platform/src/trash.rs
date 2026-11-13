@@ -7,13 +7,31 @@ use filemar_core::paths::PathCase;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+/// The deletion time of a trash item (its id) finer than the crate's seconds, when the platform records one.
+pub type PreciseTime = fn(&std::ffi::OsStr) -> Option<u64>;
+
 pub struct SystemTrash {
     case: PathCase,
+    precise: Option<PreciseTime>,
 }
 
 impl SystemTrash {
     pub fn new(case: PathCase) -> Self {
-        Self { case }
+        Self { case, precise: None }
+    }
+
+    /// Breaks ties of two items deleted in the same second with `precise` (Windows: the `$I` file's time).
+    pub fn with_precise_time(case: PathCase, precise: PreciseTime) -> Self {
+        Self { case, precise: Some(precise) }
+    }
+
+    /// Whether `item` was deleted after `than`.
+    fn newer(&self, item: &trash::TrashItem, than: &trash::TrashItem) -> bool {
+        if item.time_deleted != than.time_deleted {
+            return item.time_deleted > than.time_deleted;
+        }
+        let precise = |i: &trash::TrashItem| self.precise.and_then(|f| f(&i.id));
+        precise(item) > precise(than)
     }
 }
 
@@ -52,7 +70,7 @@ impl Trash for SystemTrash {
         let mut newest: Vec<Option<trash::TrashItem>> = (0..originals.len()).map(|_| None).collect();
         for item in items {
             let Some(&i) = wanted.get(&self.case.path_key(&item.original_path())) else { continue };
-            if newest[i].as_ref().is_none_or(|n| n.time_deleted < item.time_deleted) {
+            if newest[i].as_ref().is_none_or(|n| self.newer(&item, n)) {
                 newest[i] = Some(item);
             }
         }
@@ -95,7 +113,7 @@ impl Canonical {
 
 /// `original` with its (existing) parent folder canonicalized: the trash records full long paths, while the
 /// caller may use a short name (Windows 8.3 `SCHULT~1`) or a symbolic link.
-fn canonical(original: &Path) -> PathBuf {
+pub(crate) fn canonical(original: &Path) -> PathBuf {
     let (Some(parent), Some(name)) = (original.parent(), original.file_name()) else { return original.into() };
     let Ok(parent) = std::fs::canonicalize(parent) else { return original.into() };
     let text = parent.to_string_lossy();
@@ -127,7 +145,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let id = std::process::id();
         let files: Vec<PathBuf> = (0..3).map(|i| dir.path().join(format!("filemar-trash-test-{id}-{i}.txt"))).collect();
-        let trash = SystemTrash::new(crate::current().path_case());
+        // The platform's trash: on Windows two deletions in the same second are told apart by their `$I` files.
+        let trash = crate::current().trash();
         std::fs::write(&files[0], "older").unwrap();
         // Temp folders on some Linux systems have no usable trash (other file system than home): skip there.
         let failed = trash.trash(&files[..1]);

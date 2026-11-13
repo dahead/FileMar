@@ -31,6 +31,7 @@ mod preview_host;
 mod pty;
 mod pty_tree;
 mod registry;
+mod recycle;
 mod shell;
 #[cfg(test)]
 mod shell_tests;
@@ -99,7 +100,9 @@ impl Platform for WindowsPlatform {
 
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
-        TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Insensitive))).clone()
+        TRASH
+            .get_or_init(|| Arc::new(SystemTrash::with_precise_time(PathCase::Insensitive, recycle::deleted_ticks)))
+            .clone()
     }
 
     fn files(&self) -> Arc<dyn filemar_core::file_ops::Files> {
