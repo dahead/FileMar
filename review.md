@@ -1178,6 +1178,12 @@ Every item of the run above, with what became of it:
 
 Checks 11–46 of `manual-checks.psd1`:
 
+- 11 Focus in dialogs: passed (Settings: a focus ring after the first Tab, Tab cycles inside the dialog,
+  Shift+Tab goes back). Space was not pressed: the checkboxes on that page change the real autostart and folder
+  association. Note: Tab walks the page list item by item before it reaches the page's controls.
+- 24 Clipboard: passed, checked through the formats Explorer uses (an Explorer window opens in filemar while "Open
+  folders with filemar" is on): Ctrl+C in filemar puts the file list with "Preferred DropEffect" 5 (copy) on the
+  clipboard; a file list with effect 2 (cut, as Explorer's Ctrl+X) pasted with Ctrl+V in filemar moves the file.
 - 12 Menus by keyboard: passed (F10 shows the bar and opens menus, arrows move, Right on a plain item goes to the
   next menu, Alt alone highlights "File" like Explorer). Deviation: one Esc closes the menu **and** leaves the
   bar's keyboard mode (Explorer goes back to the bar first); the self-test expects that on purpose.
@@ -1192,8 +1198,9 @@ Checks 11–46 of `manual-checks.psd1`:
   administrator (UAC on the secure desktop: needs the user), 39 share list and 40 network change (the VM is on the
   company network over RDP; unplugging would end the session), 44–46 plugins (Git / VLC / plugin packages not
   installed on the VM).
-- Not done yet: 11 focus in dialogs (stopped: the user was working on the desktop and a click and three Tab keys
-  went to another window instead of filemar), 20–24, 27–31, 33, 34, 37, 41–43.
+- Not done yet: 20–23, 27–31, 33, 34, 37, 41–43 (stopped twice because the user was working on the desktop; the
+  first time a click and three Tab keys went to another window, since then `ui.ps1` sends input with `-Id` only
+  while that filemar process has the foreground).
 
 New bugs found on the way:
 
