@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"FileMar session start: before any other work, load these skills with the Skill tool, one call each: filemar-ui, anthropic-skills:rust-engineer, anthropic-skills:rust-best-practices, anthropic-skills:rust-patterns, anthropic-skills:rust-async-patterns.\"}}'"
+          }
+        ]
+      }
+    ]
+  }
+}
