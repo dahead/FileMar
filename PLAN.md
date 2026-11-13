@@ -65,7 +65,7 @@ plugins (`plugins/`) and its code leaves the app. Stay in filemar: Copy hash (th
 search (names and contents), opening and extracting ZIP files, the Authenticode signature in Properties (Windows
 only; user, 2026-11-13).
 
-- [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.8
+- [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.9
   with a masked text field in plugin dialogs (approved by the user).
 
 ## Phase 24 – Text viewer, tab placement, soak test, release key, open ends

@@ -149,6 +149,11 @@ impl Root {
         self.side_action(SideAction::Go(path), window, cx);
     }
 
+    /// The number of tabs and whether the active one shows a file in a tab of its own.
+    pub fn bench_file_tab(&self) -> (usize, bool) {
+        (self.tabs.tabs.len(), self.tabs.active_tab().is_file())
+    }
+
     /// Types `text` into the open address bar (as one paste).
     pub fn bench_address_text(&mut self, text: &str, cx: &mut Context<Self>) {
         if let Some(edit) = self.chrome.nav.edit.as_ref() {

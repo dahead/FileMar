@@ -240,6 +240,7 @@ pub fn steps() -> Vec<StepFn<State>> {
     super::plugins_tabs::steps(&mut v);
     super::plugins_ops::steps(&mut v);
     super::plugins_ui::steps(&mut v);
+    super::plugins_viewer::steps(&mut v);
     v.push(act(|s: &mut State, _| fs_util::remove_tree(&s.root)));
     v
 }

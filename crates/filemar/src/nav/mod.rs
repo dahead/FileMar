@@ -74,8 +74,8 @@ pub fn expand(text: &str, folder: &Path) -> PathBuf {
     if path.is_absolute() { path } else { folder.join(path) }
 }
 
-/// A typed path that names a file: its folder and its name (the folder is shown with the file selected). `None` for
-/// folders, virtual folders and paths that do not exist. Blocking (the path may be on a slow drive): call it from a
+/// A typed path that names a file: its folder and its name. `None` for folders, virtual folders and paths that do not
+/// exist. Blocking (the path may be on a slow drive): call it from a
 /// worker.
 pub fn file_target(path: &Path) -> Option<(PathBuf, String)> {
     if filemar_core::virtual_folder::is_virtual(path) || !std::fs::metadata(path).ok()?.is_file() {

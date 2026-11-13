@@ -8,6 +8,7 @@
 //! - `cancel <id>`, `undo`, `redo`, `trash` (data: `id <TAB> original path`);
 //! - `select <mode> <what> <folder|-> <focus|-> <paths or pattern…>`, value: the matched count;
 //! - `navigate-select <folder> <path…>`: navigate the active list, then select at once (no wait in between);
+//! - `navigate-tab <path>`: navigate to `path` in a new tab (API 0.8: a `.fault` file opens in its own tab);
 //! - `selection` (value: the focused path, data: the selected paths), `list` (value: items, data: names);
 //! - `windows` (data: `window <TAB> tab id <TAB> folder <TAB> pinned <TAB> group id <TAB> group <TAB> view`);
 //! - `tab <tab id|0> <action> <args…>` ([`tab_action`]), value: a new group's id;
@@ -96,6 +97,7 @@ fn call(host: Host, f: &[&str]) -> Answer {
             let request = Select { folder: Some(arg(1)), ..Select::paths(paths) };
             Ok((host.select(&request).map_err(err)?.to_string(), Vec::new()))
         }
+        "navigate-tab" => host.navigate(arg(1), NavTarget::NewTab, None).map_err(err).and_then(|()| none()),
         "selection" => {
             let info = host.selection(&ListRef::ACTIVE).map_err(err)?;
             Ok((info.focused.unwrap_or_default(), info.paths))

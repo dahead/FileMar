@@ -6,7 +6,8 @@ use crate::plugins::targets::view_code;
 use crate::shared::Shared;
 use filemar_core::virtual_folder;
 use filemar_plugin_api::abi::{
-    NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, TAB_KIND_FILE, TAB_KIND_FOLDER, TAB_KIND_TERMINAL, TAB_KIND_VIRTUAL,
+    NAV_CURRENT, NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, TAB_KIND_FILE, TAB_KIND_FOLDER, TAB_KIND_TERMINAL,
+    TAB_KIND_VIRTUAL,
 };
 use filemar_plugin_host::client::{TabInfo, WindowInfo};
 use gpui::{App, Context, Window};
@@ -51,8 +52,39 @@ impl Root {
         WindowInfo { id: self.id.clone(), focused, tabs, second_folder }
     }
 
-    /// Shows `path` for a plugin (`NAV_*`), selecting `select` there.
+    /// Shows `path` for a plugin (`NAV_*`), selecting `select` there. A file that a plugin shows in a tab of its own
+    /// opens in that tab (API 0.8; `NAV_CURRENT` / `NAV_NEW_TAB`, like a file path typed into the address bar).
     pub fn plugin_navigate(
+        &mut self,
+        path: PathBuf,
+        target: u32,
+        select: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let viewer = matches!(target, NAV_CURRENT | NAV_NEW_TAB)
+            && crate::plugins::providers::has_viewer(&crate::plugins::providers::ext_of(&path));
+        if viewer {
+            // Whether it is a file is found out on a worker (the path may be on a slow drive).
+            let (tx, rx) = futures::channel::oneshot::channel();
+            let probe = path.clone();
+            let _ = std::thread::Builder::new().name("plugin-navigate".into()).spawn(move || {
+                let _ = tx.send(crate::nav::file_target(&probe).is_some());
+            });
+            cx.spawn_in(window, async move |root, cx| {
+                let file = rx.await.unwrap_or(false);
+                let _ = root.update_in(cx, |root, window, cx| match file {
+                    true => root.open_file_tab(path, window, cx),
+                    false => root.navigate_for_plugin(path, target, select, window, cx),
+                });
+            })
+            .detach();
+            return;
+        }
+        self.navigate_for_plugin(path, target, select, window, cx);
+    }
+
+    fn navigate_for_plugin(
         &mut self,
         path: PathBuf,
         target: u32,

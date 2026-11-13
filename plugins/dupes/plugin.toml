@@ -5,6 +5,6 @@ author = "filemar"
 description = "Finds files with the same contents in the selected folders and lists them in a virtual folder, grouped per content, where the copies to keep or delete are picked and deleted."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/dupes.json"
-api = "0.7"
+api = "0.8"
 library = "filemar_dupes"
 platforms = ["linux", "windows"]

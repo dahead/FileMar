@@ -29,6 +29,8 @@ impl Render for Root {
             _ => m::PREVIEW_WIDTH,
         };
         let bars = !self.chrome.tab_only;
+        // A file's tab gives the file the whole width: no navigation pane, preview pane or second list.
+        let panes = bars && !self.tabs.active_tab().is_file();
         self.sync_plugin_events(p, cx);
         if let Some(message) = Shared::get(cx).network.take_message() {
             self.show_message(message, true, cx);
@@ -97,7 +99,7 @@ impl Render for Root {
             root = root.children(self.chips_bar(p, window, cx));
         }
         let mut row = div().flex().flex_row().flex_1().min_h_0();
-        if bars && show_sidebar {
+        if panes && show_sidebar {
             row = row.child(self.sidebar_part(cx));
         }
         let main = div()
@@ -112,11 +114,13 @@ impl Render for Root {
             .children(self.main_list_marker(p))
             .children(self.card_stack(p, window, cx));
         row = row.child(main);
-        let sidebar_width = if bars && show_sidebar { self.chrome.sidebar_width } else { 0.0 };
+        let sidebar_width = if panes && show_sidebar { self.chrome.sidebar_width } else { 0.0 };
         let row_width =
-            f32::from(window.viewport_size().width) - sidebar_width - if bars { preview_width } else { 0.0 };
-        row = row.children(self.second_pane(row_width, p, cx));
-        if bars {
+            f32::from(window.viewport_size().width) - sidebar_width - if panes { preview_width } else { 0.0 };
+        if !self.tabs.active_tab().is_file() {
+            row = row.children(self.second_pane(row_width, p, cx));
+        }
+        if panes {
             row = row.children(self.preview_pane_element());
         }
         root = root.child(row);

@@ -93,35 +93,27 @@ impl Root {
         cx.notify();
     }
 
-    /// Goes to a typed path; a file's folder is shown with the file selected, or the file in a tab of its own when a
-    /// plugin shows its type. Whether it is a file is found out on a
-    /// worker (the path may be on a slow drive).
+    /// Goes to a typed path; a file opens in a tab of its own when a plugin shows its type, otherwise with its
+    /// default application (like Explorer). Whether it is a file is found out on a worker (the path may be on a slow
+    /// drive).
     fn go_typed(&mut self, second: bool, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let (tx, rx) = futures::channel::oneshot::channel();
-        let probe = path.clone();
+        let (probe, platform) = (path.clone(), Shared::get(cx).platform);
         let _ = std::thread::Builder::new().name("address".into()).spawn(move || {
-            let _ = tx.send(crate::nav::file_target(&probe));
+            let _ = tx.send(typed_target(&probe, second, platform));
         });
         cx.spawn_in(window, async move |root, cx| {
-            let target = rx.await.ok().flatten();
+            let Ok(target) = rx.await else { return };
             let _ = root.update_in(cx, |root, window, cx| match target {
-                // A plugin shows the file in a tab of its own.
-                Some(_)
-                    if !second && crate::plugins::providers::has_viewer(&crate::plugins::providers::ext_of(&path)) =>
-                {
-                    root.open_file_tab(path, window, cx)
-                }
-                Some((folder, name)) => {
-                    root.side_nav(second, NavAction::Go(folder), window, cx);
-                    let list = match &root.second {
-                        Some(s) if second => Some(s.list.clone()),
-                        _ => root.active_list(),
-                    };
-                    if let Some(list) = list {
-                        list.update(cx, |l, _| l.reselect_names(vec![name]));
+                Typed::FileTab => root.open_file_tab(path, window, cx),
+                Typed::Folder(folder) => root.side_nav(second, NavAction::Go(folder), window, cx),
+                Typed::Opened(error) => {
+                    if let Some(error) = error {
+                        root.show_message(error, true, cx);
                     }
+                    root.focus_list(window, cx);
+                    cx.notify();
                 }
-                None => root.side_nav(second, NavAction::Go(path), window, cx),
             });
         })
         .detach();
@@ -292,4 +284,33 @@ impl Root {
             });
         }
     }
+}
+
+/// What a typed path turned out to be ([`typed_target`]).
+enum Typed {
+    /// A file a plugin shows in a tab of its own.
+    FileTab,
+    /// A folder (or a shortcut to one, or a path that does not exist: the list says so).
+    Folder(PathBuf),
+    /// Another file, opened with its default application; the error message if that failed.
+    Opened(Option<String>),
+}
+
+/// Finds out what the typed `path` is and opens a file without a plugin's tab right here. Blocking (the path may be on
+/// a slow drive): runs on a worker. `second`: typed into the second list, which has no tabs.
+fn typed_target(path: &std::path::Path, second: bool, platform: &dyn filemar_platform::Platform) -> Typed {
+    if crate::nav::file_target(path).is_none() {
+        return Typed::Folder(path.to_path_buf());
+    }
+    if !second && crate::plugins::providers::has_viewer(&crate::plugins::providers::ext_of(path)) {
+        return Typed::FileTab;
+    }
+    // A shortcut to a folder opens the folder here, as from the list.
+    if let Some(target) = platform.shortcut_target(path).filter(|t| t.is_dir()) {
+        return Typed::Folder(target);
+    }
+    Typed::Opened(platform.open(path, filemar_platform::ParentWindow::default()).err().map(|e| {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        filemar_core::tf!("Cannot open “{}”: {}", name, e)
+    }))
 }

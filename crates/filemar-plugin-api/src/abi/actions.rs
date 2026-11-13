@@ -13,7 +13,9 @@ pub const NAV_NEW_WINDOW: u32 = 2;
 /// The second list of that window (opened when it is not shown).
 pub const NAV_SECOND: u32 = 3;
 
-/// Shows a folder (a path, or a virtual folder such as `trash:`).
+/// Shows a folder (a path, or a virtual folder such as `trash:`). API 0.8: the path of a file that a running viewer
+/// provider ([`super::PROVIDER_VIEWER`]) shows opens the file's own tab instead, with `NAV_CURRENT` or `NAV_NEW_TAB`
+/// (a tab of that window already showing the file is activated and reads it again); `select` is ignored then.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmNavigate {

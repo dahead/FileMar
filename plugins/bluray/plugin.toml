@@ -5,6 +5,6 @@ author = "filemar"
 description = "Shows optical drives with a disc icon and plays Blu-ray discs and video DVDs with mpv or VLC from the drive's context menu (only the players that are installed)."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/bluray.json"
-api = "0.7"
+api = "0.8"
 library = "filemar_bluray"
 platforms = ["linux", "windows"]

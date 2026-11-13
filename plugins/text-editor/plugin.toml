@@ -5,6 +5,6 @@ author = "filemar"
 description = "Opens a text file (.txt) whose path is entered in the address bar in a tab of its own: read-only at first; after switching on editing in the tab, the text can be changed and saved."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/text-editor.json"
-api = "0.7"
+api = "0.8"
 library = "filemar_text_editor"
 platforms = ["linux", "windows"]

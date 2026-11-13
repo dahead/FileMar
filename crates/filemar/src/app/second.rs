@@ -36,17 +36,18 @@ impl Root {
         self.tabs.active_list().into_iter().chain(self.second.as_ref().map(|s| &s.list))
     }
 
-    /// The list commands act on: the second list while it has the focus, else the active tab's.
+    /// The list commands act on: the second list while it has the focus, else the active tab's (none in a file's
+    /// tab, which hides the second list).
     pub fn active_list(&self) -> Option<Entity<FileList>> {
         match &self.second {
-            Some(s) if self.second_focused => Some(s.list.clone()),
+            Some(s) if self.second_has_focus() => Some(s.list.clone()),
             _ => self.tabs.active_list().cloned(),
         }
     }
 
-    /// The second list has the focus (and the commands).
+    /// The second list has the focus (and the commands); never while a file's tab hides it.
     pub(super) fn second_has_focus(&self) -> bool {
-        self.second.is_some() && self.second_focused
+        self.second.is_some() && self.second_focused && !self.tabs.active_tab().is_file()
     }
 
     pub(super) fn set_second_focused(&mut self, on: bool, cx: &mut Context<Self>) {
@@ -60,7 +61,7 @@ impl Root {
     /// The other list's folder (target of F5 / F6 and of Copy / Move to the second list).
     pub(super) fn second_list_folder(&self, cx: &gpui::App) -> Option<PathBuf> {
         let second = self.second.as_ref()?;
-        Some(if self.second_focused {
+        Some(if self.second_has_focus() {
             self.tabs.active_tab().path.clone()
         } else {
             second.list.read(cx).folder().to_path_buf()
@@ -248,7 +249,8 @@ impl Root {
 
     /// The accent line over the tab's list while two lists are shown and it has the focus.
     pub(super) fn main_list_marker(&self, p: &Palette) -> Option<AnyElement> {
-        (self.second.is_some() && !self.second_focused).then(|| accent_line(p).into_any_element())
+        let shown = self.second.is_some() && !self.tabs.active_tab().is_file();
+        (shown && !self.second_focused).then(|| accent_line(p).into_any_element())
     }
 }
 

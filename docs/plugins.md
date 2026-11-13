@@ -4,7 +4,7 @@ filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a 
 process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
 restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
 
-Status: in development. API version **0.7** – unstable while the major is 0: the host loads only
+Status: in development. API version **0.8** – unstable while the major is 0: the host loads only
 plugins built for exactly its version (no compatibility code for older minors). Done: the ABI, the Rust SDK, the host
 process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette, Tools → Plugins,
 shortcuts and the context menus, the message when a plugin is turned off, shipping the host, Settings → Plugins
@@ -21,7 +21,8 @@ trash; selecting by paths or patterns; every file operation of filemar's engine 
 undo and redo); tab and window actions; running commands, searching, Properties, Open with, terminals, favorites and
 the preview; progress in the status bar, per-item cell texts, tinted rows and editable virtual folders. API 0.6
 collects the changes of the code review of 2026-11-12 (table below). API 0.7: a file's own tab, opened from the
-address bar and filled by a viewer provider (text the user may edit and save, or a read-only document). filemar's own plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
+address bar and filled by a viewer provider (text the user may edit and save, or a read-only document). API 0.8:
+`navigate` to such a file opens its tab, so a plugin can offer it in the context menu. filemar's own plugins Git, Blu-ray, File tags and the Duplicate finder (below) are done.
 
 | Version | Adds |
 |---|---|
@@ -31,6 +32,7 @@ address bar and filled by a viewer provider (text the user may edit and save, or
 | 0.4 | `FmColumn::flags` (`COLUMN_SORT`, `COLUMN_GROUP`, `COLUMN_FILTER`), several marks per item in `FmFolderData`, `register_sidebar_section` / `set_sidebar_entries`, `register_virtual_folder` + `PROVIDER_FOLDER` / `DATA_ITEMS` (`FmProvideRequest::argument`, `FmProvided::items`), `MENU_OWN_ENTRIES`, `plugin_id` |
 | 0.5 | `FmListRef` (`PANE_*`) for `get_list`, `select` and the tab calls; `FmItem::path` / `group`; `get_selection` / `get_selections`, `get_commands`, `get_trash`; `FmSelect` (`SELECT_*` modes and items, `folder`, `focus`); `FmFileOperation` with every `OP_*`, `CONFLICT_*`, `OPF_SELECT`, `ARCHIVE_*` and `FmAttributes`; `cancel_operation`, `undo`, `redo`, `EVENT_OPERATION_PROGRESS`; `tab_action` (`TAB_*`), `window_action` (`WINDOW_*`); `run_command`, `start_search`, `show_properties`, `open_with`, `open_terminal`, `terminal_send`, `set_favorite`, `show_preview`; `PROGRESS_STATUS_BAR`; `FmFolderData` cells; `MARK_TINT_ROW`; `FmVirtualFolder` `VIRTUAL_EDITABLE`, sort, group by and view; `FmProvideRequest::reason` (`PROVIDE_FIRST` / `PROVIDE_REFRESH`), `FmProvided::selected`; `EVENT_SELECTION` for every list (tab, pane, focused item); `FmTabInfo` pinned, group id, view, kind |
 | 0.7 | `PROVIDER_VIEWER` (a file's own tab), `DATA_TEXT` with `TEXT_EDITABLE` and `TEXT_MAX_BYTES` (`FmProvided::text`, `flags`), `PROVIDE_SAVE` with `FmProvideRequest::text` and the answers `DATA_SAVED` / `DATA_ERROR`; `TAB_KIND_FILE` |
+| 0.8 | `navigate` (`NAV_CURRENT`, `NAV_NEW_TAB`) with the path of a file that a running viewer provider shows opens the file's own tab, or activates the tab already showing it |
 | 0.6 | array elements start with `size` and are walked by it (`elements`); `FmItem::bytes`, `FmTrashItem::bytes` (were `size`); `FmSidebarEntry::color_dark`; `FOLDER_CHANGED` names the changed items in `paths`; `EVENT_SELECTION` carries the count in `value` and paths only up to `EVENT_PATHS_MAX`; the last of several dialog buttons is the cancel button; `translate` keeps only translations (an untranslated text comes back as the argument itself); calls after `shutdown` do nothing |
 
 ## Crates
@@ -148,9 +150,13 @@ address bar and filled by a viewer provider (text the user may edit and save, or
   `caption` shows in the tab's bar (e.g. "UTF-8 · Unix (LF)"). filemar hosts the editor and never touches the file
   itself. The tab is saved with the session (`TabState::file_view`), moves to other windows with its unsaved text,
   and asks before it closes with unsaved changes (Save, Don't save, Cancel); closing many tabs at once leaves it
-  open. A file's tab does not navigate: a folder chosen there, Up and "Show in folder" open in a new tab. Without a
-  running viewer for the type the address bar shows the file's folder with the file selected as before; a restored
-  tab whose plugin is off says so and loads once the plugin runs.
+  open. A file's tab does not navigate: a folder chosen there, Up and "Show in folder" open in a new tab. It shows
+  no command bar, navigation pane, preview pane or second list – the file gets the whole width. A file that is
+  already open in a tab of the window is not opened twice: that tab is shown and reads the file again (not over
+  unsaved changes). Without a running viewer for the type the address bar opens the file with its default
+  application, like Explorer; a restored tab whose plugin is off says so and loads once the plugin runs. A plugin
+  opens a file's tab with `navigate` (0.8, `NAV_CURRENT` / `NAV_NEW_TAB`), e.g. from its own context menu entry
+  limited to its extensions.
 - **Settings (0.3):** a plugin registers check boxes, text and number fields and drop-downs; with at least one, its
   details in Settings → Plugins have "Settings …", which shows the plugin's own page. filemar stores the values
   (setting `plugin_settings`, only what differs from the default), hands them over when the plugin loads and sends
@@ -318,7 +324,7 @@ description = "…"           # optional
 url = "https://…"           # optional, home page
 update_url = "https://…"    # optional
 update_key = "ssh-ed25519 …" # needed for updates: the publisher's public key
-api = "0.7"                 # plugin API the plugin is built for (major.minor)
+api = "0.8"                 # plugin API the plugin is built for (major.minor)
 library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
 ```

@@ -26,8 +26,7 @@ pub enum ViewEvent {
     Changed,
     /// Saved as asked before closing the tab: the window closes it now.
     SavedForClose,
-    /// "Show in folder": the tab becomes the file's folder with the file selected (what a file path in the address
-    /// bar does without a plugin).
+    /// "Show in folder": the file's folder opens in a new tab with the file selected.
     ShowInFolder,
 }
 

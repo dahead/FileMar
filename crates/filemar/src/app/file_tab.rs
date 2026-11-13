@@ -1,7 +1,8 @@
-//! Files in tabs of their own (plugin API 0.7, `crate::viewer`): a file path entered in the address bar opens the
-//! file in a new tab when a plugin shows its type. A file's tab never navigates: going to a folder from it, Up and
-//! "Show in folder" open the folder in a new tab. Closing a tab with unsaved changes asks first (Save, Don't save,
-//! Cancel); closing many tabs at once leaves such tabs open; the window asks before it closes.
+//! Files in tabs of their own (plugin API 0.7, `crate::viewer`): a file path entered in the address bar, or handed to
+//! a plugin's `navigate` (API 0.8), opens the file in a new tab when a plugin shows its type (or shows the tab already
+//! showing it). A file's tab never navigates: going to a folder from it, Up and "Show in folder" open the folder in a
+//! new tab. Closing a tab with unsaved changes asks first (Save, Don't save, Cancel); closing many tabs at once leaves
+//! such tabs open; the window asks before it closes.
 
 use super::Root;
 use crate::commands::Cmd;
@@ -26,8 +27,19 @@ impl Root {
         self.tabs.active_tab().file.as_ref()
     }
 
-    /// Opens `path` in a new tab of its own (where new tabs open) and shows it.
+    /// Opens `path` in a new tab of its own (where new tabs open) and shows it. A tab of this window that already
+    /// shows the file is shown instead and reads the file again (not over unsaved changes).
     pub(super) fn open_file_tab(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let case = crate::shared::Shared::get(cx).platform.path_case();
+        let same = |t: &Tab| t.is_file() && case.eq(&t.path.to_string_lossy(), &path.to_string_lossy());
+        if let Some(index) = self.tabs.tabs.iter().position(same) {
+            let tab = &self.tabs.tabs[index];
+            if let (Some(file), false) = (tab.file.clone(), tab.unsaved.get()) {
+                file.update(cx, |f, cx| f.reload(cx));
+            }
+            self.activate_tab(index, window, cx);
+            return;
+        }
         let index = self.tabs.open(path, None, None, true);
         self.tabs.tabs[index].saved.file_view = true;
         self.activate_tab(index, window, cx);

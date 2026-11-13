@@ -193,7 +193,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let history = match &self.second {
-            Some(s) if self.second_focused => &s.history,
+            Some(s) if self.second_has_focus() => &s.history,
             _ => &self.tabs.active_tab().history,
         };
         let list = if back { &history.back } else { &history.forward };

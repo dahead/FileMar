@@ -21,7 +21,7 @@ No `cargo build/test/clippy` without the user's approval.
 
 ## API version
 
-Current: **0.7** (`API_MAJOR` / `API_MINOR` in `crates/filemar-plugin-api/src/abi/mod.rs`). While the major is 0,
+Current: **0.8** (`API_MAJOR` / `API_MINOR` in `crates/filemar-plugin-api/src/abi/mod.rs`). While the major is 0,
 the host loads only plugins built for exactly its version – no compatibility code for older minors.
 
 Changing the API:
@@ -74,7 +74,7 @@ author = "filemar"
 description = "One or two sentences: what it shows / does, what it needs."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/<id>.json"
-api = "0.7"
+api = "0.8"
 library = "filemar_<id>"       # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
 ```
@@ -137,6 +137,20 @@ filemar_plugin_api::export_plugin!(Hello);
 Provider kinds (`ProviderKind`): `Icon`, `Thumbnail`, `Preview` (`Provided::Document`), `Properties`, `Folder`
 (virtual folders, `Provided::Items`), `Viewer` (a file's own tab, 0.7: `Provided::Text { text, editable, caption }`;
 `ProvideReason::Save` hands over the edited text, answered with `Provided::Saved` or `Provided::Error`).
+
+Opening a file's tab from a plugin (0.8): `host.navigate(path, NavTarget::NewTab, None)` (or `Current`) with the
+path of a file that a running viewer provider shows opens the file's own tab; a tab already showing that file is
+activated and reads it again. A viewer plugin offers this with a command plus a `MenuItem` limited to its file types:
+
+```rust
+host.register_command(&Command { id: "open-tab", title: "Open in tab", ..Command::default() })?;
+host.register_menu_item(&MenuItem {
+    id: "open-tab-menu", command: "open-tab", targets: MenuTargets::FILES, extensions: &["md"], ..MenuItem::default()
+})?;
+// invoke: for each selected path → host.navigate(path, NavTarget::NewTab, None)
+```
+
+One plugin may register several providers (e.g. `Preview` and `Viewer` for the same extensions).
 
 ## Rules
 

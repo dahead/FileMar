@@ -5,6 +5,6 @@ author = "filemar"
 description = "Shows the Git state of files and folders in repositories: a Git column, colored names and the branch in the status bar. Needs git."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/git.json"
-api = "0.7"
+api = "0.8"
 library = "filemar_git"
 platforms = ["linux", "windows"]

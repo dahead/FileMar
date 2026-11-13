@@ -19,7 +19,7 @@ impl Root {
         }
         let tab = self.tabs.active_tab();
         let n = self.tabs.tabs.len();
-        if let (Some(second), true) = (&self.second, self.second_focused) {
+        if let (Some(second), true) = (&self.second, self.second_has_focus()) {
             match cmd {
                 Cmd::Back => return !second.history.back.is_empty(),
                 Cmd::Forward => return !second.history.forward.is_empty(),

@@ -81,11 +81,12 @@ pub const PROVIDER_PROPERTIES: u32 = 4;
 /// their full paths (`DATA_ITEMS`). Not registered as a provider: every virtual folder is asked this way.
 pub const PROVIDER_FOLDER: u32 = 5;
 /// A file's own tab (API 0.7): when the user enters the path of a file with one of the provider's extensions in the
-/// address bar, filemar opens a tab for it and asks the provider for its content – text the user may switch to
+/// address bar (or a plugin's `navigate` names it, API 0.8), filemar opens a tab for it and asks the provider for its
+/// content – text the user may switch to
 /// editing (`DATA_TEXT`) or a read-only document (`DATA_DOCUMENT`). `FmProvideRequest::reason` is `PROVIDE_FIRST`
 /// when the tab opens, `PROVIDE_REFRESH` when the user reloads it and `PROVIDE_SAVE` when the user saves the edited
 /// text (`FmProvideRequest::text`): the plugin writes the file and answers `DATA_SAVED`, or `DATA_ERROR` with the
-/// reason. Without an answer (or without the plugin) filemar shows the file's folder with the file selected.
+/// reason. Without the plugin the address bar opens the file with its default application.
 pub const PROVIDER_VIEWER: u32 = 6;
 
 /// [`FmProvider::flags`]: also for folders (previews, properties).

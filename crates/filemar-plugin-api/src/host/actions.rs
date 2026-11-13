@@ -6,6 +6,8 @@ use crate::abi::{FmNavigate, FmStr, LOG_ERROR, LOG_INFO, LOG_WARN};
 
 impl Host {
     /// Shows `path` (a folder, or a virtual folder such as `trash:`) and selects `select` (an item name) there.
+    /// API 0.8: with [`NavTarget::Current`] or [`NavTarget::NewTab`], the path of a file that a running viewer
+    /// provider shows opens the file's own tab (or activates the tab already showing it); `select` is ignored then.
     pub fn navigate(&self, path: &str, target: NavTarget, select: Option<&str>) -> Result<(), Error> {
         let raw = FmNavigate {
             size: size_of::<FmNavigate>(),
