@@ -113,7 +113,7 @@ pub enum Entry {
 }
 
 /// See [`Sidebar::built`].
-type BuiltFrom = (u64, bool, usize, u64, (u64, u64), u64);
+type BuiltFrom = (u64, bool, u64, u64, (u64, u64), u64);
 
 /// What the pane's rows are built from besides the settings.
 #[derive(Clone, Copy)]
@@ -158,9 +158,8 @@ impl Sidebar {
     /// Rebuilds the entries when the settings, the locations, the system's pinned folders or bookmarks changed.
     pub fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
         let Sources { locations, net, pins, bookmarks, places, case } = *sources;
-        let net_key = std::sync::Arc::as_ptr(net) as usize;
         let systems = (pins.version, bookmarks.map_or(0, |b| b.version));
-        let key = (version, locations.is_some(), net_key, self.tree.version, systems, places.generation);
+        let key = (version, locations.is_some(), net.version, self.tree.version, systems, places.generation);
         if self.built == Some(key) {
             return;
         }

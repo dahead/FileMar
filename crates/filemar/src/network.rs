@@ -38,6 +38,8 @@ pub struct NetSnapshot {
     pub volumes: Vec<filemar_platform::Volume>,
     /// Counts the rounds that found other drives or network locations (lists of "This PC" read again).
     pub drives_changed: u64,
+    /// Counts the snapshots: views compare it to see a new one (never the address, which a new snapshot can reuse).
+    pub version: u64,
 }
 
 pub struct NetworkMonitor {
@@ -166,7 +168,9 @@ fn run(
             let other_drives = current.locations != locations || current.drives != drives;
             let changed = other_drives || current.states != states || current.volumes != volumes;
             let drives_changed = current.drives_changed + u64::from(other_drives);
-            *current = Arc::new(NetSnapshot { ready: true, locations, states, drives, volumes, drives_changed });
+            let version = current.version + 1;
+            *current =
+                Arc::new(NetSnapshot { ready: true, locations, states, drives, volumes, drives_changed, version });
             changed
         };
         if changed {

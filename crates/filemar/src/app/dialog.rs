@@ -421,6 +421,16 @@ impl Root {
     /// An answer of the tab sessions dialog: carried out by the tabs (`tab_sessions.rs`); a deleted session can be
     /// brought back from the dialog until it closes.
     fn tab_session_answer(&mut self, action: &SessionAction, window: &mut Window, cx: &mut Context<Self>) {
+        if let SessionAction::Open(i, crate::dialogs::tab_sessions::OpenMode::Replace) = action
+            && let Some(question) = self.replace_question()
+            && let Some(Slot { kind: Kind::TabSessions(d), .. }) = &self.dialogs.slot
+        {
+            d.update(cx, |d, cx| {
+                d.ask_replace(*i, question);
+                cx.notify();
+            });
+            return;
+        }
         let deleted = match action {
             SessionAction::Delete(i) => Shared::get(cx).session.tab_sessions.get(*i).cloned(),
             _ => None,

@@ -35,20 +35,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 - "Extract to" takes the typed text as it is: a relative path lands in the process' working folder, `~` is not
   expanded. `crates/filemar/src/app/ops_view.rs:225`
 
-## File list, panes and tabs
-
-- **Tab sessions:** "Add" and "Replace" do not bring back the session's shells; "Replace" closes pinned tabs and
-  running shells without the close question. `crates/filemar/src/app/tab_sessions.rs:51`
-- **Tab menus and the palette address tabs by index** taken when they opened; a tab that closes meanwhile shifts
-  them. A tab drag subtracts without a check. `crates/filemar/src/tabs/menu.rs:15`, `crates/filemar/src/tabs/drag.rs:123`
-- **A snapshot's address is used as its version**: two updates without a render in between can leave stale drive
-  rows or a stale "unreachable" state. `crates/filemar/src/sidebar/mod.rs:161`, `crates/filemar/src/list/unreachable.rs:27`
-- A zoomed preview image keeps panning after the button is released outside the preview.
-  `crates/filemar/src/preview/image_view.rs:159`
-- The navigation pane's menu offers Cut and Delete for the user folders (Home, Documents, Desktop); keyboard focus in
-  the pane is not scrolled into view. `crates/filemar/src/app/side_row_menu.rs:161`
-- "Copy hash" cannot be cancelled and one unreadable file discards all hashes. `crates/filemar/src/list/custom.rs:27`
-
 ## Terminal
 
 - Characters outside Latin (Cyrillic, Greek, CJK, emoji) are shaped one by one: one shaping call and one string per

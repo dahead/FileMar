@@ -24,8 +24,11 @@ pub enum OpenMode {
     NewWindow,
     /// Its tabs are added at the end of this window.
     Add,
-    /// This window's tabs are closed (they can be reopened) and the session's tabs take their place.
+    /// This window's tabs are closed (they can be reopened) and the session's tabs take their place; the window
+    /// asks first when that closes pinned tabs or ends running shells.
     Replace,
+    /// [`OpenMode::Replace`] after the user confirmed the question.
+    ReplaceConfirmed,
 }
 
 /// What the dialog asks the window to do.
@@ -50,6 +53,8 @@ pub struct TabSessions {
     /// The last deleted session (offered for undo).
     pub deleted: Option<SavedTabSession>,
     tab_count: usize,
+    /// "Replace tabs" of session `usize` waits for confirmation: the question.
+    confirm_replace: Option<(usize, String)>,
     menus: DropdownSlot,
     focus: FocusHandle,
     _sub: Subscription,
@@ -77,6 +82,7 @@ impl TabSessions {
             renaming: None,
             deleted: None,
             tab_count,
+            confirm_replace: None,
             menus: DropdownSlot::default(),
             focus: cx.focus_handle(),
             _sub: sub,
@@ -86,6 +92,11 @@ impl TabSessions {
     /// Remembers a session the window deleted (for Undo).
     pub fn set_deleted(&mut self, session: Option<SavedTabSession>) {
         self.deleted = session;
+    }
+
+    /// "Replace tabs" of session `i` would close pinned tabs or end shells: the row asks `question` first.
+    pub fn ask_replace(&mut self, i: usize, question: String) {
+        self.confirm_replace = Some((i, question));
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -161,9 +172,14 @@ impl TabSessions {
             },
             cx,
         );
-        let emit =
-            |action: fn(usize) -> SessionAction| cx.listener(move |_, _: &gpui::ClickEvent, _, cx| cx.emit(action(i)));
-        div()
+        let emit = |action: fn(usize) -> SessionAction| {
+            cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, _, cx| {
+                this.confirm_replace = None;
+                cx.emit(action(i))
+            })
+        };
+        let question = self.confirm_replace.as_ref().filter(|(r, _)| *r == i).map(|(_, q)| q.clone());
+        let row = div()
             .flex()
             .flex_col()
             .gap(px(6.0))
@@ -201,7 +217,23 @@ impl TabSessions {
                             .on_click(emit(|i| SessionAction::Open(i, OpenMode::Replace))),
                     )
                     .child(more),
-            )
+            );
+        let Some(question) = question else { return row };
+        row.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(div().flex_1().text_color(warn_color(p)).child(question))
+                .child(
+                    primary_button(("replace-yes", i), t("Replace tabs"), p)
+                        .on_click(emit(|i| SessionAction::Open(i, OpenMode::ReplaceConfirmed))),
+                )
+                .child(button(("replace-no", i), t("Cancel"), p).on_click(cx.listener(|this, _, _, cx| {
+                    this.confirm_replace = None;
+                    cx.notify();
+                }))),
+        )
     }
 }
 

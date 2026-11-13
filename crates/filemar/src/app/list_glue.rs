@@ -223,7 +223,7 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::CopyPathAs(format) => l.copy_paths(format, cx),
         Cmd::CopyHash => {
             let algorithm = Shared::get(cx).settings.hash_algorithm;
-            l.copy_hashes(algorithm);
+            l.copy_hashes(algorithm, cx);
         }
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
         Cmd::View(mode) => l.set_mode(mode, cx),

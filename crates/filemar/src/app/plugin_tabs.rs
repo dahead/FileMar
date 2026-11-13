@@ -49,8 +49,8 @@ impl Root {
             |root: &Root, key: u64| root.tabs.groups.iter().find(|g| chip_key(&g.id) == key).map(|g| g.id.clone());
         let mut value = 0;
         match change {
-            TabChange::Activate => self.tab_cmd(TabCmd::Activate(index), window, cx),
-            TabChange::Close => self.tab_cmd(TabCmd::Close(index), window, cx),
+            TabChange::Activate => self.tab_cmd(TabCmd::Activate(self.tabs.tabs[index].id), window, cx),
+            TabChange::Close => self.tab_cmd(TabCmd::Close(self.tabs.tabs[index].id), window, cx),
             TabChange::Pin(pinned) => self.tabs.set_pinned(index, pinned),
             TabChange::ToGroup(key) => {
                 let Some(id) = group_id(self, key) else { return Reply::NOT_FOUND };

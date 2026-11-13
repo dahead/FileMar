@@ -24,6 +24,10 @@ pub struct Chrome {
     pub nav: NavBar,
     pub sidebar: Sidebar,
     pub sidebar_focus: FocusHandle,
+    /// Scrolling of the pane's rows; the keyboard highlight is scrolled into view with it.
+    pub sidebar_scroll: gpui::ScrollHandle,
+    /// The keyboard highlight moved: the next draw scrolls it into view.
+    pub sidebar_reveal: bool,
     pub sidebar_width: f32,
     /// Last known position and size, saved with the session.
     pub geometry: WindowGeometry,
@@ -57,6 +61,8 @@ impl Chrome {
             nav: NavBar::default(),
             sidebar: Sidebar::default(),
             sidebar_focus: cx.focus_handle(),
+            sidebar_scroll: gpui::ScrollHandle::new(),
+            sidebar_reveal: false,
             sidebar_width: if session.sidebar_width > 0.0 { session.sidebar_width } else { m::SIDEBAR_WIDTH },
             geometry: session.geometry,
             tab_only: false,

@@ -132,7 +132,7 @@ fn group_infos_count_the_members_in_bar_order() {
 
 fn close_others_of(tabs: &mut Tabs) -> Vec<super::menu::BarAction> {
     let mut out = Vec::new();
-    super::menu::apply(tabs, super::menu::TabCmd::CloseOthers(3), &mut out);
+    super::menu::apply(tabs, super::menu::TabCmd::CloseOthers(tabs.tabs[3].id), &mut out);
     out
 }
 

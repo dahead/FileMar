@@ -54,6 +54,7 @@ mod tab_actions;
 mod tab_bar;
 mod tab_drag;
 pub mod tab_sessions;
+mod task_cards;
 mod terminal;
 mod terminal_actions;
 mod title_bar;

@@ -33,6 +33,12 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "Schließt die Tabs dieses Fensters; sie lassen sich wieder öffnen",
     ),
     ("Add to window", "Zum Fenster hinzufügen"),
+    ("Replacing also closes the pinned tabs ({}).", "Das Ersetzen schließt auch die angehefteten Tabs ({})."),
+    ("Replacing also ends the running shells ({}).", "Das Ersetzen beendet auch die laufenden Shells ({})."),
+    (
+        "Replacing also closes the pinned tabs ({}) and ends the running shells ({}).",
+        "Das Ersetzen schließt auch die angehefteten Tabs ({}) und beendet die laufenden Shells ({}).",
+    ),
     // ---- Recent files
     ("Recent files …", "Zuletzt geöffnete Dateien …"),
     ("Recent file", "Zuletzt geöffnet"),
@@ -110,6 +116,15 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Calculating {} …", "{} wird berechnet …"),
     ("{} copied", "{} kopiert"),
     ("{} of {} files copied", "{} von {} Dateien kopiert"),
+    ("{} cancelled", "{} abgebrochen"),
+    ("{} of {} – {}", "{} von {} – {}"),
+    ("None of the {} files could be read", "Keine der {} Dateien konnte gelesen werden"),
+    ("{} of {} files copied; “{}” could not be read", "{} von {} Dateien kopiert; „{}“ konnte nicht gelesen werden"),
+    (
+        "{} of {} files copied; {} files could not be read",
+        "{} von {} Dateien kopiert; {} Dateien konnten nicht gelesen werden",
+    ),
+    ("Hide; the task goes on", "Ausblenden; die Aufgabe läuft weiter"),
     ("Hash algorithm", "Hash-Algorithmus"),
     ("Used by Copy hash and in Properties.", "Für „Hash kopieren“ und in den Eigenschaften."),
     // ---- Copy hash (errors)

@@ -198,23 +198,25 @@ impl Root {
 
     /// Tab commands, applied like the tab bar's own (closing the last tab closes the window).
     fn tab_command(&self, cmd: Cmd) -> Option<TabCmd> {
-        let active = self.tabs.active;
-        let n = self.tabs.tabs.len();
+        let (tabs, active) = (&self.tabs.tabs, self.tabs.active);
+        let n = tabs.len();
+        let id = |i: usize| tabs[i].id;
+        let active_id = id(active);
         Some(match cmd {
             Cmd::NewTab => TabCmd::NewTab,
-            Cmd::CloseTab => TabCmd::Close(active),
+            Cmd::CloseTab => TabCmd::Close(active_id),
             Cmd::ReopenClosedTab => TabCmd::ReopenClosed,
-            Cmd::DuplicateTab => TabCmd::Duplicate(active),
-            Cmd::PinTab => TabCmd::Pin(active, !self.tabs.active_tab().pinned),
-            Cmd::NextTab => TabCmd::Activate((active + 1) % n),
-            Cmd::PreviousTab => TabCmd::Activate((active + n - 1) % n),
-            Cmd::SwitchTab(9) => TabCmd::Activate(n - 1),
-            Cmd::SwitchTab(k) => TabCmd::Activate((k as usize).saturating_sub(1).min(n - 1)),
-            Cmd::MoveTabToNewWindow => TabCmd::MoveToNewWindow(active),
-            Cmd::CloseOtherTabs => TabCmd::CloseOthers(active),
-            Cmd::CloseTabsToRight => TabCmd::CloseRight(active),
-            Cmd::AddTabToNewGroup => TabCmd::AddToNewGroup(active),
-            Cmd::RemoveTabFromGroup => TabCmd::RemoveFromGroup(active),
+            Cmd::DuplicateTab => TabCmd::Duplicate(active_id),
+            Cmd::PinTab => TabCmd::Pin(active_id, !self.tabs.active_tab().pinned),
+            Cmd::NextTab => TabCmd::Activate(id((active + 1) % n)),
+            Cmd::PreviousTab => TabCmd::Activate(id((active + n - 1) % n)),
+            Cmd::SwitchTab(9) => TabCmd::Activate(id(n - 1)),
+            Cmd::SwitchTab(k) => TabCmd::Activate(id((k as usize).saturating_sub(1).min(n - 1))),
+            Cmd::MoveTabToNewWindow => TabCmd::MoveToNewWindow(active_id),
+            Cmd::CloseOtherTabs => TabCmd::CloseOthers(active_id),
+            Cmd::CloseTabsToRight => TabCmd::CloseRight(active_id),
+            Cmd::AddTabToNewGroup => TabCmd::AddToNewGroup(active_id),
+            Cmd::RemoveTabFromGroup => TabCmd::RemoveFromGroup(active_id),
             _ => return None,
         })
     }

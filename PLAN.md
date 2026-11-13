@@ -101,6 +101,9 @@ Planned (user, 2026-11-13); starts when the user starts it.
 
 ## Todo (no phase yet)
 
+- [ ] **File operation dialogs, lean and elegant** (user, 2026-11-13): the copy / move dialogs and the operations
+  panel are too colorful; redesign them slim and calm like the task card of "Copy hash" (`app/task_cards.rs`: a
+  rounded card with text, a thin progress bar, Cancel and ✕).
 - [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
   61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
 - Later option: run a single plugin in a process of its own.

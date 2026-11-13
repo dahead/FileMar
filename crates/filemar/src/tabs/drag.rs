@@ -117,22 +117,26 @@ impl Tabs {
 }
 
 /// Moves the dragged tabs to the gap under the pointer; a single tab joins or leaves groups by where it lands.
+/// Dragged tabs that closed meanwhile (a plugin, another window's command) are left out; with none left the drop
+/// does nothing.
 fn drop_in_bar(tabs: &mut Tabs, drag: &Drag) {
+    let ids: Vec<u64> = drag.ids.iter().copied().filter(|&id| tabs.position_of(id).is_some()).collect();
+    let Some(&first) = ids.first() else { return };
     let units = std::mem::take(&mut tabs.bar.units);
     let k = insertion(&units, drag.probe(tabs.bar.strip));
-    let remaining = tabs.tabs.len() - drag.ids.len();
+    let remaining = tabs.tabs.len().saturating_sub(ids.len());
     let to = units.get(k).map_or(remaining, |u| u.first_tab);
-    let group = if drag.group.is_some() { None } else { target_group(tabs, drag.ids[0], &units, k).map(str::to_owned) };
+    let group = if drag.group.is_some() { None } else { target_group(tabs, first, &units, k).map(str::to_owned) };
     tabs.bar.units = units;
-    tabs.move_tabs(&drag.ids, to);
+    tabs.move_tabs(&ids, to);
     if drag.group.is_none()
-        && let Some(i) = tabs.position_of(drag.ids[0])
+        && let Some(i) = tabs.position_of(first)
     {
         tabs.tabs[i].group = group;
     }
     tabs.normalize();
     if drag.group.is_none()
-        && let Some(i) = tabs.position_of(drag.ids[0])
+        && let Some(i) = tabs.position_of(first)
     {
         tabs.activate(i);
     }

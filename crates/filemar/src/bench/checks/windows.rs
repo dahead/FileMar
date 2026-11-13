@@ -145,6 +145,7 @@ fn window_steps() -> Vec<StepFn<State>> {
             s.second = other.first().map(|w| w.id.clone()).unwrap_or_default();
             e.check("Ctrl+N: a second window", other.len() == 1 && other[0].tabs >= 1, summary(e));
             let beta = index_of(e, "Beta");
+            let beta = e.tab_id(beta);
             e.tab_cmd(TabCmd::MoveToNewWindow(beta));
         }),
         windows(3),

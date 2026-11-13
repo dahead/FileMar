@@ -20,8 +20,16 @@ pub(super) enum Async {
     ShowItem(PathBuf, String),
     /// An opened shortcut points to this folder: show it (`true`: in a new tab, several files were opened).
     OpenFolder(PathBuf, bool),
-    /// Text for the clipboard (hashes), with the message for the status bar.
-    Copy(String, String),
+    /// Text for the clipboard (hashes), with the message for the status bar (`error`: shown as an error).
+    Copy {
+        text: String,
+        message: String,
+        error: bool,
+    },
+    /// A message for the status bar.
+    Status(String),
+    /// A worker made progress: draw again (a task card's bar).
+    Wake,
     Renamed {
         folder: PathBuf,
         old: String,
@@ -73,10 +81,13 @@ impl FileList {
                 self.navigate(folder, cx);
                 self.reselect = Some(vec![name]);
             }
-            Async::Copy(text, message) => {
+            Async::Copy { text, message, error } => {
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
-                self.message = Some((message, false));
+                self.message = Some((message, error));
             }
+            Async::Status(message) => self.message = Some((message, false)),
+            // The list may be in a background tab: its window draws the job's card all the same.
+            Async::Wake => cx.refresh_windows(),
             Async::Renamed { folder, old, new } => {
                 if !self.rename_in_results(&folder, &old, &new) && !self.rename_in_plugin_folder(&folder, &old, &new) {
                     self.refresh(cx);

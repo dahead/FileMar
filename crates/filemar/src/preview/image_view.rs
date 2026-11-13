@@ -140,6 +140,11 @@ impl ImageView {
             )
             .on_mouse_move(cx.listener(|owner, e: &MouseMoveEvent, _, cx| {
                 let moved = with_image(owner, |v| {
+                    // Released outside the preview (or the window): the press is over, nothing pans.
+                    if e.pressed_button != Some(MouseButton::Left) {
+                        v.press = None;
+                        return false;
+                    }
                     let Some((start, offset, dragging)) = v.press else { return false };
                     let d = e.position - start;
                     if !dragging && d.x.abs().max(d.y.abs()) < px(CLICK_SLOP) {
@@ -165,6 +170,12 @@ impl ImageView {
                         }
                     });
                     cx.notify();
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|owner, _: &MouseUpEvent, _, _| {
+                    with_image(owner, |v| v.press = None);
                 }),
             )
             .on_scroll_wheel(cx.listener(|owner, e: &ScrollWheelEvent, _, cx| {
