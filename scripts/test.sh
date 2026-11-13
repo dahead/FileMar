@@ -99,6 +99,18 @@ if [[ "$tests" == 1 ]]; then
     if [[ "$cross" == 1 ]]; then
         step "Clippy (platform crate for Windows)" \
             cargo clippy -q --target x86_64-pc-windows-msvc -p filemar-platform -- -D warnings
+        # The Windows tests too: a dev-dependency (alloca) compiles C with MSVC's <malloc.h>; clang-cl with a
+        # one-line stand-in for that header is enough to check them (nothing is linked).
+        if command -v clang-cl >/dev/null && command -v llvm-lib >/dev/null; then
+            stub="$root/target/cross-stub"
+            mkdir -p "$stub"
+            printf '#pragma once\n#define _alloca __builtin_alloca\n' >"$stub/malloc.h"
+            step "Clippy (platform crate's tests for Windows)" env CC_x86_64_pc_windows_msvc=clang-cl \
+                AR_x86_64_pc_windows_msvc=llvm-lib CFLAGS_x86_64_pc_windows_msvc="-I$stub" \
+                cargo clippy -q --target x86_64-pc-windows-msvc -p filemar-platform --tests -- -D warnings
+        else
+            skip "Clippy (platform crate's tests for Windows)" "needs clang-cl and llvm-lib"
+        fi
     fi
     step "Tests (incl. the 600-line limit)" cargo test -q --workspace
 else

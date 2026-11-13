@@ -40,7 +40,23 @@ $here = $PSScriptRoot
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
-if ($System -and -not $isAdmin) { throw '-System needs an administrator PowerShell (or install without -System).' }
+if ($System -and -not $isAdmin) {
+    # "Installed apps" runs the uninstall entry of a system install without elevation: ask for it, the way an
+    # installer does. Paths are made absolute first, the elevated PowerShell starts in another folder.
+    if ($Prefix) { $PSBoundParameters['Prefix'] = [IO.Path]::GetFullPath($Prefix) }
+    if ($Binary) { $PSBoundParameters['Binary'] = [IO.Path]::GetFullPath($Binary) }
+    $list = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
+    foreach ($p in $PSBoundParameters.GetEnumerator()) {
+        if ($p.Value -is [switch]) { if ($p.Value) { $list += "-$($p.Key)" } }
+        else { $list += "-$($p.Key)"; $list += "`"$($p.Value)`"" }
+    }
+    Write-Host 'A system install needs administrator rights - asking for them (a new window does the work).'
+    try { $child = Start-Process powershell.exe -Verb RunAs -ArgumentList $list -Wait -PassThru }
+    catch { throw '-System needs administrator rights, which were not given.' }
+    if ($child.ExitCode -ne 0) { throw "The elevated install.ps1 failed ($($child.ExitCode)); run it from an administrator PowerShell to see why." }
+    Write-Host 'Done (as administrator).'
+    exit 0
+}
 
 if ($Prefix) {
     $dir = [IO.Path]::GetFullPath($Prefix)
@@ -66,18 +82,85 @@ $shortcuts = @((Join-Path $startMenu 'filemar.lnk'), (Join-Path $desktopDir 'fil
 $usePath = -not $NoPath -and -not $Prefix
 $useRegistry = $Register -or -not $Prefix
 
+# Tells running programs (Explorer) about a changed environment or file association.
+Add-Type -Namespace Filemar -Name Native -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags,
+    uint timeout, out UIntPtr result);
+[DllImport("shell32.dll")]
+public static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+public static void EnvironmentChanged() {
+    UIntPtr result;
+    SendMessageTimeout((IntPtr)0xffff, 0x1A, UIntPtr.Zero, "Environment", 2, 5000, out result);
+}
+public static void AssociationsChanged() { SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); }
+'@
+
+# The PATH is read and written in the registry itself: the environment API would store %VAR% entries expanded.
+function Open-EnvironmentKey {
+    if ($System) {
+        return [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment', $true)
+    }
+    return [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+}
+
 function Get-PathEntries {
-    $value = [Environment]::GetEnvironmentVariable('Path', $scope)
+    $key = Open-EnvironmentKey
+    try { $value = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
+    finally { $key.Dispose() }
     if (-not $value) { return @() }
     return @($value.Split(';') | Where-Object { $_ })
 }
 
 function Set-PathEntries([string[]]$entries) {
-    [Environment]::SetEnvironmentVariable('Path', ($entries -join ';'), $scope)
+    $key = Open-EnvironmentKey
+    try { $key.SetValue('Path', ($entries -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString) }
+    finally { $key.Dispose() }
+    [Filemar.Native]::EnvironmentChanged()
 }
 
 function Test-SameDir([string]$a, [string]$b) {
+    $a = [Environment]::ExpandEnvironmentVariables($a)
     return $a.TrimEnd('\').Equals($b.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)
+}
+
+# filemar's own per-user settings that name its program: "Open folders with filemar" (a verb below
+# HKCU\Software\Classes with the previous default verb kept in "filemarPrevious") and "Start with Windows" (HKCU Run).
+# Undone only where they lead to $exe; a system install can reach the current user's settings only.
+function Remove-UserIntegration {
+    $classes = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Classes')
+    $changed = $false
+    try {
+        foreach ($class in @('Directory', 'Drive', 'CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}')) {
+            $shell = $classes.OpenSubKey("$class\shell", $true)
+            if (-not $shell) { continue }
+            try {
+                $command = $shell.OpenSubKey('filemar\command')
+                $line = if ($command) { "$($command.GetValue(''))"; $command.Dispose() } else { '' }
+                if ($line.IndexOf($exe, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+                if ($shell.GetValue('') -eq 'filemar') {
+                    $previous = $shell.GetValue('filemarPrevious')
+                    if ($previous) { $shell.SetValue('', $previous) } else { $shell.DeleteValue('', $false) }
+                }
+                $shell.DeleteValue('filemarPrevious', $false)
+                $shell.DeleteSubKeyTree('filemar', $false)
+                $changed = $true
+            } finally { $shell.Dispose() }
+        }
+    } finally { $classes.Dispose() }
+    if ($changed) {
+        [Filemar.Native]::AssociationsChanged()
+        Write-Host 'removed "Open folders with filemar" (folders open in Explorer again)'
+    }
+    $run = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run', $true)
+    if ($run) {
+        try {
+            if ("$($run.GetValue('filemar'))".IndexOf($exe, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $run.DeleteValue('filemar', $false)
+                Write-Host 'removed "Start with Windows"'
+            }
+        } finally { $run.Dispose() }
+    }
 }
 
 # ---- Uninstall --------------------------------------------------------------------------------------------------
@@ -90,6 +173,7 @@ if ($Uninstall) {
         if ($f -and (Test-Path $f)) { Remove-Item $f -Force; Write-Host "removed $f"; $found = $true }
     }
     if ((Test-Path $dir) -and -not (Get-ChildItem $dir -Force)) { Remove-Item $dir -Force }
+    Remove-UserIntegration
     if ($usePath) {
         $entries = Get-PathEntries
         $kept = @($entries | Where-Object { -not (Test-SameDir $_ $dir) })

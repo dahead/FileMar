@@ -80,3 +80,48 @@ pub fn only_the_shell_runs(process: HANDLE) -> bool {
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::only_the_shell_runs;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::{Child, Command, Stdio};
+    use std::time::{Duration, Instant};
+    use windows::Win32::Foundation::HANDLE;
+
+    /// `cmd.exe` with `args`, reading from a pipe this test holds (so `/k` waits for input).
+    fn shell(args: &[&str]) -> Child {
+        let mut command = Command::new("cmd.exe");
+        command.arg("/d").args(args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+        command.spawn().unwrap()
+    }
+
+    /// Whether the answer for `child` becomes `wanted` within 10 s (programs start with a delay).
+    fn settles(child: &Child, wanted: bool) -> bool {
+        let end = Instant::now() + Duration::from_secs(10);
+        loop {
+            if only_the_shell_runs(HANDLE(child.as_raw_handle())) == wanted {
+                return true;
+            }
+            if Instant::now() > end {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    #[test]
+    fn a_program_below_the_shell_is_noticed() {
+        let mut idle = shell(&["/k"]);
+        let mut nested = shell(&["/k", "cmd.exe /d /k"]);
+        let mut busy = shell(&["/c", "ping -n 20 127.0.0.1"]);
+        assert!(settles(&busy, false), "ping runs below the shell");
+        // The inner shell has started by now as well.
+        assert!(settles(&idle, true), "a shell waiting for input has the terminal");
+        assert!(settles(&nested, true), "a shell inside a shell is a shell");
+        for child in [&mut idle, &mut nested, &mut busy] {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}

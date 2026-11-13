@@ -164,7 +164,7 @@ fn set_times(path: &Path, times: FileTimes) {
 }
 
 /// Sets the settable attributes of `path` to exactly `attributes`. Best effort.
-fn set_attributes(path: &Path, attributes: u32) {
+pub(super) fn set_attributes(path: &Path, attributes: u32) {
     let value = FILE_FLAGS_AND_ATTRIBUTES(if attributes == 0 { FILE_ATTRIBUTE_NORMAL.0 } else { attributes });
     let wide = wide_path(path);
     // SAFETY: `wide` is a NUL-terminated UTF-16 path that lives for the call.

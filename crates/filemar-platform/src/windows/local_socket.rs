@@ -59,3 +59,30 @@ impl Write for &Stream {
         (&self.0).flush()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_has_one_listener_and_carries_bytes() {
+        let name = format!("filemar-test-pipe-{}", std::process::id());
+        let listener = Listener::bind(&name).unwrap();
+        assert!(Listener::bind(&name).is_err(), "a second listener of the same name fails");
+        let server = std::thread::spawn(move || {
+            let stream = listener.accept().unwrap();
+            let mut buf = [0u8; 5];
+            (&stream).read_exact(&mut buf).unwrap();
+            (&stream).write_all(b"pong:").unwrap();
+            (&stream).write_all(&buf).unwrap();
+            (&stream).flush().unwrap();
+        });
+        let client = Stream::connect(&name).unwrap();
+        (&client).write_all(b"hello").unwrap();
+        let mut answer = [0u8; 10];
+        (&client).read_exact(&mut answer).unwrap();
+        assert_eq!(&answer, b"pong:hello");
+        server.join().unwrap();
+        assert!(Stream::connect(&format!("{name}-nobody")).is_err(), "no listener, no connection");
+    }
+}

@@ -39,6 +39,9 @@ over again (instructions in the file header). Before implementing a feature, che
   cargo run --release -p filemar                   # release build (no console window); `cargo build` also builds filemar-plugin-host
   .\scripts\build.ps1                              # release build into publish\ only: no tests, no version change
   .\scripts\test.ps1 [-Pull] [-Release] [-Quick]    # after a pull: fmt, clippy, tests, build, self-test, summary
+  .\scripts\windows-checks.ps1 [-Pull] [-Skip tests,install,manual] [-Topic ..]  # every Windows check in turn (the three below)
+  .\scripts\check-install.ps1 [-Binary ..] [-System] [-Remove]  # install.ps1 end to end; filemar stays installed
+  .\scripts\manual-checks.ps1 [-Topic ..] [-Resume last] [-List]  # checks by hand (list: manual-checks.psd1), answers in target\manual-checks\
   .\scripts\install.ps1 [-System] [-Uninstall]      # install publish\ (or a release ZIP) for the user / all users
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   .\scripts\deploy.ps1 -Notes "..."                 # packs publish\ into dist\: ZIP + update manifest; then python scripts\publish.py
@@ -85,7 +88,8 @@ over again (instructions in the file header). Before implementing a feature, che
   `cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform` (`--tests` would also build the
   dev-dependency `criterion`, which needs a Linux C compiler). The other way round, Windows code of the platform crate
   is checked on Linux with `cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform` (not `-p filemar`:
-  GPUI's Windows build script needs the Windows SDK).
+  GPUI's Windows build script needs the Windows SDK); `scripts/test.sh --cross` also checks its Windows tests (with
+  clang-cl, llvm-lib and a stand-in `<malloc.h>` for the dev-dependency `alloca`).
 - `crates/filemar-plugin-api` (public plugin API: C ABI in `abi`, Rust SDK; no dependencies) and
   `crates/filemar-plugin-host` (the `filemar-plugin-host` process that loads plugin libraries, plus filemar's side
   `client::PluginHost` with crash / hang recovery, `manifest`, the internal postcard IPC `protocol`): phase 22, see

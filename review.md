@@ -1048,3 +1048,18 @@ Status (2026-11-12):
 - Scripts: `--add-new`, the `.deb` from `publish/`, the release tag's commit, `Exec=` quoting, uninstall undoing the
   folder association.
 - German texts: one word per term.
+
+Status of the Windows checks (2026-11-13): everything left to try on Windows is now a script that stays in the
+repository. `scripts/windows-checks.ps1` runs the three parts in turn. The automated part is `scripts/test.ps1
+-Release`, whose `cargo test` now includes the Windows-only tests of the copy engine (`windows/files_tests.rs`:
+named streams, hidden / system files and their replacement, progress and cancel of `CopyFileEx`, the creation
+time of a move's copy, paths beyond 300 characters, links and junctions, archive links), of the shell's view of a
+terminal (`pty_tree`), of named pipes (`local_socket`) and of batch-file arguments as `cmd.exe` reads them
+(`windows/shell_tests.rs`, the test binary is the program behind the batch file). `scripts/check-install.ps1`
+installs, replaces a running filemar, uninstalls through the "Installed apps" command and checks that nothing is
+left. `install.ps1` now undoes "Open folders with filemar" and "Start with Windows" (when they lead to its
+program), keeps `%VAR%` entries of the PATH unexpanded and asks for elevation for `-System` (the scripts item and
+the `install.ps1` findings under "Scripts, self-test and tests"; `install.sh` still does neither). What needs a
+person is `scripts/manual-checks.ps1` with the list in `scripts/manual-checks.psd1` (46 checks in 9 topics, test
+files prepared, answers recorded). None of it has run on Windows yet; the Windows tests pass clippy on Linux
+(`scripts/test.sh --cross`).

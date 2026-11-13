@@ -14,6 +14,8 @@ mod drives;
 mod eject;
 mod explorer_args;
 mod files;
+#[cfg(test)]
+mod files_tests;
 mod fonts;
 mod gdi;
 mod icons;
@@ -30,6 +32,8 @@ mod pty;
 mod pty_tree;
 mod registry;
 mod shell;
+#[cfg(test)]
+mod shell_tests;
 pub mod temp_folder;
 mod tray;
 mod update;
