@@ -45,6 +45,9 @@ cd FileMar
 cargo build --release
 ```
 
+On Linux `make` covers the usual steps: `make build`, `make install` (build and install for the current user),
+`make test`, `make plugins`, `make deploy`; `make` alone lists all targets.
+
 The first build takes several minutes. More in [docs/development.md](docs/development.md).
 
 ## Features

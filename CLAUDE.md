@@ -47,7 +47,9 @@ over again (instructions in the file header). Before implementing a feature, che
   .\scripts\deploy.ps1 -Notes "..."                 # packs publish\ into dist\: ZIP + update manifest; then python scripts\publish.py
   $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
-  Linux: same cargo commands, `scripts/build.sh` (no arguments), `scripts/test.sh [--pull] [--release] [--quick]` (self-test in the headless sway), `scripts/bench.sh [--save-baseline|--add-new]`,
+  Linux: same cargo commands; the `Makefile` wraps the Linux scripts (`make` lists the targets: `build`, `install`,
+  `test`, `quick`, `plugins`, `install-plugins`, `deploy`, `release`, `bench`, …; options via `ARGS="..."`),
+  `scripts/build.sh` (no arguments), `scripts/test.sh [--pull] [--release] [--quick]` (self-test in the headless sway), `scripts/bench.sh [--save-baseline|--add-new]`,
   `scripts/deploy.sh [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
   Claude may run `publish.py --dry-run` but never publishes a release. Updates are signed with the

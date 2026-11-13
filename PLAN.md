@@ -35,7 +35,7 @@ newer than this plan go into the phase whose area they belong to.
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
 | 22 – Plugin API | **in progress** (2026-11-08): crates `filemar-plugin-api` (ABI, SDK) and `filemar-plugin-host` (host process, supervisor with crash / hang recovery) done and tested on Linux; wired into filemar (palette, Tools → Plugins, shortcuts, context menus, turned-off message) and shipped with every package, Settings → Plugins (install, remove, on / off, log, updates), Linux checked headless; API 0.2 for the Git and Blu-ray plugins (status messages, folder events, columns, marks with per-folder data, drive icons, menus per drive kind); API 0.3 with the rest of the decided API (buttons, toolbars, menu bar, status bar items, item icons / overlays, icon / thumbnail / preview / Properties providers, settings pages, dialogs, information, actions incl. file operations, notifications and progress, events, translations), Linux checked headless; the reference plugins Git (moved out of the app) and Blu-ray as separate packages (`plugins/`, `scripts/plugins.py`), Linux checked headless; API 0.4 (sort, group and filter by plugin columns, several marks per item, navigation pane sections, virtual folders) and the File tags plugin (`plugins/tags`), Linux checked headless; API 0.5 (`docs/plugin-api-0.5-plan.md`: addressing any list, tab and window, selections, every file operation with redo, tab / window actions, commands, search, terminals, favorites, preview, status bar progress, cell texts, tinted rows, editable virtual folders) and the Duplicate finder plugin (`plugins/dupes`), checked by the self-test group `plugins` headless on Linux; Windows: `scripts/test.ps1` passes the group on the VM (2026-11-11), memory and performance there deferred to the testers (user, 2026-11-11) |
-| 23 – Lean core: features into plugins | **in progress** (2026-11-13): Markdown, code preview and media columns first, then folder compare and Authenticode; filemar's own plugins ship installed but off; Makefile; connect to server last, in its own phase |
+| 23 – Lean core: features into plugins | **in progress** (2026-11-13): Markdown, code preview and media columns first, then folder compare and Authenticode; filemar's own plugins ship installed but off; Makefile (done); connect to server last, in its own phase |
 
 **Todo for later** (not scheduled, no phase yet):
 
@@ -1344,7 +1344,10 @@ Decided by the user (2026-11-13): filemar keeps only the essential features; the
 - [ ] Folder compare (View → Compare the two lists) as a plugin.
 - [ ] Authenticode signature in Properties (Windows) as a plugin (Properties provider).
 - [ ] Shipping: every plugin filemar develops is part of filemar's packages – installed and set up, but turned off;
-  a setup flag can turn them on. A Makefile (`make build`, `make install`, `make deploy`, …).
+  a setup flag can turn them on.
+- [x] (2026-11-13, Linux) A `Makefile` over the Linux scripts: `make build`, `install`, `install-system`, `uninstall`,
+  `test`, `quick`, `fmt`, `clippy`, `bench`, `plugins`, `install-plugins`, `deploy`, `release`, `clean`; `make`
+  alone lists them. It counts under the 600-line limit.
 - [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.7
   with a masked text field in plugin dialogs (approved by the user).
 - Stay in filemar: Copy hash (the updater needs `hash.rs`), the search (names and contents).

@@ -9,6 +9,9 @@ const MAX_LINES: usize = 600;
 /// File extensions that count as code.
 const CODE_EXTENSIONS: &[&str] = &["rs", "ps1", "psm1", "sh", "bash", "py"];
 
+/// File names without a code extension that count as code (build scripts).
+const CODE_FILE_NAMES: &[&str] = &["Makefile"];
+
 /// Directory names that are never scanned (build output, VCS data, packaging output).
 const SKIPPED_DIRS: &[&str] = &["target", ".git", "dist", "publish", "node_modules"];
 
@@ -29,7 +32,8 @@ fn collect_code_files(dir: &Path, out: &mut Vec<PathBuf>) {
                 collect_code_files(&path, out);
             }
         } else if file_type.is_file()
-            && path.extension().and_then(|e| e.to_str()).is_some_and(|e| CODE_EXTENSIONS.contains(&e))
+            && (path.extension().and_then(|e| e.to_str()).is_some_and(|e| CODE_EXTENSIONS.contains(&e))
+                || CODE_FILE_NAMES.iter().any(|n| entry.file_name() == *n))
         {
             out.push(path);
         }
