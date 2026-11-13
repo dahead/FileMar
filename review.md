@@ -1169,10 +1169,15 @@ Every item of the run above, with what became of it:
   need Snap on as well: not seen on the VM.
 - **Status bar: done.** It took only its content's width (no `w_full`), so the right-hand items and the resize
   grip followed the text – already after the start, not only after off / on. Self-test check of its width.
-- **Tray option: proposal only, not built** (waits for the user): move the four tray options to General →
-  "Startup and background" next to "Start filemar when you sign in"; keep them usable instead of greyed out –
-  turning one on turns the icon on as well, turning the icon off turns them off (help text says so); rename the
-  page to "Windows and tabs"; a command "Keep running in the notification area" for the palette.
+- **Tray option: done** (decided with the user after comparing Teams, Slack, Spotify, Discord, Telegram): Settings →
+  General → "Startup and background" holds "Start minimized" (greyed while the autostart is off), "When the last
+  window is closed, keep filemar running in the background" and "Minimize to the notification area instead of the
+  taskbar". The switch "Show an icon in the notification area" is gone: the icon is there while one of the last two
+  is on (`Settings::tray_icon`, unit test), and for a start minimized at sign-in. The search also finds them by
+  "tray", "background", "close" (German: "Hintergrund", "Infobereich" …). The page "Windows and tray" is now
+  "Windows and tabs". Checked on the VM: closing the last window keeps filemar running, a second start brings a
+  window back (check 7 passed with the right command), turning the option off lets Alt+F4 end filemar. Windows 11
+  puts a new tray icon into the overflow (^) at first.
 - **`scripts\ui.ps1`** (new): window screenshots, click / double click / drag, keys through `SendInput` with the
   Windows key, window positions, `-Id` for one process.
 
