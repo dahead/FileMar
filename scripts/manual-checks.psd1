@@ -78,8 +78,8 @@
                Steps = 'Right-click the two search results, choose "Show more options", then e.g. Send to -> Desktop.'
                Expect = 'The Windows menu opens and acts on both items.' }
             @{ Id = 'explorer-to-filemar'; Title = 'Explorer to filemar'
-               Steps = 'Drag files from Explorer into the file list, onto a folder and onto a tab; once with Shift (move), once with Ctrl (copy).'
-               Expect = 'Copy or move as the keys say; the drop target highlights.' }
+               Steps = 'Drag files from Explorer into the file list, onto a folder and onto a tab; once without keys, once with Shift (move), once with Ctrl (copy).'
+               Expect = 'Without keys the files are copied (also on the same drive); otherwise copy or move as the keys say; the drop target highlights.' }
             @{ Id = 'clipboard'; Title = 'Clipboard with Explorer'
                Steps = 'Ctrl+C in filemar, Ctrl+V in Explorer; Ctrl+X in Explorer, Ctrl+V in filemar.'
                Expect = 'Copy and move work both ways.' }

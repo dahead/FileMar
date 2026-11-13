@@ -43,7 +43,7 @@ impl FileList {
                 }
             }))
             .on_drag_move::<ExternalPaths>(cx.listener(|list, e: &DragMoveEvent<ExternalPaths>, window, cx| {
-                let d = Drag::new(e.drag(cx).paths().into(), cx);
+                let d = Drag::external(e.drag(cx), cx);
                 list.track_drop(&d, e.event.position, window, cx);
             }))
             .on_drop::<FileDrag>(cx.listener(|list, drag: &FileDrag, window, cx| {
@@ -57,7 +57,7 @@ impl FileList {
                 let folder = list.drop_folder.take();
                 list.drag_left(cx);
                 if let Some(folder) = folder {
-                    let d = Drag::new(paths.paths().into(), cx);
+                    let d = Drag::external(paths, cx);
                     crate::drop::drop_into(&d, folder, window, cx);
                 }
             }))

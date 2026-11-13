@@ -27,9 +27,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## File operations and archives
 
-- **Drops from other programs move within one drive.** GPUI does not pass on which effects the source allows, so a
-  source that only offers a copy (a viewer, a mail attachment's temporary file) loses its file.
-  `crates/filemar/src/drop.rs:154`
 - **Real folders with an archive ending count as archives** (`backup.zip/`): only the name is checked, so the folder
   and everything below it is read-only, takes no drops and is not watched. `crates/filemar/src/archive.rs:22`
 - **Case-only renames fail on case-insensitive file systems under Linux** (FAT, exFAT, NTFS mounts): "already
