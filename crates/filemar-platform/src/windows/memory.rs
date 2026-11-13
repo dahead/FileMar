@@ -1,4 +1,4 @@
-//! Memory use of the process, for the self-test's budget (`PLAN.md` phase 17).
+//! Memory use of the process, for the self-test's budget (filemar's own memory at most 100 MB).
 
 use windows::Win32::System::ProcessStatus::{
     GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX2,

@@ -10,7 +10,7 @@ decades and users know it (FileMan uses the same baseline). Colors and fonts are
 the theme system (System/Light/Dark + named themes) and the OS (Linux: Iosevka, Windows 11: Segoe UI Variable).
 Dialog and control conventions follow **Fluent 2 / Windows 11**.
 
-Every rule here is subordinate to performance (`PLAN.md` §1.4): a beautiful UI that misses the frame budget is wrong.
+Every rule here is subordinate to performance (frames < 4 ms, no I/O on the UI thread): a beautiful UI that misses the frame budget is wrong.
 
 ## 1. Principles (UX psychology)
 

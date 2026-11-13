@@ -1,4 +1,4 @@
-//! Memory use of the process, for the self-test's budget (`PLAN.md` phase 17).
+//! Memory use of the process, for the self-test's budget (filemar's own memory at most 100 MB).
 
 /// Resident set size and its peak in bytes (`/proc/self/status`).
 pub fn memory_usage() -> Option<(u64, u64)> {

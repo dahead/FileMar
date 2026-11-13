@@ -1,4 +1,4 @@
-//! Memory lines of the self-test and the 100 MB budget (`PLAN.md` phase 17). The budget is filemar's own memory,
+//! Memory lines of the self-test and the 100 MB budget. The budget is filemar's own memory,
 //! not the GPU driver's (user decision, 2026-11-07): what filemar's allocator holds ([`crate::allocator::own_memory`],
 //! all Rust code including GPUI) must stay at or below [`BUDGET_MB`]. Logged next to it: the working set / RSS (with
 //! the mapped libraries) and the private memory (Linux `RssAnon`, Windows private working set – the GPU driver's

@@ -1,7 +1,7 @@
 //! What plugins show in the list (`docs/plugins.md`): the marks of the shown folder's items (column cells, name
 //! colors, icons, overlays) and the status bar texts, read from the plugins' folder data at the start of a paint
 //! (only when it changed); icons of drives in This PC; the folder events that make plugins send that data; and
-//! selecting by name for a plugin (until package 6 of `docs/plugin-api-0.5-plan.md`).
+//! selecting by name for a plugin.
 
 use super::FileList;
 use crate::icons::Icon;

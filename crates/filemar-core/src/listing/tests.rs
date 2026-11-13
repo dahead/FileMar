@@ -74,7 +74,7 @@ fn extension_ranks_sort_alphabetically() {
 
 #[test]
 fn memory_per_item_stays_small() {
-    // 100k items must stay below 20 MB including both name arenas (PLAN.md §1.4).
+    // 100k items must stay below 20 MB including both name arenas (performance target).
     assert!(size_of::<FileItem>() <= 56, "FileItem is {} bytes", size_of::<FileItem>());
     let mut l = Listing::with_capacity(100_000);
     for i in 0..100_000 {

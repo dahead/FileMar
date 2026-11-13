@@ -1,7 +1,7 @@
 <!--
 Copied unchanged from FileMan (`../fileman/FEATURES.md`, commit 6d7ce24, FileMan 0.22).
 filemar implements every feature listed here, for Windows and Linux; the product name is always "filemar".
-Windows-only features get a Linux counterpart or are offered on Windows only, see PLAN.md §1.2.
+Windows-only features get a Linux counterpart or are offered on Windows only.
 To update: copy the new FileMan FEATURES.md over the part below this comment and adjust the commit above.
 
 filemar goes beyond this list (kept here, not in the copied text, so a new copy does not lose it):

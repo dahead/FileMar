@@ -4,7 +4,7 @@ filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a 
 process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
 restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
 
-Status: phase 22 (see `PLAN.md`). API version **0.6** – unstable while the major is 0: the host loads only
+Status: in development. API version **0.6** – unstable while the major is 0: the host loads only
 plugins built for exactly its version (no compatibility code for older minors). Done: the ABI, the Rust SDK, the host
 process and filemar's supervisor of it, and filemar's side: plugin commands in the command palette, Tools → Plugins,
 shortcuts and the context menus, the message when a plugin is turned off, shipping the host, Settings → Plugins

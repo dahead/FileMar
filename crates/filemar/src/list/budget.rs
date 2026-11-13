@@ -1,4 +1,4 @@
-//! Memory budget for the listings nobody sees (`PLAN.md` phase 17, 100 MB per instance): the folder caches of all
+//! Memory budget for the listings nobody sees (100 MB per instance): the folder caches of all
 //! lists and the listings of lists that are not on screen (background tabs) together stay within
 //! [`RETAINED_BYTES`], across all windows. Over it, the least recently shown go first: a cached folder is dropped
 //! (going back reads it again), a background tab keeps its folder, selection and scroll position and reads the

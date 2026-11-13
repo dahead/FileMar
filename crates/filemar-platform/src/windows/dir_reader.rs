@@ -1,5 +1,5 @@
 //! Fast folder enumeration: `GetFileInformationByHandleEx(FileFullDirectoryInfo)` returns name, size, times and
-//! attributes of hundreds of entries per call – no per-file system calls (see `docs/spike.md`).
+//! attributes of hundreds of entries per call – no per-file system calls.
 
 use super::util::{OwnedHandle, wide_path};
 use filemar_core::dir_reader::DirReader;

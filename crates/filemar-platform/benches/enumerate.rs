@@ -1,4 +1,4 @@
-//! Folder enumeration with the native `DirReader` (targets in PLAN.md §1.4): a complete listing of 100,000 files
+//! Folder enumeration with the native `DirReader` (targets: first rows < 10 ms, all < 50 ms Linux / 60 ms Windows): a complete listing of 100,000 files
 //! and the time until the first entry arrives (the UI shows the first rows from it).
 //!
 //! The test folder is created once under `target/bench-data/enum-100k` (takes a while the first time) and reused.

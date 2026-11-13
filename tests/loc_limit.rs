@@ -1,5 +1,5 @@
 //! Enforces the project rule: every code file has at most 600 lines, counting all lines
-//! (code, comments and blank lines). See `CLAUDE.md` and `PLAN.md` §0.
+//! (code, comments and blank lines).
 
 use std::fs;
 use std::path::{Path, PathBuf};

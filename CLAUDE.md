@@ -7,12 +7,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **GPUI** (Zed's UI framework; phase 17
 replaced egui with it, 2026-11-08): `gpui` + `gpui_platform` are pinned to one Zed commit in the workspace
 `Cargo.toml`, like the user's Widow project `~/RustroverProjects/widow` (GPUI has no stable API: move the pin on both
-at once, `cargo check` lists the breaks). See `PLAN.md` for scope and phases.
+at once, `cargo check` lists the breaks). `PLAN.md` holds only open work (status, phases in progress, todos); `review.md` the open review findings.
 FileMan (`..\fileman`, C#/WPF) is a functional reference only – no compatibility with it is required.
 **filemar implements every feature in `docs/fileman-features.md`** (FileMan's FEATURES.md, copied into this repo), on
 Windows and Linux; the name is always filemar. FileMan is still being developed: when its FEATURES.md changes, copy it
 over again (instructions in the file header). Before implementing a feature, check FileMan's **current** source
-(`git -C ../fileman log`) instead of relying on the older feature lists in `PLAN.md`.
+(`git -C ../fileman log`).
 
 ## Git
 
@@ -137,7 +137,7 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–21 are done on Linux; phase 22, the plugin API, is in progress; phase 17 still needs Windows memory numbers from a release build; the table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
+Check the **Status** table at the top of `PLAN.md` first; it names the phases in progress (22 plugin API, 23 lean core) and what is next. PLAN.md and review.md list only open work: when something is done, delete its entry (git keeps the history) instead of marking it done. Work one phase at a time and stop
 when it is done – the user starts each phase explicitly.
 
 ## Hard rules
@@ -149,7 +149,7 @@ when it is done – the user starts each phase explicitly.
   log and error texts, UI texts. Other languages only as translation tables (`i18n/<lang>/`).
 - The name is **filemar** (crates `filemar-*`, binary `filemar`, config folder `filemar`).
 - Platform-specific code only in `crates/filemar-platform/src/{windows,linux}/` behind the `Platform` trait.
-- **Performance is the top priority.** Meet the targets in `PLAN.md` §1.4 (e.g. first rows of a 100k-file folder in
+- **Performance is the top priority.** Meet the performance targets in `PLAN.md` (e.g. first rows of a 100k-file folder in
   < 10 ms, cached folders < 1 ms, frames < 4 ms). Never do I/O on the UI thread, no per-item heap allocations in hot
   paths, sort/filter on index vectors. Write code that is fast by design: few passes over the data, few
   allocations, read and write files/disk as rarely as possible (batch, cache, avoid repeated stat/open calls). The

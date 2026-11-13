@@ -1,4 +1,4 @@
-//! Central command registry (`PLAN.md` §2.1). Every function of the app is a [`Command`]; the menu bar, the command
+//! Central command registry. Every function of the app is a [`Command`]; the menu bar, the command
 //! palette, shortcuts, tooltips and (later) context menus and the shortcut settings all read this table.
 //!
 //! What a command *does* lives in the app (`app::commands`); this module only describes it.
@@ -82,7 +82,7 @@ pub enum Cmd {
     FolderColor(u8),
     // View
     View(ViewMode),
-    /// One zoom step (`true` = larger): the icon size of the current view (FileMan cycles the views, PLAN.md §1.2).
+    /// One zoom step (`true` = larger): the icon size of the current view (FileMan cycles the views instead).
     Zoom(bool),
     HiddenItems,
     ShowThumbnails,

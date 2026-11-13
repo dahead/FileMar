@@ -1,4 +1,4 @@
-//! Translations (`PLAN.md` §2.3). UI texts are keyed by their US English wording: [`t`] returns the text in the
+//! Translations. UI texts are keyed by their US English wording: [`t`] returns the text in the
 //! current language, [`tf!`](crate::tf) fills `{}` placeholders of a translated template. Missing entries fall back
 //! to English. The language can change at any time (the next frame shows it).
 //!

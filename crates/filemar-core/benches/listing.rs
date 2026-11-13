@@ -1,4 +1,4 @@
-//! Benchmarks for the hot paths of the file list (targets in PLAN.md §1.4, 100,000 items):
+//! Benchmarks for the hot paths of the file list (100,000 items; targets: sort < 15 ms, filter < 5 ms):
 //! building a listing, sorting by every key, filtering per keystroke, incremental insert, rename preview.
 //!
 //! Run: `cargo bench -p filemar-core` (or `scripts/bench.ps1` / `bench.sh` to compare with the baseline).

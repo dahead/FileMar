@@ -1,6 +1,6 @@
 # GPUI code – conventions
 
-The UI in `crates/filemar/src/` is GPUI. It was ported from the egui app (`PLAN.md` phase 17; the egui code is in
+The UI in `crates/filemar/src/` is GPUI. It was ported from the egui app (2026-11-08; the egui code is in
 the git history before the switch, e.g. `git show 3692785:crates/filemar/src/list/rename.rs`). `docs/fileman-features.md`
 lists what the app must do.
 
