@@ -59,8 +59,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## Terminal
 
-- **A terminal cannot be closed while its input is blocked:** input, resize and "end" share one thread; a large
-  paste into a program that does not read blocks it in `write_all`. `crates/filemar/src/terminal/io.rs:81`
 - Characters outside Latin (Cyrillic, Greek, CJK, emoji) are shaped one by one: one shaping call and one string per
   character for every changed row. `crates/filemar/src/terminal/view.rs:310`
 - Zero-width characters are dropped: names in decomposed form lose their accents.
