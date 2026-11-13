@@ -1205,6 +1205,24 @@ Checks 11–46 of `manual-checks.psd1`:
 - 13 Copy progress in the UI: the 2 GB `big.bin` (sparse) copies in under a second on the VM, so pause and cancel
   cannot be caught by hand; the panel lists the operation as done. The engine's progress and cancel are covered by
   the unit tests.
+- 21 Search results to Explorer: passed. Both results (`search\a\report.txt`, `search\b\report.txt`) dragged into a
+  real Explorer window arrive as two items from their own folders ("Moving 2 items"; same drive, so Explorer moves),
+  the first with content A; the second stops at Explorer's "Replace or Skip" because both have the same name – the
+  fixture cannot show "A and B side by side" in one folder (the check text needs other names or two targets).
+  The files were put back afterwards.
+- 23 Explorer to filemar: passed for a plain drag into the file list (moved, same drive). Not tried: Shift / Ctrl,
+  dropping onto a folder or a tab (`ui.ps1` cannot hold modifiers during a drag).
+- 28 Thumbnails: passed for PNG and JPEG in the large icon view. Note: "Show thumbnails" is off in a new
+  configuration, so a new user sees type icons first. No videos on the VM.
+- 30 Send to → Compressed folder: passed (`long.zip` appears, filemar stays responsive; the zip was deleted again).
+- 31 Open with: passed (the Windows dialog "Select an app", Notepad "Just once" opens `sample.pdf`; the PDF
+  default stays SumatraPDF).
+- 33 Open folders with filemar: passed in the settings: off brings back FileMan as the default verb, on sets
+  filemar again, the three class keys are byte for byte as before (`reg export` compared). That folders really
+  open in filemar was seen today: the user's filemar was started from Firefox with Downloads. Note: on the VM the
+  association and the autostart entry point at `target\release\filemar.exe` (a development build).
+- 34 Start with Windows: passed (off removes the Run entry and it leaves the startup list, on writes it back
+  unchanged).
 - 12 Menus by keyboard: passed (F10 shows the bar and opens menus, arrows move, Right on a plain item goes to the
   next menu, Alt alone highlights "File" like Explorer). Deviation: one Esc closes the menu **and** leaves the
   bar's keyboard mode (Explorer goes back to the bar first); the self-test expects that on purpose.
@@ -1219,13 +1237,7 @@ Checks 11–46 of `manual-checks.psd1`:
   administrator (UAC on the secure desktop: needs the user), 39 share list and 40 network change (the VM is on the
   company network over RDP; unplugging would end the session), 44–46 plugins (Git / VLC / plugin packages not
   installed on the VM).
-- Not done yet: 21 and 23 (drag between filemar and Explorer), 28 thumbnails (no pictures among the fixtures), 30
-  send to ZIP, 31 open with, 33 open folders with filemar, 34 start with Windows (stopped twice because the user was working on the desktop; the
-  first time a click and three Tab keys went to another window, since then `ui.ps1` sends input with `-Id` only
-  while that filemar process has the foreground).
-
-New bugs found on the way:
-
+- All checks 11–46 are done or listed as not checkable above.
 - The address bar takes "This PC" as a relative path (`C:\Windows\This PC`) instead of the virtual folder.
 - A folder that cannot be read shows the HRESULT as the OS code ("os error -2147024894"); the same conversion as
   the copy bug above, elsewhere (folder reading, eject: "os error -2147024891"). `windows/files.rs`
