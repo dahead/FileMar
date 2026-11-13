@@ -85,8 +85,34 @@ fn maximize_steps() -> Vec<StepFn<State>> {
     ]
 }
 
+/// The status bar turned off and on: it spans the window again (it took only its content's width, so the items of
+/// its right end followed the text at the left).
+fn status_bar_steps() -> Vec<StepFn<State>> {
+    let shown = |e: &mut Env| e.shared().settings.show_status_bar;
+    vec![
+        act(move |_, e| {
+            if !shown(e) {
+                e.run(Cmd::StatusBar);
+            }
+        }),
+        frames(2),
+        act(|_, e| e.run(Cmd::StatusBar)),
+        frames(2),
+        act(|_, e| e.run(Cmd::StatusBar)),
+        frames(3),
+        act(move |_, e| {
+            let (w, _) = e.viewport();
+            let bar = e.read(|root, _| root.bench_status_width());
+            let detail = format!("status bar {bar:.0} px, window {w:.0} px");
+            let ok = shown(e) && (bar - w).abs() <= 1.0;
+            e.check("Status bar off and on: it spans the window", ok, detail);
+        }),
+    ]
+}
+
 pub fn steps() -> Vec<StepFn<State>> {
     let mut steps = maximize_steps();
+    steps.extend(status_bar_steps());
     steps.extend(
         super::snap::steps()
             .into_iter()

@@ -37,6 +37,11 @@ impl Root {
         armed
     }
 
+    /// The width the status bar was last laid out with (0 before it was shown).
+    pub fn bench_status_width(&self) -> f32 {
+        self.chrome.status_width.get()
+    }
+
     pub fn bench_run(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         self.run_command(cmd, window, cx);
     }
