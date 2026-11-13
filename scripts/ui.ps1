@@ -152,13 +152,13 @@ function Get-Point([string]$Text) {
 
 function Get-AppWindows {
     $ids = @(Get-Process $Process -ErrorAction SilentlyContinue | ForEach-Object { $_.Id } | Where-Object { -not $Id -or $_ -eq $Id })
-    if (-not $ids.Count) { return , @() }
+    if (-not $ids.Count) { return }
     $list = @([FilemarUi.Native]::Windows([int[]]$ids) | ForEach-Object {
             $f = $_.Split('|', 8)
             [pscustomobject]@{ Handle = [long]$f[0]; X = [int]$f[1]; Y = [int]$f[2]; Width = [int]$f[3] - [int]$f[1]
                 Height = [int]$f[4] - [int]$f[2]; Maximized = $f[5] -eq 'True'; Minimized = $f[6] -eq 'True'; Title = $f[7] }
         })
-    return , $list
+    return $list
 }
 
 # Key names as GPUI writes shortcuts ("ctrl-shift-t") or with "+".
@@ -181,7 +181,8 @@ function Get-KeyCode([string]$Name) {
 function Save-Shot([string]$Name) {
     Add-Type -AssemblyName System.Drawing, System.Windows.Forms
     if ($Window) {
-        $w = @(Get-AppWindows | Where-Object { -not $_.Minimized }) | Select-Object -First 1
+        # The largest visible window: a menu or tooltip of the process is a window of its own.
+        $w = @(Get-AppWindows) | Where-Object { -not $_.Minimized } | Sort-Object { $_.Width * $_.Height } -Descending | Select-Object -First 1
         if (-not $w) { throw "No visible $Process window." }
         $area = New-Object System.Drawing.Rectangle $w.X, $w.Y, $w.Width, $w.Height
     } else {
