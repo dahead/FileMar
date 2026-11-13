@@ -21,7 +21,7 @@
                Steps = 'Turn the status bar off and on (View menu or command palette).'
                Expect = 'It hides and shows; the file list does not jump.' }
             @{ Id = 'tray'; Title = 'Tray icon'
-               Steps = 'With "keep running in the tray" on, close the last window; use the tray menu to open and to exit.'
+               Steps = 'Settings -> General: turn on "When the last window is closed, keep filemar running in the background"; close the last window; use the tray menu to open and to exit.'
                Expect = 'The icon stays, its menu opens a window again, Exit ends filemar.' }
             @{ Id = 'second-instance'; Title = 'Second start'
                Steps = 'While filemar runs, run & "{filemar}" C:\Windows in PowerShell.'

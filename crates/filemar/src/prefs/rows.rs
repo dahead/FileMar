@@ -203,7 +203,20 @@ impl<'a> Rows<'a> {
         enabled: bool,
         set: fn(&mut Settings, bool),
     ) {
-        if !self.visible(&[label, help]) {
+        self.toggle_found_by(label, help, "", value, enabled, set);
+    }
+
+    /// [`Rows::toggle_enabled`] that the search also finds by `words` (not shown: other names users look for).
+    pub fn toggle_found_by(
+        &mut self,
+        label: &str,
+        help: &str,
+        words: &str,
+        value: bool,
+        enabled: bool,
+        set: fn(&mut Settings, bool),
+    ) {
+        if !self.visible(&[label, help, words]) {
             return;
         }
         let p = self.p;

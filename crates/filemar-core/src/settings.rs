@@ -213,9 +213,11 @@ pub struct Settings {
     // Startup and windows
     pub restore_tabs: bool,
     pub single_instance: bool,
-    pub show_tray_icon: bool,
+    /// Minimizing a window hides it in the notification area instead of the taskbar.
     pub minimize_to_tray: bool,
+    /// Started at sign-in, the windows wait in the notification area.
     pub start_minimized: bool,
+    /// Closing the last window leaves filemar running in the background (its icon in the notification area).
     pub keep_running_in_tray: bool,
     /// Ask before closing three or more tabs at once (close other tabs, tabs to the right, close group).
     pub confirm_close_tabs: bool,
@@ -294,7 +296,6 @@ impl Default for Settings {
             sidebar_sections: Default::default(),
             restore_tabs: true,
             single_instance: true,
-            show_tray_icon: false,
             minimize_to_tray: false,
             start_minimized: false,
             keep_running_in_tray: false,
@@ -348,6 +349,12 @@ impl Default for IconSizes {
 }
 
 impl Settings {
+    /// Whether the tray icon is shown: a window may wait in the notification area (minimized there, or filemar kept
+    /// running without one). There is no setting of its own, like in Teams, Slack or Discord.
+    pub fn tray_icon(&self) -> bool {
+        self.minimize_to_tray || self.keep_running_in_tray
+    }
+
     /// Icon size of `view` in points (its zoom).
     pub fn icon_size(&self, view: ViewMode) -> u32 {
         match view {
@@ -431,6 +438,18 @@ mod tests {
     use super::*;
     use crate::folder_colors::Rgb;
     use crate::listing::sort::SortKey;
+
+    #[test]
+    fn the_tray_icon_follows_the_options_that_need_it() {
+        let mut s = Settings::default();
+        assert!(!s.tray_icon(), "off by default");
+        s.start_minimized = true;
+        assert!(!s.tray_icon(), "starting minimized brings the icon only for that start");
+        s.keep_running_in_tray = true;
+        assert!(s.tray_icon());
+        s = Settings { minimize_to_tray: true, ..Default::default() };
+        assert!(s.tray_icon());
+    }
 
     #[test]
     fn round_trip() {

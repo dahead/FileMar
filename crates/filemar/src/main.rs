@@ -79,9 +79,9 @@ fn main() {
     let session = if separate { Session::default() } else { Session::load(&config_dir) };
     let font = ui_font_family(platform, &config_dir);
     trace::mark("session and fonts loaded");
-    // Started at sign-in with "start minimized": the windows wait in the tray.
+    // Started at sign-in with "start minimized": the windows wait in the tray (its icon is shown for them).
     let autostart = command_line.has_switch(filemar_platform::AUTOSTART_SWITCH);
-    let visible = !(autostart && settings.start_minimized && settings.show_tray_icon);
+    let visible = !(autostart && settings.start_minimized);
     let windows = launch::start_windows(&settings, &session, command_line.folder(), command_line.restart());
     let target = command_line.target;
 

@@ -628,7 +628,7 @@ Settings window (categories + search across pages), editable keyboard shortcuts,
 
 Result (2026-11-06; builds and clippy clean for Linux and Windows, start-up smoke test only):
 - Settings window (`prefs/`, Tools → Settings, Ctrl+,): modal with a page list (General, Appearance, Files and
-  folders, Shell, Windows and tray, Keyboard shortcuts, About filemar) and a search box across all pages – while
+  folders, Shell, Windows and tabs (until 2026-11-13: Windows and tray), Keyboard shortcuts, About filemar) and a search box across all pages – while
   searching, page titles and section headings appear only above matching rows (`prefs/rows.rs`). Changes apply at
   once (no OK/Cancel), every window follows. Themes as preview cards (System half light, half dark); labels of
   choices that are also commands (themes, views, sort keys) come from the registry. Renderer and single instance
@@ -820,7 +820,7 @@ This PC (items show their root path, e.g. `C:\`), Windows runs of shares and she
 ### Phase 16 – Remaining FileMan features
 Audit of 2026-11-07: `docs/fileman-features.md` (FileMan still at 6d7ce24, unchanged) against the code. Missing:
 - [x] Confirmation before closing many tabs at once (from 3 tabs on – close other tabs, tabs to the right, close
-  group): Settings → Windows and tray → Tabs, **off by default** (user, 2026-11-07).
+  group): Settings → Windows and tabs → Tabs, **off by default** (user, 2026-11-07).
 - [x] Group chip menu: "Move group to window" – a new window or another open window ("Window 2", active tab title);
   a group holding every tab of its window merges the window into the target.
 - [x] Settings → Tab groups: the groups of *all* windows in tab bar order (rename, recolor, reorder, move to another /
@@ -1318,7 +1318,7 @@ folder. A disabled plugin leaves no trace in the UI.
   `LocationKind::OpticalDrive`, sidebar and This PC) and offers "Play with mpv" / "Play with VLC" in their context
   menu, which starts the program on the drive (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`); only
   the players that are installed are offered.
-- [x] Tab titles optionally show the full path instead of the folder name (2026-11-08: Settings → Windows and tray → Tabs
+- [x] Tab titles optionally show the full path instead of the folder name (2026-11-08: Settings → Windows and tabs → Tabs
   "Show the full path in tab titles"; `tabs/title.rs` shortens a path that does not fit in the middle, the folder
   name stays visible; window title and "List all tabs" follow, hover card and palette keep the folder name next to
   the path). Linux checked headless.

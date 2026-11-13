@@ -79,7 +79,7 @@ impl Page {
             Page::Favorites => "Favorites",
             Page::Bookmarks => "Bookmarks",
             Page::Shell => "Shell",
-            Page::Windows => "Windows and tray",
+            Page::Windows => "Windows and tabs",
             Page::Groups => "Tab groups",
             Page::Commands => "Custom commands",
             Page::Plugins => "Plugins",
