@@ -73,7 +73,7 @@
         @{ Id = 'drag'; Title = 'Drag and drop, clipboard'; Checks = @(
             @{ Id = 'search-to-explorer'; Title = 'Search results to Explorer'
                Steps = 'Search {fixtures}\search for "report"; select both results (two folders) and drag them into an Explorer window.'
-               Expect = 'Both files arrive, each with its own content (A and B).' }
+               Expect = 'Both files arrive, each with its own content (report-a.txt: A, report-b.txt: B).' }
             @{ Id = 'more-options'; Title = 'Show more options'
                Steps = 'Right-click the two search results, choose "Show more options", then e.g. Send to -> Desktop.'
                Expect = 'The Windows menu opens and acts on both items.' }
@@ -95,7 +95,7 @@
                Steps = 'Turn on the preview pane and, in Settings -> Files and folders, "Use Windows previews in the preview pane" (off by default); select {fixtures}\preview\sample.pdf and an Office file of your own; switch fast between files; open a menu and quick look over the pane; turn the setting off and on again; close the window while a preview shows.'
                Expect = 'Previews show and hide while a menu or quick look covers the pane; with the setting off the pane shows no Windows preview; nothing hangs, and no preview host process stays behind (Task Manager).' }
             @{ Id = 'thumbnails'; Title = 'Thumbnails'
-               Steps = 'Open a folder with pictures and videos in the large icon view.'
+               Steps = 'Turn on "Show thumbnails" (View menu; off by default); open a folder with pictures and videos in the large icon view.'
                Expect = 'Thumbnails as in Explorer.' }
             @{ Id = 'quick-look'; Title = 'Quick look'
                Steps = 'Press Space on a picture, the PDF and a text file; move with the arrow keys; Esc.'
@@ -143,7 +143,7 @@
                Steps = 'Open the embedded terminal with PowerShell, cmd and (if installed) Git Bash; type, use colors (e.g. Get-ChildItem), resize the pane.'
                Expect = 'Prompt, input, colors and line wrapping are right.' }
             @{ Id = 'cd-follows'; Title = 'Terminal follows the list'
-               Steps = 'Navigate in the file list, also into {fixtures}\names\R&D 50%.'
+               Steps = 'Turn on "Shell follows folder" (Settings -> Shell; off by default); navigate in the file list, also into {fixtures}\names\R&D 50%.'
                Expect = 'The terminal changes into each folder; the & and % do no harm.' }
             @{ Id = 'running-program'; Title = 'No cd into a running program'
                Steps = 'Run ping -t localhost in the terminal, then navigate in the list; stop ping with Ctrl+C and navigate again.'

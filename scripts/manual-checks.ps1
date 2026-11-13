@@ -152,7 +152,8 @@ namespace Filemar {
 }
 
 function New-Fixtures {
-    $done = Join-Path $fixtures '.complete'
+    # Raise the number when the test files change: older ones are made again.
+    $done = Join-Path $fixtures '.complete-2'
     if ((Test-Path $fixtures) -and ($Fresh -or -not (Test-Path $done))) { Remove-Fixtures }
     if (Test-Path $done) { return }
     Write-Host "Making the test files in $fixtures ..."
@@ -191,8 +192,9 @@ function New-Fixtures {
 
     # A name beyond ASCII, written with char codes: Windows PowerShell reads this script as ANSI.
     Set-Content (Join-Path $fixtures "names\R&D 50%\Gr$([char]0xFC)$([char]0xDF)e.txt") 'names'
-    Set-Content (Join-Path $fixtures 'search\a\report.txt') 'A'
-    Set-Content (Join-Path $fixtures 'search\b\report.txt') 'B'
+    # Two names: two files of the same name would stop the drop at Explorer's "Replace or Skip".
+    Set-Content (Join-Path $fixtures 'search\a\report-a.txt') 'A'
+    Set-Content (Join-Path $fixtures 'search\b\report-b.txt') 'B'
     foreach ($name in 'copy 1.txt', 'copy 2.txt') { Set-Content (Join-Path $fixtures "dupes\$name") 'the same content' }
     Set-Content (Join-Path $fixtures 'dupes\other.txt') 'other content'
     New-Pdf (Join-Path $fixtures 'preview\sample.pdf')

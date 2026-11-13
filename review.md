@@ -10,9 +10,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 - **The label of a mounted image is missing** in the navigation pane ("DVD Drive (F:)" instead of "FILEMAR_BD").
 - **PDF in quick look stays empty** on the VM (Edge's preview handler, `prevhost.exe` and WebView2 start; WARP); not
   investigated.
-- Manual checklist texts (`scripts/manual-checks.psd1`): 21 needs other names (two results of the same name stop at
-  Explorer's "Replace or Skip"); 28 and 42 say to turn on "Show thumbnails" / "Shell follows folder" first (off by
-  default).
 
 ## Self-test
 
