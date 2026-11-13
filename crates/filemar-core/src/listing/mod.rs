@@ -87,6 +87,12 @@ pub struct ItemMeta {
     /// Last access and last metadata change (Linux `ctime`, Windows `ChangeTime`), seconds; 0 = unknown.
     pub accessed: i64,
     pub changed: i64,
+    /// Bytes the item takes on its drive (whole blocks; less for a sparse, compressed or cloud file); 0 = unknown.
+    /// Not kept in a [`Listing`]: folder sizes read it while they walk.
+    pub allocated: u64,
+    /// A file with several names (hard links): equal for every name of it within one file system; 0 = a single
+    /// name or unknown. Not kept in a [`Listing`].
+    pub hard_link_id: u64,
 }
 
 /// Longest name kept (bytes); longer ones (only possible inside ZIP files) are cut at a character boundary.
@@ -145,7 +151,15 @@ impl Listing {
     pub fn meta(&self, i: usize) -> ItemMeta {
         let it = &self.items[i];
         let [accessed, changed] = self.times[i];
-        ItemMeta { attrs: it.attrs, size: it.size, modified: it.modified, created: it.created, accessed, changed }
+        ItemMeta {
+            attrs: it.attrs,
+            size: it.size,
+            modified: it.modified,
+            created: it.created,
+            accessed,
+            changed,
+            ..ItemMeta::default()
+        }
     }
 
     pub fn extensions(&self) -> &Extensions {

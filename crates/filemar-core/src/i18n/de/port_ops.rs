@@ -12,10 +12,10 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("7z archives cannot be created", "7z-Archive können nicht erstellt werden"),
     ("Links cannot be created here", "Hier können keine Verknüpfungen angelegt werden"),
     ("Not a file or folder – not stored", "Keine Datei und kein Ordner – nicht gespeichert"),
-    (
-        "Symbolic link – not stored in a ZIP archive",
-        "Symbolische Verknüpfung – wird in einem ZIP-Archiv nicht gespeichert",
-    ),
+    ("File got shorter", "Datei wurde kürzer"),
+    ("Read error", "Lesefehler"),
+    ("Stored incomplete, the rest filled with zeros: {}", "Unvollständig gespeichert, der Rest mit Nullen gefüllt: {}"),
+    ("Size on disk", "Größe auf Datenträger"),
     (
         "Not extracted: it exists or would land outside the target folder",
         "Nicht entpackt: existiert bereits oder läge außerhalb des Zielordners",

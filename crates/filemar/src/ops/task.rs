@@ -164,7 +164,10 @@ impl Task {
             return None;
         }
         self.snapshot = self.progress.snapshot();
-        self.glide.set(self.snapshot.fraction(), now);
+        // While the totals are still counted the fraction means nothing yet (and the bar never moves back).
+        if !self.snapshot.indeterminate() {
+            self.glide.set(self.snapshot.fraction(), now);
+        }
         self.measure_rate(now);
         if let Some(c) = &mut self.conflict {
             c.poll_compare();

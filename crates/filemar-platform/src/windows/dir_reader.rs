@@ -12,7 +12,8 @@ use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    FileAttributeTagInfo, FileBasicInfo, FileFullDirectoryInfo, GetFileInformationByHandleEx, OPEN_EXISTING,
+    FILE_STANDARD_INFO, FileAttributeTagInfo, FileBasicInfo, FileFullDirectoryInfo, FileStandardInfo,
+    GetFileInformationByHandleEx, OPEN_EXISTING,
 };
 use windows::core::PCWSTR;
 
@@ -29,6 +30,7 @@ const LAST_ACCESS_TIME: usize = 16;
 const LAST_WRITE_TIME: usize = 24;
 const CHANGE_TIME: usize = 32;
 const END_OF_FILE: usize = 40;
+const ALLOCATION_SIZE: usize = 48;
 const FILE_ATTRIBUTES: usize = 56;
 const FILE_NAME_LENGTH: usize = 60;
 /// `EaSize`: holds the reparse tag for reparse points.
@@ -148,6 +150,10 @@ impl DirReader for WindowsDirReader {
                         created: filetime_to_unix(read_i64(buf, at + CREATION_TIME)),
                         accessed: filetime_to_unix(read_i64(buf, at + LAST_ACCESS_TIME)),
                         changed: filetime_to_unix(read_i64(buf, at + CHANGE_TIME)),
+                        allocated: if is_dir { 0 } else { read_i64(buf, at + ALLOCATION_SIZE) as u64 },
+                        // The directory listing has no link count: hard links count once per name (as in
+                        // Explorer).
+                        hard_link_id: 0,
                     };
                     // Reused buffer: no allocation for valid UTF-16 names (unpaired surrogates are rare).
                     name.clear();
@@ -181,6 +187,8 @@ impl DirReader for WindowsDirReader {
                     created: filetime_to_unix(m.creation_time() as i64),
                     accessed: filetime_to_unix(m.last_access_time() as i64),
                     changed: change_time(&dir.join(name)),
+                    allocated: if is_dir { 0 } else { allocation_size(&dir.join(name)) },
+                    hard_link_id: 0,
                 }
             });
             out(name, meta);
@@ -234,6 +242,23 @@ fn change_time(path: &Path) -> i64 {
         )
     };
     if ok.is_ok() { filetime_to_unix(info.ChangeTime) } else { 0 }
+}
+
+/// `AllocationSize` of one file (not in std's metadata), 0 when unknown: only for the few entries a watcher reports
+/// or Properties shows.
+fn allocation_size(path: &Path) -> u64 {
+    let flags = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
+    let Ok(handle) = open(path, FILE_READ_ATTRIBUTES.0, flags) else { return 0 };
+    let mut info = FILE_STANDARD_INFO::default();
+    let ok = unsafe {
+        GetFileInformationByHandleEx(
+            handle.0,
+            FileStandardInfo,
+            (&raw mut info).cast(),
+            size_of::<FILE_STANDARD_INFO>() as u32,
+        )
+    };
+    if ok.is_ok() { u64::try_from(info.AllocationSize).unwrap_or(0) } else { 0 }
 }
 
 #[cfg(test)]

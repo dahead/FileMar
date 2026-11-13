@@ -194,20 +194,16 @@ fn an_unreadable_file_is_reported_and_the_rest_is_stored() {
         let job = compress_job(sources, &target, format, None, &Control::new(), &Progress::default(), &PortableFiles);
         let mut reported: Vec<_> = job.outcome.errors.iter().map(|e| e.path.clone()).collect();
         reported.sort();
-        let mut expected = vec![src.join("locked"), src.join("secret.txt")];
-        if format == ArchiveFormat::Zip {
-            expected.insert(0, src.join("link")); // a ZIP stores no links, and says so
-        }
+        let expected = vec![src.join("locked"), src.join("secret.txt")];
         assert_eq!(reported, expected, "{format:?}");
         assert_eq!(job.outcome.created, std::slice::from_ref(&target), "{format:?}");
         let index = ArchiveIndex::open(&target, &|| false).unwrap();
         let mut paths: Vec<&str> = index.entries.iter().map(|e| e.path.as_str()).collect();
         paths.sort_unstable();
-        let mut stored = vec!["src", "src/a.txt", "src/locked", "src/z.txt"];
-        if format != ArchiveFormat::Zip {
-            stored.insert(2, "src/link");
-        }
+        let stored = vec!["src", "src/a.txt", "src/link", "src/locked", "src/z.txt"];
         assert_eq!(paths, stored, "{format:?}");
+        let link = index.entries.iter().find(|e| e.path == "src/link").and_then(|e| e.link.clone());
+        assert_eq!(link, Some(crate::archive::Link::Symbolic("a.txt".into())), "{format:?}: stored as a link");
     }
     fs::set_permissions(src.join("locked"), fs::Permissions::from_mode(0o755)).unwrap();
 }

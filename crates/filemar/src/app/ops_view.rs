@@ -15,6 +15,7 @@ use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
+use std::path::Path;
 use std::rc::Rc;
 
 impl Root {
@@ -227,8 +228,11 @@ impl Root {
                     return;
                 }
                 let archives = archives.clone();
+                // Typed like an address: `~` is the home folder, a relative path starts at the archive's folder.
+                let base = archives.first().and_then(|a| a.parent()).map(Path::to_path_buf).unwrap_or_default();
+                let target = crate::nav::expand(&target, &base);
                 self.close_ops_dialog(window, cx);
-                self.extract_to(archives, target.into(), cx);
+                self.extract_to(archives, target, cx);
             }
             None => {}
         }

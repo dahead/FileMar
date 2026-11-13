@@ -10,6 +10,7 @@ mod extract;
 mod extract_job;
 mod format;
 mod meter;
+mod source;
 mod tar;
 mod write_tar;
 
@@ -22,7 +23,7 @@ pub use meter::cancelled;
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::{self, BufReader};
+use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 /// Splits a virtual path into the archive file and the folder inside it (`/`-separated, no leading or
@@ -41,7 +42,7 @@ pub fn split_archive_path(path: &Path) -> Option<(PathBuf, String)> {
     None
 }
 
-/// What a link entry of a tar archive points to, as the archive says it.
+/// What a link entry of an archive (tar, or a ZIP made with links) points to, as the archive says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Link {
     /// A symbolic link with this target text.
@@ -159,6 +160,7 @@ fn below<'a>(path: &'a str, folder: &str) -> Option<&'a str> {
 fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
     let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(io::Error::other)?;
     let mut entries: Vec<ArchiveEntry> = Vec::with_capacity(zip.len());
+    let mut links = Vec::new();
     for i in 0..zip.len() {
         let file = zip.by_index_raw(i).map_err(io::Error::other)?;
         let path = normalize(&file.name().map_err(io::Error::other)?);
@@ -168,6 +170,9 @@ fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
         }
         let modified = file.last_modified().map_or(0, |t| dos_to_unix(&t));
         let executable = file.unix_mode().is_some_and(|mode| mode & 0o111 != 0) && !file.is_dir();
+        if file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000) {
+            links.push(entries.len());
+        }
         entries.push(ArchiveEntry {
             path,
             is_dir: file.is_dir(),
@@ -178,8 +183,22 @@ fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
             link: None,
         });
     }
+    // A symbolic link (Info-ZIP): its content is the target text.
+    for at in links {
+        let entry = &mut entries[at];
+        let Some(i) = entry.index else { continue };
+        let mut target = String::new();
+        let file = zip.by_index(i).map_err(io::Error::other)?;
+        if file.take(MAX_LINK_TARGET).read_to_string(&mut target).is_ok() && !target.is_empty() {
+            entry.link = Some(Link::Symbolic(target));
+            entry.executable = false;
+        }
+    }
     Ok(entries)
 }
+
+/// The longest link target read from a ZIP (`PATH_MAX`).
+const MAX_LINK_TARGET: u64 = 4096;
 
 /// `\` -> `/`, no leading `./` or `/`, no trailing `/`.
 fn normalize(name: &str) -> String {

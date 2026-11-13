@@ -1,8 +1,10 @@
 //! Copying on Linux ([`Files`]): a reflink where the file system can share the blocks, else `copy_file_range`
 //! (the kernel copies, no round trip through this process), else the portable loop. The permission bits, the times
 //! and the extended attributes (tags, comments, download origin, ACLs) travel with files and folders; links are
-//! copied as links; a file is recognized by device and inode number. Nothing is ever opened wider than the source:
-//! a copy starts with the owner's bits alone and gets its mode at the end.
+//! copied as links; a file is recognized by device and inode number. Owner and group travel where the system lets
+//! this process set them (like `cp -p`: the owner only for root, a group the user belongs to), and the set-user-id /
+//! set-group-id bits only together with that owner / group. Nothing is ever opened wider than the source: a copy
+//! starts with the owner's bits alone and gets its mode at the end.
 
 use filemar_core::file_ops::{CopyError, FileIdentity, Files, Tick, copy_data};
 use rustix::fs::{AtFlags, CWD, Mode, OFlags, Timespec, Timestamps, XattrFlags};
@@ -42,16 +44,20 @@ impl Files for LinuxFiles {
         if !input.metadata()?.is_file() {
             return Err(io::Error::from(io::ErrorKind::InvalidInput).into());
         }
-        // Set-id bits stay behind: the copy belongs to whoever copies. The owner's write bit is needed for the
-        // extended attributes; the real mode follows (also undoing the umask).
-        let mode = meta.mode() & 0o777;
-        let mut output = OpenOptions::new().write(true).create_new(true).mode(mode | OWNER_WRITE).open(dst)?;
+        // The owner's write bit is needed for the extended attributes; the real mode follows (also undoing the
+        // umask), after the owner: changing it clears the set-id bits.
+        let mut output =
+            OpenOptions::new().write(true).create_new(true).mode((meta.mode() & 0o777) | OWNER_WRITE).open(dst)?;
         if let Err(e) = copy_content(&mut input, &mut output, meta.len(), tick) {
             drop(output);
             let _ = fs::remove_file(dst);
             return Err(e);
         }
+        if std::os::unix::fs::fchown(&output, Some(meta.uid()), Some(meta.gid())).is_err() {
+            let _ = std::os::unix::fs::fchown(&output, None, Some(meta.gid()));
+        }
         copy_xattrs(&input, &output);
+        let mode = output.metadata().map_or(meta.mode() & 0o1777, |now| owned_mode(meta, &now));
         let _ = rustix::fs::fchmod(&output, Mode::from_raw_mode(mode));
         let _ = rustix::fs::futimens(&output, &times(meta));
         Ok(())
@@ -59,6 +65,9 @@ impl Files for LinuxFiles {
 
     fn copy_link(&self, src: &Path, dst: &Path, meta: &Metadata) -> io::Result<()> {
         std::os::unix::fs::symlink(fs::read_link(src)?, dst)?;
+        if std::os::unix::fs::lchown(dst, Some(meta.uid()), Some(meta.gid())).is_err() {
+            let _ = std::os::unix::fs::lchown(dst, None, Some(meta.gid()));
+        }
         let _ = rustix::fs::utimensat(CWD, dst, &times(meta), AtFlags::SYMLINK_NOFOLLOW);
         Ok(())
     }
@@ -82,10 +91,17 @@ impl Files for LinuxFiles {
     }
 
     fn finish_folder(&self, src: &Path, dst: &Path, meta: &Metadata) {
-        if let (Ok(from), Ok(to)) = (File::open(src), File::open(dst)) {
-            copy_xattrs(&from, &to);
+        let mut mode = meta.mode() & 0o1777;
+        if let Ok(to) = File::open(dst) {
+            if std::os::unix::fs::fchown(&to, Some(meta.uid()), Some(meta.gid())).is_err() {
+                let _ = std::os::unix::fs::fchown(&to, None, Some(meta.gid()));
+            }
+            if let Ok(from) = File::open(src) {
+                copy_xattrs(&from, &to);
+            }
+            mode = to.metadata().map_or(mode, |now| owned_mode(meta, &now));
         }
-        let _ = fs::set_permissions(dst, fs::Permissions::from_mode(meta.mode() & 0o7777));
+        let _ = fs::set_permissions(dst, fs::Permissions::from_mode(mode));
         let _ = rustix::fs::utimensat(CWD, dst, &times(meta), AtFlags::empty());
     }
 
@@ -96,6 +112,19 @@ impl Files for LinuxFiles {
             let _ = fs::set_permissions(path, fs::Permissions::from_mode((meta.mode() & 0o7777) | OWNER_ALL));
         }
     }
+}
+
+/// The source's mode (`src`) for the copy (`now`: as it is): a set-id bit only where the copy has the same owner
+/// / group, so a copy never runs as someone else than whoever owns it.
+fn owned_mode(src: &Metadata, now: &Metadata) -> u32 {
+    let mut mode = src.mode() & 0o7777;
+    if now.uid() != src.uid() {
+        mode &= !0o4000;
+    }
+    if now.gid() != src.gid() {
+        mode &= !0o2000;
+    }
+    mode
 }
 
 fn times(meta: &Metadata) -> Timestamps {

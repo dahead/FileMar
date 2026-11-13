@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -21,6 +21,8 @@ pub struct Progress {
     done_bytes: AtomicU64,
     total_items: AtomicU64,
     done_items: AtomicU64,
+    /// The totals are still being counted while the operation runs (they only grow meanwhile).
+    counting: AtomicBool,
     current: Mutex<PathBuf>,
 }
 
@@ -31,10 +33,17 @@ pub struct ProgressSnapshot {
     pub done_bytes: u64,
     pub total_items: u64,
     pub done_items: u64,
+    /// The totals are still being counted: the percentage is not known yet.
+    pub counting: bool,
     pub current: PathBuf,
 }
 
 impl ProgressSnapshot {
+    /// No percentage to show yet: counting before the operation starts, or while it runs.
+    pub fn indeterminate(&self) -> bool {
+        self.phase == Phase::Scanning || self.counting
+    }
+
     /// 0.0..=1.0, by bytes when there are any, otherwise by items.
     pub fn fraction(&self) -> f32 {
         let (done, total) = if self.total_bytes > 0 {
@@ -54,6 +63,7 @@ impl Progress {
             done_bytes: self.done_bytes.load(Ordering::Relaxed),
             total_items: self.total_items.load(Ordering::Relaxed),
             done_items: self.done_items.load(Ordering::Relaxed),
+            counting: self.counting.load(Ordering::Relaxed),
             current: self.current.lock().unwrap_or_else(|e| e.into_inner()).clone(),
         }
     }
@@ -82,6 +92,22 @@ impl Progress {
     pub fn set_totals(&self, bytes: u64, items: u64) {
         self.total_bytes.store(bytes, Ordering::Relaxed);
         self.total_items.store(items, Ordering::Relaxed);
+    }
+
+    /// Adds a counted source to the totals (counting while the operation runs).
+    pub fn add_totals(&self, bytes: u64, items: u64) {
+        self.total_bytes.fetch_add(bytes, Ordering::Relaxed);
+        self.total_items.fetch_add(items, Ordering::Relaxed);
+    }
+
+    /// The work is over before its count: what was done is the total.
+    pub fn totals_from_done(&self) {
+        self.total_bytes.store(self.done_bytes.load(Ordering::Relaxed), Ordering::Relaxed);
+        self.total_items.store(self.done_items.load(Ordering::Relaxed), Ordering::Relaxed);
+    }
+
+    pub fn set_counting(&self, counting: bool) {
+        self.counting.store(counting, Ordering::Relaxed);
     }
 
     pub fn add_bytes(&self, n: u64) {

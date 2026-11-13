@@ -166,8 +166,8 @@ pub fn meta_from_std(m: &Metadata) -> ItemMeta {
         modified: m.modified().map_or(0, unix_secs),
         created: m.created().map_or(0, unix_secs),
         accessed: m.accessed().map_or(0, unix_secs),
-        // std has no portable change time; the platform readers fill it.
-        changed: 0,
+        // std has no portable change time, size on disk or link count; the platform readers fill them.
+        ..ItemMeta::default()
     }
 }
 

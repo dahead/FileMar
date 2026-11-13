@@ -250,7 +250,10 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
         | StatxFlags::MTIME
         | StatxFlags::BTIME
         | StatxFlags::ATIME
-        | StatxFlags::CTIME;
+        | StatxFlags::CTIME
+        | StatxFlags::BLOCKS
+        | StatxFlags::NLINK
+        | StatxFlags::INO;
     let flags = AtFlags::SYMLINK_NOFOLLOW | AtFlags::STATX_DONT_SYNC;
     let Ok(st) = statx(dir.as_fd(), name, flags, mask) else { return false };
     let file_type = FileType::from_raw_mode(st.stx_mode as _);
@@ -265,6 +268,11 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
         }
     } else {
         meta.size = st.stx_size;
+        // `stx_blocks` counts 512-byte units, whatever the file system's block size.
+        meta.allocated = st.stx_blocks.saturating_mul(512);
+        if st.stx_nlink > 1 {
+            meta.hard_link_id = st.stx_ino;
+        }
     }
     if st.stx_mode as u32 & 0o222 == 0 {
         meta.attrs |= ATTR_READONLY;

@@ -1,7 +1,7 @@
 //! Operations a plugin started: who hears their progress and end, and which items `OPF_SELECT` selects.
 
 use super::task::Task;
-use filemar_core::file_ops::{OpOutcome, Phase};
+use filemar_core::file_ops::OpOutcome;
 use filemar_core::undo::UndoEntry;
 use filemar_plugin_api::abi::{RESULT_CANCELLED, RESULT_FAILED, RESULT_OK};
 use filemar_plugin_host::client::{Event, ListRef};
@@ -73,7 +73,7 @@ impl Task {
             return None;
         }
         let s = &self.snapshot;
-        let fraction = if s.phase == Phase::Scanning { -1.0 } else { f64::from(s.fraction()) };
+        let fraction = if s.indeterminate() { -1.0 } else { f64::from(s.fraction()) };
         let moved = (s.done_bytes, s.done_items);
         if self.progress_sent.is_some_and(|(_, last)| last == moved) {
             return None;

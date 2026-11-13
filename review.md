@@ -24,23 +24,10 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 - One release run of three failed the memory budget (own memory 49.5 MB right after the start instead of 14 MB,
   122.8 MB with the 100k virtual folder); the cause was not found.
 
-## File operations and archives
-
-- **Case-only renames fail on case-insensitive file systems under Linux** (FAT, exFAT, NTFS mounts): "already
-  exists". `crates/filemar/src/list/rename.rs:130`, `crates/filemar-core/src/rename/execute.rs:51`
-- Copy engine: the tree is walked twice (totals, then the copy); set-id bits and the owner are not copied; a
-  replacement needs room for a new file in the target folder.
-- Archives: a ZIP stores no links (reported); a read error in the middle of a file ends the compression.
-- Sizes are the apparent size; hard links count once per name.
-- "Extract to" takes the typed text as it is: a relative path lands in the process' working folder, `~` is not
-  expanded. `crates/filemar/src/app/ops_view.rs:225`
-
 ## Terminal
 
-- Characters outside Latin (Cyrillic, Greek, CJK, emoji) are shaped one by one: one shaping call and one string per
-  character for every changed row. `crates/filemar/src/terminal/view.rs:310`
-- Zero-width characters are dropped: names in decomposed form lose their accents.
-  `crates/filemar-core/src/terminal/perform.rs:120`
+- Zero-width characters without a precomposed form (combining marks no single character stands for, zero-width
+  joiners of emoji sequences) are still dropped. `crates/filemar-core/src/terminal/perform.rs`
 
 ## Performance
 

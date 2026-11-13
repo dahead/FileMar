@@ -1,17 +1,21 @@
 //! Compressing files and folders into a new archive: ZIP, tar, tar.gz, tar.xz or tar.zst, recursive, empty folders
-//! kept. Symbolic links go into a tar as links (never followed: their targets may be outside the selection); a ZIP
-//! leaves them out. What cannot be read or stored – a file without read permission, a pipe, a link for a ZIP – is
-//! left out and reported ([`Skipped`]); the archive is written all the same. Levels 0 (store) to 9; tar.zst knows
+//! kept. Symbolic links go in as links (never followed: their targets may be outside the selection; a ZIP marks
+//! them the way Info-ZIP does, with the target text as content). What cannot be read or stored – a file without
+//! read permission, a pipe – is left out and reported ([`Skipped`]); the archive is written all the same. A file
+//! that fails in the middle of reading is left out of a ZIP; in a tar, whose header announced its size already,
+//! the rest is filled with zeros – both are reported. Levels 0 (store) to 9; tar.zst knows
 //! only "store" (0) and "fastest" (every other level), because `ruzstd` implements no other encoder level.
 
 use super::format::ArchiveFormat;
 use super::meter::{Meter, cancelled};
+use super::source::Source;
 use super::unix_to_dos;
 use crate::control::Control;
 use crate::dir_reader::unix_secs;
 use crate::file_ops::scan::totals;
 use crate::file_ops::{Files, JobResult, OpOutcome, Phase, Progress};
 use crate::naming::split_name;
+use std::cell::Cell;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -116,8 +120,8 @@ pub(super) struct Walk<'a> {
 /// One item to write: its path on disk, its name in the archive and its metadata.
 pub(super) enum Item {
     Dir(String, fs::Metadata),
-    /// An opened file: an item that cannot be read never starts an entry.
-    File(File, String, fs::Metadata),
+    /// An opened file and its path: an item that cannot be read never starts an entry.
+    File(File, PathBuf, String, fs::Metadata),
     /// A symbolic link and its target text.
     Link(PathBuf, String, fs::Metadata),
 }
@@ -170,7 +174,7 @@ impl Walk<'_> {
                 visit(Item::Dir(name, meta))?;
             } else if meta.is_file() {
                 match File::open(&path) {
-                    Ok(file) => visit(Item::File(file, name, meta))?,
+                    Ok(file) => visit(Item::File(file, path, name, meta))?,
                     Err(e) => self.skip(&path, e),
                 }
             } else if meta.file_type().is_symlink() {
@@ -194,18 +198,32 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
     }
     .large_file(true);
     walk.each(|item| {
-        let (Item::Dir(_, meta) | Item::File(_, _, meta) | Item::Link(_, _, meta)) = &item;
+        let (Item::Dir(_, meta) | Item::File(_, _, _, meta) | Item::Link(_, _, meta)) = &item;
         let options = base.last_modified_time(unix_to_dos(meta.modified().map_or(0, unix_secs)));
         match item {
             Item::Dir(name, _) => zip.add_directory(format!("{name}/"), options).map_err(io::Error::other),
-            Item::File(file, name, _) => {
+            Item::File(file, path, name, meta) => {
                 zip.start_file(name, options).map_err(io::Error::other)?;
-                io::copy(&mut walk.meter.reader(file), &mut zip).map(|_| ())
+                let failed = Cell::new(None);
+                let copied = io::copy(&mut walk.meter.reader(Source::new(file, meta.len(), false, &failed)), &mut zip);
+                match (copied, failed.take()) {
+                    (Ok(_), _) => Ok(()),
+                    // The file itself failed: its entry goes, the archive goes on.
+                    (Err(_), Some(e)) => {
+                        zip.abort_file().map_err(io::Error::other)?;
+                        walk.skip(&path, e);
+                        Ok(())
+                    }
+                    (Err(e), None) => Err(e),
+                }
             }
-            Item::Link(path, ..) => {
-                walk.skip(&path, crate::i18n::t("Symbolic link – not stored in a ZIP archive"));
-                Ok(())
-            }
+            Item::Link(path, name, _) => match fs::read_link(&path) {
+                Ok(target) => zip.add_symlink(name, target.to_string_lossy(), options).map_err(io::Error::other),
+                Err(e) => {
+                    walk.skip(&path, e);
+                    Ok(())
+                }
+            },
         }
     })?;
     zip.finish().map_err(io::Error::other)?.flush()

@@ -108,16 +108,17 @@ impl Properties {
         let Some(metas) = &self.metas else {
             return grid.child(row(t("Size"), "…", p));
         };
-        let (mut bytes, mut nfiles, mut nfolders) = (0u64, 0u64, 0u64);
+        let mut counted = FolderSize::default();
         for meta in metas.iter().flatten() {
             if meta.attrs & ATTR_DIRECTORY != 0 {
-                nfolders += 1;
+                counted.folders += 1;
             } else {
-                nfiles += 1;
-                bytes += meta.size;
+                counted.files += 1;
+                counted.bytes += meta.size;
+                counted.allocated += meta.allocated;
             }
         }
-        let counted = FolderSize { bytes, files: nfiles, folders: nfolders };
+        let nfolders = counted.folders;
         let total = self.total.or((nfolders == 0).then_some((FolderSize::default(), true)));
         self.size_rows(grid, counted, total, true, p, cx)
     }
@@ -143,7 +144,11 @@ impl Properties {
             grid = space_rows(grid, page.and_then(|p| p.space), &self.selection, p, cx);
             return dates(grid, &meta, &self.selection, p, cx);
         }
-        let counted = if dir { FolderSize::default() } else { FolderSize { bytes: meta.size, files: 0, folders: 0 } };
+        let counted = if dir {
+            FolderSize::default()
+        } else {
+            FolderSize { bytes: meta.size, allocated: meta.allocated, ..FolderSize::default() }
+        };
         let contents = if dir { page.and_then(|p| p.contents) } else { Some((FolderSize::default(), true)) };
         grid = self.size_rows(grid, counted, contents, dir, p, cx);
         grid = dates(grid, &meta, &self.selection, p, cx);
@@ -173,6 +178,7 @@ impl Properties {
         let (size, done) = contents.unwrap_or_default();
         let total = FolderSize {
             bytes: counted.bytes + size.bytes,
+            allocated: counted.allocated + size.allocated,
             files: counted.files + size.files,
             folders: counted.folders + size.folders,
         };
@@ -182,6 +188,15 @@ impl Properties {
             buf.push_str(t("  (counting …)"));
         }
         let mut grid = grid.child(row(t("Size"), sel("size", buf), p));
+        // Only where the drive told it (0: unknown, or nothing stored here yet, like a cloud placeholder).
+        if total.allocated > 0 {
+            let mut buf = String::new();
+            size_text(total.allocated, &mut buf);
+            if !done {
+                buf.push_str(t("  (counting …)"));
+            }
+            grid = grid.child(row(t("Size on disk"), sel("size_on_disk", buf), p));
+        }
         if contains {
             let mut contains = String::new();
             format::thousands(total.files, &mut contains);
