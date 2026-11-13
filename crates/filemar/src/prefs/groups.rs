@@ -193,7 +193,7 @@ impl GroupsPage {
             r.add(
                 div().flex().pt(px(4.0)).child(
                     button("new-group", t("New group"), p)
-                        .tooltip(Tooltip::text(t("A new group without tabs at the end of the tab bar")))
+                        .tooltip(Tooltip::text(t("A new group without tabs; the tab bar shows it once it has a tab")))
                         .on_click(move |_, _, cx| {
                             host.apply(&own, GroupCmd::NewGroup, cx);
                             cx.refresh_windows();

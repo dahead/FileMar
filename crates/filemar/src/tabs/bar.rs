@@ -145,29 +145,7 @@ pub fn layout(
     let mut x = strip.left;
     let mut rest = 0usize;
     let mut prev_group: Option<&str> = None;
-    // Groups without tabs: a chip of their own where they stand.
-    let empty = tabs.empty_chips();
-    let mut next_empty = 0;
-    let mut empty_chips_until =
-        |slot: usize, x: &mut f32, rest: usize, items: &mut Vec<Item>, units: &mut Vec<Unit>| {
-            while let Some(&(at, g)) = empty.get(next_empty)
-                && at <= slot
-            {
-                let w = chip_widths[g];
-                units.push(Unit { first_tab: rest, group: Some(g), chip: true, x0: *x, x1: *x + w });
-                items.push(Item {
-                    kind: Kind::Chip(g),
-                    key: chip_key(&tabs.groups[g].id),
-                    unit: units.len() - 1,
-                    x: *x,
-                    w,
-                });
-                *x += w;
-                next_empty += 1;
-            }
-        };
     for (i, tab) in tabs.tabs.iter().enumerate() {
-        empty_chips_until(i, &mut x, rest, &mut items, &mut units);
         if dragged(tab.id) {
             continue;
         }
@@ -200,7 +178,6 @@ pub fn layout(
         x += w;
         rest += 1;
     }
-    empty_chips_until(usize::MAX, &mut x, rest, &mut items, &mut units);
     let active = tabs.tabs[tabs.active].id;
     scroll_into_view(&mut tabs.bar.scroll, &mut tabs.bar.scrolled_to, active, &mut items, &mut units, strip);
     // The gap for dragged tabs.

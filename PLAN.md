@@ -52,7 +52,7 @@ network shares are measured separately and never block the UI. Measured with cri
 |---|---|---|
 | Zoom (Ctrl+wheel, Ctrl+Plus/Minus) cycles the views | Zoom changes the icon size of the current view; the view is chosen in View | user's decision (2026-11-07) |
 | Settings page "System" | its contents are on the other pages | fewer pages, each setting where it is looked for |
-| A group is made with a tab of the current folder and ends with its last tab | A new group has no tabs; a group outlives its tabs (its chip keeps its place, a click opens a tab in it) and ends only by "Delete group" / "Ungroup" or "Close group" | user's decision (2026-11-13) |
+| A group is made with a tab of the current folder and ends with its last tab | A new group has no tabs; a group outlives its tabs (it stays in the settings, the session and "Add tab to group", but the tab bar shows no chip for a group without tabs) and ends only by "Delete group" / "Ungroup" or "Close group" | user's decision (2026-11-13) |
 | Sidebar: Pinned, Favorites, Quick access, OneDrive, This PC | the same, plus Bookmarks (GTK, Linux) and Network | Linux has both kinds of locations |
 | Embedded conhost windows | a terminal emulator in the app (ConPTY / PTY) | works on Linux too |
 | Windows-only features (system menu, preview handlers, OneDrive, run as administrator) | Windows only, behind the `Platform` trait; Linux gets XDG folders, GTK bookmarks, mounts | |
