@@ -13,8 +13,7 @@ This file holds only what is open. What is done lives in the code and in the git
 
 | Phase | State |
 |---|---|
-| 0–21 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM, many parts never tried by hand (list below) |
-| 22 – Plugin API | **in progress**: API 0.6, host with crash / hang recovery, Settings → Plugins, plugins Git, Blu-ray, File tags, Duplicate finder; Linux checked headless, the self-test group `plugins` passes on the Windows VM |
+| 0–22 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM (incl. the group `plugins`), many parts never tried by hand (list below) |
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare and the Makefile done; next is shipping the plugins with filemar |
 
 ## Rules for all work
@@ -56,13 +55,6 @@ network shares are measured separately and never block the UI. Measured with cri
 | Embedded conhost windows | a terminal emulator in the app (ConPTY / PTY) | works on Linux too |
 | Windows-only features (system menu, preview handlers, OneDrive, run as administrator) | Windows only, behind the `Platform` trait; Linux gets XDG folders, GTK bookmarks, mounts | |
 
-## Phase 22 – Plugin API (open part)
-
-- [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
-  61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
-- [ ] Not run with real programs on Windows: Git plugin (git), Blu-ray plugin (VLC / mpv), installing plugin packages.
-- Later option: run a single plugin in a process of its own.
-
 ## Phase 23 – Lean core: built-in features become plugins
 
 Decided by the user (2026-11-13): filemar keeps only the essential features; the rest moves into filemar's own
@@ -89,6 +81,9 @@ only; user, 2026-11-13).
 
 ## Todo (no phase yet)
 
+- [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
+  61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
+- Later option: run a single plugin in a process of its own.
 - [ ] **Text viewer plugin** (user, 2026-11-12): when the path of a text file is pasted into the address bar, a new
   tab opens with the file in a read-only text editor; the same for Markdown files.
 - [ ] **Active tab marked on the left edge** (user, 2026-11-13): the active tab shows its bright bar along its left
@@ -112,6 +107,7 @@ Windows (built and clippy clean; the self-test passes on the VM with WARP; every
 - Moving to another drive, USB stick plugged in and ejected, pasting from the RDP host, Outlook attachments, IME,
   AltGr, run as administrator, `\\server` share lists, network change, Snap layouts on hover.
 - Explorer drops with Shift / Ctrl, onto a folder or a tab; pause in the operations panel; cmd and Git Bash shells.
+- Git plugin (git), Blu-ray plugin (VLC / mpv), installing plugin packages.
 - Windows packaging (`deploy.ps1`), WinHTTP update download, named pipes without time limits (a silent client keeps
   one of 8 places).
 

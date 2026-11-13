@@ -137,7 +137,7 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the phases in progress (22 plugin API, 23 lean core) and what is next. PLAN.md and review.md list only open work: when something is done, delete its entry (git keeps the history) instead of marking it done. Work one phase at a time and stop
+Check the **Status** table at the top of `PLAN.md` first; it names the phase in progress (23 lean core) and what is next. PLAN.md and review.md list only open work: when something is done, delete its entry (git keeps the history) instead of marking it done. Work one phase at a time and stop
 when it is done – the user starts each phase explicitly.
 
 ## Hard rules
