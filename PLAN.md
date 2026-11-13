@@ -87,9 +87,6 @@ Planned (user, 2026-11-13); starts when the user starts it.
   release self-test on the VM, about 57 MB of it free blocks still committed), the resident pages on Linux. Measure
   Windows like Linux (working set of mimalloc's regions), try `mi_collect(true)` before the measurement to see how
   much is reclaimable, then measure again.
-- [ ] **Esc in the menu bar** (File · Edit · View …, opened by keyboard): like Explorer – the first Esc closes the
-  open menu and keeps its title highlighted in the bar (arrows move to the next menu), the second Esc leaves the
-  bar. The self-test's expectation changes with it.
 
 ## Todo (no phase yet)
 

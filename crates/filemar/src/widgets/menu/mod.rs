@@ -4,9 +4,10 @@
 //!
 //! Keys (Windows menus): Up / Down / Home / End move the highlight (kept in view), Enter / Space choose, Right opens
 //! a submenu, Left and Esc close only the submenu they are in. A menu of the menu bar ([`PopupMenu::set_neighbors`])
-//! reports Left / Right as [`MenuEvent::Neighbor`] so the bar opens the next menu. Submenus open and close after the
-//! pointer rests ([`m::MENU_HOVER_DELAY`]), so a diagonal move to a submenu's entry does not close it on the way. A
-//! menu taller than the window scrolls ([`view`]).
+//! reports Left / Right as [`MenuEvent::Neighbor`] so the bar opens the next menu, and Esc as [`MenuEvent::Escape`]
+//! so the bar keeps the menu's title highlighted. Submenus open and close after the pointer rests
+//! ([`m::MENU_HOVER_DELAY`]), so a diagonal move to a submenu's entry does not close it on the way. A menu taller
+//! than the window scrolls ([`view`]).
 
 mod entry;
 mod view;
@@ -24,8 +25,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 pub enum MenuEvent {
-    /// Closed: an entry was chosen, Esc in the menu itself, a click outside.
+    /// Closed: an entry was chosen, Esc in the menu itself (not a menu of the menu bar), a click outside.
     Dismissed,
+    /// Esc in a menu of the menu bar: it closes, the bar keeps the keyboard with its title highlighted.
+    Escape,
     /// Left or Esc in a submenu: only the submenu closes (its parent handles it, owners never see it).
     Back,
     /// Left (`false`) or Right (`true`) in a menu of the menu bar: open the neighboring menu.
@@ -85,7 +88,7 @@ impl PopupMenu {
         self.max_height = height;
     }
 
-    /// A menu of the menu bar: Left / Right report [`MenuEvent::Neighbor`].
+    /// A menu of the menu bar: Left / Right report [`MenuEvent::Neighbor`], Esc [`MenuEvent::Escape`].
     pub fn set_neighbors(&mut self) {
         self.neighbors = true;
     }
@@ -152,7 +155,7 @@ impl PopupMenu {
             menu
         });
         cx.subscribe_in(&sub, window, |this, _, e: &MenuEvent, window, cx| match e {
-            MenuEvent::Dismissed => {
+            MenuEvent::Dismissed | MenuEvent::Escape => {
                 this.sub = None;
                 cx.emit(MenuEvent::Dismissed);
             }
@@ -255,6 +258,7 @@ impl PopupMenu {
             "right" if self.is_sub || self.neighbors => cx.emit(MenuEvent::Neighbor(true)),
             "left" | "escape" if self.is_sub => cx.emit(MenuEvent::Back),
             "left" if self.neighbors => cx.emit(MenuEvent::Neighbor(false)),
+            "escape" if self.neighbors => cx.emit(MenuEvent::Escape),
             "escape" => cx.emit(MenuEvent::Dismissed),
             // Tab stays in the menu: it must not move the focus behind it.
             "tab" => {}

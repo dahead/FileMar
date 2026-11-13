@@ -4,8 +4,8 @@
 //!
 //! Alt alone or F10 also give the bar the keyboard (Windows): the first title is highlighted, Left / Right move along
 //! the titles, Down / Up / Enter / Space open the menu, Esc or Alt / F10 again leave the bar. In an open menu Left /
-//! Right open the neighboring menu. A click or a switch to another window while Alt is down means Alt was not
-//! pressed alone.
+//! Right open the neighboring menu, and Esc closes it but keeps its title highlighted (Explorer): a second Esc leaves
+//! the bar. A click or a switch to another window while Alt is down means Alt was not pressed alone.
 
 use super::Root;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
@@ -198,6 +198,13 @@ impl Root {
         });
         let sub = cx.subscribe_in(&popup, window, move |root, _, e: &MenuEvent, window, cx| match e {
             MenuEvent::Neighbor(next) => root.open_bar_menu(Self::bar_neighbor(menu, *next), true, window, cx),
+            MenuEvent::Escape => {
+                root.menu_bar.menu = None;
+                root.menu_bar.open = true;
+                root.menu_bar.keyboard = Some(menu);
+                window.focus(&root.focus, cx);
+                cx.notify();
+            }
             _ => {
                 root.menu_bar.menu = None;
                 if !Shared::get(cx).settings.always_show_menu {
