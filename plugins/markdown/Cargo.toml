@@ -1,0 +1,16 @@
+# filemar's Markdown plugin: the preview of Markdown files (preview pane and quick look). A separate package
+# (plugin.toml, scripts/plugins.py); its version is the one in plugin.toml.
+[package]
+name = "filemar-markdown-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_markdown"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }

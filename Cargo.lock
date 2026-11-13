@@ -1986,6 +1986,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "filemar-markdown-plugin"
+version = "1.0.0"
+dependencies = [
+ "filemar-plugin-api",
+]
+
+[[package]]
 name = "filemar-platform"
 version = "0.3.0"
 dependencies = [

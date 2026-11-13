@@ -1,6 +1,7 @@
 //! A text preview as styled lines, built on the preview worker: every line keeps its text and runs of token kinds
 //! ([`Tok`]); the colors are picked when drawing, so a theme change needs no reload. Plain text, folder listings,
-//! tables, hex dumps, JSON and Markdown are built here, source code in [`super::highlight`].
+//! tables, hex dumps and JSON are built here, source code in [`super::highlight`], documents of plugins (such as the
+//! Markdown plugin) in [`super::plugin`].
 
 use gpui::SharedString;
 
@@ -17,9 +18,9 @@ pub enum Tok {
     Keyword,
     /// JSON object keys.
     Key,
-    /// Inline code in Markdown (monospace on a tinted background).
+    /// Inline code in a document (monospace on a tinted background).
     Code,
-    /// A line of a Markdown code block.
+    /// A line of a code block in a document.
     CodeBlock,
 }
 
@@ -28,13 +29,13 @@ pub enum Tok {
 pub enum LineStyle {
     /// Monospace (plain text, code, listings, tables, hex).
     Mono,
-    /// Proportional body text (Markdown).
+    /// Proportional body text (documents of plugins).
     Body,
-    /// A Markdown heading of this level (1–6).
+    /// A heading of this level (1–6).
     Heading(u8),
-    /// A Markdown list item indented by this many spaces.
+    /// A list item indented by this many spaces.
     Bullet(u8),
-    /// A Markdown quote.
+    /// A quote.
     Quote,
 }
 
@@ -209,65 +210,6 @@ pub fn json(text: &str) -> TextDoc {
     b.finish(true)
 }
 
-pub fn markdown(text: &str) -> TextDoc {
-    let mut b = DocBuilder::new(LineStyle::Body);
-    let mut in_code = false;
-    for line in text.lines() {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("```") {
-            in_code = !in_code;
-            continue;
-        }
-        if in_code {
-            b.style(LineStyle::Body);
-            b.push(line, Tok::CodeBlock);
-            b.end_line();
-            continue;
-        }
-        let hashes = trimmed.chars().take_while(|&c| c == '#').count();
-        if (1..=6).contains(&hashes) && trimmed[hashes..].starts_with(' ') {
-            b.style(LineStyle::Heading(hashes as u8));
-            b.push(trimmed[hashes..].trim(), Tok::Text);
-        } else if let Some(item) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
-            b.style(LineStyle::Bullet((line.len() - trimmed.len()).min(32) as u8));
-            b.push("•  ", Tok::Secondary);
-            inline(&mut b, item);
-        } else if let Some(quote) = trimmed.strip_prefix('>') {
-            b.style(LineStyle::Quote);
-            b.push(quote.trim_start(), Tok::Secondary);
-        } else {
-            b.style(LineStyle::Body);
-            inline(&mut b, line);
-        }
-        b.end_line();
-    }
-    b.finish(true)
-}
-
-/// `code` spans and **bold** inside a line.
-fn inline(b: &mut DocBuilder, line: &str) {
-    let mut rest = line;
-    while !rest.is_empty() {
-        let next = rest.find(['`', '*']).unwrap_or(rest.len());
-        b.push(&rest[..next], Tok::Text);
-        rest = &rest[next..];
-        if let Some(code) = rest.strip_prefix('`')
-            && let Some(end) = code.find('`')
-        {
-            b.push(&code[..end], Tok::Code);
-            rest = &code[end + 1..];
-        } else if let Some(bold) = rest.strip_prefix("**")
-            && let Some(end) = bold.find("**")
-        {
-            b.push(&bold[..end], Tok::Accent);
-            rest = &bold[end + 2..];
-        } else if !rest.is_empty() {
-            b.push(&rest[..1], Tok::Text);
-            rest = &rest[1..];
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,14 +226,5 @@ mod tests {
         assert_eq!(doc.lines[0].spans, [(3, Tok::Text)]);
         assert_eq!(doc.lines[1].spans, [(1, Tok::Text), (1, Tok::Str)]);
         assert_eq!(doc.max_chars, 3);
-    }
-
-    #[test]
-    fn markdown_headings_and_bullets() {
-        let doc = markdown("# Title\n- **a** `b`\n");
-        assert_eq!(doc.lines[0].style, LineStyle::Heading(1));
-        assert_eq!(doc.lines[0].text.as_ref(), "Title");
-        assert_eq!(doc.lines[1].style, LineStyle::Bullet(0));
-        assert_eq!(doc.lines[1].text.as_ref(), "•  a b");
     }
 }

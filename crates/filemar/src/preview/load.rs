@@ -1,6 +1,7 @@
 //! Reading a file for the preview, on a worker thread: images are decoded (or the system thumbnail is used),
-//! text is read up to a limit and recognized as plain text, JSON (pretty-printed) or Markdown. Everything the UI
-//! thread needs is prepared here: styled lines ([`TextDoc`]) and images in GPUI's BGRA format.
+//! text is read up to a limit and recognized as plain text or JSON (pretty-printed); Markdown is plain text unless
+//! the Markdown plugin shows it. Everything the UI thread needs is prepared here: styled lines ([`TextDoc`]) and
+//! images in GPUI's BGRA format.
 
 use super::doc::{self, TextDoc};
 use crate::theme::metrics as m;
@@ -19,7 +20,6 @@ const MAX_LINES: usize = 3000;
 pub enum Syntax {
     Plain,
     Json,
-    Markdown,
     /// Source code with this comment style.
     Code(super::highlight::CommentStyle),
     /// Folder or archive contents (folders highlighted).
@@ -111,7 +111,6 @@ const TEXT_EXTENSIONS: &[&str] = &[
 fn syntax_of(ext: &str) -> Syntax {
     match ext {
         "json" | "jsonc" => Syntax::Json,
-        "md" | "markdown" => Syntax::Markdown,
         _ => super::highlight::style_of(ext).map_or(Syntax::Plain, Syntax::Code),
     }
 }
@@ -164,7 +163,6 @@ pub fn build(text: &str, syntax: Syntax) -> TextDoc {
     match syntax {
         Syntax::Plain => doc::plain(text),
         Syntax::Json => doc::json(text),
-        Syntax::Markdown => doc::markdown(text),
         Syntax::Code(style) => super::highlight::code(text, style),
         Syntax::Listing => doc::listing(text),
         Syntax::Table => doc::table(text),
