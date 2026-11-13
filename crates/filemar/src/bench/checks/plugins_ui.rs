@@ -17,12 +17,11 @@ fn virtual_folder(id: &str) -> PathBuf {
 }
 
 /// Name, tinted row and "Initial" cell of each shown item.
-fn rows(e: &Env) -> Vec<(String, bool, Option<String>)> {
-    e.read(|r, cx| r.active_list().map(|l| l.read(cx).bench_plugin_rows(FAULT_ID, "initial")).unwrap_or_default())
-}
-
 fn row(e: &Env, name: &str) -> Option<(bool, Option<String>)> {
-    rows(e).into_iter().find(|r| r.0 == name).map(|(_, tint, cell)| (tint, cell))
+    let rows = e.read(|r, cx| {
+        r.active_list().map(|l| l.read(cx).bench_plugin_rows(FAULT_ID, "initial", Some(name))).unwrap_or_default()
+    });
+    rows.into_iter().next().map(|(_, tint, cell)| (tint, cell))
 }
 
 fn shown(e: &Env, name: &str) -> bool {
@@ -212,22 +211,21 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
     v.push(until(Duration::from_secs(60), |s, e| s.off || row(e, "file 099999.pdf").is_some_and(|r| r.1.is_some())));
     v.push(checked(move |s, e| {
         let ms = s.started.map_or(0.0, |t| t.elapsed().as_secs_f64() * 1000.0);
-        let all = rows(e);
-        let cells = all.iter().filter(|r| r.2.as_deref() == Some("F")).count();
+        let cells =
+            e.read(|r, cx| r.active_list().map_or(0, |l| l.read(cx).bench_plugin_cells(FAULT_ID, "initial", "F")));
         e.check(
             &format!("Folder data with {files} cell texts shown after {ms:.0} ms"),
             cells == files,
             format!("{cells} cells"),
         );
-        let folder = super::super::folder::path();
-        s.paths = all.iter().map(|r| folder.join(&r.0).to_string_lossy().into_owned()).collect();
     }));
+    // The plugin makes the 100k paths itself, so the memory check below counts filemar's memory, not the
+    // self-test's own lists.
     call(
         v,
-        |s| {
-            let mut f = fields(&["select", "replace", "paths", "-", "-"]);
-            f.extend(s.paths.iter().cloned());
-            f
+        move |_| {
+            let folder = super::super::folder::path().to_string_lossy().into_owned();
+            fields(&["select", "replace", "numbered", &folder, "-", &files.to_string()])
         },
         move |s, e| {
             let ms = s.reply.micros as f64 / 1000.0;
@@ -237,7 +235,6 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
                 s.reply.is(&files.to_string()) && n == files,
                 s.reply.text(),
             );
-            s.paths = Vec::new();
         },
     );
     call(

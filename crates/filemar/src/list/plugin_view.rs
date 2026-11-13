@@ -121,15 +121,31 @@ impl FileList {
 }
 
 impl FileList {
-    /// Each shown item's name, whether a plugin tints its row and its cell text in `plugin`'s `column` (self-test).
-    pub fn bench_plugin_rows(&self, plugin: &str, column: &str) -> Vec<(String, bool, Option<String>)> {
+    /// Each shown item's name, whether a plugin tints its row and its cell text in `plugin`'s `column` (self-test);
+    /// with `only` just the rows of that name, so polling one row does not copy a 100k list.
+    pub fn bench_plugin_rows(
+        &self,
+        plugin: &str,
+        column: &str,
+        only: Option<&str>,
+    ) -> Vec<(String, bool, Option<String>)> {
         let marks = self.plugins.marks.as_ref();
         let row = |i: u32| {
             let key = self.plugin_key(i);
             let cell = marks.and_then(|m| m.cell(plugin, column, &key)).map(ToString::to_string);
             (self.display_name(i as usize).to_owned(), self.plugin_row_tint(i).is_some(), cell)
         };
-        self.view.iter().map(|&i| row(i)).collect()
+        let wanted = |i: &&u32| only.is_none_or(|name| self.display_name(**i as usize) == name);
+        self.view.iter().filter(wanted).map(|&i| row(i)).collect()
+    }
+
+    /// How many shown rows have `value` in the plugin's cell `column` – counted without copying the rows.
+    pub fn bench_plugin_cells(&self, plugin: &str, column: &str, value: &str) -> usize {
+        let Some(marks) = self.plugins.marks.as_ref() else { return 0 };
+        self.view
+            .iter()
+            .filter(|&&i| marks.cell(plugin, column, &self.plugin_key(i)).is_some_and(|c| c == value))
+            .count()
     }
 
     /// Changes with every change of the selection, the focused item or the shown folder (plugins hear about

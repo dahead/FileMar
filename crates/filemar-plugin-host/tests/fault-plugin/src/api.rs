@@ -145,7 +145,22 @@ fn select(host: Host, f: &[&str]) -> Answer {
         _ => SelectMode::Replace,
     };
     let rest = f.get(5..).unwrap_or(&[]);
+    let numbered: Vec<String>;
+    let numbered_refs: Vec<&str>;
     let items = match arg(2) {
+        // The self-test's 100k folder ("file 000000.txt", "file 000001.jpg", …, the extensions in turn), made here so
+        // the self-test does not hold 100k paths itself: `numbered <folder> - <count>`.
+        "numbered" => {
+            const EXTENSIONS: [&str; 6] = ["txt", "jpg", "rs", "pdf", "md", "png"];
+            let folder = std::path::Path::new(arg(3));
+            let count = arg(5).parse::<usize>().unwrap_or(0);
+            numbered = (0..count)
+                .map(|i| folder.join(format!("file {i:06}.{}", EXTENSIONS[i % EXTENSIONS.len()])))
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect();
+            numbered_refs = numbered.iter().map(String::as_str).collect();
+            SelectItems::Paths(&numbered_refs)
+        }
         "all" => SelectItems::All,
         "none" => SelectItems::None,
         "invert" => SelectItems::Invert,
@@ -153,6 +168,7 @@ fn select(host: Host, f: &[&str]) -> Answer {
         _ => SelectItems::Paths(rest),
     };
     let (folder, focus) = (opt(f.get(3)), opt(f.get(4)));
+    let folder = if arg(2) == "numbered" { None } else { folder };
     let request = Select { list: ListRef::ACTIVE, folder: folder.as_deref(), mode, items, focus: focus.as_deref() };
     Ok((host.select(&request).map_err(err)?.to_string(), Vec::new()))
 }

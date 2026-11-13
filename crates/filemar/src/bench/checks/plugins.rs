@@ -66,8 +66,6 @@ pub struct State {
     pub trash_id: String,
     /// The id of an operation whose end is checked later.
     pub pending: String,
-    /// The paths of the 100k virtual folder's items.
-    pub paths: Vec<String>,
     pub started: Option<std::time::Instant>,
 }
 

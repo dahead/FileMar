@@ -1152,6 +1152,12 @@ Every item of the run above, with what became of it:
   - To decide with the user: measure Windows like Linux (working set of mimalloc's regions instead of the commit
     charge), leave the self-test's own data out of the figure, try `mi_collect(true)` before the measurement to see
     how much is reclaimable, and lower the peak of the plugin pump / decoding (folder data in pieces).
+  - Decided (user, 2026-11-13): the self-test's own data leaves the figure. Done: the fault plugin makes the 100k
+    paths of "Select 100000 paths" itself (`select … numbered`), and polling for the folder data reads one row
+    instead of copying all 100k. Linux, release, groups `plugins,memory`: before 95.5 / 100.9 MB (the second run
+    failed the budget), after 95.2 / 95.3 / 95.9 MB. Windows (committed memory, where the self-test's freed lists
+    stayed counted) not measured again yet. The plugin pump's peak is the user's separate plugin topic; measuring
+    like Linux and `mi_collect` are not decided.
 - **Install check: done, 33 of 33 passed.** `install.ps1` makes a `REG_SZ` PATH an expandable string also when the
   folder is already on it (`check-install.ps1` now sets up that case before the second install); the check
   expects the default from `filemarPrevious` when "Open folders with filemar" was on before. `Directory\shell` was
