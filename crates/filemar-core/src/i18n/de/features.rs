@@ -149,7 +149,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("{} is not reachable right now.", "{} ist gerade nicht erreichbar."),
     ("Map network drive …", "Netzlaufwerk verbinden …"),
     ("Disconnect network drive …", "Netzlaufwerk trennen …"),
-    // A file's own tab (text editor and Markdown viewer plugins)
+    // A file's own tab (text editor and Markdown plugins)
     ("Allow editing", "Bearbeiten erlauben"),
     ("Show in folder", "Im Ordner zeigen"),
     ("Line {}, column {}", "Zeile {}, Spalte {}"),
