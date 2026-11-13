@@ -1113,3 +1113,90 @@ Install (`check-install.ps1`, 30 of 33 passed), all three failures in the check 
   already had "Open folders with filemar" on (default `filemar`, `filemarPrevious` = `FileMan`). The uninstall
   correctly brought back FileMan. The check took the default before the test (`filemar`) as the expected value;
   when that default is `filemar`, it should expect `filemarPrevious` instead.
+
+### Work on the VM after the first run (2026-11-13, Claude, release build)
+
+Every item of the run above, with what became of it:
+
+- **Update tests (`/srv/up\f.tar.gz`): done.** The code was right (a package next to a manifest on a share is a
+  native path, joined with the native separator); the tests compared strings. They compare paths now.
+- **`--no-fail-fast`: done** in `test.ps1` and `test.sh`. The Windows-only tests then ran for the first time; 7
+  failed, all fixed (each failed before and passes now):
+  - a copy onto a file in the way deleted that file: `CopyFileEx`'s HRESULT came out as an `io::Error` of unknown
+    kind, so "already exists" was not recognized (`windows/files.rs` `win32_error`);
+  - batch file arguments: `back\"slash` reached the program as two arguments merged with the next ones; the
+    backslashes before a quote are doubled now (core `command_line`);
+  - a drag of items from several folders carried no file list (`SHCreateDataObject` over the desktop); built from
+    a shell item array now (`windows/pidl.rs`);
+  - Recycle Bin: of two items of one path deleted in the same second the older came back (the shell reports whole
+    seconds); ties are broken by the `$I` file's `FILETIME` (`windows/recycle.rs`);
+  - Tags: a deleted file read like an untagged one on Windows (its stream is missing either way), so listing a tag
+    could not tell gone from untagged; `look` asks the file now. Its folder test used `/` paths (fixed);
+  - the restore test used the 8.3 temporary path (`SCHULT~1`), the Recycle Bin the long one (test fixed).
+  `pty_tree` and `local_socket` passed at once. The leftovers of the failed trash tests were removed from the
+  Recycle Bin.
+- **Self-test "Plugin API": not a separate bug.** The failed line is the memory check "Own memory with the 100k
+  virtual folder" (below).
+- **Memory: cause found, nothing trimmed** (dhat heap profile of the group `plugins` on the VM,
+  `test.ps1 -HeapProfile -Groups plugins`):
+  - WARP and the driver do not count: own memory is mimalloc's alone (after start own 41.6 MB, private memory with
+    the driver 45.8 MB).
+  - The live Rust heap peaks at 110 MiB in the 100k virtual folder check: the list loading the 100k items 25 MiB,
+    the plugin message pump 32 MiB, decoding the plugin's messages (query, contributions, folder data) 29 MiB, and
+    14 MiB are the self-test's own 100k path lists (`plugins_ui.rs:223`), which the check counts too. These are the
+    same code paths as on Linux, where the check passed with 89 MB.
+  - Windows reports mimalloc's **committed** memory, Linux the **resident** pages of its mappings. At the end the
+    live heap is 50.9 MiB while 108.4 MB are committed: about 57 MB are free blocks mimalloc keeps committed (not
+    decommitted after the purge delay, e.g. pages of threads that ended). The 141.6 MB at the peak are the 110 MiB
+    plus that overhead.
+  - To decide with the user: measure Windows like Linux (working set of mimalloc's regions instead of the commit
+    charge), leave the self-test's own data out of the figure, try `mi_collect(true)` before the measurement to see
+    how much is reclaimable, and lower the peak of the plugin pump / decoding (folder data in pieces).
+- **Install check: done, 33 of 33 passed.** `install.ps1` makes a `REG_SZ` PATH an expandable string also when the
+  folder is already on it (`check-install.ps1` now sets up that case before the second install); the check
+  expects the default from `filemarPrevious` when "Open folders with filemar" was on before. `Directory\shell` was
+  exported before and is identical afterwards (FileMan stays the previous default, filemar the default).
+- **Checklist "Second start": done**, the step says `& "{filemar}" C:\Windows`.
+- **Maximize button: done.** GPUI on Windows consumes the release of an element with a click handler, so the
+  system never toggled; filemar toggles itself now, the hit test area stays `Max`. Checked by screenshot and in the
+  self-test (`windows`: a press on the button arms no window move, one click maximizes, a second restores – real
+  clicks through `SendInput`).
+- **Snap keys: no filemar bug.** "Snap windows" is off on the VM (`WindowArrangementActive = 0`); with it off
+  Win+Left / Win+Right and edge dragging do nothing for any app. Win+Up / Win+Down worked already with the old
+  build; on the user's side the RDP client most likely kept the Windows key (it must be set to "on the remote
+  computer"). With Snap turned on for the test, the old and the new build snap left / right and back; the self-test
+  checks all four keys (Left / Right only when Snap is on) and Snap was switched off again. Snap layouts on hover
+  need Snap on as well: not seen on the VM.
+- **Status bar: done.** It took only its content's width (no `w_full`), so the right-hand items and the resize
+  grip followed the text – already after the start, not only after off / on. Self-test check of its width.
+- **Tray option: proposal only, not built** (waits for the user): move the four tray options to General →
+  "Startup and background" next to "Start filemar when you sign in"; keep them usable instead of greyed out –
+  turning one on turns the icon on as well, turning the icon off turns them off (help text says so); rename the
+  page to "Windows and tabs"; a command "Keep running in the notification area" for the palette.
+- **`scripts\ui.ps1`** (new): window screenshots, click / double click / drag, keys through `SendInput` with the
+  Windows key, window positions, `-Id` for one process.
+
+Checks 11–46 of `manual-checks.psd1`:
+
+- 12 Menus by keyboard: passed (F10 shows the bar and opens menus, arrows move, Right on a plain item goes to the
+  next menu, Alt alone highlights "File" like Explorer). Deviation: one Esc closes the menu **and** leaves the
+  bar's keyboard mode (Explorer goes back to the bar first); the self-test expects that on purpose.
+- 13–18 copy engine (progress / cancel, named streams, hidden and system, read-only, long paths, links and
+  junctions): covered by the Windows unit tests of `WindowsFiles` (`windows/files_tests.rs`), passed after the
+  fixes above; pause in the UI not tried.
+- 35 Drive letters (`subst`): **new bug, fixed** – the navigation pane noticed the letter, an open "This PC" did
+  not (only after F5). It reads the drives again now; the self-test group `network` checks it with `subst`.
+- 38 This PC: drives with labels listed (C:, D:, E:, S: share, Z:).
+- Not checkable here: 19 move to another drive, 36 USB stick (no second drive / stick), 25 paste from the RDP host
+  (needs the client side), 26 Outlook (only with the user's mailbox), 10 IME, 8 AltGr (US layout), 32 run as
+  administrator (UAC on the secure desktop: needs the user), 39 share list and 40 network change (the VM is on the
+  company network over RDP; unplugging would end the session), 44–46 plugins (Git / VLC / plugin packages not
+  installed on the VM).
+- Not done yet: 11 focus in dialogs (stopped: the user was working on the desktop and a click and three Tab keys
+  went to another window instead of filemar), 20–24, 27–31, 33, 34, 37, 41–43.
+
+New bugs found on the way:
+
+- The address bar takes "This PC" as a relative path (`C:\Windows\This PC`) instead of the virtual folder.
+- A folder that cannot be read shows the HRESULT as the OS code ("os error -2147024894"); the same conversion as
+  the copy bug above, elsewhere (folder reading).
