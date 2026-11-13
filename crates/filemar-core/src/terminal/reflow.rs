@@ -19,6 +19,8 @@ pub fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)
     let mut rows: Vec<Row> = Vec::with_capacity(old.len());
     let mut new_cursor = (0, 0);
     let mut line: Vec<Cell> = Vec::with_capacity(cols * 2);
+    // Zero-width characters of the line's cells, indexed by their `marks` (rewritten while the rows are joined).
+    let mut marks: Vec<Box<str>> = Vec::new();
     let mut line_cursor: Option<usize> = None;
     for (i, mut row) in old.into_iter().enumerate() {
         let continues = row.wrapped;
@@ -36,14 +38,20 @@ pub fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)
         if i == cursor_abs {
             line_cursor = Some(line.len() + cursor.1);
         }
+        let from = line.len();
         line.extend_from_slice(&row.cells[..keep.min(row.cells.len())]);
+        for cell in line[from..].iter_mut().filter(|c| c.marks != 0) {
+            marks.push(row.take_marks(cell));
+            cell.marks = u16::try_from(marks.len()).unwrap_or(0);
+        }
         if !continues {
-            wrap(&line, cols, line_cursor.take(), &mut rows, &mut new_cursor);
+            wrap(&line, &mut marks, cols, line_cursor.take(), &mut rows, &mut new_cursor);
             line.clear();
+            marks.clear();
         }
     }
     if !line.is_empty() || line_cursor.is_some() {
-        wrap(&line, cols, line_cursor, &mut rows, &mut new_cursor);
+        wrap(&line, &mut marks, cols, line_cursor, &mut rows, &mut new_cursor);
     }
 
     // The screen ends with the last row, but always shows the cursor.
@@ -71,8 +79,16 @@ pub fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)
     (new_cursor.0 - start, new_cursor.1.min(cols - 1))
 }
 
-/// Wraps one logical line into rows of `cols` cells; a double-width character never splits across rows.
-fn wrap(line: &[Cell], cols: usize, cursor: Option<usize>, rows: &mut Vec<Row>, new_cursor: &mut (usize, usize)) {
+/// Wraps one logical line into rows of `cols` cells; a double-width character never splits across rows. `marks`
+/// holds the zero-width characters of the line's cells (a cell's `marks` is its 1-based index).
+fn wrap(
+    line: &[Cell],
+    marks: &mut [Box<str>],
+    cols: usize,
+    cursor: Option<usize>,
+    rows: &mut Vec<Row>,
+    new_cursor: &mut (usize, usize),
+) {
     let mut row = Row::new(cols, Cell::BLANK);
     let mut col = 0;
     let mut i = 0;
@@ -87,9 +103,13 @@ fn wrap(line: &[Cell], cols: usize, cursor: Option<usize>, rows: &mut Vec<Row>, 
         if cursor == Some(i) {
             *new_cursor = (rows.len(), col);
         }
-        row.cells[col] = cell;
+        row.cells[col] = Cell { marks: 0, ..cell };
+        if let Some(m) = (cell.marks != 0).then(|| marks.get_mut(usize::from(cell.marks) - 1)).flatten() {
+            row.set_marks(col, std::mem::take(m));
+        }
         if width == 2 {
-            row.cells[col + 1] = line.get(i + 1).copied().unwrap_or(Cell { attrs: attrs::SPACER, ..cell });
+            let spacer = Cell { attrs: attrs::SPACER, marks: 0, ..cell };
+            row.cells[col + 1] = line.get(i + 1).copied().unwrap_or(spacer);
             i += 1;
         }
         col += width;
@@ -152,6 +172,16 @@ mod tests {
         assert_eq!(g.history.len(), 1);
         assert_eq!(screen_text(&g), ["fghij", "$"]);
         assert_eq!(cursor, (1, 1));
+    }
+
+    #[test]
+    fn marks_move_with_their_cell_into_the_next_row() {
+        let mut g = grid_with(6, 2, &[("abcdq", false), ("$", false)]);
+        g.rows[0].add_mark(4, '\u{323}');
+        reflow(&mut g, 3, 3, (1, 0));
+        assert_eq!(screen_text(&g), ["abc", "dq", "$"]);
+        assert_eq!(g.rows[1].marks(&g.rows[1].cells[1]), "\u{323}");
+        assert_eq!(g.rows[0].cells.iter().filter(|c| c.marks != 0).count(), 0);
     }
 
     #[test]

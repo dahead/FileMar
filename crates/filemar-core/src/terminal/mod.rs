@@ -7,6 +7,7 @@
 mod csi;
 mod grid;
 pub mod input;
+mod marks;
 mod perform;
 mod reflow;
 pub mod shell;
@@ -119,6 +120,8 @@ pub struct Term {
     pub(crate) charsets: [bool; 2],
     pub(crate) gl: usize,
     pub(crate) last_char: char,
+    /// A zero-width joiner was just added to a cell: the next character joins that cell too.
+    pub(crate) joining: bool,
     pub(crate) cursor_shape: CursorShape,
     pub(crate) title: String,
     pub(crate) cwd: Option<String>,
@@ -144,6 +147,7 @@ impl Term {
             charsets: [false; 2],
             gl: 0,
             last_char: ' ',
+            joining: false,
             cursor_shape: CursorShape::Block,
             title: String::new(),
             cwd: None,
@@ -263,6 +267,7 @@ impl Term {
             for cell in row.cells.get(start..end).unwrap_or(&[]) {
                 if cell.attrs & attrs::SPACER == 0 {
                     out.push(cell.ch);
+                    out.push_str(row.marks(cell));
                 }
             }
             if line != to.0 && !row.wrapped {

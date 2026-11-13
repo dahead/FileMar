@@ -5,6 +5,8 @@
 
 use std::collections::VecDeque;
 
+use super::marks::Marks;
+
 /// Cell attributes (bit flags).
 pub mod attrs {
     pub const BOLD: u16 = 1;
@@ -36,14 +38,17 @@ pub struct Cell {
     pub fg: Color,
     pub bg: Color,
     pub attrs: u16,
+    /// Zero-width characters drawn with `ch` (combining marks, the rest of an emoji sequence): 0 for none, else
+    /// the 1-based index into the row's marks ([`Row::marks`]). It fills the cell's padding: a cell stays 16 bytes.
+    pub marks: u16,
 }
 
 impl Cell {
-    pub const BLANK: Cell = Cell { ch: ' ', fg: Color::Default, bg: Color::Default, attrs: 0 };
+    pub const BLANK: Cell = Cell { ch: ' ', fg: Color::Default, bg: Color::Default, attrs: 0, marks: 0 };
 
     /// An empty cell with the background `bg` (erasing keeps the current background, like xterm).
     pub const fn blank(bg: Color) -> Cell {
-        Cell { ch: ' ', fg: Color::Default, bg, attrs: 0 }
+        Cell { bg, ..Cell::BLANK }
     }
 }
 
@@ -62,11 +67,13 @@ pub struct Row {
     pub dirty: bool,
     /// Identity of the row's content, assigned by [`super::Term::stamp_rows`]; equal stamps mean equal content.
     pub stamp: u64,
+    /// The zero-width characters of the row's cells, reached through [`Cell::marks`].
+    pub(super) marks: Marks,
 }
 
 impl Row {
     pub fn new(cols: usize, blank: Cell) -> Row {
-        Row { cells: vec![blank; cols], wrapped: false, dirty: true, stamp: 0 }
+        Row { cells: vec![blank; cols], wrapped: false, dirty: true, stamp: 0, marks: Marks::default() }
     }
 
     /// Clears the row for reuse with `cols` columns (keeps the allocation).
@@ -75,6 +82,7 @@ impl Row {
         self.cells.resize(cols, blank);
         self.wrapped = false;
         self.dirty = true;
+        self.marks = Marks::default();
     }
 
     /// Drops trailing blank cells (with the default background and no attributes) and their memory: a history row
@@ -88,11 +96,15 @@ impl Row {
         if self.cells.capacity() - len >= TRIM_SLACK {
             self.cells.shrink_to_fit();
         }
+        self.compact_marks();
     }
 
     /// The text of the row without trailing blanks.
     pub fn text_len(&self) -> usize {
-        self.cells.iter().rposition(|c| c.ch != ' ' || c.attrs & attrs::SPACER != 0).map_or(0, |i| i + 1)
+        self.cells
+            .iter()
+            .rposition(|c| c.ch != ' ' || c.attrs & attrs::SPACER != 0 || c.marks != 0)
+            .map_or(0, |i| i + 1)
     }
 }
 
@@ -326,6 +338,11 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cell_stays_sixteen_bytes() {
+        assert_eq!(std::mem::size_of::<Cell>(), 16);
+    }
 
     #[test]
     fn history_rows_keep_only_what_they_show() {

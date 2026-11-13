@@ -18,11 +18,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 - One release run of three failed the memory budget (own memory 49.5 MB right after the start instead of 14 MB,
   122.8 MB with the 100k virtual folder); the cause was not found.
 
-## Terminal
-
-- Zero-width characters without a precomposed form (combining marks no single character stands for, zero-width
-  joiners of emoji sequences) are still dropped. `crates/filemar-core/src/terminal/perform.rs`
-
 ## Performance
 
 - Photos larger than 42 megapixels get no own thumbnail (decode budget); a decoder that scales JPEGs while decoding
