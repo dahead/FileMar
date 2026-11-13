@@ -36,6 +36,8 @@ pub struct NetSnapshot {
     pub drives: Vec<Location>,
     /// Volumes that are present but not mounted (Linux).
     pub volumes: Vec<filemar_platform::Volume>,
+    /// Counts the rounds that found other drives or network locations (lists of "This PC" read again).
+    pub drives_changed: u64,
 }
 
 pub struct NetworkMonitor {
@@ -161,11 +163,10 @@ fn run(
         }
         let changed = {
             let mut current = lock(snapshot);
-            let changed = current.states != states
-                || current.locations != locations
-                || current.drives != drives
-                || current.volumes != volumes;
-            *current = Arc::new(NetSnapshot { ready: true, locations, states, drives, volumes });
+            let other_drives = current.locations != locations || current.drives != drives;
+            let changed = other_drives || current.states != states || current.volumes != volumes;
+            let drives_changed = current.drives_changed + u64::from(other_drives);
+            *current = Arc::new(NetSnapshot { ready: true, locations, states, drives, volumes, drives_changed });
             changed
         };
         if changed {

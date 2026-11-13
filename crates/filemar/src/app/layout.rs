@@ -34,6 +34,7 @@ impl Render for Root {
         if let Some(message) = Shared::get(cx).network.take_message() {
             self.show_message(message, true, cx);
         }
+        self.follow_drives(cx);
         let content: AnyElement = match self.tabs.active_list().cloned() {
             Some(list) => list.into_any_element(),
             None => div().into_any_element(),
@@ -139,6 +140,22 @@ impl Render for Root {
 }
 
 impl Root {
+    /// Drives or network locations came or went: the tabs showing "This PC" read it again (a letter from `subst` or
+    /// a mapped share showed up in the navigation pane only).
+    fn follow_drives(&mut self, cx: &mut Context<Self>) {
+        let seen = Shared::get(cx).network.snapshot().drives_changed;
+        if std::mem::replace(&mut self.chrome.drives_seen, seen) == seen {
+            return;
+        }
+        for list in self.tabs.tabs.iter().filter_map(|tab| tab.list.clone()) {
+            list.update(cx, |l, cx| {
+                if filemar_core::virtual_folder::is_this_pc(l.folder()) {
+                    l.refresh(cx);
+                }
+            });
+        }
+    }
+
     pub(super) fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut status = String::new();
         let mut message = None;

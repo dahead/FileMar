@@ -1,7 +1,8 @@
 //! `FILEMAR_BENCH_ONLY=network`: the network monitor checks every network drive / mount within its time limit,
 //! "This PC" loads fast and lists the drives, a folder that cannot be read shows its error at once; a network
 //! location reported offline (simulated, no mapping is changed) is marked unreachable, opening it from the sidebar
-//! shows a message instead of waiting, and it is reachable again once the simulation ends.
+//! shows a message instead of waiting, and it is reachable again once the simulation ends. Windows: a drive letter
+//! made with `subst` appears in an open "This PC" and goes again.
 
 use super::super::check::{Env, Flow, StepFn, act, frames, loaded, step};
 use super::fs_util;
@@ -16,6 +17,8 @@ pub struct State {
     started: Option<Instant>,
     /// The network location taken offline, if there is one.
     offline: Option<PathBuf>,
+    /// The drive letter made with `subst` (Windows).
+    letter: Option<char>,
 }
 
 fn locations(e: &Env, group: LocationGroup) -> Vec<filemar_platform::Location> {
@@ -105,7 +108,49 @@ pub fn steps() -> Vec<StepFn<State>> {
                 let back = reachable(e, &path) == Some(true);
                 e.check(&format!("Back online {}: reachable again", path.display()), back, "");
             }
+            e.open_tab(PathBuf::from(THIS_PC));
+        }),
+        loaded(),
+        // A letter from `subst` sends no device broadcast to the list: "This PC" showed it only after F5.
+        act(|s: &mut State, e| {
+            s.letter = ('P'..='Y').rev().find(|c| !std::path::Path::new(&format!("{c}:\\")).exists());
+            let made = s.letter.is_some_and(|c| subst(&[&format!("{c}:"), &s.root.to_string_lossy()]));
+            if !made {
+                s.letter = None;
+                e.note("no subst here (or no free letter): the drive letter checks are skipped");
+            }
+        }),
+        until_letter(true),
+        act(|s: &mut State, e| {
+            let Some(c) = s.letter else { return };
+            let (shown, names) = (shows_letter(e, c), e.list_names().0.join(", "));
+            e.check(&format!("subst {c}: shows up in an open This PC"), shown, names);
+            subst(&[&format!("{c}:"), "/d"]);
+        }),
+        until_letter(false),
+        act(|s: &mut State, e| {
+            if let Some(c) = s.letter.take() {
+                let (shown, names) = (shows_letter(e, c), e.list_names().0.join(", "));
+                e.check(&format!("subst {c}: /d: gone from This PC"), !shown, names);
+            }
             fs_util::remove_tree(&s.root);
         }),
     ]
+}
+
+/// Runs `subst` with `args`; false where there is no such program or it failed.
+fn subst(args: &[&str]) -> bool {
+    std::process::Command::new("subst").args(args).status().is_ok_and(|s| s.success())
+}
+
+fn shows_letter(e: &mut Env, letter: char) -> bool {
+    e.list_names().0.iter().any(|name| name.contains(&format!("({letter}:)")))
+}
+
+/// Waits up to 8 s for the subst letter to be listed (`true`) or gone.
+fn until_letter(listed: bool) -> StepFn<State> {
+    step(move |s: &mut State, e| {
+        let waiting = s.letter.is_some_and(|c| shows_letter(e, c) != listed);
+        if e.wait_while(waiting, Duration::from_secs(8)) { Flow::Wait } else { Flow::Next }
+    })
 }
