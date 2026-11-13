@@ -76,12 +76,16 @@ fn batch_arg(out: &mut String, arg: &str) -> io::Result<()> {
         if c == '\\' {
             backslashes += 1;
         } else {
-            backslashes = 0;
             match c {
-                '"' => out.push('"'),
+                // Backslashes before a quote would escape it for the program: doubled, they stay backslashes.
+                '"' => {
+                    out.extend(std::iter::repeat_n('\\', backslashes));
+                    out.push('"');
+                }
                 '%' => out.push_str("%%cd:~,"),
                 _ => {}
             }
+            backslashes = 0;
         }
         out.push(c);
     }
@@ -128,6 +132,8 @@ mod tests {
     fn batch_files_get_quotes_doubled_and_no_line_breaks() {
         assert_eq!(line("a.bat", &["say \"hi\" & calc"]), "\"say \"\"hi\"\" & calc\"");
         assert_eq!(line("a.bat", &["C:\\dir\\"]), "\"C:\\dir\\\\\"");
+        // A backslash before a quote: doubled, so the program reads `\` and `"` (`\""` would be an escaped quote).
+        assert_eq!(line("a.bat", &["back\\\"slash", "x"]), "\"back\\\\\"\"slash\" \"x\"");
         let args = vec!["a\nb".to_owned()];
         assert!(windows_line(Path::new("a.bat"), &args).is_err());
         assert!(windows_line(Path::new("a.exe"), &args).is_ok());
