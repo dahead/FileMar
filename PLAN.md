@@ -89,6 +89,9 @@ Planned (user, 2026-11-13); starts when the user starts it.
 
 ## Todo (no phase yet)
 
+- [ ] **Language plugin** (user, 2026-11-13): a plugin that adds UI languages – several – from external gettext
+  files (`<code>.po`), next to the languages built into filemar. The core knows only its built-in catalogs today
+  (`i18n::Language` indexes them); a plugin API way to hand filemar catalogs is needed (API change, propose first).
 - [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
   61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
 - [ ] **Mouse-down lost while filemar is starved of CPU** (headless sway, 2026-11-13): with filemar stopped 90 % of
