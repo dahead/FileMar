@@ -251,11 +251,12 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
             );
         },
     );
-    // The memory held with the folder shown and selected, not the selection request's short peak: the allocator
-    // gives freed memory back after its purge delay.
+    // The memory held with the folder shown and selected, not the selection request's short peak: freed memory goes
+    // back first, as it does once filemar is idle.
     v.push(super::super::check::sleep(Duration::from_secs(1)));
     v.push(checked(|_, e| {
         let budget = super::super::memory::BUDGET_MB;
+        crate::allocator::release_free_memory();
         let own = crate::allocator::own_memory(e.shared().platform).map(|b| b as f64 / (1024.0 * 1024.0));
         let ok = own.is_none_or(|mb| mb <= budget);
         let detail =

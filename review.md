@@ -15,8 +15,11 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 - The `render` check "A change of the list alone builds no bar" fails on Linux: 5 bars built in 30 frames, one
   `Root` notify during the list-only frames (every bar observes `Root`).
-- One release run of three failed the memory budget (own memory 49.5 MB right after the start instead of 14 MB,
-  122.8 MB with the 100k virtual folder); the cause was not found.
+- One release run of three (2026-11-12, Linux) had 49.5 MB own memory right after the start instead of 14 MB and
+  failed the budget with the 100k virtual folder (122.8 MB). Not reproduced in seven runs on 2026-11-13. THP is
+  ruled out (filemar turns it off for the process); freed memory that mimalloc had not purged yet made the figures
+  vary by up to ~20 MB, and every figure now gives freed memory back first. Should the start figure jump again, it
+  is memory still in use.
 
 ## Performance
 

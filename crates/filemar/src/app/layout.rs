@@ -16,6 +16,7 @@ use gpui::{
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let bench_frame = crate::bench::frame::begin();
+        crate::allocator::activity(cx);
         crate::anim::probe_renderer(window);
         self.sync_chrome(window, cx);
         crate::drop::begin_frame();
