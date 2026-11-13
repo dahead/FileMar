@@ -5,7 +5,8 @@
 //! Every release publishes one manifest per target (`filemar-update-<os>-<arch>.json`, written by
 //! `scripts/deploy.*`) listing its packages: `zip` (Windows), `tarball` and `appimage` (Linux), each with size and
 //! SHA-256 of the package and of the program file inside it, and the companion files that ship next to the program
-//! (the plugin host) with theirs. Package addresses are relative to the manifest.
+//! (the plugin host) and the files of the plugins that come with filemar with theirs. Package addresses are relative
+//! to the manifest.
 
 mod install;
 pub mod plugin;
@@ -14,7 +15,10 @@ mod tar;
 #[cfg(test)]
 mod tests;
 
-pub use install::{cleanup, companion_path, prepare, rollback, sibling, swap};
+pub use install::{
+    bundled_plugins_dir, cleanup, cleanup_tree, companion_path, install_targets, plugin_file_path, prepare, rollback,
+    sibling, swap,
+};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -126,6 +130,11 @@ pub struct Package {
     /// Files installed next to the program (`filemar-plugin-host`); not in an AppImage, which holds them inside.
     #[serde(default)]
     pub companions: Vec<PackageFile>,
+    /// Files of the plugins that come with filemar (`plugins/<id>/…` in the package), installed into the program's
+    /// plugin folder ([`bundled_plugins_dir`]); not in an AppImage, which holds them inside. Versions of filemar
+    /// before this field ignore it.
+    #[serde(default)]
+    pub plugin_files: Vec<PackageFile>,
 }
 
 /// A companion file of a package: installed next to the program under its own file name.
@@ -173,7 +182,8 @@ pub fn parse_manifest(
         return Err(t("The release notes do not name the program file in the package.").to_owned());
     }
     let program = Path::new("filemar");
-    if package.companions.iter().any(|f| f.sha256.trim().is_empty() || companion_path(program, f).is_none()) {
+    if install_targets(program, &package).into_iter().any(|(target, f)| f.sha256.trim().is_empty() || target.is_none())
+    {
         return Err(t("The release notes contain no download address or checksums – update rejected.").to_owned());
     }
     package.url = resolve(location, package.url.trim());

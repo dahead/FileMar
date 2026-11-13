@@ -173,6 +173,7 @@ fn prepare_takes_the_program_out_of_a_tarball() {
         exe: "filemar-1.0.0/filemar".into(),
         exe_sha256: sha(&exe),
         companions: Vec::new(),
+        plugin_files: Vec::new(),
     };
     let new_exe = dir.path().join("filemar.new");
     prepare(&download, PackageKind::Tarball, &package, &new_exe, &Control::new()).expect("prepared");
@@ -277,4 +278,90 @@ fn companion_names_must_be_plain_file_names() {
     );
     assert_eq!(companion_path(exe, &file("filemar-1.0/..")), None);
     assert_eq!(companion_path(exe, &file("x/filemar")), None);
+}
+
+#[test]
+fn bundled_plugins_live_in_lib_for_a_program_in_bin() {
+    let plugins = |exe: &str| bundled_plugins_dir(Path::new(exe));
+    assert_eq!(plugins("/usr/local/bin/filemar"), Path::new("/usr/local/lib/filemar/plugins"));
+    assert_eq!(plugins("/opt/filemar/filemar"), Path::new("/opt/filemar/plugins"));
+    assert_eq!(plugins("filemar"), Path::new("plugins"));
+}
+
+#[test]
+fn plugin_files_stay_below_the_plugin_folder() {
+    let exe = Path::new("/home/u/.local/bin/filemar");
+    let file = |path: &str| PackageFile { path: path.into(), sha256: "ab".into() };
+    let lib = Path::new("/home/u/.local/lib/filemar/plugins");
+    assert_eq!(
+        plugin_file_path(exe, &file("filemar-1.0/plugins/git/i18n/de.toml")),
+        Some(lib.join("git/i18n/de.toml"))
+    );
+    assert_eq!(plugin_file_path(exe, &file("plugins/git/plugin.toml")), Some(lib.join("git/plugin.toml")));
+    for bad in ["plugins/git", "filemar-1.0/plugins/../x/y", "a/b/plugins/git/x", "filemar-1.0/git/x", "plugins/c:/x"] {
+        assert_eq!(plugin_file_path(exe, &file(bad)), None, "{bad}");
+    }
+}
+
+#[test]
+fn prepare_and_swap_put_plugin_files_into_their_folders() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in [("filemar.exe", b"exe".as_slice()), ("plugins/git/plugin.toml", b"git")] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).expect("entry");
+        zip.write_all(bytes).expect("write");
+    }
+    let bytes = zip.finish().expect("zip").into_inner();
+    let download = dir.path().join("f.zip");
+    fs::write(&download, &bytes).expect("write");
+    let package = Package {
+        sha256: sha(&bytes),
+        exe: "filemar.exe".into(),
+        exe_sha256: sha(b"exe"),
+        plugin_files: vec![PackageFile { path: "plugins/git/plugin.toml".into(), sha256: sha(b"git") }],
+        ..Default::default()
+    };
+    let (target, new_exe) = (dir.path().join("filemar.exe"), dir.path().join("filemar.exe.new"));
+    fs::write(&target, b"old").expect("write");
+    prepare(&download, PackageKind::Zip, &package, &new_exe, &Control::new()).expect("prepared");
+    let manifest = dir.path().join("plugins/git/plugin.toml");
+    let files: Vec<_> = install_targets(&target, &package).into_iter().filter_map(|(t, _)| t).collect();
+    assert_eq!(files, std::slice::from_ref(&manifest));
+    swap(&target, &new_exe, &files).expect("swap");
+    assert_eq!(fs::read(&manifest).expect("read"), b"git");
+    fs::write(sibling(&manifest, ".old"), b"left over").expect("write");
+    assert!(cleanup_tree(&dir.path().join("plugins")));
+    assert!(!sibling(&manifest, ".old").exists() && manifest.exists());
+}
+
+#[test]
+fn prepare_takes_every_file_out_of_a_tarball_in_one_pass() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut tar = Vec::new();
+    tar_entry(&mut tar, b'0', "filemar-1.0.0", "filemar", b"exe");
+    tar_entry(&mut tar, b'0', "filemar-1.0.0", "filemar-plugin-host", b"host");
+    tar_entry(&mut tar, b'0', "filemar-1.0.0/plugins/git", "plugin.toml", b"git");
+    tar.extend_from_slice(&[0u8; 1024]);
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    gz.write_all(&tar).expect("gzip");
+    let bytes = gz.finish().expect("gzip");
+    let download = dir.path().join("f.tar.gz");
+    fs::write(&download, &bytes).expect("write");
+    let file = |path: &str, data: &[u8]| PackageFile { path: path.into(), sha256: sha(data) };
+    let mut package = Package {
+        sha256: sha(&bytes),
+        exe: "filemar-1.0.0/filemar".into(),
+        exe_sha256: sha(b"exe"),
+        companions: vec![file("filemar-1.0.0/filemar-plugin-host", b"host")],
+        plugin_files: vec![file("filemar-1.0.0/plugins/git/plugin.toml", b"git")],
+        ..Default::default()
+    };
+    let new_exe = dir.path().join("filemar.new");
+    prepare(&download, PackageKind::Tarball, &package, &new_exe, &Control::new()).expect("prepared");
+    assert_eq!(fs::read(dir.path().join("filemar-plugin-host.new")).expect("read"), b"host");
+    assert_eq!(fs::read(dir.path().join("plugins/git/plugin.toml.new")).expect("read"), b"git");
+    package.plugin_files.push(file("filemar-1.0.0/plugins/tags/plugin.toml", b"tags"));
+    let error = prepare(&download, PackageKind::Tarball, &package, &new_exe, &Control::new()).expect_err("missing");
+    assert!(error.contains("plugins/tags/plugin.toml"), "{error}");
+    assert!(!dir.path().join("plugins/git/plugin.toml.new").exists());
 }

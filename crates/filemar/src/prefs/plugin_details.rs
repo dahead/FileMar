@@ -1,9 +1,11 @@
 //! The details of one plugin on the plugins page: description, author, web site, folders, its commands with their
-//! shortcuts, the update state with "Check for updates", "Remove" (to the trash), and its log, newest line first.
+//! shortcuts, the update state with "Check for updates", "Remove" (to the trash; not for a plugin that comes with
+//! filemar), and its log, newest line first.
 
 use super::SettingsDialog;
 use super::plugins::{hash, remove};
 use crate::commands::keymap;
+use crate::plugins::bundled::Source;
 use crate::plugins::updates::{self, UpdateState};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
@@ -52,6 +54,13 @@ pub fn details(i: usize, update: Option<&UpdateState>, p: &'static Palette, cx: 
         out = out.child(field(t("Data folder"), help_text(plugins.data_dir(&manifest.id).display().to_string(), p)));
     }
     out = out.child(field(t("Folder"), help_text(plugin.dir.display().to_string(), p)));
+    if plugin.source.ships() {
+        let origin = match plugin.source {
+            Source::Update => t("Comes with filemar; this is a newer version from its updates."),
+            _ => t("Comes with filemar."),
+        };
+        out = out.child(field(t("Source"), help_text(origin, p)));
+    }
     if let Some(id) = plugin.id() {
         let commands: Vec<_> = plugins.contributions.commands().iter().filter(|c| c.plugin == id).collect();
         if !commands.is_empty() {
@@ -99,14 +108,18 @@ pub fn details(i: usize, update: Option<&UpdateState>, p: &'static Palette, cx: 
             },
         )));
     }
-    buttons = buttons.child(if busy {
-        crate::widgets::controls::disabled_button(("plugin-remove", key), t("Remove"), p)
-    } else {
-        button(("plugin-remove", key), t("Remove"), p).on_click(cx.listener(move |this, _, _, cx| {
-            this.plugins.expanded = None;
-            remove(i, cx);
-        }))
-    });
+    // A plugin that comes with filemar belongs to the program; only its update can be removed.
+    if plugin.source != Source::Bundled {
+        let label = if plugin.source == Source::Update { t("Remove update") } else { t("Remove") };
+        buttons = buttons.child(if busy {
+            crate::widgets::controls::disabled_button(("plugin-remove", key), label, p)
+        } else {
+            button(("plugin-remove", key), label, p).on_click(cx.listener(move |this, _, _, cx| {
+                this.plugins.expanded = None;
+                remove(i, cx);
+            }))
+        });
+    }
     out = out.child(buttons);
     out.child(log(i, key, p, cx))
 }

@@ -43,8 +43,15 @@ address bar and filled by a viewer provider (text the user may edit and save, or
 ## In filemar
 
 - **Folders:** `<config>/plugins/<folder>/` holds an installed plugin, `<config>/plugin-data/<id>/` its data
-  (`<config>` is filemar's config folder, `FILEMAR_CONFIG_DIR`). The plugin folder is read once at start, on a
-  worker thread. The host process (`filemar-plugin-host`, next to the `filemar` program) starts only while at
+  (`<config>` is filemar's config folder, `FILEMAR_CONFIG_DIR`). filemar's own plugins come with the program, in
+  the program's plugin folder (`<prefix>/lib/filemar/plugins` when the program is in a `bin` folder, else `plugins`
+  next to it; `plugins/bundled.rs`): installers and the self-update replace them with the program, so they always
+  fit its API. They are off until the user turns them on (setting `plugins_on`) or the setup turned them all on
+  (`setup.toml` in that folder with `enabled = true`: `install.sh --enable-plugins`, `install.ps1
+  -EnablePlugins`); `plugins_off` wins over both. A copy of one in the user's folder (a plugin update, or added by
+  the user) is used instead when it can run here and is at least as new; it runs unless turned off, like every
+  plugin there. A plugin update of a plugin that comes with filemar goes into the user's folder (and stays off if
+  that plugin was off). Both folders are read once at start, on a worker thread. The host process (`filemar-plugin-host`, next to the `filemar` program) starts only while at
   least one plugin should run; the self-test (`FILEMAR_BENCH`) starts plugins only for its group `plugins` (the
   fault plugin, see Tests).
 - **Commands** get filemar's id `plugin.<plugin id>.<command id>`. They show in the command palette (Ctrl+P and
@@ -97,7 +104,9 @@ address bar and filled by a viewer provider (text the user may edit and save, or
   or a `plugin.toml`; the file is unpacked into a staging folder and checked (manifest, compatible, library
   present), then a card shows name, version, author, web site and the warning that a plugin runs with the user's
   rights, with "Install" (or "Replace version x" for an installed id). "Remove" moves the plugin's folder to the
-  trash (its data folder stays). The keyboard shortcuts page lists the plugin commands in a section of their own.
+  trash (its data folder stays). A plugin that comes with filemar has no "Remove" (its details say "Comes with
+  filemar."); a newer copy of one in the user's folder has "Remove update", which brings back the one that comes
+  with filemar. The keyboard shortcuts page lists the plugin commands in a section of their own.
 - **Changing files while filemar runs** (`plugins/manage.rs`): a loaded library cannot be replaced (Windows locks
   it; on Linux a Rust library stays mapped after `dlclose`, and loading the same path again would give the old
   code), so installing, replacing and removing first stop the host: filemar sends an empty plugin list, the
@@ -361,8 +370,9 @@ may name another `update_key`; it counts from the next update on.
 ## filemar's own plugins (`plugins/`)
 
 Each folder below `plugins/` is a plugin crate of the workspace (`cdylib`, only the public API) with its
-`plugin.toml` and `i18n/de.toml`. They are not part of filemar's packages: users install them as packages from
-Settings → Plugins, and they update themselves through their `update_url` (the Codeberg release `plugins`).
+`plugin.toml` and `i18n/de.toml`. They come with filemar – every package carries them, installed in the program's
+plugin folder and off until turned on – and are also released on their own: they update through their `update_url` (the Codeberg
+release `plugins`), and other users can add a package from Settings → Plugins.
 `scripts/plugins.py build` writes filemar's release key (`assets/update-key.pub`) as `update_key` into each
 package's `plugin.toml`, and `plugins.py publish` signs the update files with it (`docs/releases.md`, "Signing").
 
@@ -382,6 +392,9 @@ package's `plugin.toml`, and `plugins.py publish` signs the update files with it
 Building and publishing (`scripts/plugins.py`, Windows and Linux; the version is the one in `plugin.toml`, its
 `Cargo.toml` must say the same):
 
+- `python scripts/plugins.py stage DIR [ID …]` – release build, each plugin unpacked into `DIR/<id>/` (manifest
+  with `update_key`, library, `i18n/`), nothing in `dist/`. `scripts/build.*` stage all of them into
+  `publish/plugins/`, from where the packages and installers take them. `CARGO_TARGET_DIR` is honored.
 - `python scripts/plugins.py build [--notes TEXT] [--install DIR] [ID …]` – release build, then per plugin
   `dist/plugins/<id>-<version>-<os>-<arch>.zip` and the update file `dist/plugins/<id>.json` (packages of other
   targets of the same version stay in it). `--install DIR` unpacks the packages into `DIR/<id>/`, e.g.
@@ -672,9 +685,11 @@ plugin list ends the host (waiting until the process is gone) and is answered wi
 ## Shipping
 
 `filemar-plugin-host` ships next to `filemar` in every package (Windows ZIP, Linux tarball and release ZIP,
-AppImage under `usr/bin/`, `.deb` in `/usr/bin`); `install.sh` installs both. The self-update replaces both
-together (the manifest lists the host under `companions`, see `docs/releases.md`): a host of another build is
-refused by the handshake. Build both with `cargo build` at the workspace root (or `-p filemar -p
+AppImage under `usr/bin/`, `.deb` in `/usr/bin`); `install.sh` installs both. filemar's own plugins ship with them
+(`plugins/<id>/` next to the program in the ZIPs and the tarball, `usr/lib/filemar/plugins/` in the AppImage and
+the `.deb`; `install.sh` puts them into `<prefix>/lib/filemar/plugins`, `install.ps1` into `plugins\` next to
+`filemar.exe`). The self-update replaces all of them together (the manifest lists the host under `companions` and
+the plugins' files under `plugin_files`): a host of another build is refused by the handshake. Build both with `cargo build` at the workspace root (or `-p filemar -p
 filemar-plugin-host`); `cargo run -p filemar` builds only filemar.
 
 ## Tests

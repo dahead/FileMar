@@ -1,4 +1,4 @@
-//! Just enough of tar to take one regular file out of a `.tar.gz` update package: ustar names with prefix, GNU
+//! Just enough of tar to take regular files out of a `.tar.gz` update package: ustar names with prefix, GNU
 //! long names, octal and base-256 sizes. Everything else is skipped.
 
 use std::io::{self, Read, Write};
@@ -9,11 +9,28 @@ const BLOCK: usize = 512;
 /// Returns false when the archive has no such file.
 pub fn extract_one(archive: &mut dyn Read, wanted: &str, out: &mut dyn Write) -> io::Result<bool> {
     let wanted = wanted.trim_start_matches("./");
+    let mut found = false;
+    for_each_file(archive, &mut |name, size, entry| {
+        if name == wanted {
+            copy_entry(entry, size, out)?;
+            found = true;
+        }
+        Ok(!found)
+    })?;
+    Ok(found)
+}
+
+/// Hands every regular file of `archive` to `visit` in one pass: its path (`./` taken off), its size and its data
+/// (what `visit` does not read is skipped). Stops when `visit` returns false or the archive ends.
+pub fn for_each_file(
+    archive: &mut dyn Read,
+    visit: &mut dyn FnMut(&str, u64, &mut dyn Read) -> io::Result<bool>,
+) -> io::Result<()> {
     let mut header = [0u8; BLOCK];
     let mut long_name: Option<Vec<u8>> = None;
     loop {
         if !read_block(archive, &mut header)? || header.iter().all(|&b| b == 0) {
-            return Ok(false);
+            return Ok(());
         }
         let size = parse_size(&header[124..136])?;
         let kind = header[156];
@@ -32,15 +49,27 @@ pub fn extract_one(archive: &mut dyn Read, wanted: &str, out: &mut dyn Write) ->
             Some(name) => name,
             None => header_name(&header),
         };
-        let name = String::from_utf8_lossy(&name);
-        if (kind == b'0' || kind == 0) && name.trim_start_matches("./") == wanted {
-            let copied = io::copy(&mut archive.take(size), out)?;
-            if copied != size {
-                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "tar entry is cut off"));
+        if kind == b'0' || kind == 0 {
+            let name = String::from_utf8_lossy(&name);
+            let mut entry = archive.take(size);
+            let more = visit(name.trim_start_matches("./"), size, &mut entry)?;
+            let rest = entry.limit();
+            skip(archive, rest + padding(size))?;
+            if !more {
+                return Ok(());
             }
-            return Ok(true);
+        } else {
+            skip(archive, size + padding(size))?;
         }
-        skip(archive, size + padding(size))?;
+    }
+}
+
+/// Copies an entry of `size` bytes to `out`; an error if the archive ends before.
+pub fn copy_entry(entry: &mut dyn Read, size: u64, out: &mut dyn Write) -> io::Result<()> {
+    if io::copy(entry, out)? == size {
+        Ok(())
+    } else {
+        Err(io::Error::new(io::ErrorKind::UnexpectedEof, "tar entry is cut off"))
     }
 }
 

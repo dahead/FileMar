@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Packs the filemar built by scripts/build.sh (./publish) for Linux into ./dist; it does not build:
-#   filemar-<v>-linux-<arch>.tar.gz     tarball (top folder filemar-<v>/, with SHA256SUMS.txt)
+#   filemar-<v>-linux-<arch>.tar.gz     tarball (top folder filemar-<v>/ with the plugins in plugins/<id>/ and
+#                                       SHA256SUMS.txt)
 #   filemar-<v>-<arch>.AppImage         when appimagetool is found ($APPIMAGETOOL or PATH)
 #   filemar_<v>-1_<debarch>.deb         with --deb (cargo-deb)
 #   filemar-update-linux-<arch>.json    update manifest, written last (see docs/releases.md)
@@ -35,6 +36,9 @@ exe="$root/publish/filemar"
 host="$root/publish/filemar-plugin-host"
 [[ -x "$exe" ]] || { echo "no program at $exe (run scripts/build.sh first)" >&2; exit 1; }
 [[ -x "$host" ]] || { echo "no plugin host at $host (run scripts/build.sh first)" >&2; exit 1; }
+# filemar's own plugins come with it (off until turned on); the self-update replaces them with the program.
+plugins="$root/publish/plugins"
+[[ -d "$plugins" ]] || { echo "no plugins at $plugins (run scripts/build.sh first)" >&2; exit 1; }
 
 version="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}' "$root/Cargo.toml")"
 [[ -n "$version" ]] || { echo "no version found in [workspace.package] of Cargo.toml" >&2; exit 1; }
@@ -67,8 +71,10 @@ install -m 755 "$host" "$stage/$top/filemar-plugin-host"
 install -m 755 "$root/scripts/install.sh" "$stage/$top/install.sh"
 install -m 644 "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$stage/$top/"
 [[ -f "$root/README.md" ]] && install -m 644 "$root/README.md" "$stage/$top/"
+cp -r "$plugins" "$stage/$top/plugins"
+chmod -R u=rwX,go=rX "$stage/$top/plugins"
 (cd "$stage/$top" && sha256sum filemar filemar-plugin-host install.sh filemar.desktop filemar.png \
-    $([[ -f README.md ]] && echo README.md) > SHA256SUMS.txt)
+    $([[ -f README.md ]] && echo README.md) $(find plugins -type f | LC_ALL=C sort) > SHA256SUMS.txt)
 exe_sha="$(sha "$stage/$top/filemar")"
 host_sha="$(sha "$stage/$top/filemar-plugin-host")"
 tar --format=gnu --owner=0 --group=0 --numeric-owner -C "$stage" -czf "$dist/$tarball" "$top"
@@ -82,6 +88,9 @@ if [[ -n "$tool" && -x "$tool" ]]; then
     mkdir -p "$appdir/usr/bin"
     install -m 755 "$exe" "$appdir/usr/bin/filemar"
     install -m 755 "$host" "$appdir/usr/bin/filemar-plugin-host"
+    # A program in usr/bin finds the plugins that come with it in usr/lib/filemar/plugins.
+    mkdir -p "$appdir/usr/lib/filemar"
+    cp -r "$stage/$top/plugins" "$appdir/usr/lib/filemar/plugins"
     install -m 644 "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$appdir/"
     ln -s filemar.png "$appdir/.DirIcon"
     ln -s usr/bin/filemar "$appdir/AppRun"
@@ -129,8 +138,15 @@ tar_sha="$(sha "$dist/$tarball")"
     printf '  "packages": {\n'
     printf '    "tarball": { "url": "%s", "size": %s, "sha256": "%s", "exe": "%s", "exe_sha256": "%s",\n' \
         "$tarball" "$(size "$dist/$tarball")" "$tar_sha" "$top/filemar" "$exe_sha"
-    printf '                 "companions": [ { "path": "%s", "sha256": "%s" } ] }' \
+    printf '                 "companions": [ { "path": "%s", "sha256": "%s" } ],\n' \
         "$top/filemar-plugin-host" "$host_sha"
+    printf '                 "plugin_files": ['
+    sep=""
+    while read -r sum file; do
+        printf '%s\n                   { "path": "%s", "sha256": "%s" }' "$sep" "$top/$file" "$sum"
+        sep=","
+    done < <(grep ' plugins/' "$stage/$top/SHA256SUMS.txt")
+    printf ' ] }'
     if [[ "$built_appimage" == 1 ]]; then
         app_sha="$(sha "$dist/$appimage")"
         printf ',\n    "appimage": { "url": "%s", "size": %s, "sha256": "%s", "exe": "", "exe_sha256": "%s" }' \

@@ -5,6 +5,7 @@
 
 use super::rows::{Rows, update_settings};
 use super::{Msg, SettingsDialog, plugin_details};
+use crate::plugins::bundled::Source;
 use crate::plugins::manage::{self, Change};
 use crate::plugins::package::Staged;
 use crate::plugins::updates::{self, UpdateState};
@@ -17,8 +18,8 @@ use filemar_core::i18n::t;
 use filemar_core::settings::{PluginOff, Settings};
 use filemar_core::tf;
 use gpui::{
-    Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions, Rgba,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    BorrowAppContext as _, Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    PathPromptOptions, Rgba, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use std::path::PathBuf;
 
@@ -233,11 +234,13 @@ fn offer_card(offer: &Staged, p: &Palette, cx: &mut Context<SettingsDialog>) -> 
             .pt(px(4.0))
             .child(primary_button("install-plugin", action, p).on_click(cx.listener(|this, _, _, cx| {
                 let Some(staged) = this.plugins.offer.take() else { return };
-                let plugins = &Shared::get(cx).plugins;
-                let target = match plugins.plugin(&staged.manifest.id) {
-                    Some(installed) => installed.dir.clone(),
-                    None => plugins.folder.join(&staged.manifest.id),
-                };
+                let target = Shared::get(cx).plugins.install_target(&staged.manifest.id);
+                let id = staged.manifest.id.clone();
+                cx.update_global::<Shared, _>(|s, _| {
+                    if s.plugins.keep_off(&id, &mut s.settings) {
+                        s.save_settings();
+                    }
+                });
                 manage::request(Change::Install { staged, target }, cx);
             })))
             .child(button("cancel-plugin", t("Cancel"), p).on_click(cx.listener(|this, _, _, cx| {
@@ -345,14 +348,21 @@ pub(super) fn hash(text: &str) -> usize {
     h.finish() as usize
 }
 
-/// Removes plugin `i` of the installed list (moved to the trash once the host stopped).
+/// Removes plugin `i` of the installed list (moved to the trash once the host stopped). Removing an update of a
+/// plugin that comes with filemar brings that one back, as it was turned on or off.
 pub(super) fn remove(i: usize, cx: &mut gpui::App) {
-    let Some((dir, name, id)) =
-        Shared::get(cx).plugins.installed.get(i).map(|p| (p.dir.clone(), p.name(), p.id().map(str::to_owned)))
+    let Some((dir, name, id, source)) = Shared::get(cx)
+        .plugins
+        .installed
+        .get(i)
+        .map(|p| (p.dir.clone(), p.name(), p.id().map(str::to_owned), p.source))
     else {
         return;
     };
-    if let Some(id) = id {
+    if source == Source::Bundled {
+        return;
+    }
+    if let Some(id) = id.filter(|_| !source.ships()) {
         update_settings(cx, |s| _ = s.plugins_off.remove(&id));
     }
     manage::request(Change::Remove { dir, name }, cx);

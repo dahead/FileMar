@@ -157,6 +157,7 @@ Provider kinds (`ProviderKind`): `Icon`, `Thumbnail`, `Preview` (`Provided::Docu
 ## Build, package, test
 
 ```sh
+python scripts/plugins.py stage DIR [ID ...]               # release build unpacked into DIR/<id>/ (build.* → publish/plugins/)
 python scripts/plugins.py build [--install DIR] [ID ...]   # release build → dist/plugins/<id>-<ver>-<os>-<arch>.zip + <id>.json
 make plugins / make install-plugins ARGS="<id>"            # Linux wrappers
 python scripts/plugins.py publish --codeberg --dry-run     # Claude: only ever with --dry-run

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs filemar on Linux (any distribution: Arch, Debian/Ubuntu, Fedora, openSUSE, ...).
-# filemar is one program file plus its plugin host (filemar-plugin-host, next to it); this puts both on the PATH
-# and adds a menu entry and an icon.
+# filemar is one program file plus its plugin host (filemar-plugin-host, next to it); this puts both on the PATH,
+# puts filemar's own plugins into <prefix>/lib/filemar/plugins (they come with filemar and are off until turned on
+# in Settings → Plugins, or with --enable-plugins) and adds a menu entry and an icon.
 #
 #   ./install.sh                 install for the current user (~/.local; filemar can update itself there)
 #   sudo ./install.sh --system   install for all users (/usr/local; updated by running a newer install.sh)
@@ -9,9 +10,12 @@
 #
 # Options:
 #   --user | --system   where to install (default: --user, or --system when run as root)
-#   --prefix DIR        install below DIR instead (bin/, share/applications/, share/icons/)
+#   --prefix DIR        install below DIR instead (bin/, lib/filemar/, share/applications/, share/icons/)
 #   --binary FILE       the filemar program to install (default: ./filemar next to this script); the plugin host
-#                       is taken from the same folder
+#                       and the plugins (plugins/) are taken from the same folder
+#   --enable-plugins    turn the plugins that come with filemar on (for every user of this install; a user's own
+#                       choice in Settings → Plugins wins); without it an earlier choice stays, a new install has
+#                       them off
 #   --uninstall         remove filemar from the chosen place, and its autostart and folder association
 #   --no-deps           skip the check for the system libraries filemar loads at run time
 set -euo pipefail
@@ -22,6 +26,7 @@ prefix=""
 binary=""
 uninstall=0
 check_deps=1
+enable_plugins=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --user) mode=user ;;
@@ -33,7 +38,8 @@ while [[ $# -gt 0 ]]; do
             ;;
         --uninstall) uninstall=1 ;;
         --no-deps) check_deps=0 ;;
-        -h | --help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --enable-plugins) enable_plugins=1 ;;
+        -h | --help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
     esac
     shift
@@ -53,6 +59,9 @@ else
     bin_dir="$HOME/.local/bin"
     data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
 fi
+# A filemar in <prefix>/bin reads the plugins that come with it from <prefix>/lib/filemar/plugins.
+lib_dir="$(dirname "$bin_dir")/lib/filemar"
+plugins_dir="$lib_dir/plugins"
 app_dir="$data_dir/applications"
 icon_dir="$data_dir/icons/hicolor/256x256/apps"
 exe="$bin_dir/filemar"
@@ -102,6 +111,12 @@ if [[ "$uninstall" == 1 ]]; then
             found=1
         fi
     done
+    if [[ -d "$lib_dir" ]]; then
+        writable "$(dirname "$lib_dir")"
+        rm -rf "$lib_dir"
+        echo "removed $lib_dir"
+        found=1
+    fi
     [[ "$found" == 1 ]] || { echo "filemar is not installed in $bin_dir (try --user / --system)"; exit 0; }
     refresh_caches
     echo "filemar is uninstalled. Settings and session stay in ${XDG_CONFIG_HOME:-~/.config}/filemar."
@@ -126,13 +141,16 @@ esac
     || { echo "$binary is built for $bin_arch, this machine is $want_arch" >&2; exit 1; }
 
 # A SHA256SUMS.txt next to the program (as in the release archives) is checked when present.
-# The plugin host runs the plugins; it lives next to filemar.
+# The plugin host runs the plugins; it lives next to filemar. filemar's own plugins are in plugins/ next to it.
 host="$(dirname "$binary")/filemar-plugin-host"
 [[ -f "$host" ]] || host=""
+plugins_src="$(dirname "$binary")/plugins"
+[[ -d "$plugins_src" ]] || plugins_src=""
 if [[ -f "$here/SHA256SUMS.txt" && "$binary" == "$here/filemar" ]] && command -v sha256sum > /dev/null; then
-    for name in filemar $([[ -n "$host" ]] && echo filemar-plugin-host); do
+    for name in filemar $([[ -n "$host" ]] && echo filemar-plugin-host) $([[ -n "$plugins_src" ]] && echo 'plugins/.*'); do
         (cd "$here" && grep " $name\$" SHA256SUMS.txt | sha256sum -c --quiet -) \
-            || { echo "checksum of $name does not match SHA256SUMS.txt – damaged download?" >&2; exit 1; }
+            || { echo "checksum of ${name/'plugins/.*'/a plugin} does not match SHA256SUMS.txt – damaged download?" >&2
+                exit 1; }
     done
 fi
 
@@ -151,9 +169,39 @@ echo "program:    $exe"
 if [[ -n "$host" ]]; then
     install -m 755 "$host" "$host_exe.tmp"
     mv -f "$host_exe.tmp" "$host_exe"
-    echo "plugins:    $host_exe"
+    echo "host:       $host_exe"
 else
     echo "plugins:    (no filemar-plugin-host next to the program – plugins will not run)"
+fi
+
+# The plugins that come with filemar are replaced as a whole; the setup's choice (setup.toml) stays unless
+# --enable-plugins sets it.
+if [[ -n "$plugins_src" || "$enable_plugins" == 1 ]]; then
+    writable "$lib_dir"
+    mkdir -p "$lib_dir"
+    rm -rf "$plugins_dir.new" "$plugins_dir.old"
+    if [[ -n "$plugins_src" ]]; then
+        cp -r "$plugins_src" "$plugins_dir.new"
+        chmod -R u=rwX,go=rX "$plugins_dir.new"
+        rm -f "$plugins_dir.new/setup.toml"
+    else
+        cp -r "$plugins_dir" "$plugins_dir.new" 2> /dev/null || mkdir -p "$plugins_dir.new"
+    fi
+    if [[ "$enable_plugins" == 1 ]]; then
+        printf '# Written by install.sh --enable-plugins: the plugins that come with filemar are on.\nenabled = true\n' \
+            > "$plugins_dir.new/setup.toml"
+    elif [[ -f "$plugins_dir/setup.toml" ]]; then
+        cp "$plugins_dir/setup.toml" "$plugins_dir.new/"
+    fi
+    [[ -d "$plugins_dir" ]] && mv "$plugins_dir" "$plugins_dir.old"
+    mv "$plugins_dir.new" "$plugins_dir"
+    rm -rf "$plugins_dir.old"
+    count="$(find "$plugins_dir" -mindepth 2 -maxdepth 2 -name plugin.toml | wc -l)"
+    if grep -qs '^enabled = true' "$plugins_dir/setup.toml"; then
+        echo "plugins:    $count in $plugins_dir (on)"
+    else
+        echo "plugins:    $count in $plugins_dir (off – turn them on in Settings → Plugins)"
+    fi
 fi
 
 icon_src=""

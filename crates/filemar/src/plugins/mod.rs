@@ -9,13 +9,14 @@
 //! [`updates`]; Settings → Plugins is `prefs/plugins.rs`.
 //!
 //! Folders: `<config>/plugins/<folder>/` holds a plugin (manifest and library), `<config>/plugin-data/<id>/` its
-//! data.
+//! data; the plugins that come with filemar live in the program's plugin folder ([`bundled`]).
 
 mod act_general;
 mod act_ops;
 pub mod act_tabs;
 pub mod actions;
 mod apply;
+pub mod bundled;
 pub mod events;
 pub mod folder_events;
 pub mod folders;
@@ -37,6 +38,7 @@ pub mod updates;
 pub mod view;
 pub mod virtual_folders;
 
+use bundled::Source;
 use filemar_core::settings::{PluginOff, Settings};
 use filemar_plugin_host::client::{
     Action, Event, HostConfig, Invocation, LossCause, PluginHost, Query, QueryId, Theme,
@@ -68,6 +70,7 @@ pub struct Plugin {
     pub dir: PathBuf,
     pub manifest: Result<Manifest, String>,
     pub state: State,
+    pub source: Source,
 }
 
 impl Plugin {
@@ -126,6 +129,10 @@ pub enum Notice {
 pub struct Plugins {
     /// Where the plugins live (`<config>/plugins`).
     pub folder: PathBuf,
+    /// Where the plugins that come with filemar live (the program's plugin folder; none in the self-test).
+    pub bundled_folder: Option<PathBuf>,
+    /// The setup turned the plugins that come with filemar on.
+    bundled_on: bool,
     /// Where their data lives (`<config>/plugin-data`).
     data_folder: PathBuf,
     /// From the last scan of [`Self::folder`], sorted by folder name.
@@ -162,6 +169,8 @@ impl Plugins {
     pub fn new(config_dir: &Path) -> Plugins {
         Plugins {
             folder: config_dir.join("plugins"),
+            bundled_folder: std::env::current_exe().ok().map(|exe| filemar_core::update::bundled_plugins_dir(&exe)),
+            bundled_on: false,
             data_folder: config_dir.join("plugin-data"),
             installed: Vec::new(),
             contributions: Contributions::default(),
@@ -184,10 +193,35 @@ impl Plugins {
         }
     }
 
-    /// Plugins and their data in other folders (the self-test's own plugin folder).
+    /// Plugins and their data in other folders (the self-test's own plugin folder), without the plugins that come
+    /// with filemar.
     pub fn use_folders(&mut self, plugins: PathBuf, data: PathBuf) {
         self.folder = plugins;
         self.data_folder = data;
+        self.bundled_folder = None;
+    }
+
+    /// Where a package of plugin `id` is installed: the folder of the installed plugin, else a new folder in the
+    /// user's plugin folder (also for an update of a plugin that comes with filemar: the program's folder is the
+    /// program's).
+    pub fn install_target(&self, id: &str) -> PathBuf {
+        match self.plugin(id) {
+            Some(plugin) if plugin.source != Source::Bundled => plugin.dir.clone(),
+            _ => self.folder.join(id),
+        }
+    }
+
+    /// Whether plugin `id` comes with filemar (turning it on is remembered in `plugins_on`).
+    pub fn ships(&self, id: &str) -> bool {
+        self.plugin(id).is_some_and(|p| p.source.ships())
+    }
+
+    /// Before a package of plugin `id` goes into the user's plugin folder: a plugin that comes with filemar and is off
+    /// stays off (a copy in the user's folder runs unless turned off). True if `settings` changed.
+    pub fn keep_off(&self, id: &str, settings: &mut Settings) -> bool {
+        let off =
+            self.plugin(id).is_some_and(|p| p.source == Source::Bundled && p.state == State::Off(PluginOff::User));
+        off && settings.plugins_off.insert(id.to_owned(), PluginOff::User).is_none()
     }
 
     /// Where the data of plugin `id` lives.
@@ -205,33 +239,44 @@ impl Plugins {
         self.plugin(id).map_or_else(|| id.to_owned(), Plugin::name)
     }
 
-    /// Takes the result of a scan of the plugin folder and starts / stops plugins to match `settings.plugins_off`.
-    pub fn set_installed(&mut self, scanned: Vec<Installed>, settings: &Settings) {
-        self.installed = scanned
+    /// Takes the result of a scan of the plugin folders and starts / stops plugins to match the settings.
+    pub fn set_scan(&mut self, scan: bundled::Scan, settings: &Settings) {
+        self.bundled_on = scan.bundled_on;
+        self.installed = scan
+            .plugins
             .into_iter()
-            .map(|Installed { dir, manifest }| {
+            .map(|(Installed { dir, manifest }, source)| {
                 let state = match &manifest {
                     Ok(m) => m.check_compatible().map_or_else(State::Incompatible, |()| State::Loading),
                     Err(e) => State::Invalid(e.to_string()),
                 };
-                Plugin { dir, manifest: manifest.map_err(|e| e.to_string()), state }
+                Plugin { dir, manifest: manifest.map_err(|e| e.to_string()), state, source }
             })
             .collect();
         self.prune_updates();
         self.sync(settings);
     }
 
-    /// Hands the host the plugins that should run: compatible and not in `plugins_off`, with their stored settings.
-    /// Starts the host for the first one.
+    /// Hands the host the plugins that should run: compatible and not in `plugins_off` (one in the program's plugin
+    /// folder also turned on by the user or the setup), with their stored settings. Starts the host for the first one.
     pub fn sync(&mut self, all: &Settings) {
-        let off = &all.plugins_off;
         let mut specs = Vec::new();
         for plugin in &mut self.installed {
             let Ok(manifest) = &plugin.manifest else { continue };
             if matches!(plugin.state, State::Invalid(_) | State::Incompatible(_)) {
                 continue;
             }
-            if let Some(&why) = off.get(&manifest.id) {
+            let off = match all.plugins_off.get(&manifest.id) {
+                Some(&why) => Some(why),
+                None if plugin.source == Source::Bundled
+                    && !self.bundled_on
+                    && !all.plugins_on.contains(&manifest.id) =>
+                {
+                    Some(PluginOff::User)
+                }
+                None => None,
+            };
+            if let Some(why) = off {
                 plugin.state = State::Off(why);
                 continue;
             }

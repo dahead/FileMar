@@ -126,10 +126,11 @@ impl Updater {
         if let Some(inst) = self.inner.installation.clone() {
             let _ = std::thread::Builder::new().name("update-cleanup".into()).spawn(move || {
                 // Right after an update the old program may still be locked for a moment (Windows).
-                // The plugin host is replaced together with the program.
+                // The plugin host and the plugins that come with filemar are replaced together with the program.
                 let host = inst.exe.with_file_name(format!("filemar-plugin-host{}", std::env::consts::EXE_SUFFIX));
+                let plugins = update::bundled_plugins_dir(&inst.exe);
                 for _ in 0..20 {
-                    if update::cleanup(&inst.exe) & update::cleanup(&host) {
+                    if update::cleanup(&inst.exe) & update::cleanup(&host) & update::cleanup_tree(&plugins) {
                         break;
                     }
                     std::thread::sleep(Duration::from_millis(250));
@@ -210,17 +211,18 @@ impl Updater {
         }
     }
 
-    /// Program file, the downloaded new one and the companion files next to the program (each with its new file
-    /// at `<companion>.new`), when an update is ready to be installed.
+    /// Program file, the downloaded new one and the companion and plugin files (each with its new file at
+    /// `<file>.new`), when an update is ready to be installed.
     pub fn ready(&self) -> Option<(PathBuf, PathBuf, Vec<PathBuf>)> {
         let inst = self.inner.installation.as_ref()?;
         match &self.state().phase {
             Phase::Ready { new_exe, release } => {
                 let companions = match inst.kind {
                     update::PackageKind::AppImage => Vec::new(),
-                    _ => {
-                        release.package.companions.iter().filter_map(|f| update::companion_path(&inst.exe, f)).collect()
-                    }
+                    _ => update::install_targets(&inst.exe, &release.package)
+                        .into_iter()
+                        .filter_map(|(target, _)| target)
+                        .collect(),
                 };
                 Some((inst.exe.clone(), new_exe.clone(), companions))
             }

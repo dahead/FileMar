@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
-    Installs filemar on Windows: filemar.exe and its plugin host (filemar-plugin-host.exe, next to it), a Start menu
-    entry, optionally a desktop shortcut, the folder on the PATH and an entry in "Installed apps". Linux:
-    install.sh with the same options.
+    Installs filemar on Windows: filemar.exe and its plugin host (filemar-plugin-host.exe, next to it), filemar's own
+    plugins (plugins\ next to it: they come with filemar and are off until turned on in Settings -> Plugins, or with
+    -EnablePlugins), a Start menu entry, optionally a desktop shortcut, the folder on the PATH and an entry in
+    "Installed apps". Linux: install.sh with the same options.
 .DESCRIPTION
     .\install.ps1                  install for the current user (%LOCALAPPDATA%\Programs\filemar; updates itself)
     .\install.ps1 -System          install for all users (%ProgramFiles%\filemar; needs an administrator PowerShell)
@@ -14,7 +15,10 @@
 .PARAMETER Prefix
     Install into this folder instead (no PATH, no uninstall entry unless -Register).
 .PARAMETER Binary
-    The filemar.exe to install; the plugin host is taken from the same folder.
+    The filemar.exe to install; the plugin host and the plugins (plugins\) are taken from the same folder.
+.PARAMETER EnablePlugins
+    Turn the plugins that come with filemar on (for every user of this install; a user's own choice in Settings ->
+    Plugins wins). Without it an earlier choice stays; a new install has them off.
 .PARAMETER Desktop
     Also put a shortcut on the desktop.
 .PARAMETER NoPath
@@ -33,6 +37,7 @@ param(
     [switch]$Desktop,
     [switch]$NoPath,
     [switch]$Register,
+    [switch]$EnablePlugins,
     [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
@@ -78,6 +83,8 @@ if ($System) {
 }
 $exe = Join-Path $dir 'filemar.exe'
 $hostExe = Join-Path $dir 'filemar-plugin-host.exe'
+# filemar reads the plugins that come with it from plugins\ next to the program.
+$pluginsDir = Join-Path $dir 'plugins'
 $shortcuts = @((Join-Path $startMenu 'filemar.lnk'), (Join-Path $desktopDir 'filemar.lnk'))
 $usePath = -not $NoPath -and -not $Prefix
 $useRegistry = $Register -or -not $Prefix
@@ -181,6 +188,7 @@ if ($Uninstall) {
             ForEach-Object FullName) + (Join-Path $dir 'install.ps1') + (Join-Path $dir 'README.md'))) {
         if ($f -and (Test-Path $f)) { Remove-Item $f -Force; Write-Host "removed $f"; $found = $true }
     }
+    if (Test-Path $pluginsDir) { Remove-Item $pluginsDir -Recurse -Force; Write-Host "removed $pluginsDir"; $found = $true }
     if ((Test-Path $dir) -and -not (Get-ChildItem $dir -Force)) { Remove-Item $dir -Force }
     Remove-UserIntegration
     if ($usePath) {
@@ -212,6 +220,15 @@ try { $magic = $stream.ReadByte() * 256 + $stream.ReadByte() } finally { $stream
 if ($magic -ne 0x4D5A) { throw "$Binary is not a Windows program (no MZ header)." }
 $hostSrc = Join-Path $srcDir 'filemar-plugin-host.exe'
 if (-not (Test-Path $hostSrc)) { $hostSrc = $null }
+$pluginsSrc = Join-Path $srcDir 'plugins'
+# Every file of the plugins with its path below plugins\ ('/' between folders, as in SHA256SUMS.txt).
+$pluginFiles = @()
+if (Test-Path $pluginsSrc) {
+    $base = (Get-Item $pluginsSrc).FullName.TrimEnd('\')
+    $pluginFiles = @(Get-ChildItem $base -File -Recurse | Where-Object { $_.Name -ne 'setup.toml' } | ForEach-Object {
+        [pscustomobject]@{ Name = $_.FullName.Substring($base.Length + 1).Replace('\', '/'); Path = $_.FullName }
+    })
+}
 
 # A SHA256SUMS.txt next to the program (as in the release ZIP) is checked when present.
 $sums = Join-Path $srcDir 'SHA256SUMS.txt'
@@ -220,11 +237,13 @@ if (Test-Path $sums) {
     foreach ($line in Get-Content $sums) {
         if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$Matches[2].Trim()] = $Matches[1].ToLowerInvariant() }
     }
-    foreach ($file in @($Binary, $hostSrc) | Where-Object { $_ }) {
-        $name = Split-Path $file -Leaf
-        if ($expected.ContainsKey($name) -and
-            (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected[$name]) {
-            throw "The checksum of $name does not match SHA256SUMS.txt - damaged download?"
+    $checked = @(@($Binary, $hostSrc) | Where-Object { $_ } | ForEach-Object {
+        [pscustomobject]@{ Name = (Split-Path $_ -Leaf); Path = $_ }
+    }) + @($pluginFiles | ForEach-Object { [pscustomobject]@{ Name = "plugins/$($_.Name)"; Path = $_.Path } })
+    foreach ($file in $checked) {
+        if ($expected.ContainsKey($file.Name) -and
+            (Get-FileHash $file.Path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected[$file.Name]) {
+            throw "The checksum of $($file.Name) does not match SHA256SUMS.txt - damaged download?"
         }
     }
 }
@@ -252,6 +271,30 @@ if ($hostSrc) {
     Write-Host "plugins:    $hostExe"
 } else {
     Write-Host 'plugins:    (no filemar-plugin-host.exe next to the program - plugins will not run)'
+}
+# The plugins that come with filemar, file by file (a running plugin host keeps its libraries locked: they are
+# renamed, not overwritten); plugins the new version does not bring are removed where they are not in use.
+if ($pluginFiles.Count -gt 0) {
+    foreach ($file in $pluginFiles) {
+        $target = Join-Path $pluginsDir ($file.Name.Replace('/', '\'))
+        New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
+        Install-File $file.Path $target
+    }
+    $shipped = @($pluginFiles | ForEach-Object { $_.Name.Split('/')[0] } | Sort-Object -Unique)
+    Get-ChildItem $pluginsDir -Directory | Where-Object { $shipped -notcontains $_.Name } |
+        ForEach-Object { Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+}
+# The setup's choice for the plugins that come with filemar; without -EnablePlugins an earlier choice stays.
+$setup = Join-Path $pluginsDir 'setup.toml'
+if ($EnablePlugins) {
+    New-Item -ItemType Directory -Force $pluginsDir | Out-Null
+    $text = "# Written by install.ps1 -EnablePlugins: the plugins that come with filemar are on.`nenabled = true`n"
+    [IO.File]::WriteAllText($setup, $text, (New-Object Text.UTF8Encoding $false))
+}
+if (Test-Path $pluginsDir) {
+    $count = @(Get-ChildItem $pluginsDir -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'plugin.toml') }).Count
+    $on = (Test-Path $setup) -and (Select-String -Path $setup -Pattern '^enabled = true' -Quiet)
+    Write-Host ("plugins:    $count in $pluginsDir " + $(if ($on) { '(on)' } else { '(off - turn them on in Settings -> Plugins)' }))
 }
 # The installer goes along, so the uninstall entry works without the release ZIP.
 if ($PSCommandPath -and -not (Test-SameDir $here $dir)) { Copy-Item $PSCommandPath (Join-Path $dir 'install.ps1') -Force }

@@ -52,6 +52,13 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Author", "Autor"),
     ("Web site", "Webseite"),
     ("Data folder", "Datenordner"),
+    ("Source", "Herkunft"),
+    ("Comes with filemar.", "Kommt mit filemar."),
+    (
+        "Comes with filemar; this is a newer version from its updates.",
+        "Kommt mit filemar; das ist eine neuere Version aus seinen Updates.",
+    ),
+    ("Remove update", "Update entfernen"),
     ("Commands", "Befehle"),
     ("This is the newest version.", "Das ist die neueste Version."),
     ("Version {}: {}", "Version {}: {}"),

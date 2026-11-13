@@ -1,7 +1,8 @@
 //! Preparing a downloaded package (checksums, taking the program and its companions out) and swapping it with the
 //! running program. A running program file may be renamed on Windows and Linux but not overwritten on Windows, so
 //! the running one becomes `<program>.old` and the new one takes its place; the next start removes the leftovers.
-//! Companion files (the plugin host) go the same way, `<companion>.new` next to them.
+//! Companion files (the plugin host) and the files of the plugins that come with filemar go the same way,
+//! `<file>.new` next to them.
 
 use super::{Package, PackageFile, PackageKind};
 use crate::control::Control;
@@ -25,6 +26,33 @@ pub fn companion_path(exe: &Path, file: &PackageFile) -> Option<PathBuf> {
     let name = file.path.trim().rsplit(['/', '\\']).next()?;
     let plain = !name.is_empty() && name != "." && name != ".." && !name.contains(':');
     (plain && exe.file_name().is_none_or(|own| own != std::ffi::OsStr::new(name))).then(|| exe.with_file_name(name))
+}
+
+/// Where the plugins that come with filemar live for the program `exe`: `<prefix>/lib/filemar/plugins` when the
+/// program is in a `bin` folder (Linux installs, AppImage, .deb), else `plugins` next to the program (Windows, an
+/// unpacked release). Installers and the self-update put them there, filemar reads them from there.
+pub fn bundled_plugins_dir(exe: &Path) -> PathBuf {
+    let dir = exe.parent().unwrap_or(Path::new(""));
+    match (dir.file_name(), dir.parent()) {
+        (Some(name), Some(prefix)) if name == "bin" => prefix.join("lib").join("filemar").join("plugins"),
+        _ => dir.join("plugins"),
+    }
+}
+
+/// Where plugin file `file` (`[<top folder>/]plugins/<id>/<path>` in the package) is installed for the program
+/// `exe`: below [`bundled_plugins_dir`]. `None` for any other path.
+pub fn plugin_file_path(exe: &Path, file: &PackageFile) -> Option<PathBuf> {
+    let parts: Vec<&str> = file.path.trim().split(['/', '\\']).collect();
+    let rest = &parts[parts.iter().take(2).position(|p| *p == "plugins")? + 1..];
+    let plain = |p: &&str| !p.is_empty() && *p != "." && *p != ".." && !p.contains(':');
+    (rest.len() >= 2 && rest.iter().all(plain)).then(|| rest.iter().fold(bundled_plugins_dir(exe), |d, p| d.join(p)))
+}
+
+/// The files an update installs besides the program `exe`, each with its place (`None`: the manifest names no valid
+/// one): the companions next to the program, then the plugin files.
+pub fn install_targets<'a>(exe: &Path, package: &'a Package) -> Vec<(Option<PathBuf>, &'a PackageFile)> {
+    let companions = package.companions.iter().map(|f| (companion_path(exe, f), f));
+    companions.chain(package.plugin_files.iter().map(|f| (plugin_file_path(exe, f), f))).collect()
 }
 
 /// Checks the downloaded package against the manifest and writes the program from it to `new_exe` and its
@@ -52,7 +80,7 @@ fn companion_targets(kind: PackageKind, package: &Package, new_exe: &Path) -> Ve
     if kind == PackageKind::AppImage {
         return Vec::new();
     }
-    package.companions.iter().filter_map(|f| companion_path(new_exe, f)).collect()
+    install_targets(new_exe, package).into_iter().filter_map(|(target, _)| target).collect()
 }
 
 fn prepare_companions(
@@ -65,23 +93,53 @@ fn prepare_companions(
     if kind == PackageKind::AppImage {
         return Ok(());
     }
-    for file in &package.companions {
-        let target = companion_path(new_exe, file).ok_or_else(|| missing(&file.path))?;
-        let new = sibling(&target, ".new");
+    let mut files = Vec::new();
+    for (target, file) in install_targets(new_exe, package) {
+        let new = sibling(&target.ok_or_else(|| missing(&file.path))?, ".new");
         let _ = fs::remove_file(&new);
-        match kind {
-            PackageKind::Zip => extract_zip(download, &file.path, &new)?,
-            _ => extract_tarball(download, &file.path, &new)?,
+        if let Some(parent) = new.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
+        files.push((new, file));
+    }
+    match kind {
+        PackageKind::Zip => {
+            for (new, file) in &files {
+                extract_zip(download, &file.path, new)?;
+            }
+        }
+        _ => extract_tarball_files(download, &files, control)?,
+    }
+    for (new, file) in &files {
         if control.is_cancelled() {
             return Err(t("The update was cancelled.").to_owned());
         }
-        let got = sha256_file(&new, control, &mut |_| {}).map_err(|e| io_text(&e, control))?;
+        let got = sha256_file(new, control, &mut |_| {}).map_err(|e| io_text(&e, control))?;
         if !got.eq_ignore_ascii_case(file.sha256.trim()) {
             return Err(tf!("{} in the package does not match the checksum in the release notes.", file.path));
         }
     }
     Ok(())
+}
+
+/// Takes every file of `files` (its new place, its entry) out of the tarball in one pass.
+fn extract_tarball_files(download: &Path, files: &[(PathBuf, &PackageFile)], control: &Control) -> Result<(), String> {
+    let file = File::open(download).map_err(|e| e.to_string())?;
+    let mut gz = flate2::read::GzDecoder::new(BufReader::new(file));
+    let mut pending: Vec<(&str, &Path)> =
+        files.iter().map(|(new, f)| (f.path.trim().trim_start_matches("./"), new.as_path())).collect();
+    super::tar::for_each_file(&mut gz, &mut |name, size, entry| {
+        if let Some(i) = pending.iter().position(|(path, _)| *path == name) {
+            let (_, new) = pending.swap_remove(i);
+            write_new(new, |out| super::tar::copy_entry(entry, size, out)).map_err(io::Error::other)?;
+        }
+        Ok(!pending.is_empty() && !control.is_cancelled())
+    })
+    .map_err(|e| e.to_string())?;
+    match pending.first() {
+        Some((path, _)) if !control.is_cancelled() => Err(missing(path)),
+        _ => Ok(()),
+    }
 }
 
 fn prepare_inner(
@@ -154,14 +212,15 @@ fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> io::Result<()>) -
 }
 
 /// Puts `new_exe` in the place of `target` and each `<companion>.new` in the place of its companion; the old files
-/// become `<file>.old`. The new files get the permissions of the old program (executable bits). On failure the old
-/// files stay in place.
+/// become `<file>.old`. The new files next to the program get the permissions of the old program (executable
+/// bits); plugin files keep their own. On failure the old files stay in place.
 pub fn swap(target: &Path, new_exe: &Path, companions: &[PathBuf]) -> io::Result<()> {
     let permissions = fs::metadata(target).map(|m| m.permissions()).ok();
     let mut done: Vec<(&Path, PathBuf, bool)> = Vec::new();
     let pairs = companions.iter().map(|c| (c.as_path(), sibling(c, ".new"))).chain([(target, new_exe.to_path_buf())]);
     for (file, new) in pairs {
-        match swap_one(file, &new, permissions.as_ref()) {
+        let permissions = permissions.as_ref().filter(|_| file.parent() == target.parent());
+        match swap_one(file, &new, permissions) {
             Ok(had_old) => done.push((file, new, had_old)),
             Err(e) => {
                 for (file, new, had_old) in done.iter().rev() {
@@ -226,5 +285,30 @@ pub fn cleanup(target: &Path) -> bool {
             Err(_) => clean = false,
         }
     }
+    clean
+}
+
+/// Removes leftovers of an update below `dir` (`.old` and `.new` files, up to three folders deep: the plugins that
+/// come with filemar). False if one is still there.
+pub fn cleanup_tree(dir: &Path) -> bool {
+    fn walk(dir: &Path, depth: u32, clean: &mut bool) {
+        let Ok(entries) = fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() && depth > 0 => walk(&entry.path(), depth - 1, clean),
+                Ok(kind) if kind.is_file() => {
+                    let name = entry.file_name();
+                    let name = name.to_string_lossy();
+                    let leftover = name.ends_with(".old") || name.ends_with(".new");
+                    if leftover && fs::remove_file(entry.path()).is_err() {
+                        *clean = false;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut clean = true;
+    walk(dir, 3, &mut clean);
     clean
 }

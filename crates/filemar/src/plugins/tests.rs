@@ -12,6 +12,7 @@ fn off(entries: &[(&str, PluginOff)]) -> Settings {
     let plugins_off = entries.iter().map(|(id, why)| ((*id).to_owned(), *why)).collect::<BTreeMap<_, _>>();
     Settings { plugins_off, ..Settings::default() }
 }
+use bundled::Source;
 use filemar_plugin_host::manifest::Manifest;
 
 fn manifest(id: &str, api: &str) -> Manifest {
@@ -26,7 +27,7 @@ fn plugins(ids: &[&str]) -> Plugins {
     let mut p = Plugins::new(Path::new("/config"));
     let scanned =
         ids.iter().map(|id| Installed { dir: PathBuf::from(format!("/p/{id}")), manifest: Ok(manifest(id, &api())) });
-    p.set_installed(scanned.collect(), &Settings::default());
+    p.set_scan(bundled::Scan::added(scanned.collect()), &Settings::default());
     p
 }
 
@@ -42,9 +43,40 @@ fn off_and_incompatible_plugins_do_not_load() {
         Installed { dir: "/p/b".into(), manifest: Ok(manifest("b", &api())) },
         Installed { dir: "/p/c".into(), manifest: Ok(manifest("c", "9.0")) },
     ];
-    p.set_installed(scanned, &off(&[("b", PluginOff::User)]));
+    p.set_scan(bundled::Scan::added(scanned), &off(&[("b", PluginOff::User)]));
     let states: Vec<&State> = p.installed.iter().map(|p| &p.state).collect();
     assert!(matches!(states[..], [State::Loading, State::Off(PluginOff::User), State::Incompatible(_)]));
+}
+
+#[test]
+fn plugins_that_come_with_filemar_run_only_when_turned_on() {
+    let installed = |id: &str| Installed { dir: PathBuf::from(format!("/p/{id}")), manifest: Ok(manifest(id, &api())) };
+    let scan = |bundled_on| bundled::Scan {
+        plugins: vec![
+            (installed("a"), Source::Added),
+            (installed("b"), Source::Bundled),
+            (installed("c"), Source::Update),
+            (installed("d"), Source::Bundled),
+        ],
+        bundled_on,
+    };
+    let states = |p: &Plugins| p.installed.iter().map(|p| p.state.clone()).collect::<Vec<_>>();
+    let (on, user_off) = (State::Loading, State::Off(PluginOff::User));
+    let mut p = Plugins::new(Path::new("/config"));
+    let settings = Settings { plugins_on: ["d".to_owned()].into(), ..off(&[("a", PluginOff::User)]) };
+    p.set_scan(scan(false), &settings);
+    assert_eq!(states(&p), [user_off.clone(), user_off.clone(), on.clone(), on.clone()]);
+    // An update of an off plugin that comes with filemar stays off.
+    let mut settings = settings;
+    assert!(p.keep_off("b", &mut settings) && !p.keep_off("d", &mut settings));
+    assert_eq!(settings.plugins_off.get("b"), Some(&PluginOff::User));
+    // The setup turned them on: only the user's own choice keeps one off.
+    let settings = off(&[("d", PluginOff::User)]);
+    p.set_scan(scan(true), &settings);
+    assert_eq!(states(&p), [on.clone(), on.clone(), on, user_off]);
+    assert!(p.ships("c") && !p.ships("a"));
+    assert_eq!(p.install_target("b"), Path::new("/config/plugins/b"));
+    assert_eq!(p.install_target("c"), Path::new("/p/c"));
 }
 
 #[test]
@@ -153,11 +185,11 @@ fn a_new_scan_forgets_installed_updates() {
     p.updates.insert("a".into(), release("1.0"));
     p.updates.insert("b".into(), release("2.0"));
     p.updates.insert("gone".into(), UpdateState::UpToDate);
-    p.set_installed(
-        vec![
+    p.set_scan(
+        bundled::Scan::added(vec![
             Installed { dir: "/p/a".into(), manifest: Ok(manifest("a", &api())) },
             Installed { dir: "/p/b".into(), manifest: Ok(manifest("b", &api())) },
-        ],
+        ]),
         &Settings::default(),
     );
     let mut left: Vec<&String> = p.updates.keys().collect();

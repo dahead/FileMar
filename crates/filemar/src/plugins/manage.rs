@@ -1,7 +1,7 @@
 //! Installing, replacing and removing plugins while filemar runs. Files of a loaded plugin cannot be swapped
 //! (Windows locks the library; Linux keeps a Rust library mapped after unloading it), so every change first stops
 //! the plugin host: the change waits for [`HostEvent::Idle`](filemar_plugin_host::client::HostEvent::Idle), then a
-//! worker changes the files and scans the plugin folder again, and the host starts with the new set. Changes
+//! worker changes the files and scans the plugin folders again, and the host starts with the new set. Changes
 //! requested meanwhile queue up and run in the same pause.
 
 use super::package::{self, Staged};
@@ -89,8 +89,9 @@ pub fn request(change: Change, cx: &mut App) {
 
 /// Runs the queued changes on a worker, then scans the plugin folder and starts the plugins again.
 pub(super) fn run(cx: &mut App) {
-    let (changes, folder, platform) = cx.update_global::<Shared, _>(|s, _| {
-        (std::mem::take(&mut s.plugins.changes.queue), s.plugins.folder.clone(), s.platform)
+    let (changes, folder, bundled, platform) = cx.update_global::<Shared, _>(|s, _| {
+        let plugins = &mut s.plugins;
+        (std::mem::take(&mut plugins.changes.queue), plugins.folder.clone(), plugins.bundled_folder.clone(), s.platform)
     });
     let (tx, rx) = futures::channel::oneshot::channel();
     crate::dialogs::spawn_worker("plugin change", move || {
@@ -110,7 +111,7 @@ pub(super) fn run(cx: &mut App) {
                 },
             })
             .collect();
-        let _ = tx.send((messages, filemar_plugin_host::manifest::scan(&folder)));
+        let _ = tx.send((messages, super::bundled::scan(&folder, bundled.as_deref())));
     });
     cx.spawn(async move |cx| {
         let Ok((messages, scanned)) = rx.await else {
@@ -133,7 +134,7 @@ pub(super) fn run(cx: &mut App) {
                     return true;
                 }
                 plugins.changes.phase = Phase::None;
-                plugins.set_installed(scanned, &s.settings);
+                plugins.set_scan(scanned, &s.settings);
                 false
             });
             if more {

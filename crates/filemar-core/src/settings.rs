@@ -255,8 +255,10 @@ pub struct Settings {
 
     // Plugins
     /// Installed plugins that do not run: plugin id -> why (turned off by the user, or after crashing or hanging
-    /// the plugin host). The others run.
+    /// the plugin host). The others run, except plugins that come with filemar.
     pub plugins_off: BTreeMap<String, PluginOff>,
+    /// Plugins that come with filemar and that the user turned on (they are off unless the setup turned them on).
+    pub plugins_on: BTreeSet<String>,
     /// Look for newer versions of the installed plugins when filemar starts.
     pub check_plugin_updates: bool,
     /// The plugins' settings the user changed: plugin id -> setting id -> value (the plugins' defaults otherwise).
@@ -323,6 +325,7 @@ impl Default for Settings {
             custom_commands: Vec::new(),
             shortcuts: BTreeMap::new(),
             plugins_off: BTreeMap::new(),
+            plugins_on: BTreeSet::new(),
             check_plugin_updates: false,
             plugin_settings: BTreeMap::new(),
             hidden_plugin_toolbars: BTreeSet::new(),

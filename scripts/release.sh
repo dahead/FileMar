@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Makes release ZIPs from a git commit or tag (exactly what is committed, never uncommitted changes):
 #   dist/filemar-<v>-linux-<arch>.zip   folder filemar-<v>/ with filemar, filemar-plugin-host, install.sh,
-#                                       filemar.desktop, filemar.png, README.md, SHA256SUMS.txt – users unpack it
-#                                       and run ./install.sh
+#                                       filemar.desktop, filemar.png, README.md, filemar's own plugins in
+#                                       plugins/<id>/, SHA256SUMS.txt – users unpack it and run ./install.sh
 #   dist/filemar-<v>-src.zip            the source code of that commit (git archive)
 # The version is the one in [workspace.package] of that commit's Cargo.toml (edited by hand).
 # Nothing is pushed or published; the update manifest and Codeberg upload stay with deploy.sh / publish.py.
@@ -101,7 +101,15 @@ installer="$stage/src/scripts/install.sh"
 install -m 755 "$installer" "$pkg/install.sh"
 install -m 644 "$stage/src/assets/linux/filemar.desktop" "$stage/src/assets/linux/filemar.png" \
     "$stage/src/README.md" "$pkg/"
-(cd "$pkg" && sha256sum "${files[@]}" install.sh filemar.desktop filemar.png README.md > SHA256SUMS.txt)
+# filemar's own plugins come with it (commits before scripts/plugins.py could stage them have none).
+plugin_files=()
+if [[ -f "$stage/src/scripts/plugins.py" ]] && grep -q '"stage"' "$stage/src/scripts/plugins.py"; then
+    echo "Building the plugins ..."
+    (cd "$stage/src" && python3 scripts/plugins.py stage "$pkg/plugins")
+    mapfile -t plugin_files < <(cd "$pkg" && find plugins -type f | LC_ALL=C sort)
+fi
+(cd "$pkg" && sha256sum "${files[@]}" install.sh filemar.desktop filemar.png README.md "${plugin_files[@]}" \
+    > SHA256SUMS.txt)
 
 rm -f "$dist/$zip_name"
 # zip keeps the executable bits; bsdtar and Python's zipfile do too, for systems without zip.

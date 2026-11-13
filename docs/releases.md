@@ -64,16 +64,23 @@ none). A share or folder the user enters as a source is read directly; its manif
 
 | Target | File | Contents |
 |---|---|---|
-| Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `filemar-plugin-host.exe`, `install.ps1`, `README.md`, `SHA256SUMS.txt` at the root |
-| Linux | `filemar-<v>-linux-<arch>.tar.gz` | folder `filemar-<v>/` with `filemar`, `filemar-plugin-host`, `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt` |
-| Linux | `filemar-<v>-<arch>.AppImage` | built when `appimagetool` is found (`$APPIMAGETOOL` or `PATH`); `--appimage` requires it; both programs in `usr/bin/` |
-| Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs both programs to `/usr/bin`, desktop file and icon under `/usr/share` |
+| Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `filemar-plugin-host.exe`, `install.ps1`, `README.md`, `SHA256SUMS.txt` at the root, filemar's own plugins in `plugins/<id>/` |
+| Linux | `filemar-<v>-linux-<arch>.tar.gz` | folder `filemar-<v>/` with `filemar`, `filemar-plugin-host`, `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt`, filemar's own plugins in `plugins/<id>/` |
+| Linux | `filemar-<v>-<arch>.AppImage` | built when `appimagetool` is found (`$APPIMAGETOOL` or `PATH`); `--appimage` requires it; both programs in `usr/bin/`, the plugins in `usr/lib/filemar/plugins/` |
+| Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs both programs to `/usr/bin`, the plugins to `/usr/lib/filemar/plugins`, desktop file and icon under `/usr/share` |
 | all | `filemar-update-<os>-<arch>.json` | the update manifest |
 | all | `filemar-update-<os>-<arch>.json.sig` | its signature, written by `publish.py` |
 
 ## Plugin packages
 
-filemar's own plugins (`plugins/`) are released apart from filemar: `python scripts/plugins.py build` packs them into
+filemar's own plugins (`plugins/`) come with filemar: `scripts/build.*` builds them into `publish/plugins/<id>/`
+(`python scripts/plugins.py stage DIR`), and every package above carries them. They are installed with the program
+and off until the user turns them on in Settings → Plugins, or the setup turned them on (`install.sh
+--enable-plugins`, `install.ps1 -EnablePlugins`: `setup.toml` with `enabled = true` in the plugin folder). Where the
+program looks for them: `<prefix>/lib/filemar/plugins` when the program is in a `bin` folder, else `plugins` next
+to it.
+
+They are also released on their own, as updates: `python scripts/plugins.py build` packs them into
 `dist/plugins/` (`<id>-<version>-<os>-<arch>.zip` and the update file `<id>.json`), `python scripts/plugins.py
 publish --codeberg` uploads them into the Codeberg release `plugins` (one release for all plugin versions; the
 plugins' `update_url` points there). See `docs/plugins.md`.
@@ -85,7 +92,8 @@ export of the commit (default `HEAD`, which needs a clean working tree), so a re
 changes. The version is the one in that commit's `Cargo.toml`. It writes into `dist/`:
 
 - `filemar-<v>-linux-<arch>.zip`: folder `filemar-<v>/` with `filemar`, `filemar-plugin-host` (commits from
-  before the plugin API have none), `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt`;
+  before the plugin API have none), `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, filemar's own
+  plugins in `plugins/<id>/` (commits before `plugins.py stage` have none), `SHA256SUMS.txt`;
 - `filemar-<v>-src.zip`: the source of the commit.
 
 `--tag` creates the local annotated tag `v<version>` (Claude never pushes it). The build uses its own cache folder
@@ -95,14 +103,17 @@ changes. The version is the one in that commit's `Cargo.toml`. It writes into `d
 
 filemar is one program file plus its plugin host: besides libc they only load system libraries at run time
 (Wayland or X11, xkbcommon, Vulkan optional). `install.sh` ships in the tarball and the ZIP and installs both
-(without a `filemar-plugin-host` next to the program, filemar runs without plugins):
+(without a `filemar-plugin-host` next to the program, filemar runs without plugins) and filemar's own plugins
+(`plugins/` next to the program) into `lib/filemar/plugins`:
 
 | Command | Installs to | Updates |
 |---|---|---|
-| `./install.sh` | `~/.local/bin`, menu entry and icon under `~/.local/share` | filemar updates itself |
-| `sudo ./install.sh --system` | `/usr/local/bin`, `/usr/local/share` | by running a newer `install.sh` (`/usr/` counts as managed) |
-| `./install.sh --prefix DIR` | `DIR/bin`, `DIR/share` | |
+| `./install.sh` | `~/.local/bin`, `~/.local/lib/filemar`, menu entry and icon under `~/.local/share` | filemar updates itself |
+| `sudo ./install.sh --system` | `/usr/local/bin`, `/usr/local/lib/filemar`, `/usr/local/share` | by running a newer `install.sh` (`/usr/` counts as managed) |
+| `./install.sh --prefix DIR` | `DIR/bin`, `DIR/lib/filemar`, `DIR/share` | |
 
+`--enable-plugins` turns the plugins that come with filemar on for every user of the install (a user's own choice
+in Settings → Plugins wins; without the flag an earlier choice stays, a new install has them off).
 `--uninstall` removes it again (settings stay), `--binary FILE` installs another program file. The script checks
 `SHA256SUMS.txt`, refuses programs built for another CPU, writes the desktop file with the full program path, and
 names the missing libraries with the install command of the distribution (pacman, apt, dnf, zypper).
@@ -116,9 +127,11 @@ names the missing libraries with the install command of the distribution (pacman
   "notes": "Short text shown in the update notification",
   "packages": {
     "zip":      { "url": "filemar-0.2.0-windows-x86_64.zip", "size": 12345, "sha256": "…", "exe": "filemar.exe", "exe_sha256": "…",
-                  "companions": [ { "path": "filemar-plugin-host.exe", "sha256": "…" } ] },
+                  "companions": [ { "path": "filemar-plugin-host.exe", "sha256": "…" } ],
+                  "plugin_files": [ { "path": "plugins/git/plugin.toml", "sha256": "…" }, … ] },
     "tarball":  { "url": "filemar-0.2.0-linux-x86_64.tar.gz", "size": 12345, "sha256": "…", "exe": "filemar-0.2.0/filemar", "exe_sha256": "…",
-                  "companions": [ { "path": "filemar-0.2.0/filemar-plugin-host", "sha256": "…" } ] },
+                  "companions": [ { "path": "filemar-0.2.0/filemar-plugin-host", "sha256": "…" } ],
+                  "plugin_files": [ { "path": "filemar-0.2.0/plugins/git/plugin.toml", "sha256": "…" }, … ] },
     "appimage": { "url": "filemar-0.2.0-x86_64.AppImage", "size": 12345, "sha256": "…", "exe": "", "exe_sha256": "…" }
   }
 }
@@ -130,6 +143,10 @@ names the missing libraries with the install command of the distribution (pacman
   (for the AppImage the package itself is the program, `exe` is empty and both checksums are equal).
 - `companions` (optional) are files installed next to the program under their own file name, each with its
   SHA-256; the AppImage holds them inside and lists none.
+- `plugin_files` (optional) are the files of the plugins that come with filemar (`[<top>/]plugins/<id>/<path>`),
+  installed below the program's plugin folder (`<prefix>/lib/filemar/plugins` for a program in a `bin` folder, else
+  `plugins` next to it), each with its SHA-256. Versions of filemar before this field ignore it (they update the
+  program and the host only). The AppImage holds them inside.
 - `size` is the package's size in bytes; a download that is larger is stopped.
 - An update without checksums, or with a mismatch, is rejected, and so is one whose manifest is not signed
   ("Signing").
@@ -158,8 +175,8 @@ sources are skipped.
   ("Update to 0.2.0 available"); nothing is downloaded without asking. "Skip this version" hides it from automatic
   checks.
 - "Update now" downloads the package next to the program (`<program>.download`; the program's folder must be
-  writable), checks all checksums, writes the new program as `<program>.new` (and each companion as
-  `<companion>.new`), and "Restart filemar now" swaps them in (`.old` keeps the old files until the next start
+  writable), checks all checksums, writes the new program as `<program>.new` (and each companion and plugin file
+  as `<file>.new`; a tarball is read once for all of them), and "Restart filemar now" swaps them in (`.old` keeps the old files until the next start
   removes them; a swap that fails halfway is undone) and restarts with all windows and tabs
   (`--wait-instance`). If the new program cannot be started, the old one is put back.
 - Downloads go through the operating system, so no TLS stack with C code is built into filemar and the system's

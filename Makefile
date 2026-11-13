@@ -3,8 +3,9 @@
 # install.ps1, deploy.ps1) instead.
 #
 #   make                       this list
-#   make build                 release build into publish/ (filemar + filemar-plugin-host)
-#   make install               build, then install for the current user (~/.local)
+#   make build                 release build into publish/ (filemar, filemar-plugin-host, plugins/)
+#   make install               build, then install for the current user (~/.local); the plugins that come with
+#                              filemar are off, ARGS="--enable-plugins" turns them on
 #   make deploy NOTES="..."    build, then pack publish/ into dist/ (tarball, AppImage if found, update manifest)
 #
 # Extra options go through ARGS, e.g. `make test ARGS="--release --pull"`, `make deploy ARGS="--deb"`.
@@ -23,7 +24,7 @@ CONFIG_DIR ?= $(or $(FILEMAR_CONFIG_DIR),$(or $(XDG_CONFIG_HOME),$(HOME)/.config
 help: ## this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
 
-build: ## release build of filemar and its plugin host into publish/
+build: ## release build of filemar, its plugin host and its plugins into publish/
 	scripts/build.sh
 
 debug: ## debug build (cargo build)
@@ -50,7 +51,7 @@ bench: ## benchmarks compared with this machine's baseline (fails at > 10 % slow
 bench-baseline: ## benchmarks stored as this machine's new baseline
 	scripts/bench.sh --save-baseline
 
-install: build ## build, then install for the current user (~/.local)
+install: build ## build, then install for the current user (~/.local; ARGS: --enable-plugins)
 	publish/install.sh --user $(ARGS)
 
 install-system: ## install publish/ for all users (/usr/local); run `make build` first, then `sudo make install-system`

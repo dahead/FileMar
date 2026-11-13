@@ -51,6 +51,8 @@ extended-description = "filemar is a fast, lightweight file manager with tabs, t
 assets = [
     ["target/release/filemar", "usr/bin/", "755"],
     ["target/release/filemar-plugin-host", "usr/bin/", "755"],
+    # filemar's own plugins (scripts/build.sh puts them into publish/plugins): /usr/bin/filemar reads them there.
+    ["../../publish/plugins/**/*", "usr/lib/filemar/plugins/", "644"],
     ["../../assets/linux/filemar.desktop", "usr/share/applications/", "644"],
     ["../../assets/linux/filemar.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
     ["../../README.md", "usr/share/doc/filemar/", "644"],

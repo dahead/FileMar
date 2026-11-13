@@ -28,18 +28,18 @@ impl EventSender {
     }
 }
 
-/// Starts the plugins of this process: scans the plugin folder on a worker, then runs those that are on. The
+/// Starts the plugins of this process: scans the plugin folders on a worker, then runs those that are on. The
 /// self-test runs without plugins, except its group `plugins` (the fault plugin, `bench/plugin_setup.rs`).
 pub fn start(cx: &mut App) {
     let (tx, mut rx) = unbounded();
-    let folder = cx.update_global::<Shared, _>(|s, _| {
+    let (folder, bundled) = cx.update_global::<Shared, _>(|s, _| {
         s.plugins.events = Some(EventSender(tx));
-        s.plugins.folder.clone()
+        (s.plugins.folder.clone(), s.plugins.bundled_folder.clone())
     });
     let (scan_tx, scan_rx) = futures::channel::oneshot::channel();
     let spawned = std::thread::Builder::new().name("plugin scan".into()).spawn(move || {
         super::package::clean_leftovers(&folder);
-        let _ = scan_tx.send(filemar_plugin_host::manifest::scan(&folder));
+        let _ = scan_tx.send(super::bundled::scan(&folder, bundled.as_deref()));
     });
     if let Err(e) = spawned {
         crate::notice::error(filemar_core::tf!("The plugins cannot be read: {}", e));
@@ -49,7 +49,7 @@ pub fn start(cx: &mut App) {
         let Ok(scanned) = scan_rx.await else { return };
         cx.update(|cx| {
             let check = cx.update_global::<Shared, _>(|s, _| {
-                s.plugins.set_installed(scanned, &s.settings);
+                s.plugins.set_scan(scanned, &s.settings);
                 s.settings.check_plugin_updates
             });
             if check {
@@ -69,10 +69,14 @@ pub fn start(cx: &mut App) {
     .detach();
 }
 
-/// Turns plugin `id` on again (after the user turned it off, or after it crashed or hung the host).
+/// Turns plugin `id` on (again: after the user turned it off, or after it crashed or hung the host).
 pub fn turn_on(id: &str, cx: &mut App) {
     cx.update_global::<Shared, _>(|s, _| {
-        if s.settings.plugins_off.remove(id).is_some() {
+        let mut changed = s.settings.plugins_off.remove(id).is_some();
+        if s.plugins.ships(id) {
+            changed |= s.settings.plugins_on.insert(id.to_owned());
+        }
+        if changed {
             s.save_settings();
         }
         s.plugins.sync(&s.settings);
@@ -84,6 +88,7 @@ pub fn turn_on(id: &str, cx: &mut App) {
 pub fn turn_off(id: &str, cx: &mut App) {
     cx.update_global::<Shared, _>(|s, _| {
         s.settings.plugins_off.insert(id.to_owned(), PluginOff::User);
+        s.settings.plugins_on.remove(id);
         s.save_settings();
         s.plugins.sync(&s.settings);
     });

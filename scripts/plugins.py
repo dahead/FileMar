@@ -6,6 +6,9 @@
       the library and i18n/) and its update file dist/plugins/<id>.json. Packages of other targets of the same
       version stay in the update file. --install DIR also unpacks each package into DIR/<id>/ (a test config's
       plugins folder).
+  python scripts/plugins.py stage DIR [ID ...]
+      release build; each plugin unpacked into DIR/<id>/ (plugin.toml, library, i18n/), nothing in dist/: the
+      plugins that come with filemar (scripts/build.* stage them into publish/plugins/, the packages carry them).
   python scripts/plugins.py publish (--codeberg | --share DIR) [--dry-run] [--repo owner/name]
       uploads dist/plugins/ into the Codeberg release "plugins" (token in CODEBERG_TOKEN), or copies it into a
       folder: packages first, then the update files, merged with the published ones (Windows and Linux are built
@@ -22,6 +25,7 @@ format is in docs/plugins.md; the plugins' update_url points to the Codeberg rel
 
 import argparse
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -61,7 +65,7 @@ class Plugin:
     def library(self) -> Path:
         name = self.manifest["library"]
         file = f"{name}.dll" if sys.platform == "win32" else f"lib{name}.so"
-        return ROOT / "target" / "release" / file
+        return ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "release" / file
 
     def package_name(self) -> str:
         return f"{self.id}-{self.version}-{target()}.zip"
@@ -89,14 +93,21 @@ def packaged_manifest(plugin: Plugin) -> str:
     return text.rstrip("\n") + f"\nupdate_key = {json.dumps(chr(10).join(keys))}\n"
 
 
+def contents(plugin: Plugin) -> list:
+    """(path inside the plugin's folder <id>/, the file's bytes) of everything a plugin ships."""
+    out = [(f"{plugin.id}/plugin.toml", packaged_manifest(plugin).encode("utf-8"))]
+    out.append((f"{plugin.id}/{plugin.library().name}", plugin.library().read_bytes()))
+    for text in sorted((plugin.folder / "i18n").glob("*.toml")):
+        out.append((f"{plugin.id}/i18n/{text.name}", text.read_bytes()))
+    return out
+
+
 def pack(plugin: Plugin) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     zip_path = OUT / plugin.package_name()
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(f"{plugin.id}/plugin.toml", packaged_manifest(plugin))
-        z.write(plugin.library(), f"{plugin.id}/{plugin.library().name}")
-        for text in sorted((plugin.folder / "i18n").glob("*.toml")):
-            z.write(text, f"{plugin.id}/i18n/{text.name}")
+        for name, data in contents(plugin):
+            z.writestr(name, data)
     return zip_path
 
 
@@ -109,10 +120,27 @@ def write_update_file(plugin: Plugin, zip_path: Path, notes: str):
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def build(args):
-    plugins = find_plugins(args.ids)
+def cargo_build(plugins: list):
     crates = [arg for p in plugins for arg in ("-p", p.crate)]
     subprocess.run(["cargo", "build", "--release", *crates], cwd=ROOT, check=True)
+
+
+def stage_into(args):
+    plugins = find_plugins(args.ids)
+    cargo_build(plugins)
+    folder = Path(args.dir)
+    for plugin in plugins:
+        shutil.rmtree(folder / plugin.id, ignore_errors=True)
+        for name, data in contents(plugin):
+            path = folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        print(f"{plugin.id} {plugin.version}: {folder / plugin.id}")
+
+
+def build(args):
+    plugins = find_plugins(args.ids)
+    cargo_build(plugins)
     for plugin in plugins:
         zip_path = pack(plugin)
         write_update_file(plugin, zip_path, args.notes)
@@ -274,6 +302,9 @@ def main():
     b.add_argument("ids", nargs="*", help="only these plugins (default: all)")
     b.add_argument("--notes", default="", help="what changed (update file)")
     b.add_argument("--install", metavar="DIR", help="also unpack the packages into DIR/<id>/")
+    st = sub.add_parser("stage", help="release build unpacked into DIR/<id>/ (the plugins that come with filemar)")
+    st.add_argument("dir", metavar="DIR", help="the folder, e.g. publish/plugins")
+    st.add_argument("ids", nargs="*", help="only these plugins (default: all)")
     p = sub.add_parser("publish", help="publish dist/plugins")
     where = p.add_mutually_exclusive_group(required=True)
     where.add_argument("--codeberg", action="store_true", help="the Codeberg release 'plugins'")
@@ -283,6 +314,8 @@ def main():
     args = parser.parse_args()
     if args.action == "build":
         build(args)
+    elif args.action == "stage":
+        stage_into(args)
     elif args.share:
         publish_share(Path(args.share), args.dry_run)
     else:

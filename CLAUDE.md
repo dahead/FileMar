@@ -100,8 +100,10 @@ over again (instructions in the file header). Before implementing a feature, che
   workspace) into `target/tmp`.
 - `plugins/<name>/`: filemar's own plugins (`git`, `bluray`, `tags`, `dupes`), workspace members built as `cdylib` against the public
   API only, each with `plugin.toml` (its version and API version – raise `api` with every ABI bump) and
-  `i18n/de.toml` (their German texts live there, not in core `i18n`). Released as separate packages, not inside
-  filemar's (`docs/plugins.md`). Git support is only this plugin; filemar itself has no Git code.
+  `i18n/de.toml` (their German texts live there, not in core `i18n`). They ship inside filemar's packages
+  (`publish/plugins/`, installed into the program's plugin folder, off until turned on – `install.sh
+  --enable-plugins` / `install.ps1 -EnablePlugins` turns them on) and are also released as separate packages for
+  updates (`docs/plugins.md`). Git support is only this plugin; filemar itself has no Git code.
 - `crates/filemar`: the binary, a GPUI application (`gpui_platform::application()`). Conventions of the GPUI code are
   in `docs/gpui-port.md` (shared state, palette, texts, widgets, workers waking the UI). `shared.rs` is the
   `Shared` global (settings, session, locations, shells, updater, network monitor); `windows/` the registry of open

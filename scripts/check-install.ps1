@@ -137,6 +137,13 @@ function Test-Installed([string]$When) {
         $hostExe = Join-Path $dir 'filemar-plugin-host.exe'
         Check 'plugin host installed' ((Test-Path $hostExe) -and (Get-Hash $hostExe) -eq (Get-Hash $hostSrc))
     }
+    $pluginsSrc = Join-Path (Split-Path $Binary) 'plugins'
+    if (Test-Path $pluginsSrc) {
+        $want = @(Get-ChildItem $pluginsSrc -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'plugin.toml') })
+        $missing = @($want | Where-Object { -not (Test-Path (Join-Path $dir "plugins\$($_.Name)\plugin.toml")) })
+        Check 'plugins that come with filemar installed' ($want.Count -gt 0 -and $missing.Count -eq 0) `
+            "$($want.Count) plugins, missing: $(($missing | ForEach-Object Name) -join ', ')"
+    }
     Check 'installer copied along' (Test-Path (Join-Path $dir 'install.ps1'))
     $target = if (Test-Path $shortcut) { (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath } else { '' }
     Check 'Start menu entry' ($target -ieq $exe) $target

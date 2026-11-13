@@ -14,7 +14,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | Phase | State |
 |---|---|
 | 0–22 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM (incl. the group `plugins`), many parts never tried by hand (list below) |
-| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare and the Makefile done; next is shipping the plugins with filemar |
+| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server" (own phase and session) |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
 
@@ -65,8 +65,6 @@ plugins (`plugins/`) and its code leaves the app. Stay in filemar: Copy hash (th
 search (names and contents), opening and extracting ZIP files, the Authenticode signature in Properties (Windows
 only; user, 2026-11-13).
 
-- [ ] Shipping: every plugin filemar develops is part of filemar's packages – installed and set up, but turned off;
-  a setup flag can turn them on.
 - [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.8
   with a masked text field in plugin dialogs (approved by the user).
 

@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
     Packs the filemar.exe built by scripts\build.ps1 (.\publish; it does not build) into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe,
-    filemar-plugin-host.exe, install.ps1, README.md and SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
+    filemar-plugin-host.exe, install.ps1, README.md and SHA256SUMS.txt at the ZIP root, filemar's own plugins in plugins\<id>\) and writes the update
+    manifest .\dist\filemar-update-windows-<arch>.json last.
     Publishing (Codeberg release or a share) is scripts\publish.py; the format is in docs\releases.md.
 .PARAMETER Notes
     Short text about the version, shown in the app's update notification.
@@ -19,6 +20,9 @@ $hostExe = Join-Path $root 'publish\filemar-plugin-host.exe'
 
 if (-not (Test-Path $exe)) { throw "No program at $exe (run scripts\build.ps1 first)." }
 if (-not (Test-Path $hostExe)) { throw "No plugin host at $hostExe (run scripts\build.ps1 first)." }
+# filemar's own plugins come with it (off until turned on); the self-update replaces them with the program.
+$plugins = Join-Path $root 'publish\plugins'
+if (-not (Test-Path $plugins)) { throw "No plugins at $plugins (run scripts\build.ps1 first)." }
 
 $content = [IO.File]::ReadAllText((Join-Path $root 'Cargo.toml'))
 $match = [regex]::Match($content, '(?ms)^\[workspace\.package\][ \t]*$(?:(?!^\[).)*?^version\s*=\s*"(\d+\.\d+\.\d+)"')
@@ -50,11 +54,29 @@ try {
     Copy-Item (Join-Path $PSScriptRoot 'install.ps1') $stage
     $readme = Join-Path $root 'README.md'
     if (Test-Path $readme) { Copy-Item $readme $stage }
+    Copy-Item $plugins (Join-Path $stage 'plugins') -Recurse
     $exeHash = Get-Sha256 (Join-Path $stage 'filemar.exe')
     $hostHash = Get-Sha256 (Join-Path $stage 'filemar-plugin-host.exe')
-    $sums = Get-ChildItem $stage -File | Sort-Object Name | ForEach-Object { '{0}  {1}' -f (Get-Sha256 $_.FullName), $_.Name }
+    # Every file with its path in the ZIP ('/' between folders); the paths below are all spelled like $base.
+    $base = (Get-Item $stage).FullName.TrimEnd('\')
+    $files = Get-ChildItem $base -File -Recurse | ForEach-Object {
+        [pscustomobject]@{ Name = $_.FullName.Substring($base.Length + 1).Replace('\', '/'); Path = $_.FullName }
+    } | Sort-Object { $_.Name.Contains('/') }, Name
+    $sums = $files | ForEach-Object { '{0}  {1}' -f (Get-Sha256 $_.Path), $_.Name }
     [IO.File]::WriteAllText((Join-Path $stage 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+    $pluginFiles = @($files | Where-Object { $_.Name.StartsWith('plugins/') } | ForEach-Object {
+        [ordered]@{ path = $_.Name; sha256 = (Get-Sha256 $_.Path) }
+    })
+    # Compress-Archive of Windows PowerShell 5.1 writes '\' into the entry names; the self-update looks for '/'.
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+    try {
+        foreach ($file in @($files) + @([pscustomobject]@{ Name = 'SHA256SUMS.txt'; Path = (Join-Path $stage 'SHA256SUMS.txt') })) {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.Path, $file.Name, 'Optimal')
+        }
+    } finally {
+        $archive.Dispose()
+    }
 } finally {
     Remove-Item $stage -Recurse -Force
 }
@@ -74,10 +96,11 @@ $manifest = [ordered]@{
             exe        = 'filemar.exe'
             exe_sha256 = $exeHash
             companions = @([ordered]@{ path = 'filemar-plugin-host.exe'; sha256 = $hostHash })
+            plugin_files = $pluginFiles
         }
     }
 }
-$json = $manifest | ConvertTo-Json -Depth 5
+$json = $manifest | ConvertTo-Json -Depth 6
 [IO.File]::WriteAllText("$manifestPath.tmp", $json + "`n", (New-Object Text.UTF8Encoding $false))
 Move-Item "$manifestPath.tmp" $manifestPath -Force
 Write-Host "Manifest: $manifestPath" -ForegroundColor Green

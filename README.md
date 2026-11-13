@@ -34,6 +34,9 @@ Get the package for your system from the [releases page](https://codeberg.org/da
 
 An AppImage and a `.deb` package are available as well. filemar keeps itself up to date.
 
+filemar's own plugins (Git, file tags, duplicate finder, Markdown and code preview, …) come along, turned off: turn
+them on in Settings → Plugins, or all at once with `.\install.ps1 -EnablePlugins` / `./install.sh --enable-plugins`.
+
 ## Build from source
 
 You need [Rust](https://rustup.rs/). On Windows also the Visual Studio C++ build tools, on Linux a C toolchain and

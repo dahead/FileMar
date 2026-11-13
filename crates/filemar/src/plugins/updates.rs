@@ -139,9 +139,14 @@ pub fn install(id: &str, cx: &mut App) {
     let found = cx.update_global::<Shared, _>(|s, _| {
         let plugins = &mut s.plugins;
         let Some(UpdateState::Available(release)) = plugins.updates.get(id).cloned() else { return None };
-        let dir = plugins.installed.iter().find(|p| p.id() == Some(id))?.dir.clone();
+        plugins.plugin(id)?;
+        let dir = plugins.install_target(id);
         plugins.updates.insert(id.to_owned(), UpdateState::Fetching);
-        Some((release, dir, plugins.folder.clone(), s.platform))
+        let found = (release, dir, plugins.folder.clone(), s.platform);
+        if s.plugins.keep_off(id, &mut s.settings) {
+            s.save_settings();
+        }
+        Some(found)
     });
     let Some((release, dir, folder, platform)) = found else { return };
     cx.refresh_windows();
