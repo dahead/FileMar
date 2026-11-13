@@ -132,6 +132,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Close group", "Gruppe schließen"),
     ("Unnamed group", "Gruppe ohne Namen"),
     ("{} – 1 tab", "{} – 1 Tab"),
+    ("{} – no tabs: a click opens one in it", "{} – keine Tabs: ein Klick öffnet einen darin"),
     ("{} – {} tabs", "{} – {} Tabs"),
     ("Group name", "Gruppenname"),
     ("e.g. Work", "z. B. Arbeit"),

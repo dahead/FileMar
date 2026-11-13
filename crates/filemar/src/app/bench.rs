@@ -123,7 +123,7 @@ impl Root {
 
     /// Shows the tab bar's "Close … tabs?" for no tabs (a modal overlay; answering it closes nothing).
     pub fn bench_show_close_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.chrome.overlay = Some(super::chrome::Overlay::ConfirmClose(Vec::new()));
+        self.chrome.overlay = Some(super::chrome::Overlay::ConfirmClose(Vec::new(), None));
         window.focus(&self.chrome.overlay_focus, cx);
         cx.notify();
     }

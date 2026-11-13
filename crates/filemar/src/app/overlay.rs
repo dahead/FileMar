@@ -17,7 +17,7 @@ impl Root {
     pub(super) fn overlay(&self, p: &'static Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let content: AnyElement = match self.chrome.overlay.as_ref()? {
             Overlay::GroupName(dialog, _) => dialog.clone().into_any_element(),
-            Overlay::ConfirmClose(ids) => self.confirm_close_card(ids.len(), p, cx),
+            Overlay::ConfirmClose(ids, _) => self.confirm_close_card(ids.len(), p, cx),
         };
         // Tab moves through the overlay's own fields and buttons only.
         let backdrop = widgets::focus::dialog_keys(div().id("overlay"))

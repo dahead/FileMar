@@ -133,6 +133,9 @@ pub struct TabGroup {
     pub color: Rgb,
     #[serde(default)]
     pub collapsed: bool,
+    /// Where the group's chip stands while the group has no tabs: the number of tabs before it.
+    #[serde(default)]
+    pub at: Option<usize>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -247,7 +250,7 @@ mod tests {
     #[test]
     fn tab_sessions() {
         let mut s = Session::default();
-        let group = TabGroup { id: "g".into(), name: "Work".into(), color: Rgb(1, 2, 3), collapsed: false };
+        let group = TabGroup { id: "g".into(), name: "Work".into(), color: Rgb(1, 2, 3), collapsed: false, at: None };
         let saved = SavedTabSession {
             name: "Work".into(),
             tabs: vec![tab("/a", Some("g")), tab(" ", None), tab("/b", None)],

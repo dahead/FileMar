@@ -55,6 +55,7 @@ pub fn replace_tabs(e: &mut Env, root: &std::path::Path, names: &[&str]) {
             tabs.open(path, Some(end), None, false);
         }
         tabs.close_many(&old);
+        tabs.keep_groups(&[]);
     });
 }
 

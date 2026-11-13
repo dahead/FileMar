@@ -233,6 +233,11 @@ impl Root {
     }
 
     pub fn focus_list(&self, window: &mut Window, cx: &mut Context<Self>) {
+        // An open dialog keeps the focus: tab commands from the settings (a group's name, typed key by key) must not
+        // take it away from the dialog's field.
+        if self.has_dialog() {
+            return;
+        }
         if let Some(file) = self.active_file() {
             let focus = gpui::Focusable::focus_handle(file.read(cx), cx);
             window.focus(&focus, cx);

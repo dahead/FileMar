@@ -45,6 +45,8 @@ pub enum TabCmd {
     MoveGroupToWindow(String, String),
     /// Move group `String` before the previous group (`true`) or after the next one (settings page).
     ReorderGroup(String, bool),
+    /// A new group without tabs at the end of the bar.
+    NewGroup,
     /// Move group `String` past its right (`true`) or left neighbor.
     MoveGroup(String, bool),
     /// Folder color of tab `TabId`'s folder (`None` removes it).
@@ -64,8 +66,8 @@ pub enum BarAction {
     MoveToNewWindow { ids: Vec<u64> },
     /// Tabs (a group) moving to the window with this session id.
     MoveToWindow { ids: Vec<u64>, window: String },
-    /// Closing these tabs needs the user's confirmation first.
-    ConfirmClose(Vec<u64>),
+    /// Closing these tabs (and the group closed with them) needs the user's confirmation first.
+    ConfirmClose(Vec<u64>, Option<String>),
     /// Tabs dragged out of the bar and released at `pointer` (window coordinates).
     Detach { ids: Vec<u64>, pointer: Point<f32> },
     /// Ask for a group's name and color (`new`: it was just created).
@@ -96,12 +98,12 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::CloseOthers(id) => {
             // Like the browsers: pinned tabs stay.
             let ids: Vec<u64> = tabs.tabs.iter().filter(|t| !t.pinned && t.id != id).map(|t| t.id).collect();
-            close_or_ask(tabs, ids, out);
+            close_or_ask(tabs, ids, None, out);
         }
         TabCmd::CloseRight(id) => {
             let Some(i) = at(tabs, id) else { return };
             let ids: Vec<u64> = tabs.tabs.iter().skip(i + 1).filter(|t| !t.pinned).map(|t| t.id).collect();
-            close_or_ask(tabs, ids, out);
+            close_or_ask(tabs, ids, None, out);
         }
         TabCmd::Duplicate(id) => {
             let Some(i) = at(tabs, id) else { return };
@@ -171,7 +173,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::Ungroup(g) => tabs.ungroup(&g),
         TabCmd::CloseGroup(g) => {
             let ids = tabs.group_tab_ids(&g);
-            close_or_ask(tabs, ids, out);
+            close_or_ask(tabs, ids, Some(g), out);
         }
         TabCmd::MoveGroupToNewWindow(g) => {
             let ids = tabs.group_tab_ids(&g);
@@ -186,6 +188,9 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             }
         }
         TabCmd::ReorderGroup(g, up) => tabs.reorder_group(&g, up),
+        TabCmd::NewGroup => {
+            tabs.new_empty_group();
+        }
     }
 }
 
@@ -193,20 +198,26 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
 pub const CONFIRM_CLOSE_FROM: usize = 3;
 
 /// Closes the tabs `ids` – or asks first when they are many and the user wants to be asked.
-fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, out: &mut Vec<BarAction>) {
+/// Closes the tabs `ids` and ends `group` with them – or asks first when they are many and the user wants to be
+/// asked.
+fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, group: Option<String>, out: &mut Vec<BarAction>) {
     if tabs.confirm_close && ids.len() >= CONFIRM_CLOSE_FROM {
-        out.push(BarAction::ConfirmClose(ids));
+        out.push(BarAction::ConfirmClose(ids, group));
     } else {
-        close_now(tabs, &ids, out);
+        close_now(tabs, &ids, group.as_deref(), out);
     }
 }
 
-/// Closes the tabs `ids`; closing every tab closes the window.
-pub fn close_now(tabs: &mut Tabs, ids: &[u64], out: &mut Vec<BarAction>) {
+/// Closes the tabs `ids` and ends `group` (its tabs that stayed open – a file with unsaved changes – leave it);
+/// closing every tab closes the window.
+pub fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&str>, out: &mut Vec<BarAction>) {
     if !ids.is_empty() && ids.len() >= tabs.tabs.len() {
         out.push(BarAction::CloseWindow);
     } else {
         tabs.close_many(ids);
+        if let Some(group) = group {
+            tabs.ungroup(group);
+        }
     }
 }
 
@@ -304,25 +315,41 @@ pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> 
                 .checked(group.color == color)
         })
         .collect();
-    let span = tabs.group_span(id);
+    // A group without tabs: nothing to fold, close or move to a window; "Ungroup" deletes it.
+    let empty = members == 0;
+    let start = tabs.chip_slot(id).unwrap_or(0);
+    let end = if empty { start } else { tabs.group_span(id).end };
     let collapse = if group.collapsed { "Expand group" } else { "Collapse group" };
     let mut move_to =
         vec![item(send, "New window", None, members < tabs.tabs.len(), TabCmd::MoveGroupToNewWindow(gid()))];
-    other_windows(&mut move_to, others, send, |w| TabCmd::MoveGroupToWindow(gid(), w));
-    vec![
+    if !empty {
+        other_windows(&mut move_to, others, send, |w| TabCmd::MoveGroupToWindow(gid(), w));
+    }
+    let mut entries = vec![
         item(send, "Rename group …", None, true, TabCmd::StartRename(gid())),
         MenuEntry::Submenu { label: t("Color").into(), entries: colors },
-        item(send, collapse, None, true, TabCmd::ToggleGroup(gid())),
+    ];
+    if !empty {
+        entries.push(item(send, collapse, None, true, TabCmd::ToggleGroup(gid())));
+    }
+    entries.extend([
         MenuEntry::Separator,
-        item(send, "Move group left", None, span.start > tabs.pinned_count(), TabCmd::MoveGroup(gid(), false)),
-        item(send, "Move group right", None, span.end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
+        item(send, "Move group left", None, start > tabs.pinned_count(), TabCmd::MoveGroup(gid(), false)),
+        item(send, "Move group right", None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
         MenuEntry::Separator,
         item(send, "New tab in group", None, true, TabCmd::NewTabInGroup(gid())),
-        MenuEntry::Submenu { label: t("Move group to window").into(), entries: move_to },
-        MenuEntry::Separator,
-        item(send, "Ungroup", None, true, TabCmd::Ungroup(gid())),
-        item(send, "Close group", None, true, TabCmd::CloseGroup(gid())),
-    ]
+    ]);
+    if !empty {
+        entries.push(MenuEntry::Submenu { label: t("Move group to window").into(), entries: move_to });
+    }
+    entries.push(MenuEntry::Separator);
+    if empty {
+        entries.push(item(send, "Delete group", None, true, TabCmd::Ungroup(gid())));
+    } else {
+        entries.push(item(send, "Ungroup", None, true, TabCmd::Ungroup(gid())));
+        entries.push(item(send, "Close group", None, true, TabCmd::CloseGroup(gid())));
+    }
+    entries
 }
 
 /// "Folder color" of a tab: colors the tab (and its folder everywhere), like the list's "Folder color".
