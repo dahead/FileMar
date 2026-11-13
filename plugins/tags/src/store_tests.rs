@@ -26,15 +26,17 @@ fn the_first_start_has_the_color_tags_and_they_are_kept() {
 
 #[test]
 fn a_folder_read_replaces_what_the_index_knew_of_that_folder() {
+    // Index keys are native paths (`\` on Windows), as the plugin gets them.
+    let p = |s: &str| s.replace('/', std::path::MAIN_SEPARATOR_STR);
     let mut store = Store::default();
-    store.set_item("/w/a", tags(&["Red"]));
-    store.set_item("/w/b", tags(&["Red"]));
-    store.set_item("/w/sub/c", tags(&["Red"]));
-    store.set_item("/w/unread", tags(&["Red"]));
-    let found = [("/w/b".to_owned(), tags(&["Blue"]))];
-    assert!(store.reconcile_folder(Path::new("/w"), &found, &["/w/unread".to_owned()]));
-    assert_eq!(store.items(None), ["/w/b", "/w/sub/c", "/w/unread"]);
-    assert!(!store.reconcile_folder(Path::new("/w"), &found, &["/w/unread".to_owned()]));
+    for item in ["/w/a", "/w/b", "/w/sub/c", "/w/unread"] {
+        store.set_item(&p(item), tags(&["Red"]));
+    }
+    let found = [(p("/w/b"), tags(&["Blue"]))];
+    let (folder, unread) = (p("/w"), [p("/w/unread")]);
+    assert!(store.reconcile_folder(Path::new(&folder), &found, &unread));
+    assert_eq!(store.items(None), [p("/w/b"), p("/w/sub/c"), p("/w/unread")]);
+    assert!(!store.reconcile_folder(Path::new(&folder), &found, &unread));
 }
 
 #[test]

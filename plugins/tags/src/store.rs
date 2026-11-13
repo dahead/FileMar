@@ -81,9 +81,11 @@ pub enum Seen {
 /// Looks at `path` (file access: on the worker only).
 pub fn look(path: &Path) -> Seen {
     match crate::attrs::read(path) {
-        Ok(tags) => Seen::Tags(tags),
-        Err(_) if path.symlink_metadata().is_err() && path.parent().is_some_and(Path::is_dir) => Seen::Gone,
-        Err(_) => Seen::Unknown,
+        Ok(tags) if !tags.is_empty() => Seen::Tags(tags),
+        // Windows reads a missing file like one without tags (its stream is missing as well): look at the file.
+        read if path.symlink_metadata().is_ok() => read.map_or(Seen::Unknown, Seen::Tags),
+        _ if path.parent().is_some_and(Path::is_dir) => Seen::Gone,
+        _ => Seen::Unknown,
     }
 }
 
