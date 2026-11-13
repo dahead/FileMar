@@ -97,6 +97,21 @@ impl DirReader for LinuxDirReader {
         result
     }
 
+    /// getdents64 delivers the type of each entry, so only links (and entries of file systems that do not report
+    /// types) cost a `statx`.
+    fn read_subfolders(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, bool)) -> io::Result<()> {
+        if filemar_core::virtual_folder::is_this_pc(dir) {
+            return filemar_core::dir_reader::subfolders_of(self, dir, visit);
+        }
+        let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
+        let mut buf = DIR_BUFFER
+            .with_borrow_mut(Option::take)
+            .unwrap_or_else(|| vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES].into_boxed_slice());
+        let result = read_subfolder_entries(&fd, &mut buf, visit);
+        DIR_BUFFER.with_borrow_mut(|kept| *kept = Some(buf));
+        result
+    }
+
     fn stat_names(&self, dir: &Path, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
         let Ok(fd) = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty()) else {
             for name in names {
@@ -160,6 +175,35 @@ fn read_entries(
         }
     }
     deliver(fd, &mut chunk, visit, stop);
+    Ok(())
+}
+
+/// The subfolders of the open folder `fd` with whether they are hidden (dot names).
+fn read_subfolder_entries(
+    fd: &OwnedFd,
+    buf: &mut [MaybeUninit<u8>],
+    visit: &mut dyn FnMut(&OsStr, bool),
+) -> io::Result<()> {
+    let mut raw = RawDir::new(fd.as_fd(), buf);
+    while let Some(entry) = raw.next() {
+        let entry = entry?;
+        let bytes = entry.file_name().to_bytes();
+        if bytes == b"." || bytes == b".." {
+            continue;
+        }
+        let is_dir = match entry.file_type() {
+            FileType::Directory => true,
+            // A link to a folder counts as a folder; some file systems report no type at all.
+            FileType::Symlink | FileType::Unknown => {
+                statx(fd.as_fd(), entry.file_name(), AtFlags::STATX_DONT_SYNC, StatxFlags::TYPE)
+                    .is_ok_and(|st| FileType::from_raw_mode(st.stx_mode as _) == FileType::Directory)
+            }
+            _ => false,
+        };
+        if is_dir {
+            visit(OsStr::from_bytes(bytes), bytes.first() == Some(&b'.'));
+        }
+    }
     Ok(())
 }
 
@@ -298,6 +342,27 @@ mod tests {
         // The thread's buffer is kept for the next read.
         assert!(DIR_BUFFER.with_borrow(Option::is_some));
         assert_eq!(read_all(dir.path()), 3000);
+    }
+
+    /// Folders, links to folders and hidden folders are subfolders; files, links to files and broken links are not.
+    #[test]
+    fn reads_subfolders_by_type() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        std::fs::create_dir(d.join("sub")).unwrap();
+        std::fs::create_dir(d.join(".hidden")).unwrap();
+        std::fs::write(d.join("file.txt"), "").unwrap();
+        std::os::unix::fs::symlink(d.join("sub"), d.join("to sub")).unwrap();
+        std::os::unix::fs::symlink(d.join("file.txt"), d.join("to file")).unwrap();
+        std::os::unix::fs::symlink(d.join("missing"), d.join("broken")).unwrap();
+        let mut seen = Vec::new();
+        LinuxDirReader
+            .read_subfolders(d, &mut |n, hidden| seen.push((n.to_str().unwrap().to_owned(), hidden)))
+            .unwrap();
+        seen.sort();
+        let expected = [(".hidden", true), ("sub", false), ("to sub", false)];
+        assert_eq!(seen, expected.map(|(n, h)| (n.to_owned(), h)));
+        assert!(LinuxDirReader.read_subfolders(&d.join("missing"), &mut |_, _| {}).is_err());
     }
 
     fn read_all(dir: &Path) -> usize {

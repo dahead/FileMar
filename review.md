@@ -58,9 +58,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## Performance
 
-- The subfolder picker and the address completion read a full listing (metadata of every entry) on GPUI's shared
-  background pool, where an unreachable server blocks threads. `crates/filemar/src/nav/picker.rs:38`,
-  `crates/filemar/src/app/address.rs:101`
 - The search builds a path per hit (`folder.join`). `crates/filemar/src/list/search.rs:225`
 - Thumbnailers are polled every 15 ms, which adds that delay to every thumbnail.
   `crates/filemar-platform/src/linux/thumbnailers.rs:17`
