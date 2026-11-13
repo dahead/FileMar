@@ -67,6 +67,8 @@ pub const TAB_KIND_FOLDER: u32 = 1;
 pub const TAB_KIND_TERMINAL: u32 = 2;
 /// The tab shows a virtual folder (`trash:`, a plugin's virtual folder).
 pub const TAB_KIND_VIRTUAL: u32 = 3;
+/// The tab shows a file in a plugin's viewer ([`super::PROVIDER_VIEWER`], API 0.7); its folder is the file's path.
+pub const TAB_KIND_FILE: u32 = 4;
 
 /// A tab of a window.
 #[repr(C)]

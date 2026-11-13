@@ -36,6 +36,33 @@ pub fn good_color(_: &Palette) -> Rgba {
     crate::theme::palettes::c(0x3CA05A)
 }
 
+/// A toggle switch with its label in front (Fluent 2: a setting that takes effect at once); the caller adds
+/// `on_click`. A Tab stop that Space toggles.
+pub fn switch(id: impl Into<ElementId>, on: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let track = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .w(px(40.0))
+        .h(px(20.0))
+        .px(px(3.0))
+        .rounded(px(10.0))
+        .border_1()
+        .border_color(if on { p.accent } else { mix(p.divider, p.text, 0.45) })
+        .when(on, |d| d.bg(p.accent).justify_end())
+        .child(div().size(px(12.0)).rounded(px(6.0)).bg(if on { on_accent(p) } else { mix(p.layer, p.text, 0.6) }));
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .min_h(px(m::CONTROL_HEIGHT))
+        .child(label.into())
+        .child(track);
+    control(id, inner, Kind::Toggle, p)
+}
+
 /// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
 pub fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
     let ring = div()

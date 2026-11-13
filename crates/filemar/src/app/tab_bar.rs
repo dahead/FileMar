@@ -162,7 +162,10 @@ impl Root {
     ) -> AnyElement {
         let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
         let plugin_icon = crate::plugins::virtual_folders::icon(&self.tabs.tabs[i].path, cx);
-        let icon = plugin_icon.or_else(|| super::sidebar::cached_folder_icon(folder, window, cx));
+        let icon = match self.tabs.tabs[i].is_file() {
+            true => super::sidebar::cached_file_icon(&self.tabs.tabs[i].path.clone(), window, cx),
+            false => plugin_icon.or_else(|| super::sidebar::cached_folder_icon(folder, window, cx)),
+        };
         let tab = &self.tabs.tabs[i];
         let id = tab.id;
         let active = i == self.tabs.active;
@@ -267,7 +270,7 @@ impl Root {
                     root.spring_over(id, e.bounds.contains(&e.event.position), window, cx);
                 },
             ));
-        let folder = (!tab.terms.shell_tab).then(|| tab.path.clone());
+        let folder = (!tab.terms.shell_tab && !tab.is_file()).then(|| tab.path.clone());
         crate::drop::target(el, folder, crate::theme::mix(p.window, p.accent, 0.25)).into_any_element()
     }
 

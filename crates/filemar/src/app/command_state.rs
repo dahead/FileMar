@@ -10,6 +10,7 @@ impl Root {
     pub fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
         if let Some(on) = self
             .shell_command_enabled(cmd)
+            .or_else(|| self.file_command_enabled(cmd, cx))
             .or_else(|| self.trash_command_enabled(cmd, cx))
             .or_else(|| self.preview_command_enabled(cmd, cx))
             .or_else(|| self.list_command_enabled(cmd, cx))
@@ -47,6 +48,7 @@ impl Root {
     pub fn command_checked(&self, cmd: Cmd, window: &Window, cx: &App) -> Option<bool> {
         if let Some(on) = self
             .shell_command_checked(cmd, cx)
+            .or_else(|| self.file_command_checked(cmd, cx))
             .or_else(|| self.preview_command_checked(cmd, cx))
             .or_else(|| self.list_command_checked(cmd, cx))
         {

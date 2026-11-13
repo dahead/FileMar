@@ -3,8 +3,8 @@
 use crate::ui::disc;
 use filemar_plugin_api::{
     AppEvent, Dialog, DocLine, Document, Event, FileOperation, FolderData, Host, Invocation, Level, LineStyle, ListRef,
-    NavTarget, OperationOptions, OperationResult, ProgressFlags, ProvideRequest, Provided, ProviderKind, Select,
-    SpanStyle,
+    NavTarget, OperationOptions, OperationResult, ProgressFlags, ProvideReason, ProvideRequest, Provided, ProviderKind,
+    Select, SpanStyle,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -227,5 +227,16 @@ pub fn provide(host: Host, request: &ProvideRequest<'_>) -> Option<Provided> {
             Some(Provided::Rows(rows))
         }
         ProviderKind::Folder => Some(crate::places::list(host, request.path, request.reason)),
+        // API 0.7: a `.fault` file in a tab of its own, editable; saving writes the text back.
+        ProviderKind::Viewer if request.reason == Some(ProvideReason::Save) => {
+            Some(match std::fs::write(request.path, request.text) {
+                Ok(()) => Provided::Saved,
+                Err(e) => Provided::Error(e.to_string()),
+            })
+        }
+        ProviderKind::Viewer => Some(match std::fs::read_to_string(request.path) {
+            Ok(text) => Provided::Text { text, editable: true, caption: "Fault file".into() },
+            Err(e) => Provided::Error(e.to_string()),
+        }),
     }
 }

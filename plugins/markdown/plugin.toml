@@ -5,6 +5,6 @@ author = "filemar"
 description = "Shows Markdown files in the preview pane and quick look with headings, lists, quotes, code blocks, inline code and bold text."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/markdown.json"
-api = "0.6"
+api = "0.7"
 library = "filemar_markdown"
 platforms = ["linux", "windows"]

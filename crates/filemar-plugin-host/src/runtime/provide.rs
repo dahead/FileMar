@@ -5,7 +5,7 @@ use super::worker::Running;
 use crate::protocol::{self, DocLine, LogLevel, ProvideRequest, Provided};
 use filemar_plugin_api::abi::{
     self, DATA_DOCUMENT, DATA_IMAGE, DATA_ROWS, FmProvideRequest, FmProvided, FmStr, FmStrList, IMAGE_MAX_SIZE,
-    LINE_CODE, SPAN_COMMENT,
+    LINE_CODE, SPAN_COMMENT, TEXT_EDITABLE, TEXT_MAX_BYTES,
 };
 use std::ffi::c_void;
 
@@ -30,6 +30,7 @@ pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provide
         paths: FmStrList::new(&paths),
         argument: FmStr::new(&request.argument),
         reason: request.reason,
+        text: FmStr::new(&request.text),
     };
     let mut out: Result<Option<Provided>, String> = Ok(None);
     // SAFETY: a live plugin table; `raw` and its strings live for the call; `out` is what `sink` writes to and
@@ -62,6 +63,9 @@ fn wire_size(p: &Provided) -> usize {
         }
         Provided::Rows(rows) => rows.iter().map(|(label, value)| label.len() + value.len() + 10).sum(),
         Provided::Items { paths, status, selected } => strings(paths) + strings(selected) + status.len() + 15,
+        Provided::Text { text, caption, .. } => text.len() + caption.len() + 15,
+        Provided::Saved => 5,
+        Provided::Error(reason) => reason.len() + 10,
     }
 }
 
@@ -125,6 +129,15 @@ unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
             let selected = selected.iter().map(|&p| text(p)).collect::<Result<_, String>>()?;
             Ok(Some(Provided::Items { paths, status: text(d.caption)?, selected }))
         }
+        abi::DATA_TEXT => {
+            if d.text.len > TEXT_MAX_BYTES {
+                return Err(format!("a text of more than {} MB", TEXT_MAX_BYTES >> 20));
+            }
+            let (editable, caption) = (d.flags & TEXT_EDITABLE != 0, text(d.caption)?);
+            Ok(Some(Provided::Text { text: text(d.text)?, editable, caption }))
+        }
+        abi::DATA_SAVED => Ok(Some(Provided::Saved)),
+        abi::DATA_ERROR => Ok(Some(Provided::Error(text(d.caption)?))),
         abi::DATA_NONE => Ok(None),
         other => Err(format!("unknown kind {other}")),
     }
@@ -145,7 +158,10 @@ mod tests {
                 caption: "c".into(),
             },
             Provided::Rows(vec![(long.clone(), "v".into()); 20]),
-            Provided::Items { paths: vec![long.clone(); 1000], status: "s".into(), selected: vec![long; 3] },
+            Provided::Items { paths: vec![long.clone(); 1000], status: "s".into(), selected: vec![long.clone(); 3] },
+            Provided::Text { text: long.repeat(40), editable: true, caption: "UTF-8".into() },
+            Provided::Saved,
+            Provided::Error(long),
         ];
         for answer in &answers {
             let encoded = postcard::to_allocvec(answer).unwrap().len();

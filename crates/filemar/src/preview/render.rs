@@ -88,7 +88,7 @@ fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font) -> AnyEle
         .into_any_element()
 }
 
-fn text_view(view: &TextView, p: &'static Palette, window: &Window) -> AnyElement {
+pub(super) fn text_view(view: &TextView, p: &'static Palette, window: &Window) -> AnyElement {
     let doc: Rc<TextDoc> = view.doc.clone();
     let body = window.text_style().font();
     let mono = mono_font(window);

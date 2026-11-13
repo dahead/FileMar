@@ -74,6 +74,9 @@ pub enum ProviderKind {
     Properties = abi::PROVIDER_PROPERTIES,
     /// The items of a virtual folder (API 0.4): only in [`crate::ProvideRequest::kind`], never registered.
     Folder = abi::PROVIDER_FOLDER,
+    /// A file's own tab (API 0.7): its text, or a read-only document; also saving the edited text
+    /// ([`crate::ProvideReason::Save`]).
+    Viewer = abi::PROVIDER_VIEWER,
 }
 
 /// A provider; see [`crate::abi::FmProvider`]. [`crate::Plugin::provide`] answers it.

@@ -1,9 +1,11 @@
 //! The plugins' providers (API 0.3): icons and thumbnails for the icon workers, previews for the preview workers,
-//! Properties sections for the Properties dialog's worker. The table is process-wide so those threads can read it
+//! Properties sections for the Properties dialog's worker, and (API 0.7) the content of a file's tab for its worker. The table is process-wide so those threads can read it
 //! without the UI; asking a provider blocks the calling worker (never the UI thread) until the plugin answered or
 //! its call timed out.
 
-use filemar_plugin_api::abi::{PROVIDE_FOLDERS, PROVIDER_ICON, PROVIDER_PROPERTIES, PROVIDER_THUMBNAIL};
+use filemar_plugin_api::abi::{
+    PROVIDE_FOLDERS, PROVIDER_ICON, PROVIDER_PROPERTIES, PROVIDER_THUMBNAIL, PROVIDER_VIEWER,
+};
 use filemar_plugin_host::client::{ProvideRequest, Provided, Provider, ProviderClient};
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
@@ -94,7 +96,7 @@ pub fn has(kind: u32, ext: &str, dir: bool) -> bool {
     read(|t| t.client.is_some() && t.entries.iter().any(|e| applies(&e.provider, kind, ext, dir)))
 }
 
-fn ext_of(path: &Path) -> String {
+pub fn ext_of(path: &Path) -> String {
     path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
 }
 
@@ -107,6 +109,28 @@ pub fn ask(kind: u32, path: &Path, ext: &str, dir: bool, pixels: u32) -> Option<
         path: path.to_string_lossy().into_owned(),
         extension: ext.to_owned(),
         pixels,
+        ..ProvideRequest::default()
+    };
+    client.provide(&plugin, request)
+}
+
+/// Whether a plugin shows files of the extension `ext` in a tab of their own (API 0.7). Cheap; nothing is asked.
+pub fn has_viewer(ext: &str) -> bool {
+    !ext.is_empty() && has(PROVIDER_VIEWER, ext, false)
+}
+
+/// Asks the plugin that shows `path` in a tab: its content (`reason` `PROVIDE_FIRST` / `PROVIDE_REFRESH`) or to save
+/// `text` (`PROVIDE_SAVE`). `None`: no such plugin, or it did not answer. Blocks the calling worker.
+pub fn ask_viewer(path: &Path, reason: u32, text: String) -> Option<Provided> {
+    let ext = ext_of(path);
+    let (client, plugin, provider) = find(PROVIDER_VIEWER, &ext, false)?;
+    let request = ProvideRequest {
+        provider,
+        kind: PROVIDER_VIEWER,
+        path: path.to_string_lossy().into_owned(),
+        extension: ext,
+        reason,
+        text,
         ..ProvideRequest::default()
     };
     client.provide(&plugin, request)

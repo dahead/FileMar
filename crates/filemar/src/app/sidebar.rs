@@ -456,7 +456,11 @@ pub(super) fn cached_folder_icon(
 }
 
 /// The icon of a favorite file (its type's icon) from the icon cache; `None` while it is being made.
-fn cached_file_icon(path: &std::path::Path, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
+pub(super) fn cached_file_icon(
+    path: &std::path::Path,
+    window: &Window,
+    cx: &mut Context<Root>,
+) -> Option<crate::icons::Icon> {
     crate::icons::Icons::ensure(cx);
     let px = (m::ICON_SMALL * window.scale_factor()).round() as u32;
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();

@@ -50,6 +50,10 @@ pub struct Tab {
     pub list: Option<Entity<FileList>>,
     /// Embedded shells of the tab (`terminal::tab`).
     pub terms: crate::terminal::tab::TabTerminals,
+    /// A file's own tab (`saved.file_view`): its viewer, made when the tab is first shown.
+    pub file: Option<Entity<crate::viewer::FileView>>,
+    /// The file's text has unsaved changes (shared with the viewer): closing asks first, closing many skips it.
+    pub unsaved: std::rc::Rc<std::cell::Cell<bool>>,
     /// Item to select once the list exists and has read the folder (`/select` from the command line).
     pub pending_select: Option<String>,
     /// The rest of the saved state this port does not model yet (sort, terminals): kept as it was, so a session
@@ -70,7 +74,14 @@ impl Tab {
             pending_select: None,
             saved: TabState::default(),
             terms: Default::default(),
+            file: None,
+            unsaved: Default::default(),
         }
+    }
+
+    /// The tab shows a file in a plugin's viewer, not a folder.
+    pub fn is_file(&self) -> bool {
+        self.saved.file_view
     }
 
     /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`) and with the setting "Show the
@@ -78,6 +89,9 @@ impl Tab {
     pub fn title(&self, cx: &App) -> Cow<'_, str> {
         match self.terms.active_session() {
             Some(session) if self.terms.shell_tab => Cow::Owned(session.read(cx).title()),
+            // A dot marks unsaved changes, as in editors.
+            _ if self.unsaved.get() => Cow::Owned(format!("{} •", folder_title(&self.path))),
+            _ if self.is_file() => folder_title(&self.path),
             _ if self.shows_full_path(cx) => self.path.to_string_lossy(),
             _ => folder_title(&self.path),
         }
@@ -86,6 +100,7 @@ impl Tab {
     /// Whether [`Self::title`] is the folder's full path (virtual folders keep their names).
     pub fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab
+            && !self.is_file()
             && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings.tab_title_full_path)
             && !filemar_core::virtual_folder::is_this_pc(&self.path)
             && !filemar_core::virtual_folder::is_trash(&self.path)
@@ -268,7 +283,11 @@ impl Tabs {
     }
 
     /// Closes tab `index`; returns false if it was the last tab (the window should close instead).
+    /// A file's tab with unsaved changes stays open (the window asks before closing it on its own).
     pub fn close(&mut self, index: usize) -> bool {
+        if self.tabs.get(index).is_some_and(|t| t.unsaved.get()) {
+            return true;
+        }
         if self.tabs.len() <= 1 || index >= self.tabs.len() {
             return false;
         }

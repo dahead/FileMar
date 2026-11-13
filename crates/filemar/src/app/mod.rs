@@ -18,6 +18,7 @@ mod dialog;
 mod dnd;
 mod external;
 mod file_ops;
+mod file_tab;
 mod find_box;
 mod focus;
 mod frame;
@@ -93,8 +94,10 @@ pub struct Root {
     tool_menu: toolbar::ToolMenu,
     /// The open command palette / quick jump.
     palette: Option<(Entity<palette::CommandPalette>, Subscription)>,
-    /// Subscriptions to the tabs' lists, by tab id.
+    /// Subscriptions to the tabs' lists and file viewers, by tab id.
     list_subs: Vec<(u64, Subscription)>,
+    /// What waits for a file's tab to be saved (closing it or the window after "Save").
+    after_unsaved: Option<file_tab::AfterUnsaved>,
     /// File operations of this window: panel, dialogs, undo stack, status message.
     pub(crate) fops: file_ops::FileOpsState,
     /// Preview pane and quick look (`preview.rs`).
@@ -129,6 +132,7 @@ impl Root {
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
+            after_unsaved: None,
             palette: None,
             menu_bar: Default::default(),
             tool_menu: None,
@@ -159,6 +163,10 @@ impl Root {
 
     /// Creates the file list of the active tab when it is shown for the first time (restored tabs load lazily).
     fn ensure_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A file's tab has its viewer instead.
+        if self.ensure_file_view(window, cx) {
+            return;
+        }
         let tab = self.tabs.active_tab_mut();
         // Shell tabs have no file list.
         if tab.list.is_some() || tab.terms.shell_tab {
@@ -225,7 +233,10 @@ impl Root {
     }
 
     pub fn focus_list(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(list) = self.active_list() {
+        if let Some(file) = self.active_file() {
+            let focus = gpui::Focusable::focus_handle(file.read(cx), cx);
+            window.focus(&focus, cx);
+        } else if let Some(list) = self.active_list() {
             let focus = list.read(cx).focus_handle().clone();
             window.focus(&focus, cx);
         }

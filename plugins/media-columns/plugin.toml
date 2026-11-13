@@ -5,6 +5,6 @@ author = "filemar"
 description = "Adds the sortable columns Dimensions (pixel size of images and videos) and Duration (playing time of MP4, MOV, M4A, WAV, FLAC and MP3) to the details view, read from the file headers only."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/media-columns.json"
-api = "0.6"
+api = "0.7"
 library = "filemar_media_columns"
 platforms = ["linux", "windows"]

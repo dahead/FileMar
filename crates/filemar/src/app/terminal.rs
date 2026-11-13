@@ -78,6 +78,9 @@ impl Root {
 
     /// Terminals of the tabs restored from the session (same order as the window's tabs).
     pub(super) fn restore_terminals(&mut self, states: &[TabState], window: &mut Window, cx: &mut Context<Self>) {
+        // Viewers of files that waited in the tray with the window.
+        let ids: Vec<u64> = self.tabs.tabs.iter().map(|t| t.id).collect();
+        self.adopt_file_views(&ids, states, window, cx);
         for (i, state) in states.iter().enumerate().take(self.tabs.tabs.len()) {
             if state.terminals.is_empty() {
                 continue;

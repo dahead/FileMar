@@ -314,6 +314,7 @@ fn virtual_folder_requests_and_answers_carry_reason_and_selection() {
         paths: FmStrList::EMPTY,
         argument: FmStr::new("1"),
         reason: abi::PROVIDE_FIRST,
+        text: FmStr::EMPTY,
     };
     // SAFETY: `raw` and its strings live for the test.
     let request = unsafe { ProvideRequest::from_raw(&raw) }.unwrap();
@@ -342,4 +343,52 @@ fn virtual_folder_requests_and_answers_carry_reason_and_selection() {
     // SAFETY: `sink` matches what `out` is.
     unsafe { hand_over(&items, (&raw mut out).cast(), sink) };
     assert_eq!(out, (abi::DATA_ITEMS, vec!["/a".into(), "/b".into()], vec!["/b".into()], "2 duplicates".into()));
+}
+
+#[test]
+fn viewer_requests_and_answers_carry_the_text() {
+    use crate::abi::{FmProvideRequest, FmProvided};
+    use crate::provide::{ProvideRequest, Provided, hand_over};
+    use crate::{ProvideReason, ProviderKind};
+
+    let raw = FmProvideRequest {
+        size: size_of::<FmProvideRequest>(),
+        provider: FmStr::new("text"),
+        kind: abi::PROVIDER_VIEWER,
+        path: FmStr::new("/notes.txt"),
+        extension: FmStr::new("txt"),
+        pixels: 0,
+        paths: FmStrList::EMPTY,
+        argument: FmStr::EMPTY,
+        reason: abi::PROVIDE_SAVE,
+        text: FmStr::new("new text"),
+    };
+    // SAFETY: `raw` and its strings live for the test.
+    let request = unsafe { ProvideRequest::from_raw(&raw) }.unwrap();
+    assert_eq!(
+        (request.kind, request.reason, request.text),
+        (ProviderKind::Viewer, Some(ProvideReason::Save), "new text")
+    );
+
+    unsafe extern "C" fn sink(user: *mut std::ffi::c_void, data: *const FmProvided) {
+        // SAFETY: `user` is the test's tuple; `data` is valid for the call.
+        unsafe {
+            let d = *data;
+            *user.cast::<(u32, String, u32, String)>() = (d.kind, text(d.text), d.flags, text(d.caption));
+        }
+    }
+    let answers = [
+        (
+            Provided::Text { text: "a\nb".into(), editable: true, caption: "UTF-8".into() },
+            (abi::DATA_TEXT, "a\nb".into(), abi::TEXT_EDITABLE, "UTF-8".into()),
+        ),
+        (Provided::Saved, (abi::DATA_SAVED, String::new(), 0, String::new())),
+        (Provided::Error("Disk full".into()), (abi::DATA_ERROR, String::new(), 0, "Disk full".into())),
+    ];
+    for (answer, expected) in answers {
+        let mut out: (u32, String, u32, String) = Default::default();
+        // SAFETY: `sink` matches what `out` is.
+        unsafe { hand_over(&answer, (&raw mut out).cast(), sink) };
+        assert_eq!(out, expected);
+    }
 }

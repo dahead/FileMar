@@ -30,6 +30,8 @@ pub fn tab_from_state(state: TabState) -> Tab {
         pending_select: None,
         saved: TabState { history: Default::default(), ..state },
         terms: Default::default(),
+        file: None,
+        unsaved: Default::default(),
     }
 }
 

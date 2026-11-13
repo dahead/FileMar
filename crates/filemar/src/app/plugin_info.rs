@@ -6,7 +6,7 @@ use crate::plugins::targets::view_code;
 use crate::shared::Shared;
 use filemar_core::virtual_folder;
 use filemar_plugin_api::abi::{
-    NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, TAB_KIND_FOLDER, TAB_KIND_TERMINAL, TAB_KIND_VIRTUAL,
+    NAV_NEW_TAB, NAV_NEW_WINDOW, NAV_SECOND, TAB_KIND_FILE, TAB_KIND_FOLDER, TAB_KIND_TERMINAL, TAB_KIND_VIRTUAL,
 };
 use filemar_plugin_host::client::{TabInfo, WindowInfo};
 use gpui::{App, Context, Window};
@@ -37,6 +37,8 @@ impl Root {
                 view: view_code(t.list.as_ref().map_or(t.view.unwrap_or(default_view), |l| l.read(cx).mode())),
                 kind: if t.terms.shell_tab {
                     TAB_KIND_TERMINAL
+                } else if t.is_file() {
+                    TAB_KIND_FILE
                 } else if virtual_folder::is_trash(&t.path) || virtual_folder::plugin_folder(&t.path).is_some() {
                     TAB_KIND_VIRTUAL
                 } else {

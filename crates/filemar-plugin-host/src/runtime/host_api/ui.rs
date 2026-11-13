@@ -6,7 +6,7 @@ use crate::protocol::{Action, Button, Contribution, Dialog, Provider, Setting, S
 use filemar_plugin_api::abi::{
     DIALOG_CHOICE, DIALOG_MESSAGE, FmButton, FmDialog, FmMenuBarItem, FmProvider, FmSetting, FmStatus, FmStatusItem,
     FmStr, FmStrSink, FmToolbar, LOG_ERROR, LOG_WARN, MENUBAR_FILE, MENUBAR_HELP, PROVIDE_FOLDERS, PROVIDER_ICON,
-    PROVIDER_PROPERTIES, SETTING_BOOL, SETTING_CHOICE,
+    PROVIDER_PROPERTIES, PROVIDER_VIEWER, SETTING_BOOL, SETTING_CHOICE,
 };
 use std::ffi::c_void;
 
@@ -120,7 +120,10 @@ pub(super) unsafe extern "C" fn register_provider(host: *mut c_void, provider: *
     status(unsafe {
         (|| {
             let p = read(provider)?;
-            if !(PROVIDER_ICON..=PROVIDER_PROPERTIES).contains(&p.kind) || p.flags & !PROVIDE_FOLDERS != 0 {
+            // Virtual folders are not registered as providers; a file's tab is for files only.
+            let kind_ok = (PROVIDER_ICON..=PROVIDER_PROPERTIES).contains(&p.kind) || p.kind == PROVIDER_VIEWER;
+            let flags_ok = p.flags & !PROVIDE_FOLDERS == 0 && (p.kind != PROVIDER_VIEWER || p.flags == 0);
+            if !kind_ok || !flags_ok {
                 return Err(FmStatus::UNSUPPORTED);
             }
             let extensions = texts(p.extensions)?

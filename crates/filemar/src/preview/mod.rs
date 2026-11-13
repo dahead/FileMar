@@ -6,6 +6,7 @@
 //! request, so moving quickly through a list never queues up reads; everything is decoded and styled there.
 
 mod doc;
+mod doc_view;
 mod folder;
 mod image_view;
 mod load;
@@ -15,8 +16,10 @@ mod plugin;
 pub mod quick_look;
 mod render;
 
+pub use doc_view::DocView;
 pub use pane::PreviewPane;
 pub use quick_look::{QuickLook, QuickLookEvent};
+pub use render::{message, spinner};
 
 use filemar_platform::Platform;
 use filemar_platform::preview_host::HostState;

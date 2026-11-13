@@ -12,6 +12,12 @@ use std::rc::Rc;
 impl Root {
     /// Applies a tab command like the tab bar's own (closing the last tab closes the window).
     pub fn tab_cmd(&mut self, cmd: TabCmd, window: &mut Window, cx: &mut Context<Self>) {
+        // A file's tab with unsaved changes asks before it closes.
+        if let TabCmd::Close(id) = cmd
+            && self.ask_unsaved(Some(id), window, cx)
+        {
+            return;
+        }
         let mut out = Vec::new();
         menu::apply(&mut self.tabs, cmd, &mut out);
         self.activate_tab(self.tabs.active, window, cx);

@@ -72,6 +72,9 @@
 //!   their paths only up to [`EVENT_PATHS_MAX`]; the last of several dialog buttons is the cancel button
 //!   ([`FmDialog`]); `translate` keeps only translations until `shutdown` and returns an untranslated text as it
 //!   is; calls after `shutdown` do nothing instead of being undefined.
+//! - 0.7: a file's own tab ([`PROVIDER_VIEWER`]): opened from the address bar, its text ([`DATA_TEXT`], editable
+//!   with [`TEXT_EDITABLE`]) or a document, saving the edited text ([`PROVIDE_SAVE`], [`FmProvideRequest::text`],
+//!   [`DATA_SAVED`]), errors for the user ([`DATA_ERROR`]); [`TAB_KIND_FILE`].
 
 pub mod actions;
 pub mod events;
@@ -108,7 +111,7 @@ use std::str::Utf8Error;
 /// Major API version: changes break plugins built for another major.
 pub const API_MAJOR: u16 = 0;
 /// Minor API version. While the major is 0 every minor version is incompatible with the others.
-pub const API_MINOR: u16 = 6;
+pub const API_MINOR: u16 = 7;
 /// [`API_MAJOR`] and [`API_MINOR`] packed as `major << 16 | minor`.
 pub const API_VERSION: u32 = pack_version(API_MAJOR, API_MINOR);
 

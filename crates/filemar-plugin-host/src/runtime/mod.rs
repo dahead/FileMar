@@ -169,3 +169,5 @@ mod places_tests;
 mod tests;
 #[cfg(test)]
 mod view_tests;
+#[cfg(test)]
+mod viewer_tests;

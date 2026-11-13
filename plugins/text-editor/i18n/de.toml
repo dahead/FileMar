@@ -1,0 +1,7 @@
+# German texts of the text editor plugin (filemar's plugin translations: English = German).
+"The file cannot be read: {}" = "Die Datei kann nicht gelesen werden: {}"
+"The file could not be saved: {}" = "Die Datei konnte nicht gespeichert werden: {}"
+"{} cannot be saved in the file's encoding (Latin-1)." = "{} kann in der Kodierung der Datei (Latin-1) nicht gespeichert werden."
+"{} · Only the beginning of the file is shown; it is too large to edit." = "{} · Nur der Anfang der Datei wird angezeigt; sie ist zu groß zum Bearbeiten."
+"Western (Latin-1)" = "Westeuropäisch (Latin-1)"
+"UTF-8 with BOM" = "UTF-8 mit BOM"

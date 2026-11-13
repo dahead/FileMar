@@ -13,8 +13,11 @@ pub struct ProvideRequest {
     pub paths: Vec<String>,
     /// `PROVIDER_FOLDER`: the virtual folder's argument.
     pub argument: String,
-    /// `PROVIDER_FOLDER`: `PROVIDE_FIRST` or `PROVIDE_REFRESH`; 0 for the other kinds.
+    /// `PROVIDER_FOLDER` and `PROVIDER_VIEWER`: `PROVIDE_FIRST`, `PROVIDE_REFRESH` (or for a viewer
+    /// `PROVIDE_SAVE`); 0 for the other kinds.
     pub reason: u32,
+    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the text to write.
+    pub text: String,
 }
 
 /// A line of a provided document: style, level and runs (text, `SPAN_*`).
@@ -46,6 +49,16 @@ pub enum Provided {
         status: String,
         selected: Vec<String>,
     },
+    /// A file's text for its tab; `editable`: the user may edit and save it.
+    Text {
+        text: String,
+        editable: bool,
+        caption: String,
+    },
+    /// The edited text was written.
+    Saved,
+    /// The request failed: why, in filemar's language.
+    Error(String),
 }
 
 impl std::fmt::Debug for Provided {
@@ -57,6 +70,9 @@ impl std::fmt::Debug for Provided {
             Provided::Items { paths, selected, .. } => {
                 write!(f, "Items({} paths, {} selected)", paths.len(), selected.len())
             }
+            Provided::Text { text, editable, .. } => write!(f, "Text({} bytes, editable: {editable})", text.len()),
+            Provided::Saved => write!(f, "Saved"),
+            Provided::Error(reason) => write!(f, "Error({reason:?})"),
         }
     }
 }

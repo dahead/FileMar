@@ -85,6 +85,11 @@ pub struct TabState {
     /// Share of the tab's area the terminals take.
     pub terminal_ratio: f32,
     pub terminals_hidden: bool,
+    /// The tab shows the file `path` in a plugin's viewer (a file's own tab), not a folder.
+    pub file_view: bool,
+    /// While the tab moves to another window: the key its open viewer is parked under (0: none). Never saved.
+    #[serde(skip)]
+    pub file_view_live: u64,
 }
 
 impl Default for TabState {
@@ -104,6 +109,8 @@ impl Default for TabState {
             terminals_below: true,
             terminal_ratio: 0.4,
             terminals_hidden: false,
+            file_view: false,
+            file_view_live: 0,
         }
     }
 }

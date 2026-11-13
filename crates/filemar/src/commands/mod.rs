@@ -21,6 +21,10 @@ pub enum Cmd {
     ReopenClosedWindow,
     NewFolder,
     NewTextDocument,
+    /// Saves the edited text of a file's tab.
+    Save,
+    /// Lets the text of a file's tab be edited (a switch in its bar).
+    AllowEditing,
     Open,
     OpenInNewTab,
     /// The selected folders (or the shown one) in new windows.

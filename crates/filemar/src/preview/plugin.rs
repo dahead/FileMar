@@ -25,7 +25,9 @@ pub fn load(path: &Path, ext: &str, is_dir: bool) -> Option<Loaded> {
             truncated: false,
             caption: (!caption.is_empty()).then_some(caption),
         }),
-        Provided::Rows(_) | Provided::Items { .. } => None,
+        Provided::Rows(_) | Provided::Items { .. } | Provided::Text { .. } | Provided::Saved | Provided::Error(_) => {
+            None
+        }
     }
 }
 
@@ -43,7 +45,7 @@ fn tok(style: u32) -> Tok {
 }
 
 /// The plugin's lines as the preview's styled lines.
-fn document(lines: &[DocLine], wrap: bool) -> TextDoc {
+pub(super) fn document(lines: &[DocLine], wrap: bool) -> TextDoc {
     let mut b = DocBuilder::new(LineStyle::Body);
     for line in lines {
         let level = u8::try_from(line.level).unwrap_or(8);

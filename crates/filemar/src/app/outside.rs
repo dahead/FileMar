@@ -66,6 +66,7 @@ impl Root {
         let mut session = self.window_session(cx);
         for (state, tab) in session.tabs.iter_mut().zip(&mut self.tabs.tabs) {
             tab.terms.park(state, cx);
+            super::file_tab::park_file_view(tab, state, cx);
         }
         session
     }
@@ -79,6 +80,7 @@ impl Root {
             }
             let mut saved = std::mem::take(&mut tab.saved);
             tab.terms.park(&mut saved, cx);
+            super::file_tab::park_file_view(tab, &mut saved, cx);
             // The list's current view and sort order go along.
             if let Some(list) = &tab.list {
                 let list = list.read(cx);
@@ -109,6 +111,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.adopt_file_views(ids, states, window, cx);
         for (id, state) in ids.iter().zip(states) {
             if state.terminals.is_empty() {
                 continue;

@@ -21,8 +21,11 @@ pub struct ProvideRequest<'a> {
     /// A virtual folder ([`ProviderKind::Folder`]): the argument of its path; may be empty. `provider` is the
     /// folder's id, `path` its whole path.
     pub argument: &'a str,
-    /// A virtual folder: why filemar asks (API 0.5); `None` for the other kinds.
+    /// A virtual folder or a file's tab: why filemar asks (API 0.5; [`ProvideReason::Save`] API 0.7); `None` for the
+    /// other kinds.
     pub reason: Option<ProvideReason>,
+    /// A file's tab with [`ProvideReason::Save`]: the whole text to write to `path` (API 0.7); empty otherwise.
+    pub text: &'a str,
 }
 
 /// Why filemar asks for the items of a virtual folder.
@@ -31,8 +34,11 @@ pub enum ProvideReason {
     /// A list shows the folder for the first time: `selected` of [`Provided::Items`] preselects items.
     First,
     /// The list reads it again (refresh, `Host::refresh`, a file operation on its items); filemar keeps the user's
-    /// selection.
+    /// selection. For a file's tab: the user reloads the file.
     Refresh,
+    /// A file's tab (API 0.7): the user saves the edited text ([`ProvideRequest::text`]). Write it to the file and
+    /// answer [`Provided::Saved`], or [`Provided::Error`] with the reason.
+    Save,
 }
 
 impl<'a> ProvideRequest<'a> {
@@ -51,6 +57,7 @@ impl<'a> ProvideRequest<'a> {
                 abi::PROVIDER_PREVIEW => ProviderKind::Preview,
                 abi::PROVIDER_PROPERTIES => ProviderKind::Properties,
                 abi::PROVIDER_FOLDER => ProviderKind::Folder,
+                abi::PROVIDER_VIEWER => ProviderKind::Viewer,
                 _ => return None,
             };
             Some(ProvideRequest {
@@ -64,8 +71,10 @@ impl<'a> ProvideRequest<'a> {
                 reason: match r.reason {
                     abi::PROVIDE_FIRST => Some(ProvideReason::First),
                     abi::PROVIDE_REFRESH => Some(ProvideReason::Refresh),
+                    abi::PROVIDE_SAVE => Some(ProvideReason::Save),
                     _ => None,
                 },
+                text: r.text.as_str().ok()?,
             })
         }
     }
@@ -134,6 +143,13 @@ pub enum Provided {
     /// The items of a virtual folder: full paths (missing ones are left out), a status bar text, and full paths of
     /// items to select once shown (API 0.5; usually only for [`ProvideReason::First`]).
     Items { paths: Vec<String>, status: String, selected: Vec<String> },
+    /// The text of a file for its tab (API 0.7; up to [`abi::TEXT_MAX_BYTES`]): `editable` lets the user switch it to
+    /// editing and save it; `caption` is shown in the tab's bar (e.g. `"UTF-8"`).
+    Text { text: String, editable: bool, caption: String },
+    /// The edited text was written ([`ProvideReason::Save`], API 0.7).
+    Saved,
+    /// The request failed (API 0.7): why, in filemar's language – filemar shows it to the user.
+    Error(String),
 }
 
 /// Hands `data` to the host's sink.
@@ -155,6 +171,8 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
         caption: FmStr::EMPTY,
         items: FmStrList::EMPTY,
         selected: FmStrList::EMPTY,
+        text: FmStr::EMPTY,
+        flags: 0,
     };
     // Kept alive until the sink returned.
     let (mut spans, mut lines, mut rows): (Vec<Vec<FmDocSpan>>, Vec<FmDocLine>, Vec<FmRow>) = Default::default();
@@ -196,6 +214,12 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
             (raw.kind, raw.items, raw.caption) = (abi::DATA_ITEMS, FmStrList::new(&items), FmStr::new(status));
             raw.selected = FmStrList::new(&selection);
         }
+        Provided::Text { text, editable, caption } => {
+            (raw.kind, raw.text, raw.caption) = (abi::DATA_TEXT, FmStr::new(text), FmStr::new(caption));
+            raw.flags = if *editable { abi::TEXT_EDITABLE } else { 0 };
+        }
+        Provided::Saved => raw.kind = abi::DATA_SAVED,
+        Provided::Error(reason) => (raw.kind, raw.caption) = (abi::DATA_ERROR, FmStr::new(reason)),
     }
     // SAFETY: guaranteed by the caller; `raw` and everything it points to live until the sink returns.
     unsafe { sink(user, &raw) };

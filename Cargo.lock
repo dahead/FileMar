@@ -2012,6 +2012,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "filemar-markdown-viewer-plugin"
+version = "1.0.0"
+dependencies = [
+ "filemar-plugin-api",
+]
+
+[[package]]
 name = "filemar-media-columns-plugin"
 version = "1.0.0"
 dependencies = [
@@ -2070,6 +2077,14 @@ version = "1.2.0"
 dependencies = [
  "filemar-plugin-api",
  "libc",
+ "tempfile",
+]
+
+[[package]]
+name = "filemar-text-editor-plugin"
+version = "1.0.0"
+dependencies = [
+ "filemar-plugin-api",
  "tempfile",
 ]
 

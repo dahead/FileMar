@@ -149,4 +149,23 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("{} is not reachable right now.", "{} ist gerade nicht erreichbar."),
     ("Map network drive …", "Netzlaufwerk verbinden …"),
     ("Disconnect network drive …", "Netzlaufwerk trennen …"),
+    // A file's own tab (text editor and Markdown viewer plugins)
+    ("Allow editing", "Bearbeiten erlauben"),
+    ("Show in folder", "Im Ordner zeigen"),
+    ("Line {}, column {}", "Zeile {}, Spalte {}"),
+    ("Saved", "Gespeichert"),
+    ("Not saved: {}", "Nicht gespeichert: {}"),
+    ("Save the changes first, or undo them.", "Erst die Änderungen speichern oder rückgängig machen."),
+    ("The plugin that shows this file did not answer.", "Das Plugin, das diese Datei zeigt, hat nicht geantwortet."),
+    (
+        "Not saved: the plugin that shows this file did not answer.",
+        "Nicht gespeichert: Das Plugin, das diese Datei zeigt, hat nicht geantwortet.",
+    ),
+    (
+        "No running plugin shows this file. Plugins are turned on in Settings → Plugins.",
+        "Kein laufendes Plugin zeigt diese Datei. Plugins werden unter Einstellungen → Plugins eingeschaltet.",
+    ),
+    ("Save the changes to “{}”?", "Änderungen an „{}“ speichern?"),
+    ("Don't save", "Nicht speichern"),
+    ("Your changes are lost if you don't save them.", "Ohne Speichern gehen die Änderungen verloren."),
 ];

@@ -34,9 +34,13 @@ impl Render for Root {
             self.show_message(message, true, cx);
         }
         self.follow_drives(cx);
-        let content: AnyElement = match self.tabs.active_list().cloned() {
-            Some(list) => list.into_any_element(),
-            None => div().into_any_element(),
+        let content: AnyElement = match (self.active_file().cloned(), self.tabs.active_list().cloned()) {
+            (Some(file), _) => {
+                file.update(cx, |f, cx| f.provider_came(cx));
+                file.into_any_element()
+            }
+            (None, Some(list)) => list.into_any_element(),
+            (None, None) => div().into_any_element(),
         };
         self.sync_previews(window, cx);
         let content = self.tab_area(content, p, window, cx);
@@ -86,8 +90,9 @@ impl Render for Root {
                 .child(self.title_part(cx))
                 .children(super::menu_bar::slot(self, p, window, cx))
                 .child(self.nav_part_element(cx));
-            // A shell tab has no files to act on: no command bar.
-            if !self.tabs.active_tab().terms.shell_tab && Shared::get(cx).settings.show_command_bar {
+            // A shell tab or a file's tab has no files to act on: no command bar.
+            let tab = self.tabs.active_tab();
+            if !tab.terms.shell_tab && !tab.is_file() && Shared::get(cx).settings.show_command_bar {
                 root = root.child(self.command_part(cx));
                 root = root.children(self.plugin_toolbars_part(cx));
             }

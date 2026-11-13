@@ -1,0 +1,16 @@
+# filemar's Markdown viewer plugin: a Markdown file entered in the address bar opens in a tab of its own, rendered
+# and read-only. A separate package (plugin.toml, scripts/plugins.py); its version is the one in plugin.toml.
+[package]
+name = "filemar-markdown-viewer-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_markdown_viewer"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }

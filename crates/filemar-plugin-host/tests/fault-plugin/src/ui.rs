@@ -139,6 +139,7 @@ fn register_ui(host: &Host) -> Result<(), Error> {
         ("fault-icon", ProviderKind::Icon, &["fault"][..], ""),
         ("fault-thumb", ProviderKind::Thumbnail, &["fault"][..], ""),
         ("fault-preview", ProviderKind::Preview, &["fault"][..], ""),
+        ("fault-viewer", ProviderKind::Viewer, &["fault"][..], ""),
         ("txt-props", ProviderKind::Properties, &["txt"][..], "Fault plugin"),
     ] {
         host.register_provider(&Provider { id, kind, title, extensions, folders: false })?;

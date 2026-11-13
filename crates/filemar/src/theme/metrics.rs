@@ -173,6 +173,8 @@ pub const FIND_BOX_MIN_WIDTH: f32 = 180.0;
 pub const FIND_BOX_MAX_WIDTH: f32 = 340.0;
 /// Row of quick filter chips below the navigation bar.
 pub const CHIPS_BAR_HEIGHT: f32 = 36.0;
+/// The bar above a file's tab (caption, "Allow editing", Save).
+pub const FILE_TAB_BAR_HEIGHT: f32 = 36.0;
 pub const CHIP_HEIGHT: f32 = 26.0;
 /// The accent line over the list with the focus while two lists are shown.
 pub const FOCUS_LINE: f32 = 2.0;

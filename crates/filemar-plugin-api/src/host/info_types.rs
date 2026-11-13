@@ -61,6 +61,8 @@ pub enum TabKind {
     Terminal,
     /// A virtual folder (`trash:`, a plugin's virtual folder).
     Virtual,
+    /// A file in a plugin's viewer (API 0.7); the tab's folder is the file's path.
+    File,
 }
 
 impl TabKind {
@@ -68,6 +70,7 @@ impl TabKind {
         match kind {
             abi::TAB_KIND_TERMINAL => TabKind::Terminal,
             abi::TAB_KIND_VIRTUAL => TabKind::Virtual,
+            abi::TAB_KIND_FILE => TabKind::File,
             _ => TabKind::Folder,
         }
     }

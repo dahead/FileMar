@@ -43,6 +43,7 @@ mod theme;
 mod toolbar;
 mod trace;
 mod update;
+mod viewer;
 mod watch;
 mod widgets;
 mod windows;

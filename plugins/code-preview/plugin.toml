@@ -5,6 +5,6 @@ author = "filemar"
 description = "Shows source code with syntax highlighting, JSON pretty-printed and colored, CSV and TSV files as aligned tables, the contents of ZIP files and a hex dump of binary files in the preview pane and quick look."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/code-preview.json"
-api = "0.6"
+api = "0.7"
 library = "filemar_code_preview"
 platforms = ["linux", "windows"]

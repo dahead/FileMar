@@ -13,6 +13,10 @@ impl Root {
     /// The last window quits the app (asking first while file operations run) – or goes into the tray when filemar
     /// keeps running there.
     pub(super) fn close_requested(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        // Unsaved changes in a file's tab: asked first, then closed again.
+        if self.ask_unsaved(None, window, cx) {
+            return false;
+        }
         if Windows::get(cx).list.len() <= 1 {
             if crate::runner::keeps_running_in_tray(cx) {
                 self.hide_to_tray(window, cx);

@@ -93,7 +93,8 @@ impl Root {
         cx.notify();
     }
 
-    /// Goes to a typed path; a file's folder is shown with the file selected. Whether it is a file is found out on a
+    /// Goes to a typed path; a file's folder is shown with the file selected, or the file in a tab of its own when a
+    /// plugin shows its type. Whether it is a file is found out on a
     /// worker (the path may be on a slow drive).
     fn go_typed(&mut self, second: bool, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let (tx, rx) = futures::channel::oneshot::channel();
@@ -104,6 +105,12 @@ impl Root {
         cx.spawn_in(window, async move |root, cx| {
             let target = rx.await.ok().flatten();
             let _ = root.update_in(cx, |root, window, cx| match target {
+                // A plugin shows the file in a tab of its own.
+                Some(_)
+                    if !second && crate::plugins::providers::has_viewer(&crate::plugins::providers::ext_of(&path)) =>
+                {
+                    root.open_file_tab(path, window, cx)
+                }
                 Some((folder, name)) => {
                     root.side_nav(second, NavAction::Go(folder), window, cx);
                     let list = match &root.second {

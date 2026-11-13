@@ -45,6 +45,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::NewFolder, File, 0, "New folder", ctrl_shift(Key::N), true),
     c(Cmd::NewTextDocument, File, 0, "New text document", None, true),
     c(Cmd::CreateShortcut, File, 0, "Create shortcut", None, true),
+    c(Cmd::Save, File, 5, "Save", ctrl(Key::S), true),
+    c(Cmd::AllowEditing, File, 5, "Allow editing", None, true),
     c(Cmd::Open, File, 1, "Open", key(Key::Enter), true),
     c(Cmd::OpenInNewTab, File, 1, "Open in new tab", ctrl(Key::Enter), true),
     c(Cmd::OpenInNewWindow, File, 1, "Open in new window", None, true),

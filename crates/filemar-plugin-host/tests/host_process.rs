@@ -145,6 +145,21 @@ fn queries_are_answered_and_providers_hand_over_data() {
     let data = h.host.providers().provide("faults", request);
     let Some(Provided::Document { lines, caption, .. }) = data else { panic!("{data:?}") };
     assert_eq!((lines.len(), caption.as_str()), (4, "2 lines"));
+    // API 0.7: the file in a tab of its own, then saved.
+    let viewer = |reason, text: &str| ProvideRequest {
+        provider: "fault-viewer".into(),
+        kind: filemar_plugin_api::abi::PROVIDER_VIEWER,
+        path: file.to_string_lossy().into_owned(),
+        reason,
+        text: text.into(),
+        ..ProvideRequest::default()
+    };
+    let data = h.host.providers().provide("faults", viewer(filemar_plugin_api::abi::PROVIDE_FIRST, ""));
+    let text = Provided::Text { text: "one\ntwo\n".into(), editable: true, caption: "Fault file".into() };
+    assert_eq!(data, Some(text));
+    let data = h.host.providers().provide("faults", viewer(filemar_plugin_api::abi::PROVIDE_SAVE, "three\n"));
+    assert_eq!(data, Some(Provided::Saved));
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), "three\n");
     let none = h.host.providers().provide("nobody", ProvideRequest::default());
     assert!(none.is_none());
 }

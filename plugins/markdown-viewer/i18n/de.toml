@@ -1,0 +1,4 @@
+# German texts of the Markdown viewer plugin (filemar's plugin translations: English = German).
+"Only the beginning of the file is shown." = "Nur der Anfang der Datei wird angezeigt."
+"The file cannot be read: {}" = "Die Datei kann nicht gelesen werden: {}"
+"Markdown · read-only" = "Markdown · schreibgeschützt"

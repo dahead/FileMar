@@ -65,15 +65,13 @@ only; user, 2026-11-13).
 
 - [ ] Shipping: every plugin filemar develops is part of filemar's packages – installed and set up, but turned off;
   a setup flag can turn them on.
-- [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.7
+- [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.8
   with a masked text field in plugin dialogs (approved by the user).
 
 ## Phase 24 – Text viewer, tab placement, soak test, release key, open ends
 
 Planned (user, 2026-11-13); starts when the user starts it.
 
-- [ ] **Text viewer plugin** (user, 2026-11-12): when the path of a text file is pasted into the address bar, a new
-  tab opens with the file in a read-only text editor; the same for Markdown files.
 - [ ] **Soak test:** the self-test in a loop for hours; own memory must stay flat.
 - [ ] **Release key:** the key in `assets/update-key.pub` is a test key without a passphrase. Before the first public
   signed release: make the real key with a passphrase, replace the line (a build only takes updates signed with the

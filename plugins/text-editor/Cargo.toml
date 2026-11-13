@@ -1,0 +1,20 @@
+# filemar's text editor plugin: a text file entered in the address bar opens in a tab of its own (read-only until
+# the user allows editing, then it can be saved). A separate package (plugin.toml, scripts/plugins.py); its version
+# is the one in plugin.toml.
+[package]
+name = "filemar-text-editor-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_text_editor"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }
+
+[dev-dependencies]
+tempfile = "3.27.0"

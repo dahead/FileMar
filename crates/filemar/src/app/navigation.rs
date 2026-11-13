@@ -71,12 +71,16 @@ impl Root {
             NavAction::Back => self.history_jump(true, 1, cx),
             NavAction::Forward => self.history_jump(false, 1, cx),
             NavAction::HistoryJump(back, steps) => self.history_jump(back, steps, cx),
+            NavAction::Up if self.file_tab_up(window, cx) => {}
             NavAction::Up => self.go_up(cx),
             NavAction::Refresh => {
-                if let Some(list) = self.active_list() {
+                if let Some(file) = self.active_file().cloned() {
+                    file.update(cx, |f, cx| f.reload(cx));
+                } else if let Some(list) = self.active_list() {
                     list.update(cx, |l, cx| l.refresh(cx));
                 }
             }
+            NavAction::Go(path) if self.file_tab_go(path.clone(), window, cx) => {}
             NavAction::Go(path) => self.go(path, cx),
             NavAction::GoNewTab(path) => self.open_in_new_tab(path, cx),
         }
@@ -106,7 +110,9 @@ impl Root {
             }
             SideAction::Go(path) => {
                 self.second_focused = false;
-                self.go(path, cx);
+                if !self.file_tab_go(path.clone(), window, cx) {
+                    self.go(path, cx);
+                }
                 self.focus_list(window, cx);
             }
             SideAction::GoNewTab(path) => self.open_in_new_tab(path, cx),
