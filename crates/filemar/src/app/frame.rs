@@ -152,7 +152,7 @@ pub(super) fn toggle_maximized(window: &mut Window, cx: &App) {
 }
 
 /// The native handles of `window` for platform calls that need them (border color, drop target).
-pub(super) fn native_window(window: &Window) -> Option<filemar_platform::NativeWindow> {
+pub(crate) fn native_window(window: &Window) -> Option<filemar_platform::NativeWindow> {
     use raw_window_handle::HasDisplayHandle as _;
     let handle = raw_window_handle::HasWindowHandle::window_handle(window).ok()?.as_raw();
     let display = window.display_handle().ok()?.as_raw();

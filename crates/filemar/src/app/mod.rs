@@ -67,6 +67,7 @@ mod volumes;
 mod window_ops;
 
 pub use dnd::external_payload;
+pub(crate) use frame::native_window;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;

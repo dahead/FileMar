@@ -19,6 +19,7 @@ mod files_tests;
 mod fonts;
 mod gdi;
 mod icons;
+mod input;
 mod links;
 pub mod local_socket;
 mod locations;
@@ -30,8 +31,8 @@ mod pins;
 mod preview_host;
 mod pty;
 mod pty_tree;
-mod registry;
 mod recycle;
+mod registry;
 mod shell;
 #[cfg(test)]
 mod shell_tests;
@@ -374,6 +375,18 @@ impl Platform for WindowsPlatform {
 
     fn accept_virtual_files(&self, window: NativeWindow) -> bool {
         dnd::accept_virtual_files(window)
+    }
+
+    fn window_snapping(&self) -> Option<bool> {
+        input::window_snapping()
+    }
+
+    fn send_chord(&self, keys: &[&str]) -> bool {
+        input::send_chord(keys)
+    }
+
+    fn send_click(&self, window: NativeWindow, at: (i32, i32), count: u32) -> bool {
+        input::send_click(window, at, count)
     }
 
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {

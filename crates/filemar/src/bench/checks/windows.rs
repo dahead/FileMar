@@ -1,4 +1,4 @@
-//! `FILEMAR_BENCH_ONLY=windows`: maximize and restore; several windows – a new window (Ctrl+N), a tab moved to a new window, a window
+//! `FILEMAR_BENCH_ONLY=windows`: maximize and restore; caption button clicks and snapping (`snap`); several windows – a new window (Ctrl+N), a tab moved to a new window, a window
 //! closed on its own (listed as closed window), reopened, the session holding every open window; when it is the
 //! last selected self-test, closing every window one after another ends filemar (nothing is saved in this mode).
 
@@ -20,6 +20,7 @@ pub struct State {
     /// The window was maximized when the test started; `toggled` = the first toggle changed that.
     maximized: bool,
     toggled: bool,
+    snap: super::snap::State,
 }
 
 impl State {
@@ -86,6 +87,11 @@ fn maximize_steps() -> Vec<StepFn<State>> {
 
 pub fn steps() -> Vec<StepFn<State>> {
     let mut steps = maximize_steps();
+    steps.extend(
+        super::snap::steps()
+            .into_iter()
+            .map(|mut step| -> StepFn<State> { Box::new(move |s: &mut State, e: &mut Env| step(&mut s.snap, e)) }),
+    );
     steps.extend(window_steps());
     steps
 }

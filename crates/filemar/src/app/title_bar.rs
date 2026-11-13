@@ -68,7 +68,7 @@ impl Root {
             .child(tabs);
         if !fullscreen {
             for caption in [Caption::Minimize, Caption::Maximize, Caption::Close] {
-                bar = bar.child(self.caption_button(caption, maximized, system_caption, p, cx));
+                bar = bar.child(self.caption_button(caption, maximized, p, cx));
             }
         }
         bar
@@ -78,7 +78,6 @@ impl Root {
         &self,
         caption: Caption,
         maximized: bool,
-        system_caption: bool,
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -98,7 +97,6 @@ impl Root {
             Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("Maximize").to_owned()),
             Caption::Close => (Glyph::Close, WindowControlArea::Close, with_shortcut(t("Close"), Cmd::CloseWindow)),
         };
-        let system_toggles = system_caption && caption == Caption::Maximize;
         div()
             .id(("caption", caption as usize))
             .flex()
@@ -118,16 +116,14 @@ impl Root {
                     cx.notify();
                 }
             }))
-            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                // A press the app handles never reaches the system: that is wanted for minimize (tray) and close
-                // (the app's own closing), but the system's maximize button must get its press to toggle.
-                if !system_toggles {
-                    cx.stop_propagation();
-                }
-            })
+            // The app handles every caption button itself: a press it takes never reaches the system (minimize goes
+            // to the tray, close is the app's own closing) nor the title bar behind (whose window move swallowed
+            // the click). On Windows GPUI also consumes the release of a button with a click handler, so the system
+            // never toggled on its own: only a double click maximized. `WindowControlArea::Max` stays for the
+            // system's hit test, which shows the snap layouts on hover.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| match caption {
                 Caption::Minimize => root.minimize(window, cx),
-                Caption::Maximize if system_toggles => {}
                 Caption::Maximize => toggle_maximized(window, cx),
                 Caption::Close => root.close_window(window, cx),
             }))

@@ -249,6 +249,24 @@ pub trait Platform: Send + Sync {
         false
     }
 
+    /// Whether the system snaps windows (Windows: "Snap windows" in the multitasking settings; Win+Left / Win+Right
+    /// and dragging against a screen edge do nothing without it). `None` where there is no such setting.
+    fn window_snapping(&self) -> Option<bool> {
+        None
+    }
+
+    /// Real input through the system, for the self-test: presses the keys (shortcut names: "win", "left", "f4")
+    /// in order and lets them go, sent to the foreground window. `false` where the platform offers no such input.
+    fn send_chord(&self, _keys: &[&str]) -> bool {
+        false
+    }
+
+    /// Real input through the system, for the self-test: brings `window` to the front and clicks `count` times at
+    /// `at` (physical pixels in its client area). `false` where the platform offers no such input.
+    fn send_click(&self, _window: NativeWindow, _at: (i32, i32), _count: u32) -> bool {
+        false
+    }
+
     // ---- System previews ------------------------------------------------------------------------------------
     /// The system has a preview handler for `path` (Windows: a registered `IPreviewHandler`). Reads the registry:
     /// call it from a worker.
