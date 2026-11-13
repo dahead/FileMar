@@ -112,7 +112,7 @@ if [[ "$tests" == 1 ]]; then
             skip "Clippy (platform crate's tests for Windows)" "needs clang-cl and llvm-lib"
         fi
     fi
-    step "Tests (incl. the 600-line limit)" cargo test -q --workspace
+    step "Tests (incl. the 600-line limit)" cargo test -q --workspace --no-fail-fast
 else
     skip "Formatting, clippy, tests" "--no-tests"
 fi

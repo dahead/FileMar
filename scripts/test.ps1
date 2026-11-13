@@ -130,7 +130,7 @@ try {
             Test-Cargo clippy -q --lib --target x86_64-unknown-linux-gnu -p filemar-platform '--' -D warnings
         })
     }
-    [void](Invoke-Step 'Tests (incl. the 600-line limit)' { Test-Cargo test -q --workspace })
+    [void](Invoke-Step 'Tests (incl. the 600-line limit)' { Test-Cargo test -q --workspace --no-fail-fast })
     }
 
     # ---- Build --------------------------------------------------------------------------------------------------
