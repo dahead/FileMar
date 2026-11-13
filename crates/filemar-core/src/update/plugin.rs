@@ -98,7 +98,7 @@ mod tests {
         }
         // An update file on a share names the package next to it.
         let release = parse(FILE, "/srv/plugins/update.json", "linux-x86_64", v("1.0")).unwrap().unwrap();
-        assert_eq!(release.package.url, "/srv/plugins/tags-1.2.0.zip");
+        assert_eq!(std::path::Path::new(&release.package.url), std::path::Path::new("/srv/plugins/tags-1.2.0.zip"));
     }
 
     #[test]
