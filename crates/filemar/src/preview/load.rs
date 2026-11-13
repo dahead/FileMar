@@ -98,6 +98,14 @@ const TEXT_EXTENSIONS: &[&str] = &[
 /// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
 /// images and known text types, like FileMan's quick look).
 pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) -> Loaded {
+    if !is_dir {
+        // A named pipe or a device would block every reader (plugins and thumbnailers too) until something writes.
+        match std::fs::metadata(path) {
+            Ok(meta) if !meta.is_file() => return Loaded::Message(filemar_core::i18n::t("Not a regular file").into()),
+            Err(e) => return Loaded::Message(filemar_core::tf!("Cannot read the file: {}", e)),
+            Ok(_) => {}
+        }
+    }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     // A plugin's preview for the type comes first.
     if let Some(loaded) = super::plugin::load(path, &ext, is_dir) {
@@ -221,5 +229,27 @@ mod image_size {
             }
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn a_named_pipe_gets_a_message_instead_of_blocking_the_worker() {
+        let dir = tempfile::tempdir().unwrap();
+        let fifo = dir.path().join("pipe.txt");
+        // Only where `mkfifo` exists (not on Windows, which has no named pipes in folders).
+        if !std::process::Command::new("mkfifo").arg(&fifo).status().is_ok_and(|s| s.success()) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let loaded = load(filemar_platform::current(), &fifo, false, false);
+            let _ = tx.send(matches!(loaded, Loaded::Message(_)));
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true), "the preview of a FIFO blocked");
     }
 }

@@ -89,6 +89,15 @@ impl Sha256 {
     }
 }
 
+/// Opens `path` for reading if it is a regular file: a named pipe (FIFO) or a device would block the reader until
+/// something writes to it, or never end.
+pub fn open_regular(path: &Path) -> io::Result<std::fs::File> {
+    if !std::fs::metadata(path)?.is_file() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t("Not a regular file")));
+    }
+    std::fs::File::open(path)
+}
+
 /// Lowercase hex of `bytes`.
 pub fn to_hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
@@ -112,7 +121,7 @@ pub fn file_hash(
     control: &Control,
     progress: &mut dyn FnMut(u64),
 ) -> io::Result<String> {
-    let mut file = std::fs::File::open(path)?;
+    let mut file = open_regular(path)?;
     let mut buf = vec![0u8; 1 << 20];
     let mut hasher = algorithm.hasher();
     let mut done = 0u64;
@@ -134,6 +143,22 @@ pub fn file_hash(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn a_named_pipe_is_refused_instead_of_blocking() {
+        let dir = tempfile::tempdir().unwrap();
+        let fifo = dir.path().join("pipe");
+        // Only where `mkfifo` exists (not on Windows, which has no named pipes in folders).
+        if !std::process::Command::new("mkfifo").arg(&fifo).status().is_ok_and(|s| s.success()) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(file_hash(&fifo, HashAlgorithm::Sha256, &Control::new(), &mut |_| {}).is_err());
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true), "hashing a FIFO blocked or succeeded");
+    }
 
     fn hash_of(algorithm: HashAlgorithm, data: &[u8]) -> String {
         let mut h = algorithm.hasher();

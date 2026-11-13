@@ -40,6 +40,10 @@ fn decode_file(path: &Path, size: u32, gate: &Gate) -> Option<Image> {
     if !is_image_ext(ext) {
         return None;
     }
+    // A named pipe called `x.png` would block the worker until something writes to it.
+    if !std::fs::metadata(path).ok()?.is_file() {
+        return None;
+    }
     let file = std::fs::File::open(path).ok()?;
     if file.metadata().ok()?.len() > MAX_FILE_BYTES {
         return None;
@@ -109,6 +113,21 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
+
+    #[test]
+    fn a_named_pipe_gets_no_thumbnail_instead_of_blocking() {
+        let dir = tempfile::tempdir().unwrap();
+        let fifo = dir.path().join("pipe.png");
+        // Only where `mkfifo` exists (not on Windows, which has no named pipes in folders).
+        if !std::process::Command::new("mkfifo").arg(&fifo).status().is_ok_and(|s| s.success()) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(image_thumbnail(&fifo, 64).is_none());
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true), "the thumbnail of a FIFO blocked");
+    }
 
     #[test]
     fn thumbnail_of_png() {

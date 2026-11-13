@@ -43,8 +43,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
   `crates/filemar/src/list/folder_sizes.rs:72`
 - **A rename in progress is discarded** when the watcher reloads the whole folder; a rubber band or a press in
   progress is reset as well. `crates/filemar/src/list/nav.rs:246`
-- **The preview and the hash in Properties open named pipes**: selecting a FIFO blocks a worker for good.
-  `crates/filemar/src/preview/load.rs:153`, `crates/filemar-core/src/hash.rs:115`
 - **A file path in the address bar is opened as a folder** (an error) instead of showing its folder with the file
   selected. `crates/filemar/src/app/address.rs:74`, `crates/filemar/src/list/nav.rs:45`
 - **Tab sessions:** "Add" and "Replace" do not bring back the session's shells; "Replace" closes pinned tabs and
