@@ -1255,3 +1255,13 @@ Checks 11–46 of `manual-checks.psd1`:
   `win32_error` could serve every place that turns a `windows::core::Error` into an `io::Error`.
 - Eject of a mounted disc image fails (see 37).
 - A drive's label is missing in the navigation pane for a mounted image (see 37).
+### Decisions after the first Windows run (user, 2026-11-13)
+
+- **Memory on Windows:** measure like Linux – the working set of mimalloc's regions instead of the commit charge –
+  and try `mi_collect(true)` before the measurement to see how much is reclaimable. Then measure Windows again.
+- **Windows preview handlers in the preview pane:** a setting "Use Windows previews in the preview pane", off by
+  default; quick look keeps using them always. The checklist's check 27 follows the setting.
+- **Esc in the menu bar:** like Explorer – the first Esc closes the open menu and keeps its title highlighted in
+  the bar (arrows move to the next menu), the second Esc leaves the bar. The self-test expectation changes.
+- **Defaults stay off:** "Show thumbnails" and "Shell follows folder" stay off in a new configuration; features
+  that cost performance are off by default. The check texts (28, 42) say to turn them on first.

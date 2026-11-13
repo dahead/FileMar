@@ -1275,17 +1275,13 @@ folder. A disabled plugin leaves no trace in the UI.
 
 ### Backlog (ideas without a phase yet)
 
-- [ ] Compare two selected files: with exactly two files selected (in one list, or one in each of the two lists),
-  a command "Compare files" (registry, context menu, Edit or Tools menu) opens a dialog that compares them by
-  checksum (algorithm as in Properties, core `hash`; both hashes shown side by side) and, if the user asks for
-  it, byte by byte (core `file_ops::same_content`, stops at the first difference; could also report its offset).
-  Runs on a worker with progress and Cancel; different sizes are reported at once without reading. Open
-  question: always show the dialog, or compare right away and show only the result (setting or a checkbox).
-- [ ] Review the whole app for errors, bugs and memory leaks: all crates, both platforms. Look especially at
+- [x] (2026-11-12, code review in `review.md`, stages 0–7 worked off) Review the whole app for errors, bugs and memory leaks: all crates, both platforms. Look especially at
   growing caches and maps (icons, thumbnails, folder cache, compare marks, closed tabs/windows), GPUI
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
   (Windows COM/handles, PTYs), `unwrap`/`expect` reachable from user input, and races between workers and the UI.
   Long-running check: the self-test (`FILEMAR_BENCH`) in a loop, own memory must stay flat; dhat heap profile.
+- [ ] Soak test (left over from the review above): the self-test (`FILEMAR_BENCH`) in a loop for hours, own memory
+  must stay flat.
 - [x] (2026-11-09) Done as below: header menu "Manage …" opens Settings → Pinned, → Favorites (folders and
   files), → Bookmarks (Linux only); per entry show / hide (`Settings::hidden_places`, core `places`), remove with
   Undo, up / down and drag to reorder (not for Explorer's pins), import / export as a text file (core
@@ -1341,7 +1337,13 @@ Decided by the user (2026-11-13): filemar keeps only the essential features; the
   and the Windows preview handlers (opening and extracting ZIP files stays in filemar).
 - [x] (2026-11-13, Linux checked headless) `media-columns`: the columns "Dimensions" and "Duration" (core `media`), from folder data for the whole folder
   on the plugin's own thread, sent in parts and cached by size and modification time; sortable, groupable.
-- [ ] Folder compare (View → Compare the two lists) as a plugin.
+- [ ] `compare`: folder compare (View → Compare the two lists) as a plugin, together with comparing two files
+  (decided by the user, 2026-11-13): with exactly two files selected (in one list, or one in each of the two
+  lists), a command "Compare files" (palette, context menu) compares them by checksum (both hashes side by side)
+  or byte by byte (stops at the first difference and reports its offset), on the plugin's thread with progress and
+  Cancel; different sizes are reported at once without reading. A plugin setting decides whether a dialog comes
+  first (checksum and algorithm, or byte by byte) or the files are compared byte by byte right away and only the
+  result is shown.
 - [ ] Authenticode signature in Properties (Windows) as a plugin (Properties provider).
 - [ ] Shipping: every plugin filemar develops is part of filemar's packages – installed and set up, but turned off;
   a setup flag can turn them on.
