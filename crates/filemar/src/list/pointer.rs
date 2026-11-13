@@ -39,6 +39,15 @@ pub(super) struct PointerState {
     zoom_rest: f32,
 }
 
+impl PointerState {
+    /// A reload replaced the items: a pending press follows its item (`find` maps an old item number to the new
+    /// one), the name tooltip goes (it is found again while painting).
+    pub fn items_replaced(&mut self, find: impl Fn(u32) -> Option<u32>) {
+        self.pending_single = self.pending_single.and_then(find);
+        self.tip = None;
+    }
+}
+
 pub(super) struct Band {
     /// Content coordinates, so the band stays anchored while the list scrolls.
     start: V2,

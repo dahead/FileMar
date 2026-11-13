@@ -3,7 +3,7 @@
 //! (remove) and one merge (insert) – O(n + k log k) for k changes in a folder of n items, no full re-sort.
 
 use super::sort::{self, SortOrder};
-use super::{ItemMeta, Listing};
+use super::{ATTR_DIRECTORY, ItemMeta, Listing};
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -69,7 +69,13 @@ pub fn apply(
     let mut applied = Applied::default();
     for change in changes {
         match (index.find(l, &change.name), change.meta) {
-            (Some(i), Some(meta)) => {
+            (Some(i), Some(mut meta)) => {
+                // A folder's entry has no size of its own (0, or a block size): one in the listing was calculated
+                // ("Calculate folder sizes") and stays when the entry changes (its time, after a write inside).
+                let old = l.meta(i);
+                if old.attrs & ATTR_DIRECTORY != 0 && meta.attrs & ATTR_DIRECTORY != 0 {
+                    meta.size = old.size;
+                }
                 l.set_meta(i, meta);
                 applied.updated.push(i as u32);
             }
@@ -131,5 +137,37 @@ impl Hasher for PassThrough {
 
     fn write_u64(&mut self, n: u64) {
         self.0 = n;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(size: u64, modified: i64) -> ItemMeta {
+        ItemMeta { attrs: ATTR_DIRECTORY, size, modified, ..Default::default() }
+    }
+
+    #[test]
+    fn a_changed_folder_keeps_its_calculated_size() {
+        let mut l = Listing::default();
+        l.push_os(OsStr::new("photos"), folder(0, 1));
+        // "Calculate folder sizes" stored the total.
+        l.set_meta(0, folder(5_000_000, 1));
+        let (mut order, mut index) = (vec![0], NameIndex::default());
+        let change = Change { name: "photos".into(), meta: Some(folder(0, 2)) };
+        apply(&mut l, &mut order, SortOrder::default(), &mut index, &[change]);
+        assert_eq!(l.meta(0).size, 5_000_000);
+        assert_eq!(l.meta(0).modified, 2);
+    }
+
+    #[test]
+    fn a_file_takes_its_new_size() {
+        let mut l = Listing::default();
+        l.push_os(OsStr::new("a.txt"), ItemMeta { size: 10, ..Default::default() });
+        let (mut order, mut index) = (vec![0], NameIndex::default());
+        let change = Change { name: "a.txt".into(), meta: Some(ItemMeta { size: 0, ..Default::default() }) };
+        apply(&mut l, &mut order, SortOrder::default(), &mut index, &[change]);
+        assert_eq!(l.meta(0).size, 0);
     }
 }

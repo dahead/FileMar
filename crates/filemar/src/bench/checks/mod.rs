@@ -17,6 +17,7 @@ mod plugins;
 mod plugins_ops;
 mod plugins_tabs;
 mod plugins_ui;
+mod reload;
 mod rename;
 mod sessions;
 mod shell;
@@ -44,6 +45,7 @@ pub static ALL: &[MakeCheck] = &[
     |_| Script::boxed("Memory budget", memory::State::default(), memory::steps()),
     |_| Script::boxed("Plugin API", plugins::State::default(), plugins::steps()),
     |_| Script::boxed("Keyboard", keyboard::State::default(), keyboard::steps()),
+    |_| Script::boxed("Reloads", reload::State::default(), reload::steps()),
     |ends| Script::boxed("Windows", windows::State::new(ends), windows::steps()),
     |ends| Script::boxed("Exit", exit::State::new(ends), exit::steps()),
 ];

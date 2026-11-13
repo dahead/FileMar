@@ -38,11 +38,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## File list, panes and tabs
 
-- **A calculated folder size turns into 0** when the watcher reports the folder item as changed: its metadata is set
-  again with size 0 while it still counts as measured (mostly Windows). `crates/filemar-core/src/listing/changes.rs:72`,
-  `crates/filemar/src/list/folder_sizes.rs:72`
-- **A rename in progress is discarded** when the watcher reloads the whole folder; a rubber band or a press in
-  progress is reset as well. `crates/filemar/src/list/nav.rs:246`
 - **A file path in the address bar is opened as a folder** (an error) instead of showing its folder with the file
   selected. `crates/filemar/src/app/address.rs:74`, `crates/filemar/src/list/nav.rs:45`
 - **Tab sessions:** "Add" and "Replace" do not bring back the session's shells; "Replace" closes pinned tabs and

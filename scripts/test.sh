@@ -32,7 +32,7 @@ cross=0
 tests=1
 heap=0
 timeout_min=30
-all_groups="fileops,groups,sessions,rename,zip,typeahead,network,shell,show,memory,plugins,keyboard,windows,exit"
+all_groups="fileops,groups,sessions,rename,zip,typeahead,network,shell,show,memory,plugins,keyboard,reload,windows,exit"
 groups="$all_groups"
 while [[ $# -gt 0 ]]; do
     case "$1" in

@@ -9,6 +9,7 @@ use super::selection::row_of;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{InputEvent, TextInput};
+use filemar_core::listing::Listing;
 use filemar_core::naming::split_name;
 use filemar_core::settings::{Column, ViewMode};
 use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
@@ -42,6 +43,27 @@ impl FileList {
         self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false });
         self.scroll.to_item = Some(item);
         cx.notify();
+    }
+
+    /// The name of the item being renamed, as the listing has it now (self-test).
+    pub fn bench_rename_target(&self) -> Option<&str> {
+        self.rename.as_ref().map(|r| self.listing.name(r.item as usize))
+    }
+
+    /// A reload replaced `old` by the shown listing (other item numbers): the rename in progress and a pending press
+    /// follow their items by name; a renamed item that is gone ends the rename.
+    pub(super) fn follow_items(&mut self, old: &Listing) {
+        let listing = &self.listing;
+        let find = |name: &str| {
+            (0..listing.len()).find(|&i| listing.name(i) == name && !listing.item(i).is_removed()).map(|i| i as u32)
+        };
+        if let Some(r) = &mut self.rename {
+            match find(&r.original) {
+                Some(item) => r.item = item,
+                None => self.rename = None,
+            }
+        }
+        self.pointer.items_replaced(|item| find(old.name(item as usize)));
     }
 
     /// Ends a rename whose item is no longer shown (filtered out, deleted).
