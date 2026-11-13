@@ -15,7 +15,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 - Manual checklist texts (`scripts/manual-checks.psd1`): 21 needs other names (two results of the same name stop at
   Explorer's "Replace or Skip"); 28 and 42 say to turn on "Show thumbnails" / "Shell follows folder" first (off by
   default).
-- In the settings, Tab walks the page list item by item before it reaches the page's controls.
 
 ## Self-test
 
@@ -40,5 +39,3 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
   GPUI's registered target. Without the property filemar keeps GPUI's target (no virtual files, drops still work).
   The documented way is a complete drop target of filemar's own that feeds GPUI the drop events; only worth it if
   the property ever goes. `crates/filemar-platform/src/windows/dnd/wrap.rs:38`
-- The scroll speed slider in the settings reads "1 rows": the slider's unit is one suffix for every value.
-  `crates/filemar/src/prefs/files.rs:28`

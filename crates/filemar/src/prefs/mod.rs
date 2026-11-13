@@ -124,6 +124,8 @@ pub struct SettingsDialog {
     page: Page,
     search: Entity<TextInput>,
     focus: FocusHandle,
+    /// The page list's one Tab stop, on the shown page's entry (Up / Down choose the page).
+    nav_focus: FocusHandle,
     menus: DropdownSlot,
     scroll: ScrollHandle,
     shortcuts: shortcuts::Editor,
@@ -219,6 +221,7 @@ impl SettingsDialog {
             page,
             search,
             focus: cx.focus_handle(),
+            nav_focus: cx.focus_handle().tab_stop(true),
             menus: DropdownSlot::default(),
             scroll: ScrollHandle::new(),
             shortcuts: Default::default(),

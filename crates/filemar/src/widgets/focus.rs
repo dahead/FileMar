@@ -65,6 +65,13 @@ impl Control {
         self
     }
 
+    /// Takes the focus with the caller's `focus` instead of a handle of its own: one Tab stop that moves between the
+    /// items of a list (the others are [`Control::passive`]).
+    pub fn focus_handle(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
+    }
+
     fn inner(&mut self) -> &mut Stateful<Div> {
         self.inner.as_mut().expect("a control is built before it is laid out")
     }
@@ -121,11 +128,14 @@ impl gpui::Element for Control {
         if self.stop
             && let Some(id) = id
         {
-            let focus = window.with_element_state(id, |state: Option<State>, _| {
-                let state =
-                    state.unwrap_or_else(|| State { focus: cx.focus_handle().tab_stop(true), was_focused: false });
-                (state.focus.clone(), state)
-            });
+            let focus = match self.focus.take() {
+                Some(focus) => focus,
+                None => window.with_element_state(id, |state: Option<State>, _| {
+                    let state =
+                        state.unwrap_or_else(|| State { focus: cx.focus_handle().tab_stop(true), was_focused: false });
+                    (state.focus.clone(), state)
+                }),
+            };
             let context = if self.kind == Kind::Button { BUTTON } else { TOGGLE };
             inner = inner.track_focus(&focus).key_context(context);
             self.focus = Some(focus);
