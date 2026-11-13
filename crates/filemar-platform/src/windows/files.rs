@@ -21,6 +21,18 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::PCWSTR;
 
+/// The Win32 error inside an HRESULT as an `io::Error` with its kind (`AlreadyExists` for `ERROR_FILE_EXISTS`):
+/// the `windows` crate's own conversion keeps the HRESULT as the OS code, whose kind is unknown, so a copy onto a
+/// file in the way removed that file as if it were its own partial copy.
+pub(crate) fn win32_error(e: &windows::core::Error) -> io::Error {
+    let code = e.code().0 as u32;
+    if code & 0xFFFF_0000 == 0x8007_0000 {
+        io::Error::from_raw_os_error((code & 0xFFFF) as i32)
+    } else {
+        io::Error::other(e.clone())
+    }
+}
+
 pub struct WindowsFiles;
 
 impl Files for WindowsFiles {
@@ -61,7 +73,7 @@ impl Files for WindowsFiles {
         };
         if let Err(e) = result {
             // `dst` was created by this call unless it was in the way; a partial file does not stay.
-            let error = io::Error::from(e.clone());
+            let error = win32_error(&e);
             if error.kind() != io::ErrorKind::AlreadyExists {
                 let _ = fs::remove_file(dst);
             }
