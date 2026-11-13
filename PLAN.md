@@ -16,7 +16,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 0–22 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM (incl. the group `plugins`), many parts never tried by hand (list below) |
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare and the Makefile done; next is shipping the plugins with filemar |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
-| 25 – File operations as calm cards | **in progress**: cards done and checked headless; open: Pause / Cancel on a running card |
+| 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
 
 ## Rules for all work
 
@@ -82,19 +82,6 @@ Planned (user, 2026-11-13); starts when the user starts it.
 - [ ] Search results do not follow changes made by other programs in searched subfolders (only filemar's own
   operations).
 
-## Phase 25 – File operations as calm cards
-
-Started 2026-11-13 (mockup approved). The operations panel is replaced by slim cards at the bottom center of the
-file list (`ops/card.rs`, `ops/conflict.rs`, `ops/look.rs`, `app/op_cards.rs`); running, conflict, done, done with
-errors, summary card, hide / show again and the refused copy into itself were checked headless.
-
-- [ ] **Pause and Cancel on a running card do nothing** in the headless check (filemar throttled by a CPU quota so
-  the copy lasts long enough): the button shows its hover, the click has no effect; on a card that waits for a
-  decision the buttons work. Try on real hardware; if it happens there too, find out how GPUI loses the click while
-  the card is redrawn (poll every 200 ms, animated bar).
-- [ ] **Paused** state (gray bar, `Paused · 5 of 12 · 1.1 GB of 2.4 GB`, Resume) not seen yet, depends on the
-  point above.
-
 ## Decided, not done yet (user, 2026-11-13)
 
 - [ ] **Memory on Windows:** the self-test measures mimalloc's committed memory there (108.4 MB at the end of the
@@ -111,6 +98,10 @@ errors, summary card, hide / show again and the refused copy into itself were ch
   code changes.
 - [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
   61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
+- [ ] **Mouse-down lost while filemar is starved of CPU** (headless sway, 2026-11-13): with filemar stopped 90 % of
+  the time (SIGSTOP / SIGCONT) the mouse-down of a click never reaches the window's elements, the mouse-up does;
+  this hits cards and list rows alike. At normal speed every click arrives. GPUI's dispatch code shows no reason, so
+  the loss is in its Wayland input path or in the test setup; check whether the VM (WARP, slow frames) loses clicks.
 - Later option: run a single plugin in a process of its own.
 
 ## Not verified yet
@@ -120,7 +111,8 @@ Windows (built and clippy clean; the self-test passes on the VM with WARP; every
 - Memory and performance numbers on real hardware (testers; the VM's numbers do not count).
 - Moving to another drive, USB stick plugged in and ejected, pasting from the RDP host, Outlook attachments, IME,
   AltGr, run as administrator, `\\server` share lists, network change, Snap layouts on hover.
-- Explorer drops with Shift / Ctrl, onto a folder or a tab; pause in the operations panel; cmd and Git Bash shells.
+- Explorer drops with Shift / Ctrl, onto a folder or a tab; Pause / Resume / Cancel on a running operation card;
+  cmd and Git Bash shells.
 - Git plugin (git), Blu-ray plugin (VLC / mpv), installing plugin packages.
 - Windows packaging (`deploy.ps1`), WinHTTP update download, named pipes without time limits (a silent client keeps
   one of 8 places).
