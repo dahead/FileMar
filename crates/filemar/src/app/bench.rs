@@ -149,6 +149,13 @@ impl Root {
         self.side_action(SideAction::Go(path), window, cx);
     }
 
+    /// Types `text` into the open address bar (as one paste).
+    pub fn bench_address_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        if let Some(edit) = self.chrome.nav.edit.as_ref() {
+            edit.input.update(cx, |input, cx| input.set_text(text, cx));
+        }
+    }
+
     /// Opens shell `shell` (id) below the list or as a shell tab, like the Shell menu.
     pub fn bench_open_shell(&mut self, shell: &str, as_tab: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.open_shell(Some(shell), as_tab, window, cx);

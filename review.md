@@ -37,8 +37,6 @@ open is listed; each point was checked against the code on 2026-11-13. What is f
 
 ## File list, panes and tabs
 
-- **A file path in the address bar is opened as a folder** (an error) instead of showing its folder with the file
-  selected. `crates/filemar/src/app/address.rs:74`, `crates/filemar/src/list/nav.rs:45`
 - **Tab sessions:** "Add" and "Replace" do not bring back the session's shells; "Replace" closes pinned tabs and
   running shells without the close question. `crates/filemar/src/app/tab_sessions.rs:51`
 - **Tab menus and the palette address tabs by index** taken when they opened; a tab that closes meanwhile shifts

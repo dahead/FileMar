@@ -74,6 +74,17 @@ pub fn expand(text: &str, folder: &Path) -> PathBuf {
     if path.is_absolute() { path } else { folder.join(path) }
 }
 
+/// A typed path that names a file: its folder and its name (the folder is shown with the file selected). `None` for
+/// folders, virtual folders and paths that do not exist. Blocking (the path may be on a slow drive): call it from a
+/// worker.
+pub fn file_target(path: &Path) -> Option<(PathBuf, String)> {
+    if filemar_core::virtual_folder::is_virtual(path) || !std::fs::metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    Some((path.parent()?.to_path_buf(), name))
+}
+
 /// "Back  Alt+Left" from the command registry.
 pub fn tooltip(label: &str, cmd: crate::commands::Cmd) -> String {
     tooltip_in(label, cmd, false)
@@ -114,6 +125,16 @@ mod tests {
     fn virtual_folder_paths_stay_as_typed() {
         assert_eq!(expand("::Trash", Path::new("/data")), Path::new("::Trash"));
         assert_eq!(expand("::Plugin:tags/tag/Red", Path::new("/data")), Path::new("::Plugin:tags/tag/Red"));
+    }
+
+    #[test]
+    fn a_file_path_leads_to_its_folder_with_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("notes.txt");
+        std::fs::write(&file, "x").unwrap();
+        assert_eq!(super::file_target(&file), Some((dir.path().to_path_buf(), "notes.txt".to_owned())));
+        assert_eq!(super::file_target(dir.path()), None);
+        assert_eq!(super::file_target(&dir.path().join("missing.txt")), None);
     }
 
     #[test]
