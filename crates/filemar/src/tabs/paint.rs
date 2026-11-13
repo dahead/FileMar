@@ -71,15 +71,16 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
             .border_l_1()
             .border_r_1()
             .border_color(p.divider)
-            // A bar along the top in the group color (accent outside groups): active at a glance, membership too.
+            // A bar along the left edge in the group color (accent outside groups): active at a glance, membership
+            // too. It stays clear of the rounded corner above and keeps the same distance from the bottom.
             .child(
                 div()
                     .absolute()
-                    .top_0()
-                    .left(px(r))
-                    .right(px(r))
-                    .h(px(2.0))
-                    .rounded(px(1.0))
+                    .left_0()
+                    .top(px(r))
+                    .bottom(px(r))
+                    .w(px(m::TAB_ACTIVE_BAR))
+                    .rounded(px(m::TAB_ACTIVE_BAR / 2.0))
                     .bg(look.group.unwrap_or(p.accent)),
             );
     } else if look.hovered {
