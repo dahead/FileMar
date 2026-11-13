@@ -100,6 +100,24 @@ Planned (user, 2026-11-13); starts when the user starts it.
   the time (SIGSTOP / SIGCONT) the mouse-down of a click never reaches the window's elements, the mouse-up does;
   this hits cards and list rows alike. At normal speed every click arrives. GPUI's dispatch code shows no reason, so
   the loss is in its Wayland input path or in the test setup; check whether the VM (WARP, slow frames) loses clicks.
+- [ ] **Old plugins keep working after an API bump** (user, 2026-11-13): a plugin built for an older minor of the
+  same major runs unchanged on a newer filemar and uses only the calls it knows; a new API version no longer means
+  raising `api` in every plugin and rebuilding / redistributing it. Checked: the ABI is laid out for this (every
+  struct and array element starts with `size`, fields only appended, `FmHostApi` only grows, the SDK's `init`
+  accepts a newer host), but the host does not use it yet:
+  1. The version checks demand exactly the host's minor while the major is 0 (`Manifest::check_compatible`,
+     `loader::Module::check_version`): accept every minor from a lowest supported one (`API_MINOR_MIN`, proposed:
+     0.8, what every plugin is built for today) up to the host's.
+  2. The host refuses structs smaller than its own (`host_api::args::read`, `abi::elements`, the `FmTheme` out
+     buffer of `get_theme`, the plugin's `FmPluginApi` in `worker.rs`): copy only the `size` bytes the plugin wrote
+     and zero the rest, write out buffers only up to their `size`. Example today: a preview answer `FmProvided`
+     from before 0.7 (no `text` / `flags`) is a "malformed answer".
+  3. Nothing a plugin cannot know reaches it: events newer than its minor are masked out of its subscription (also
+     `EVENT_ALL`), no new `PROVIDE_*` reasons or flags; zero in a new field always means the old behavior, a
+     changed meaning of an existing call needs a major bump.
+  Plus a test with a plugin of an older minor (truncated structs) that keeps running, and the rule "raise `api`
+  only when the plugin uses the new calls" in the plugin skill, `docs/plugins.md` and the version text in
+  `abi/mod.rs`.
 - Later option: run a single plugin in a process of its own.
 
 ## Not verified yet
