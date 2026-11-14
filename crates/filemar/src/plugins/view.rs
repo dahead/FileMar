@@ -230,6 +230,11 @@ impl ViewContributions {
     }
 
     /// `plugin`'s icon `id`.
+    /// Every icon `plugin` registered, with its id.
+    pub fn icons_of<'a>(&'a self, plugin: &'a str) -> impl Iterator<Item = (&'a str, &'a Icon)> + 'a {
+        self.icons.iter().filter(move |i| i.plugin == plugin).map(|i| (i.id.as_str(), &i.icon))
+    }
+
     pub fn icon(&self, plugin: &str, id: &str) -> Option<&Icon> {
         self.icons.iter().find(|i| i.plugin == plugin && i.id == id).map(|i| &i.icon)
     }

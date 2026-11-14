@@ -31,6 +31,7 @@ pub fn register(host: &Host) -> Result<(), Error> {
         sort: Some((ListColumn::Plugin("initial"), false)),
         group_by: "fault",
         view: Some(View::Details),
+        ..VirtualFolder::default()
     })?;
     host.register_virtual_folder(&VirtualFolder {
         id: "all",

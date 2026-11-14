@@ -21,8 +21,10 @@ mod grid;
 mod groups;
 mod keys;
 mod layout;
+mod level;
 mod links;
 mod loader;
+mod loader_vfs;
 mod nav;
 mod ops_api;
 mod paint;
@@ -46,6 +48,8 @@ mod summary;
 mod text;
 mod trash;
 mod unreachable;
+pub mod vfs_changes;
+mod vfs_message;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
 #[allow(unused_imports)]
@@ -57,6 +61,8 @@ pub use plugin_info::{Budget, MAX_REPLY_TEXT, TooLarge, path_text};
 pub use search::Scope;
 #[allow(unused_imports)]
 pub use show::StatusText;
+#[allow(unused_imports)]
+pub use vfs_message::BenchLevel;
 
 use crate::shared::Shared;
 use crate::theme::Palette;
@@ -100,6 +106,8 @@ pub enum ListEvent {
     Opened(Vec<PathBuf>),
     /// Something the user can undo happened (rename, new folder).
     Undo(UndoEntry),
+    /// Run this plugin command (filemar's key) on the list (the button of a plugin's message).
+    PluginCommand(String),
     /// Opening this many files at once waits for confirmation: ask, then call
     /// [`FileList::open_selected_confirmed`].
     ConfirmOpen(usize),
@@ -118,9 +126,10 @@ pub struct FileList {
     labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
     trash: Vec<filemar_platform::TrashEntry>,
-    /// In a plugin's virtual folder: each item's real path by item index, and the plugin's status bar text.
-    real: Vec<PathBuf>,
-    virtual_status: String,
+    /// In a plugin's virtual folder: its entries by item index and what the plugin said about it.
+    level: level::Level,
+    /// The shown level of a virtual file system is held while the list shows it (its plugin hears when not).
+    hold: Option<crate::plugins::vfs::Hold>,
     /// A plugin's virtual folder: what a running read listed, the selection to restore, the folders shown.
     vfolder: plugin_folder::PluginFolderState,
     /// Sorted by this plugin column (settings key) while it exists; `sort` gives the direction.
@@ -269,8 +278,8 @@ impl FileList {
             order: Vec::new(),
             labels: Vec::new(),
             trash: Vec::new(),
-            real: Vec::new(),
-            virtual_status: String::new(),
+            level: level::Level::default(),
+            hold: None,
             vfolder: Default::default(),
             plugin_sort: None,
             group_by_plugin: settings.group_by_plugin.clone(),

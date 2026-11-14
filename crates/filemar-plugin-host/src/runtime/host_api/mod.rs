@@ -19,6 +19,7 @@ mod select;
 mod strings;
 mod tabs;
 mod ui;
+mod vfs;
 
 pub use registry::Registry;
 
@@ -89,6 +90,8 @@ pub struct HostContext {
     /// Minor API version the plugin was built for.
     api_minor: u16,
     shared: std::sync::Arc<HostShared>,
+    /// Reads and addresses of its virtual file systems whose answer is still to come (by job).
+    jobs: Mutex<HashSet<u64>>,
 }
 
 /// What [`HostContext::new`] needs.
@@ -126,6 +129,7 @@ impl HostContext {
             subscribed: AtomicU32::new(0),
             api_minor: spec.api_minor,
             shared,
+            jobs: Mutex::default(),
         }
     }
 
@@ -202,6 +206,11 @@ impl HostContext {
             secret_set: secrets::secret_set,
             secret_get: secrets::secret_get,
             secret_delete: secrets::secret_delete,
+            entries_path: vfs::entries_path,
+            set_entries: vfs::set_entries,
+            resolved: vfs::resolved,
+            entries_changed: vfs::entries_changed,
+            get_held_folders: vfs::get_held_folders,
         }
     }
 
@@ -232,6 +241,20 @@ impl HostContext {
     /// The user cancelled progress card `id`.
     pub fn cancel_progress(&self, id: u64) {
         self.shared.cancel(id);
+    }
+
+    /// A read of a virtual file system may answer later: its batches are taken until it is done or cancelled.
+    pub fn open_job(&self, job: u64) {
+        lock(&self.jobs).insert(job);
+    }
+
+    /// The read `job` is done or nobody waits for it any more.
+    pub fn close_job(&self, job: u64) {
+        lock(&self.jobs).remove(&job);
+    }
+
+    fn job_is_open(&self, job: u64) -> bool {
+        lock(&self.jobs).contains(&job)
     }
 
     /// The user changed setting `id`.

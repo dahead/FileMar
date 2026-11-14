@@ -26,3 +26,8 @@ toml = "1.2.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+criterion = "0.8.2"
+
+[[bench]]
+name = "entries"
+harness = false

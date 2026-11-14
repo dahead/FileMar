@@ -1,5 +1,6 @@
 //! The host process: connects to filemar, loads plugins on request and forwards calls and contributions.
 
+mod entries;
 mod host_api;
 mod loader;
 mod pace;

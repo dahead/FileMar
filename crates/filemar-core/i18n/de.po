@@ -2661,11 +2661,23 @@ msgstr "Das Paket enthält {} nicht."
 msgid "The plugin that shows this file did not answer."
 msgstr "Das Plugin, das diese Datei zeigt, hat nicht geantwortet."
 
+msgid "The plugin “{}” cannot use the address scheme “{}”: the plugin “{}” uses it. Turn that plugin off first."
+msgstr "Das Plugin „{}“ kann das Adressschema „{}“ nicht verwenden: Das Plugin „{}“ verwendet es. Schalten Sie dieses Plugin zuerst aus."
+
 msgid "The plugin “{}” could not be started: {}"
 msgstr "Das Plugin „{}“ konnte nicht gestartet werden: {}"
 
+msgid "The plugin “{}” could not open this address."
+msgstr "Das Plugin „{}“ konnte diese Adresse nicht öffnen."
+
 msgid "The plugin “{}” did not list this folder."
 msgstr "Das Plugin „{}“ hat diesen Ordner nicht aufgelistet."
+
+msgid "The plugin “{}” is not running."
+msgstr "Das Plugin „{}“ läuft nicht."
+
+msgid "The plugin “{}” listed the entry “{}” twice."
+msgstr "Das Plugin „{}“ hat den Eintrag „{}“ doppelt aufgeführt."
 
 msgid "The plugin “{}” wants to delete {} items permanently. This cannot be undone."
 msgstr "Das Plugin „{}“ möchte {} Elemente endgültig löschen. Das kann nicht rückgängig gemacht werden."

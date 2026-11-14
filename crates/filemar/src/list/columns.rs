@@ -69,6 +69,11 @@ impl HeaderState {
         }
     }
 
+    /// The settings key of a shown column (self-test).
+    pub fn bench_key(&self, c: Col) -> String {
+        self.key(c).unwrap_or_default().to_owned()
+    }
+
     fn label(&self, c: Col) -> &str {
         match c {
             Col::Std(c) => header_label(c, self.trash),
@@ -102,6 +107,9 @@ pub(super) struct Shown<'a> {
     pub folder_column: bool,
     /// The plugins' data of the folder: a plugin's columns show where it has data.
     pub marks: Option<&'a FolderMarks>,
+    /// A level of a virtual file system: its plugin and the columns its answer lists – exactly those are shown, in
+    /// that order (the user's column choice does not apply there).
+    pub vfs: Option<(&'a str, &'a [String])>,
 }
 
 /// Lays out the visible columns (the status column only in cloud folders; search results
@@ -122,6 +130,18 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
         h.cols.push((c, x, w));
         x += w;
     };
+    if let Some((plugin, listed)) = shown.vfs {
+        for name in listed {
+            let col = match name.strip_prefix(filemar_plugin_api::abi::COLUMN_PLUGIN_PREFIX) {
+                Some(id) => plugins.iter().find(|p| p.plugin == plugin && p.id == id).map(|p| Col::Plugin(p.serial)),
+                None => vfs_column(name).map(Col::Std),
+            };
+            if let Some(col) = col {
+                push(col, h);
+            }
+        }
+        return;
+    }
     let visible = |p: &PluginColumn| {
         shown.marks.is_some_and(|m| m.has(&p.plugin)) && !settings.hidden_plugin_columns.contains(&p.key)
     };
@@ -151,6 +171,18 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
             push(Col::Plugin(p.serial), h);
         }
     }
+}
+
+/// A built-in column as an answer of a virtual file system names it.
+fn vfs_column(name: &str) -> Option<Column> {
+    Some(match name {
+        "name" => Column::Name,
+        "size" => Column::Size,
+        "modified" => Column::Modified,
+        "created" => Column::Created,
+        "type" => Column::Type,
+        _ => return None,
+    })
 }
 
 fn default_width(c: Col, h: &HeaderState) -> f32 {

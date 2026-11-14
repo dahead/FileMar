@@ -81,6 +81,7 @@ fn register(shared: &Shared) -> Result<(), filemar_plugin_api::Error> {
         sort: Some((ListColumn::Modified, false)),
         group_by: COLUMN,
         view: Some(View::Details),
+        ..VirtualFolder::default()
     })?;
     shared.register_settings()
 }

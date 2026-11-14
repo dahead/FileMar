@@ -35,6 +35,7 @@ pub mod settings;
 pub mod targets;
 pub mod ui;
 pub mod updates;
+pub mod vfs;
 pub mod view;
 pub mod virtual_folders;
 
@@ -119,6 +120,14 @@ pub enum Notice {
     FolderEvents(String),
     /// The plugin registered a virtual folder: lists showing one of its virtual folders read it again.
     VirtualFolder(String),
+    /// Entries of the plugin's level `path` changed: lists showing or caching it change in place.
+    EntriesChanged {
+        plugin: String,
+        path: String,
+        added: filemar_plugin_host::client::EntryList,
+        changed: filemar_plugin_host::client::EntryList,
+        removed: Vec<String>,
+    },
     /// The plugin asks something ([`queries`]).
     Query { plugin: String, query: QueryId, request: Query },
     /// The plugin asks filemar to do something ([`actions`]).

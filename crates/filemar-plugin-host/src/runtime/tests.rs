@@ -102,6 +102,9 @@ pub(super) fn load(plugin: PluginKey, library: &str, storage: &Path) -> ToHost {
         app_version: "9.9.9".into(),
         theme: crate::protocol::Theme::default(),
         settings: vec![("flag".into(), "false".into())],
+        // The test plugins declare the oldest API this host runs (virtual folders without a scheme); the ones
+        // of a newer API raise it.
+        api_minor: filemar_plugin_api::abi::API_MINOR_MIN,
     })
 }
 

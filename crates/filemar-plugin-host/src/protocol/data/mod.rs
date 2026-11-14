@@ -7,6 +7,7 @@ mod events;
 mod info;
 mod provide;
 mod query;
+mod vfs;
 
 pub use actions::*;
 pub use contrib::*;
@@ -14,3 +15,4 @@ pub use events::*;
 pub use info::*;
 pub use provide::*;
 pub use query::*;
+pub use vfs::*;

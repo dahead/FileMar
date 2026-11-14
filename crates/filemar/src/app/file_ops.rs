@@ -146,6 +146,11 @@ impl Root {
     }
 
     /// Every list of this window: the tabs' and the second list.
+    /// Every list of the window (tabs and the second pane).
+    pub fn lists(&self) -> Vec<gpui::Entity<crate::list::FileList>> {
+        self.all_lists()
+    }
+
     pub(super) fn all_lists(&self) -> Vec<gpui::Entity<crate::list::FileList>> {
         let tabs = self.tabs.tabs.iter().filter_map(|t| t.list.clone());
         tabs.chain(self.second.as_ref().map(|s| s.list.clone())).collect()

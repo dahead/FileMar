@@ -6,11 +6,15 @@
 //! self-test to read. The field "Server" is required and checked live: a name with "bad" in it is refused. The
 //! form stays open after OK: a server with "refused" in its name fails after "Connecting …", any other closes it.
 //! The command `secret` stores, reads and removes a secret ([`secrets`]).
+//!
+//! 26.2 ([`fs`]): an in-memory file system `memfs://` with levels, late batches, a message, a duplicate id, 100,000
+//! entries, ids no path could hold, typed addresses and entries changed in place.
 
 mod form;
+mod fs;
 mod secrets;
 
-use filemar_plugin_api::{Command, Event, Host, Invocation, Plugin};
+use filemar_plugin_api::{Command, Event, Host, Invocation, Plugin, ProvideRequest, Provided};
 
 pub struct Vfs {
     host: Host,
@@ -22,6 +26,7 @@ impl Plugin for Vfs {
         let e = |e: filemar_plugin_api::Error| e.to_string();
         host.register_command(&Command { id: "form", title: "VFS form", ..Command::default() }).map_err(e)?;
         host.register_command(&Command { id: "secret", title: "VFS secret", ..Command::default() }).map_err(e)?;
+        fs::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -32,6 +37,7 @@ impl Plugin for Vfs {
                 secrets::run(&self.host, &mut self.work);
                 Ok(())
             }
+            other if fs::invoke(&self.host, other) => Ok(()),
             other => Err(format!("unknown command {other}")),
         }
     }
@@ -42,8 +48,12 @@ impl Plugin for Vfs {
                 form::answered(&self.host, *id, *button, values, &mut self.work);
             }
             Event::DialogChanged { id, field, value } => form::changed(&self.host, *id, field, value),
-            _ => {}
+            other => fs::event(&self.host, other),
         }
+    }
+
+    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
+        fs::provide(&self.host, request)
     }
 }
 

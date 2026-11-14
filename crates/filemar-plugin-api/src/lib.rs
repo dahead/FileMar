@@ -36,6 +36,7 @@ mod event;
 mod export;
 mod host;
 mod provide;
+mod vfs;
 
 pub use event::{AppEvent, Event, FolderReason, OperationResult};
 pub use export::{Invocation, Plugin};
@@ -49,6 +50,7 @@ pub use host::{
     VirtualFolder, WindowAction, WindowInfo, wipe,
 };
 pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle};
+pub use vfs::{Entries, Entry, EntryKind};
 
 /// Implementation details of [`export_plugin!`]; not part of the API.
 #[doc(hidden)]

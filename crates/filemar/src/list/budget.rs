@@ -103,7 +103,9 @@ impl FileList {
             out.push(Retained { list: me.clone(), kept: Kept::Cached(s.stashed), at: s.stashed, bytes });
         }
         if !shown && self.unloaded.is_none() && !self.listing.is_empty() {
-            let bytes = self.listing.heap_bytes() + (self.order.capacity() + self.view.capacity()) * size_of::<u32>();
+            let bytes = self.listing.heap_bytes()
+                + self.level.heap_bytes()
+                + (self.order.capacity() + self.view.capacity()) * size_of::<u32>();
             out.push(Retained { list: me.clone(), kept: Kept::Current, at: self.shown_at, bytes });
         }
     }
@@ -125,6 +127,8 @@ impl FileList {
         let selected = self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.unloaded = Some(Unloaded { scroll: self.scroll.offset, selected });
         self.listing = Default::default();
+        // A plugin level's entries go with it (the plugin lists them again; the level stays held while shown).
+        self.level = Default::default();
         self.order = Vec::new();
         self.view = Vec::new();
         self.sel.reset(0);

@@ -2,6 +2,7 @@
 
 use crate::ProviderKind;
 use crate::abi::{self, FmDocLine, FmDocSpan, FmProvideRequest, FmProvideSink, FmProvided, FmRow, FmStr, FmStrList};
+use crate::vfs::Entries;
 use std::ffi::c_void;
 
 /// What filemar asks one of the plugin's providers for.
@@ -24,8 +25,15 @@ pub struct ProvideRequest<'a> {
     /// A virtual folder or a file's tab: why filemar asks (API 0.5; [`ProvideReason::Save`] API 0.7); `None` for the
     /// other kinds.
     pub reason: Option<ProvideReason>,
-    /// A file's tab with [`ProvideReason::Save`]: the whole text to write to `path` (API 0.7); empty otherwise.
+    /// A file's tab with [`ProvideReason::Save`]: the whole text to write to `path` (API 0.7); with
+    /// [`ProvideReason::Resolve`] the typed address (API 0.9); empty otherwise.
     pub text: &'a str,
+    /// A virtual folder with a scheme (API 0.9): the level's chain of segments; with [`ProvideReason::Resolve`] the
+    /// level the typed text is relative to (empty for an address with the scheme).
+    pub segments: Vec<&'a str>,
+    /// A virtual folder (API 0.9): ties a later answer to this request ([`Provided::Pending`],
+    /// [`crate::Host::set_entries`], [`crate::Host::resolved`]).
+    pub job: u64,
 }
 
 /// Why filemar asks for the items of a virtual folder.
@@ -39,6 +47,10 @@ pub enum ProvideReason {
     /// A file's tab (API 0.7): the user saves the edited text ([`ProvideRequest::text`]). Write it to the file and
     /// answer [`Provided::Saved`], or [`Provided::Error`] with the reason.
     Save,
+    /// A virtual folder with a scheme (API 0.9): the user typed [`ProvideRequest::text`] into the address bar.
+    /// Answer [`Provided::Path`] with the chain it names, [`Provided::Error`], or [`Provided::Pending`] and later
+    /// [`crate::Host::resolved`].
+    Resolve,
 }
 
 impl<'a> ProvideRequest<'a> {
@@ -72,9 +84,12 @@ impl<'a> ProvideRequest<'a> {
                     abi::PROVIDE_FIRST => Some(ProvideReason::First),
                     abi::PROVIDE_REFRESH => Some(ProvideReason::Refresh),
                     abi::PROVIDE_SAVE => Some(ProvideReason::Save),
+                    abi::PROVIDE_RESOLVE => Some(ProvideReason::Resolve),
                     _ => None,
                 },
                 text: r.text.as_str().ok()?,
+                segments: r.segments.as_slice().iter().filter_map(|p| p.as_str().ok()).collect(),
+                job: r.job,
             })
         }
     }
@@ -150,6 +165,16 @@ pub enum Provided {
     Saved,
     /// The request failed (API 0.7): why, in filemar's language – filemar shows it to the user.
     Error(String),
+    /// The entries of a level of a virtual folder with a scheme (API 0.9).
+    Entries(Entries),
+    /// The answer comes later (API 0.9): [`crate::Host::set_entries`] or [`crate::Host::resolved`] with the
+    /// request's [`ProvideRequest::job`].
+    Pending,
+    /// The chain of segments an address names ([`ProvideReason::Resolve`], API 0.9).
+    Path(Vec<String>),
+    /// A message instead of entries (API 0.9), e.g. "Not connected", with the id of one of the plugin's commands
+    /// shown as a button below it (empty: none).
+    Message { text: String, command: String },
 }
 
 /// Hands `data` to the host's sink.
@@ -157,6 +182,13 @@ pub enum Provided {
 /// # Safety
 /// `sink` and `user` must be the host's, valid for this call.
 pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvideSink) {
+    // SAFETY: guaranteed by the caller; `raw` and everything it points to live until the sink returns.
+    with_raw(data, |raw| unsafe { sink(user, raw) });
+}
+
+/// Calls `f` with `data` in the ABI's form, everything it points to alive for the call; `None` (without calling
+/// `f`) for an image whose pixels do not match its size.
+pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> Option<R> {
     let mut raw = FmProvided {
         size: size_of::<FmProvided>(),
         kind: abi::DATA_NONE,
@@ -173,14 +205,23 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
         selected: FmStrList::EMPTY,
         text: FmStr::EMPTY,
         flags: 0,
+        entries: std::ptr::null(),
+        entry_count: 0,
+        address: FmStr::EMPTY,
+        title: FmStr::EMPTY,
+        columns: FmStrList::EMPTY,
+        segments: FmStrList::EMPTY,
+        command: FmStr::EMPTY,
     };
-    // Kept alive until the sink returned.
+    // Kept alive until `f` returned.
     let (mut spans, mut lines, mut rows): (Vec<Vec<FmDocSpan>>, Vec<FmDocLine>, Vec<FmRow>) = Default::default();
-    let (mut items, mut selection): (Vec<FmStr>, Vec<FmStr>) = Default::default();
+    let (mut items, mut selection, mut columns): (Vec<FmStr>, Vec<FmStr>, Vec<FmStr>) = Default::default();
+    let mut entries = None;
+    let strs = |list: &[String]| -> Vec<FmStr> { list.iter().map(|p| FmStr::new(p)).collect() };
     match data {
         Provided::Image { width, height, rgba } => {
             if (*width as usize) * (*height as usize) * 4 != rgba.len() {
-                return;
+                return None;
             }
             (raw.kind, raw.width, raw.height, raw.rgba) = (abi::DATA_IMAGE, *width, *height, rgba.as_ptr());
         }
@@ -209,8 +250,7 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
             (raw.kind, raw.rows, raw.row_count) = (abi::DATA_ROWS, rows.as_ptr(), rows.len());
         }
         Provided::Items { paths, status, selected } => {
-            items = paths.iter().map(|p| FmStr::new(p)).collect();
-            selection = selected.iter().map(|p| FmStr::new(p)).collect();
+            (items, selection) = (strs(paths), strs(selected));
             (raw.kind, raw.items, raw.caption) = (abi::DATA_ITEMS, FmStrList::new(&items), FmStr::new(status));
             raw.selected = FmStrList::new(&selection);
         }
@@ -220,10 +260,26 @@ pub(crate) unsafe fn hand_over(data: &Provided, user: *mut c_void, sink: FmProvi
         }
         Provided::Saved => raw.kind = abi::DATA_SAVED,
         Provided::Error(reason) => (raw.kind, raw.caption) = (abi::DATA_ERROR, FmStr::new(reason)),
+        Provided::Entries(e) => {
+            let list = entries.insert(crate::vfs::raw_entries(&e.entries));
+            (raw.kind, raw.entries, raw.entry_count) = (abi::DATA_ENTRIES, list.entries.as_ptr(), list.entries.len());
+            (selection, columns) = (strs(&e.selected), strs(&e.columns));
+            (raw.selected, raw.columns) = (FmStrList::new(&selection), FmStrList::new(&columns));
+            (raw.caption, raw.address, raw.title) =
+                (FmStr::new(&e.status), FmStr::new(&e.address), FmStr::new(&e.title));
+        }
+        Provided::Pending => raw.kind = abi::DATA_PENDING,
+        Provided::Path(segments) => {
+            items = strs(segments);
+            (raw.kind, raw.segments) = (abi::DATA_PATH, FmStrList::new(&items));
+        }
+        Provided::Message { text, command } => {
+            (raw.kind, raw.caption, raw.command) = (abi::DATA_MESSAGE, FmStr::new(text), FmStr::new(command));
+        }
     }
-    // SAFETY: guaranteed by the caller; `raw` and everything it points to live until the sink returns.
-    unsafe { sink(user, &raw) };
-    drop((spans, lines, rows, items, selection));
+    let result = f(&raw);
+    drop((spans, lines, rows, items, selection, columns, entries));
+    Some(result)
 }
 
 fn doc_line(style: LineStyle, spans: &[FmDocSpan]) -> FmDocLine {

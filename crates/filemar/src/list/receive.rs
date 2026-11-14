@@ -122,7 +122,7 @@ impl FileList {
         while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
             match msg {
                 Msg::Batch(batch) => {
-                    self.take_plugin_listed();
+                    self.take_plugin_listed(false);
                     let start = self.listing.len() as u32;
                     self.listing.append(batch);
                     self.reset_names();
@@ -131,7 +131,7 @@ impl FileList {
                     changed = true;
                 }
                 Msg::Complete { listing, order, sort } => {
-                    self.take_plugin_listed();
+                    self.take_plugin_listed(true);
                     let old = std::mem::replace(&mut self.listing, listing);
                     // The worker sorted without the calculated folder sizes.
                     let sizes = self.carry_folder_sizes(&old);
@@ -148,7 +148,7 @@ impl FileList {
                 Msg::Labels(labels) => self.labels = labels,
                 Msg::Trash(entries) => self.trash = entries,
                 // Applied together with the listing it belongs to (a reload keeps the old items until then).
-                Msg::Real(listed) => self.vfolder.next = Some(listed),
+                Msg::Level(batch) => self.queue_level(batch),
                 Msg::Done(result) => {
                     done = Some(result);
                     break;
@@ -156,10 +156,14 @@ impl FileList {
             }
         }
         if let Some(result) = done {
-            self.take_plugin_listed();
+            self.take_plugin_listed(false);
             self.loader = None;
             super::budget::check(cx);
-            self.error = result.err();
+            match result {
+                // A read that fails while items are shown keeps them; its error goes to the status bar.
+                Err(e) if !self.listing.is_empty() => self.message = Some((e, true)),
+                result => self.error = result.err(),
+            }
             if crate::archive::looks_archived(&self.folder) && self.search.is_none() {
                 // The read found out whether `backup.zip` is an archive or a real folder (watched then).
                 self.watch_folder(cx);

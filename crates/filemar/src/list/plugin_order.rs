@@ -43,13 +43,17 @@ fn resolve(
 /// [`FileList::plugin_key`] from the list's parts (for callers that borrow other fields of the list meanwhile).
 pub(super) fn key_of<'a>(
     listing: &'a filemar_core::listing::Listing,
-    real: &'a [std::path::PathBuf],
+    level: &'a super::level::Level,
     in_plugin_folder: bool,
     item: u32,
 ) -> Cow<'a, str> {
-    match real.get(item as usize) {
-        Some(path) if in_plugin_folder => path.to_string_lossy(),
-        _ => Cow::Borrowed(listing.name(item as usize)),
+    let i = item as usize;
+    match in_plugin_folder && i < level.entries.len() {
+        // In a virtual folder an item is named by its real path, else (a virtual file system) by its id.
+        true => {
+            Cow::Borrowed(Some(level.entries.real_path(i)).filter(|p| !p.is_empty()).unwrap_or(level.entries.id(i)))
+        }
+        false => Cow::Borrowed(listing.name(i)),
     }
 }
 
@@ -101,7 +105,7 @@ impl FileList {
 
     /// What plugins name item `item` by in their folder data: its name, in a plugin's virtual folder its path.
     pub(super) fn plugin_key(&self, item: u32) -> Cow<'_, str> {
-        key_of(&self.listing, &self.real, self.in_plugin_folder(), item)
+        key_of(&self.listing, &self.level, self.in_plugin_folder(), item)
     }
 
     /// Sorts `order` by the plugin column, if the list is sorted by one; true when it did.
@@ -109,7 +113,10 @@ impl FileList {
         let Some(col) = self.plugins.order.sort.clone() else { return false };
         let marks = self.plugins.marks.clone().unwrap_or_default();
         let keys: Vec<Option<String>> = (0..self.listing.len() as u32)
-            .map(|i| marks.sort_text(&col.plugin, &col.column, &self.plugin_key(i)))
+            .map(|i| match self.entry_cell(&col.plugin, &col.column, i as usize) {
+                Some(cell) => (!cell.is_empty()).then(|| cell.to_lowercase()),
+                None => marks.sort_text(&col.plugin, &col.column, &self.plugin_key(i)),
+            })
             .collect();
         let mut order = std::mem::take(&mut self.order);
         custom::sort_by_text(&self.listing, &mut order, |i| keys[i as usize].as_deref(), self.sort.descending);

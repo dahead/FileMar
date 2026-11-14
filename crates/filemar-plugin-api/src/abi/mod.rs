@@ -88,7 +88,13 @@
 //!   with the answer ([`FmEvent::fields`], [`FmEvent::values`]), checked by filemar and live by the plugin
 //!   ([`FIELD_LIVE`], [`EVENT_DIALOG_CHANGED`], [`FmHostApi::dialog_field_error`]); forms that stay open while
 //!   the plugin works with the answer ([`DIALOG_KEEP_OPEN`], [`FmHostApi::dialog_state`]); stored secrets
-//!   ([`FmHostApi::secret_set`], [`FmHostApi::secret_get`], [`FmHostApi::secret_delete`]).
+//!   ([`FmHostApi::secret_set`], [`FmHostApi::secret_get`], [`FmHostApi::secret_delete`]); virtual file systems
+//!   ([`vfs`]): folders with a scheme and a separator ([`FmVirtualFolder::scheme`]) listing entries
+//!   ([`FmEntry`], [`DATA_ENTRIES`]) on levels named by chains of segments ([`FmProvideRequest::segments`],
+//!   [`FmHostApi::entries_path`]), answers that come later ([`DATA_PENDING`], [`FmHostApi::set_entries`],
+//!   [`FmHostApi::resolved`], [`EVENT_FOLDER_CANCELLED`]), addresses typed by the user ([`PROVIDE_RESOLVE`],
+//!   [`DATA_PATH`]), messages ([`DATA_MESSAGE`]), held levels ([`VIRTUAL_CACHE`], [`FmHostApi::entries_changed`],
+//!   [`FmHostApi::get_held_folders`], [`EVENT_FOLDER_RELEASED`]).
 
 pub mod actions;
 pub mod events;
@@ -102,11 +108,14 @@ pub mod select;
 pub mod tabs;
 pub mod target;
 pub mod ui;
+pub mod vfs;
 pub mod view;
 
+mod basic;
 mod elements;
 
 pub use actions::*;
+pub use basic::{FmStatus, FmStr, FmStrList};
 pub use elements::{Growable, elements, read_sized, read_struct};
 pub use events::*;
 pub use form::*;
@@ -119,10 +128,10 @@ pub use select::*;
 pub use tabs::*;
 pub use target::*;
 pub use ui::*;
+pub use vfs::*;
 pub use view::*;
 
 use std::ffi::c_void;
-use std::str::Utf8Error;
 
 /// Major API version: changes break plugins built for another major.
 pub const API_MAJOR: u16 = 0;
@@ -156,85 +165,6 @@ pub const fn host_runs(major: u16, minor: u16) -> bool {
 /// Splits a packed version into `(major, minor)`.
 pub const fn unpack_version(version: u32) -> (u16, u16) {
     ((version >> 16) as u16, version as u16)
-}
-
-/// A borrowed UTF-8 string: pointer and length in bytes, not NUL-terminated. `ptr` may be null when `len` is 0.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmStr {
-    pub ptr: *const u8,
-    pub len: usize,
-}
-
-impl FmStr {
-    /// The empty string.
-    pub const EMPTY: FmStr = FmStr { ptr: std::ptr::null(), len: 0 };
-
-    /// Borrows `s`; the result is valid as long as `s` is.
-    pub const fn new(s: &str) -> FmStr {
-        FmStr { ptr: s.as_ptr(), len: s.len() }
-    }
-
-    /// The string, checked for UTF-8.
-    ///
-    /// # Safety
-    /// `ptr` must point to `len` readable bytes that stay valid and unchanged for `'a` (or `len` must be 0).
-    pub unsafe fn as_str<'a>(self) -> Result<&'a str, Utf8Error> {
-        if self.len == 0 || self.ptr.is_null() {
-            return Ok("");
-        }
-        // SAFETY: the caller guarantees `len` readable bytes at `ptr` for `'a`.
-        std::str::from_utf8(unsafe { std::slice::from_raw_parts(self.ptr, self.len) })
-    }
-}
-
-/// A borrowed list of strings. `items` may be null when `len` is 0.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmStrList {
-    pub items: *const FmStr,
-    pub len: usize,
-}
-
-impl FmStrList {
-    /// The empty list.
-    pub const EMPTY: FmStrList = FmStrList { items: std::ptr::null(), len: 0 };
-
-    /// Borrows `items`; the result is valid as long as `items` (and the strings they point to) are.
-    pub const fn new(items: &[FmStr]) -> FmStrList {
-        FmStrList { items: items.as_ptr(), len: items.len() }
-    }
-
-    /// The items.
-    ///
-    /// # Safety
-    /// `items` must point to `len` initialized [`FmStr`]s that stay valid for `'a` (or `len` must be 0).
-    pub unsafe fn as_slice<'a>(self) -> &'a [FmStr] {
-        if self.len == 0 || self.items.is_null() {
-            return &[];
-        }
-        // SAFETY: the caller guarantees `len` initialized items at `items` for `'a`.
-        unsafe { std::slice::from_raw_parts(self.items, self.len) }
-    }
-}
-
-/// Result of a call. Unknown values mean failure.
-#[repr(transparent)]
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct FmStatus(pub i32);
-
-impl FmStatus {
-    pub const OK: FmStatus = FmStatus(0);
-    /// A pointer was null, a string not UTF-8, an id malformed or a `size` too small.
-    pub const INVALID_ARGUMENT: FmStatus = FmStatus(1);
-    /// The id is already registered by this plugin.
-    pub const DUPLICATE_ID: FmStatus = FmStatus(2);
-    /// No contribution with this id.
-    pub const NOT_FOUND: FmStatus = FmStatus(3);
-    /// The host does not support this (e.g. an unknown flag).
-    pub const UNSUPPORTED: FmStatus = FmStatus(4);
-    /// Anything else; the plugin or the host logged the reason.
-    pub const FAILED: FmStatus = FmStatus(5);
 }
 
 /// Log levels for [`FmHostApi::log`].
@@ -502,6 +432,39 @@ pub struct FmHostApi {
     pub secret_get: unsafe extern "C" fn(host: *mut c_void, key: FmStr, user: *mut c_void, sink: FmStrSink) -> FmStatus,
     /// Removes the value stored under `key`; nothing stored is no error. Blocks like `secret_set`.
     pub secret_delete: unsafe extern "C" fn(host: *mut c_void, key: FmStr) -> FmStatus,
+    /// API 0.9: the path of a level of the plugin's virtual folder `folder` (its id) at the chain `segments`, handed
+    /// to `sink` (for `navigate`, `refresh`, navigation pane entries and `entries_changed`). The folder must have a
+    /// scheme. Never parse such a path.
+    pub entries_path: unsafe extern "C" fn(
+        host: *mut c_void,
+        folder: FmStr,
+        segments: FmStrList,
+        user: *mut c_void,
+        sink: FmStrSink,
+    ) -> FmStatus,
+    /// API 0.9, from any thread: a batch of the entries of the read `job` that answered `DATA_PENDING`. `batch` is
+    /// `DATA_ENTRIES` (the first batch's `caption`, `address`, `title`, `columns` and `selected` count, later ones
+    /// only add entries and may change `caption`), `DATA_MESSAGE` or `DATA_ERROR` (both end the read); `done`: 1 for
+    /// the last batch. `NOT_FOUND` when no list waits for the read any more (`EVENT_FOLDER_CANCELLED`).
+    pub set_entries: unsafe extern "C" fn(host: *mut c_void, job: u64, batch: *const FmProvided, done: u32) -> FmStatus,
+    /// API 0.9, from any thread: the answer to the `PROVIDE_RESOLVE` request `job` that answered `DATA_PENDING`:
+    /// `DATA_PATH` or `DATA_ERROR`.
+    pub resolved: unsafe extern "C" fn(host: *mut c_void, job: u64, answer: *const FmProvided) -> FmStatus,
+    /// API 0.9, from any thread: entries of the level `path` (from `entries_path`) were added, changed (matched by
+    /// id) or removed (by id). Lists showing the level and levels filemar caches are updated in place, keeping the
+    /// selection and the scroll position. The cells follow the columns of the level's last answer.
+    pub entries_changed: unsafe extern "C" fn(
+        host: *mut c_void,
+        path: FmStr,
+        added: *const FmEntry,
+        added_count: usize,
+        changed: *const FmEntry,
+        changed_count: usize,
+        removed: FmStrList,
+    ) -> FmStatus,
+    /// API 0.9: the paths of every level of the plugin's virtual folders that a list shows or filemar caches.
+    /// Blocks like `get_list`.
+    pub get_held_folders: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmStrListSink) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.

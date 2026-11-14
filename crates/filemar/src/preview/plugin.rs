@@ -25,9 +25,15 @@ pub fn load(path: &Path, ext: &str, is_dir: bool) -> Option<Loaded> {
             truncated: false,
             caption: (!caption.is_empty()).then_some(caption),
         }),
-        Provided::Rows(_) | Provided::Items { .. } | Provided::Text { .. } | Provided::Saved | Provided::Error(_) => {
-            None
-        }
+        Provided::Rows(_)
+        | Provided::Items { .. }
+        | Provided::Text { .. }
+        | Provided::Saved
+        | Provided::Error(_)
+        | Provided::Entries(_)
+        | Provided::Pending
+        | Provided::Path(_)
+        | Provided::Message { .. } => None,
     }
 }
 

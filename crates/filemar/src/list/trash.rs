@@ -7,7 +7,6 @@ use super::receive::Async;
 use filemar_platform::TrashEntry;
 use gpui::Context;
 use std::ffi::OsString;
-use std::path::PathBuf;
 
 impl FileList {
     /// The list shows the trash.
@@ -18,11 +17,6 @@ impl FileList {
     /// The list shows a plugin's virtual folder.
     pub fn in_plugin_folder(&self) -> bool {
         filemar_core::virtual_folder::plugin_folder(&self.folder).is_some()
-    }
-
-    /// The real path of item `i` (only while a plugin's virtual folder is shown).
-    pub(super) fn real_path(&self, i: usize) -> Option<&std::path::Path> {
-        if self.real.is_empty() || !self.in_plugin_folder() { None } else { self.real.get(i).map(PathBuf::as_path) }
     }
 
     /// The trash entry of item `i` (only while the trash is shown).

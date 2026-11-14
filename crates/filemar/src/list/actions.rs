@@ -62,9 +62,10 @@ impl FileList {
             self.navigate(path, cx);
             return;
         }
+        // A file entry of a virtual file system without a real path opens nothing yet (phase 26.4 hands it to its plugin).
         let files: Vec<_> = items
             .iter()
-            .filter(|&&i| !self.listing.item(i as usize).is_dir())
+            .filter(|&&i| !self.listing.item(i as usize).is_dir() && !self.is_virtual_entry(i as usize))
             .map(|&i| self.item_path(i as usize))
             .collect();
         if files.is_empty() {
@@ -119,6 +120,10 @@ impl FileList {
     pub fn current_item(&self) -> Option<(PathBuf, bool)> {
         let item =
             self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next())?;
+        // An entry of a virtual file system has nothing on the disk to preview (its plugin's previews: 26.3).
+        if self.is_virtual_entry(item as usize) {
+            return None;
+        }
         Some((self.item_path(item as usize), self.listing.item(item as usize).is_dir()))
     }
 
@@ -203,6 +208,16 @@ impl FileList {
     /// Shows the parent folder with the folder we came from selected.
     pub fn go_up(&mut self, cx: &mut Context<Self>) {
         let Some(parent) = filemar_core::virtual_folder::parent(&self.folder, true) else { return };
+        if let Some(level) = filemar_core::virtual_folder::vfs_level(&self.folder) {
+            // The level we came from is an entry of its parent: selected there by its id.
+            let id = filemar_core::chain::last(level.argument).map(std::borrow::Cow::into_owned);
+            self.navigate(parent, cx);
+            self.vfolder.reselect = id.map(|id| vec![id]);
+            if self.loader.is_none() {
+                self.apply_plugin_reselect();
+            }
+            return;
+        }
         // In "This PC" a drive's item is named by its whole root path.
         let child = match self.folder.file_name() {
             Some(name) if !filemar_core::virtual_folder::is_this_pc(&parent) => name.to_string_lossy().into_owned(),
@@ -254,10 +269,19 @@ impl FileList {
 
     /// The selected items' paths (or the folder itself if nothing is selected) as text in `format`.
     pub fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
-        let mut paths: Vec<String> =
-            self.sel.in_order(&self.view).map(|i| self.item_path(i as usize).to_string_lossy().into_owned()).collect();
+        // An entry of a virtual file system is copied as its address (the level's, its separator, its id).
+        let address = |i: usize| {
+            let id = self.entry_id(i).filter(|_| self.real_path(i).is_none())?;
+            crate::plugins::vfs::address::entry_address(&self.folder, id)
+        };
+        let mut paths: Vec<String> = self
+            .sel
+            .in_order(&self.view)
+            .map(|i| address(i as usize).unwrap_or_else(|| self.item_path(i as usize).to_string_lossy().into_owned()))
+            .collect();
         if paths.is_empty() {
-            paths.push(self.folder.to_string_lossy().into_owned());
+            let shown = crate::plugins::vfs::address::display(&self.folder);
+            paths.push(shown.unwrap_or_else(|| self.folder.to_string_lossy().into_owned()));
         }
         let style = filemar_core::copy_path::PathStyle::native();
         filemar_core::copy_path::format_paths(paths.iter().map(String::as_str), format, style)

@@ -108,9 +108,9 @@ impl FileList {
     /// Appends the plugins' status bar texts of the shown folder. Read from the plugins' data directly (not from
     /// the copy the last paint took): the status bar is built before the list paints.
     pub fn plugin_statuses(&self, text: &mut String, cx: &App) {
-        if !self.virtual_status.is_empty() && self.in_plugin_folder() {
+        if !self.virtual_status().is_empty() && self.in_plugin_folder() {
             text.push_str("  ·  ");
-            text.push_str(&self.virtual_status);
+            text.push_str(self.virtual_status());
         }
         let Some(marks) = Shared::get(cx).plugins.folders.get(&self.folder) else { return };
         for status in marks.statuses() {

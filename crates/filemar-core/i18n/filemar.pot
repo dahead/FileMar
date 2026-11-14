@@ -2661,10 +2661,22 @@ msgstr ""
 msgid "The plugin that shows this file did not answer."
 msgstr ""
 
+msgid "The plugin “{}” cannot use the address scheme “{}”: the plugin “{}” uses it. Turn that plugin off first."
+msgstr ""
+
 msgid "The plugin “{}” could not be started: {}"
 msgstr ""
 
+msgid "The plugin “{}” could not open this address."
+msgstr ""
+
 msgid "The plugin “{}” did not list this folder."
+msgstr ""
+
+msgid "The plugin “{}” is not running."
+msgstr ""
+
+msgid "The plugin “{}” listed the entry “{}” twice."
 msgstr ""
 
 msgid "The plugin “{}” wants to delete {} items permanently. This cannot be undone."

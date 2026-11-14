@@ -1,6 +1,7 @@
 //! Navigation and (re)loading of the list, and the cache of recently shown folders: leaving a folder keeps its
 //! items, order, selection and scroll position; coming back (back, forward, up) shows them at once and re-reads the
-//! folder in the background, replacing the items only when the new listing is complete.
+//! folder in the background, replacing the items only when the new listing is complete. Levels of a virtual file
+//! system are kept only when their plugin asks for it ([`VIRTUAL_CACHE`]) and shown again without reading.
 
 use super::geom::V2;
 use super::loader::Loader;
@@ -16,16 +17,24 @@ use filemar_platform::DiskSpace;
 use gpui::Context;
 use std::path::PathBuf;
 
+#[allow(unused_imports)]
+use filemar_plugin_api::abi::VIRTUAL_CACHE;
+
 /// Folders kept per list.
 const CACHED_FOLDERS: usize = 8;
 
 /// A folder that was shown before.
 pub(super) struct Snapshot {
     folder: PathBuf,
-    listing: Listing,
-    order: Vec<u32>,
+    pub(super) listing: Listing,
+    pub(super) order: Vec<u32>,
     sort: SortOrder,
-    sel: Selection,
+    pub(super) sel: Selection,
+    /// A plugin's level ([`VIRTUAL_CACHE`]): its entries and the hold on it.
+    pub(super) level: super::level::Level,
+    hold: Option<crate::plugins::vfs::Hold>,
+    /// The plugin changed its entries meanwhile: sort again when shown.
+    pub(super) dirty: bool,
     scroll: V2,
     disk: Option<DiskSpace>,
     /// When it was stashed (the memory budget drops the oldest first, `budget.rs`).
@@ -35,7 +44,22 @@ pub(super) struct Snapshot {
 impl Snapshot {
     /// Heap bytes it keeps.
     pub(super) fn heap_bytes(&self) -> usize {
-        self.listing.heap_bytes() + self.order.capacity() * size_of::<u32>()
+        self.listing.heap_bytes() + self.order.capacity() * size_of::<u32>() + self.level.heap_bytes()
+    }
+
+    /// Whether it is the folder with the path `path`.
+    pub(super) fn folder_is(&self, path: &str) -> bool {
+        self.folder.to_str() == Some(path)
+    }
+}
+
+/// Whether the shown folder may be cached: real folders, and levels of virtual file systems whose plugin asks for
+/// it ([`VIRTUAL_CACHE`]); other plugin folders are read again each time.
+fn cacheable(folder: &std::path::Path) -> bool {
+    match filemar_core::virtual_folder::plugin_folder(folder) {
+        Some(parts) if parts.chain => crate::plugins::virtual_folders::info(folder).is_some_and(|i| i.cache),
+        Some(_) => false,
+        None => true,
     }
 }
 
@@ -67,25 +91,40 @@ impl FileList {
         self.cloud = None;
         self.stale = false;
         self.rename = None;
-        let cached = self.cache.iter().rposition(|s| case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()));
+        // A plugin's levels are named exactly (an SFTP server tells `A` from `a`).
+        let same = |s: &Snapshot| match filemar_core::virtual_folder::plugin_folder(&folder) {
+            Some(_) => s.folder == folder,
+            None => case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()),
+        };
+        let cached = self.cache.iter().rposition(same);
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
             self.folder = snapshot.folder;
             self.listing = snapshot.listing;
+            self.level = snapshot.level;
+            self.hold = snapshot.hold;
             self.reset_names();
             self.order = snapshot.order;
             self.sel = snapshot.sel;
             self.disk = snapshot.disk;
             self.scroll.reset_to = Some(snapshot.scroll);
-            if snapshot.sort != self.sort {
+            if snapshot.sort != self.sort || snapshot.dirty {
                 self.resort();
             } else {
                 self.rebuild_view();
             }
             self.update_colors(cx);
             self.load_generation += 1;
-            self.refresh(cx);
+            // A kept level is shown as it is (Refresh asks its plugin); real folders are read again.
+            if self.in_vfs_level() {
+                // A read of the folder shown before must not reach the kept one.
+                (self.loader, self.reloading, self.error, self.message) = (None, false, None, None);
+                self.vfolder.next = None;
+            } else {
+                self.refresh(cx);
+            }
         } else {
             self.folder = folder;
+            self.hold = crate::plugins::vfs::Hold::new(&self.folder);
             self.disk = None;
             self.scroll.reset_to = Some(V2::ZERO);
             self.apply_plugin_defaults(cx);
@@ -110,12 +149,12 @@ impl FileList {
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).
     pub(super) fn stash(&mut self) {
-        // A plugin's virtual folders are read again each time (their items' paths are not part of the snapshot).
         if self.folder.as_os_str().is_empty()
             || self.loader.is_some()
             || self.error.is_some()
-            || self.in_plugin_folder()
+            || !cacheable(&self.folder)
         {
+            self.hold = None;
             return;
         }
         if self.cache.len() == CACHED_FOLDERS {
@@ -127,6 +166,9 @@ impl FileList {
             order: std::mem::take(&mut self.order),
             sort: self.sort,
             sel: std::mem::take(&mut self.sel),
+            level: std::mem::take(&mut self.level),
+            hold: self.hold.take(),
+            dirty: false,
             scroll: self.scroll.offset,
             disk: self.disk,
             stashed: std::time::Instant::now(),
@@ -237,6 +279,8 @@ impl FileList {
         }
         if !keep {
             self.listing = Listing::default();
+            self.level = super::level::Level::default();
+            self.vfolder.next = None;
             self.reset_names();
             self.order.clear();
             self.view.clear();
@@ -260,6 +304,10 @@ impl FileList {
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).
     fn fetch_disk_space(&self) {
+        // A virtual folder's path is no path on the disk (`::Vfs:…` would be read relative to the working folder).
+        if filemar_core::virtual_folder::is_virtual(&self.folder) {
+            return;
+        }
         let (platform, folder, send) = (self.platform, self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("disk-space".into()).spawn(move || {
             let space = platform.disk_space(&folder);

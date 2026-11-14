@@ -19,6 +19,8 @@ pub struct StatusText {
     pub main: String,
     /// The last message (an error in the error color).
     pub message: Option<(String, bool)>,
+    /// A plugin's message came after its entries: the title and key of its button's command, shown as a link.
+    pub link: Option<(String, String)>,
 }
 
 impl Render for FileList {
@@ -41,7 +43,9 @@ impl Render for FileList {
         let mut root = self.drag_and_drop(root, cx);
         let origin = self.area_origin();
         if let Some((rect, item)) = self.pointer.tip {
-            let name = SharedString::from(self.display_name(item as usize).to_owned());
+            // The plugin's tooltip of an entry, else the whole name of a shortened one.
+            let text = self.entry_tooltip(item as usize).unwrap_or_else(|| self.display_name(item as usize));
+            let name = SharedString::from(text.to_owned());
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
         }
         if let Some((rect, label)) = self.pointer.cell_tip.clone() {
@@ -119,6 +123,6 @@ impl FileList {
             text.push_str("  ·  ");
             text.push_str(&tf!("{} free", free));
         }
-        StatusText { main: text, message: self.message.clone() }
+        StatusText { main: text, message: self.message.clone(), link: self.message_link() }
     }
 }

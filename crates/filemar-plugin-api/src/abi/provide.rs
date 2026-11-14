@@ -1,7 +1,7 @@
 //! Providers: filemar asks a plugin for an icon, a thumbnail, a preview, a Properties section or the content of a
 //! file's tab ([`super::FmPluginApi::provide`]) and the plugin hands back an image, a styled document, label / value
 //! rows or a text (and saves the edited text). A provider is called on the plugin's thread like a command and must
-//! answer quickly.
+//! answer quickly. Virtual folders are asked the same way ([`super::vfs`]).
 
 use super::{FmStr, FmStrList};
 use std::ffi::c_void;
@@ -28,8 +28,15 @@ pub struct FmProvideRequest {
     /// `PROVIDER_FOLDER`: `PROVIDE_FIRST` or `PROVIDE_REFRESH` (API 0.5); `PROVIDER_VIEWER`: also `PROVIDE_SAVE`
     /// (API 0.7); 0 for the other kinds.
     pub reason: u32,
-    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the whole text to write (API 0.7); empty otherwise.
+    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the whole text to write (API 0.7); `PROVIDE_RESOLVE`: the typed
+    /// address (API 0.9); empty otherwise.
     pub text: FmStr,
+    /// `PROVIDER_FOLDER` of a folder with a scheme (API 0.9): the level's chain of segments (`argument` is empty);
+    /// for `PROVIDE_RESOLVE` the level the typed text is relative to.
+    pub segments: FmStrList,
+    /// `PROVIDER_FOLDER` (API 0.9): the number that ties a later answer to this request
+    /// ([`super::DATA_PENDING`], [`super::FmHostApi::set_entries`], [`super::FmHostApi::resolved`]).
+    pub job: u64,
 }
 
 /// [`FmProvideRequest::reason`]: a list shows the virtual folder for the first time (navigating to it, also back
@@ -156,6 +163,19 @@ pub struct FmProvided {
     pub text: FmStr,
     /// `DATA_TEXT`: `TEXT_*` flags (API 0.7).
     pub flags: u32,
+    /// `DATA_ENTRIES` (API 0.9): the entries ([`super::FmEntry`]); `selected` holds entry ids then.
+    pub entries: *const super::FmEntry,
+    pub entry_count: usize,
+    /// `DATA_ENTRIES`: the address bar's text and the level's name; may be empty (API 0.9).
+    pub address: FmStr,
+    pub title: FmStr,
+    /// `DATA_ENTRIES`: the shown columns in their order ([`super::ENTRY_COLUMNS`] and `plugin:<id>`); empty: none
+    /// (API 0.9).
+    pub columns: FmStrList,
+    /// `DATA_PATH`: the chain of segments (API 0.9).
+    pub segments: FmStrList,
+    /// `DATA_MESSAGE`: the id of a command of the plugin, shown as a button; empty: none (API 0.9).
+    pub command: FmStr,
 }
 
 /// Receives a provider's answer.

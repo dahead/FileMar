@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) done; 26.2 (listing) in progress; sub-phases up to 26.11, one at a time |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) and listing virtual file systems (26.2) done; next 26.3; sub-phases up to 26.11, one at a time |
 
 ## Rules for all work
 
@@ -101,65 +101,6 @@ Rules for every sub-phase:
 - A test fixture (`tests/vfs-plugin`, an in-memory file system next to `tests/fault-plugin`, never shipped) grows
   with each sub-phase; the self-test group `plugins` checks each sub-phase with it.
 - Nothing in filemar touches the disk with the path of a virtual entry; local folders keep every performance target.
-
-### 26.2 – Virtual file systems: listing
-
-Decided by the user (2026-11-14):
-
-- [ ] **One model for every virtual folder:** a virtual folder lists entries (`Provided::Entries { entries, status,
-  selected, address, title, columns }`; `selected`: entry ids). An entry may carry a real path: then it is a real
-  file or folder shown in the virtual folder (open, copy, Properties act on the real item; filemar reads its metadata
-  from the disk unless the plugin hands it; a folder entry with a real path leads into the real folder). So tag
-  folders (real files only), SFTP (none) and mixtures are the same model. The path lists of plugins of 0.4–0.8
-  (`DATA_ITEMS`) are translated at the entrance into entries with real paths; inside filemar there is only the one
-  model.
-- [ ] **Scheme and separator:** every virtual folder of 0.9 registers a scheme and a separator (`/` SFTP, `\` a
-  registry, `.` SQL; `tags://Red`). The first plugin to register a scheme keeps it; a later registration of it is
-  refused with a warning naming the plugin that owns it, which has to be turned off first. Folders of 0.4–0.8
-  plugins (no scheme) keep their address "<title> › <argument>".
-- [ ] **Locations are chains of segments**, each any string (also `.`, `..`, `/`, empty – no reserved values). The
-  plugin gets `segments` in the request and builds paths with `Host::entries_path(folder, &segments)`; filemar
-  encodes the chain reversibly in its path string (history, tabs, session), the plugin never parses it.
-- [ ] **An entry:** `id` (unique in its level: its segment in the chain and the key for selection, changes and later
-  rename / delete), `label` (display name; sort, filter and type-ahead use it), kind (file, folder, link, other),
-  optional real path, size, modified, created (each optional: an empty cell, never "0 KB"; missing values sort last
-  in either direction), hidden, icon (a registered icon; else from the extension, a folder icon for folders),
-  `type_name` (the Type column), tooltip, `cells` for the plugin's columns. Their texts in one arena per list, no
-  allocation per entry. An id twice in one answer is the plugin's error: filemar refuses the whole answer and says
-  so (plugin and id).
-- [ ] **Levels:** a folder entry is entered (its id appended to the chain, the plugin asked again); Up drops the last
-  segment and ends at the folder without segments; history, tabs, session, window title and breadcrumbs (one per
-  segment, named by the level's `title`, else its segment) work on that path. Opening a file entry does nothing
-  until 26.4.
-- [ ] **Address:** the answer's `address`, else `<scheme>://` and the segments joined by the folder's separator; Copy
-  path of an entry: the address, the separator, its id. The address bar checks typed text in this order: filemar's
-  own names ("This PC", the trash, …), absolute local paths, registered schemes (`ProvideReason::Resolve` to the
-  owning plugin), and while a virtual folder is shown everything else goes unchanged to its plugin with the current
-  chain as base (`..`, `.`, `a/b` are the plugin's to interpret). The plugin answers segments (`Provided::Path`) or
-  an error. Address completion is off in virtual folders.
-- [ ] **Jobs:** an answer that comes later is tied to its call by a job id, which is the IPC's existing call number
-  (no second counter, no allocation): a read answers `Provided::Pending`, then `host.set_entries(job, batch, done)`
-  from any thread (a batch may end the read with a message); Resolve may answer `Pending` too (a connection with a
-  password form takes longer than a blocking call may), then `host.resolved(job, …)`. Synchronous answers and calls
-  the plugin starts by itself (`entries_changed`) need no id. Lists asking for a location that is being read join
-  its job (path → job, only while it runs); the list shows the first batch at once; `Event::FolderCancelled { job,
-  path }` when the last list waiting for it leaves.
-- [ ] **Messages** (`Provided::Message { text, command }`, e.g. "Not connected" with a button running a plugin
-  command) and errors are shown as filemar shows its own today: centered in the empty list, the button below; Refresh
-  retries. A read that fails after entries are shown puts its error in the status bar (filemar's existing message
-  path), for filemar's own folders too (today that error is shown nowhere); a plugin's button follows as a link.
-- [ ] **Held locations:** `VIRTUAL_CACHE`: filemar keeps visited levels in the list's cache and shows them without
-  asking the plugin (Refresh asks); `host.entries_changed(path, added, changed, removed)` updates lists and cached
-  levels in place, keeping selection and scroll position. `host.get_held_folders()` lists every location of the
-  plugin a list shows or caches; `Event::FolderReleased { path }` when no list shows or caches it any more (also when
-  the cache or the memory budget drops it).
-- [ ] **Columns:** the plugin decides every column of its folder per answer, in its order – filemar's built-in ones
-  (Name, Size, Modified, Created, Type, …; Name too is optional) and its own registered columns; the user's column
-  choice does not apply there.
-- [ ] 100,000 entries: compact encoding in the protocol (strings in one buffer); benchmark and self-test figure.
-- [ ] Every filemar command that would touch the disk is off for entries without a real path (audit of every file
-  system call on item paths – `::Plugin:…` is a relative path on Linux); Open, Open in new tab, Copy path, View,
-  Sort, Group, Refresh and Select all stay.
 
 ### 26.3 – Look: icons, previews, properties
 
@@ -284,6 +225,9 @@ folder", filemar's context menu of items, thumbnails or icon views).
 
 ## Todo (no phase yet)
 
+- [ ] **Memory check of the 100k virtual folder after other groups** (self-test, 2026-11-14): "Own memory with the
+  100k virtual folder" stays within 100 MB when the group `plugins` runs alone (91.8 MB) but not after `reload`,
+  `show` and `rename` (104.9 MB before phase 26.2, 106.2 MB after): what those groups leave behind counts.
 - [ ] **Language plugin** (user, 2026-11-13): a plugin that adds UI languages – several – from external gettext
   files (`<code>.po`), next to the languages built into filemar. The core knows only its built-in catalogs today
   (`i18n::Language` indexes them); a plugin API way to hand filemar catalogs is needed (API change, propose first).

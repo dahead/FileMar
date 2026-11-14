@@ -39,6 +39,7 @@ impl Root {
                 });
             }
             ListEvent::Undo(entry) => self.record_undo(entry.clone(), cx),
+            ListEvent::PluginCommand(key) => self.run_plugin_command(key, None, cx),
             // "Open 42 files?": the first button opens them.
             ListEvent::ConfirmOpen(n) => {
                 let n = *n;
@@ -145,7 +146,10 @@ impl Root {
         let l = list.read(cx);
         let ro = l.is_read_only();
         let no_new = !l.accepts_new_items();
+        // Entries of a virtual file system without a real path: nothing on the disk to copy, show or follow.
+        let on_disk = l.selection_summary().virtual_entries == 0;
         Some(match cmd {
+            Cmd::Copy | Cmd::OpenLinkTarget | Cmd::OpenFileLocation | Cmd::Properties if !on_disk => false,
             Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
             Cmd::RenameMultiple => l.selected_count() > 1 && !ro,
             Cmd::Paste
@@ -167,6 +171,7 @@ impl Root {
             Cmd::Open | Cmd::Copy => l.has_selection(),
             Cmd::CopyHash => l.selected_files() > 0 && !ro,
             Cmd::OpenInNewTab => l.selected_folders() > 0,
+            Cmd::Properties => l.has_selection() || !l.in_vfs_level(),
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {

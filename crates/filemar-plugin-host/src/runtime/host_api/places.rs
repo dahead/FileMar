@@ -89,6 +89,18 @@ pub(super) unsafe extern "C" fn register_virtual_folder(host: *mut c_void, folde
             if !sort.is_empty() && !valid_column(sort) {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
+            let (scheme, separator) = (text(f.scheme)?, text(f.separator)?);
+            // From API 0.9 on every virtual folder is a virtual file system with a scheme; before, none has one.
+            let wanted = ctx.api_minor >= 9;
+            if wanted != !scheme.is_empty() || (wanted && !super::vfs::valid_scheme(scheme)) {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
+            if wanted == separator.is_empty() || separator.len() > 8 {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
+            if !wanted && f.flags & abi::VIRTUAL_CACHE != 0 {
+                return Err(FmStatus::UNSUPPORTED);
+            }
             let folder = VirtualFolder {
                 id: id(f.id)?.to_owned(),
                 title: text(f.title)?.to_owned(),
@@ -98,6 +110,8 @@ pub(super) unsafe extern "C" fn register_virtual_folder(host: *mut c_void, folde
                 sort_order: f.sort_order,
                 group_by: optional_id(f.group_by)?.to_owned(),
                 view: f.view,
+                scheme: scheme.to_owned(),
+                separator: separator.to_owned(),
             };
             ctx.contribute(&[], Contribution::VirtualFolder(folder))
         })()

@@ -33,6 +33,14 @@ pub const ATTR_LINK: u32 = 0x4000_0000;
 /// stay in the arena but leave every index vector.
 pub const ATTR_REMOVED: u32 = 0x8000_0000;
 
+/// [`FileItem::missing`] / [`ItemMeta::missing`]: the item has no size (an entry of a plugin's virtual file system
+/// that did not name one): its cell stays empty and it sorts last in either direction.
+pub const MISSING_SIZE: u8 = 1 << 0;
+/// No time of the last change.
+pub const MISSING_MODIFIED: u8 = 1 << 1;
+/// No time of creation.
+pub const MISSING_CREATED: u8 = 1 << 2;
+
 /// One item of a folder (56 bytes: a 100k folder's items take 5.6 MB). The name is at `text_off` in the arena of
 /// the owning [`Listing`], its lowercase form right after it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -43,6 +51,8 @@ pub struct FileItem {
     lower_len: u16,
     /// Interned lowercase extension, see [`Extensions`]; 0 = none.
     pub ext_id: u16,
+    /// `MISSING_*`: values the item does not have (fits into the struct's padding).
+    pub missing: u8,
     pub attrs: u32,
     pub size: u64,
     /// Last write time, seconds since the Unix epoch.
@@ -71,6 +81,17 @@ impl FileItem {
         self.attrs & ATTR_HIDDEN != 0
     }
 
+    /// The item has no value for `key` ([`FileItem::missing`]).
+    pub fn lacks(&self, key: sort::SortKey) -> bool {
+        let bit = match key {
+            sort::SortKey::Size => MISSING_SIZE,
+            sort::SortKey::Modified => MISSING_MODIFIED,
+            sort::SortKey::Created => MISSING_CREATED,
+            _ => return false,
+        };
+        self.missing & bit != 0
+    }
+
     /// Cloud file whose content must be downloaded before it can be read.
     pub fn is_cloud_only(&self) -> bool {
         self.attrs & (ATTR_RECALL_ON_DATA_ACCESS | ATTR_RECALL_ON_OPEN | ATTR_OFFLINE) != 0
@@ -93,6 +114,8 @@ pub struct ItemMeta {
     /// A file with several names (hard links): equal for every name of it within one file system; 0 = a single
     /// name or unknown. Not kept in a [`Listing`].
     pub hard_link_id: u64,
+    /// `MISSING_*`.
+    pub missing: u8,
 }
 
 /// Longest name kept (bytes); longer ones (only possible inside ZIP files) are cut at a character boundary.
@@ -158,6 +181,7 @@ impl Listing {
             created: it.created,
             accessed,
             changed,
+            missing: it.missing,
             ..ItemMeta::default()
         }
     }
@@ -265,6 +289,7 @@ impl Listing {
             name_len: name_len as u16,
             lower_len,
             ext_id,
+            missing: meta.missing,
             attrs: meta.attrs & !ATTR_REMOVED,
             size: meta.size,
             modified: meta.modified,
@@ -301,6 +326,7 @@ impl Listing {
         item.size = meta.size;
         item.modified = meta.modified;
         item.created = meta.created;
+        item.missing = meta.missing;
         self.times[i] = [meta.accessed, meta.changed];
     }
 

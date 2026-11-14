@@ -32,6 +32,8 @@ impl Root {
         // "This PC" as its name (typed back, it is the virtual folder again), other paths as they are.
         let path = if filemar_core::virtual_folder::is_this_pc(&folder) {
             t("This PC").to_owned()
+        } else if let Some(address) = crate::plugins::vfs::address::display(&folder) {
+            address
         } else {
             folder.to_string_lossy().into_owned()
         };
@@ -77,7 +79,10 @@ impl Root {
                 let folder = self.side_folder(second, cx);
                 match target {
                     Some(path) => self.side_nav(second, NavAction::Go(path), window, cx),
-                    None if !text.trim().is_empty() => self.go_typed(second, expand(&text, &folder), window, cx),
+                    None if !text.trim().is_empty() => match crate::plugins::vfs::address::route(&text, &folder) {
+                        Some(typed) => self.go_resolved(second, typed, window, cx),
+                        None => self.go_typed(second, expand(&text, &folder), window, cx),
+                    },
                     None => self.focus_list(window, cx),
                 }
             }
@@ -119,9 +124,45 @@ impl Root {
         .detach();
     }
 
-    /// Recomputes the suggestions; reads the typed folder's subfolders on a thread of their own when needed.
+    /// Goes to an address a plugin resolves (on a worker: the plugin may take its time); its error shows in the
+    /// status bar.
+    fn go_resolved(
+        &mut self,
+        second: bool,
+        typed: crate::plugins::vfs::address::ToPlugin,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let _ = std::thread::Builder::new().name("address".into()).spawn(move || {
+            let _ = tx.send(crate::plugins::vfs::address::resolve(&typed));
+        });
+        // A plugin may take its time (a password form): the user may have gone elsewhere meanwhile.
+        let from = self.side_folder(second, cx);
+        cx.spawn_in(window, async move |root, cx| {
+            let Ok(result) = rx.await else { return };
+            let _ = root.update_in(cx, |root, window, cx| match result {
+                Ok(path) if root.side_folder(second, cx) == from => {
+                    root.side_nav(second, NavAction::Go(path), window, cx)
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    root.show_message(error, true, cx);
+                    root.focus_list(window, cx);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Recomputes the suggestions; reads the typed folder's subfolders on a thread of their own when needed. Off in
+    /// virtual folders (their names are not on the disk).
     fn update_completion(&mut self, second: bool, cx: &mut Context<Self>) {
         let folder = self.side_folder(second, cx);
+        if filemar_core::virtual_folder::plugin_folder(&folder).is_some() {
+            return;
+        }
         let Some(edit) = self.nav_of(second).edit.as_mut() else { return };
         let text = edit.input.read(cx).text().to_owned();
         let Some(dir) = edit.completion.update(&text, &folder) else { return };

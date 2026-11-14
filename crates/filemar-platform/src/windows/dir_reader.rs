@@ -156,6 +156,7 @@ impl DirReader for WindowsDirReader {
                         // The directory listing has no link count: hard links count once per name (as in
                         // Explorer).
                         hard_link_id: 0,
+                        missing: 0,
                     };
                     // Reused buffer: no allocation for valid UTF-16 names (unpaired surrogates are rare).
                     name.clear();
@@ -191,6 +192,7 @@ impl DirReader for WindowsDirReader {
                     changed: change_time(&dir.join(name)),
                     allocated: if is_dir { 0 } else { allocation_size(&dir.join(name)) },
                     hard_link_id: 0,
+                    missing: 0,
                 }
             });
             out(name, meta);

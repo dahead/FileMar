@@ -117,7 +117,8 @@ pub(super) fn linked(path: &Path) -> Option<Module> {
 
 fn start(live: &Live, library: &str, storage: &Path) {
     let ToHost::Load(spec) = super::tests::load(1, library, storage) else { unreachable!() };
-    live.send(&ToHost::Load(LoadSpec { plugin: 1, ..spec }));
+    // The library's own version decides (`forms-0.8`).
+    live.send(&ToHost::Load(LoadSpec { plugin: 1, api_minor: filemar_plugin_api::abi::API_MINOR, ..spec }));
     let loaded = live.until(|m| matches!(m, FromHost::Loaded { .. }));
     assert!(loaded.contains(&FromHost::Loaded { plugin: 1, result: Ok(()) }), "{loaded:?}");
 }

@@ -18,7 +18,8 @@ impl FileList {
         self.disk.map(|d| (d.total, d.free)).hash(&mut h);
         (&self.find.text, self.find.scope, &self.find.quick, self.find.focus_request).hash(&mut h);
         self.search.as_ref().map(|s| (s.is_running(), s.elapsed, s.dirs.len())).hash(&mut h);
-        self.virtual_status.hash(&mut h);
+        self.virtual_status().hash(&mut h);
+        self.level.head.message.hash(&mut h);
         h.finish()
     }
 }

@@ -98,13 +98,23 @@ pub(super) fn icon(
     }
     let (plugin_icon, overlay) = list.plugin_icons(item);
     if found.is_none() {
-        found = plugin_icon;
+        found = plugin_icon.or_else(|| list.entry_plugin_icon(i).cloned());
     }
-    if found.is_none() && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
-        found = c.icons.thumbnail(&folder, name, (it.modified, it.size), px, generation);
-    }
-    if found.is_none() && list.platform.needs_item_icon(ext, it.attrs) {
-        found = c.icons.item_icon(&folder, name, px, generation);
+    // In a plugin's virtual folder an item's own icon and thumbnail come from its real file; an entry without one
+    // has nothing on the disk to read.
+    let real = list.real_path(i).and_then(|p| Some((p.parent()?, p.file_name()?)));
+    let on_disk = match real {
+        Some((dir, file)) => Some((std::borrow::Cow::Borrowed(dir), file)),
+        None if list.in_plugin_folder() => None,
+        None => Some((folder, name)),
+    };
+    if let Some((folder, name)) = &on_disk {
+        if found.is_none() && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
+            found = c.icons.thumbnail(folder, name, (it.modified, it.size), px, generation);
+        }
+        if found.is_none() && list.platform.needs_item_icon(ext, it.attrs) {
+            found = c.icons.item_icon(folder, name, px, generation);
+        }
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
     if found.is_none()

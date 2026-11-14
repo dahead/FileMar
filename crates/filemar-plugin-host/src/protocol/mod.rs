@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 11;
+pub const PROTOCOL_REVISION: u32 = 12;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -70,6 +70,9 @@ pub struct LoadSpec {
     pub theme: Theme,
     /// The values of the plugin's settings the user changed: (id, value).
     pub settings: Vec<(String, String)>,
+    /// The API minor of the plugin's manifest: the plugin is treated as built for the smaller of it and its
+    /// library's (a plugin built with a newer SDK that declares an older API keeps the older behavior).
+    pub api_minor: u16,
 }
 
 /// What a command runs on; see `filemar_plugin_api::abi::FmInvocation`.
@@ -162,6 +165,28 @@ pub enum FromHost {
         plugin: PluginKey,
         action: Action,
     },
+    /// A batch of the pending read `job` (API 0.9): [`Provided::Entries`], or a [`Provided::Message`] /
+    /// [`Provided::Error`] that ends it; `done`: the last one.
+    Entries {
+        plugin: PluginKey,
+        job: CallId,
+        data: Provided,
+        done: bool,
+    },
+    /// The answer to the pending address `job` (API 0.9): [`Provided::Path`] or [`Provided::Error`].
+    Resolved {
+        plugin: PluginKey,
+        job: CallId,
+        data: Provided,
+    },
+    /// Entries of the level `path` changed (API 0.9).
+    EntriesChanged {
+        plugin: PluginKey,
+        path: String,
+        added: EntryList,
+        changed: EntryList,
+        removed: Vec<String>,
+    },
 }
 
 impl FromHost {
@@ -180,7 +205,10 @@ impl FromHost {
             | FromHost::ClearFolder { plugin, .. }
             | FromHost::SidebarEntries { plugin, .. }
             | FromHost::Query { plugin, .. }
-            | FromHost::Act { plugin, .. } => Some(*plugin),
+            | FromHost::Act { plugin, .. }
+            | FromHost::Entries { plugin, .. }
+            | FromHost::Resolved { plugin, .. }
+            | FromHost::EntriesChanged { plugin, .. } => Some(*plugin),
         }
     }
 

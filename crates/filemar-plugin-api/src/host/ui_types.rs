@@ -186,4 +186,11 @@ pub struct VirtualFolder<'a> {
     pub group_by: &'a str,
     /// The view when a list shows the folder for the first time; `None`: the list's.
     pub view: Option<crate::View>,
+    /// API 0.9, required: the scheme of the folder's addresses (`sftp`), owned by the first plugin to register it.
+    /// The folder lists entries on levels ([`crate::Provided::Entries`], [`crate::Host::entries_path`]).
+    pub scheme: &'a str,
+    /// API 0.9: what joins the segments of its addresses (`/`, `\`, `.`).
+    pub separator: &'a str,
+    /// API 0.9: filemar keeps visited levels and shows them again without asking ([`crate::abi::VIRTUAL_CACHE`]).
+    pub cache: bool,
 }

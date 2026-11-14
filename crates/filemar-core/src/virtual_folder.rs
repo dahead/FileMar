@@ -30,21 +30,36 @@ pub fn mount_device(path: &Path) -> Option<&str> {
 /// Prefix of a plugin's virtual folder (`::Plugin:tags/tag/Red`).
 pub const PLUGIN_PREFIX: &str = "::Plugin:";
 
+/// Prefix of a level of a plugin's virtual file system (API 0.9, [`crate::chain`]): `::Vfs:sftp/remote/home`.
+pub const VFS_PREFIX: &str = "::Vfs:";
+
 /// The parts of a plugin's virtual folder path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PluginFolder<'a> {
     pub plugin: &'a str,
     pub folder: &'a str,
-    /// Everything after the folder id and `/`; may be empty.
+    /// Everything after the folder id and `/`; may be empty. For a virtual file system the escaped chain of
+    /// segments ([`crate::chain::segments`]).
     pub argument: &'a str,
+    /// A level of a virtual file system ([`VFS_PREFIX`]); else a folder of API 0.4–0.8 with a plain argument.
+    pub chain: bool,
 }
 
-/// The plugin, folder id and argument of a plugin's virtual folder path.
+/// The plugin, folder id and argument of a plugin's virtual folder path (either kind).
 pub fn plugin_folder(path: &Path) -> Option<PluginFolder<'_>> {
-    let rest = path.to_str()?.strip_prefix(PLUGIN_PREFIX)?;
+    let s = path.to_str()?;
+    let (rest, chain) = match s.strip_prefix(PLUGIN_PREFIX) {
+        Some(rest) => (rest, false),
+        None => (s.strip_prefix(VFS_PREFIX)?, true),
+    };
     let (plugin, rest) = rest.split_once('/')?;
-    let (folder, argument) = rest.split_once('/').unwrap_or((rest, ""));
-    (!plugin.is_empty() && !folder.is_empty()).then_some(PluginFolder { plugin, folder, argument })
+    let (folder, argument) = rest.split_once(['/', '\\']).unwrap_or((rest, ""));
+    (!plugin.is_empty() && !folder.is_empty()).then_some(PluginFolder { plugin, folder, argument, chain })
+}
+
+/// The level of a virtual file system that `path` names (API 0.9), not a folder of API 0.4–0.8.
+pub fn vfs_level(path: &Path) -> Option<PluginFolder<'_>> {
+    plugin_folder(path).filter(|p| p.chain)
 }
 
 /// Whether `path` is "This PC".
@@ -73,6 +88,10 @@ pub fn is_virtual(path: &Path) -> bool {
 /// The folder "Up" leads to: the parent folder; from a share its server's share list; from a drive root or the
 /// file system root "This PC" (with `drives_in_this_pc`); none from "This PC" itself or a share list.
 pub fn parent(path: &Path, drives_in_this_pc: bool) -> Option<std::path::PathBuf> {
+    if let Some(level) = vfs_level(path) {
+        // A level goes up to the one above it, the top of the file system to nothing.
+        return crate::chain::parent(path.to_str()?, level.argument).map(std::path::PathBuf::from);
+    }
     if is_virtual(path) {
         return None;
     }
@@ -144,7 +163,7 @@ mod tests {
     #[test]
     fn plugin_folders_split_into_their_parts() {
         let parts = plugin_folder(Path::new("::Plugin:tags/tag/Work/2026"));
-        assert_eq!(parts, Some(PluginFolder { plugin: "tags", folder: "tag", argument: "Work/2026" }));
+        assert_eq!(parts, Some(PluginFolder { plugin: "tags", folder: "tag", argument: "Work/2026", chain: false }));
     }
 
     #[test]

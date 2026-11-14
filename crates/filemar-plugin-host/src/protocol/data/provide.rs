@@ -16,8 +16,10 @@ pub struct ProvideRequest {
     /// `PROVIDER_FOLDER` and `PROVIDER_VIEWER`: `PROVIDE_FIRST`, `PROVIDE_REFRESH` (or for a viewer
     /// `PROVIDE_SAVE`); 0 for the other kinds.
     pub reason: u32,
-    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the text to write.
+    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the text to write; `PROVIDE_RESOLVE`: the typed address.
     pub text: String,
+    /// `PROVIDER_FOLDER` of a folder with a scheme: the level's segments.
+    pub segments: Vec<String>,
 }
 
 /// A line of a provided document: style, level and runs (text, `SPAN_*`).
@@ -59,6 +61,17 @@ pub enum Provided {
     Saved,
     /// The request failed: why, in filemar's language.
     Error(String),
+    /// The entries of a level (API 0.9); boxed, so the other answers stay small.
+    Entries(Box<super::Entries>),
+    /// The answer comes later, tied to the call's number (API 0.9).
+    Pending,
+    /// The chain of segments an address names (API 0.9).
+    Path(Vec<String>),
+    /// A message instead of entries, with the id of a command of the plugin as its button (API 0.9).
+    Message {
+        text: String,
+        command: String,
+    },
 }
 
 impl std::fmt::Debug for Provided {
@@ -73,6 +86,10 @@ impl std::fmt::Debug for Provided {
             Provided::Text { text, editable, .. } => write!(f, "Text({} bytes, editable: {editable})", text.len()),
             Provided::Saved => write!(f, "Saved"),
             Provided::Error(reason) => write!(f, "Error({reason:?})"),
+            Provided::Entries(e) => write!(f, "Entries({} entries)", e.list.len()),
+            Provided::Pending => write!(f, "Pending"),
+            Provided::Path(segments) => write!(f, "Path({segments:?})"),
+            Provided::Message { text, command } => write!(f, "Message({text:?}, {command:?})"),
         }
     }
 }

@@ -39,6 +39,8 @@ pub enum Query {
     TerminalSend { list: ListRef, text: String },
     /// `kind`: `FAVORITE_*`; `on`: add, else remove.
     Favorite { path: String, kind: u32, on: bool },
+    /// The levels of the asking plugin's virtual folders that lists show or cache: [`Reply::Paths`].
+    HeldFolders,
 }
 
 /// filemar's answer to a [`Query`].
@@ -50,6 +52,7 @@ pub enum Reply {
     Selections(Vec<SelectionInfo>),
     Commands(Vec<CommandInfo>),
     Trash(Vec<TrashItem>),
+    Paths(Vec<String>),
     /// The outcome (an `FmStatus` code: `NOT_FOUND` for no such list, tab or window, `UNSUPPORTED`, `FAILED`, …)
     /// and a value: the matched items of `Select`, the new group of `TAB_NEW_GROUP`, else 0. Answers every query
     /// that failed, and with `OK` the queries without data.

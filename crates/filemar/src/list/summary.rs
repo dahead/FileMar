@@ -14,6 +14,9 @@ pub struct SelectionSummary {
     pub archives: usize,
     /// Total size of the selected files.
     pub bytes: u64,
+    /// Selected entries of a virtual file system with nothing on the disk behind them: commands that touch the
+    /// disk are off while there are any.
+    pub virtual_entries: usize,
 }
 
 /// The versions a total was counted for: listing, shown items, selection.
@@ -37,6 +40,16 @@ impl FileList {
         let mut s = SelectionSummary::default();
         for i in self.sel.in_order(&self.view) {
             let it = self.listing.item(i as usize);
+            if self.is_virtual_entry(i as usize) {
+                s.virtual_entries += 1;
+                if it.is_dir() {
+                    s.folders += 1;
+                } else {
+                    s.files += 1;
+                    s.bytes += it.size;
+                }
+                continue;
+            }
             if it.is_dir() {
                 s.folders += 1;
             } else {

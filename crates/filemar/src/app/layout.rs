@@ -10,7 +10,8 @@ use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, NavigationDirection,
-    ParentElement as _, Render, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
+    prelude::FluentBuilder as _, px,
 };
 
 impl Render for Root {
@@ -166,13 +167,13 @@ impl Root {
 
     pub(super) fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut status = String::new();
-        let mut message = None;
+        let (mut message, mut link) = (None, None);
         if let Some(list) = self.tabs.active_list() {
             let list = list.read(cx);
             let text = list.status_text();
             status = text.main;
             list.plugin_statuses(&mut status, cx);
-            message = text.message;
+            (message, link) = (text.message, text.link);
         }
         let width = self.chrome.status_width.clone();
         let bar = div()
@@ -196,6 +197,16 @@ impl Root {
             .child(div().flex_none().child(status))
             .children(message.map(|(text, error)| {
                 div().min_w_0().truncate().when(error, |d| d.text_color(crate::list::ERROR)).child(text)
+            }))
+            .children(link.map(|(title, key)| {
+                div()
+                    .id("status_link")
+                    .flex_none()
+                    .text_color(p.accent)
+                    .cursor_pointer()
+                    .hover(|s| s.underline())
+                    .child(title)
+                    .on_click(cx.listener(move |root, _, _, cx| root.run_plugin_command(&key, None, cx)))
             }))
             .children(self.ops_message(p))
             .child(div().flex_1())

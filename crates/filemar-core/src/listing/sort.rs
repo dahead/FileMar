@@ -137,8 +137,8 @@ pub fn sort_indices(l: &Listing, idx: &mut [u32], order: SortOrder) {
                 SortKey::Size => item.size,
                 SortKey::Type => u64::from(ranks[item.ext_id as usize]),
             };
-            // Folders first in both directions: the group is not affected by `descending`.
-            let group = if item.is_dir() { 0 } else { 1 };
+            // Folders first and missing values last in both directions: the group is not affected by `descending`.
+            let group = if item.is_dir() { 0 } else { 2 } + u8::from(item.lacks(order.key));
             SortEntry { group, primary, name_key: item.name_key, index: i }
         })
         .collect();
@@ -255,7 +255,7 @@ impl<'a> Comparer<'a> {
 
     fn cmp(&self, x: u32, y: u32) -> Ordering {
         let (ex, ey) = (self.listing.item(x as usize), self.listing.item(y as usize));
-        let by_kind = ey.is_dir().cmp(&ex.is_dir());
+        let by_kind = ey.is_dir().cmp(&ex.is_dir()).then(ex.lacks(self.order.key).cmp(&ey.lacks(self.order.key)));
         if by_kind != Ordering::Equal {
             return by_kind;
         }
@@ -421,5 +421,24 @@ mod tests {
         assert_eq!(o, SortOrder { key: SortKey::Size, descending: true });
         assert!(!o.clicked(SortKey::Size).descending);
         assert_eq!(o.clicked(SortKey::Name), SortOrder { key: SortKey::Name, descending: false });
+    }
+
+    #[test]
+    fn missing_values_sort_last_in_both_directions() {
+        use crate::listing::MISSING_SIZE;
+        let mut l = Listing::default();
+        l.push_str("none", ItemMeta { missing: MISSING_SIZE, ..ItemMeta::default() });
+        l.push_str("big", ItemMeta { size: 9, ..ItemMeta::default() });
+        l.push_str("small", ItemMeta { size: 1, ..ItemMeta::default() });
+        for descending in [false, true] {
+            let order = SortOrder { key: SortKey::Size, descending };
+            assert_eq!(sorted_indices(&l, order).last(), Some(&0), "descending: {descending}");
+            let mut merged = vec![1, 2];
+            if descending {
+                merged.reverse();
+            }
+            merge_sorted(&l, &mut merged, &[0], order);
+            assert_eq!(merged.last(), Some(&0), "merged, descending: {descending}");
+        }
     }
 }

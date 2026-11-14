@@ -44,6 +44,7 @@ pub fn answer(plugin: &str, query: QueryId, request: Query, cx: &mut App) {
         Query::RunCommand { window, id } => act_tabs::run_command(&window, &id, cx),
         Query::TerminalSend { list, text } => act_tabs::terminal_send(&list, text, cx),
         Query::Favorite { path, kind, on } => act_tabs::favorite(path, kind, on, cx),
+        Query::HeldFolders => Reply::Paths(super::vfs::held(plugin)),
     };
     replier.reply(query, reply);
 }

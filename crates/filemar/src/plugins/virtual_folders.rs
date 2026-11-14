@@ -5,7 +5,7 @@
 //! (`VIRTUAL_EDITABLE`), preselect items and name a sort, grouping and view for its first show.
 
 use filemar_core::virtual_folder::{self, PluginFolder};
-use filemar_plugin_api::abi::{PROVIDER_FOLDER, VIRTUAL_EDITABLE, VIRTUAL_FOLDER_COLUMN};
+use filemar_plugin_api::abi::{PROVIDER_FOLDER, VIRTUAL_CACHE, VIRTUAL_EDITABLE, VIRTUAL_FOLDER_COLUMN};
 use filemar_plugin_host::client::{ProvideRequest, Provided, VirtualFolder};
 use std::path::Path;
 use std::sync::{PoisonError, RwLock};
@@ -25,11 +25,27 @@ fn write(f: impl FnOnce(&mut Vec<Entry>)) {
     f(&mut TABLE.write().unwrap_or_else(PoisonError::into_inner));
 }
 
-pub fn add(plugin: &str, folder: VirtualFolder) {
+/// Adds `plugin`'s virtual folder; a scheme that another folder owns already (the first to register it keeps it) is
+/// refused with that folder's plugin.
+pub fn add(plugin: &str, folder: VirtualFolder) -> Result<(), String> {
+    let mut owner = None;
     write(|t| {
-        t.retain(|e| !(e.plugin == plugin && e.folder.id == folder.id));
+        let same = |e: &Entry| e.plugin == plugin && e.folder.id == folder.id;
+        if !folder.scheme.is_empty()
+            && let Some(e) = t.iter().find(|e| e.folder.scheme == folder.scheme && !same(e))
+        {
+            owner = Some(e.plugin.clone());
+            return;
+        }
+        t.retain(|e| !same(e));
         t.push(Entry { plugin: plugin.to_owned(), folder });
     });
+    owner.map_or(Ok(()), Err)
+}
+
+/// The plugin and folder id owning `scheme` (lowercase, without `://`).
+pub fn by_scheme(scheme: &str) -> Option<(String, String)> {
+    read(|t| t.iter().find(|e| e.folder.scheme == scheme).map(|e| (e.plugin.clone(), e.folder.id.clone())))
 }
 
 /// Removes `plugin`'s virtual folders with these ids (all of them: `None`).
@@ -61,6 +77,11 @@ pub struct Info {
     pub sort_order: u32,
     pub group_by: String,
     pub view: u32,
+    /// API 0.9: the scheme of its addresses and what joins their segments; empty for API 0.4–0.8.
+    pub scheme: String,
+    pub separator: String,
+    /// API 0.9: visited levels are kept and shown again without asking ([`VIRTUAL_CACHE`]).
+    pub cache: bool,
 }
 
 impl Info {
@@ -90,6 +111,9 @@ pub fn info(path: &Path) -> Option<Info> {
             sort_order: e.folder.sort_order,
             group_by: e.folder.group_by.clone(),
             view: e.folder.view,
+            scheme: e.folder.scheme.clone(),
+            separator: e.folder.separator.clone(),
+            cache: e.folder.flags & VIRTUAL_CACHE != 0,
         })
     })
 }
@@ -115,6 +139,13 @@ pub fn shows_folder_column(path: &Path) -> bool {
 /// argument's last part or the folder's id.
 pub fn name(path: &Path) -> Option<String> {
     let parts = virtual_folder::plugin_folder(path)?;
+    if parts.chain {
+        // A level: the title its plugin gave it, else its last segment, else the folder's title.
+        let titled = super::vfs::titles::get(path.to_str()?).map(|n| n.title).filter(|t| !t.is_empty());
+        let last = || filemar_core::chain::last(parts.argument).map(std::borrow::Cow::into_owned);
+        let top = || info(path).map_or_else(|| parts.folder.to_owned(), |i| i.title);
+        return Some(titled.or_else(last).unwrap_or_else(top));
+    }
     Some(match info(path) {
         Some(info) => info.name().to_owned(),
         None => parts.argument.rsplit(['/', '\\']).find(|s| !s.is_empty()).unwrap_or(parts.folder).to_owned(),
@@ -158,16 +189,30 @@ mod tests {
     #[test]
     fn a_virtual_folder_is_named_by_its_argument() {
         let folder = VirtualFolder { id: "tag-view".into(), title: "Tag".into(), ..VirtualFolder::default() };
-        add("tags-test", folder);
+        add("tags-test", folder).unwrap();
         let info = info(Path::new("::Plugin:tags-test/tag-view/Work/2026")).unwrap();
         assert_eq!((info.name(), info.title.as_str()), ("2026", "Tag"));
         let plain = super::info(Path::new("::Plugin:tags-test/tag-view")).unwrap();
         assert_eq!(plain.name(), "Tag");
         assert!(!plain.editable);
         let flags = VIRTUAL_EDITABLE;
-        add("tags-test", VirtualFolder { id: "edit".into(), title: "E".into(), flags, ..VirtualFolder::default() });
+        add("tags-test", VirtualFolder { id: "edit".into(), title: "E".into(), flags, ..VirtualFolder::default() })
+            .unwrap();
         assert!(super::info(Path::new("::Plugin:tags-test/edit/x")).is_some_and(|i| i.editable));
         remove("tags-test", None);
         assert!(super::info(Path::new("::Plugin:tags-test/tag-view")).is_none());
+    }
+
+    #[test]
+    fn the_first_plugin_keeps_a_scheme() {
+        let sftp = |id: &str| VirtualFolder { id: id.into(), scheme: "sftp-test".into(), ..VirtualFolder::default() };
+        add("first-owner", sftp("remote")).unwrap();
+        assert_eq!(add("second-owner", sftp("remote")), Err("first-owner".to_owned()));
+        assert_eq!(by_scheme("sftp-test"), Some(("first-owner".to_owned(), "remote".to_owned())));
+        // Registering its own folder again is no conflict.
+        add("first-owner", sftp("remote")).unwrap();
+        remove("first-owner", None);
+        add("second-owner", sftp("remote")).unwrap();
+        remove("second-owner", None);
     }
 }

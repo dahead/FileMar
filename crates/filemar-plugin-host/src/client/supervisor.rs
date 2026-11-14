@@ -1,6 +1,7 @@
 //! The supervisor thread: keeps the host running with the wanted plugins, enforces timeouts, recovers from crashes.
 
 use super::blame::{Blame, RestartBudget};
+use super::reads::{ReadMsg, Reads};
 use super::session::Session;
 use super::{Event, HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
 use crate::protocol::{
@@ -31,6 +32,18 @@ pub enum Input {
         plugin: String,
         request: ProvideRequest,
         reply: SyncSender<Option<Provided>>,
+    },
+    /// A read of a virtual file system: the answer and later batches go to `reply`.
+    Read {
+        call: CallId,
+        plugin: String,
+        request: ProvideRequest,
+        reply: Sender<ReadMsg>,
+    },
+    /// No list waits for the read `call` of the level `path` any more: the plugin hears it.
+    CancelRead {
+        call: CallId,
+        path: String,
     },
     /// filemar's answer to a plugin's query.
     Reply(QueryId, Reply),
@@ -116,6 +129,7 @@ pub struct Supervisor<F> {
     halted: bool,
     /// Provider calls waiting for their answer.
     waiting: HashMap<CallId, SyncSender<Option<Provided>>>,
+    reads: Reads,
     next_call: CallId,
 }
 
@@ -133,6 +147,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             generation: 0,
             halted: false,
             waiting: HashMap::new(),
+            reads: Reads::default(),
             // Far from the ids `PluginHost` hands out.
             next_call: 1 << 62,
         }
@@ -175,6 +190,22 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 Input::Provide { call, plugin, request, reply } => {
                     if self.call(call, &plugin, Request::Provide(request)) {
                         self.waiting.insert(call, reply);
+                    }
+                }
+                Input::Read { call, plugin, request, reply } => {
+                    if self.call(call, &plugin, Request::Provide(request)) {
+                        let key = self.live.as_ref().and_then(|l| l.key_of(&plugin)).unwrap_or_default();
+                        self.reads.start(call, key, reply);
+                    } else {
+                        let _ = reply.send(ReadMsg::Answer(None));
+                    }
+                }
+                Input::CancelRead { call, path } => {
+                    let plugin = self.reads.cancel(call).and_then(|key| self.live.as_ref()?.id_of(key));
+                    if let Some(plugin) = plugin {
+                        let event = Event::FolderCancelled { job: call, path };
+                        let call = self.new_call();
+                        self.call(call, &plugin, Request::Event(event));
                     }
                 }
                 Input::Reply(query, reply) => self.send_all(&[ToHost::Reply { query, reply }]),
@@ -252,6 +283,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     app_version: self.config.app_version.clone(),
                     theme: self.config.theme,
                     settings: spec.settings.clone(),
+                    api_minor: spec.api_minor,
                 }));
             }
         }
@@ -379,6 +411,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 live.pending.remove(&Pending::Unload(plugin));
                 if live.plugins.get(&plugin).is_some_and(|s| s.state != State::Failed) {
                     let id = live.plugins.remove(&plugin).map(|s| s.id).unwrap_or_default();
+                    self.reads.drop_plugin(plugin);
                     self.emit(HostEvent::Unloaded { plugin: id });
                     self.reconcile();
                 }
@@ -431,6 +464,15 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 live.pending.remove(&Pending::Call(call));
                 if let Some(reply) = self.waiting.remove(&call) {
                     let _ = reply.try_send(data);
+                } else {
+                    self.reads.answer(call, data);
+                }
+            }
+            FromHost::Entries { plugin, job, data, done } => self.reads.batch(plugin, job, data, done),
+            FromHost::Resolved { plugin, job, data } => self.reads.batch(plugin, job, data, true),
+            FromHost::EntriesChanged { plugin, path, added, changed, removed } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::EntriesChanged { plugin, path, added, changed, removed });
                 }
             }
             FromHost::Query { query, plugin, request } => match live.id_of(plugin) {
@@ -467,8 +509,9 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         let calls: Vec<CallId> =
             live.pending.keys().filter_map(|p| if let Pending::Call(c) = p { Some(*c) } else { None }).collect();
         live.session.kill();
-        // Provider calls end with no answer.
+        // Provider calls and reads end with no answer.
         self.waiting.clear();
+        self.reads.clear();
         for call in calls {
             self.emit(HostEvent::CallDone { call, ok: false });
         }

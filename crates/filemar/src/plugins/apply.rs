@@ -59,6 +59,9 @@ impl Plugins {
                 return Some(Notice::Repaint);
             }
             HostEvent::CallDone { call, ok } => return self.call_done(call, ok),
+            HostEvent::EntriesChanged { plugin, path, added, changed, removed } => {
+                return Some(Notice::EntriesChanged { plugin, path, added, changed, removed });
+            }
             HostEvent::Query { plugin, query, request } => return Some(Notice::Query { plugin, query, request }),
             HostEvent::Action { plugin, action } => return Some(Notice::Action { plugin, action }),
             HostEvent::HostLost { .. } => {
@@ -128,7 +131,17 @@ impl Plugins {
             Contribution::Setting(s) => self.settings.add(plugin, s),
             Contribution::SidebarSection { id, title } => self.places.add_section(plugin, id, title),
             Contribution::VirtualFolder(v) => {
-                virtual_folders::add(plugin, v);
+                let scheme = v.scheme.clone();
+                if let Err(owner) = virtual_folders::add(plugin, v) {
+                    let text = filemar_core::tf!(
+                        "The plugin “{}” cannot use the address scheme “{}”: the plugin “{}” uses it. Turn that plugin off first.",
+                        self.name(plugin),
+                        scheme,
+                        self.name(&owner)
+                    );
+                    self.push_log(plugin.to_owned(), filemar_plugin_host::client::LogLevel::Warn, text.clone());
+                    return Some(Notice::Status { text, error: true });
+                }
                 return Some(Notice::VirtualFolder(plugin.to_owned()));
             }
             other => {

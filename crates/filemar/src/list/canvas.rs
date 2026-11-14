@@ -63,6 +63,7 @@ impl FileList {
         self.sync_unreachable(cx);
         self.sync_groups();
         self.sync_plugins(cx);
+        self.sync_level(cx);
         let (icon, thumbnails_on, sort_key) = {
             let s = &Shared::get(cx).settings;
             (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)
@@ -76,6 +77,9 @@ impl FileList {
                     trash: self.in_trash(),
                     folder_column: crate::plugins::virtual_folders::shows_folder_column(&self.folder),
                     marks: self.plugins.marks.as_deref(),
+                    // Field by field: the header is changed while these are borrowed.
+                    vfs: filemar_core::virtual_folder::vfs_level(&self.folder)
+                        .map(|l| (l.plugin, self.level.head.columns.as_slice())),
                 };
                 let shared = Shared::get(cx);
                 columns::arrange(&mut self.header, &shared.settings, shared.plugins.view.columns(), &shown);
@@ -182,6 +186,7 @@ impl FileList {
         }
         let text = match &self.error {
             Some(e) => e.as_str(),
+            None if let Some(message) = self.plugin_message() => message,
             None if self.is_search_running() => t("Searching …"),
             None if self.search.is_some() => t("No results. Try a shorter text or another scope."),
             None if self.is_filtered() => t("No items match the filter."),
@@ -191,6 +196,9 @@ impl FileList {
         let color = if self.error.is_some() { super::paint::ERROR } else { p.text_tertiary };
         let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
         painter.text(pos, Align::Center, text, Size::Body, color);
+        if self.error.is_none() && self.plugin_message().is_some() {
+            self.paint_message_button(painter, pos.x, pos.y + painter.line_height(Size::Body) + 8.0);
+        }
     }
 }
 

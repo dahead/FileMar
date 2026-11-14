@@ -6,21 +6,25 @@
 //! the plugin that caused it is disabled ([`HostEvent::Disabled`]) and the others are loaded again in a new host.
 
 mod blame;
+mod reads;
 mod session;
 mod supervisor;
 
+pub use reads::ReadMsg;
+
 pub use crate::protocol::{
-    Action, Attributes, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution, Dialog, DocLine, Event,
-    FileOperation, FolderData, FormField, Icon, Invocation, Item, ListInfo, ListRef, LogLevel, Mark, ProvideRequest,
-    Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, StatusItem,
-    TabAction, TabInfo, Theme, TrashItem, VirtualFolder, WindowInfo,
+    Action, Attributes, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution, Dialog, DocLine, Entries,
+    EntryExtra, EntryList, EntryParts, EntryRec, Event, FileOperation, FolderData, FormField, Icon, Invocation, Item,
+    ListInfo, ListRef, LogLevel, Mark, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select,
+    SelectionInfo, Setting, SidebarEntry, Span, StatusItem, TabAction, TabInfo, Theme, TrashItem, VirtualFolder,
+    WindowInfo,
 };
 
 use crate::manifest::Manifest;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Sender, channel, sync_channel};
+use std::sync::mpsc::{Receiver, Sender, channel, sync_channel};
 use std::time::Duration;
 use supervisor::{Input, Request, Supervisor};
 
@@ -83,6 +87,8 @@ pub struct PluginSpec {
     pub storage_dir: PathBuf,
     /// The values of its settings the user changed: (id, value).
     pub settings: Vec<(String, String)>,
+    /// The API minor its manifest declares.
+    pub api_minor: u16,
 }
 
 impl PluginSpec {
@@ -93,6 +99,7 @@ impl PluginSpec {
             library: manifest.library_path(dir),
             storage_dir: storage_root.join(&manifest.id),
             settings: Vec::new(),
+            api_minor: manifest.api_version().map_or(0, |(_, minor)| minor),
         }
     }
 }
@@ -160,6 +167,14 @@ pub enum HostEvent {
         plugin: String,
         section: String,
         entries: Vec<SidebarEntry>,
+    },
+    /// Entries of the plugin's level `path` changed (API 0.9).
+    EntriesChanged {
+        plugin: String,
+        path: String,
+        added: EntryList,
+        changed: EntryList,
+        removed: Vec<String>,
     },
     /// Answer to [`PluginHost::invoke`] and [`PluginHost::send_event`]; on failure the plugin logged why.
     CallDone {
@@ -232,6 +247,32 @@ impl ProviderClient {
         let input = Input::Provide { call, plugin: plugin.to_owned(), request, reply };
         self.inbox.send(input).ok()?;
         answer.recv_timeout(self.timeout + Duration::from_secs(1)).ok().flatten()
+    }
+
+    /// Asks `plugin`'s virtual folder (API 0.9) without waiting: the answer and, after [`Provided::Pending`], the
+    /// batches arrive on the returned channel (its end: the plugin stopped). The call's number is the read's job.
+    pub fn read(&self, plugin: &str, request: ProvideRequest) -> (CallId, Receiver<ReadMsg>) {
+        let call = self.next_call.fetch_add(1, Ordering::Relaxed);
+        let (reply, rx) = channel();
+        let _ = self.inbox.send(Input::Read { call, plugin: plugin.to_owned(), request, reply });
+        (call, rx)
+    }
+
+    /// Nobody waits for the read `call` of the level `path` any more: the plugin hears it
+    /// (`EVENT_FOLDER_CANCELLED`) and later batches are dropped.
+    pub fn cancel_read(&self, call: CallId, path: String) {
+        let _ = self.inbox.send(Input::CancelRead { call, path });
+    }
+
+    /// Hands `plugin` an event from any thread (nobody waits for its answer).
+    pub fn notify(&self, plugin: &str, event: Event) {
+        let call = self.next_call.fetch_add(1, Ordering::Relaxed);
+        let _ = self.inbox.send(Input::Call { call, plugin: plugin.to_owned(), request: Request::Event(event) });
+    }
+
+    /// How long a blocking answer may take (the call timeout).
+    pub fn timeout(&self) -> Duration {
+        self.timeout
     }
 }
 

@@ -205,7 +205,8 @@ impl Root {
 
     /// Shells of the active tab follow its folder when the setting is on (called after the list navigated).
     pub(super) fn terminals_follow(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
-        if !Shared::get(cx).settings.terminal_follows_folder {
+        // A virtual folder (a plugin's file system, the trash, This PC) is no folder a shell could go to.
+        if !Shared::get(cx).settings.terminal_follows_folder || filemar_core::virtual_folder::is_virtual(path) {
             return;
         }
         let sessions = self.tabs.active_tab().terms.sessions.clone();

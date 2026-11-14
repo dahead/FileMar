@@ -67,6 +67,15 @@ pub enum Event {
         id: String,
         value: String,
     },
+    /// No list waits for the pending read `job` of the level `path` any more (API 0.9).
+    FolderCancelled {
+        job: u64,
+        path: String,
+    },
+    /// No list shows or caches the level `path` any more (API 0.9).
+    FolderReleased {
+        path: String,
+    },
 }
 
 impl Event {
@@ -86,6 +95,8 @@ impl Event {
             Event::OperationProgress { .. } => EVENT_OPERATION_PROGRESS,
             Event::ProgressCancelled(_) => EVENT_PROGRESS,
             Event::Setting { .. } => EVENT_SETTING,
+            Event::FolderCancelled { .. } => EVENT_FOLDER_CANCELLED,
+            Event::FolderReleased { .. } => EVENT_FOLDER_RELEASED,
         }
     }
 

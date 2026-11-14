@@ -161,6 +161,9 @@ pub fn show(notice: Notice, cx: &mut App) {
             refresh_everywhere(&of_plugin, cx);
         }
         Notice::Repaint => {}
+        Notice::EntriesChanged { plugin: _, path, added, changed, removed } => {
+            crate::list::vfs_changes::apply(&path, &added, &changed, &removed, cx);
+        }
         Notice::Query { plugin, query, request } => super::queries::answer(&plugin, query, request, cx),
         Notice::Action { plugin, action } => super::actions::run(plugin, action, cx),
         Notice::FolderEvents(plugin) => {

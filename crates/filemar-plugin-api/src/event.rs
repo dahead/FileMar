@@ -55,6 +55,12 @@ pub enum Event<'a> {
     /// The user changed a live field of an open form (API 0.9, [`crate::Field::live`]): answer with
     /// [`crate::Host::dialog_field_error`].
     DialogChanged { id: DialogId, field: &'a str, value: &'a str },
+    /// No list waits for the pending read `job` of the level `path` any more (API 0.9): stop it; later batches are
+    /// dropped.
+    FolderCancelled { job: u64, path: &'a str },
+    /// No list shows or caches the level `path` any more (API 0.9): it needs no
+    /// [`crate::Host::entries_changed`] now.
+    FolderReleased { path: &'a str },
 }
 
 /// Why a [`Event::Folder`] came.
@@ -158,6 +164,8 @@ impl<'a> Event<'a> {
                 abi::EVENT_DIALOG_CHANGED => {
                     Event::DialogChanged { id: DialogId(e.id), field: s(e.name)?, value: s(e.text)? }
                 }
+                abi::EVENT_FOLDER_CANCELLED => Event::FolderCancelled { job: e.id, path: s(e.folder)? },
+                abi::EVENT_FOLDER_RELEASED => Event::FolderReleased { path: s(e.folder)? },
                 _ => return None,
             })
         }

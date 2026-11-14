@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
 try {
-    & cargo bench -p filemar-core -p filemar-platform --benches
+    & cargo bench -p filemar-core -p filemar-platform -p filemar-plugin-host --benches
     if ($LASTEXITCODE -ne 0) { throw "cargo bench failed ($LASTEXITCODE)." }
     $compareArgs = @((Join-Path $PSScriptRoot 'bench_compare.py'))
     if ($SaveBaseline) { $compareArgs += '--save' }

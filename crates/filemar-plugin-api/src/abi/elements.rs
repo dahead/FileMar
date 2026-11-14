@@ -105,6 +105,9 @@ macro_rules! grown {
 grown!(
     FmDialog => fields,
     FmEvent => fields,
+    FmProvideRequest => segments,
+    FmProvided => entries,
+    FmVirtualFolder => scheme,
 );
 
 growable!(
@@ -115,6 +118,7 @@ growable!(
     FmCommandInfo,
     FmDocLine,
     FmDocSpan,
+    FmEntry,
     FmFileOperation,
     FmFolderData,
     FmFormField,
@@ -129,8 +133,6 @@ growable!(
     FmMenuItem,
     FmNavigate,
     FmPluginApi,
-    FmProvideRequest,
-    FmProvided,
     FmProvider,
     FmRow,
     FmSearch,
@@ -145,7 +147,6 @@ growable!(
     FmTheme,
     FmToolbar,
     FmTrashItem,
-    FmVirtualFolder,
     FmWindowInfo,
 );
 

@@ -52,7 +52,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     let name = list.display_name(item as usize);
                     let color = list.plugin_name_color(item).unwrap_or(p.text);
                     let (line, short) = painter.name_line(name, faded(color, fade), max);
-                    if short && st.hovered {
+                    if (short || list.entry_tooltip(item as usize).is_some()) && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
                         list.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
                     }
@@ -95,15 +95,22 @@ fn plugin_cell(
     hovered: bool,
     p: &crate::theme::Palette,
 ) {
-    let (Some(marks), Some(column)) = (list.plugins.marks.as_ref(), list.header.plugin(serial)) else { return };
-    let in_plugin = list.in_plugin_folder();
-    let key = super::plugin_order::key_of(&list.listing, &list.real, in_plugin, item);
+    let Some(column) = list.header.plugin(serial) else { return };
     let cy = cell.center().y;
     let at = |align: CellAlign| match align {
         CellAlign::Left => (v2(cell.left() + m::CELL_PAD, cy), Align::Left),
         CellAlign::Center => (cell.center(), Align::Center),
         CellAlign::Right => (v2(cell.right() - m::CELL_PAD, cy), Align::Right),
     };
+    // An entry of a virtual file system carries its cells itself.
+    if let Some(text) = list.entry_cell(&column.plugin, &column.id, item as usize) {
+        let (pos, align) = at(column.align);
+        painter.clipped(clip, |pt| pt.text(pos, align, text, Size::Body, p.text_secondary));
+        return;
+    }
+    let Some(marks) = list.plugins.marks.as_ref() else { return };
+    let in_plugin = list.in_plugin_folder();
+    let key = super::plugin_order::key_of(&list.listing, &list.level, in_plugin, item);
     if let Some(text) = marks.cell(&column.plugin, &column.id, &key) {
         let (pos, align) = at(column.align);
         painter.clipped(clip, |pt| pt.text(pos, align, text, Size::Body, p.text_secondary));
@@ -151,6 +158,26 @@ fn cell_text(
     item: u32,
     it: &filemar_core::listing::FileItem,
 ) -> bool {
+    // A value an entry of a virtual file system does not have is an empty cell, never "0 KB".
+    let key = match c {
+        Column::Size => Some(filemar_core::listing::sort::SortKey::Size),
+        Column::Modified => Some(filemar_core::listing::sort::SortKey::Modified),
+        Column::Created => Some(filemar_core::listing::sort::SortKey::Created),
+        _ => None,
+    };
+    if key.is_some_and(|k| it.lacks(k)) {
+        list.buf.clear();
+        return c == Column::Size;
+    }
+    if c == Column::Type {
+        let mut buf = std::mem::take(&mut list.buf);
+        buf.clear();
+        let named = list.entry_type_name(item as usize).map(|name| buf.push_str(name)).is_some();
+        list.buf = buf;
+        if named {
+            return false;
+        }
+    }
     let buf = &mut list.buf;
     match c {
         Column::Modified => format::date(it.modified, buf),

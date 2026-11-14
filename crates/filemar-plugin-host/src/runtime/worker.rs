@@ -75,7 +75,15 @@ fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<
                 let _ = out.send(FromHost::Done { call, ok });
             }
             Job::Provide(call, request) => {
-                let data = running.as_ref().and_then(|r| provide::ask(r, &request));
+                // A plugin may hand over batches from its own thread before it answers `Pending`.
+                let folder = request.kind == filemar_plugin_api::abi::PROVIDER_FOLDER;
+                if let (Some(r), true) = (&running, folder) {
+                    r.context.open_job(call);
+                }
+                let data = running.as_ref().and_then(|r| provide::ask(r, call, &request));
+                if let (Some(r), true) = (&running, folder && data != Some(crate::protocol::Provided::Pending)) {
+                    r.context.close_job(call);
+                }
                 let _ = out.send(FromHost::Provided { call, data });
             }
             Job::Unload => break,
@@ -104,7 +112,7 @@ fn start(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, shared: Arc<Ho
         app_version: spec.app_version,
         theme: spec.theme,
         settings: spec.settings,
-        api_minor: filemar_plugin_api::abi::unpack_version(module.api_version).1,
+        api_minor: filemar_plugin_api::abi::unpack_version(module.api_version).1.min(spec.api_minor),
     };
     // Never freed, see `Running`.
     let module: &'static Module = Box::leak(Box::new(module));
@@ -149,6 +157,7 @@ fn deliver(running: &Running, event: &Event) -> bool {
         Event::Language(language) => ctx.set_language(language),
         Event::Setting { id, value } => ctx.set_setting_value(id.clone(), value.clone()),
         Event::ProgressCancelled(id) => ctx.cancel_progress(*id),
+        Event::FolderCancelled { job, .. } => ctx.close_job(*job),
         _ => {}
     }
     let Some(handler) = running.api.event else { return false };
@@ -216,6 +225,8 @@ fn deliver(running: &Running, event: &Event) -> bool {
         Event::DialogChanged { id, field, value } => {
             (raw.id, raw.name, raw.text) = (*id, FmStr::new(field), FmStr::new(value));
         }
+        Event::FolderCancelled { job, path } => (raw.id, raw.folder) = (*job, FmStr::new(path)),
+        Event::FolderReleased { path } => raw.folder = FmStr::new(path),
     }
     // SAFETY: as `invoke`.
     unsafe { handler(running.api.plugin, &raw) };

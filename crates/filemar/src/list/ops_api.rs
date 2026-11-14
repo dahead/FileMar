@@ -76,7 +76,8 @@ impl crate::drop::DragSource for FileList {
     /// Only a press on an item drags (a press on the background draws the rubber band): otherwise the drag is
     /// empty and every drop target ignores it.
     fn drag_items(&self, _: &gpui::App) -> (Vec<(PathBuf, bool)>, bool) {
-        if !self.pointer.drag_armed {
+        // Entries of a virtual file system without a real path have nothing on the disk to drag (phase 26.9).
+        if !self.pointer.drag_armed || self.selection_summary().virtual_entries > 0 {
             return (Vec::new(), false);
         }
         (self.selected_items(), self.is_read_only())

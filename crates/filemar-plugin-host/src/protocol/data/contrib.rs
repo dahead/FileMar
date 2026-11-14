@@ -152,6 +152,10 @@ pub struct VirtualFolder {
     pub group_by: String,
     /// `VIEW_*`; `VIEW_DEFAULT`: unchanged.
     pub view: u32,
+    /// API 0.9: the scheme of its addresses; empty: a folder of API 0.4–0.8 (an argument instead of segments).
+    pub scheme: String,
+    /// API 0.9: what joins the segments of its addresses.
+    pub separator: String,
 }
 
 /// See `filemar_plugin_api::abi::FmSidebarEntry`.

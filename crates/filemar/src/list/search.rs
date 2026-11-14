@@ -101,7 +101,10 @@ impl FileList {
 
     /// Starts (or restarts) a search below the shown folder; an empty query leaves the search.
     pub fn start_search(&mut self, scope: Scope, query: &str, cx: &mut Context<Self>) {
-        if scope == Scope::Folder || query.trim().is_empty() {
+        // A plugin's virtual folder has no folders on the disk to search (its plugin searches it: phase 26.4); the
+        // box filters its items.
+        let virtual_folder = filemar_core::virtual_folder::plugin_folder(&self.folder).is_some();
+        if scope == Scope::Folder || query.trim().is_empty() || virtual_folder {
             self.leave_search(cx);
             return;
         }
@@ -216,6 +219,9 @@ impl FileList {
         }
         if let Some(real) = self.real_path(i) {
             return real.to_path_buf();
+        }
+        if let Some(path) = self.entry_path(i) {
+            return path;
         }
         match &self.search {
             Some(r) => {

@@ -94,7 +94,7 @@ impl FileList {
         let command = mods.control || mods.platform;
         match button {
             MouseButton::Left => {
-                if self.header_down(p, cx) || self.scroll.press(p) {
+                if self.header_down(p, cx) || self.scroll.press(p) || self.press_message_button(p, cx) {
                     cx.notify();
                     return;
                 }

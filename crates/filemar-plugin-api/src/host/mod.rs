@@ -18,6 +18,7 @@ mod target;
 mod types;
 mod ui;
 mod ui_types;
+mod vfs;
 
 #[cfg(test)]
 mod tests;

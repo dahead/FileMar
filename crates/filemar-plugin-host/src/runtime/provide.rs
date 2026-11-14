@@ -2,7 +2,7 @@
 //! against the limits filemar draws within.
 
 use super::worker::Running;
-use crate::protocol::{self, DocLine, LogLevel, ProvideRequest, Provided};
+use crate::protocol::{self, CallId, DocLine, LogLevel, ProvideRequest, Provided};
 use filemar_plugin_api::abi::{
     self, DATA_DOCUMENT, DATA_IMAGE, DATA_ROWS, FmProvideRequest, FmProvided, FmStr, FmStrList, IMAGE_MAX_SIZE,
     LINE_CODE, SPAN_COMMENT, TEXT_EDITABLE, TEXT_MAX_BYTES,
@@ -16,10 +16,12 @@ const MAX_ROWS: usize = 200;
 /// Most items of a virtual folder.
 const MAX_ITEMS: usize = 1_000_000;
 
-/// Runs the provider; `None` when it handed over nothing, failed or broke the limits (logged).
-pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provided> {
+/// Runs the provider (`call` is the request's job); `None` when it handed over nothing, failed or broke the limits
+/// (logged).
+pub(super) fn ask(running: &Running, call: CallId, request: &ProvideRequest) -> Option<Provided> {
     let provide = running.api.provide?;
     let paths: Vec<FmStr> = request.paths.iter().map(|p| FmStr::new(p)).collect();
+    let segments: Vec<FmStr> = request.segments.iter().map(|p| FmStr::new(p)).collect();
     let raw = FmProvideRequest {
         size: size_of::<FmProvideRequest>(),
         provider: FmStr::new(&request.provider),
@@ -31,6 +33,8 @@ pub(super) fn ask(running: &Running, request: &ProvideRequest) -> Option<Provide
         argument: FmStr::new(&request.argument),
         reason: request.reason,
         text: FmStr::new(&request.text),
+        segments: FmStrList::new(&segments),
+        job: call,
     };
     let mut out: Result<Option<Provided>, String> = Ok(None);
     // SAFETY: a live plugin table; `raw` and its strings live for the call; `out` is what `sink` writes to and
@@ -64,8 +68,19 @@ fn wire_size(p: &Provided) -> usize {
         Provided::Rows(rows) => rows.iter().map(|(label, value)| label.len() + value.len() + 10).sum(),
         Provided::Items { paths, status, selected } => strings(paths) + strings(selected) + status.len() + 15,
         Provided::Text { text, caption, .. } => text.len() + caption.len() + 15,
-        Provided::Saved => 5,
+        Provided::Saved | Provided::Pending => 5,
         Provided::Error(reason) => reason.len() + 10,
+        Provided::Entries(e) => {
+            e.list.wire_size()
+                + strings(&e.selected)
+                + strings(&e.columns)
+                + e.status.len()
+                + e.address.len()
+                + e.title.len()
+                + 30
+        }
+        Provided::Path(segments) => strings(segments) + 10,
+        Provided::Message { text, command } => text.len() + command.len() + 15,
     }
 }
 
@@ -76,9 +91,13 @@ unsafe extern "C" fn sink(user: *mut c_void, data: *const FmProvided) {
 
 /// # Safety
 /// `data` must be null or a valid answer, everything it points to readable for the call.
-unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
+pub(crate) unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, String> {
     // SAFETY: guaranteed by the caller; `read` checks the size.
     let d = unsafe { super::host_api::read(data) }.map_err(|_| "malformed answer".to_owned())?;
+    // SAFETY: as above.
+    if let Some(copied) = unsafe { super::entries::copy(&d) } {
+        return copied.map(Some);
+    }
     let text = |s: FmStr| -> Result<String, String> {
         // SAFETY: as above.
         unsafe { s.as_str() }.map(str::to_owned).map_err(|_| "text is not UTF-8".to_owned())

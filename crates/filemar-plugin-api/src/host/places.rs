@@ -10,8 +10,9 @@ impl Host {
         self.host_string(self.api.plugin_id)
     }
 
-    /// The path of one of the plugin's virtual folders, with an argument of the plugin's choice (may be empty):
-    /// `::Plugin:<plugin id>/<folder id>[/<argument>]`.
+    /// The path of one of the plugin's virtual folders without a scheme (API 0.4–0.8), with an argument of the
+    /// plugin's choice (may be empty): `::Plugin:<plugin id>/<folder id>[/<argument>]`. A folder with a scheme
+    /// (API 0.9) names its levels with [`Host::entries_path`] instead.
     pub fn virtual_path(&self, folder: &str, argument: &str) -> String {
         let mut path = format!("{}{}/{folder}", abi::VIRTUAL_PREFIX, self.plugin_id());
         if !argument.is_empty() {
@@ -60,11 +61,14 @@ impl Host {
             title: FmStr::new(folder.title),
             icon: FmStr::new(folder.icon),
             flags: (if folder.folder_column { abi::VIRTUAL_FOLDER_COLUMN } else { 0 })
-                | (if folder.editable { abi::VIRTUAL_EDITABLE } else { 0 }),
+                | (if folder.editable { abi::VIRTUAL_EDITABLE } else { 0 })
+                | (if folder.cache { abi::VIRTUAL_CACHE } else { 0 }),
             sort: FmStr::new(&sort),
             sort_order: if descending { abi::SORT_DESCENDING } else { abi::SORT_ASCENDING },
             group_by: FmStr::new(folder.group_by),
             view: folder.view.map_or(abi::VIEW_DEFAULT, |v: View| v as u32),
+            scheme: FmStr::new(folder.scheme),
+            separator: FmStr::new(folder.separator),
         };
         // SAFETY: valid table; `raw` and its strings live for the call.
         check(unsafe { (self.api.register_virtual_folder)(self.api.host, &raw) })

@@ -50,6 +50,12 @@ pub const EVENT_SETTING: u32 = 1 << 19;
 /// The user changed a `FIELD_LIVE` field of an open form (API 0.9; `id`: the dialog's, `name`: the field's id,
 /// `text`: its value), after a pause in typing; a check box or a drop-down at once. Always delivered.
 pub const EVENT_DIALOG_CHANGED: u32 = 1 << 20;
+/// No list waits for a pending read of a level any more (API 0.9; `id`: the read's job, `folder`: the level's
+/// path): the plugin may stop it; later batches are dropped. Always delivered.
+pub const EVENT_FOLDER_CANCELLED: u32 = 1 << 21;
+/// No list shows or caches a level of the plugin's virtual file systems any more (API 0.9; `folder`: its path), so
+/// it no longer needs [`super::FmHostApi::entries_changed`]. Always delivered.
+pub const EVENT_FOLDER_RELEASED: u32 = 1 << 22;
 
 /// [`FmEvent::reason`] of [`EVENT_FOLDER`]: a list started showing the folder.
 pub const FOLDER_SHOWN: u32 = 1;

@@ -9,7 +9,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
-cargo bench -p filemar-core -p filemar-platform --benches
+cargo bench -p filemar-core -p filemar-platform -p filemar-plugin-host --benches
 if [[ "${1:-}" == "--save-baseline" ]]; then
     python3 scripts/bench_compare.py --save
 elif [[ "${1:-}" == "--add-new" ]]; then

@@ -25,11 +25,25 @@ struct TestPlugin {
     name: &'static str,
     folder: &'static str,
     variable: &'static str,
+    /// The API minor its manifest declares: the fault plugin keeps the virtual folders of API 0.8 (no scheme).
+    api_minor: u16,
 }
 
 const PLUGINS: [TestPlugin; 2] = [
-    TestPlugin { id: FAULT_ID, name: "Fault", folder: "fault-plugin", variable: "FILEMAR_BENCH_FAULT" },
-    TestPlugin { id: VFS_ID, name: "VFS", folder: "vfs-plugin", variable: "FILEMAR_BENCH_VFS" },
+    TestPlugin {
+        id: FAULT_ID,
+        name: "Fault",
+        folder: "fault-plugin",
+        variable: "FILEMAR_BENCH_FAULT",
+        api_minor: filemar_plugin_api::abi::API_MINOR_MIN,
+    },
+    TestPlugin {
+        id: VFS_ID,
+        name: "VFS",
+        folder: "vfs-plugin",
+        variable: "FILEMAR_BENCH_VFS",
+        api_minor: filemar_plugin_api::abi::API_MINOR,
+    },
 ];
 
 /// Why the fault plugin and the fixture could not be installed (`None`: it was, or the group does not run).
@@ -106,7 +120,7 @@ fn write_plugin(root: &Path, p: &TestPlugin) -> Result<(), String> {
         p.id,
         p.name,
         filemar_plugin_api::abi::API_MAJOR,
-        filemar_plugin_api::abi::API_MINOR,
+        p.api_minor,
         crate_library(p)
     );
     std::fs::write(dir.join(filemar_plugin_host::manifest::MANIFEST_FILE), manifest).map_err(|e| e.to_string())?;

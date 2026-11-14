@@ -5,7 +5,7 @@
 //! refresh, and reading the folder again after file operations that touched its items' real paths.
 
 use super::FileList;
-use super::loader::PluginListed;
+use super::level::LevelBatch;
 use crate::plugins::virtual_folders;
 use crate::shared::Shared;
 use filemar_core::listing::group::GroupBy;
@@ -21,14 +21,19 @@ const SEEN: usize = 64;
 #[derive(Default)]
 pub(super) struct PluginFolderState {
     /// What the running read listed, until its listing arrives.
-    pub next: Option<PluginListed>,
-    /// Real paths to select once the running read is done: the plugin's preselection, else the selection before
-    /// a refresh.
-    reselect: Option<Vec<String>>,
+    pub next: Option<LevelBatch>,
+    /// Items to select once the running read is done – the plugin's preselection, else the selection before a
+    /// refresh –: real paths, in a virtual file system's level entry ids.
+    pub reselect: Option<Vec<String>>,
     /// The shown folder is editable (read when its loading starts).
     editable: bool,
     /// The plugin folders this list showed.
     seen: Vec<PathBuf>,
+    /// The title of the button below the plugin's message, and where it was painted last.
+    pub button: Option<String>,
+    pub button_rect: std::cell::Cell<Option<super::geom::Rect>>,
+    /// The icons the shown level's plugin registered (entries name them by id), taken at the start of a paint.
+    pub icons: Vec<(String, crate::icons::Icon)>,
 }
 
 /// The view a list shows plugin folder `folder` in when the folder has no view of its own: the plugin's.
@@ -97,36 +102,67 @@ impl FileList {
         }
     }
 
-    /// A refresh starts: the selection is kept by the items' real paths (names are ambiguous in virtual folders).
-    /// False when the shown folder is no plugin folder.
+    /// A refresh starts: the selection is kept by the items' real paths, in a virtual file system by their ids
+    /// (names are ambiguous in virtual folders). False when the shown folder is no plugin folder.
     pub(super) fn keep_plugin_selection(&mut self) -> bool {
         if !self.in_plugin_folder() {
             return false;
         }
-        let paths = self.sel.in_order(&self.view).map(|i| self.item_path(i as usize).to_string_lossy().into_owned());
-        self.vfolder.reselect = Some(paths.collect());
+        let keys = self.sel.in_order(&self.view).map(|i| match self.entry_id(i as usize) {
+            Some(id) => id.to_owned(),
+            None => self.item_path(i as usize).to_string_lossy().into_owned(),
+        });
+        self.vfolder.reselect = Some(keys.collect());
         self.reselect = None;
         true
     }
 
-    /// Takes what the running read listed together with its listing; the plugin's preselection replaces the
-    /// selection to restore.
-    pub(super) fn take_plugin_listed(&mut self) {
-        let Some(listed) = self.vfolder.next.take() else { return };
-        (self.real, self.virtual_status) = (listed.real, listed.status);
-        if !listed.selected.is_empty() {
-            self.vfolder.reselect = Some(listed.selected);
+    /// Takes what the running read listed together with its listing (`replace`: a complete reload); the plugin's
+    /// preselection replaces the selection to restore.
+    pub(super) fn take_plugin_listed(&mut self, replace: bool) {
+        let Some(batch) = self.vfolder.next.take() else { return };
+        let selected = batch.head.as_ref().map(|h| h.selected.clone()).unwrap_or_default();
+        let message = batch.head.as_ref().and_then(|h| h.message.as_ref()).map(|(text, _)| text.clone());
+        self.level.take(batch, replace);
+        if let Some(text) = message.filter(|_| !self.listing.is_empty()) {
+            // Entries are shown: the message goes to the status bar, its button follows as a link.
+            self.message = Some((text, false));
+        }
+        if !selected.is_empty() {
+            self.vfolder.reselect = Some(selected);
             self.reselect = None;
+        }
+    }
+
+    /// A batch of the running read arrived; it waits for its listing.
+    pub(super) fn queue_level(&mut self, batch: LevelBatch) {
+        match &mut self.vfolder.next {
+            Some(next) => {
+                next.entries.append(batch.entries);
+                if batch.head.is_some() {
+                    next.head = batch.head;
+                }
+            }
+            None => self.vfolder.next = Some(batch),
         }
     }
 
     /// The read is done: selects the paths kept for it (items that are gone are left out).
     pub(super) fn apply_plugin_reselect(&mut self) {
-        let Some(paths) = self.vfolder.reselect.take() else { return };
+        let Some(keys) = self.vfolder.reselect.take() else { return };
         if !self.in_plugin_folder() {
             return;
         }
-        let items = self.items_at(&paths);
+        let items: Vec<u32> = if self.in_vfs_level() {
+            let wanted: std::collections::HashSet<&str> = keys.iter().map(String::as_str).collect();
+            self.view
+                .iter()
+                .copied()
+                .filter(|&i| self.entry_id(i as usize).is_some_and(|id| wanted.contains(id)))
+                .collect()
+        } else {
+            self.items_at(&keys)
+        };
         self.sel.clear();
         for &item in &items {
             self.sel.set(item, true);
@@ -141,7 +177,9 @@ impl FileList {
         if folders.is_empty() || !self.in_plugin_folder() || self.is_unloaded() {
             return;
         }
-        if self.real.iter().any(|p| folders.iter().any(|f| p.starts_with(f))) {
+        let entries = &self.level.entries;
+        let real = (0..entries.len()).map(|i| Path::new(entries.real_path(i))).filter(|p| !p.as_os_str().is_empty());
+        if real.into_iter().any(|p| folders.iter().any(|f| p.starts_with(f))) {
             self.refresh(cx);
         }
     }
@@ -153,12 +191,16 @@ impl FileList {
             return false;
         }
         let from = folder.join(old);
-        let Some(i) = self.real.iter().position(|p| *p == from) else { return true };
+        let entries = &self.level.entries;
+        let Some(i) = (0..entries.len()).find(|&i| Path::new(entries.real_path(i)) == from) else { return true };
         let meta = self.listing.meta(i);
         self.listing.mark_removed(i);
         self.listing.push_str(new, meta);
-        self.real.resize(self.listing.len() - 1, PathBuf::new());
-        self.real.push(folder.join(new));
+        let to = folder.join(new).to_string_lossy().into_owned();
+        let kind = entries.entries[i].kind;
+        let parts =
+            filemar_plugin_host::client::EntryParts { id: &to, label: new, real_path: &to, kind, ..Default::default() };
+        self.level.entries.push(parts, []);
         let new_i = (self.listing.len() - 1) as u32;
         self.order.retain(|&x| x as usize != i);
         self.order.push(new_i);
