@@ -151,6 +151,7 @@ growable!(
     FmField,
     FmNode,
     FmNodeChanges,
+    FmNodeListInfo,
     FmNodeType,
     FmReadRequest,
     FmResolveRequest,

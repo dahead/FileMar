@@ -97,3 +97,22 @@ pub struct TrashItem {
     pub size: u64,
     pub directory: bool,
 }
+
+/// The state of a list that shows nodes; see `filemar_plugin_api::abi::FmNodeListInfo`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NodeListInfo {
+    pub window: String,
+    pub tab: u64,
+    /// `PANE_TAB` or `PANE_SECOND`.
+    pub pane: u32,
+    /// The path of the container whose children the list shows.
+    pub container: String,
+    /// The id of the plugin the nodes are of.
+    pub plugin: String,
+    /// The ids of that plugin's fields the nodes' values follow.
+    pub fields: Vec<String>,
+    /// The shown nodes, in the shown order.
+    pub nodes: super::NodeList,
+    pub selected: Vec<u32>,
+    pub focused: Option<u32>,
+}

@@ -71,9 +71,9 @@ pub struct FmHostApi {
     /// `EVENT_DIALOG` event with that id.
     pub show_dialog: unsafe extern "C" fn(host: *mut c_void, dialog: *const FmDialog) -> u64,
     // ---- Information ([`info`]) ----
-    /// The state of a list ([`FmListRef`]; null: the focused list of the window the user works in), handed to
-    /// `sink`. `NOT_FOUND` when there is no such list; `FAILED` when its names and paths exceed 32 MB. Blocks until
-    /// filemar answered.
+    /// The state of a list of files ([`FmListRef`]; null: the focused list of the window the user works in), handed
+    /// to `sink`. `NOT_FOUND` when there is no such list; `UNSUPPORTED` when it shows nodes (`get_node_list`
+    /// reads those, API 0.9); `FAILED` when its names and paths exceed 32 MB. Blocks until filemar answered.
     pub get_list: unsafe extern "C" fn(
         host: *mut c_void,
         list: *const FmListRef,
@@ -401,6 +401,17 @@ pub struct FmHostApi {
     ) -> FmStatus,
     /// The text in the status bar while the folder is shown (e.g. `"Git: main"`); empty: none.
     pub set_folder_status: unsafe extern "C" fn(host: *mut c_void, folder: FmStr, text: FmStr) -> FmStatus,
+    // ---- Information (API 0.9) ----
+    /// The state of a list that shows nodes (`list` null: the focused list of the window the user works in),
+    /// handed to `sink`: the nodes with their types and values. `NOT_FOUND` when there is no such list;
+    /// `UNSUPPORTED` when it shows files (`get_list` reads those); `FAILED` when the nodes exceed 32 MB. Blocks
+    /// until filemar answered.
+    pub get_node_list: unsafe extern "C" fn(
+        host: *mut c_void,
+        list: *const FmListRef,
+        user: *mut c_void,
+        sink: FmNodeListSink,
+    ) -> FmStatus,
 }
 
 /// A file operation of API 0.9 ([`ops`]): what it works on, the options every operation takes (null: the

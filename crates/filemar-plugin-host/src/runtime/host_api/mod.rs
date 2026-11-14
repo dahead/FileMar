@@ -15,6 +15,7 @@ mod info;
 mod job_start;
 mod jobs;
 mod node;
+mod node_list;
 mod operations;
 mod ops;
 mod places;
@@ -304,6 +305,7 @@ impl HostContext {
             set_item_marks: folder_parts::set_item_marks,
             set_item_values: folder_parts::set_item_values,
             set_folder_status: folder_parts::set_folder_status,
+            get_node_list: node_list::get_node_list,
         }
     }
 

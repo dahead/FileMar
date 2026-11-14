@@ -244,13 +244,13 @@ and settings (`define_setting`); one call per action on a tab or a list (`tab_ac
 per way of selecting (`select_items`, `select_pattern`, `select_all`, `select_none`, `select_invert`); a plugin's
 data of a folder in three calls that each replace their part (`set_item_marks`, `set_item_values` for a field,
 `set_folder_status`), items named by full path, with a field as a column where it has values (filemar's folder
-cache takes the parts, IPC revision 19). Left:
+cache takes the parts); a list that shows nodes read as nodes (`get_node_list`: the nodes in the shown order with
+their types, values and chains, the fields the values follow and the plugin they are of), `get_list` answers
+lists of files only (IPC revision 20). Left:
 
 - [ ] Values of a field for the items of a real folder (`set_item_values`): the cells show a number, a size or a
   time by the field's kind, but group headings and filter chips name such values in digits – format their labels
   by the kind too.
-- [ ] **Reading lists**: `get_list` answers file items (`FmItem`: size, times, attributes) for every list: a list of
-  nodes answers nodes (address, type, values).
 - [ ] **Navigation pane**: `FmSidebarEntry` (label, path, tooltip, icon, two colors) is a second kind of item next to
   nodes: a section names a node and shows its children (26.7 builds the tree on that).
 - [ ] **Menu items**: `FmMenuItem` has `extensions` for files and `drive_kinds` for drives beside `targets`: one

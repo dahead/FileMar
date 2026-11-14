@@ -4,7 +4,7 @@
 use super::api_tests::{Live, logs};
 use super::api05_tests::run;
 use super::*;
-use crate::protocol::{FolderPart, ListRef, Query, Reply, Select, TabAction};
+use crate::protocol::{FolderPart, ListRef, NodeList, NodeListInfo, NodeParts, Query, Reply, Select, TabAction};
 use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
 use filemar_plugin_api::{
     Field, FieldKind, Host, ListColumn, ListRef as SdkListRef, Pane, Plugin, SelectIn, SelectMode, Value, View,
@@ -74,6 +74,8 @@ impl Plugin for Recut {
             "tabs" => self.tabs(),
             "select" => self.select(),
             "folder" => self.folder(),
+            "nodes" => format!("{:?}", self.host.node_list(&SdkListRef::ACTIVE)),
+            "files" => format!("{:?}", self.host.list(&SdkListRef::ACTIVE).map(|l| l.items.len())),
             other => return Err(format!("unknown {other}")),
         };
         self.host.info(&text);
@@ -182,4 +184,50 @@ fn the_data_of_a_folder_comes_in_parts_with_its_items_named_by_path() {
     ];
     assert_eq!(parts, expected.iter().collect::<Vec<_>>());
     assert_eq!(logs(&seen), ["Ok(()) Ok(()) true Ok(()) true"]);
+}
+
+#[test]
+fn a_list_of_nodes_is_read_as_nodes() {
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    start(&live, storage.path());
+    let mut nodes = NodeList::default();
+    nodes.push(
+        NodeParts { id: "t1", label: "Table 1", node_type: "table", ..NodeParts::default() },
+        [crate::protocol::Value::Number(7), crate::protocol::Value::Text("x")],
+    );
+    nodes.push_deep(
+        NodeParts { id: "c", node_type: "column", flags: abi::NODE_HIDDEN as u8, ..NodeParts::default() },
+        [crate::protocol::Value::None],
+        ["t1"].into_iter(),
+    );
+    let info = NodeListInfo {
+        window: "w".into(),
+        tab: 7,
+        pane: abi::PANE_SECOND,
+        container: "::Vfs:db/main".into(),
+        plugin: "db".into(),
+        fields: vec!["rows".into(), "kind".into()],
+        nodes,
+        selected: vec![1],
+        focused: Some(0),
+    };
+    let answer = move |query: &Query| match query {
+        Query::Nodes(_) => Reply::Nodes(Box::new(info.clone())),
+        _ => Reply::UNSUPPORTED,
+    };
+    let (queries, seen) = run(&live, 2, "nodes", &answer);
+    assert_eq!(queries, [Query::Nodes(ListRef::default())]);
+    let table = "Node { id: \"t1\", label: \"Table 1\", node_type: \"table\", hidden: false, has_children: false, \
+                 values: [Number(7), Text(\"x\")], chain: [] }";
+    // The label of a node that has none is its id.
+    let column = "Node { id: \"c\", label: \"c\", node_type: \"column\", hidden: true, has_children: false, \
+                  values: [None], chain: [\"t1\"] }";
+    let expected = format!(
+        "Ok(NodeListInfo {{ window: \"w\", tab: 7, pane: Second, container: \"::Vfs:db/main\", plugin: \"db\", \
+         fields: [\"rows\", \"kind\"], nodes: [{table}, {column}], selected: [1], focused: Some(0) }})"
+    );
+    assert_eq!(logs(&seen), [expected.as_str()]);
+    // A list of nodes is no list of files: filemar says so, and the plugin hears it.
+    let (_, seen) = run(&live, 3, "files", &answer);
+    assert_eq!(logs(&seen), ["Err(Error(FmStatus(4)))"]);
 }

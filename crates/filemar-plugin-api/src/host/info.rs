@@ -1,8 +1,9 @@
 //! [`Host`]'s information of API 0.3: lists, windows, the theme and the clipboard (reading and setting it).
 
-use super::{Clipboard, Error, Host, Item, ListInfo, ListRef, Pane, TabInfo, TabKind, Theme, View, WindowInfo};
+use super::WindowInfo;
+use super::{Clipboard, Error, Host, Item, ListInfo, ListRef, NodeListInfo, Pane, TabInfo, TabKind, Theme, View};
 use super::{check, strs};
-use crate::abi::{FmClipboard, FmListInfo, FmStatus, FmStr, FmStrList, FmWindowInfo, elements};
+use crate::abi::{FmClipboard, FmListInfo, FmNodeListInfo, FmStatus, FmStr, FmStrList, FmWindowInfo, elements};
 use std::ffi::c_void;
 
 impl Host {
@@ -12,6 +13,17 @@ impl Host {
         let mut out: Option<ListInfo> = None;
         // SAFETY: valid table; `raw` and `out` outlive the call, `out` is what `list_sink` writes to.
         check(unsafe { (self.api.get_list)(self.api.host, &raw, (&raw mut out).cast(), list_sink) })?;
+        out.ok_or(Error(FmStatus::FAILED))
+    }
+
+    /// The state of a list that shows nodes: the container, the nodes with their types and values, the selection
+    /// and the focus. A list of files is [`crate::abi::FmStatus::UNSUPPORTED`] here – [`Host::list`] reads it –
+    /// and a list of nodes there. Blocks like [`Host::list`].
+    pub fn node_list(&self, list: &ListRef<'_>) -> Result<NodeListInfo, Error> {
+        let raw = list.raw();
+        let mut out: Option<NodeListInfo> = None;
+        // SAFETY: valid table; `raw` and `out` outlive the call, `out` is what `node_list_sink` writes to.
+        check(unsafe { (self.api.get_node_list)(self.api.host, &raw, (&raw mut out).cast(), node_list_sink) })?;
         out.ok_or(Error(FmStatus::FAILED))
     }
 
@@ -50,6 +62,29 @@ impl Host {
         };
         // SAFETY: valid table; `raw`, `files` and the strings live for the call.
         check(unsafe { (self.api.set_clipboard)(self.api.host, &raw) })
+    }
+}
+
+/// Copies the state of a list of nodes into `*user` (an `Option<NodeListInfo>`).
+unsafe extern "C" fn node_list_sink(user: *mut c_void, list: *const FmNodeListInfo) {
+    // SAFETY: `user` is the caller's `Option<NodeListInfo>`; the host keeps the list valid for the call.
+    unsafe {
+        let Some(l) = crate::abi::read_struct(list) else { return };
+        let Some(nodes) = elements(l.nodes, l.node_count) else { return };
+        let Some(nodes) = nodes.map(|n| crate::Node::from_abi(&n)).collect::<Option<Vec<_>>>() else { return };
+        let selected =
+            if l.selected_count == 0 { &[][..] } else { std::slice::from_raw_parts(l.selected, l.selected_count) };
+        *user.cast::<Option<NodeListInfo>>() = Some(NodeListInfo {
+            window: owned(l.window),
+            tab: l.tab,
+            pane: Pane::from_raw(l.pane),
+            container: owned(l.container),
+            plugin: owned(l.plugin),
+            fields: l.fields.as_slice().iter().map(|&f| owned(f)).collect(),
+            nodes,
+            selected: selected.iter().map(|&i| i as usize).collect(),
+            focused: usize::try_from(l.focused).ok(),
+        });
     }
 }
 

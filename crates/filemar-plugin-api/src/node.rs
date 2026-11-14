@@ -173,6 +173,31 @@ impl Node {
         self.values = values.into_iter().collect();
         self
     }
+
+    /// A node the host hands over; `None` when it is malformed.
+    ///
+    /// # Safety
+    /// Everything the node points to must be valid for the call.
+    pub(crate) unsafe fn from_abi(n: &FmNode) -> Option<Node> {
+        // SAFETY: forwarded.
+        unsafe {
+            let text = |s: FmStr| s.as_str().ok().map(str::to_owned);
+            let values = abi::elements(n.values, n.value_count)?.map(|v| match v.kind {
+                abi::VALUE_TEXT => text(v.text).map(Value::Text),
+                abi::VALUE_NUMBER => Some(Value::Number(v.number)),
+                _ => Some(Value::None),
+            });
+            Some(Node {
+                id: text(n.id)?,
+                label: text(n.label)?,
+                node_type: text(n.node_type)?,
+                hidden: n.flags & abi::NODE_HIDDEN != 0,
+                has_children: n.flags & abi::NODE_HAS_CHILDREN != 0,
+                values: values.collect::<Option<_>>()?,
+                chain: n.chain.as_slice().iter().map(|&c| text(c)).collect::<Option<_>>()?,
+            })
+        }
+    }
 }
 
 /// Nodes as the ABI's structs; holds what they point to besides the nodes' own texts, which it borrows.

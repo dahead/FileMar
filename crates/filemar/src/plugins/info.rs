@@ -16,10 +16,27 @@ fn too_large(plugin: &str, call: &str, cx: &App) -> Reply {
     Reply::FAILED
 }
 
-/// The state of the list `list` names.
-pub fn list(plugin: &str, list: &ListRef, cx: &App) -> Reply {
+/// The state of the list of nodes `list` names; `UNSUPPORTED` for a list of files.
+pub fn nodes(plugin: &str, list: &ListRef, cx: &App) -> Reply {
     let info = window_of(list, cx)
-        .and_then(|h| h.read_with(cx, |r, cx| r.plugin_list(list.tab, list.pane, cx)).ok().flatten());
+        .and_then(|h| h.read_with(cx, |r, cx| r.plugin_node_list(list.tab, list.pane, cx)).ok().flatten());
+    match info {
+        None => Reply::NOT_FOUND,
+        Some(None) => Reply::UNSUPPORTED,
+        Some(Some(Ok(info))) => Reply::Nodes(Box::new(info)),
+        Some(Some(Err(TooLarge))) => too_large(plugin, "get_node_list", cx),
+    }
+}
+
+/// The state of the list of files `list` names; `UNSUPPORTED` for a list that shows nodes (their state is read
+/// as nodes).
+pub fn list(plugin: &str, list: &ListRef, cx: &App) -> Reply {
+    let window = window_of(list, cx);
+    let nodes = window.and_then(|h| h.read_with(cx, |r, cx| r.plugin_list_shows_nodes(list.tab, list.pane, cx)).ok());
+    if nodes.flatten() == Some(true) {
+        return Reply::UNSUPPORTED;
+    }
+    let info = window.and_then(|h| h.read_with(cx, |r, cx| r.plugin_list(list.tab, list.pane, cx)).ok().flatten());
     match info {
         None => Reply::NOT_FOUND,
         Some(Ok(info)) => Reply::List(info),

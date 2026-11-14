@@ -1,14 +1,16 @@
 //! Queries a plugin asks filemar – everything that blocks until filemar answered or reports filemar's real outcome –
 //! and filemar's replies.
 
-use super::{Clipboard, CommandInfo, ListInfo, SelectionInfo, TrashItem, WindowInfo};
+use super::{Clipboard, CommandInfo, ListInfo, NodeListInfo, SelectionInfo, TrashItem, WindowInfo};
 use serde::{Deserialize, Serialize};
 
 /// What a plugin asks filemar (answered by a [`Reply`]).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Query {
-    /// The state of a list: [`Reply::List`].
+    /// The state of a list of files: [`Reply::List`]; `UNSUPPORTED` for a list that shows nodes.
     List(ListRef),
+    /// The state of a list that shows nodes (API 0.9): [`Reply::Nodes`]; `UNSUPPORTED` for a list of files.
+    Nodes(ListRef),
     /// [`Reply::Windows`].
     Windows,
     /// [`Reply::Clipboard`].
@@ -51,6 +53,7 @@ pub enum Query {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Reply {
     List(ListInfo),
+    Nodes(Box<NodeListInfo>),
     Windows(Vec<WindowInfo>),
     Clipboard(Clipboard),
     Selections(Vec<SelectionInfo>),

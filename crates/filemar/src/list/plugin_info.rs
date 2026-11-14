@@ -4,7 +4,7 @@
 use super::FileList;
 use crate::icons::Icons;
 use filemar_plugin_api::abi::EVENT_PATHS_MAX;
-use filemar_plugin_host::client::{Item, ListInfo, SelectionInfo};
+use filemar_plugin_host::client::{Item, ListInfo, NodeList, NodeListInfo, SelectionInfo};
 use std::path::PathBuf;
 
 /// What one reply or event to the plugins may carry of names, paths and group names: a message between the
@@ -93,6 +93,44 @@ impl FileList {
         }
         let folder = self.folder.to_string_lossy().into_owned();
         Ok(ListInfo { folder, items, selected, focused, ..Default::default() })
+    }
+
+    /// The shown nodes in view order with the fields their values follow, the selection as indexes into them and
+    /// the focused node; `None` unless the list shows the children of a plugin's container. Fails when the nodes
+    /// exceed `budget`.
+    pub fn plugin_node_list_info(&self, budget: &mut Budget) -> Option<Result<NodeListInfo, TooLarge>> {
+        let level = filemar_core::virtual_folder::vfs_level(&self.folder)?;
+        let entries = &self.level.entries;
+        let mut nodes = NodeList::default();
+        nodes.reserve_exact(self.view.len(), 0);
+        let (mut selected, mut focused) = (Vec::new(), None);
+        for &i in &self.view {
+            let index = i as usize;
+            if index >= entries.len() {
+                continue;
+            }
+            let texts = entries.id(index).len() + entries.label(index).len();
+            if budget.spend(texts + entries.values_of(index).len() * 16).is_err() {
+                return Some(Err(TooLarge));
+            }
+            let row = u32::try_from(nodes.len()).unwrap_or(u32::MAX);
+            nodes.push_from(entries, index);
+            if self.sel.is_selected(i) {
+                selected.push(row);
+            }
+            if self.sel.cursor == Some(i) {
+                focused = Some(row);
+            }
+        }
+        Some(Ok(NodeListInfo {
+            container: self.folder.to_string_lossy().into_owned(),
+            plugin: level.plugin.to_owned(),
+            fields: self.level.head.fields.clone(),
+            nodes,
+            selected,
+            focused,
+            ..Default::default()
+        }))
     }
 
     /// The selection for `EVENT_SELECTION`: how many items are selected and, when at most `EVENT_PATHS_MAX`, their

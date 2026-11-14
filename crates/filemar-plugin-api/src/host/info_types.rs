@@ -136,6 +136,27 @@ pub enum Level {
     Error,
 }
 
+/// The state of a list that shows nodes ([`crate::Host::node_list`]); see [`crate::abi::FmNodeListInfo`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NodeListInfo {
+    pub window: String,
+    /// For the second list: its window's active tab.
+    pub tab: u64,
+    /// [`Pane::Tab`] or [`Pane::Second`].
+    pub pane: Pane,
+    /// The path of the container whose children the list shows.
+    pub container: String,
+    /// The id of the plugin the nodes are of: the ids of node types and fields are that plugin's.
+    pub plugin: String,
+    /// The ids of the fields the nodes' values follow.
+    pub fields: Vec<String>,
+    /// The shown nodes, in the shown order.
+    pub nodes: Vec<crate::Node>,
+    /// Indexes into `nodes`.
+    pub selected: Vec<usize>,
+    pub focused: Option<usize>,
+}
+
 impl Level {
     /// The level as the ABI takes it (`LOG_*`).
     pub(crate) fn raw(self) -> u32 {

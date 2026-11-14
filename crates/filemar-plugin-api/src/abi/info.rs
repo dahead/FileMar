@@ -14,7 +14,7 @@ pub const ITEM_HIDDEN: u32 = 1 << 2;
 pub const ITEM_READONLY: u32 = 1 << 3;
 pub const ITEM_SYSTEM: u32 = 1 << 4;
 
-/// One item of a list.
+/// One item of a list of files ([`super::FmHostApi::get_list`]).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmItem {
@@ -60,6 +60,38 @@ pub struct FmListInfo {
 
 /// Receives a list's state; everything is borrowed for the call.
 pub type FmListSink = unsafe extern "C" fn(user: *mut c_void, list: *const FmListInfo);
+
+/// The state of a list that shows nodes ([`super::FmHostApi::get_node_list`], API 0.9): the container, the nodes
+/// it shows (in the shown order, after filters), the selection and the focused node.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmNodeListInfo {
+    pub size: usize,
+    /// Id of the window.
+    pub window: FmStr,
+    /// Id of the tab; for the second list its window's active tab.
+    pub tab: u64,
+    /// [`super::PANE_TAB`] or [`super::PANE_SECOND`].
+    pub pane: u32,
+    /// The path of the container whose children the list shows.
+    pub container: FmStr,
+    /// The id of the plugin the nodes are of: the ids of node types and fields are that plugin's.
+    pub plugin: FmStr,
+    /// The ids of the fields the nodes' values follow, in that order.
+    pub fields: FmStrList,
+    /// The nodes; `node_count` elements walked by their `size`. The path of one is its container's with its chain
+    /// and id ([`super::FmHostApi::node_address`], [`super::FmHostApi::node_path`]).
+    pub nodes: *const super::FmNode,
+    pub node_count: usize,
+    /// Indexes into `nodes` of the selected nodes.
+    pub selected: *const u32,
+    pub selected_count: usize,
+    /// Index of the focused node; -1: none.
+    pub focused: i64,
+}
+
+/// Receives the state of a list of nodes; everything is borrowed for the call.
+pub type FmNodeListSink = unsafe extern "C" fn(user: *mut c_void, list: *const FmNodeListInfo);
 
 /// [`FmTabInfo::kind`]: the tab shows a folder (also an archive, a search or a drive list).
 pub const TAB_KIND_FOLDER: u32 = 1;

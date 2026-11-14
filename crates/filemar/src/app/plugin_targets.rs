@@ -5,7 +5,7 @@ use super::Root;
 use crate::icons::Icons;
 use crate::list::{Budget, FileList, TooLarge};
 use filemar_plugin_api::abi::{PANE_SECOND, PANE_TAB};
-use filemar_plugin_host::client::{ListInfo, SelectionInfo};
+use filemar_plugin_host::client::{ListInfo, NodeListInfo, SelectionInfo};
 use gpui::{App, Entity};
 
 /// A list of the window, resolved from a tab id and a `PANE_*`.
@@ -67,6 +67,26 @@ impl Root {
             info.pane = if target.second { PANE_SECOND } else { PANE_TAB };
             info
         }))
+    }
+
+    /// The state of a list that shows nodes for a plugin; `None` when there is no such list, `Some(None)` when it
+    /// shows files.
+    pub fn plugin_node_list(&self, tab: u64, pane: u32, cx: &App) -> Option<Option<Result<NodeListInfo, TooLarge>>> {
+        let target = self.plugin_target(tab, pane)?;
+        let info = target.list.as_ref().and_then(|list| list.read(cx).plugin_node_list_info(&mut Budget::default()));
+        Some(info.map(|info| {
+            info.map(|mut info| {
+                (info.window, info.tab) = (self.id.clone(), target.tab);
+                info.pane = if target.second { PANE_SECOND } else { PANE_TAB };
+                info
+            })
+        }))
+    }
+
+    /// Whether the list shows the children of a plugin's container; `None` when there is no such list.
+    pub fn plugin_list_shows_nodes(&self, tab: u64, pane: u32, cx: &App) -> Option<bool> {
+        let target = self.plugin_target(tab, pane)?;
+        Some(target.list.as_ref().is_some_and(|list| list.read(cx).in_vfs_level()))
     }
 
     /// The selection of a list for a plugin (`recent`: this is the window the user works in); `None` when there
