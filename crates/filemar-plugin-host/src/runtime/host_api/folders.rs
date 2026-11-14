@@ -2,7 +2,7 @@
 
 use super::{context, id, read, status, text};
 use crate::protocol::{Cell, FolderData, FromHost};
-use filemar_plugin_api::abi::{FmFolderData, FmStatus, FmStr, events_of};
+use filemar_plugin_api::abi::{EVENT_JOB_PROGRESS, EVENT_OPERATION_PROGRESS, FmFolderData, FmStatus, FmStr, events_of};
 use std::ffi::c_void;
 
 /// Most items (and most cells) one folder's data may name (a folder rarely has more; filemar's lists handle a few hundred thousand).
@@ -15,6 +15,10 @@ pub(super) unsafe extern "C" fn subscribe(host: *mut c_void, events: u32) -> FmS
     if events & !events_of(ctx.api_minor) != 0 {
         return FmStatus::UNSUPPORTED;
     }
+    // filemar knows the progress of a plugin's file operations under one name, whatever the plugin's version
+    // calls it.
+    let progress = if events & EVENT_JOB_PROGRESS != 0 { EVENT_OPERATION_PROGRESS } else { 0 };
+    let events = events & !EVENT_JOB_PROGRESS | progress;
     ctx.subscribed.store(events, std::sync::atomic::Ordering::Relaxed);
     ctx.send(FromHost::Subscribe { plugin: ctx.plugin, events });
     FmStatus::OK

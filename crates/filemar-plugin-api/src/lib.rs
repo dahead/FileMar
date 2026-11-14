@@ -42,16 +42,16 @@ mod node;
 mod provide;
 mod request;
 
-pub use event::{AppEvent, Event, FolderReason, OperationResult};
+pub use event::{AppEvent, Event, FolderReason, JobResult, OperationResult};
 pub use export::{Invocation, Plugin};
 pub use file::{
     IconRequest, Image, Preview, PreviewRequest, PropertiesRequest, SaveRequest, TabContent, Text, ThumbnailRequest,
     ViewerRequest,
 };
 pub use host::{
-    Align, ArchiveFormat, Attributes, Button, Clipboard, Color, Column, Command, CommandInfo, Conflict, Dialog,
-    DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, FileOperation, FolderData, FormField,
-    FormFieldKind, Host, Icon, Item, Level, ListColumn, ListInfo, ListRef, LogLevel, Mark, MenuBarItem, MenuBarMenu,
+    Align, ArchiveFormat, Attributes, Button, Clipboard, Color, Column, Command, CommandInfo, Conflict, Control,
+    ControlKind, Dialog, DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, FileOperation, FolderData,
+    Form, Host, Icon, Item, JobShow, Level, ListColumn, ListInfo, ListRef, LogLevel, Mark, MenuBarItem, MenuBarMenu,
     MenuItem, MenuTargets, NavTarget, OperationId, OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId,
     Provider, ProviderKind, Search, SearchScope, Select, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind,
     SidebarEntry, SidebarSection, StatusItem, TabAction, TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId,

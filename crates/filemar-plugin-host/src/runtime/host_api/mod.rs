@@ -11,8 +11,10 @@ mod folders;
 mod form;
 mod general;
 mod info;
+mod job_start;
 mod jobs;
 mod node;
+mod operations;
 mod ops;
 mod places;
 mod register;
@@ -115,6 +117,8 @@ pub struct HostContext {
     shared: std::sync::Arc<HostShared>,
     /// The jobs whose answer is still to come, with their topics.
     jobs: Mutex<HashMap<u64, jobs::JobTopic>>,
+    /// The jobs the plugin started itself: its own work and the file operations it asked for.
+    started: Mutex<HashMap<u64, job_start::Started>>,
     /// The thread that runs the plugin's calls (the one the context is made on).
     thread: std::thread::ThreadId,
     /// The plugin's heartbeat: every host function it calls is a sign of life.
@@ -158,6 +162,7 @@ impl HostContext {
             api_minor: spec.api_minor,
             shared,
             jobs: Mutex::default(),
+            started: Mutex::default(),
             thread: std::thread::current().id(),
             pulse: spec.pulse,
         }
@@ -259,6 +264,26 @@ impl HostContext {
             answer_document: file_answers::answer_document,
             answer_rows: file_answers::answer_rows,
             answer_text: file_answers::answer_text,
+            job_start: job_start::job_start,
+            job_end: job_start::job_end,
+            job_cancel: job_start::job_cancel,
+            op_copy: operations::op_copy,
+            op_move: operations::op_move,
+            op_copy_as: operations::op_copy_as,
+            op_rename: operations::op_rename,
+            op_trash: operations::op_trash,
+            op_delete: operations::op_delete,
+            op_compress: operations::op_compress,
+            op_extract: operations::op_extract,
+            op_new_folder: operations::op_new_folder,
+            op_new_file: operations::op_new_file,
+            op_link: operations::op_link,
+            op_symlink: operations::op_symlink,
+            op_restore: operations::op_restore,
+            op_empty_trash: operations::op_empty_trash,
+            op_set_attributes: operations::op_set_attributes,
+            show_form: form::show_form,
+            define_setting: form::define_setting,
         }
     }
 

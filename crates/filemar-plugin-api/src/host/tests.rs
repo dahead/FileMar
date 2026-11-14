@@ -234,27 +234,38 @@ fn event(kind: u32) -> FmEvent {
         fraction: 0.0,
         done_bytes: 0,
         total_bytes: 0,
-        fields: FmStrList::EMPTY,
-        values: FmStrList::EMPTY,
     }
 }
 
 #[test]
-fn a_forms_answer_is_read_with_its_values() {
-    let (fields, values) = ([FmStr::new("host"), FmStr::new("port")], [FmStr::new("example.com"), FmStr::new("22")]);
-    let raw = FmEvent {
-        id: 4,
-        value: 0,
-        choice: -1,
-        fields: FmStrList::new(&fields),
+fn a_dialogs_answer_is_read_with_its_values() {
+    let (ids, values) = ([FmStr::new("host"), FmStr::new("port")], [FmStr::new("example.com"), FmStr::new("22")]);
+    let raw = abi::FmDialogEvent {
+        size: size_of::<abi::FmDialogEvent>(),
+        dialog: 4,
+        button: 0,
+        ids: FmStrList::new(&ids),
         values: FmStrList::new(&values),
-        ..event(abi::EVENT_DIALOG)
     };
     // SAFETY: `raw` and the lists it points to live for the call.
-    let e = unsafe { Event::from_raw(&raw) }.unwrap();
+    let e = unsafe { Event::from_kind(abi::EVENT_DIALOG, (&raw const raw).cast()) }.unwrap();
     assert_eq!((e.value("port"), e.value("user")), (Some("22"), None));
-    let Event::Dialog { button, values, .. } = e else { panic!("{e:?}") };
-    assert_eq!((button, values), (Some(0), vec![("host", "example.com"), ("port", "22")]));
+    let Event::Dialog { id, button, values, .. } = e else { panic!("{e:?}") };
+    assert_eq!((id.0, button, values), (4, Some(0), vec![("host", "example.com"), ("port", "22")]));
+}
+
+#[test]
+fn an_event_of_an_unknown_kind_or_a_struct_too_small_is_skipped() {
+    let raw = abi::FmJobEvent { size: size_of::<abi::FmJobEvent>(), job: 7 };
+    let ptr = (&raw const raw).cast();
+    // SAFETY: `raw` lives for the calls; a struct too small is refused before its fields are read.
+    unsafe {
+        assert_eq!(Event::from_kind(abi::EVENT_JOB_PAUSED, ptr), Some(Event::JobPaused { job: 7 }));
+        assert_eq!(Event::from_kind(1 << 30, ptr), None);
+        let small = abi::FmJobEvent { size: size_of::<usize>(), job: 7 };
+        assert_eq!(Event::from_kind(abi::EVENT_JOB_PAUSED, (&raw const small).cast()), None);
+        assert_eq!(Event::from_kind(abi::EVENT_JOB_PAUSED, std::ptr::null()), None);
+    }
 }
 
 #[test]

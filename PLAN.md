@@ -234,21 +234,16 @@ their own IPC messages. Left:
 The rule of 26.5 for what API 0.1 – 0.8 left behind. Found in the same review; the calls of 0.8 stay for the plugins
 of 0.8 until phase 27, a plugin of 0.9 gets only the new ones.
 
-- [ ] **Events**: `FmEvent` carries sixteen kinds in one struct (`value` is a button or a count; `text` an input, a
-  list of errors, a language, a setting's value or the focused item; `id` a dialog, an operation, a progress or a
-  job; `paths` full paths or names): one struct per event, handed to the plugin's `event` function with its kind.
-  The SDK's `Event` enum has this shape already.
-- [ ] **File operations**: `FmFileOperation` serves sixteen kinds (`target` is a folder, an archive, a path or a
-  name; `sources` paths or trash ids; `format`, `level` and `attributes` count for one kind each): one struct per
-  operation next to the options all of them share (conflict policy, select, window).
+Done in the ABI, the SDK and the host (unit tests of the host; filemar's side and the IPC are unchanged, the host
+maps the new calls to the messages filemar knows): each event as a struct of its own through `on_event`; jobs with
+one vocabulary (`job_start`, `job_progress`, `job_end`, `job_cancel`, `EVENT_JOB_CANCELLED` / `_PAUSED` /
+`_RESUMED` / `_PROGRESS` / `_ENDED`) for work the plugin starts, file operations and filemar's requests; one
+function and one struct per file operation (`op_copy` … `op_set_attributes`, `FmOperationOptions`); one dialog
+(`FmForm`, `show_form`) and one description of a control (`FmControl` with the details of its kind) for dialogs
+and settings (`define_setting`). Left:
+
 - [ ] **Tab and list actions**: `FmTabAction` serves twelve kinds through `group`, `text` and `value`: one call per
   purpose (a tab: activate, close, pin; groups; a list's view, sort, grouping, filter).
-- [ ] **Dialogs**: `FmDialog` is five kinds; a message, a question, an input and a choice are forms with no field
-  or one: one dialog (title, text, level, buttons, fields, keep open); `value`, `placeholder`, `choices` and
-  `selected` go.
-- [ ] **Form fields and settings**: `FmFormField` and `FmSetting` describe the same thing twice, each with `choices`
-  and `min` / `max` that count for one kind: one description whose kinds carry their own details (a choice its
-  values and labels, a number its range), used by forms and by the settings page.
 - [ ] **Selecting**: `FmSelect` (`paths` or `pattern`, by `what`; `mode` ignored for two of five): by addresses, by
   pattern and all / none / invert as calls of their own.
 - [ ] **Data for real folders**: `FmFolderData` mixes marks, cell texts (three parallel lists) and a status text,
@@ -263,10 +258,6 @@ of 0.8 until phase 27, a plugin of 0.9 gets only the new ones.
 - [ ] **Icons and providers**: `FmIcon::drive_kinds` says where an image is used (an icon is an image; the icon of
   drive kinds is a call of its own); `FmProvider::title` counts for Properties only (each kind registers with its
   own fields).
-- [ ] **Progress**: three ways today – `progress_start` / `_update` / `_end` with `progress_cancelled` polled and
-  `EVENT_PROGRESS`; `EVENT_OPERATION_PROGRESS` with `cancel_operation`; `job_progress` with `EVENT_JOB_CANCELLED`.
-  Everything that takes long is a job (work the plugin starts itself, a file operation it asked for, a request of
-  filemar) with one vocabulary: progress, cancel, pause, resume, end.
 
 ### 26.7 – Look: icons, tree, previews, properties
 

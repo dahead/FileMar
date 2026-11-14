@@ -9,6 +9,7 @@ mod form;
 mod general;
 mod info;
 mod info_types;
+mod job;
 mod node;
 mod ops;
 mod ops_types;
@@ -24,9 +25,10 @@ mod ui_types;
 #[cfg(test)]
 mod tests;
 
-pub use form::{DialogState, FormField, FormFieldKind};
+pub use form::{Control, ControlKind, DialogState, Form};
 pub use general::*;
 pub use info_types::*;
+pub use job::JobShow;
 pub use ops_types::*;
 pub use secrets::wipe;
 pub use select::{Select, SelectItems, SelectMode, SelectionInfo};

@@ -5,7 +5,7 @@ use super::loader::{Loader, Module};
 use super::provide;
 use super::pulse::Pulse;
 use crate::protocol::{Ask, CallId, Event, FileAsk, FromHost, Invocation, LoadSpec, LogLevel, ProvideRequest};
-use filemar_plugin_api::abi::{EVENT_PATHS_MAX, FmEvent, FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
+use filemar_plugin_api::abi::{FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
@@ -95,7 +95,7 @@ fn run(
                 let _ = out.send(FromHost::Done { call, ok });
             }
             Job::Event(call, event) => {
-                let ok = running.as_ref().is_some_and(|r| deliver(r, &event));
+                let ok = running.as_ref().is_some_and(|r| super::events::deliver(r, &event));
                 let _ = out.send(FromHost::Done { call, ok });
             }
             Job::Provide(call, request) => {
@@ -180,89 +180,4 @@ fn invoke(running: &Running, invocation: &Invocation) -> bool {
     // SAFETY: a live plugin table; `raw` and every string it points to live for the call; calls are serialized
     // because only this thread calls the plugin.
     unsafe { (running.api.invoke)(running.api.plugin, &raw) == FmStatus::OK }
-}
-
-/// Updates what the host keeps for the plugin (theme, language, settings, cancelled progress), then hands `event`
-/// to the plugin if it subscribed to it (answers always); false if it has no event handler.
-fn deliver(running: &Running, event: &Event) -> bool {
-    let ctx = &running.context;
-    match event {
-        Event::Theme(theme) => ctx.set_theme(*theme),
-        Event::Language(language) => ctx.set_language(language),
-        Event::Setting { id, value } => ctx.set_setting_value(id.clone(), value.clone()),
-        Event::ProgressCancelled(id) => ctx.cancel_progress(*id),
-        Event::JobCancelled(job) => ctx.close_job(*job),
-        _ => {}
-    }
-    let Some(handler) = running.api.event else { return false };
-    if !event.always() && !ctx.subscribed_to(event.flag()) {
-        return true;
-    }
-    let mut raw = FmEvent {
-        size: size_of::<FmEvent>(),
-        kind: event.flag(),
-        reason: 0,
-        folder: FmStr::EMPTY,
-        window: FmStr::EMPTY,
-        tab: 0,
-        id: 0,
-        value: 0,
-        choice: -1,
-        text: FmStr::EMPTY,
-        name: FmStr::EMPTY,
-        paths: FmStrList::EMPTY,
-        pane: 0,
-        fraction: 0.0,
-        done_bytes: 0,
-        total_bytes: 0,
-        fields: FmStrList::EMPTY,
-        values: FmStrList::EMPTY,
-    };
-    let paths: Vec<FmStr>;
-    let values: Vec<FmStr>;
-    // More names or paths than the API allows say as little as none: the plugin reads the folder or the selection.
-    let listed = |all: &[String]| -> Vec<FmStr> {
-        if all.len() > EVENT_PATHS_MAX { Vec::new() } else { all.iter().map(|p| FmStr::new(p)).collect() }
-    };
-    match event {
-        Event::Folder { folder, reason, names } => {
-            paths = listed(names);
-            (raw.folder, raw.reason, raw.paths) = (FmStr::new(folder), *reason, FmStrList::new(&paths));
-        }
-        Event::Selection { window, tab, pane, folder, count, paths: selected, focused } => {
-            paths = listed(selected);
-            (raw.window, raw.tab, raw.pane) = (FmStr::new(window), *tab, *pane);
-            raw.value = i64::try_from(*count).unwrap_or(i64::MAX);
-            (raw.folder, raw.paths, raw.text) = (FmStr::new(folder), FmStrList::new(&paths), FmStr::new(focused));
-        }
-        Event::Tab { window, tab, folder } => {
-            (raw.window, raw.tab, raw.folder) = (FmStr::new(window), *tab, FmStr::new(folder));
-        }
-        Event::Theme(_) => {}
-        Event::Language(language) => raw.text = FmStr::new(language),
-        Event::App(reason) => raw.reason = *reason,
-        Event::Dialog { id, button, text, choice, values: answered } => {
-            (raw.id, raw.value, raw.text, raw.choice) = (*id, *button, FmStr::new(text), *choice);
-            // A form's ids and values as two lists (only a plugin of API 0.9 shows forms).
-            paths = answered.iter().map(|(f, _)| FmStr::new(f)).collect();
-            values = answered.iter().map(|(_, v)| FmStr::new(v)).collect();
-            (raw.fields, raw.values) = (FmStrList::new(&paths), FmStrList::new(&values));
-        }
-        Event::Operation { id, result, text } => (raw.id, raw.reason, raw.text) = (*id, *result, FmStr::new(text)),
-        Event::OperationProgress { id, fraction, text, done_bytes, total_bytes } => {
-            (raw.id, raw.fraction, raw.text) =
-                (*id, if fraction.is_finite() { *fraction } else { -1.0 }, FmStr::new(text));
-            (raw.done_bytes, raw.total_bytes) = (*done_bytes, *total_bytes);
-        }
-        Event::ProgressCancelled(id) => raw.id = *id,
-        Event::Setting { id, value } => (raw.name, raw.text) = (FmStr::new(id), FmStr::new(value)),
-        Event::DialogChanged { id, field, value } => {
-            (raw.id, raw.name, raw.text) = (*id, FmStr::new(field), FmStr::new(value));
-        }
-        Event::JobCancelled(job) | Event::JobPaused(job) | Event::JobResumed(job) => raw.id = *job,
-        Event::NodeReleased { path } => raw.folder = FmStr::new(path),
-    }
-    // SAFETY: as `invoke`.
-    unsafe { handler(running.api.plugin, &raw) };
-    true
 }

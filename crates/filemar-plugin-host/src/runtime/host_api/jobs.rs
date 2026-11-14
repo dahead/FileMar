@@ -3,7 +3,7 @@
 //! of its request only.
 
 use super::{HostContext, context, lock, status, text};
-use crate::protocol::{Address, Answer, AskWhat, FileAsk, FromHost, JobProgress, LogLevel, MAX_FRAME};
+use crate::protocol::{Action, Address, Answer, AskWhat, FileAsk, FromHost, JobProgress, LogLevel, MAX_FRAME};
 use crate::runtime::nodes;
 use filemar_plugin_api::abi::{FmAddress, FmDescription, FmNode, FmStatus, FmStr, STREAM_CHUNK_MAX};
 use std::ffi::c_void;
@@ -233,10 +233,21 @@ pub(super) unsafe extern "C" fn job_progress(
     status(unsafe {
         (|| {
             let (ctx, item) = (context(host), text(item)?);
+            let fraction = if fraction.is_finite() && fraction >= 0.0 { fraction.min(1.0) } else { -1.0 };
+            // Work the plugin started shows on its card; filemar reports the file operations itself.
+            match ctx.started(job) {
+                Some(super::job_start::Started::Work) => {
+                    #[expect(clippy::cast_possible_truncation, reason = "a fraction from 0 to 1, or -1")]
+                    let (id, fraction, text) = (job, fraction as f32, item.to_owned());
+                    ctx.act(Action::ProgressUpdate { id, fraction, text });
+                    return Ok(());
+                }
+                Some(super::job_start::Started::Operation) => return Err(FmStatus::INVALID_ARGUMENT),
+                None => {}
+            }
             if !lock(&ctx.jobs).contains_key(&job) {
                 return Err(FmStatus::NOT_FOUND);
             }
-            let fraction = if fraction.is_finite() && fraction >= 0.0 { fraction.min(1.0) } else { -1.0 };
             let progress = JobProgress { fraction, done, total, item: item.to_owned() };
             ctx.send(FromHost::JobProgress { plugin: ctx.plugin, job, progress });
             Ok(())

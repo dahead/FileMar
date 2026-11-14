@@ -9,8 +9,9 @@ use crate::theme::{metrics as m, mix};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::i18n::t;
 use filemar_core::secret::Secret;
-use filemar_plugin_api::abi::{DIALOG_BUSY, DIALOG_CHOICE, DIALOG_ERROR, DIALOG_FORM, DIALOG_INPUT, DIALOG_MESSAGE};
+use filemar_plugin_api::abi::{DIALOG_BUSY, DIALOG_CHOICE, DIALOG_ERROR, DIALOG_INPUT, DIALOG_MESSAGE};
 use filemar_plugin_host::client::Dialog;
+use filemar_plugin_host::protocol::DIALOG_FORM;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,

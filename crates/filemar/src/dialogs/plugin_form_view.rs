@@ -7,7 +7,7 @@ use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::{self, controls, scroll};
 use filemar_core::i18n::t;
-use filemar_plugin_api::abi::{FORM_FILE, FORM_FOLDER, FORM_HEADING, FORM_NOTE, FORM_PASSWORD};
+use filemar_plugin_api::abi::{CONTROL_FILE, CONTROL_FOLDER, CONTROL_HEADING, CONTROL_NOTE, CONTROL_PASSWORD};
 use gpui::{
     AnyElement, Context, Div, Focusable as _, FontWeight, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -40,10 +40,10 @@ pub fn render(this: &mut PluginDialog, p: &Palette, window: &mut Window, cx: &mu
         let def = &field.def;
         let label = if def.required { format!("{} *", def.label) } else { def.label.clone() };
         let element: AnyElement = match (&field.control, def.kind) {
-            (Control::Label, FORM_NOTE) => {
+            (Control::Label, CONTROL_NOTE) => {
                 div().mt(px(10.0)).text_color(p.text_secondary).child(label).into_any_element()
             }
-            (Control::Label, FORM_HEADING) => {
+            (Control::Label, CONTROL_HEADING) => {
                 div().mt(px(16.0)).font_weight(FontWeight::SEMIBOLD).child(label).into_any_element()
             }
             (Control::Label, _) => {
@@ -134,7 +134,7 @@ pub fn render(this: &mut PluginDialog, p: &Palette, window: &mut Window, cx: &mu
                         .items_center()
                         .gap(px(6.0))
                         .child(widgets::text_field(input, p, window, cx).flex_1());
-                    if kind == FORM_PASSWORD {
+                    if kind == CONTROL_PASSWORD {
                         let text = if field.revealed { t("Hide") } else { t("Show") };
                         row = row.child(controls::small_button(("form_reveal", i), text, true, p).on_click(
                             cx.listener(move |this, _, _, cx| {
@@ -151,8 +151,8 @@ pub fn render(this: &mut PluginDialog, p: &Palette, window: &mut Window, cx: &mu
                             }),
                         ));
                     }
-                    if matches!(kind, FORM_FILE | FORM_FOLDER) {
-                        let folder = kind == FORM_FOLDER;
+                    if matches!(kind, CONTROL_FILE | CONTROL_FOLDER) {
+                        let folder = kind == CONTROL_FOLDER;
                         row = row.child(
                             widgets::button(("form_browse", i), t("Browse …"), p)
                                 .on_click(cx.listener(move |_, _, _, cx| browse(i, folder, cx))),
@@ -161,7 +161,8 @@ pub fn render(this: &mut PluginDialog, p: &Palette, window: &mut Window, cx: &mu
                     row.into_any_element()
                 } else {
                     let text = input.read(cx).text();
-                    let text = if kind == FORM_PASSWORD { "•".repeat(text.chars().count()) } else { text.to_owned() };
+                    let text =
+                        if kind == CONTROL_PASSWORD { "•".repeat(text.chars().count()) } else { text.to_owned() };
                     static_field(text, p).into_any_element()
                 };
                 labeled(&label, control)

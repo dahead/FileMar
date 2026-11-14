@@ -119,7 +119,9 @@ pub const SETTING_NUMBER: u32 = 3;
 /// A drop-down with `choices` (the values) shown as `choice_labels`.
 pub const SETTING_CHOICE: u32 = 4;
 
-/// A setting on the plugin's own settings page (Settings → Plugins → the plugin → Settings). filemar stores the
+/// A setting of a plugin built for API 0.8 (API 0.9: [`super::FmControl`] with
+/// [`super::FmHostApi::define_setting`]) on the plugin's own settings page (Settings → Plugins → the plugin →
+/// Settings). filemar stores the
 /// values; the plugin reads them with `get_setting` and hears about changes through `EVENT_SETTING`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -150,9 +152,8 @@ pub const DIALOG_QUESTION: u32 = 2;
 pub const DIALOG_INPUT: u32 = 3;
 /// A list of `choices` to pick one from (`selected`: the one selected at the start) with OK and Cancel.
 pub const DIALOG_CHOICE: u32 = 4;
-// `DIALOG_FORM` (API 0.9) is in `form`.
 
-/// A modal dialog, drawn by filemar. Esc, the close button and the cancel button cancel it: `EVENT_DIALOG` with
+/// A modal dialog of a plugin built for API 0.8 (API 0.9: [`super::FmForm`]), drawn by filemar. Esc, the close button and the cancel button cancel it: `EVENT_DIALOG` with
 /// `value` -1, an empty `text` and `choice` -1. The cancel button is the last of several buttons of a question, a
 /// text field or a list – filemar's own "Cancel" or the last of `buttons`; a message has none. So `value` is never
 /// the index of the last of several buttons, and a plugin acts only on the button it means (`value` 0 for the
@@ -174,9 +175,4 @@ pub struct FmDialog {
     pub selected: u32,
     /// `LOG_ERROR` / `LOG_WARN` show the message as an error / a warning; anything else as information.
     pub level: u32,
-    /// [`super::DIALOG_FORM`] (API 0.9): its fields, `field_count` elements walked by their `size`.
-    pub fields: *const super::FmFormField,
-    pub field_count: usize,
-    /// [`super::DIALOG_FORM`] (API 0.9): `DIALOG_KEEP_OPEN`.
-    pub flags: u32,
 }

@@ -104,7 +104,7 @@ impl Event {
 
     /// Answers and settings reach the plugin without a subscription.
     pub fn always(&self) -> bool {
-        self.flag() & filemar_plugin_api::abi::EVENT_ALL == 0
+        self.flag() & filemar_plugin_api::abi::EVENT_SUBSCRIBED == 0
     }
 }
 

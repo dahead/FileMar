@@ -135,3 +135,14 @@ pub enum Level {
     Warning,
     Error,
 }
+
+impl Level {
+    /// The level as the ABI takes it (`LOG_*`).
+    pub(crate) fn raw(self) -> u32 {
+        match self {
+            Level::Info => crate::abi::LOG_INFO,
+            Level::Warning => crate::abi::LOG_WARN,
+            Level::Error => crate::abi::LOG_ERROR,
+        }
+    }
+}

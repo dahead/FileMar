@@ -1,7 +1,8 @@
 //! The events a Rust plugin gets in [`crate::Plugin::event`].
 
-use crate::abi::{self, FmEvent, FmStr};
+use crate::abi::{self, FmEvent, FmStr, FmStrList, Growable, read_struct};
 use crate::{DialogId, OperationId, Pane, ProgressId};
+use std::ffi::c_void;
 
 /// Something happened that the plugin subscribed to ([`crate::Host::subscribe`]), or the answer to one of its
 /// dialogs, file operations, progress cards or settings.
@@ -33,9 +34,9 @@ pub enum Event<'a> {
     Language { language: &'a str },
     /// filemar started or is about to exit.
     App(AppEvent),
-    /// A dialog was closed: the button (`None`: cancelled), the text of an input dialog, the choice of a choice
-    /// dialog, the values of a form (API 0.9; none when it was cancelled) as `(field id, value)` – read one with
-    /// [`Event::value`].
+    /// A dialog was closed: the button (`None`: cancelled) and, from a [`crate::Form`] (API 0.9), the values of
+    /// its controls as `(control id, value)` – none when it was cancelled; read one with [`Event::value`]. From a
+    /// [`crate::Dialog`] of API 0.8: the text of an input dialog and the choice of a choice dialog.
     Dialog {
         id: DialogId,
         button: Option<usize>,
@@ -43,21 +44,30 @@ pub enum Event<'a> {
         choice: Option<usize>,
         values: Vec<(&'a str, &'a str)>,
     },
-    /// A file operation ended.
+    /// A file operation started with [`crate::Host::file_operation`] ended, for a plugin whose manifest says
+    /// API 0.8; from 0.9 on [`Event::JobEnded`] comes.
     Operation { id: OperationId, result: OperationResult<'a> },
     /// A file operation of the plugin made progress (API 0.5): `fraction` 0..=1 (`None`: unknown), bytes done and
     /// in all (0 when not counted), the current item.
     OperationProgress { id: OperationId, fraction: Option<f64>, done_bytes: u64, total_bytes: u64, item: &'a str },
-    /// The user cancelled a progress card.
+    /// The user cancelled a progress card, for a plugin whose manifest says API 0.8; from 0.9 on
+    /// [`Event::JobCancelled`] comes.
     ProgressCancelled { id: ProgressId },
     /// The user changed one of the plugin's settings.
     Setting { id: &'a str, value: &'a str },
-    /// The user changed a live field of an open form (API 0.9, [`crate::FormField::live`]): answer with
+    /// The user changed a live control of an open dialog (API 0.9, [`crate::Control::live`]): answer with
     /// [`crate::Host::dialog_field_error`].
     DialogChanged { id: DialogId, field: &'a str, value: &'a str },
-    /// filemar no longer waits for the answer of the job `job` (API 0.9): stop working on it; later answers are
-    /// dropped.
+    /// The job `job` was cancelled (API 0.9): filemar no longer waits for the answer of a request – later answers
+    /// are dropped –, or the user cancelled work the plugin started ([`crate::Host::job_start`]). Stop working on
+    /// it.
     JobCancelled { job: u64 },
+    /// A file operation the plugin asked for ([`crate::Host::operation`]) made progress (API 0.9): `fraction`
+    /// 0..=1 (`None`: unknown), bytes done and in all (0 when not counted), the current item.
+    JobProgress { job: u64, fraction: Option<f64>, done: u64, total: u64, item: &'a str },
+    /// A file operation the plugin asked for ended (API 0.9): `errors` holds one `"<path>: <error>"` per item
+    /// that failed.
+    JobEnded { job: u64, result: JobResult, errors: Vec<&'a str> },
     /// The user paused the job `job` (API 0.9): stop working on it until [`Event::JobResumed`]. No job offers Pause
     /// yet.
     JobPaused { job: u64 },
@@ -93,8 +103,121 @@ pub enum OperationResult<'a> {
     Cancelled,
 }
 
+/// How a job ended that the plugin asked filemar for ([`Event::JobEnded`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobResult {
+    Done,
+    /// Some items failed.
+    Failed,
+    Cancelled,
+}
+
+/// Reads the struct of an event, `None` when it is too small.
+///
+/// # Safety
+/// `raw` must be null or point to a struct that starts with its size, as large as that says.
+unsafe fn of<T: Growable>(raw: *const c_void) -> Option<T> {
+    // SAFETY: forwarded.
+    unsafe { read_struct(raw.cast::<T>()) }
+}
+
+/// # Safety
+/// The list's strings must live for `'a`.
+unsafe fn strs<'a>(list: FmStrList) -> Vec<&'a str> {
+    // SAFETY: forwarded.
+    unsafe { list.as_slice().iter().filter_map(|&s| s.as_str().ok()).collect() }
+}
+
 impl<'a> Event<'a> {
-    /// The value of the field `id` of a form's answer ([`Event::Dialog`]); `None` for other events and fields.
+    /// An event of API 0.9: `kind` and the struct of that kind; `None` for a kind this SDK does not know.
+    ///
+    /// # Safety
+    /// `raw` must be null or point to the valid struct of `kind`, whose strings and lists live for `'a`.
+    pub(crate) unsafe fn from_kind(kind: u32, raw: *const c_void) -> Option<Event<'a>> {
+        // SAFETY: the caller guarantees the struct of the kind; every string is borrowed for `'a`.
+        unsafe {
+            let s = |s: FmStr| s.as_str().ok();
+            Some(match kind {
+                abi::EVENT_FOLDER => {
+                    let e = of::<abi::FmFolderEvent>(raw)?;
+                    let reason = match e.reason {
+                        abi::FOLDER_SHOWN => FolderReason::Shown,
+                        abi::FOLDER_REFRESHED => FolderReason::Refreshed,
+                        _ => FolderReason::Changed,
+                    };
+                    Event::Folder { folder: s(e.folder)?, reason, names: strs(e.names) }
+                }
+                abi::EVENT_SELECTION => {
+                    let e = of::<abi::FmSelectionEvent>(raw)?;
+                    Event::Selection {
+                        window: s(e.window)?,
+                        tab: e.tab,
+                        pane: Pane::from_raw(e.pane),
+                        folder: s(e.folder)?,
+                        count: usize::try_from(e.count).unwrap_or(usize::MAX),
+                        paths: strs(e.paths),
+                        focused: s(e.focused).filter(|f| !f.is_empty()),
+                    }
+                }
+                abi::EVENT_TAB => {
+                    let e = of::<abi::FmTabEvent>(raw)?;
+                    Event::Tab { window: s(e.window)?, tab: e.tab, folder: s(e.folder)? }
+                }
+                abi::EVENT_THEME => Event::Theme,
+                abi::EVENT_LANGUAGE => Event::Language { language: s(of::<abi::FmLanguageEvent>(raw)?.language)? },
+                abi::EVENT_APP => Event::App(match of::<abi::FmAppEvent>(raw)?.reason {
+                    abi::APP_EXITING => AppEvent::Exiting,
+                    _ => AppEvent::Started,
+                }),
+                abi::EVENT_DIALOG => {
+                    let e = of::<abi::FmDialogEvent>(raw)?;
+                    let values = e.ids.as_slice().iter().zip(e.values.as_slice());
+                    Event::Dialog {
+                        id: DialogId(e.dialog),
+                        button: usize::try_from(e.button).ok(),
+                        text: "",
+                        choice: None,
+                        values: values.filter_map(|(&f, &v)| Some((s(f)?, s(v)?))).collect(),
+                    }
+                }
+                abi::EVENT_DIALOG_CHANGED => {
+                    let e = of::<abi::FmDialogChangedEvent>(raw)?;
+                    Event::DialogChanged { id: DialogId(e.dialog), field: s(e.control)?, value: s(e.value)? }
+                }
+                abi::EVENT_SETTING => {
+                    let e = of::<abi::FmSettingEvent>(raw)?;
+                    Event::Setting { id: s(e.id)?, value: s(e.value)? }
+                }
+                abi::EVENT_JOB_CANCELLED => Event::JobCancelled { job: of::<abi::FmJobEvent>(raw)?.job },
+                abi::EVENT_JOB_PAUSED => Event::JobPaused { job: of::<abi::FmJobEvent>(raw)?.job },
+                abi::EVENT_JOB_RESUMED => Event::JobResumed { job: of::<abi::FmJobEvent>(raw)?.job },
+                abi::EVENT_JOB_PROGRESS => {
+                    let e = of::<abi::FmJobProgressEvent>(raw)?;
+                    Event::JobProgress {
+                        job: e.job,
+                        fraction: (e.fraction >= 0.0).then_some(e.fraction.min(1.0)),
+                        done: e.done,
+                        total: e.total,
+                        item: s(e.item)?,
+                    }
+                }
+                abi::EVENT_JOB_ENDED => {
+                    let e = of::<abi::FmJobEndedEvent>(raw)?;
+                    let result = match e.result {
+                        abi::RESULT_OK => JobResult::Done,
+                        abi::RESULT_CANCELLED => JobResult::Cancelled,
+                        _ => JobResult::Failed,
+                    };
+                    Event::JobEnded { job: e.job, result, errors: strs(e.errors) }
+                }
+                abi::EVENT_NODE_RELEASED => Event::NodeReleased { path: s(of::<abi::FmNodeReleasedEvent>(raw)?.path)? },
+                _ => return None,
+            })
+        }
+    }
+
+    /// The value of the control `id` of a dialog's answer ([`Event::Dialog`]); `None` for other events and
+    /// controls.
     pub fn value(&self, id: &str) -> Option<&'a str> {
         match self {
             Event::Dialog { values, .. } => values.iter().find(|(f, _)| *f == id).map(|&(_, v)| v),
@@ -141,13 +264,7 @@ impl<'a> Event<'a> {
                     button: usize::try_from(e.value).ok(),
                     text: s(e.text)?,
                     choice: usize::try_from(e.choice).ok(),
-                    values: e
-                        .fields
-                        .as_slice()
-                        .iter()
-                        .zip(e.values.as_slice())
-                        .filter_map(|(&f, &v)| Some((s(f)?, s(v)?)))
-                        .collect(),
+                    values: Vec::new(),
                 },
                 abi::EVENT_OPERATION => {
                     let result = match e.reason {

@@ -5,10 +5,14 @@ use serde::{Deserialize, Serialize};
 use super::{Clipboard, ListRef};
 use filemar_core::secret::Secret;
 
-/// See `filemar_plugin_api::abi::FmDialog`.
+/// [`Dialog::kind`] of a dialog with controls (`filemar_plugin_api::abi::FmForm`); the kinds below it are the
+/// `DIALOG_*` of the ABI.
+pub const DIALOG_FORM: u32 = 5;
+
+/// See `filemar_plugin_api::abi::FmDialog` and `FmForm`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Dialog {
-    /// `DIALOG_*`.
+    /// `DIALOG_*`, or [`DIALOG_FORM`].
     pub kind: u32,
     pub title: String,
     pub text: String,
@@ -19,30 +23,30 @@ pub struct Dialog {
     pub selected: u32,
     /// `true` for `LOG_ERROR` / `LOG_WARN`.
     pub error: bool,
-    /// `DIALOG_FORM`: its fields.
+    /// [`DIALOG_FORM`]: its controls.
     pub fields: Vec<FormField>,
-    /// `DIALOG_FORM` with `DIALOG_KEEP_OPEN`.
+    /// [`DIALOG_FORM`] with `FORM_KEEP_OPEN`.
     pub keep_open: bool,
 }
 
-/// A field of a form; see `filemar_plugin_api::abi::FmFormField`.
+/// A control of a dialog; see `filemar_plugin_api::abi::FmControl`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct FormField {
     pub id: String,
-    /// `FIELD_*`.
+    /// `CONTROL_*`.
     pub kind: u32,
     pub required: bool,
     pub enabled: bool,
-    /// `FORM_LIVE`: its changes go to the plugin.
+    /// `CONTROL_LIVE`: its changes go to the plugin.
     pub live: bool,
     pub label: String,
     /// Overwritten when dropped: it may be a password.
     pub value: Secret,
     pub placeholder: String,
     pub hint: String,
-    /// `FORM_CHOICE`: `(value, label)`.
+    /// `CONTROL_CHOICE`: `(value, label)`.
     pub choices: Vec<(String, String)>,
-    /// `FORM_NUMBER`: the range (both 0: any).
+    /// `CONTROL_NUMBER`: the range (both 0: any).
     pub min: f64,
     pub max: f64,
 }

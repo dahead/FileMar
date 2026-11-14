@@ -86,10 +86,11 @@
 //!   [`DATA_SAVED`]), errors for the user ([`DATA_ERROR`]); [`TAB_KIND_FILE`].
 //! - 0.8: [`FmNavigate`] with the path of a file that a viewer provider shows opens the file's own tab
 //!   ([`NAV_CURRENT`], [`NAV_NEW_TAB`]), so a plugin can offer it in the context menu.
-//! - 0.9: forms ([`form`]): dialogs with any number of fields ([`DIALOG_FORM`], [`FmFormField`]) whose values come
-//!   with the answer ([`FmEvent::fields`], [`FmEvent::values`]), checked by filemar and live by the plugin
-//!   ([`FORM_LIVE`], [`EVENT_DIALOG_CHANGED`], [`FmHostApi::dialog_field_error`]); forms that stay open while
-//!   the plugin works with the answer ([`DIALOG_KEEP_OPEN`], [`FmHostApi::dialog_state`]); stored secrets
+//! - 0.9: one dialog ([`form`], [`FmForm`]) with any number of controls ([`FmControl`]) whose values come with
+//!   the answer ([`FmDialogEvent`]), checked by filemar and live by the plugin ([`CONTROL_LIVE`],
+//!   [`EVENT_DIALOG_CHANGED`], [`FmHostApi::dialog_field_error`]); dialogs that stay open while the plugin works
+//!   with the answer ([`FORM_KEEP_OPEN`], [`FmHostApi::dialog_state`]); settings described as controls
+//!   ([`FmHostApi::define_setting`]); stored secrets
 //!   ([`FmHostApi::secret_set`], [`FmHostApi::secret_get`], [`FmHostApi::secret_delete`]); nodes ([`node`]): node
 //!   types, fields, profiles and roots the plugin defines, nodes named by addresses in every call, selection and
 //!   event; requests about nodes ([`request`]), one function and one answer each, as jobs with progress and cancel
@@ -97,7 +98,9 @@
 //!   filemar holds and the plugin updates in place ([`ROOT_CACHE`], [`FmHostApi::nodes_changed`],
 //!   [`FmHostApi::get_held_nodes`], [`EVENT_NODE_RELEASED`]); reading any file, real or a node
 //!   ([`FmHostApi::read`]); the heartbeat ([`FmHostApi::beat`]); requests about files ([`file`]), one function and
-//!   one answer each, as jobs: icon, thumbnail, preview, Properties rows, what a file's tab shows and saving it.
+//!   one answer each, as jobs: icon, thumbnail, preview, Properties rows, what a file's tab shows and saving it;
+//!   one struct per event ([`events`], [`FmPluginApi::on_event`]); jobs with one vocabulary for everything that
+//!   takes long ([`job`]); one function and one struct per file operation ([`ops`]).
 //!   The calls of 0.8 that these replace stay for the plugins of 0.8 until they are ported:
 //!   [`FmPluginApi::provide`] for providers and virtual folders ([`FmVirtualFolder`], [`DATA_ITEMS`],
 //!   [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
@@ -109,6 +112,7 @@ pub mod file;
 pub mod form;
 pub mod general;
 pub mod info;
+pub mod job;
 pub mod node;
 pub mod ops;
 pub mod places;
@@ -132,6 +136,7 @@ pub use file::*;
 pub use form::*;
 pub use general::*;
 pub use info::*;
+pub use job::*;
 pub use node::*;
 pub use ops::*;
 pub use places::*;
@@ -367,11 +372,11 @@ pub struct FmHostApi {
     /// Shows the preview of the file `path`: `PREVIEW_*`.
     pub show_preview: unsafe extern "C" fn(host: *mut c_void, path: FmStr, place: u32) -> FmStatus,
     // ---- Forms (API 0.9, [`form`]) ----
-    /// Shows `text` as the error of field `field` of the open form `dialog` (empty: no error); the default button
-    /// stays off while a field has one. Nothing happens once the form is closed.
+    /// Shows `text` as the error of the control `field` of the open dialog `dialog` (empty: no error); the default
+    /// button stays off while a control has one. Nothing happens once the dialog is closed.
     pub dialog_field_error: unsafe extern "C" fn(host: *mut c_void, dialog: u64, field: FmStr, text: FmStr) -> FmStatus,
-    /// The state of the open form `dialog` shown with `DIALOG_KEEP_OPEN`: `DIALOG_BUSY` / `DIALOG_ERROR` with `text`,
-    /// or `DIALOG_CLOSE`. Nothing happens once the form is closed.
+    /// The state of the open dialog `dialog` shown with `FORM_KEEP_OPEN`: `DIALOG_BUSY` / `DIALOG_ERROR` with
+    /// `text`, or `DIALOG_CLOSE`. Nothing happens once the dialog is closed.
     pub dialog_state: unsafe extern "C" fn(host: *mut c_void, dialog: u64, state: u32, text: FmStr) -> FmStatus,
     /// Stores `value` (at most [`SECRET_MAX_BYTES`]) under `key` (an id) in the user's credential store, replacing
     /// what was stored there ([`form`]). Blocks until it is stored – the store may ask the user to unlock it first –,
@@ -475,7 +480,68 @@ pub struct FmHostApi {
     pub answer_rows: unsafe extern "C" fn(host: *mut c_void, job: u64, rows: *const FmRow, count: usize) -> FmStatus,
     /// The text a file's tab shows (`viewer`).
     pub answer_text: unsafe extern "C" fn(host: *mut c_void, job: u64, text: *const FmText) -> FmStatus,
+    // ---- Jobs (API 0.9, [`job`]) ----
+    /// Starts work of the plugin's own as a job and shows it ([`FmJobStart`]); writes its number to `job`. Report
+    /// with `job_progress`, end it with `job_end`. `UNSUPPORTED`: an unknown flag.
+    pub job_start: unsafe extern "C" fn(host: *mut c_void, start: *const FmJobStart, job: *mut u64) -> FmStatus,
+    /// The work started with `job_start` is over – done, failed or cancelled: its card goes. `NOT_FOUND`: no such
+    /// work of the plugin.
+    pub job_end: unsafe extern "C" fn(host: *mut c_void, job: u64) -> FmStatus,
+    /// Cancels a file operation the plugin asked for, as the user's Cancel on its card; its `EVENT_JOB_ENDED`
+    /// follows. `NOT_FOUND`: it ended already or is not the plugin's. Blocks until filemar answered.
+    pub job_cancel: unsafe extern "C" fn(host: *mut c_void, job: u64) -> FmStatus,
+    // ---- File operations (API 0.9, [`ops`]): each writes the number of its job to `job` (may be null) ----
+    // `INVALID_ARGUMENT`: something the operation needs is missing; `UNSUPPORTED`: an unknown flag, policy or
+    // format, or a node where a real file is needed.
+    /// Copies items into a folder.
+    pub op_copy: FmOperationFn<FmTransfer>,
+    /// Moves items into a folder.
+    pub op_move: FmOperationFn<FmTransfer>,
+    /// Copies each item to a full path of its own.
+    pub op_copy_as: FmOperationFn<FmCopyAs>,
+    /// Renames items as one undo step.
+    pub op_rename: FmOperationFn<FmRename>,
+    /// Moves items to the trash.
+    pub op_trash: FmOperationFn<FmRemove>,
+    /// Deletes items permanently; filemar asks the user first.
+    pub op_delete: FmOperationFn<FmRemove>,
+    /// Writes items into a new archive.
+    pub op_compress: FmOperationFn<FmCompress>,
+    /// Extracts archives into a folder.
+    pub op_extract: FmOperationFn<FmExtract>,
+    /// Creates a folder.
+    pub op_new_folder: FmOperationFn<FmCreate>,
+    /// Creates an empty file.
+    pub op_new_file: FmOperationFn<FmCreate>,
+    /// Creates links to items: shortcuts on Windows, symbolic links on Linux.
+    pub op_link: FmOperationFn<FmLink>,
+    /// Creates symbolic links to items.
+    pub op_symlink: FmOperationFn<FmLink>,
+    /// Restores items of the trash to their original places.
+    pub op_restore: FmOperationFn<FmRestore>,
+    /// Empties the trash; filemar asks the user first.
+    pub op_empty_trash:
+        unsafe extern "C" fn(host: *mut c_void, options: *const FmOperationOptions, job: *mut u64) -> FmStatus,
+    /// Changes attributes and times of items.
+    pub op_set_attributes: FmOperationFn<FmSetAttributes>,
+    // ---- Dialogs and settings (API 0.9, [`form`]) ----
+    /// Shows a dialog in the window the user works in ([`FmForm`]) and writes its id to `dialog`. The answer comes
+    /// as an `EVENT_DIALOG` event with that id.
+    pub show_form: unsafe extern "C" fn(host: *mut c_void, form: *const FmForm, dialog: *mut u64) -> FmStatus,
+    /// A setting on the plugin's settings page, described as a control ([`FmControl`]: a text, a number, a check
+    /// box or a drop-down; `UNSUPPORTED` for the other kinds and for flags).
+    pub define_setting: unsafe extern "C" fn(host: *mut c_void, setting: *const FmControl) -> FmStatus,
 }
+
+/// A file operation of API 0.9 ([`ops`]): what it works on, the options every operation takes (null: the
+/// defaults – ask about conflicts, select nothing, the window the user works in) and where the number of its job
+/// goes (may be null).
+pub type FmOperationFn<T> = unsafe extern "C" fn(
+    host: *mut c_void,
+    operation: *const T,
+    options: *const FmOperationOptions,
+    job: *mut u64,
+) -> FmStatus;
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.
 #[repr(C)]
@@ -488,8 +554,8 @@ pub struct FmPluginApi {
     pub invoke: unsafe extern "C" fn(plugin: *mut c_void, invocation: *const FmInvocation) -> FmStatus,
     /// Last call: stop the plugin's threads and free everything. The table is invalid afterwards.
     pub shutdown: unsafe extern "C" fn(plugin: *mut c_void),
-    /// An event the plugin subscribed to ([`FmHostApi::subscribe`]) or the answer to a dialog, file operation,
-    /// progress or setting; may be null. Must return quickly.
+    /// Events of a plugin built for API 0.8: one it subscribed to ([`FmHostApi::subscribe`]) or the answer to a
+    /// dialog, file operation, progress or setting; may be null. Must return quickly.
     pub event: Option<unsafe extern "C" fn(plugin: *mut c_void, event: *const FmEvent)>,
     /// Asks one of the plugin's virtual folders ([`FmVirtualFolder`]) – and, a plugin built for API 0.8, one of
     /// its providers ([`FmProvider`]) – for data: it hands the result to `sink` before it returns (or returns
@@ -529,6 +595,10 @@ pub struct FmPluginApi {
     pub viewer: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmViewerRequest) -> FmStatus>,
     /// Writes the text edited in a file's tab.
     pub save: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmSaveRequest) -> FmStatus>,
+    /// Something happened (API 0.9, [`events`]): `kind` is one `EVENT_*` flag and `event` points to the struct of
+    /// that kind, valid for the call. An event the plugin subscribed to ([`FmHostApi::subscribe`]), or one that
+    /// always comes; may be null. Must return quickly. A kind the plugin does not know is not for it.
+    pub on_event: Option<unsafe extern "C" fn(plugin: *mut c_void, kind: u32, event: *const c_void)>,
 }
 
 /// Receives a string the host hands over; borrowed for the call.

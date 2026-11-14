@@ -4,9 +4,9 @@
 use super::{context, id, lock, optional_id, read, status, text, texts};
 use crate::protocol::{Action, Button, Contribution, Dialog, Provider, Setting, StatusItem};
 use filemar_plugin_api::abi::{
-    DIALOG_CHOICE, DIALOG_FORM, DIALOG_KEEP_OPEN, DIALOG_MESSAGE, FmButton, FmDialog, FmMenuBarItem, FmProvider,
-    FmSetting, FmStatus, FmStatusItem, FmStr, FmStrSink, FmToolbar, LOG_ERROR, LOG_WARN, MENUBAR_FILE, MENUBAR_HELP,
-    PROVIDE_FOLDERS, PROVIDER_ICON, PROVIDER_PROPERTIES, PROVIDER_VIEWER, SETTING_BOOL, SETTING_CHOICE,
+    DIALOG_CHOICE, DIALOG_MESSAGE, FmButton, FmDialog, FmMenuBarItem, FmProvider, FmSetting, FmStatus, FmStatusItem,
+    FmStr, FmStrSink, FmToolbar, LOG_ERROR, LOG_WARN, MENUBAR_FILE, MENUBAR_HELP, PROVIDE_FOLDERS, PROVIDER_ICON,
+    PROVIDER_PROPERTIES, PROVIDER_VIEWER, SETTING_BOOL, SETTING_CHOICE,
 };
 use std::ffi::c_void;
 
@@ -218,13 +218,9 @@ pub(super) unsafe extern "C" fn show_dialog(host: *mut c_void, dialog: *const Fm
     unsafe {
         (|| {
             let (ctx, d) = (context(host), read(dialog)?);
-            // Forms are API 0.9: a plugin built for an older minor cannot mean one.
-            let last = if ctx.api_minor >= 9 { DIALOG_FORM } else { DIALOG_CHOICE };
-            if !(DIALOG_MESSAGE..=last).contains(&d.kind) {
+            if !(DIALOG_MESSAGE..=DIALOG_CHOICE).contains(&d.kind) {
                 return Err(FmStatus::UNSUPPORTED);
             }
-            let fields =
-                if d.kind == DIALOG_FORM { super::form::read_fields(d.fields, d.field_count)? } else { Vec::new() };
             let choices = texts(d.choices)?;
             if d.kind == DIALOG_CHOICE && choices.is_empty() {
                 return Err(FmStatus::INVALID_ARGUMENT);
@@ -239,8 +235,8 @@ pub(super) unsafe extern "C" fn show_dialog(host: *mut c_void, dialog: *const Fm
                 selected: d.selected.min(u32::try_from(choices.len().saturating_sub(1)).unwrap_or(0)),
                 choices,
                 error: matches!(d.level, LOG_ERROR | LOG_WARN),
-                fields,
-                keep_open: d.kind == DIALOG_FORM && d.flags & DIALOG_KEEP_OPEN != 0,
+                fields: Vec::new(),
+                keep_open: false,
             };
             let id = ctx.shared.new_id();
             ctx.act(Action::Dialog { id, dialog });

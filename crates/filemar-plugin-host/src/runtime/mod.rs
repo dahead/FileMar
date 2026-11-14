@@ -2,6 +2,7 @@
 
 mod ask;
 mod ask_file;
+mod events;
 mod host_api;
 mod loader;
 mod nodes;
@@ -214,6 +215,8 @@ mod api_tests;
 mod file_tests;
 #[cfg(test)]
 mod form_tests;
+#[cfg(test)]
+mod job_tests;
 #[cfg(test)]
 mod node_tests;
 #[cfg(test)]

@@ -1,9 +1,29 @@
 //! File operations (API 0.5): every kind filemar's engine runs, with conflict policies, progress, cancel, undo and
 //! redo, and the items of the trash.
 //!
-//! An operation runs among filemar's file operations like the user's own: [`super::FmHostApi::file_operation`]
-//! returns its id at once, `EVENT_OPERATION_PROGRESS` reports progress (when subscribed), and `EVENT_OPERATION`
-//! always reports the end. Undoable operations go on the undo stack of the window of [`FmFileOperation::list`].
+//! An operation runs among filemar's file operations like the user's own, with its card, conflicts and undo. In
+//! API 0.9 each operation is a function of its own (`op_copy`, `op_move`, … in [`super::FmHostApi`]) that takes a
+//! struct with exactly what the operation needs and the options all of them share ([`FmOperationOptions`]). It is a
+//! **job**: the function writes its number at once, [`super::EVENT_JOB_PROGRESS`] reports progress (when
+//! subscribed), [`super::EVENT_JOB_ENDED`] always reports the end, and [`super::FmHostApi::job_cancel`] cancels
+//! it. Undoable operations go on the undo stack of the window of [`FmOperationOptions::list`].
+//!
+//! | Function | Struct | Does |
+//! |---|---|---|
+//! | `op_copy`, `op_move` | [`FmTransfer`] | copies / moves items into a folder |
+//! | `op_copy_as` | [`FmCopyAs`] | copies each item to a full path of its own |
+//! | `op_rename` | [`FmRename`] | renames items, as one undo step |
+//! | `op_trash`, `op_delete` | [`FmRemove`] | moves items to the trash / deletes them permanently |
+//! | `op_compress` | [`FmCompress`] | writes items into a new archive |
+//! | `op_extract` | [`FmExtract`] | extracts archives into a folder |
+//! | `op_new_folder`, `op_new_file` | [`FmCreate`] | creates a folder / an empty file |
+//! | `op_link`, `op_symlink` | [`FmLink`] | creates links to items in a folder |
+//! | `op_restore` | [`FmRestore`] | restores items of the trash |
+//! | `op_empty_trash` | – | empties the trash |
+//! | `op_set_attributes` | [`FmSetAttributes`] | changes attributes and times |
+//!
+//! A plugin built for API 0.8 starts every kind with [`super::FmHostApi::file_operation`] and one
+//! [`FmFileOperation`]: `EVENT_OPERATION_PROGRESS` and `EVENT_OPERATION` report it, `cancel_operation` cancels it.
 
 use super::{FmListRef, FmStr, FmStrList};
 use std::ffi::c_void;
@@ -110,8 +130,8 @@ impl FmAttributes {
         FmAttributes { set: 0, clear: 0, modified: ATTR_TIME_KEEP, accessed: ATTR_TIME_KEEP, created: ATTR_TIME_KEEP };
 }
 
-/// A file operation run by filemar's engine; see the module docs and the `OP_*` kinds for which fields each uses
-/// (the others are ignored).
+/// A file operation of a plugin built for API 0.8; see the `OP_*` kinds for which fields each uses (the others
+/// are ignored).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmFileOperation {
@@ -136,6 +156,127 @@ pub struct FmFileOperation {
     /// [`OP_COMPRESS`]: 0 (store) to 9 (smallest), or [`ARCHIVE_LEVEL_DEFAULT`].
     pub level: u32,
     /// [`OP_SET_ATTRIBUTES`]: what changes.
+    pub attributes: FmAttributes,
+}
+
+/// What every file operation of API 0.9 takes besides its own struct.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmOperationOptions {
+    pub size: usize,
+    /// `CONFLICT_*` for items whose target exists.
+    pub conflict: u32,
+    /// `OPF_*` flags.
+    pub flags: u32,
+    /// The window whose undo stack (and redo) the operation goes to, and the list [`OPF_SELECT`] selects in.
+    pub list: FmListRef,
+}
+
+/// `op_copy`: copies `sources` into `folder` (undo deletes the copies). `op_move`: moves them there (undo moves
+/// them back).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmTransfer {
+    pub size: usize,
+    /// Full paths of files and folders; at least one.
+    pub sources: FmStrList,
+    /// Full path of the target folder.
+    pub folder: FmStr,
+}
+
+/// `op_copy_as`: copies each `sources[i]` to `targets[i]` (a new name, also in the same folder: a duplicate). Undo
+/// deletes the copies.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmCopyAs {
+    pub size: usize,
+    pub sources: FmStrList,
+    /// The full path of each copy; as many as `sources`.
+    pub targets: FmStrList,
+}
+
+/// `op_rename`: renames each `sources[i]` to `names[i]`, in any folders, as one undo step. Swaps (a → b, b → a)
+/// work.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmRename {
+    pub size: usize,
+    pub sources: FmStrList,
+    /// The new name of each item (a name, or a full path in the same folder); as many as `sources`.
+    pub names: FmStrList,
+}
+
+/// `op_trash`: moves `sources` (files and folders with everything in them) to the trash; undo restores them.
+/// `op_delete`: deletes them permanently – filemar asks the user first; not undoable.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmRemove {
+    pub size: usize,
+    pub sources: FmStrList,
+}
+
+/// `op_compress`: writes `sources` into the new archive `archive`. Undo deletes the archive.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmCompress {
+    pub size: usize,
+    pub sources: FmStrList,
+    /// Full path of the archive.
+    pub archive: FmStr,
+    /// `ARCHIVE_*`.
+    pub format: u32,
+    /// 0 (store) to 9 (smallest), or [`ARCHIVE_LEVEL_DEFAULT`].
+    pub level: u32,
+}
+
+/// `op_extract`: extracts `archives` (every format filemar reads, including 7z) into `folder`. Undo deletes what
+/// was extracted.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmExtract {
+    pub size: usize,
+    pub archives: FmStrList,
+    pub folder: FmStr,
+}
+
+/// `op_new_folder`: creates the folder `path`. `op_new_file`: creates the empty file `path`.
+/// [`CONFLICT_KEEP_BOTH`] makes the name unique; any other policy fails when it exists. With [`OPF_SELECT`] the
+/// new item is selected. Undo deletes it while it is empty.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmCreate {
+    pub size: usize,
+    /// Full path of the new item.
+    pub path: FmStr,
+}
+
+/// `op_link`: creates links (shortcuts on Windows, symbolic links on Linux) to `sources` in `folder`.
+/// `op_symlink`: creates symbolic links. Undo deletes them.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmLink {
+    pub size: usize,
+    pub sources: FmStrList,
+    pub folder: FmStr,
+    /// The name of each link; empty: the sources' names, else as many as `sources`.
+    pub names: FmStrList,
+}
+
+/// `op_restore`: restores items of the trash to their original places. Undo moves them to the trash again.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmRestore {
+    pub size: usize,
+    /// The ids of the items ([`FmTrashItem::id`], from `get_trash`).
+    pub items: FmStrList,
+}
+
+/// `op_set_attributes`: changes the attributes and times of `sources`. Undo restores what changed.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmSetAttributes {
+    pub size: usize,
+    pub sources: FmStrList,
     pub attributes: FmAttributes,
 }
 

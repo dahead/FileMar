@@ -107,7 +107,8 @@ pub enum SettingKind<'a> {
     Choice(&'a [(&'a str, &'a str)]),
 }
 
-/// A setting on the plugin's settings page; see [`crate::abi::FmSetting`].
+/// A setting on the plugin's settings page as API 0.8 registers it ([`crate::abi::FmSetting`]); in API 0.9 a
+/// setting is a [`crate::Control`] ([`crate::Host::define_setting`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Setting<'a> {
     pub id: &'a str,
@@ -118,7 +119,8 @@ pub struct Setting<'a> {
     pub default: &'a str,
 }
 
-/// A dialog; see [`crate::abi::FmDialog`]. The answer comes as [`crate::Event::Dialog`].
+/// A dialog of API 0.8; see [`crate::abi::FmDialog`]. The answer comes as [`crate::Event::Dialog`]. API 0.9 has one
+/// dialog for all of them: [`crate::Form`].
 #[derive(Clone, Copy, Debug)]
 pub enum Dialog<'a> {
     /// A message; `error` shows it as an error.
@@ -129,10 +131,6 @@ pub enum Dialog<'a> {
     Input { title: &'a str, text: &'a str, value: &'a str, placeholder: &'a str },
     /// A list to pick one entry from.
     Choice { title: &'a str, text: &'a str, choices: &'a [&'a str], selected: usize },
-    /// A form (API 0.9): `text` above the fields, `buttons` below them (the first the default, the last of several
-    /// the cancel button; empty: OK and Cancel). The answer carries the fields' values. `keep_open`: the form stays
-    /// open after a button other than the cancel button, busy until [`crate::Host::dialog_state`] says otherwise.
-    Form { title: &'a str, text: &'a str, fields: &'a [crate::FormField<'a>], buttons: &'a [&'a str], keep_open: bool },
 }
 
 /// Id of a dialog shown with [`crate::Host::show_dialog`].

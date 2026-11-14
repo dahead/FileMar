@@ -247,6 +247,7 @@ pub unsafe fn init<P: Plugin>(host: *const FmHostApi) -> *const FmPluginApi {
             properties: Some(crate::ask::properties::<P>),
             viewer: Some(crate::ask::viewer::<P>),
             save: Some(crate::ask::save::<P>),
+            on_event: Some(on_event::<P>),
         },
         host,
         plugin,
@@ -287,6 +288,21 @@ unsafe extern "C" fn event<P: Plugin>(plugin: *mut c_void, event: *const FmEvent
     // SAFETY: as `invoke`; an event of a kind this SDK does not know is skipped.
     let (host, plugin, event) = unsafe {
         let Some(event) = Event::from_raw(event) else { return };
+        if instance.is_null() {
+            return;
+        }
+        ((*instance).host, &mut (*instance).plugin, event)
+    };
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(|| plugin.event(&event))) {
+        host.error(&format!("panicked in an event: {}", panic_text(&*panic)));
+    }
+}
+
+unsafe extern "C" fn on_event<P: Plugin>(plugin: *mut c_void, kind: u32, event: *const c_void) {
+    let instance = plugin.cast::<Instance<P>>();
+    // SAFETY: as `invoke`; an event of a kind this SDK does not know is skipped.
+    let (host, plugin, event) = unsafe {
+        let Some(event) = Event::from_kind(kind, event) else { return };
         if instance.is_null() {
             return;
         }

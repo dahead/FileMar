@@ -16,7 +16,7 @@ use crate::widgets::text_area::{AreaEvent, TextArea};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::secret::Secret;
 use filemar_plugin_api::abi::{
-    FORM_ADVANCED, FORM_CHECK, FORM_CHOICE, FORM_HEADING, FORM_MULTILINE, FORM_NOTE, FORM_PASSWORD,
+    CONTROL_ADVANCED, CONTROL_CHECK, CONTROL_CHOICE, CONTROL_HEADING, CONTROL_MULTILINE, CONTROL_NOTE, CONTROL_PASSWORD,
 };
 use filemar_plugin_host::client::FormField;
 use gpui::{
@@ -77,10 +77,12 @@ impl Form {
             .enumerate()
             .map(|(i, def)| {
                 let control = match def.kind {
-                    FORM_NOTE | FORM_HEADING | FORM_ADVANCED => Control::Label,
-                    FORM_CHECK => Control::Check(&*def.value == "true"),
-                    FORM_CHOICE => Control::Choice(def.choices.iter().position(|(v, _)| *v == *def.value).unwrap_or(0)),
-                    FORM_MULTILINE => Control::Area(area(i, &def, cx)),
+                    CONTROL_NOTE | CONTROL_HEADING | CONTROL_ADVANCED => Control::Label,
+                    CONTROL_CHECK => Control::Check(&*def.value == "true"),
+                    CONTROL_CHOICE => {
+                        Control::Choice(def.choices.iter().position(|(v, _)| *v == *def.value).unwrap_or(0))
+                    }
+                    CONTROL_MULTILINE => Control::Area(area(i, &def, cx)),
                     _ => Control::Line(line(i, &def, window, cx)),
                 };
                 // The value lives in the control from now on; the copy here is overwritten (it may be a password).
@@ -118,7 +120,7 @@ impl Form {
         let mut past = false;
         self.fields.iter().enumerate().filter_map(move |(i, f)| {
             let shown = !past || open;
-            past |= f.def.kind == FORM_ADVANCED;
+            past |= f.def.kind == CONTROL_ADVANCED;
             shown.then_some(i)
         })
     }
@@ -236,7 +238,7 @@ impl PluginDialog {
 fn line(i: usize, def: &FormField, window: &mut Window, cx: &mut Context<PluginDialog>) -> Entity<TextInput> {
     let input = cx.new(|cx| {
         let mut input = TextInput::new(window, cx).with_placeholder(def.placeholder.clone());
-        if def.kind == FORM_PASSWORD {
+        if def.kind == CONTROL_PASSWORD {
             input.make_secret();
         }
         input.set_text(def.value.to_string(), cx);

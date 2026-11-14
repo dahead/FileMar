@@ -36,20 +36,27 @@ pub(super) unsafe extern "C" fn file_operation(host: *mut c_void, operation: *co
                 },
             };
             check(&op)?;
-            for path in op.sources.iter().chain(&op.targets).chain([&op.target]) {
-                super::args::real(path)?;
-            }
             op.id = ctx.shared.new_id();
             let id = op.id;
-            ctx.act(Action::FileOperation(op));
+            send(ctx, op)?;
             Ok::<_, FmStatus>(id)
         })()
     }
     .unwrap_or(0)
 }
 
+/// Hands the checked operation to filemar; `UNSUPPORTED` when it names a node: file operations act on real
+/// files only until the part of API 0.9 that carries them to nodes is there.
+pub(super) fn send(ctx: &super::HostContext, op: FileOperation) -> Result<(), FmStatus> {
+    for path in op.sources.iter().chain(&op.targets).chain([&op.target]) {
+        super::args::real(path)?;
+    }
+    ctx.act(Action::FileOperation(op));
+    Ok(())
+}
+
 /// Whether `op` is complete for its kind (see the `OP_*` docs); `UNSUPPORTED` for unknown kinds and flags.
-fn check(op: &FileOperation) -> Result<(), FmStatus> {
+pub(super) fn check(op: &FileOperation) -> Result<(), FmStatus> {
     if op.conflict > CONFLICT_KEEP_BOTH || op.flags & !OPF_ALL != 0 {
         return Err(FmStatus::UNSUPPORTED);
     }

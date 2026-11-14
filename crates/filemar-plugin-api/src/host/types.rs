@@ -77,8 +77,10 @@ impl Events {
     pub const LANGUAGE: Events = Events(abi::EVENT_LANGUAGE);
     /// [`crate::Event::App`].
     pub const APP: Events = Events(abi::EVENT_APP);
-    /// [`crate::Event::OperationProgress`] (API 0.5).
+    /// [`crate::Event::OperationProgress`], for a plugin whose manifest says API 0.8.
     pub const OPERATION_PROGRESS: Events = Events(abi::EVENT_OPERATION_PROGRESS);
+    /// [`crate::Event::JobProgress`] (API 0.9).
+    pub const JOB_PROGRESS: Events = Events(abi::EVENT_JOB_PROGRESS);
 }
 
 /// How [`crate::Host::progress_start`] shows a progress; combine with `|`.
