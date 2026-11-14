@@ -145,8 +145,12 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
         }
         return;
     }
+    // A column of API 0.2 – 0.8 shows wherever its plugin has data; a field of API 0.9 where it has values.
     let visible = |p: &PluginColumn| {
-        shown.marks.is_some_and(|m| m.has(&p.plugin)) && !settings.hidden_plugin_columns.contains(&p.key)
+        let valued = |m: &crate::plugins::folders::FolderMarks| {
+            if p.field { m.uses(&p.plugin, &p.id) } else { m.has(&p.plugin) }
+        };
+        shown.marks.is_some_and(valued) && !settings.hidden_plugin_columns.contains(&p.key)
     };
     let after = |p: &PluginColumn| settings.plugin_column_after.get(&p.key).map(String::as_str);
     let (search, trash) = (shown.search, shown.trash);

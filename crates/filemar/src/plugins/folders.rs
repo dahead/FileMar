@@ -9,8 +9,8 @@ mod cells;
 pub use cells::{ColumnValue, Value};
 
 use super::view::{PluginMark, ViewContributions};
-use filemar_plugin_host::client::FolderData;
-use gpui::{Rgba, SharedString};
+use filemar_plugin_host::client::{Cell, FolderData, FolderPart};
+use gpui::Rgba;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -53,14 +53,48 @@ impl Marks {
 pub struct PluginFolder {
     pub plugin: String,
     /// Item name → its marks.
-    items: HashMap<String, Marks>,
+    items: Arc<HashMap<String, Marks>>,
     pub status: String,
     /// Some mark has an icon or an overlay.
     icons: bool,
     /// Some mark tints its item's row.
     tints: bool,
+    /// The columns the marks show their texts in.
+    mark_columns: Vec<String>,
     /// Column id → item name → the item's cell text there (API 0.5).
-    cells: HashMap<String, HashMap<String, SharedString>>,
+    cells: cells::Cells,
+}
+
+impl PluginFolder {
+    /// The data with `items` as its marks.
+    fn with_marks(self, items: HashMap<String, Marks>) -> PluginFolder {
+        let all = || items.values().flat_map(Marks::all);
+        let icons = all().any(|m| m.icon.is_some() || m.overlay.is_some());
+        let tints = all().any(|m| m.tint_row);
+        let mut mark_columns: Vec<String> = Vec::new();
+        for mark in all().filter(|m| !m.column.is_empty()) {
+            if !mark_columns.contains(&mark.column) {
+                mark_columns.push(mark.column.clone());
+            }
+        }
+        PluginFolder { items: Arc::new(items), icons, tints, mark_columns, ..self }
+    }
+}
+
+/// The marks of a folder by item: `named` are (item name, mark id) pairs; marks the plugin did not register are
+/// left out.
+fn marks_by_item(plugin: &str, named: Vec<(String, String)>, view: &ViewContributions) -> HashMap<String, Marks> {
+    let mut items: HashMap<String, Marks> = HashMap::with_capacity(named.len());
+    for (name, mark) in named {
+        let Some(mark) = view.mark(plugin, &mark).cloned() else { continue };
+        match items.entry(name) {
+            std::collections::hash_map::Entry::Occupied(mut e) => e.get_mut().push(mark),
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert(Marks::One(mark));
+            }
+        }
+    }
+    items
 }
 
 /// Every plugin's data of one folder.
@@ -72,12 +106,19 @@ pub struct FolderMarks {
 impl FolderMarks {
     /// How many items have marks or cells here (what the data's size goes by).
     fn entries(&self) -> usize {
-        self.plugins.iter().map(|p| p.items.len() + p.cells.values().map(HashMap::len).sum::<usize>()).sum()
+        self.plugins.iter().map(|p| p.items.len() + p.cells.values().map(|c| c.len()).sum::<usize>()).sum()
     }
 
     /// Whether `plugin` has data for the folder (its columns show).
     pub fn has(&self, plugin: &str) -> bool {
         self.plugins.iter().any(|p| p.plugin == plugin)
+    }
+
+    /// Whether `plugin` has values for its column `column` here – cell texts, or marks that show there (a field
+    /// of API 0.9 is a column only where it has values).
+    pub fn uses(&self, plugin: &str, column: &str) -> bool {
+        let data = self.plugins.iter().find(|p| p.plugin == plugin);
+        data.is_some_and(|d| d.cells.contains_key(column) || d.mark_columns.iter().any(|c| c == column))
     }
 
     /// The marks of item `name` that `plugin` shows in its column `column`, in the plugin's order.
@@ -162,24 +203,79 @@ impl FolderCache {
             data.marks.retain_mut(|(name, _)| rest(name));
             data.cells.retain_mut(|cell| rest(&mut cell.name));
         }
-        let mut items: HashMap<String, Marks> = HashMap::with_capacity(data.marks.len());
-        for (name, mark) in data.marks {
-            let Some(mark) = view.mark(plugin, &mark).cloned() else { continue };
-            match items.entry(name) {
-                std::collections::hash_map::Entry::Occupied(mut e) => e.get_mut().push(mark),
-                std::collections::hash_map::Entry::Vacant(e) => {
-                    e.insert(Marks::One(mark));
-                }
+        let empty = PluginFolder {
+            plugin: plugin.to_owned(),
+            items: Arc::default(),
+            status: data.status,
+            icons: false,
+            tints: false,
+            mark_columns: Vec::new(),
+            cells: cells::by_column(data.cells),
+        };
+        let part = empty.with_marks(marks_by_item(plugin, data.marks, view));
+        self.store(PathBuf::from(data.folder), part);
+    }
+
+    /// Takes one part of `plugin`'s data of `folder` (API 0.9), replacing that part and keeping the others.
+    pub fn update(&mut self, plugin: &str, folder: String, part: FolderPart, view: &ViewContributions) {
+        // As in `set`: nodes are named by what follows the level.
+        let level = filemar_core::virtual_folder::vfs_level(Path::new(&folder)).is_some();
+        let named = |mut pairs: Vec<(String, String)>| {
+            if level {
+                pairs.retain_mut(|(name, _)| match filemar_core::chain::rest(&folder, name) {
+                    Some(rest) => {
+                        *name = rest.to_owned();
+                        true
+                    }
+                    None => false,
+                });
             }
-        }
-        let icons = items.values().flat_map(Marks::all).any(|m| m.icon.is_some() || m.overlay.is_some());
-        let tints = items.values().flat_map(Marks::all).any(|m| m.tint_row);
-        let cells = cells::by_column(data.cells);
-        let part =
-            Arc::new(PluginFolder { plugin: plugin.to_owned(), items, status: data.status, icons, tints, cells });
+            pairs
+        };
+        let path = PathBuf::from(&folder);
+        let previous =
+            self.folders.get(&path).and_then(|(marks, ..)| marks.plugins.iter().find(|p| p.plugin == plugin));
+        let previous = match previous {
+            Some(p) => PluginFolder {
+                plugin: p.plugin.clone(),
+                items: p.items.clone(),
+                status: p.status.clone(),
+                icons: p.icons,
+                tints: p.tints,
+                mark_columns: p.mark_columns.clone(),
+                cells: p.cells.clone(),
+            },
+            None => PluginFolder {
+                plugin: plugin.to_owned(),
+                items: Arc::default(),
+                status: String::new(),
+                icons: false,
+                tints: false,
+                mark_columns: Vec::new(),
+                cells: cells::Cells::new(),
+            },
+        };
+        let new = match part {
+            FolderPart::Marks(marks) => previous.with_marks(marks_by_item(plugin, named(marks), view)),
+            FolderPart::Values { field, values } => {
+                let cells = named(values).into_iter().map(|(name, text)| Cell { name, column: field.clone(), text });
+                let mut all = previous.cells.clone();
+                // Without values the field is no column of the folder.
+                all.remove(&field);
+                all.extend(cells::by_column(cells.collect()));
+                PluginFolder { cells: all, ..previous }
+            }
+            FolderPart::Status(status) => PluginFolder { status, ..previous },
+        };
+        self.store(path, new);
+    }
+
+    /// Makes `part` its plugin's data of `folder`.
+    fn store(&mut self, folder: PathBuf, part: PluginFolder) {
+        let plugin = part.plugin.clone();
+        let (plugin, part) = (plugin.as_str(), Arc::new(part));
         self.generation += 1;
         let generation = self.generation;
-        let folder = PathBuf::from(data.folder);
         let mut plugins: Vec<Arc<PluginFolder>> = self
             .folders
             .get(&folder)
@@ -286,6 +382,29 @@ mod tests {
     fn data(folder: &str, marks: &[(&str, &str)], status: &str) -> FolderData {
         let marks = marks.iter().map(|(n, m)| (n.to_string(), m.to_string())).collect();
         FolderData { folder: folder.into(), marks, status: status.into(), cells: Vec::new() }
+    }
+
+    #[test]
+    fn a_part_replaces_itself_and_keeps_the_others() {
+        let (view, mut cache) = (view(), FolderCache::default());
+        let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+        let folder = || "/w".to_owned();
+        cache.update("git", folder(), FolderPart::Marks(vec![pair("a.rs", "m")]), &view);
+        let values = FolderPart::Values { field: "size".into(), values: vec![pair("a.rs", "1500")] };
+        cache.update("git", folder(), values, &view);
+        cache.update("git", folder(), FolderPart::Status("Git: main".into()), &view);
+        let marks = cache.get(Path::new("/w")).unwrap();
+        assert_eq!(marks.marks("git", "c", "a.rs").count(), 1);
+        assert_eq!(marks.cell("git", "size", "a.rs").map(|t| t.as_ref()), Some("1500"));
+        assert_eq!(marks.statuses().collect::<Vec<_>>(), ["Git: main"]);
+        // A field is a column where it has values or marks show in it.
+        assert!(marks.uses("git", "size") && marks.uses("git", "c") && !marks.uses("git", "other"));
+        cache.update("git", folder(), FolderPart::Marks(Vec::new()), &view);
+        cache.update("git", folder(), FolderPart::Values { field: "size".into(), values: Vec::new() }, &view);
+        let marks = cache.get(Path::new("/w")).unwrap();
+        assert!(marks.marks("git", "c", "a.rs").next().is_none() && !marks.uses("git", "c"));
+        assert!(marks.cell("git", "size", "a.rs").is_none() && !marks.uses("git", "size"));
+        assert_eq!(marks.statuses().collect::<Vec<_>>(), ["Git: main"], "the status stays");
     }
 
     #[test]

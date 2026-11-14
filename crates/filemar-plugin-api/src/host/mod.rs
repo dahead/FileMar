@@ -5,6 +5,7 @@
 
 mod actions;
 mod answer;
+mod folder;
 mod form;
 mod general;
 mod info;

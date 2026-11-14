@@ -383,6 +383,24 @@ pub struct FmHostApi {
     pub select_none: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef) -> FmStatus,
     /// Inverts the list's selection.
     pub select_invert: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, matched: *mut u64) -> FmStatus,
+    // ---- A plugin's data of a folder (API 0.9, [`view`]): `folder` is a folder's full path or the path of a
+    // container of nodes. Each call replaces its part and keeps the others; callable at any time from any
+    // thread. `clear_folder_data` removes all of them ----
+    /// The marks of the folder's items (`count` elements; none: no item has a mark). Items that are not in the
+    /// folder are ignored.
+    pub set_item_marks:
+        unsafe extern "C" fn(host: *mut c_void, folder: FmStr, marks: *const FmItemMark, count: usize) -> FmStatus,
+    /// The values the folder's items have for the plugin's field `field` (`count` elements; none: the field has
+    /// no values there). The field is a column of the folder while it has values. `NOT_FOUND`: no such field.
+    pub set_item_values: unsafe extern "C" fn(
+        host: *mut c_void,
+        folder: FmStr,
+        field: FmStr,
+        values: *const FmItemValue,
+        count: usize,
+    ) -> FmStatus,
+    /// The text in the status bar while the folder is shown (e.g. `"Git: main"`); empty: none.
+    pub set_folder_status: unsafe extern "C" fn(host: *mut c_void, folder: FmStr, text: FmStr) -> FmStatus,
 }
 
 /// A file operation of API 0.9 ([`ops`]): what it works on, the options every operation takes (null: the

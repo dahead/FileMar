@@ -479,6 +479,11 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     self.emit(HostEvent::FolderData { plugin, data });
                 }
             }
+            FromHost::FolderPart { plugin, folder, part } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::FolderPart { plugin, folder, part });
+                }
+            }
             FromHost::ClearFolder { plugin, folder } => {
                 if let Some(plugin) = live.id_of(plugin) {
                     self.emit(HostEvent::FolderCleared { plugin, folder });

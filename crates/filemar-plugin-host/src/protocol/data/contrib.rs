@@ -229,3 +229,16 @@ pub struct Cell {
     pub column: String,
     pub text: String,
 }
+
+/// One part of a plugin's data of a folder (API 0.9), replacing that part only. Items are named as in
+/// [`FolderData::marks`].
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum FolderPart {
+    /// (item name, mark id); a name may come several times (several marks, in order).
+    Marks(Vec<(String, String)>),
+    /// (item name, value) of the plugin's field `field`: a text, or a number in decimal digits for a field whose
+    /// kind is a number, a size or a time.
+    Values { field: String, values: Vec<(String, String)> },
+    /// The status bar text while the folder is shown; empty: none.
+    Status(String),
+}

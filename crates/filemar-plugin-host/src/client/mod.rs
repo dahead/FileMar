@@ -20,11 +20,11 @@ pub use jobs::{JobControl, JobMsg};
 
 pub use crate::protocol::{
     Action, Address, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo,
-    Contribution, Description, Dialog, DocLine, Event, Field, FileAsk, FileOperation, FolderData, FormField,
-    IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo, ListRef, LogLevel, Mark, NodeList, NodeParts, NodeRec,
-    NodeType, Profile, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo,
-    Setting, SidebarEntry, Span, StatusItem, TabAction, TabInfo, Text, Theme, TrashItem, VIRTUAL_CACHE, Value,
-    VirtualFolder, WindowInfo,
+    Contribution, Description, Dialog, DocLine, Event, Field, FileAsk, FileOperation, FolderData, FolderPart,
+    FormField, IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo, ListRef, LogLevel, Mark, NodeList,
+    NodeParts, NodeRec, NodeType, Profile, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select,
+    SelectionInfo, Setting, SidebarEntry, Span, StatusItem, TabAction, TabInfo, Text, Theme, TrashItem, VIRTUAL_CACHE,
+    Value, VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;
@@ -165,6 +165,12 @@ pub enum HostEvent {
     FolderData {
         plugin: String,
         data: FolderData,
+    },
+    /// One part of the plugin's data of one folder (API 0.9), replacing that part.
+    FolderPart {
+        plugin: String,
+        folder: String,
+        part: FolderPart,
     },
     /// The plugin removed its data of `folder` (empty: of every folder).
     FolderCleared {

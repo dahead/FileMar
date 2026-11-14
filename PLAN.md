@@ -241,11 +241,14 @@ one vocabulary (`job_start`, `job_progress`, `job_end`, `job_cancel`, `EVENT_JOB
 function and one struct per file operation (`op_copy` … `op_set_attributes`, `FmOperationOptions`); one dialog
 (`FmForm`, `show_form`) and one description of a control (`FmControl` with the details of its kind) for dialogs
 and settings (`define_setting`); one call per action on a tab or a list (`tab_activate` … `list_set_filter`) and
-per way of selecting (`select_items`, `select_pattern`, `select_all`, `select_none`, `select_invert`). Left:
+per way of selecting (`select_items`, `select_pattern`, `select_all`, `select_none`, `select_invert`); a plugin's
+data of a folder in three calls that each replace their part (`set_item_marks`, `set_item_values` for a field,
+`set_folder_status`), items named by full path, with a field as a column where it has values (filemar's folder
+cache takes the parts, IPC revision 19). Left:
 
-- [ ] **Data for real folders**: `FmFolderData` mixes marks, cell texts (three parallel lists) and a status text,
-  and names items by name, full path or address depending on the folder: three calls (the marks of items, the
-  values of a field for items, the status text), an item always named by its full path or address.
+- [ ] Values of a field for the items of a real folder (`set_item_values`): the cells show a number, a size or a
+  time by the field's kind, but group headings and filter chips name such values in digits – format their labels
+  by the kind too.
 - [ ] **Reading lists**: `get_list` answers file items (`FmItem`: size, times, attributes) for every list: a list of
   nodes answers nodes (address, type, values).
 - [ ] **Navigation pane**: `FmSidebarEntry` (label, path, tooltip, icon, two colors) is a second kind of item next to

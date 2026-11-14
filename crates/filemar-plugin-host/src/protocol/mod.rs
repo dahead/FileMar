@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 18;
+pub const PROTOCOL_REVISION: u32 = 19;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -154,6 +154,12 @@ pub enum FromHost {
         plugin: PluginKey,
         data: FolderData,
     },
+    /// One part of the plugin's data of one folder (API 0.9), replacing that part.
+    FolderPart {
+        plugin: PluginKey,
+        folder: String,
+        part: FolderPart,
+    },
     /// The plugin removed its data of a folder (empty: of every folder).
     ClearFolder {
         plugin: PluginKey,
@@ -240,6 +246,7 @@ impl FromHost {
             | FromHost::Status { plugin, .. }
             | FromHost::Subscribe { plugin, .. }
             | FromHost::FolderData { plugin, .. }
+            | FromHost::FolderPart { plugin, .. }
             | FromHost::ClearFolder { plugin, .. }
             | FromHost::SidebarEntries { plugin, .. }
             | FromHost::Query { plugin, .. }

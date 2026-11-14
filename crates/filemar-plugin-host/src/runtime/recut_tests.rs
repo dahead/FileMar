@@ -4,9 +4,11 @@
 use super::api_tests::{Live, logs};
 use super::api05_tests::run;
 use super::*;
-use crate::protocol::{ListRef, Query, Reply, Select, TabAction};
+use crate::protocol::{FolderPart, ListRef, Query, Reply, Select, TabAction};
 use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
-use filemar_plugin_api::{Host, ListColumn, ListRef as SdkListRef, Pane, Plugin, SelectIn, SelectMode, View};
+use filemar_plugin_api::{
+    Field, FieldKind, Host, ListColumn, ListRef as SdkListRef, Pane, Plugin, SelectIn, SelectMode, Value, View,
+};
 use std::path::Path;
 
 struct Recut {
@@ -47,8 +49,23 @@ impl Recut {
     }
 }
 
+impl Recut {
+    fn folder(&self) -> String {
+        let h = &self.host;
+        let marks = h.set_item_marks("/x", &[("/x/a", "m"), ("/x/a", "n"), ("/y/b", "m"), ("/x/sub/c", "m")]);
+        let values = [("/x/a", Value::Number(1500)), ("/x/b", "text".into()), ("/x/c", Value::None)];
+        let size = h.set_item_values("/x", "size", &values);
+        let unknown = h.set_item_values("/x", "nope", &values);
+        let status = h.set_folder_status("/x", "3 changed");
+        let nowhere = h.set_folder_status("", "x");
+        format!("{marks:?} {size:?} {} {status:?} {}", unknown.is_err(), nowhere.is_err())
+    }
+}
+
 impl Plugin for Recut {
     fn load(host: Host) -> Result<Self, String> {
+        let size = Field { id: "size", title: "Size", kind: FieldKind::Size, ..Field::default() };
+        host.register_field(&size).map_err(|e| e.to_string())?;
         Ok(Recut { host })
     }
 
@@ -56,6 +73,7 @@ impl Plugin for Recut {
         let text = match invocation.command() {
             "tabs" => self.tabs(),
             "select" => self.select(),
+            "folder" => self.folder(),
             other => return Err(format!("unknown {other}")),
         };
         self.host.info(&text);
@@ -140,4 +158,28 @@ fn each_way_of_selecting_is_a_call_of_its_own() {
     ];
     assert_eq!(queries, expected);
     assert_eq!(logs(&seen), ["Ok(2) Ok(2) (Ok(2), Ok(())) Ok(2) true"]);
+}
+
+#[test]
+fn the_data_of_a_folder_comes_in_parts_with_its_items_named_by_path() {
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    start(&live, storage.path());
+    let (_, seen) = run(&live, 2, "folder", |_| Reply::ok(0));
+    let parts: Vec<&FolderPart> = seen
+        .iter()
+        .filter_map(|m| match m {
+            FromHost::FolderPart { folder, part, .. } if folder == "/x" => Some(part),
+            _ => None,
+        })
+        .collect();
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    let expected = [
+        // filemar keeps the items of a real folder by name; items elsewhere are left out.
+        FolderPart::Marks(vec![pair("a", "m"), pair("a", "n")]),
+        // A number travels in digits; an item without a value has none.
+        FolderPart::Values { field: "size".into(), values: vec![pair("a", "1500"), pair("b", "text")] },
+        FolderPart::Status("3 changed".into()),
+    ];
+    assert_eq!(parts, expected.iter().collect::<Vec<_>>());
+    assert_eq!(logs(&seen), ["Ok(()) Ok(()) true Ok(()) true"]);
 }

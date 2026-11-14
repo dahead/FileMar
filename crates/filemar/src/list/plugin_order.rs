@@ -221,13 +221,15 @@ impl FileList {
 
 impl FileList {
     /// Whether the plugin column has values in the shown folder (its sort, group and filter entries apply here): a
-    /// field where the shown container's profile lists it, another column where its plugin has data for the
-    /// folder.
+    /// field where the shown container's profile lists it or its plugin gave items of the folder values for it,
+    /// another column where its plugin has data for the folder.
     pub fn has_plugin_column(&self, column: &crate::plugins::view::PluginColumn) -> bool {
+        let marks = self.plugins.marks.as_ref();
         if column.field {
-            return self.shows_field(&column.plugin, &column.id);
+            return self.shows_field(&column.plugin, &column.id)
+                || marks.is_some_and(|m| m.uses(&column.plugin, &column.id));
         }
-        self.plugins.marks.as_ref().is_some_and(|m| m.has(&column.plugin))
+        marks.is_some_and(|m| m.has(&column.plugin))
     }
 
     /// The values of a plugin column the shown folder's items have, with their counts (a filter chip's choices).

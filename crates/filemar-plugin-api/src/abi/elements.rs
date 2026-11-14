@@ -115,6 +115,8 @@ growable!(
     FmDialogEvent,
     FmExtract,
     FmFolderEvent,
+    FmItemMark,
+    FmItemValue,
     FmJobEndedEvent,
     FmJobEvent,
     FmJobProgressEvent,

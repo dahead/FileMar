@@ -113,6 +113,11 @@ pub(super) fn value_text(value: filemar_plugin_host::client::Value<'_>, kind: u3
     }
 }
 
+thread_local! {
+    /// The text of the number cell being painted.
+    static NUMBER_CELL: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
 /// The cell of a plugin column: the item's cell text (API 0.5), else the texts of its marks in their colors (", "
 /// between them), their labels as tooltip.
 fn plugin_cell(
@@ -147,7 +152,18 @@ fn plugin_cell(
     let key = super::plugin_order::key_of(&list.listing, &list.level, in_plugin, item);
     if let Some(text) = marks.cell(&column.plugin, &column.id, &key) {
         let (pos, align) = at(column.align);
-        painter.clipped(clip, |pt| pt.text(pos, align, text, Size::Body, p.text_secondary));
+        // The value of a field that is a number, a size or a time comes in digits and is shown by its kind.
+        let number = (column.kind != filemar_plugin_api::abi::FIELD_TEXT).then(|| text.parse::<i64>().ok()).flatten();
+        match number {
+            // Formatted into a buffer kept between cells: no allocation per cell.
+            Some(number) => NUMBER_CELL.with_borrow_mut(|shown| {
+                value_text(filemar_plugin_host::client::Value::Number(number), column.kind, shown);
+                painter.clipped(clip, |pt| pt.text(pos, align, shown, Size::Body, p.text_secondary));
+            }),
+            None => {
+                painter.clipped(clip, |pt| pt.text(pos, align, text, Size::Body, p.text_secondary));
+            }
+        }
         return;
     }
     let mut shown = marks.marks(&column.plugin, &column.id, &key).peekable();

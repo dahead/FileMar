@@ -1,9 +1,18 @@
 //! What a plugin shows in filemar's lists and navigation pane: columns, item marks with per-folder data (column
 //! text, name color, icon, overlay), icons.
 //!
-//! The API works per folder, never per row: a plugin hands over the marks of a whole folder at once
-//! ([`FmFolderData`]); filemar caches them and paints from the cache. Sorting, grouping and quick filters by a
-//! plugin's column (API 0.4, [`FmColumn::flags`]) work on that data too.
+//! The API works per folder, never per row: a plugin hands over what it knows about the items of a whole folder
+//! at once; filemar caches it and paints, sorts, groups and filters from the cache.
+//!
+//! In API 0.9 that is three calls, each replacing its part of the plugin's data of the folder and keeping the
+//! others: the marks of its items ([`super::FmHostApi::set_item_marks`], [`FmItemMark`]), the values its items
+//! have for one of the plugin's fields ([`super::FmHostApi::set_item_values`], [`FmItemValue`]) and the status
+//! bar text ([`super::FmHostApi::set_folder_status`]). An item is always named by its full path, a node by its
+//! path. A field ([`super::FmField`]) is a column in the folders where the plugin gave items values for it, or
+//! where its marks show their texts in it ([`FmMark::column`]).
+//!
+//! A plugin built for API 0.8 hands everything over in one [`FmFolderData`] and registers columns
+//! ([`FmColumn`]).
 
 use super::{FmStr, FmStrList};
 
@@ -115,7 +124,32 @@ pub struct FmIcon {
     pub drive_kinds: u32,
 }
 
-/// The plugin's data of one folder: the marks of its items, per-item cell texts and a status bar text.
+/// One mark of one item ([`super::FmHostApi::set_item_marks`]). An array element: walked by its `size`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmItemMark {
+    pub size: usize,
+    /// The item: its full path, the path of a node. One listed several times gets every mark listed for it, in
+    /// that order (the column shows their texts, the first mark with a color, icon or overlay gives it).
+    pub item: FmStr,
+    /// Id of a registered mark ([`FmMark`]); an unknown one is ignored.
+    pub mark: FmStr,
+}
+
+/// The value one item has for a field ([`super::FmHostApi::set_item_values`]). An array element: walked by its
+/// `size`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmItemValue {
+    pub size: usize,
+    /// The item: its full path, the path of a node.
+    pub item: FmStr,
+    /// Its value, of the kind the field takes; [`super::VALUE_NONE`]: none.
+    pub value: super::FmValue,
+}
+
+/// The data of one folder of a plugin built for API 0.8: the marks of its items, per-item cell texts and a status
+/// bar text.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmFolderData {

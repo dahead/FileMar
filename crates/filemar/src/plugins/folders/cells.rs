@@ -11,13 +11,14 @@ use gpui::{Rgba, SharedString};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Column id → item name → cell text.
-pub(super) type Cells = HashMap<String, HashMap<String, SharedString>>;
+/// Column id → item name → cell text. The texts of a column are shared with the data that replaced another part
+/// of the folder's.
+pub(super) type Cells = HashMap<String, Arc<HashMap<String, SharedString>>>;
 
 /// The cells of a folder data message by column (a later cell of the same item and column wins). Equal texts share
 /// one string: a column holds few distinct values (an initial, a state, a group) for many items.
 pub(super) fn by_column(cells: Vec<Cell>) -> Cells {
-    let mut out = Cells::new();
+    let mut out: HashMap<String, HashMap<String, SharedString>> = HashMap::new();
     let mut shared: HashMap<String, SharedString> = HashMap::new();
     for Cell { name, column, text } in cells {
         let text = match shared.get(&text) {
@@ -29,7 +30,7 @@ pub(super) fn by_column(cells: Vec<Cell>) -> Cells {
             None => out.entry(column).or_default().insert(name, text),
         };
     }
-    out
+    out.into_iter().map(|(column, texts)| (column, Arc::new(texts))).collect()
 }
 
 /// A distinct value of a plugin column in a folder.

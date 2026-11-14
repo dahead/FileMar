@@ -52,6 +52,10 @@ impl Plugins {
                 self.folders.set(&plugin, data, &self.view);
                 return Some(Notice::Repaint);
             }
+            HostEvent::FolderPart { plugin, folder, part } => {
+                self.folders.update(&plugin, folder, part, &self.view);
+                return Some(Notice::Repaint);
+            }
             HostEvent::FolderCleared { plugin, folder } => {
                 self.folders.clear(&plugin, &folder);
                 return Some(Notice::Repaint);

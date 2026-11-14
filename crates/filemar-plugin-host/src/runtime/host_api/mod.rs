@@ -7,6 +7,7 @@
 mod actions;
 mod args;
 mod file_answers;
+mod folder_parts;
 mod folders;
 mod form;
 mod general;
@@ -300,6 +301,9 @@ impl HostContext {
             select_all: select::select_all,
             select_none: select::select_none,
             select_invert: select::select_invert,
+            set_item_marks: folder_parts::set_item_marks,
+            set_item_values: folder_parts::set_item_values,
+            set_folder_status: folder_parts::set_folder_status,
         }
     }
 
