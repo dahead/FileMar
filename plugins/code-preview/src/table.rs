@@ -42,7 +42,7 @@ pub fn table(content: &str, separator: char) -> Table {
         }
         let style = if n == 0 { SpanStyle::Accent } else { SpanStyle::Text };
         let spans = if out.is_empty() { Vec::new() } else { vec![(out, style)] };
-        lines.push(DocLine { style: LineStyle::Mono, spans });
+        lines.push(DocLine { style: LineStyle::Mono, spans, image: None });
     }
     let total = content.lines().count();
     Table { lines, rows: total.saturating_sub(1), columns, cut: total > MAX_ROWS }

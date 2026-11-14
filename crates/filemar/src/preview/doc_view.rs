@@ -17,6 +17,11 @@ impl DocView {
         DocView(TextView { doc: Rc::new(doc), caption: None, list })
     }
 
+    /// The document's pictures (freed from the window's texture atlas when the document is no longer shown).
+    pub fn pictures(&self) -> Vec<std::sync::Arc<gpui::RenderImage>> {
+        self.0.doc.pictures().cloned().collect()
+    }
+
     /// The document, filling its parent and scrolling.
     pub fn element(&self, p: &'static Palette, window: &Window) -> AnyElement {
         super::render::text_view(&self.0, p, window)

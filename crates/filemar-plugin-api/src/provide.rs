@@ -92,6 +92,8 @@ pub enum LineStyle {
     Bullet(u8),
     Quote,
     Code,
+    /// A picture ([`DocLine::image`]); the line's spans are its caption.
+    Image,
 }
 
 /// How a run of text is set.
@@ -114,12 +116,21 @@ pub enum SpanStyle {
 pub struct DocLine {
     pub style: LineStyle,
     pub spans: Vec<(String, SpanStyle)>,
+    /// The picture of a line of the style [`LineStyle::Image`]; `None` for every other style.
+    pub image: Option<crate::Image>,
 }
 
 impl DocLine {
     /// A line of one run.
     pub fn new(style: LineStyle, text: impl Into<String>) -> DocLine {
-        DocLine { style, spans: vec![(text.into(), SpanStyle::Text)] }
+        DocLine { style, spans: vec![(text.into(), SpanStyle::Text)], image: None }
+    }
+
+    /// A picture with `caption` below it (empty: none).
+    pub fn picture(image: crate::Image, caption: impl Into<String>) -> DocLine {
+        let caption: String = caption.into();
+        let spans = if caption.is_empty() { Vec::new() } else { vec![(caption, SpanStyle::Secondary)] };
+        DocLine { style: LineStyle::Image, spans, image: Some(image) }
     }
 }
 
@@ -223,6 +234,8 @@ pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> 
 pub(crate) struct AbiLines {
     /// What `lines` point to.
     _spans: Vec<Vec<FmDocSpan>>,
+    /// The pictures the lines point to (one per line; unused for a line without one).
+    _images: Vec<abi::FmImage>,
     pub(crate) lines: Vec<FmDocLine>,
 }
 
@@ -234,8 +247,20 @@ impl AbiLines {
             style: *style as u32,
         };
         let spans: Vec<Vec<FmDocSpan>> = document.lines.iter().map(|l| l.spans.iter().map(span).collect()).collect();
-        let lines = document.lines.iter().zip(&spans).map(|(l, s)| doc_line(l.style, s)).collect();
-        AbiLines { _spans: spans, lines }
+        // A picture whose pixels do not fit its size is left out: the line shows its caption.
+        let fits = |i: &&crate::Image| i.rgba.len() == i.width as usize * i.height as usize * 4 && !i.rgba.is_empty();
+        let image = |l: &DocLine| {
+            let picture = l.image.as_ref().filter(|_| l.style == LineStyle::Image).filter(fits);
+            abi::FmImage {
+                size: size_of::<abi::FmImage>(),
+                width: picture.map_or(0, |i| i.width),
+                height: picture.map_or(0, |i| i.height),
+                rgba: picture.map_or(std::ptr::null(), |i| i.rgba.as_ptr()),
+            }
+        };
+        let images: Vec<abi::FmImage> = document.lines.iter().map(image).collect();
+        let lines = document.lines.iter().zip(&spans).zip(&images).map(|((l, s), i)| doc_line(l.style, s, i)).collect();
+        AbiLines { _spans: spans, _images: images, lines }
     }
 }
 
@@ -246,7 +271,7 @@ pub(crate) fn abi_rows(rows: &[(String, String)]) -> Vec<FmRow> {
     rows.iter().map(row).collect()
 }
 
-fn doc_line(style: LineStyle, spans: &[FmDocSpan]) -> FmDocLine {
+fn doc_line(style: LineStyle, spans: &[FmDocSpan], image: &abi::FmImage) -> FmDocLine {
     let (style, level) = match style {
         LineStyle::Body => (abi::LINE_BODY, 0),
         LineStyle::Mono => (abi::LINE_MONO, 0),
@@ -254,6 +279,9 @@ fn doc_line(style: LineStyle, spans: &[FmDocSpan]) -> FmDocLine {
         LineStyle::Bullet(l) => (abi::LINE_BULLET, u32::from(l)),
         LineStyle::Quote => (abi::LINE_QUOTE, 0),
         LineStyle::Code => (abi::LINE_CODE, 0),
+        LineStyle::Image if !image.rgba.is_null() => (abi::LINE_IMAGE, 0),
+        LineStyle::Image => (abi::LINE_BODY, 0),
     };
-    FmDocLine { size: size_of::<FmDocLine>(), style, level, spans: spans.as_ptr(), span_count: spans.len() }
+    let image = if style == abi::LINE_IMAGE { std::ptr::from_ref(image) } else { std::ptr::null() };
+    FmDocLine { size: size_of::<FmDocLine>(), style, level, spans: spans.as_ptr(), span_count: spans.len(), image }
 }

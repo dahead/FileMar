@@ -116,7 +116,11 @@ impl CodePreview {
     }
 
     fn failure(&self, text: &str, error: &str) -> (Vec<DocLine>, bool, String) {
-        let line = DocLine { style: LineStyle::Body, spans: vec![(self.tf(text, &[error]), SpanStyle::Secondary)] };
+        let line = DocLine {
+            style: LineStyle::Body,
+            spans: vec![(self.tf(text, &[error]), SpanStyle::Secondary)],
+            image: None,
+        };
         (vec![line], true, String::new())
     }
 

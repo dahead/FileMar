@@ -83,6 +83,11 @@ pub const LINE_BULLET: u32 = 3;
 pub const LINE_QUOTE: u32 = 4;
 /// A line of a code block (monospace on a tinted background).
 pub const LINE_CODE: u32 = 5;
+/// A picture (API 0.9): [`FmDocLine::image`], drawn at its size and scaled down where the view is narrower; the
+/// spans are its caption below it (may be none).
+pub const LINE_IMAGE: u32 = 6;
+/// Most bytes of pixels the images of one document hold together.
+pub const DOC_IMAGES_MAX_BYTES: usize = 64 << 20;
 
 /// [`FmDocSpan::style`]: normal text.
 pub const SPAN_TEXT: u32 = 0;
@@ -119,6 +124,9 @@ pub struct FmDocLine {
     pub level: u32,
     pub spans: *const FmDocSpan,
     pub span_count: usize,
+    /// [`LINE_IMAGE`]: the picture, borrowed for the call; null for every other style (API 0.9). A document has
+    /// no tables: rows and columns are nodes with fields, shown in a list.
+    pub image: *const super::FmImage,
 }
 
 /// A row of a Properties section.

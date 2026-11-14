@@ -94,6 +94,9 @@ impl FileView {
 impl Render for FileView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = theme::palette(Shared::get(cx).settings.theme, window);
+        for image in self.retired.drain(..) {
+            let _ = window.drop_image(image);
+        }
         let bar = self.bar(p, cx);
         let content = self.content(p, window);
         div()

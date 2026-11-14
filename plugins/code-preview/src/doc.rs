@@ -39,7 +39,7 @@ impl Builder {
     /// Ends the current line; every line is set in the monospace font.
     pub fn end_line(&mut self) {
         let spans = std::mem::take(&mut self.spans);
-        self.lines.push(DocLine { style: LineStyle::Mono, spans });
+        self.lines.push(DocLine { style: LineStyle::Mono, spans, image: None });
     }
 
     /// The lines; a trailing line break leaves no empty last line (like an editor).
@@ -54,7 +54,7 @@ impl Builder {
 /// A trailing note in the secondary color, after an empty line.
 pub fn note(lines: &mut Vec<DocLine>, text: String) {
     lines.push(DocLine::default());
-    lines.push(DocLine { style: LineStyle::Body, spans: vec![(text, SpanStyle::Secondary)] });
+    lines.push(DocLine { style: LineStyle::Body, spans: vec![(text, SpanStyle::Secondary)], image: None });
 }
 
 #[cfg(test)]

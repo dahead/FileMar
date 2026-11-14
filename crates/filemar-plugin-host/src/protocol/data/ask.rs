@@ -154,7 +154,8 @@ impl Answer {
             Answer::Image { rgba, .. } => rgba.0.len() + 21,
             Answer::Document { lines, caption, .. } => {
                 let spans = |l: &super::DocLine| l.spans.iter().map(|(text, _)| text.len() + 10).sum::<usize>();
-                lines.iter().map(|l| spans(l) + 15).sum::<usize>() + caption.len() + 15
+                let image = |l: &super::DocLine| l.image.as_ref().map_or(1, |i| i.rgba.0.len() + 16);
+                lines.iter().map(|l| spans(l) + image(l) + 15).sum::<usize>() + caption.len() + 15
             }
             Answer::Rows(rows) => rows.iter().map(|(label, value)| label.len() + value.len() + 10).sum::<usize>() + 10,
             Answer::Text(t) => t.text.len() + t.caption.len() + 15,
@@ -186,7 +187,8 @@ mod tests {
                     crate::protocol::DocLine {
                         style: 1,
                         level: 2,
-                        spans: vec![(long.clone(), 3), ("x".into(), 1)]
+                        spans: vec![(long.clone(), 3), ("x".into(), 1)],
+                        image: Some(crate::protocol::DocImage { width: 3, height: 2, rgba: vec![9; 24].into() }),
                     };
                     50
                 ],

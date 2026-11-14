@@ -23,11 +23,15 @@ pub fn markdown(text: &str) -> Vec<DocLine> {
         } else if let Some(item) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
             // Two spaces of indentation are one step.
             let level = ((line.len() - trimmed.len()) / 2).min(8) as u8;
-            DocLine { style: LineStyle::Bullet(level), spans: inline(item) }
+            DocLine { style: LineStyle::Bullet(level), spans: inline(item), image: None }
         } else if let Some(quote) = trimmed.strip_prefix('>') {
-            DocLine { style: LineStyle::Quote, spans: vec![(quote.trim_start().to_owned(), SpanStyle::Secondary)] }
+            DocLine {
+                style: LineStyle::Quote,
+                spans: vec![(quote.trim_start().to_owned(), SpanStyle::Secondary)],
+                image: None,
+            }
         } else {
-            DocLine { style: LineStyle::Body, spans: inline(line) }
+            DocLine { style: LineStyle::Body, spans: inline(line), image: None }
         };
         lines.push(doc_line);
     }

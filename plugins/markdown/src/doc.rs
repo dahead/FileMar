@@ -31,7 +31,7 @@ pub fn build(host: &Host, path: &str, limits: Limits) -> io::Result<Document> {
     if truncated {
         let note = host.translate("Only the beginning of the file is shown.");
         lines.push(DocLine::default());
-        lines.push(DocLine { style: LineStyle::Body, spans: vec![(note, SpanStyle::Secondary)] });
+        lines.push(DocLine { style: LineStyle::Body, spans: vec![(note, SpanStyle::Secondary)], image: None });
     }
     Ok(Document { lines, wrap: true })
 }

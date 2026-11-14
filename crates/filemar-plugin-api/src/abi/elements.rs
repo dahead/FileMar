@@ -105,6 +105,7 @@ macro_rules! grown {
 grown!(
     FmPluginApi => children,
     FmIcon => dark,
+    FmDocLine => image,
 );
 
 growable!(
@@ -173,7 +174,6 @@ growable!(
     FmColumn,
     FmCommand,
     FmCommandInfo,
-    FmDocLine,
     FmDocSpan,
     FmFileOperation,
     FmFolderData,

@@ -27,6 +27,16 @@ pub struct DocLine {
     pub style: u32,
     pub level: u32,
     pub spans: Vec<(String, u32)>,
+    /// `LINE_IMAGE`: the picture.
+    pub image: Option<DocImage>,
+}
+
+/// A picture of a document: straight RGBA, `width * height * 4` bytes.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DocImage {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: super::Blob,
 }
 
 /// A provider's answer; see `filemar_plugin_api::abi::FmProvided`.

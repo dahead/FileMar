@@ -161,8 +161,11 @@ impl Preview {
 
     fn set_content(&mut self, content: Content) {
         self.native_area.set(None);
-        if let Content::Image(old) = std::mem::replace(&mut self.content, content) {
-            self.retired.push(old.image);
+        match std::mem::replace(&mut self.content, content) {
+            Content::Image(old) => self.retired.push(old.image),
+            // The pictures of a plugin's document.
+            Content::Text(old) => self.retired.extend(old.doc.pictures().cloned()),
+            _ => {}
         }
     }
 

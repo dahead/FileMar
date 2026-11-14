@@ -140,7 +140,7 @@ fn each_request_about_a_file_reaches_its_function_and_takes_its_answers() {
     assert_eq!(outcome(&sent, 4), (None, false), "a refused request has no answer");
     assert_eq!(outcome(&sent, 5), (Some(&image(2)), true), "a text and a short image were refused first");
     assert_eq!(outcome(&sent, 6), (Some(&image(1)), true));
-    let line = DocLine { style: LINE_HEADING, level: 2, spans: vec![("/a.md".into(), 0)] };
+    let line = DocLine { style: LINE_HEADING, level: 2, spans: vec![("/a.md".into(), 0)], image: None };
     let document = Answer::Document { lines: vec![line], wrap: true, caption: "1 line".into() };
     assert_eq!(outcome(&sent, 7), (Some(&document), true));
     let rows = Answer::Rows(vec![("Item".into(), "/a.md".into()), ("Items".into(), "2".into())]);

@@ -212,6 +212,7 @@ pub fn provide(host: Host, request: &ProvideRequest<'_>) -> Option<Provided> {
             lines.push(DocLine {
                 style: LineStyle::Body,
                 spans: vec![("Shown by the ".into(), SpanStyle::Text), ("fault plugin".into(), SpanStyle::Accent)],
+                image: None,
             });
             lines.extend(body.lines().map(|l| DocLine::new(LineStyle::Code, l)));
             let caption = format!("{} lines", body.lines().count());

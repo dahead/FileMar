@@ -2,7 +2,7 @@
 //! against the limits filemar draws within.
 
 use super::worker::Running;
-use crate::protocol::{self, DocLine, LogLevel, ProvideRequest, Provided};
+use crate::protocol::{self, DocImage, DocLine, LogLevel, ProvideRequest, Provided};
 use filemar_plugin_api::abi::{
     self, DATA_DOCUMENT, DATA_IMAGE, DATA_ROWS, FmProvideRequest, FmProvided, FmStr, FmStrList, IMAGE_MAX_SIZE,
     LINE_CODE, SPAN_COMMENT, TEXT_EDITABLE, TEXT_MAX_BYTES,
@@ -149,6 +149,8 @@ pub(crate) unsafe fn copy_lines(lines: *const abi::FmDocLine, count: usize) -> R
     let malformed = || "malformed answer".to_owned();
     // SAFETY: `count` lines (caller).
     let lines = unsafe { abi::elements(lines, count) }.ok_or_else(malformed)?;
+    // Bytes of pixels the document's pictures hold so far.
+    let mut pixels = 0;
     lines
         .map(|l| {
             // SAFETY: `span_count` spans (caller).
@@ -157,7 +159,28 @@ pub(crate) unsafe fn copy_lines(lines: *const abi::FmDocLine, count: usize) -> R
                 // SAFETY: a span's text is readable for the call (caller).
                 .map(|s| Ok((unsafe { string(s.text) }?.replace(['\n', '\r'], " "), s.style.min(SPAN_COMMENT))))
                 .collect::<Result<_, String>>()?;
-            Ok(DocLine { style: l.style.min(LINE_CODE), level: l.level.min(8), spans })
+            // A picture; a line that says it is one and has none is body text.
+            let image = match l.style == abi::LINE_IMAGE && !l.image.is_null() {
+                // SAFETY: the line's image is readable for the call, its pixels as well (caller).
+                true => Some(unsafe {
+                    let i = abi::read_struct(l.image).ok_or_else(malformed)?;
+                    DocImage { width: i.width, height: i.height, rgba: copy_image(i.width, i.height, i.rgba)?.into() }
+                }),
+                false => None,
+            };
+            pixels += image.as_ref().map_or(0, |i| i.rgba.0.len());
+            if pixels > abi::DOC_IMAGES_MAX_BYTES {
+                return Err(format!(
+                    "the pictures of a document hold more than {} MB",
+                    abi::DOC_IMAGES_MAX_BYTES >> 20
+                ));
+            }
+            let style = match l.style {
+                abi::LINE_IMAGE if image.is_some() => abi::LINE_IMAGE,
+                abi::LINE_IMAGE => abi::LINE_BODY,
+                other => other.min(LINE_CODE),
+            };
+            Ok(DocLine { style, level: l.level.min(8), spans, image })
         })
         .collect()
 }
@@ -195,7 +218,10 @@ mod tests {
         let answers = [
             Provided::Image { width: 64, height: 64, rgba: vec![7; 64 * 64 * 4] },
             Provided::Document {
-                lines: vec![DocLine { style: 1, level: 2, spans: vec![(long.clone(), 3), ("x".into(), 1)] }; 50],
+                lines: vec![
+                    DocLine { style: 1, level: 2, spans: vec![(long.clone(), 3), ("x".into(), 1)], image: None };
+                    50
+                ],
                 wrap: true,
                 caption: "c".into(),
             },
@@ -209,5 +235,31 @@ mod tests {
             let encoded = postcard::to_allocvec(answer).unwrap().len();
             assert!(wire_size(answer) >= encoded, "{answer:?}: {} < {encoded}", wire_size(answer));
         }
+    }
+
+    #[test]
+    fn a_picture_of_a_document_is_copied_with_its_caption_and_one_without_pixels_is_body_text() {
+        let pixels = [7u8; 8];
+        let image = abi::FmImage { size: size_of::<abi::FmImage>(), width: 2, height: 1, rgba: pixels.as_ptr() };
+        let span = abi::FmDocSpan { size: size_of::<abi::FmDocSpan>(), text: FmStr::new("cap"), style: 0 };
+        let line = abi::FmDocLine {
+            size: size_of::<abi::FmDocLine>(),
+            style: abi::LINE_IMAGE,
+            level: 0,
+            spans: &span,
+            span_count: 1,
+            image: &image,
+        };
+        // SAFETY: the line and what it points to live for the test.
+        let lines = unsafe { copy_lines(&line, 1) }.unwrap();
+        let copied = lines[0].image.as_ref().map(|i| (i.width, i.height, i.rgba.0.len()));
+        assert_eq!((lines[0].style, copied, lines[0].spans[0].0.as_str()), (abi::LINE_IMAGE, Some((2, 1, 8)), "cap"));
+        let empty = abi::FmDocLine { image: std::ptr::null(), ..line };
+        // SAFETY: as above.
+        let lines = unsafe { copy_lines(&empty, 1) }.unwrap();
+        assert_eq!((lines[0].style, lines[0].image.is_none()), (abi::LINE_BODY, true));
+        let huge = abi::FmImage { width: IMAGE_MAX_SIZE + 1, ..image };
+        // SAFETY: as above; the pixels are not read for a size that is refused.
+        assert!(unsafe { copy_lines(&abi::FmDocLine { image: &huge, ..line }, 1) }.is_err());
     }
 }

@@ -41,6 +41,23 @@ pub struct DocLine {
     /// Runs as (byte length, kind), covering `text`.
     pub spans: Vec<(u32, Tok)>,
     pub style: LineStyle,
+    /// A picture of a plugin's document, drawn above the line's text (its caption).
+    pub picture: Option<Picture>,
+}
+
+/// A picture in a document, as GPUI draws it.
+#[derive(Clone)]
+pub struct Picture {
+    pub image: std::sync::Arc<gpui::RenderImage>,
+    /// Its size in pixels.
+    pub size: (u32, u32),
+}
+
+impl TextDoc {
+    /// The pictures of the document (to free them from a window's texture atlas when it is no longer shown).
+    pub fn pictures(&self) -> impl Iterator<Item = &std::sync::Arc<gpui::RenderImage>> {
+        self.lines.iter().filter_map(|l| l.picture.as_ref().map(|p| &p.image))
+    }
 }
 
 pub struct TextDoc {
@@ -58,16 +75,23 @@ pub struct DocBuilder {
     spans: Vec<(u32, Tok)>,
     style: LineStyle,
     max_chars: usize,
+    /// The picture of the current line.
+    picture: Option<Picture>,
 }
 
 impl DocBuilder {
     pub fn new(style: LineStyle) -> Self {
-        DocBuilder { lines: Vec::new(), text: String::new(), spans: Vec::new(), style, max_chars: 0 }
+        DocBuilder { lines: Vec::new(), text: String::new(), spans: Vec::new(), style, max_chars: 0, picture: None }
     }
 
     /// Style of the current line.
     pub fn style(&mut self, style: LineStyle) {
         self.style = style;
+    }
+
+    /// The current line shows `picture` above its text.
+    pub fn picture(&mut self, picture: Picture) {
+        self.picture = Some(picture);
     }
 
     /// Appends `s` (may contain line breaks) as `tok`.
@@ -99,11 +123,12 @@ impl DocBuilder {
         let text = std::mem::take(&mut self.text);
         self.max_chars = self.max_chars.max(text.chars().count());
         let spans = std::mem::take(&mut self.spans);
-        self.lines.push(DocLine { text: text.into(), spans, style: self.style });
+        let picture = self.picture.take();
+        self.lines.push(DocLine { text: text.into(), spans, style: self.style, picture });
     }
 
     pub fn finish(mut self, wrap: bool) -> TextDoc {
-        if !self.text.is_empty() || !self.spans.is_empty() {
+        if !self.text.is_empty() || !self.spans.is_empty() || self.picture.is_some() {
             self.end_line();
         }
         // A trailing line break leaves no empty last line (like an editor).

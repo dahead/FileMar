@@ -67,6 +67,8 @@ pub struct FileView {
     focus: FocusHandle,
     /// Gone with the tab: a worker that waits for a plugin's answer gives up.
     alive: std::sync::Arc<()>,
+    /// Pictures of a document no longer shown: freed from the window's texture atlas at the next draw.
+    retired: Vec<std::sync::Arc<gpui::RenderImage>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -96,6 +98,7 @@ impl FileView {
             note: None,
             focus: cx.focus_handle(),
             alive: std::sync::Arc::default(),
+            retired: Vec::new(),
             _subscriptions: Vec::new(),
         };
         view.load(false, cx);
@@ -193,6 +196,9 @@ impl FileView {
     fn loaded(&mut self, answer: Answer, cx: &mut Context<Self>) {
         self.busy = false;
         self.note = None;
+        if let Body::Doc(old) = &self.body {
+            self.retired.extend(old.pictures());
+        }
         match answer {
             Answer::Plugin(PluginAnswer::Text(Text { text, editable, caption })) => {
                 self.caption = caption;

@@ -9,7 +9,8 @@ use filemar_core::i18n::t;
 use filemar_platform::preview_host::HostState;
 use gpui::{
     AnyElement, App, Context, Font, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
-    StatefulInteractiveElement as _, Styled as _, StyledText, TextRun, Window, canvas, div, list, px, relative, rgb,
+    StatefulInteractiveElement as _, Styled as _, StyledImage as _, StyledText, TextRun, Window, canvas, div, list, px,
+    relative, rgb,
 };
 use std::rc::Rc;
 
@@ -39,7 +40,7 @@ fn color(tok: Tok, p: &Palette) -> Rgba {
 }
 
 /// One line of a text preview.
-fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font) -> AnyElement {
+fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font, scale: f32) -> AnyElement {
     let base = if line.style == LineStyle::Mono { mono } else { body };
     let runs: Vec<TextRun> = line
         .spans
@@ -80,12 +81,23 @@ fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font) -> AnyEle
         runs
     };
     let line_height = if line.style == LineStyle::Mono { 1.25 } else { 1.4 };
-    div()
+    let text_line = div()
         .pl(px(indent))
         .text_size(px(size))
         .line_height(relative(line_height))
-        .child(StyledText::new(text).with_runs(runs))
-        .into_any_element()
+        .child(StyledText::new(text).with_runs(runs));
+    let Some(picture) = &line.picture else { return text_line.into_any_element() };
+    // A picture at its size (in points at the window's scale), scaled down where the view is narrower; its
+    // caption, if it has one, below it.
+    let (width, height) = (picture.size.0 as f32 / scale, picture.size.1 as f32 / scale);
+    let image = gpui::img(picture.image.clone())
+        .w(px(width))
+        .max_w_full()
+        .h_auto()
+        .max_h(px(height))
+        .object_fit(gpui::ObjectFit::ScaleDown);
+    let caption = (!line.text.is_empty()).then_some(text_line);
+    div().flex().flex_col().gap(px(2.0)).py(px(4.0)).child(image).children(caption).into_any_element()
 }
 
 pub(super) fn text_view(view: &TextView, p: &'static Palette, window: &Window) -> AnyElement {
@@ -103,8 +115,7 @@ pub(super) fn text_view(view: &TextView, p: &'static Palette, window: &Window) -
                 .child(t("Only the beginning of the file is shown."))
                 .into_any_element();
         }
-        let _ = window;
-        let el = line_element(&doc.lines[i], p, &body, &mono);
+        let el = line_element(&doc.lines[i], p, &body, &mono, window.scale_factor());
         if wrap { el } else { div().whitespace_nowrap().child(el).into_any_element() }
     })
     .size_full();

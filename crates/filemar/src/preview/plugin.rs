@@ -56,6 +56,14 @@ pub(super) fn document(lines: &[DocLine], wrap: bool) -> TextDoc {
             _ => (LineStyle::Body, false),
         };
         b.style(style);
+        // A picture, converted to what GPUI draws; its spans are the caption below it.
+        if let Some(image) = &line.image {
+            let image =
+                filemar_platform::Image { width: image.width, height: image.height, rgba: image.rgba.0.clone() };
+            if let Loaded::Image { image, size, .. } = image_loaded(image, None) {
+                b.picture(super::doc::Picture { image, size });
+            }
+        }
         if line.style == LINE_BULLET {
             b.push("•  ", Tok::Secondary);
         }
@@ -74,14 +82,30 @@ mod tests {
     #[test]
     fn plugin_lines_keep_their_styles() {
         let lines = vec![
-            DocLine { style: LINE_HEADING, level: 1, spans: vec![("Title".into(), 0)] },
-            DocLine { style: LINE_BULLET, level: 1, spans: vec![("item".into(), SPAN_ACCENT)] },
-            DocLine { style: LINE_CODE, level: 0, spans: vec![("let x = 1;".into(), SPAN_KEYWORD)] },
+            DocLine { style: LINE_HEADING, level: 1, spans: vec![("Title".into(), 0)], image: None },
+            DocLine { style: LINE_BULLET, level: 1, spans: vec![("item".into(), SPAN_ACCENT)], image: None },
+            DocLine { style: LINE_CODE, level: 0, spans: vec![("let x = 1;".into(), SPAN_KEYWORD)], image: None },
         ];
         let doc = document(&lines, true);
         assert_eq!(doc.lines[0].style, LineStyle::Heading(1));
         assert_eq!((doc.lines[1].style, doc.lines[1].text.as_ref()), (LineStyle::Bullet(2), "•  item"));
         assert_eq!(doc.lines[1].spans, [(5, Tok::Secondary), (4, Tok::Accent)]);
         assert_eq!(doc.lines[2].spans[0].1, Tok::CodeBlock);
+    }
+
+    #[test]
+    fn a_picture_of_a_plugins_document_is_a_line_with_its_caption() {
+        use filemar_plugin_host::client::DocImage;
+        let image = DocImage { width: 2, height: 1, rgba: vec![9; 8].into() };
+        let picture = DocLine {
+            style: filemar_plugin_api::abi::LINE_IMAGE,
+            level: 0,
+            spans: vec![("A chart".into(), SPAN_SECONDARY)],
+            image: Some(image),
+        };
+        let doc = document(&[picture, DocLine::default()], true);
+        let shown = doc.lines[0].picture.as_ref().map(|p| p.size);
+        assert_eq!((shown, doc.lines[0].text.as_ref(), doc.lines.len()), (Some((2, 1)), "A chart", 2));
+        assert_eq!((doc.lines[1].picture.is_none(), doc.pictures().count()), (true, 1));
     }
 }
