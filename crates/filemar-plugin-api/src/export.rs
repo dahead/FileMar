@@ -5,7 +5,8 @@ use crate::abi::{
 };
 use crate::provide::{ProvideRequest, Provided, hand_over};
 use crate::{Address, Answer, Bytes, Children, ChildrenRequest, DescribeRequest, Description, Event, Host, Node};
-use crate::{ReadRequest, ResolveRequest, StatRequest, WriteRequest};
+use crate::{IconRequest, Image, Preview, PreviewRequest, PropertiesRequest, SaveRequest, TabContent};
+use crate::{ReadRequest, ResolveRequest, StatRequest, ThumbnailRequest, ViewerRequest, WriteRequest};
 use std::any::Any;
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -32,10 +33,11 @@ pub trait Plugin: Sized + Send + 'static {
         let _ = event;
     }
 
-    /// Answers one of the plugin's providers ([`Host::register_provider`]): an image, a document or rows; `None`:
-    /// nothing to show (filemar uses its own). Also lists the plugin's virtual folders
+    /// API 0.8: answers one of the plugin's providers ([`Host::register_provider`]) – an image, a document or
+    /// rows; `None`: nothing to show (filemar uses its own) – and lists the plugin's virtual folders
     /// ([`Host::register_virtual_folder`], kind [`crate::ProviderKind::Folder`]) with [`Provided::Items`]. Called on
-    /// the plugin's thread like a command: must return quickly. Requests about nodes have methods of their own.
+    /// the plugin's thread like a command: must return quickly. A plugin of API 0.9 is asked about files and
+    /// nodes with the methods below instead.
     fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
         let _ = request;
         None
@@ -76,6 +78,42 @@ pub trait Plugin: Sized + Send + 'static {
 
     /// Takes bytes into a node; its type needs `can_write`.
     fn write(&mut self, request: &WriteRequest<'_>) -> Answer<()> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// The icon of a file type one of the plugin's icon providers is registered for.
+    fn icon(&mut self, request: &IconRequest<'_>) -> Answer<Image> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// The thumbnail of a file.
+    fn thumbnail(&mut self, request: &ThumbnailRequest<'_>) -> Answer<Image> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// The preview of a file or folder: an image or a document.
+    fn preview(&mut self, request: &PreviewRequest<'_>) -> Answer<Preview> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// The label / value rows of the provider's Properties section; none: the section is not shown.
+    fn properties(&mut self, request: &PropertiesRequest<'_>) -> Answer<Vec<(String, String)>> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// What a file's own tab shows: its text or a read-only document.
+    fn viewer(&mut self, request: &ViewerRequest<'_>) -> Answer<TabContent> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// Writes the text edited in a file's tab to the file.
+    fn save(&mut self, request: &SaveRequest<'_>) -> Answer<()> {
         let _ = request;
         Answer::Refused
     }
@@ -203,6 +241,12 @@ pub unsafe fn init<P: Plugin>(host: *const FmHostApi) -> *const FmPluginApi {
             stat: Some(crate::ask::stat::<P>),
             read: Some(crate::ask::read::<P>),
             write: Some(crate::ask::write::<P>),
+            icon: Some(crate::ask::icon::<P>),
+            thumbnail: Some(crate::ask::thumbnail::<P>),
+            preview: Some(crate::ask::preview::<P>),
+            properties: Some(crate::ask::properties::<P>),
+            viewer: Some(crate::ask::viewer::<P>),
+            save: Some(crate::ask::save::<P>),
         },
         host,
         plugin,

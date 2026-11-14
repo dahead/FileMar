@@ -1,4 +1,4 @@
-//! Previews from plugins (API 0.3): on the preview worker, a plugin that provides previews for the item's type is
+//! Previews from plugins: on the preview worker, a plugin that provides previews for the item's type is
 //! asked first; its image or styled document is turned into what the preview draws.
 
 use super::doc::{DocBuilder, LineStyle, TextDoc, Tok};
@@ -8,7 +8,7 @@ use filemar_plugin_api::abi::{
     LINE_BULLET, LINE_CODE, LINE_HEADING, LINE_MONO, LINE_QUOTE, PROVIDER_PREVIEW, SPAN_ACCENT, SPAN_CODE,
     SPAN_COMMENT, SPAN_KEYWORD, SPAN_NUMBER, SPAN_SECONDARY, SPAN_STRING,
 };
-use filemar_plugin_host::client::{DocLine, Provided};
+use filemar_plugin_host::client::{Answer, DocLine};
 use std::path::Path;
 
 /// The plugin's preview of `path`, if a plugin provides one for its type and hands one over.
@@ -16,18 +16,16 @@ pub fn load(path: &Path, ext: &str, is_dir: bool) -> Option<Loaded> {
     if !providers::has(PROVIDER_PREVIEW, ext, is_dir) {
         return None;
     }
-    match providers::ask(PROVIDER_PREVIEW, path, ext, is_dir, 0)? {
-        Provided::Image { width, height, rgba } => {
-            Some(image_loaded(filemar_platform::Image { width, height, rgba }, None))
+    match providers::preview(path, ext, is_dir)? {
+        Answer::Image { width, height, rgba } => {
+            Some(image_loaded(filemar_platform::Image { width, height, rgba: rgba.0 }, None))
         }
-        Provided::Document { lines, wrap, caption } => Some(Loaded::Text {
+        Answer::Document { lines, wrap, caption } => Some(Loaded::Text {
             doc: document(&lines, wrap),
             truncated: false,
             caption: (!caption.is_empty()).then_some(caption),
         }),
-        Provided::Rows(_) | Provided::Items { .. } | Provided::Text { .. } | Provided::Saved | Provided::Error(_) => {
-            None
-        }
+        _ => None,
     }
 }
 

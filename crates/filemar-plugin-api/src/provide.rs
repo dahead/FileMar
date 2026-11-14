@@ -182,7 +182,7 @@ pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> 
         flags: 0,
     };
     // Kept alive until `f` returned.
-    let (mut spans, mut lines, mut rows): (Vec<Vec<FmDocSpan>>, Vec<FmDocLine>, Vec<FmRow>) = Default::default();
+    let (mut lines, mut rows): (AbiLines, Vec<FmRow>) = Default::default();
     let (mut items, mut selection): (Vec<FmStr>, Vec<FmStr>) = Default::default();
     let strs = |list: &[String]| -> Vec<FmStr> { list.iter().map(|p| FmStr::new(p)).collect() };
     match data {
@@ -193,27 +193,12 @@ pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> 
             (raw.kind, raw.width, raw.height, raw.rgba) = (abi::DATA_IMAGE, *width, *height, rgba.as_ptr());
         }
         Provided::Document { document, caption } => {
-            spans = document
-                .lines
-                .iter()
-                .map(|l| {
-                    l.spans
-                        .iter()
-                        .map(|(t, s)| FmDocSpan { size: size_of::<FmDocSpan>(), text: FmStr::new(t), style: *s as u32 })
-                        .collect()
-                })
-                .collect();
-            lines = document.lines.iter().zip(&spans).map(|(l, s)| doc_line(l.style, s)).collect();
-            (raw.kind, raw.lines, raw.line_count) = (abi::DATA_DOCUMENT, lines.as_ptr(), lines.len());
+            lines = AbiLines::new(document);
+            (raw.kind, raw.lines, raw.line_count) = (abi::DATA_DOCUMENT, lines.lines.as_ptr(), lines.lines.len());
             (raw.wrap, raw.caption) = (u32::from(document.wrap), FmStr::new(caption));
         }
         Provided::Rows(r) => {
-            let row = |(l, v): &(String, String)| FmRow {
-                size: size_of::<FmRow>(),
-                label: FmStr::new(l),
-                value: FmStr::new(v),
-            };
-            rows = r.iter().map(row).collect();
+            rows = abi_rows(r);
             (raw.kind, raw.rows, raw.row_count) = (abi::DATA_ROWS, rows.as_ptr(), rows.len());
         }
         Provided::Items { paths, status, selected } => {
@@ -229,8 +214,36 @@ pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> 
         Provided::Error(reason) => (raw.kind, raw.caption) = (abi::DATA_ERROR, FmStr::new(reason)),
     }
     let result = f(&raw);
-    drop((spans, lines, rows, items, selection));
+    drop((lines, rows, items, selection));
     Some(result)
+}
+
+/// The lines of a document in the ABI's form; they point into the document, which must outlive them.
+#[derive(Default)]
+pub(crate) struct AbiLines {
+    /// What `lines` point to.
+    _spans: Vec<Vec<FmDocSpan>>,
+    pub(crate) lines: Vec<FmDocLine>,
+}
+
+impl AbiLines {
+    pub(crate) fn new(document: &Document) -> AbiLines {
+        let span = |(text, style): &(String, SpanStyle)| FmDocSpan {
+            size: size_of::<FmDocSpan>(),
+            text: FmStr::new(text),
+            style: *style as u32,
+        };
+        let spans: Vec<Vec<FmDocSpan>> = document.lines.iter().map(|l| l.spans.iter().map(span).collect()).collect();
+        let lines = document.lines.iter().zip(&spans).map(|(l, s)| doc_line(l.style, s)).collect();
+        AbiLines { _spans: spans, lines }
+    }
+}
+
+/// Label / value rows in the ABI's form; they point into `rows`.
+pub(crate) fn abi_rows(rows: &[(String, String)]) -> Vec<FmRow> {
+    let row =
+        |(l, v): &(String, String)| FmRow { size: size_of::<FmRow>(), label: FmStr::new(l), value: FmStr::new(v) };
+    rows.iter().map(row).collect()
 }
 
 fn doc_line(style: LineStyle, spans: &[FmDocSpan]) -> FmDocLine {

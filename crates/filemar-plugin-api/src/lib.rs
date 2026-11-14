@@ -35,6 +35,7 @@ pub mod abi;
 mod ask;
 mod event;
 mod export;
+mod file;
 pub mod files;
 mod host;
 mod node;
@@ -43,6 +44,10 @@ mod request;
 
 pub use event::{AppEvent, Event, FolderReason, OperationResult};
 pub use export::{Invocation, Plugin};
+pub use file::{
+    IconRequest, Image, Preview, PreviewRequest, PropertiesRequest, SaveRequest, TabContent, Text, ThumbnailRequest,
+    ViewerRequest,
+};
 pub use host::{
     Align, ArchiveFormat, Attributes, Button, Clipboard, Color, Column, Command, CommandInfo, Conflict, Dialog,
     DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, FileOperation, FolderData, FormField,

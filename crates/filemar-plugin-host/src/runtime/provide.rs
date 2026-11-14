@@ -85,40 +85,17 @@ pub(crate) unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, S
     };
     match d.kind {
         DATA_IMAGE => {
-            let sizes = 1..=IMAGE_MAX_SIZE;
-            if !sizes.contains(&d.width) || !sizes.contains(&d.height) || d.rgba.is_null() {
-                return Err(format!("image of {} × {} pixels", d.width, d.height));
-            }
-            let len = d.width as usize * d.height as usize * 4;
-            // SAFETY: `width * height * 4` readable bytes (ABI contract).
-            let rgba = unsafe { std::slice::from_raw_parts(d.rgba, len) }.to_vec();
+            // SAFETY: as above.
+            let rgba = unsafe { copy_image(d.width, d.height, d.rgba) }?;
             Ok(Some(Provided::Image { width: d.width, height: d.height, rgba }))
         }
         DATA_DOCUMENT => {
-            if d.line_count > MAX_LINES {
-                return Err(format!("more than {MAX_LINES} lines"));
-            }
-            let malformed = || "malformed answer".to_owned();
-            // SAFETY: `line_count` lines (ABI contract).
-            let lines = unsafe { abi::elements(d.lines, d.line_count) }.ok_or_else(malformed)?;
-            let lines = lines
-                .map(|l| {
-                    // SAFETY: `span_count` spans (ABI contract).
-                    let spans = unsafe { abi::elements(l.spans, l.span_count) }.ok_or_else(malformed)?;
-                    let spans = spans
-                        .map(|s| Ok((text(s.text)?.replace(['\n', '\r'], " "), s.style.min(SPAN_COMMENT))))
-                        .collect::<Result<_, String>>()?;
-                    Ok(DocLine { style: l.style.min(LINE_CODE), level: l.level.min(8), spans })
-                })
-                .collect::<Result<_, String>>()?;
+            // SAFETY: as above.
+            let lines = unsafe { copy_lines(d.lines, d.line_count) }?;
             Ok(Some(Provided::Document { lines, wrap: d.wrap != 0, caption: text(d.caption)? }))
         }
-        DATA_ROWS => {
-            // SAFETY: `row_count` rows (ABI contract).
-            let rows = unsafe { abi::elements(d.rows, d.row_count.min(MAX_ROWS)) }.ok_or("malformed answer")?;
-            let rows = rows.map(|r| Ok((text(r.label)?, text(r.value)?))).collect::<Result<_, String>>()?;
-            Ok(Some(Provided::Rows(rows)))
-        }
+        // SAFETY: as above.
+        DATA_ROWS => Ok(Some(Provided::Rows(unsafe { copy_rows(d.rows, d.row_count) }?))),
         abi::DATA_ITEMS => {
             if d.items.len > MAX_ITEMS || d.selected.len > MAX_ITEMS {
                 return Err(format!("more than {MAX_ITEMS} items"));
@@ -130,17 +107,82 @@ pub(crate) unsafe fn copy(data: *const FmProvided) -> Result<Option<Provided>, S
             Ok(Some(Provided::Items { paths, status: text(d.caption)?, selected }))
         }
         abi::DATA_TEXT => {
-            if d.text.len > TEXT_MAX_BYTES {
-                return Err(format!("a text of more than {} MB", TEXT_MAX_BYTES >> 20));
-            }
             let (editable, caption) = (d.flags & TEXT_EDITABLE != 0, text(d.caption)?);
-            Ok(Some(Provided::Text { text: text(d.text)?, editable, caption }))
+            // SAFETY: as above.
+            Ok(Some(Provided::Text { text: unsafe { copy_text(d.text) }?, editable, caption }))
         }
         abi::DATA_SAVED => Ok(Some(Provided::Saved)),
         abi::DATA_ERROR => Ok(Some(Provided::Error(text(d.caption)?))),
         abi::DATA_NONE => Ok(None),
         other => Err(format!("unknown kind {other}")),
     }
+}
+
+/// # Safety
+/// `s` must be readable for the call.
+unsafe fn string(s: FmStr) -> Result<String, String> {
+    // SAFETY: forwarded.
+    unsafe { s.as_str() }.map(str::to_owned).map_err(|_| "text is not UTF-8".to_owned())
+}
+
+/// The pixels of an image of `width` × `height`, within the size filemar draws.
+///
+/// # Safety
+/// `rgba` must be null or point to `width * height * 4` readable bytes.
+pub(crate) unsafe fn copy_image(width: u32, height: u32, rgba: *const u8) -> Result<Vec<u8>, String> {
+    let sizes = 1..=IMAGE_MAX_SIZE;
+    if !sizes.contains(&width) || !sizes.contains(&height) || rgba.is_null() {
+        return Err(format!("image of {width} × {height} pixels"));
+    }
+    // SAFETY: `width * height * 4` readable bytes (caller).
+    Ok(unsafe { std::slice::from_raw_parts(rgba, width as usize * height as usize * 4) }.to_vec())
+}
+
+/// The lines of a document, their styles and levels within what filemar knows.
+///
+/// # Safety
+/// `lines` must be null or point to `count` lines readable for the call, their spans as well.
+pub(crate) unsafe fn copy_lines(lines: *const abi::FmDocLine, count: usize) -> Result<Vec<DocLine>, String> {
+    if count > MAX_LINES {
+        return Err(format!("more than {MAX_LINES} lines"));
+    }
+    let malformed = || "malformed answer".to_owned();
+    // SAFETY: `count` lines (caller).
+    let lines = unsafe { abi::elements(lines, count) }.ok_or_else(malformed)?;
+    lines
+        .map(|l| {
+            // SAFETY: `span_count` spans (caller).
+            let spans = unsafe { abi::elements(l.spans, l.span_count) }.ok_or_else(malformed)?;
+            let spans = spans
+                // SAFETY: a span's text is readable for the call (caller).
+                .map(|s| Ok((unsafe { string(s.text) }?.replace(['\n', '\r'], " "), s.style.min(SPAN_COMMENT))))
+                .collect::<Result<_, String>>()?;
+            Ok(DocLine { style: l.style.min(LINE_CODE), level: l.level.min(8), spans })
+        })
+        .collect()
+}
+
+/// The first [`MAX_ROWS`] label / value rows.
+///
+/// # Safety
+/// `rows` must be null or point to `count` rows readable for the call.
+pub(crate) unsafe fn copy_rows(rows: *const abi::FmRow, count: usize) -> Result<Vec<(String, String)>, String> {
+    // SAFETY: `count` rows (caller).
+    let rows = unsafe { abi::elements(rows, count.min(MAX_ROWS)) }.ok_or("malformed answer")?;
+    // SAFETY: a row's strings are readable for the call (caller).
+    rows.map(|r| unsafe { Ok((string(r.label)?, string(r.value)?)) }).collect()
+}
+
+/// A file's text, within the largest a tab shows.
+///
+/// # Safety
+/// `text` must be readable for the call.
+pub(crate) unsafe fn copy_text(text: FmStr) -> Result<String, String> {
+    if text.len > TEXT_MAX_BYTES {
+        return Err(format!("a text of more than {} MB", TEXT_MAX_BYTES >> 20));
+    }
+    // SAFETY: forwarded.
+    unsafe { string(text) }
 }
 
 #[cfg(test)]

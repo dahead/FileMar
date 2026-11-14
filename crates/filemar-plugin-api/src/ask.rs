@@ -1,9 +1,13 @@
-//! The functions of [`crate::abi::FmPluginApi`] for requests about nodes (API 0.9): each reads its request, calls
-//! the plugin's method and hands an answer given at once to the host's answer function for that request.
+//! The functions of [`crate::abi::FmPluginApi`] for requests about nodes and files (API 0.9): each reads its
+//! request, calls the plugin's method and hands an answer given at once to the host's answer function for that
+//! request.
 
-use crate::abi::FmWriteRequest;
 use crate::abi::{FmChildrenRequest, FmDescribeRequest, FmReadRequest, FmResolveRequest, FmStatRequest, FmStatus};
+use crate::abi::{FmIconRequest, FmPreviewRequest, FmPropertiesRequest, FmSaveRequest, FmThumbnailRequest};
+use crate::abi::{FmViewerRequest, FmWriteRequest};
 use crate::export::{Instance, panic_text};
+use crate::file::{IconRequest, Preview, PreviewRequest, PropertiesRequest, SaveRequest, TabContent};
+use crate::file::{ThumbnailRequest, ViewerRequest};
 use crate::host::Error;
 use crate::{Answer, Children, ChildrenRequest, DescribeRequest, Host, Plugin, ReadRequest, ResolveRequest};
 use crate::{StatRequest, WriteRequest};
@@ -85,5 +89,72 @@ pub(crate) unsafe extern "C" fn write<P: Plugin>(plugin: *mut c_void, raw: *cons
     unsafe {
         let request = WriteRequest::from_abi(raw).map(|r| (r.job, r));
         run(plugin, request, |p: &mut P, r| p.write(r), |host, job, ()| host.answer_done(job))
+    }
+}
+
+pub(crate) unsafe extern "C" fn icon<P: Plugin>(plugin: *mut c_void, raw: *const FmIconRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = IconRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, |p: &mut P, r| p.icon(r), |host, job, answer| host.answer_image(job, &answer))
+    }
+}
+
+pub(crate) unsafe extern "C" fn thumbnail<P: Plugin>(plugin: *mut c_void, raw: *const FmThumbnailRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = ThumbnailRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, |p: &mut P, r| p.thumbnail(r), |host, job, answer| host.answer_image(job, &answer))
+    }
+}
+
+pub(crate) unsafe extern "C" fn preview<P: Plugin>(plugin: *mut c_void, raw: *const FmPreviewRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = PreviewRequest::from_abi(raw).map(|r| (r.job, r));
+        run(
+            plugin,
+            request,
+            |p: &mut P, r| p.preview(r),
+            |host, job, answer| match answer {
+                Preview::Image(image) => host.answer_image(job, &image),
+                Preview::Document { document, caption } => host.answer_document(job, &document, &caption),
+            },
+        )
+    }
+}
+
+pub(crate) unsafe extern "C" fn properties<P: Plugin>(
+    plugin: *mut c_void,
+    raw: *const FmPropertiesRequest,
+) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = PropertiesRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, |p: &mut P, r| p.properties(r), |host, job, answer| host.answer_rows(job, &answer))
+    }
+}
+
+pub(crate) unsafe extern "C" fn viewer<P: Plugin>(plugin: *mut c_void, raw: *const FmViewerRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = ViewerRequest::from_abi(raw).map(|r| (r.job, r));
+        run(
+            plugin,
+            request,
+            |p: &mut P, r| p.viewer(r),
+            |host, job, answer| match answer {
+                TabContent::Text(text) => host.answer_text(job, &text),
+                TabContent::Document { document, caption } => host.answer_document(job, &document, &caption),
+            },
+        )
+    }
+}
+
+pub(crate) unsafe extern "C" fn save<P: Plugin>(plugin: *mut c_void, raw: *const FmSaveRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = SaveRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, |p: &mut P, r| p.save(r), |host, job, ()| host.answer_done(job))
     }
 }

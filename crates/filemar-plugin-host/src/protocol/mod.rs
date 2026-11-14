@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 16;
+pub const PROTOCOL_REVISION: u32 = 17;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -30,7 +30,7 @@ pub const MAX_FRAME: u32 = 96 << 20;
 pub type PluginKey = u32;
 
 /// Number of one call from filemar to a plugin, answered by [`FromHost::Done`], [`FromHost::Provided`] or
-/// [`FromHost::Asked`]; for an [`ToHost::Ask`] also the number of its job.
+/// [`FromHost::Asked`]; for a [`ToHost::Ask`] and a [`ToHost::AskFile`] also the number of its job.
 pub type CallId = u64;
 
 /// Number of one query of a plugin, answered by [`ToHost::Reply`]; unique in one run of the host.
@@ -55,6 +55,8 @@ pub enum ToHost {
     /// Asks a plugin about a node (API 0.9); answered by [`FromHost::Asked`] once the plugin's function returned,
     /// and by [`FromHost::JobAnswer`]s – before or after it – with what the plugin answers.
     Ask { call: CallId, plugin: PluginKey, ask: Ask },
+    /// Asks a plugin about a file (API 0.9); answered as [`ToHost::Ask`].
+    AskFile { call: CallId, plugin: PluginKey, ask: FileAsk },
     /// filemar's answer to [`FromHost::Query`].
     Reply { query: QueryId, reply: Reply },
     /// Shuts a plugin down and unloads its library; answered by [`FromHost::Unloaded`].
@@ -184,7 +186,7 @@ pub enum FromHost {
         plugin: PluginKey,
         action: Action,
     },
-    /// Answer to [`ToHost::Ask`]: the plugin's function returned. `taken` false: the plugin does not answer the
+    /// Answer to [`ToHost::Ask`] and [`ToHost::AskFile`]: the plugin's function returned. `taken` false: the plugin does not answer the
     /// request (it is not running, has no such function, refused or failed) and no [`FromHost::JobAnswer`]
     /// follows.
     Asked {

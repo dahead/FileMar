@@ -1,4 +1,5 @@
-//! Requests about nodes (API 0.9) and their answers; see `filemar_plugin_api::abi::request`.
+//! Requests about nodes and files (API 0.9) and their answers; see `filemar_plugin_api::abi::request` and
+//! `filemar_plugin_api::abi::file`.
 
 use serde::{Deserialize, Serialize};
 
@@ -31,7 +32,55 @@ pub enum AskWhat {
     Write { offset: u64, bytes: super::Blob, flags: u32 },
 }
 
-/// A plugin's answer to an [`Ask`].
+/// What filemar asks a plugin about a file of a type one of its providers is registered for; `provider` is that
+/// provider's id. Each takes the answers its documentation names, and [`Answer::Error`].
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum FileAsk {
+    /// The icon of the file type `extension` at `pixels`: [`Answer::Image`].
+    Icon { provider: String, extension: String, pixels: u32 },
+    /// The thumbnail of the file `path` at `pixels`: [`Answer::Image`].
+    Thumbnail { provider: String, path: String, pixels: u32 },
+    /// The preview of `path`: [`Answer::Image`] or [`Answer::Document`].
+    Preview { provider: String, path: String },
+    /// The rows of the Properties section for `path`, one of the dialog's `paths`: [`Answer::Rows`].
+    Properties { provider: String, path: String, paths: Vec<String> },
+    /// What the tab of the file `path` shows: [`Answer::Text`] or [`Answer::Document`]. `refresh`: the user
+    /// reloads it.
+    Viewer { provider: String, path: String, refresh: bool },
+    /// Writes `text` to the file `path`: [`Answer::Done`].
+    Save { provider: String, path: String, text: String },
+}
+
+impl FileAsk {
+    /// The id of the provider asked.
+    pub fn provider(&self) -> &str {
+        match self {
+            FileAsk::Icon { provider, .. }
+            | FileAsk::Thumbnail { provider, .. }
+            | FileAsk::Preview { provider, .. }
+            | FileAsk::Properties { provider, .. }
+            | FileAsk::Viewer { provider, .. }
+            | FileAsk::Save { provider, .. } => provider,
+        }
+    }
+}
+
+impl std::fmt::Debug for FileAsk {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            FileAsk::Icon { provider, extension, pixels } => write!(f, "Icon({provider:?}, {extension:?}, {pixels})"),
+            FileAsk::Thumbnail { provider, path, pixels } => write!(f, "Thumbnail({provider:?}, {path:?}, {pixels})"),
+            FileAsk::Preview { provider, path } => write!(f, "Preview({provider:?}, {path:?})"),
+            FileAsk::Properties { provider, path, paths } => {
+                write!(f, "Properties({provider:?}, {path:?}, {} paths)", paths.len())
+            }
+            FileAsk::Viewer { provider, path, refresh } => write!(f, "Viewer({provider:?}, {path:?}, {refresh})"),
+            FileAsk::Save { provider, path, text } => write!(f, "Save({provider:?}, {path:?}, {} bytes)", text.len()),
+        }
+    }
+}
+
+/// A plugin's answer to an [`Ask`] or a [`FileAsk`].
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Answer {
     /// Nodes; boxed, so the other answers stay small.
@@ -52,8 +101,28 @@ pub enum Answer {
         bytes: super::Blob,
         end: bool,
     },
-    /// The bytes of a write were taken.
+    /// The bytes of a write were taken, or the text of a save written.
     Done,
+    /// An image: straight RGBA, `width * height * 4` bytes.
+    Image {
+        width: u32,
+        height: u32,
+        rgba: super::Blob,
+    },
+    /// A styled document with the text shown beside it.
+    Document {
+        lines: Vec<super::DocLine>,
+        wrap: bool,
+        caption: String,
+    },
+    /// Label / value rows of a Properties section.
+    Rows(Vec<(String, String)>),
+    /// A file's text for its tab; `editable`: the user may edit and save it.
+    Text {
+        text: String,
+        editable: bool,
+        caption: String,
+    },
     /// The request failed: why, in filemar's language.
     Error(String),
 }
@@ -67,6 +136,10 @@ impl std::fmt::Debug for Answer {
             Answer::Address { root, chain } => write!(f, "Address({root:?}, {chain:?})"),
             Answer::Bytes { bytes, end } => write!(f, "Bytes({bytes:?}, end: {end})"),
             Answer::Done => write!(f, "Done"),
+            Answer::Image { width, height, .. } => write!(f, "Image({width}x{height})"),
+            Answer::Document { lines, .. } => write!(f, "Document({} lines)", lines.len()),
+            Answer::Rows(rows) => write!(f, "Rows({} rows)", rows.len()),
+            Answer::Text { text, editable, .. } => write!(f, "Text({} bytes, editable: {editable})", text.len()),
             Answer::Error(reason) => write!(f, "Error({reason:?})"),
         }
     }
@@ -85,6 +158,13 @@ impl Answer {
             Answer::Address { root, chain } => root.len() + strings(chain) + 15,
             Answer::Bytes { bytes, .. } => bytes.0.len() + 16,
             Answer::Done => 5,
+            Answer::Image { rgba, .. } => rgba.0.len() + 21,
+            Answer::Document { lines, caption, .. } => {
+                let spans = |l: &super::DocLine| l.spans.iter().map(|(text, _)| text.len() + 10).sum::<usize>();
+                lines.iter().map(|l| spans(l) + 15).sum::<usize>() + caption.len() + 15
+            }
+            Answer::Rows(rows) => rows.iter().map(|(label, value)| label.len() + value.len() + 10).sum::<usize>() + 10,
+            Answer::Text { text, caption, .. } => text.len() + caption.len() + 15,
             Answer::Error(reason) => reason.len() + 10,
         }
     }
@@ -107,6 +187,21 @@ mod tests {
             Answer::Address { root: "r".into(), chain: vec![long.clone(); 40] },
             Answer::Bytes { bytes: vec![7; 70_000].into(), end: true },
             Answer::Done,
+            Answer::Image { width: 64, height: 64, rgba: vec![7; 64 * 64 * 4].into() },
+            Answer::Document {
+                lines: vec![
+                    crate::protocol::DocLine {
+                        style: 1,
+                        level: 2,
+                        spans: vec![(long.clone(), 3), ("x".into(), 1)]
+                    };
+                    50
+                ],
+                wrap: true,
+                caption: "c".into(),
+            },
+            Answer::Rows(vec![(long.clone(), "v".into()); 20]),
+            Answer::Text { text: long.repeat(40), editable: true, caption: "UTF-8".into() },
             Answer::Error(long),
         ];
         for answer in &answers {

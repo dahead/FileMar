@@ -4,7 +4,7 @@ use super::host_api::{ContextSpec, HostContext, HostShared};
 use super::loader::{Loader, Module};
 use super::provide;
 use super::pulse::Pulse;
-use crate::protocol::{Ask, CallId, Event, FromHost, Invocation, LoadSpec, LogLevel, ProvideRequest};
+use crate::protocol::{Ask, CallId, Event, FileAsk, FromHost, Invocation, LoadSpec, LogLevel, ProvideRequest};
 use filemar_plugin_api::abi::{EVENT_PATHS_MAX, FmEvent, FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -16,6 +16,7 @@ pub enum Job {
     Event(CallId, Event),
     Provide(CallId, ProvideRequest),
     Ask(CallId, Ask),
+    AskFile(CallId, FileAsk),
     Unload,
 }
 
@@ -104,6 +105,10 @@ fn run(
             Job::Ask(call, ask) => {
                 // The request is a job: the plugin answers it through the host, from this call or later.
                 let taken = running.as_ref().is_some_and(|r| super::ask::ask(r, call, &ask));
+                let _ = out.send(FromHost::Asked { call, taken });
+            }
+            Job::AskFile(call, ask) => {
+                let taken = running.as_ref().is_some_and(|r| super::ask_file::ask(r, call, &ask));
                 let _ = out.send(FromHost::Asked { call, taken });
             }
             Job::Unload => break,

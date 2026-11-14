@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the first part of the re-cut (26.5: node types, fields, nodes and one function per request about a node) done, checked on Linux (headless sway); next the rest of 26.5 (requests about real files, grouping by a field), then 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the first part of the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file) done, checked on Linux (headless sway); next the rest of 26.5 (grouping by a field, fewer copies of a type), then 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -164,6 +164,13 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   host's answer function of its kind (`answer_nodes`, `answer_message`, `answer_description`, `answer_address`,
   `answer_bytes`, `answer_done`, `answer_error`); an answer of another kind is refused. In the SDK each is a method
   of `Plugin` with a typed result (`Answer::Now`, `Later`, `Error`, `Refused`).
+- Every request about a real file is a job too, with a function of its own (`icon`, `thumbnail`, `preview`,
+  `properties`, `viewer`, `save`) answered with `answer_image`, `answer_document`, `answer_rows`, `answer_text` or
+  `answer_done`; a function that refuses leaves the file to filemar. A file's tab shows a text or a read-only
+  document (rendered Markdown), so `viewer` takes both. filemar asks every plugin this way (`FileAsk`); the host
+  asks a plugin of 0.8 through `provide` and answers the job with what it hands over. Providers are still
+  registered with `register_provider` (one struct for all kinds) until 26.6. The requests name a file by its
+  path, so 26.7 can ask them for nodes with contents.
 - `EVENT_JOB_PAUSED` and `EVENT_JOB_RESUMED` exist with filemar's side (`control_job`); nothing sends them until a
   card offers Pause (26.8 / 26.9). The progress of a pending read shows as text in the status bar; jobs with a
   card (26.8) show it there.
@@ -194,8 +201,8 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   <plugin> …" with the job's progress and a way to cancel in the status bar, and each plugin has a limit of open
   jobs so that a silent one holds up only requests to itself.
 - `Writer` can go on at an offset (`CAN_SEEK`), which nothing calls yet (resume, 26.9).
-- The calls of API 0.8 that nodes replace (`provide` for virtual folders and for the providers of real files,
-  `FmColumn`) are back in their 0.8 shape and serve the plugins of 0.8 until phase 27.
+- The calls of API 0.8 that 0.9 replaces (`provide` for virtual folders and for the providers of real files,
+  `FmColumn`) are in their 0.8 shape and serve the plugins of 0.8 until phase 27.
 
 ### 26.4 – Contents of entries: streams
 
@@ -208,13 +215,10 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
 Decided by the user (2026-11-14) after reading the API of 26.1 – 26.4: its types followed filemar's file list and
 the provider call of API 0.5 instead of being an interface (`FmProvideRequest` and `FmProvided` for every purpose,
 `FmEntry` a file). Node types, fields, nodes, profiles, roots, the file set, one function and one answer per
-request about a node, the SDK's typed methods and filemar's side are done and checked on Linux (headless sway,
-group `plugins` with the fixture's roots `memfs://` – files – and `memdb://` – node types of its own). Left:
+request about a node or a real file, the SDK's typed methods and filemar's side are done and checked on Linux
+(headless sway, group `plugins` with the fixture's roots `memfs://` – files – and `memdb://` – node types of its
+own – and its providers for `.vfsdoc` files). Left:
 
-- [ ] **Requests about real files** get the same cut, next to `provide` for the plugins of 0.8: icon, thumbnail,
-  preview, Properties rows, the text of a viewer tab and saving it are a function of their own each, with a request
-  struct of their own fields and one answer type (an image, a preview – an image or a document –, rows, a text,
-  written).
 - [ ] **Grouping and filter chips by a field**: `FIELD_GROUP` and `FIELD_FILTER` are taken but do nothing yet (both
   work on folder data, which nodes do not have); sorting by the Type column still goes by the label's extension
   instead of the type's label.
@@ -410,11 +414,11 @@ Planned (user, 2026-11-14); starts after 26.15.
   - replaced by 26.2 – 26.4: `DATA_ITEMS` (entries with a real path), `VIRTUAL_PREFIX` paths, `virtual_path` and
     `FmProvideRequest::argument`, `VIRTUAL_EDITABLE`, `VIRTUAL_FOLDER_COLUMN` and the `sort`, `sort_order`,
     `group_by` and `view` of `FmVirtualFolder`, a name in `FmNavigate::select`;
-  - replaced by 26.5: `provide` with `FmProvideRequest`, `FmProvided`, `PROVIDE_*` and `DATA_*`, `FmProvider` in one
-    struct for all kinds, `FmEntry`, `FmVirtualFolder`, `FmColumn`, `ENTRY_COLUMNS`;
+  - replaced by 26.5: `provide` with `FmProvideRequest`, `FmProvided`, `PROVIDE_*` and `DATA_*`, `FmEntry`,
+    `FmVirtualFolder`, `FmColumn`, `ENTRY_COLUMNS`;
   - replaced by 26.6: `FmEvent`, `FmFileOperation`, `FmTabAction`, the dialog kinds beside the form, `FmSetting`,
     `FmSelect`, `FmFolderData`, `FmSidebarEntry` and `set_sidebar_entries`, `FmMenuItem`, `FmIcon::drive_kinds`,
-    `progress_start` / `_update` / `_end` / `_cancelled`, `EVENT_PROGRESS`, `EVENT_OPERATION_PROGRESS`,
+    `FmProvider` in one struct for all kinds, `progress_start` / `_update` / `_end` / `_cancelled`, `EVENT_PROGRESS`, `EVENT_OPERATION_PROGRESS`,
     `cancel_operation`.
 - [ ] Decide "Connect to server" (phase 23): a plugin with a root of files, or the core.
 

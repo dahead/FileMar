@@ -20,8 +20,8 @@ pub use jobs::{JobControl, JobMsg};
 
 pub use crate::protocol::{
     Action, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution,
-    Description, Dialog, DocLine, Event, Field, FileOperation, FolderData, FormField, IS_CONTAINER, Icon, Invocation,
-    Item, JobProgress, ListInfo, ListRef, LogLevel, Mark, NodeList, NodeParts, NodeRec, NodeType, Profile,
+    Description, Dialog, DocLine, Event, Field, FileAsk, FileOperation, FolderData, FormField, IS_CONTAINER, Icon,
+    Invocation, Item, JobProgress, ListInfo, ListRef, LogLevel, Mark, NodeList, NodeParts, NodeRec, NodeType, Profile,
     ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry,
     Span, StatusItem, TabAction, TabInfo, Theme, TrashItem, VIRTUAL_CACHE, Value, VirtualFolder, WindowInfo,
 };
@@ -281,7 +281,17 @@ impl ProviderClient {
     pub fn job(&self, plugin: &str, ask: Ask) -> (CallId, Receiver<JobMsg>) {
         let call = self.next_call.fetch_add(1, Ordering::Relaxed);
         let (reply, rx) = channel();
-        let _ = self.inbox.send(Input::Job { call, plugin: plugin.to_owned(), ask, reply });
+        let _ = self.inbox.send(Input::Job { call, plugin: plugin.to_owned(), request: Request::Ask(ask), reply });
+        (call, rx)
+    }
+
+    /// Starts a job that asks `plugin` about a file (API 0.9), as [`ProviderClient::job`]. A plugin that does not
+    /// respond (it stopped answering the heartbeat) is not asked: the job ends without an answer.
+    pub fn file_job(&self, plugin: &str, ask: FileAsk) -> (CallId, Receiver<JobMsg>) {
+        let call = self.next_call.fetch_add(1, Ordering::Relaxed);
+        let (reply, rx) = channel();
+        let request = Request::AskFile(ask);
+        let _ = self.inbox.send(Input::Job { call, plugin: plugin.to_owned(), request, reply });
         (call, rx)
     }
 

@@ -15,17 +15,20 @@
 //! answered later and cancelled, and `Host::read` for real files and nodes.
 //!
 //! 26.5 ([`db`]): the root `memdb://`, whose nodes are no files: node types and fields of the plugin's own, with
-//! numbers, sizes and times as values.
+//! numbers, sizes and times as values. [`files`]: requests about real files – a provider of every kind for
+//! `.vfsdoc` files, each request answered by its own function.
 
 mod db;
+mod files;
 mod form;
 mod fs;
 mod secrets;
 mod stream;
 
 use filemar_plugin_api::{
-    Address, Answer, Bytes, Children, ChildrenRequest, Command, DescribeRequest, Description, Event, Host, Invocation,
-    Node, Plugin, ReadRequest, ResolveRequest, StatRequest, WriteRequest,
+    Address, Answer, Bytes, Children, ChildrenRequest, Command, DescribeRequest, Description, Event, Host, IconRequest,
+    Image, Invocation, Node, Plugin, Preview, PreviewRequest, PropertiesRequest, ReadRequest, ResolveRequest,
+    SaveRequest, StatRequest, TabContent, ThumbnailRequest, ViewerRequest, WriteRequest,
 };
 
 pub struct Vfs {
@@ -41,6 +44,7 @@ impl Plugin for Vfs {
         fs::register(&host).map_err(e)?;
         stream::register(&host).map_err(e)?;
         db::register(&host).map_err(e)?;
+        files::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -97,6 +101,30 @@ impl Plugin for Vfs {
 
     fn write(&mut self, request: &WriteRequest<'_>) -> Answer<()> {
         stream::write(&self.host, request)
+    }
+
+    fn icon(&mut self, request: &IconRequest<'_>) -> Answer<Image> {
+        files::icon(request)
+    }
+
+    fn thumbnail(&mut self, request: &ThumbnailRequest<'_>) -> Answer<Image> {
+        files::thumbnail(&self.host, request)
+    }
+
+    fn preview(&mut self, request: &PreviewRequest<'_>) -> Answer<Preview> {
+        files::preview(request)
+    }
+
+    fn properties(&mut self, request: &PropertiesRequest<'_>) -> Answer<Vec<(String, String)>> {
+        files::properties(request)
+    }
+
+    fn viewer(&mut self, request: &ViewerRequest<'_>) -> Answer<TabContent> {
+        files::viewer(request)
+    }
+
+    fn save(&mut self, request: &SaveRequest<'_>) -> Answer<()> {
+        files::save(request)
     }
 }
 

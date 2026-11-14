@@ -1,6 +1,7 @@
 //! The host process: connects to filemar, loads plugins on request and forwards calls and contributions.
 
 mod ask;
+mod ask_file;
 mod host_api;
 mod loader;
 mod nodes;
@@ -171,6 +172,10 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
                 Some(worker) => worker.send(Job::Ask(call, ask)),
                 None => drop(out.send(FromHost::Asked { call, taken: false })),
             },
+            ToHost::AskFile { call, plugin, ask } => match plugins.get(&plugin) {
+                Some(worker) => worker.send(Job::AskFile(call, ask)),
+                None => drop(out.send(FromHost::Asked { call, taken: false })),
+            },
             ToHost::Reply { query, reply } => shared.reply(query, reply),
             ToHost::Unload { plugin } => match plugins.remove(&plugin) {
                 Some(worker) => {
@@ -205,6 +210,8 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
 mod api05_tests;
 #[cfg(test)]
 mod api_tests;
+#[cfg(test)]
+mod file_tests;
 #[cfg(test)]
 mod form_tests;
 #[cfg(test)]

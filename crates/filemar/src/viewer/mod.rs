@@ -1,4 +1,4 @@
-//! A file's own tab (plugin API 0.7, `PROVIDER_VIEWER`): opened when the path of a file that a plugin shows is
+//! A file's own tab (a plugin's viewer provider): opened when the path of a file that a plugin shows is
 //! entered in the address bar. The plugin reads and writes the file on its thread; filemar asks it on a worker of
 //! this tab (never on the UI thread) and hosts what it hands over: a text in the editor ([`TextArea`], read-only
 //! until the user switches on "Allow editing", then Ctrl+S saves through the plugin) or a read-only document
@@ -9,8 +9,7 @@ mod view;
 use crate::preview::DocView;
 use crate::widgets::text_area::{AreaEvent, TextArea};
 use filemar_core::i18n::t;
-use filemar_plugin_api::abi::{PROVIDE_FIRST, PROVIDE_REFRESH, PROVIDE_SAVE};
-use filemar_plugin_host::client::Provided;
+use filemar_plugin_host::client::Answer as PluginAnswer;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Global, SharedString, Subscription,
     Window,
@@ -43,7 +42,7 @@ enum Body {
 enum Answer {
     NoPlugin,
     Nothing,
-    Provided(Provided),
+    Plugin(PluginAnswer),
 }
 
 pub struct FileView {
@@ -94,7 +93,7 @@ impl FileView {
             focus: cx.focus_handle(),
             _subscriptions: Vec::new(),
         };
-        view.load(PROVIDE_FIRST, cx);
+        view.load(false, cx);
         view
     }
 
@@ -147,7 +146,7 @@ impl FileView {
             cx.notify();
             return;
         }
-        self.load(PROVIDE_REFRESH, cx);
+        self.load(true, cx);
     }
 
     /// Called when the window redraws (plugins registering providers redraw every window): a tab that found no
@@ -155,12 +154,12 @@ impl FileView {
     pub fn provider_came(&mut self, cx: &mut Context<Self>) {
         let ext = || crate::plugins::providers::ext_of(&self.path);
         if matches!(self.body, Body::NoPlugin) && !self.busy && crate::plugins::providers::has_viewer(&ext()) {
-            self.load(PROVIDE_FIRST, cx);
+            self.load(false, cx);
         }
     }
 
-    /// Asks the plugin on a worker; `reason` is `PROVIDE_FIRST` or `PROVIDE_REFRESH`.
-    fn load(&mut self, reason: u32, cx: &mut Context<Self>) {
+    /// Asks the plugin on a worker; `refresh`: the user reloads the file.
+    fn load(&mut self, refresh: bool, cx: &mut Context<Self>) {
         self.busy = true;
         let path = self.path.clone();
         let answer = ask(move || {
@@ -168,8 +167,8 @@ impl FileView {
             if !crate::plugins::providers::has_viewer(&ext) {
                 return Answer::NoPlugin;
             }
-            match crate::plugins::providers::ask_viewer(&path, reason, String::new()) {
-                Some(provided) => Answer::Provided(provided),
+            match crate::plugins::providers::viewer(&path, refresh) {
+                Some(answer) => Answer::Plugin(answer),
                 None => Answer::Nothing,
             }
         });
@@ -184,7 +183,7 @@ impl FileView {
         self.busy = false;
         self.note = None;
         match answer {
-            Answer::Provided(Provided::Text { text, editable, caption }) => {
+            Answer::Plugin(PluginAnswer::Text { text, editable, caption }) => {
                 self.caption = caption;
                 self.editable = editable;
                 self.editing &= editable;
@@ -208,13 +207,13 @@ impl FileView {
                 editor.update(cx, |e, cx| e.set_read_only(read_only, cx));
                 self.saved_version = editor.read(cx).version();
             }
-            Answer::Provided(Provided::Document { lines, wrap, caption }) => {
+            Answer::Plugin(PluginAnswer::Document { lines, wrap, caption }) => {
                 (self.caption, self.editable, self.editing) = (caption, false, false);
                 self.body = Body::Doc(DocView::new(&lines, wrap));
             }
-            Answer::Provided(Provided::Error(reason)) => self.body = Body::Failed(reason.into()),
+            Answer::Plugin(PluginAnswer::Error(reason)) => self.body = Body::Failed(reason.into()),
             Answer::NoPlugin => self.body = Body::NoPlugin,
-            Answer::Provided(_) | Answer::Nothing => {
+            Answer::Plugin(_) | Answer::Nothing => {
                 self.body = Body::Failed(t("The plugin that shows this file did not answer.").into())
             }
         }
@@ -241,8 +240,8 @@ impl FileView {
         self.busy = true;
         let (text, version) = (editor.read(cx).text().to_owned(), editor.read(cx).version());
         let path = self.path.clone();
-        let answer = ask(move || match crate::plugins::providers::ask_viewer(&path, PROVIDE_SAVE, text) {
-            Some(provided) => Answer::Provided(provided),
+        let answer = ask(move || match crate::plugins::providers::save(&path, text) {
+            Some(answer) => Answer::Plugin(answer),
             None => Answer::Nothing,
         });
         cx.spawn(async move |this, cx| {
@@ -256,8 +255,8 @@ impl FileView {
     fn saved(&mut self, answer: Answer, version: u64, then_close: bool, cx: &mut Context<Self>) {
         self.busy = false;
         let error = match answer {
-            Answer::Provided(Provided::Saved) => None,
-            Answer::Provided(Provided::Error(reason)) => Some(filemar_core::tf!("Not saved: {}", reason)),
+            Answer::Plugin(PluginAnswer::Done) => None,
+            Answer::Plugin(PluginAnswer::Error(reason)) => Some(filemar_core::tf!("Not saved: {}", reason)),
             _ => Some(t("Not saved: the plugin that shows this file did not answer.").to_owned()),
         };
         match error {

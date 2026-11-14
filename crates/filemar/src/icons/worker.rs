@@ -126,18 +126,16 @@ fn run_guarded(platform: &dyn Platform, job: Job) -> Output {
 
 fn run(platform: &dyn Platform, job: Job) -> Output {
     use crate::plugins::providers;
-    use filemar_plugin_api::abi::{PROVIDER_ICON, PROVIDER_THUMBNAIL};
     let image = match job {
         // A plugin's icon for the type comes first (asked once per type and size, like the system's).
-        Job::Type { ext, dir, px } => (!dir)
-            .then(|| providers::image(PROVIDER_ICON, std::path::Path::new(""), &ext, px))
-            .flatten()
-            .or_else(|| platform.type_icon(&ext, dir, px)),
+        Job::Type { ext, dir, px } => {
+            (!dir).then(|| providers::icon(&ext, px)).flatten().or_else(|| platform.type_icon(&ext, dir, px))
+        }
         Job::Item { path, px } => platform.item_icon(&path, px),
         Job::Program { program, px } => platform.program_icon(&program, px),
         Job::Thumb { path, px } => {
             let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-            providers::image(PROVIDER_THUMBNAIL, &path, &ext, px).or_else(|| platform.thumbnail(&path, px))
+            providers::thumbnail(&path, &ext, px).or_else(|| platform.thumbnail(&path, px))
         }
         Job::Folder { color, px } => platform.type_icon("", true, px).map(|i| recolor(i, color)),
         Job::TypeName { ext, dir } => return Output::Name(platform.type_name(&ext, dir)),

@@ -1,13 +1,15 @@
-//! [`Host`]'s answers to requests about nodes (API 0.9, [`crate::abi::request`]): one function per kind of
-//! answer, the progress of a job, reading any file and the heartbeat. All callable from any thread.
+//! [`Host`]'s answers to requests about nodes and files (API 0.9, [`crate::abi::request`], [`crate::abi::file`]):
+//! one function per kind of answer, the progress of a job, reading any file and the heartbeat. All callable from
+//! any thread.
 //!
 //! An answer function fails with [`crate::abi::FmStatus::NOT_FOUND`] once its job ended or was cancelled, and with
 //! [`crate::abi::FmStatus::INVALID_ARGUMENT`] when the job's request takes another kind of answer.
 
 use super::{Error, Host, check};
-use crate::abi::FmStr;
+use crate::abi::{FmDocument, FmImage, FmStatus, FmStr, FmText};
 use crate::node::AbiNodes;
-use crate::{Address, Bytes, Description, Node};
+use crate::provide::{AbiLines, abi_rows};
+use crate::{Address, Bytes, Description, Document, Image, Node, Text};
 use std::ffi::c_void;
 
 impl Host {
@@ -45,7 +47,56 @@ impl Host {
         check(unsafe { (self.api.answer_bytes)(self.api.host, job, ptr, count, u32::from(bytes.end)) })
     }
 
-    /// The bytes of a [`crate::WriteRequest`] were taken, all of them.
+    /// An icon, a thumbnail or a preview that is an image, for the job of a [`crate::IconRequest`],
+    /// [`crate::ThumbnailRequest`] or [`crate::PreviewRequest`]. An image whose pixels do not match its size is
+    /// refused here.
+    pub fn answer_image(&self, job: u64, image: &Image) -> Result<(), Error> {
+        if (image.width as usize) * (image.height as usize) * 4 != image.rgba.len() {
+            return Err(Error(FmStatus::INVALID_ARGUMENT));
+        }
+        let (size, rgba) = (size_of::<FmImage>(), image.rgba.as_ptr());
+        let raw = FmImage { size, width: image.width, height: image.height, rgba };
+        // SAFETY: valid table; the image and its pixels live for the call.
+        check(unsafe { (self.api.answer_image)(self.api.host, job, &raw) })
+    }
+
+    /// A document for the job of a [`crate::PreviewRequest`] (`caption`: shown under the item's name) or of a
+    /// [`crate::ViewerRequest`] (shown read-only; `caption`: in the tab's bar).
+    pub fn answer_document(&self, job: u64, document: &Document, caption: &str) -> Result<(), Error> {
+        let lines = AbiLines::new(document);
+        let raw = FmDocument {
+            size: size_of::<FmDocument>(),
+            lines: lines.lines.as_ptr(),
+            line_count: lines.lines.len(),
+            wrap: u32::from(document.wrap),
+            caption: FmStr::new(caption),
+        };
+        // SAFETY: valid table; the document and what it points to live for the call.
+        check(unsafe { (self.api.answer_document)(self.api.host, job, &raw) })
+    }
+
+    /// The label / value rows of a Properties section, for the job of a [`crate::PropertiesRequest`]; none: the
+    /// section is not shown.
+    pub fn answer_rows(&self, job: u64, rows: &[(String, String)]) -> Result<(), Error> {
+        let raw = abi_rows(rows);
+        // SAFETY: valid table; the rows and their strings live for the call.
+        check(unsafe { (self.api.answer_rows)(self.api.host, job, raw.as_ptr(), raw.len()) })
+    }
+
+    /// The text a file's tab shows, for the job of a [`crate::ViewerRequest`].
+    pub fn answer_text(&self, job: u64, text: &Text) -> Result<(), Error> {
+        let raw = FmText {
+            size: size_of::<FmText>(),
+            text: FmStr::new(&text.text),
+            editable: u32::from(text.editable),
+            caption: FmStr::new(&text.caption),
+        };
+        // SAFETY: valid table; the text lives for the call.
+        check(unsafe { (self.api.answer_text)(self.api.host, job, &raw) })
+    }
+
+    /// The bytes of a [`crate::WriteRequest`] were taken, all of them; or the text of a [`crate::SaveRequest`]
+    /// was written.
     pub fn answer_done(&self, job: u64) -> Result<(), Error> {
         // SAFETY: valid table.
         check(unsafe { (self.api.answer_done)(self.api.host, job) })

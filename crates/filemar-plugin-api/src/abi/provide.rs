@@ -1,8 +1,9 @@
-//! Providers: filemar asks a plugin for an icon, a thumbnail, a preview, a Properties section or the content of a
-//! file's tab ([`super::FmPluginApi::provide`]) and the plugin hands back an image, a styled document, label / value
-//! rows or a text (and saves the edited text). A provider is called on the plugin's thread like a command and must
-//! answer quickly. The virtual folders of API 0.4 – 0.8 are asked the same way. Nodes (API 0.9) are not: each
-//! request about them is a function of its own ([`super::request`]).
+//! Providers as API 0.3 – 0.8 ask them: filemar asks a plugin for an icon, a thumbnail, a preview, a Properties
+//! section or the content of a file's tab ([`super::FmPluginApi::provide`]) and the plugin hands back an image, a
+//! styled document, label / value rows or a text (and saves the edited text). A provider is called on the plugin's
+//! thread like a command and must answer quickly. The virtual folders of API 0.4 – 0.8 are asked the same way. A
+//! plugin of API 0.9 is not: each request about a file ([`super::file`]) or a node ([`super::request`]) is a
+//! function of its own. The lines, spans and rows here are those of 0.9 too.
 
 use super::{FmStr, FmStrList};
 use std::ffi::c_void;

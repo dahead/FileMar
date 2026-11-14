@@ -110,6 +110,15 @@ grown!(
 
 growable!(
     FmAddress,
+    FmDocument,
+    FmIconRequest,
+    FmImage,
+    FmPreviewRequest,
+    FmPropertiesRequest,
+    FmSaveRequest,
+    FmText,
+    FmThumbnailRequest,
+    FmViewerRequest,
     FmChildrenRequest,
     FmDescribeRequest,
     FmDescription,

@@ -6,6 +6,7 @@
 
 mod actions;
 mod args;
+mod file_answers;
 mod folders;
 mod form;
 mod general;
@@ -254,10 +255,19 @@ impl HostContext {
             job_progress: jobs::job_progress,
             read: stream::read,
             beat,
+            answer_image: file_answers::answer_image,
+            answer_document: file_answers::answer_document,
+            answer_rows: file_answers::answer_rows,
+            answer_text: file_answers::answer_text,
         }
     }
 
     /// Logs on the plugin's behalf (host-side errors about the plugin).
+    /// The minor API version the plugin is treated as built for.
+    pub fn api_minor(&self) -> u16 {
+        self.api_minor
+    }
+
     pub fn log(&self, level: LogLevel, text: String) {
         self.send(FromHost::Log { plugin: self.plugin, level, text });
     }

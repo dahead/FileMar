@@ -1,8 +1,9 @@
-//! API 0.9: jobs – the requests about nodes a plugin answers with the answer functions here, during the request's
-//! call or later, and whose progress it reports. Each job takes the answers of its request only.
+//! API 0.9: jobs – the requests about nodes and files a plugin answers with the answer functions here and in
+//! `file_answers`, during the request's call or later, and whose progress it reports. Each job takes the answers
+//! of its request only.
 
 use super::{HostContext, context, lock, status, text};
-use crate::protocol::{Answer, AskWhat, FromHost, JobProgress, LogLevel, MAX_FRAME};
+use crate::protocol::{Answer, AskWhat, FileAsk, FromHost, JobProgress, LogLevel, MAX_FRAME};
 use crate::runtime::nodes;
 use filemar_plugin_api::abi::{FmAddress, FmDescription, FmNode, FmStatus, FmStr, STREAM_CHUNK_MAX};
 use std::ffi::c_void;
@@ -22,6 +23,18 @@ pub enum JobTopic {
     Read,
     /// Bytes taken into a node.
     Write,
+    /// The icon of a file type.
+    Icon,
+    /// The thumbnail of a file.
+    Thumbnail,
+    /// The preview of a file: an image or a document.
+    Preview,
+    /// The rows of a Properties section.
+    Properties,
+    /// What a file's tab shows: a text or a document.
+    Viewer,
+    /// The text of a file's tab written.
+    Save,
 }
 
 impl JobTopic {
@@ -37,6 +50,18 @@ impl JobTopic {
         }
     }
 
+    /// The topic of a request about a file.
+    pub fn of_file(ask: &FileAsk) -> JobTopic {
+        match ask {
+            FileAsk::Icon { .. } => JobTopic::Icon,
+            FileAsk::Thumbnail { .. } => JobTopic::Thumbnail,
+            FileAsk::Preview { .. } => JobTopic::Preview,
+            FileAsk::Properties { .. } => JobTopic::Properties,
+            FileAsk::Viewer { .. } => JobTopic::Viewer,
+            FileAsk::Save { .. } => JobTopic::Save,
+        }
+    }
+
     /// Whether `answer` answers the topic (`None`: it does not), and whether it ends the job; `done`: the plugin
     /// says nothing follows.
     fn takes(self, answer: &Answer, done: bool) -> Option<bool> {
@@ -47,7 +72,11 @@ impl JobTopic {
             (JobTopic::Describe, Answer::Description(_))
             | (JobTopic::Resolve, Answer::Address { .. })
             | (JobTopic::Read, Answer::Bytes { .. })
-            | (JobTopic::Write, Answer::Done) => Some(true),
+            | (JobTopic::Write | JobTopic::Save, Answer::Done)
+            | (JobTopic::Icon | JobTopic::Thumbnail | JobTopic::Preview, Answer::Image { .. })
+            | (JobTopic::Preview | JobTopic::Viewer, Answer::Document { .. })
+            | (JobTopic::Properties, Answer::Rows(_))
+            | (JobTopic::Viewer, Answer::Text { .. }) => Some(true),
             _ => None,
         }
     }
@@ -90,7 +119,12 @@ impl HostContext {
     }
 
     /// Takes the answer `make` copies out of the plugin's memory; what it refuses is logged.
-    fn copied_answer(&self, job: u64, done: bool, make: impl FnOnce() -> Result<Answer, String>) -> FmStatus {
+    pub(super) fn copied_answer(
+        &self,
+        job: u64,
+        done: bool,
+        make: impl FnOnce() -> Result<Answer, String>,
+    ) -> FmStatus {
         status(
             make()
                 .map_err(|e| {
@@ -243,6 +277,23 @@ mod tests {
         assert_eq!(JobTopic::Read.takes(&Answer::Done, true), None);
         assert_eq!(JobTopic::Write.takes(&Answer::Done, true), Some(true));
         assert_eq!(JobTopic::Write.takes(&bytes, true), None);
+        let image = Answer::Image { width: 1, height: 1, rgba: vec![0; 4].into() };
+        let document = Answer::Document { lines: Vec::new(), wrap: false, caption: String::new() };
+        let text = Answer::Text { text: "t".into(), editable: true, caption: String::new() };
+        let rows = Answer::Rows(Vec::new());
+        for topic in [JobTopic::Icon, JobTopic::Thumbnail, JobTopic::Preview] {
+            assert_eq!(topic.takes(&image, false), Some(true));
+            assert_eq!(topic.takes(&text, true), None);
+        }
+        assert_eq!(JobTopic::Icon.takes(&document, true), None);
+        assert_eq!(JobTopic::Preview.takes(&document, true), Some(true));
+        assert_eq!(JobTopic::Viewer.takes(&document, true), Some(true));
+        assert_eq!(JobTopic::Viewer.takes(&text, true), Some(true));
+        assert_eq!(JobTopic::Viewer.takes(&image, true), None);
+        assert_eq!(JobTopic::Properties.takes(&rows, true), Some(true));
+        assert_eq!(JobTopic::Properties.takes(&text, true), None);
+        assert_eq!(JobTopic::Save.takes(&Answer::Done, true), Some(true));
+        assert_eq!(JobTopic::Save.takes(&text, true), None);
         for topic in [JobTopic::Children, JobTopic::Describe, JobTopic::Resolve, JobTopic::Stat, JobTopic::Read] {
             assert_eq!(topic.takes(&error, false), Some(true));
         }

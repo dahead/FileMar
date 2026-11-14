@@ -96,12 +96,16 @@
 //!   ([`FmHostApi::job_progress`], [`EVENT_JOB_CANCELLED`], [`EVENT_JOB_PAUSED`], [`EVENT_JOB_RESUMED`]); children
 //!   filemar holds and the plugin updates in place ([`ROOT_CACHE`], [`FmHostApi::nodes_changed`],
 //!   [`FmHostApi::get_held_nodes`], [`EVENT_NODE_RELEASED`]); reading any file, real or a node
-//!   ([`FmHostApi::read`]); the heartbeat ([`FmHostApi::beat`]). The calls of 0.8 that nodes replace stay for the
-//!   plugins of 0.8 until they are ported: [`FmPluginApi::provide`] for virtual folders ([`FmVirtualFolder`],
-//!   [`DATA_ITEMS`], [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
+//!   ([`FmHostApi::read`]); the heartbeat ([`FmHostApi::beat`]); requests about files ([`file`]), one function and
+//!   one answer each, as jobs: icon, thumbnail, preview, Properties rows, what a file's tab shows and saving it.
+//!   The calls of 0.8 that these replace stay for the plugins of 0.8 until they are ported:
+//!   [`FmPluginApi::provide`] for providers and virtual folders ([`FmVirtualFolder`], [`DATA_ITEMS`],
+//!   [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
 
 pub mod actions;
+pub mod command;
 pub mod events;
+pub mod file;
 pub mod form;
 pub mod general;
 pub mod info;
@@ -121,8 +125,10 @@ mod elements;
 
 pub use actions::*;
 pub use basic::{FmStatus, FmStr, FmStrList};
+pub use command::*;
 pub use elements::{Growable, elements, read_sized, read_struct};
 pub use events::*;
+pub use file::*;
 pub use form::*;
 pub use general::*;
 pub use info::*;
@@ -178,67 +184,6 @@ pub const LOG_ERROR: u32 = 1;
 pub const LOG_WARN: u32 = 2;
 pub const LOG_INFO: u32 = 3;
 pub const LOG_DEBUG: u32 = 4;
-
-/// [`FmMenuItem::targets`]: the context menu of selected files.
-pub const MENU_FILES: u32 = 1 << 0;
-/// [`FmMenuItem::targets`]: the context menu of selected folders.
-pub const MENU_FOLDERS: u32 = 1 << 1;
-/// [`FmMenuItem::targets`]: the context menu of the folder background (nothing selected).
-pub const MENU_BACKGROUND: u32 = 1 << 2;
-/// [`FmMenuItem::targets`]: the context menu of drives (sidebar, This PC).
-pub const MENU_DRIVES: u32 = 1 << 3;
-/// [`FmMenuItem::targets`]: the context menu of other navigation pane entries.
-pub const MENU_SIDEBAR: u32 = 1 << 4;
-/// [`FmMenuItem::targets`]: the context menu of the plugin's own navigation pane entries ([`FmSidebarEntry`]).
-pub const MENU_OWN_ENTRIES: u32 = 1 << 5;
-/// All targets this API version knows.
-pub const MENU_ALL: u32 = MENU_FILES | MENU_FOLDERS | MENU_BACKGROUND | MENU_DRIVES | MENU_SIDEBAR | MENU_OWN_ENTRIES;
-
-/// A command: shows up in the command palette, can get a shortcut and is what buttons and menu entries run.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmCommand {
-    pub size: usize,
-    pub id: FmStr,
-    /// Shown in menus and the command palette, in filemar's language ([`FmHostApi::language`]).
-    pub title: FmStr,
-    /// Longer text for tooltips; may be empty.
-    pub description: FmStr,
-    /// Default shortcut in GPUI's keystroke notation (`"ctrl-shift-t"`); empty for none. The user can change it.
-    pub shortcut: FmStr,
-}
-
-/// A context menu entry that runs one of the plugin's commands (its title is the command's title).
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmMenuItem {
-    pub size: usize,
-    pub id: FmStr,
-    /// Id of a command this plugin registered.
-    pub command: FmStr,
-    /// Where it appears: `MENU_*` flags.
-    pub targets: u32,
-    /// For [`MENU_FILES`]: only when every selected file has one of these extensions (without the dot, compared
-    /// case-insensitively). Empty: all files.
-    pub extensions: FmStrList,
-    /// For [`MENU_DRIVES`]: only for drives of these kinds (`DRIVE_*` flags). 0: every drive.
-    pub drive_kinds: u32,
-}
-
-/// What a command was run on.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmInvocation {
-    pub size: usize,
-    /// Id of the plugin's command.
-    pub command: FmStr,
-    /// Folder of the list the command was run in (a path, or a virtual folder such as `trash:`); may be empty.
-    pub folder: FmStr,
-    /// Full paths of the selected items (or the drive / sidebar entry of the context menu).
-    pub selection: FmStrList,
-    /// Full path of the focused item; empty if none.
-    pub focused: FmStr,
-}
 
 /// What the host offers a plugin. Valid from `init` until `shutdown` returns; all functions are thread-safe.
 #[repr(C)]
@@ -486,7 +431,7 @@ pub struct FmHostApi {
     /// Bytes of what a node holds (`read`), at most `STREAM_CHUNK_MAX`; `end` 1, or no bytes: it ends there.
     pub answer_bytes:
         unsafe extern "C" fn(host: *mut c_void, job: u64, bytes: *const u8, count: usize, end: u32) -> FmStatus,
-    /// The bytes of a `write` were taken, all of them.
+    /// The bytes of a `write` were taken, all of them; or the text of a `save` was written.
     pub answer_done: unsafe extern "C" fn(host: *mut c_void, job: u64) -> FmStatus,
     /// The request failed: why, in filemar's language – filemar shows it to the user. Ends every job.
     pub answer_error: unsafe extern "C" fn(host: *mut c_void, job: u64, text: FmStr) -> FmStatus,
@@ -521,6 +466,15 @@ pub struct FmHostApi {
     /// From any thread: the plugin is alive. Call it about once a second from the thread of a call that works for
     /// long without calling the host.
     pub beat: unsafe extern "C" fn(host: *mut c_void),
+    // ---- Answers to requests about files (API 0.9, [`file`]); all from any thread ----
+    /// An icon (`icon`), a thumbnail (`thumbnail`) or a preview that is an image (`preview`).
+    pub answer_image: unsafe extern "C" fn(host: *mut c_void, job: u64, image: *const FmImage) -> FmStatus,
+    /// A preview that is a document (`preview`), or what a file's tab shows read-only (`viewer`).
+    pub answer_document: unsafe extern "C" fn(host: *mut c_void, job: u64, document: *const FmDocument) -> FmStatus,
+    /// The rows of a Properties section (`properties`); none: the section is not shown.
+    pub answer_rows: unsafe extern "C" fn(host: *mut c_void, job: u64, rows: *const FmRow, count: usize) -> FmStatus,
+    /// The text a file's tab shows (`viewer`).
+    pub answer_text: unsafe extern "C" fn(host: *mut c_void, job: u64, text: *const FmText) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.
@@ -537,9 +491,10 @@ pub struct FmPluginApi {
     /// An event the plugin subscribed to ([`FmHostApi::subscribe`]) or the answer to a dialog, file operation,
     /// progress or setting; may be null. Must return quickly.
     pub event: Option<unsafe extern "C" fn(plugin: *mut c_void, event: *const FmEvent)>,
-    /// Asks one of the plugin's providers ([`FmProvider`]) or virtual folders ([`FmVirtualFolder`]) for data: it hands
-    /// the result to `sink` before it returns (or returns without calling it: nothing to show). May be null when the
-    /// plugin registers neither.
+    /// Asks one of the plugin's virtual folders ([`FmVirtualFolder`]) – and, a plugin built for API 0.8, one of
+    /// its providers ([`FmProvider`]) – for data: it hands the result to `sink` before it returns (or returns
+    /// without calling it: nothing to show). May be null when the plugin registers neither. A plugin of API 0.9
+    /// is asked about files with the functions of [`file`].
     pub provide: Option<
         unsafe extern "C" fn(
             plugin: *mut c_void,
@@ -561,6 +516,19 @@ pub struct FmPluginApi {
     pub read: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmReadRequest) -> FmStatus>,
     /// Bytes to take into a node.
     pub write: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmWriteRequest) -> FmStatus>,
+    // ---- Requests about files (API 0.9, [`file`]); each may be null ----
+    /// The icon of a file type.
+    pub icon: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmIconRequest) -> FmStatus>,
+    /// The thumbnail of a file.
+    pub thumbnail: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmThumbnailRequest) -> FmStatus>,
+    /// The preview of a file or folder.
+    pub preview: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmPreviewRequest) -> FmStatus>,
+    /// The rows of a Properties section.
+    pub properties: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmPropertiesRequest) -> FmStatus>,
+    /// What a file's own tab shows.
+    pub viewer: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmViewerRequest) -> FmStatus>,
+    /// Writes the text edited in a file's tab.
+    pub save: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmSaveRequest) -> FmStatus>,
 }
 
 /// Receives a string the host hands over; borrowed for the call.

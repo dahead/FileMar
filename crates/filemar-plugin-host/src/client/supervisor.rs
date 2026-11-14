@@ -7,7 +7,7 @@ use super::jobs::{JobControl, JobMsg, Jobs};
 use super::session::Session;
 use super::{Event, HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
 use crate::protocol::{
-    self, Ask, CallId, FromHost, LoadSpec, PluginKey, ProvideRequest, Provided, QueryId, Reply, Theme, ToHost,
+    self, Ask, CallId, FileAsk, FromHost, LoadSpec, PluginKey, ProvideRequest, Provided, QueryId, Reply, Theme, ToHost,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender};
@@ -39,7 +39,8 @@ pub enum Input {
     Job {
         call: CallId,
         plugin: String,
-        ask: Ask,
+        /// [`Request::Ask`] or [`Request::AskFile`].
+        request: Request,
         reply: Sender<JobMsg>,
     },
     /// The plugin of the job `call` hears that it is cancelled, paused or resumed.
@@ -77,6 +78,7 @@ pub enum Request {
     Event(Event),
     Provide(ProvideRequest),
     Ask(Ask),
+    AskFile(FileAsk),
 }
 
 /// Something the host still has to answer.
@@ -210,11 +212,13 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                         self.waiting.insert(call, (key, reply));
                     }
                 }
-                Input::Job { call, plugin, ask, reply } => {
+                Input::Job { call, plugin, request, reply } => {
                     // The job is known before its request leaves: the plugin may answer during the call.
                     let key = self.live.as_ref().and_then(|l| l.key_of(&plugin)).unwrap_or_default();
                     self.jobs.start(call, key, reply);
-                    if !self.call(call, &plugin, Request::Ask(ask)) {
+                    // A plugin that does not respond holds up no worker that asks about a file: no answer.
+                    let silent = matches!(request, Request::AskFile(_)) && !self.responds(key);
+                    if silent || !self.call(call, &plugin, request) {
                         self.jobs.refused(call);
                     }
                 }
@@ -372,7 +376,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             Some(key)
         });
         let Some(plugin) = target else {
-            if !matches!(request, Request::Provide(_) | Request::Ask(_)) {
+            if matches!(request, Request::Invoke(_) | Request::Event(_)) {
                 self.emit(HostEvent::CallDone { call, ok: false });
             }
             return false;
@@ -382,6 +386,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             Request::Event(event) => ToHost::Event { call, plugin, event },
             Request::Provide(request) => ToHost::Provide { call, plugin, request },
             Request::Ask(ask) => ToHost::Ask { call, plugin, ask },
+            Request::AskFile(ask) => ToHost::AskFile { call, plugin, ask },
         }]);
         true
     }

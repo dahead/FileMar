@@ -19,6 +19,7 @@ mod plugins_tabs;
 mod plugins_ui;
 mod plugins_vfs;
 mod plugins_vfs_base;
+mod plugins_vfs_files;
 mod plugins_vfs_list;
 mod plugins_vfs_nodes;
 mod plugins_vfs_stream;
