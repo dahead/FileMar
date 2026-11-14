@@ -177,6 +177,8 @@ mod form_tests;
 #[cfg(test)]
 mod places_tests;
 #[cfg(test)]
+mod stream_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod vfs_tests;

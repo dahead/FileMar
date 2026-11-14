@@ -38,6 +38,15 @@ pub struct FmProvideRequest {
     /// [`super::FmHostApi::job_answer`]), progress ([`super::FmHostApi::job_progress`]) and
     /// [`super::EVENT_JOB_CANCELLED`] to this request. A request about a virtual file system may answer later.
     pub job: u64,
+    /// [`super::PROVIDE_READ`] and [`super::PROVIDE_WRITE`] (API 0.9): where in the entry the bytes start.
+    pub offset: u64,
+    /// [`super::PROVIDE_READ`]: the most bytes to answer.
+    pub length: u64,
+    /// [`super::PROVIDE_WRITE`]: the bytes to write, borrowed for the call.
+    pub bytes: *const u8,
+    pub byte_count: usize,
+    /// [`super::PROVIDE_WRITE`]: `WRITE_*` flags.
+    pub flags: u32,
 }
 
 /// [`FmProvideRequest::reason`]: a list shows the virtual folder for the first time (navigating to it, also back
@@ -64,7 +73,8 @@ pub const DATA_ITEMS: u32 = 4;
 /// The text of a file for its tab (`PROVIDER_VIEWER`, API 0.7): `text` (up to [`TEXT_MAX_BYTES`]), `flags`
 /// ([`TEXT_EDITABLE`]) and `caption` (shown in the tab's bar, e.g. `"UTF-8"`).
 pub const DATA_TEXT: u32 = 5;
-/// The text was written (`PROVIDE_SAVE`, API 0.7).
+/// What the request handed over was written: the text (`PROVIDE_SAVE`, API 0.7), the bytes
+/// ([`super::PROVIDE_WRITE`], API 0.9).
 pub const DATA_SAVED: u32 = 6;
 /// The request failed (API 0.7): `caption` says why, in filemar's language; filemar shows it to the user.
 pub const DATA_ERROR: u32 = 7;
@@ -162,7 +172,7 @@ pub struct FmProvided {
     pub selected: FmStrList,
     /// `DATA_TEXT`: the file's text (API 0.7).
     pub text: FmStr,
-    /// `DATA_TEXT`: `TEXT_*` flags (API 0.7).
+    /// `DATA_TEXT`: `TEXT_*` flags (API 0.7); `DATA_BYTES`: [`super::BYTES_END`] (API 0.9).
     pub flags: u32,
     /// `DATA_ENTRIES` (API 0.9): the entries ([`super::FmEntry`]).
     pub entries: *const super::FmEntry,
@@ -173,6 +183,9 @@ pub struct FmProvided {
     pub segments: FmStrList,
     /// `DATA_MESSAGE`: the id of a command of the plugin, shown as a button; empty: none (API 0.9).
     pub command: FmStr,
+    /// `DATA_BYTES` (API 0.9): the bytes of an entry, at most [`super::STREAM_CHUNK_MAX`].
+    pub bytes: *const u8,
+    pub byte_count: usize,
 }
 
 /// Receives a provider's answer.

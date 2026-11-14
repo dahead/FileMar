@@ -1180,6 +1180,9 @@ msgstr "Auswahl umkehren"
 msgid "Items"
 msgstr "Elemente"
 
+msgid "Items cannot be written to this folder."
+msgstr "In diesen Ordner können keine Elemente geschrieben werden."
+
 msgid "Items from several folders cannot be renamed together."
 msgstr "Elemente aus mehreren Ordnern können nicht zusammen umbenannt werden."
 
@@ -2637,6 +2640,9 @@ msgstr "Das erste ausgewählte Element (der Ordner, wenn nichts ausgewählt ist)
 msgid "The folder cannot be read: {}"
 msgstr "Der Ordner kann nicht gelesen werden: {}"
 
+msgid "The items of this folder cannot be read."
+msgstr "Die Elemente dieses Ordners können nicht gelesen werden."
+
 msgid "The link target “{}” does not exist."
 msgstr "Das Linkziel „{}“ existiert nicht."
 
@@ -2669,6 +2675,9 @@ msgstr "Das Plugin „{}“ konnte nicht gestartet werden: {}"
 
 msgid "The plugin “{}” could not open this address."
 msgstr "Das Plugin „{}“ konnte diese Adresse nicht öffnen."
+
+msgid "The plugin “{}” did not answer."
+msgstr "Das Plugin „{}“ hat nicht geantwortet."
 
 msgid "The plugin “{}” did not describe this folder."
 msgstr "Das Plugin „{}“ hat diesen Ordner nicht beschrieben."

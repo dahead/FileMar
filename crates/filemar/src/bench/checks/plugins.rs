@@ -72,6 +72,8 @@ pub struct State {
     pub vfs_off: bool,
     /// The fixture's storage folder.
     pub vfs_storage: PathBuf,
+    /// What the worker of the stream checks found ([`super::plugins_vfs_stream`]).
+    pub vfs_stream: super::plugins_vfs_stream::Report,
 }
 
 impl State {

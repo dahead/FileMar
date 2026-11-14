@@ -81,7 +81,9 @@ pub(super) unsafe extern "C" fn register_profile(host: *mut c_void, profile: *co
         (|| {
             let (ctx, p) = (context(host), read(profile)?);
             let columns = p.columns.as_slice();
-            if columns.len() > PROFILE_COLUMNS_MAX || p.sort_order > SORT_DESCENDING || p.view > VIEW_LARGE_ICONS {
+            let known =
+                p.sort_order <= SORT_DESCENDING && p.view <= VIEW_LARGE_ICONS && p.capabilities & !abi::CAN_ALL == 0;
+            if columns.len() > PROFILE_COLUMNS_MAX || !known {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
             let columns = columns.iter().map(|&c| text(c).map(str::to_owned)).collect::<Result<Vec<_>, _>>()?;
@@ -105,6 +107,7 @@ pub(super) unsafe extern "C" fn register_profile(host: *mut c_void, profile: *co
                 sort_order: p.sort_order,
                 group_by: group_by.to_owned(),
                 view: p.view,
+                capabilities: p.capabilities,
             };
             // A profile of this id is replaced; anything else under the id keeps it.
             let contribution = Contribution::Profile(profile);

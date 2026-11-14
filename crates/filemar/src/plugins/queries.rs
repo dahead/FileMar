@@ -45,6 +45,13 @@ pub fn answer(plugin: &str, query: QueryId, request: Query, cx: &mut App) {
         Query::TerminalSend { list, text } => act_tabs::terminal_send(&list, text, cx),
         Query::Favorite { path, kind, on } => act_tabs::favorite(path, kind, on, cx),
         Query::HeldFolders => Reply::Paths(super::vfs::held(plugin)),
+        Query::Read { path, offset, length } => {
+            // The entry's plugin answers when it can: a worker waits for it.
+            crate::dialogs::spawn_worker("plugin read", move || {
+                replier.reply(query, super::vfs::stream::reply(std::path::Path::new(&path), offset, length));
+            });
+            return;
+        }
     };
     replier.reply(query, reply);
 }

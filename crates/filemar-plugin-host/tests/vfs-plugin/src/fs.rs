@@ -3,8 +3,8 @@
 //! <segments joined by |>` for entries, `described <segments>` for descriptions –, and so are a cancelled read of
 //! `slow`, released levels and the message's button:
 //!
-//! - the top: `docs`, `slow`, `offline`, `dup`, `big`, `odd`, `flat`, `watch` (folders), `readme.txt` (12 bytes,
-//!   dated), `nosize` (no size, no times), `.hidden` (hidden); the profile `plain`: Name, Size, Date modified and
+//! - the top: `docs`, `slow`, `offline`, `dup`, `big`, `odd`, `flat`, `watch`, `data`, `tape` (folders),
+//!   `readme.txt` (12 bytes, dated), `nosize` (no size, no times), `.hidden` (hidden); the profile `plain`: Name, Size, Date modified and
 //!   the plugin's "Kind", shown as details;
 //! - `docs` (titled "Documents", status "3 documents", `b.md` selected on a visit): `a.txt` (described with the
 //!   address `mem:docs>a.txt`), `b.md` and `real`, a folder entry with the storage folder as real path;
@@ -25,8 +25,8 @@
 //! |>`, or `real`).
 
 use filemar_plugin_api::{
-    Column, Command, Entry, Event, Host, Invocation, LevelInfo, Profile, ProvideReason, ProvideRequest, Provided,
-    View, VirtualFolder,
+    Column, Command, Entry, Event, Host, Invocation, LevelInfo, Profile, ProvideReason, ProvideRequest, Provided, View,
+    VirtualFolder,
 };
 use std::io::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -49,6 +49,7 @@ pub fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
         ("describe", "VFS describe"),
         ("reprofile", "VFS reprofile"),
         ("where", "VFS where"),
+        ("hostread", "VFS host read"),
     ];
     for (id, title) in commands {
         host.register_command(&Command { id, title, ..Command::default() })?;
@@ -56,7 +57,13 @@ pub fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
     let plain = ["name", "size", "modified", "plugin:kind"];
     host.register_profile(&Profile { id: "plain", columns: &plain, view: Some(View::Details), ..Profile::default() })?;
     let flat = ["name", "folder", "plugin:kind"];
-    host.register_profile(&Profile { id: "flat", columns: &flat, sort: "name", descending: true, ..Profile::default() })?;
+    host.register_profile(&Profile {
+        id: "flat",
+        columns: &flat,
+        sort: "name",
+        descending: true,
+        ..Profile::default()
+    })?;
     host.register_profile(&Profile { id: "watch", columns: &["name"], ..Profile::default() })?;
     host.register_virtual_folder(&VirtualFolder {
         id: FOLDER,
@@ -80,6 +87,7 @@ pub fn log(host: &Host, line: &str) {
 pub fn invoke(host: &Host, invocation: &Invocation<'_>) -> bool {
     match invocation.command() {
         "connect" => log(host, "connected"),
+        "hostread" => crate::stream::host_read(host),
         "touch" => touch(host),
         "held" => {
             let held = host.held_folders().unwrap_or_default();
@@ -104,6 +112,7 @@ pub fn invoke(host: &Host, invocation: &Invocation<'_>) -> bool {
 pub fn event(host: &Host, event: &Event<'_>) {
     match event {
         Event::JobCancelled { job } if *job == SLOW_JOB.load(Ordering::Relaxed) => log(host, "cancelled slow"),
+        Event::JobCancelled { job } => crate::stream::cancelled(host, *job),
         Event::FolderReleased { path } => log(host, &format!("released {path}")),
         _ => {}
     }
@@ -118,7 +127,7 @@ fn folder(id: &str, label: &str) -> Entry {
 }
 
 fn top() -> Vec<Entry> {
-    let folders = ["docs", "slow", "offline", "dup", "big", "odd", "flat", "watch"];
+    let folders = ["docs", "slow", "offline", "dup", "big", "odd", "flat", "watch", "data", "tape"];
     let mut v: Vec<Entry> = folders.iter().map(|id| folder(id, "")).collect();
     v.push(file("readme.txt", Some(12), "text"));
     v.push(Entry { cells: vec!["unknown".into()], ..Entry::file("nosize") });
@@ -157,7 +166,7 @@ fn describe(host: &Host, request: &ProvideRequest<'_>) -> Option<Provided> {
         ["flat"] => LevelInfo { profile: "flat".into(), ..LevelInfo::default() },
         ["watch"] => LevelInfo { profile: "watch".into(), status: "v1".into(), ..LevelInfo::default() },
         // Nothing: every field at its default.
-        _ => return None,
+        other => LevelInfo { profile: crate::stream::profile(other)?.into(), ..LevelInfo::default() },
     }))
 }
 
@@ -204,7 +213,10 @@ fn entries(host: &Host, request: &ProvideRequest<'_>) -> Provided {
         ],
         ["flat", "odd", "a/b", "x"] => vec![file("found", Some(1), "text")],
         ["watch"] => vec![file("w1", Some(1), "text"), file("w2", Some(2), "text")],
-        _ => return Provided::Error("No such folder".into()),
+        other => match crate::stream::entries(other) {
+            Some(entries) => entries,
+            None => return Provided::Error("No such folder".into()),
+        },
     })
 }
 

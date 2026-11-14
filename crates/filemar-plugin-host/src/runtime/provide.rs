@@ -35,6 +35,11 @@ pub(super) fn ask(running: &Running, call: CallId, request: &ProvideRequest) -> 
         text: FmStr::new(&request.text),
         segments: FmStrList::new(&segments),
         job: call,
+        offset: request.offset,
+        length: request.length,
+        bytes: request.bytes.0.as_ptr(),
+        byte_count: request.bytes.0.len(),
+        flags: request.flags,
     };
     let mut out: Result<Option<Provided>, String> = Ok(None);
     // SAFETY: a live plugin table; `raw` and its strings live for the call; `out` is what `sink` writes to and
@@ -76,6 +81,7 @@ fn wire_size(p: &Provided) -> usize {
         }
         Provided::Path(segments) => strings(segments) + 10,
         Provided::Message { text, command } => text.len() + command.len() + 15,
+        Provided::Bytes { bytes, .. } => bytes.0.len() + 16,
     }
 }
 
@@ -176,6 +182,7 @@ mod tests {
             Provided::Text { text: long.repeat(40), editable: true, caption: "UTF-8".into() },
             Provided::Saved,
             Provided::Error(long),
+            Provided::Bytes { bytes: vec![7; 70_000].into(), end: true },
         ];
         for answer in &answers {
             let encoded = postcard::to_allocvec(answer).unwrap().len();

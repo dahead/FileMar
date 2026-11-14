@@ -17,6 +17,7 @@ mod register;
 mod registry;
 mod secrets;
 mod select;
+mod stream;
 mod strings;
 mod tabs;
 mod ui;
@@ -94,6 +95,8 @@ pub struct HostContext {
     shared: std::sync::Arc<HostShared>,
     /// The jobs whose answer is still to come, with their topics.
     jobs: Mutex<HashMap<u64, jobs::JobTopic>>,
+    /// The thread that runs the plugin's calls (the one the context is made on).
+    thread: std::thread::ThreadId,
 }
 
 /// What [`HostContext::new`] needs.
@@ -132,6 +135,7 @@ impl HostContext {
             api_minor: spec.api_minor,
             shared,
             jobs: Mutex::default(),
+            thread: std::thread::current().id(),
         }
     }
 
@@ -216,6 +220,7 @@ impl HostContext {
             register_profile: vfs::register_profile,
             level_changed: vfs::level_changed,
             entries_address: vfs::entries_address,
+            read: stream::read,
         }
     }
 
@@ -298,6 +303,27 @@ impl HostContext {
         lock(&self.shared.queries).insert(query, tx);
         let sent = self.send(FromHost::Query { query, plugin: self.plugin, request });
         let reply = sent.then(|| rx.recv_timeout(Duration::from_millis(u64::from(QUERY_TIMEOUT_MS))).ok()).flatten();
+        lock(&self.shared.queries).remove(&query);
+        reply
+    }
+
+    /// Whether the caller is the thread that runs the plugin's calls.
+    fn on_plugin_thread(&self) -> bool {
+        std::thread::current().id() == self.thread
+    }
+
+    /// Asks filemar and waits for its reply as long as it takes – filemar answers every query, late when it has
+    /// to ask another plugin first – or until the plugin is shut down.
+    fn query_patiently(&self, request: Query) -> Option<Reply> {
+        let query = self.shared.new_id();
+        let (tx, rx) = sync_channel(1);
+        lock(&self.shared.queries).insert(query, tx);
+        let mut reply = None;
+        if self.send(FromHost::Query { query, plugin: self.plugin, request }) {
+            while self.is_open() && reply.is_none() {
+                reply = rx.recv_timeout(Duration::from_millis(200)).ok();
+            }
+        }
         lock(&self.shared.queries).remove(&query);
         reply
     }

@@ -98,7 +98,10 @@
 //!   [`FmHostApi::level_changed`]), addresses typed by the user ([`PROVIDE_RESOLVE`], [`DATA_PATH`]); messages
 //!   ([`DATA_MESSAGE`]); level profiles ([`FmProfile`], [`FmHostApi::register_profile`],
 //!   [`FmVirtualFolder::profile`]); held levels ([`VIRTUAL_CACHE`], [`FmHostApi::entries_changed`],
-//!   [`FmHostApi::get_held_folders`], [`EVENT_FOLDER_RELEASED`]). What 0.9 replaces, kept for plugins of 0.8 until
+//!   [`FmHostApi::get_held_folders`], [`EVENT_FOLDER_RELEASED`]); the contents of entries ([`stream`]): metadata
+//!   of one entry ([`PROVIDE_STAT`]), reads and writes in chunks at offsets ([`PROVIDE_READ`], [`PROVIDE_WRITE`],
+//!   [`DATA_BYTES`]), what a level's entries allow ([`FmProfile::capabilities`]: [`CAN_READ`], [`CAN_WRITE`],
+//!   [`CAN_SEEK`]) and reading any file, real or virtual ([`FmHostApi::read`]). What 0.9 replaces, kept for plugins of 0.8 until
 //!   they are ported: [`DATA_ITEMS`] (entries), [`VIRTUAL_PREFIX`] paths and [`FmProvideRequest::argument`]
 //!   ([`FmHostApi::entries_path`], segments), [`VIRTUAL_EDITABLE`], [`VIRTUAL_FOLDER_COLUMN`] and the folder's
 //!   `sort`, `sort_order`, `group_by` and `view` (the profile), a name in [`FmNavigate::select`] and names in
@@ -113,6 +116,7 @@ pub mod ops;
 pub mod places;
 pub mod provide;
 pub mod select;
+pub mod stream;
 pub mod tabs;
 pub mod target;
 pub mod ui;
@@ -133,6 +137,7 @@ pub use ops::*;
 pub use places::*;
 pub use provide::*;
 pub use select::*;
+pub use stream::*;
 pub use tabs::*;
 pub use target::*;
 pub use ui::*;
@@ -493,6 +498,21 @@ pub struct FmHostApi {
     /// the plugin's virtual file systems (e.g. a real file). Does not block.
     pub entries_address:
         unsafe extern "C" fn(host: *mut c_void, path: FmStr, user: *mut c_void, sink: FmAddressSink) -> FmStatus,
+    /// API 0.9, from any thread: up to `length` bytes (at most `STREAM_CHUNK_MAX`) from `offset` of the file `path`
+    /// – a real file's full path, or the address of an entry of any plugin's virtual file system (filemar asks its
+    /// plugin) –, handed to `sink` once. Fewer bytes than asked without `end`: ask for the rest. Blocks until the
+    /// bytes are there, however long the entry's plugin takes, so call it from a thread of your own unless the
+    /// file is a real one. `NOT_FOUND`: no such file, or its plugin does not run; `UNSUPPORTED`: its level cannot
+    /// be read (`CAN_READ`); `FAILED`: reading failed (the plugin's log says why), also for one of the plugin's own
+    /// entries read while one of its calls runs – a plugin reads those itself.
+    pub read: unsafe extern "C" fn(
+        host: *mut c_void,
+        path: FmStr,
+        offset: u64,
+        length: u64,
+        user: *mut c_void,
+        sink: FmBytesSink,
+    ) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.

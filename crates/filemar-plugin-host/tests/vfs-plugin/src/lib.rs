@@ -13,10 +13,14 @@
 //! 26.3 ([`fs`]): descriptions of levels and entries (also later, also none), profiles per level and one registered
 //! again, entries that lie deeper than their level, progress of a job, a description changed in place, a
 //! preselection by address and reading what a path names.
+//!
+//! 26.4 ([`stream`]): the contents of entries – metadata of one entry, reads and writes in chunks, a level that
+//! cannot seek, a read answered later and cancelled, and `Host::read` for real files and virtual entries.
 
 mod form;
 mod fs;
 mod secrets;
+mod stream;
 
 use filemar_plugin_api::{Command, Event, Host, Invocation, Plugin, ProvideRequest, Provided};
 
@@ -31,6 +35,7 @@ impl Plugin for Vfs {
         host.register_command(&Command { id: "form", title: "VFS form", ..Command::default() }).map_err(e)?;
         host.register_command(&Command { id: "secret", title: "VFS secret", ..Command::default() }).map_err(e)?;
         fs::register(&host).map_err(e)?;
+        stream::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -57,7 +62,7 @@ impl Plugin for Vfs {
     }
 
     fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
-        fs::provide(&self.host, request)
+        stream::provide(&self.host, request).or_else(|| fs::provide(&self.host, request))
     }
 }
 

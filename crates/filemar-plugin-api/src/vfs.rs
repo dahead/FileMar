@@ -85,6 +85,13 @@ pub struct Profile<'a> {
     pub group_by: &'a str,
     /// The view on that first show; `None`: the list's.
     pub view: Option<crate::View>,
+    /// filemar may read the contents of the level's file entries ([`crate::ProvideReason::Stat`],
+    /// [`crate::ProvideReason::Read`]).
+    pub can_read: bool,
+    /// filemar may write the level's entries and create entries by writing ([`crate::ProvideReason::Write`]).
+    pub can_write: bool,
+    /// Reads and writes may start at any offset; without it they run from an entry's start to its end.
+    pub can_seek: bool,
 }
 
 /// What a path of the plugin's virtual file systems names ([`crate::Host::address`]).
@@ -195,11 +202,19 @@ mod tests {
             text: FmStr::new("../x"),
             segments: FmStrList::new(&segments),
             job: 42,
+            offset: 7,
+            length: 9,
+            bytes: b"abc".as_ptr(),
+            byte_count: 3,
+            flags: abi::WRITE_CREATE | abi::WRITE_FINISH,
         };
         // SAFETY: `raw` and its strings live for the test.
         let request = unsafe { ProvideRequest::from_raw(&raw) }.unwrap();
         assert_eq!(request.segments, ["..", "", "a/b"]);
         assert_eq!((request.reason, request.job, request.text), (Some(ProvideReason::Resolve), 42, "../x"));
+        assert_eq!((request.offset, request.length, request.bytes), (7, 9, b"abc".as_slice()));
+        let flags = request.write;
+        assert_eq!((flags.create, flags.truncate, flags.finish, flags.discard), (true, false, true, false));
     }
 
     #[test]
@@ -238,6 +253,11 @@ mod tests {
         // SAFETY: as above.
         let message = with_raw(&message, |raw| unsafe { (raw.kind, text(raw.caption), text(raw.command)) });
         assert_eq!(message, Some((abi::DATA_MESSAGE, "Not connected".into(), "connect".into())));
+        let bytes = with_raw(&Provided::Bytes { bytes: vec![1, 2, 3], end: true }, |raw| {
+            // SAFETY: as above.
+            (raw.kind, unsafe { std::slice::from_raw_parts(raw.bytes, raw.byte_count) }.to_vec(), raw.flags)
+        });
+        assert_eq!(bytes, Some((abi::DATA_BYTES, vec![1, 2, 3], abi::BYTES_END)));
     }
 
     #[test]

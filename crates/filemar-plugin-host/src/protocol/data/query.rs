@@ -41,6 +41,9 @@ pub enum Query {
     Favorite { path: String, kind: u32, on: bool },
     /// The levels of the asking plugin's virtual folders that lists show or cache: [`Reply::Paths`].
     HeldFolders,
+    /// Up to `length` bytes from `offset` of the entry `path` of a virtual file system (any plugin's):
+    /// [`Reply::Bytes`]. May be answered as late as the entry's plugin answers.
+    Read { path: String, offset: u64, length: u64 },
 }
 
 /// filemar's answer to a [`Query`].
@@ -53,6 +56,13 @@ pub enum Reply {
     Commands(Vec<CommandInfo>),
     Trash(Vec<TrashItem>),
     Paths(Vec<String>),
+    /// Bytes of a file; `end`: it ends with them.
+    Bytes {
+        bytes: super::Blob,
+        end: bool,
+    },
+    /// The query failed, and why (for the asking plugin's log).
+    Failed(String),
     /// The outcome (an `FmStatus` code: `NOT_FOUND` for no such list, tab or window, `UNSUPPORTED`, `FAILED`, …)
     /// and a value: the matched items of `Select`, the new group of `TAB_NEW_GROUP`, else 0. Answers every query
     /// that failed, and with `OK` the queries without data.

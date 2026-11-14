@@ -352,6 +352,8 @@ pub struct Profile {
     pub group_by: String,
     /// `VIEW_*`; `VIEW_DEFAULT`: unchanged.
     pub view: u32,
+    /// `CAN_*` flags: what filemar may ask of the level's entries.
+    pub capabilities: u32,
 }
 
 /// How far a job is; see `filemar_plugin_api::abi::FmHostApi::job_progress`.

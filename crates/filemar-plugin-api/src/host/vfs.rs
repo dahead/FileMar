@@ -49,6 +49,13 @@ impl Host {
             sort_order: if profile.descending { abi::SORT_DESCENDING } else { abi::SORT_ASCENDING },
             group_by: FmStr::new(profile.group_by),
             view: profile.view.map_or(abi::VIEW_DEFAULT, |v| v as u32),
+            capabilities: [
+                (profile.can_read, abi::CAN_READ),
+                (profile.can_write, abi::CAN_WRITE),
+                (profile.can_seek, abi::CAN_SEEK),
+            ]
+            .iter()
+            .fold(0, |all, &(on, flag)| if on { all | flag } else { all }),
         };
         // SAFETY: valid table; `raw`, `columns` and the strings live for the call.
         check(unsafe { (self.api.register_profile)(self.api.host, &raw) })
@@ -123,6 +130,35 @@ impl Host {
         // SAFETY: valid table; `out` outlives the call and is what `list_sink` writes to.
         check(unsafe { (self.api.get_held_folders)(self.api.host, (&raw mut out).cast(), list_sink) })?;
         Ok(out)
+    }
+}
+
+impl Host {
+    /// Up to `length` bytes (at most [`abi::STREAM_CHUNK_MAX`]) from `offset` of the file `path`: a real file's
+    /// full path, or the address of an entry of any plugin's virtual file system (filemar asks its plugin).
+    /// Returns the bytes and whether the file ends with them; fewer bytes than asked without the end: ask for the
+    /// rest. Blocks until the bytes are there, however long the entry's plugin takes: call it from a thread of
+    /// your own unless the file is a real one. One of the plugin's own entries read while one of its calls runs
+    /// fails – read those yourself.
+    pub fn read(&self, path: &str, offset: u64, length: u64) -> Result<(Vec<u8>, bool), Error> {
+        let mut out: (Vec<u8>, bool) = (Vec::new(), false);
+        // SAFETY: valid table; `out` outlives the call and is what `bytes_sink` writes to.
+        check(unsafe {
+            (self.api.read)(self.api.host, FmStr::new(path), offset, length, (&raw mut out).cast(), bytes_sink)
+        })?;
+        Ok(out)
+    }
+}
+
+/// Copies the bytes into `*user` (a `(Vec<u8>, bool)`).
+unsafe extern "C" fn bytes_sink(user: *mut c_void, bytes: *const u8, count: usize, end: u32) {
+    // SAFETY: `user` is the caller's pair; `count` bytes are readable for the call.
+    unsafe {
+        let out = &mut *user.cast::<(Vec<u8>, bool)>();
+        if !bytes.is_null() {
+            out.0.extend_from_slice(std::slice::from_raw_parts(bytes, count));
+        }
+        out.1 = end != 0;
     }
 }
 

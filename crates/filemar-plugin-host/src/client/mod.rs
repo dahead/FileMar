@@ -13,7 +13,7 @@ mod supervisor;
 pub use jobs::{JobControl, JobMsg};
 
 pub use crate::protocol::{
-    Action, Attributes, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution, Dialog, DocLine,
+    Action, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution, Dialog, DocLine,
     EntryExtra, EntryList, EntryParts, EntryRec, Event, FileOperation, FolderData, FormField, Icon, Invocation, Item,
     JobProgress, Level, ListInfo, ListRef, LogLevel, Mark, Profile, ProvideRequest, Provided, Provider, Query, QueryId,
     Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, Span, StatusItem, TabAction, TabInfo, Theme,

@@ -93,8 +93,8 @@ pub(crate) unsafe fn copy_level(ptr: *const FmLevel) -> Result<Level, String> {
     }
 }
 
-/// The answers of API 0.9 (`DATA_ENTRIES`, `DATA_LEVEL`, `DATA_PENDING`, `DATA_PATH`, `DATA_MESSAGE`); `None` for
-/// other kinds.
+/// The answers of API 0.9 (`DATA_ENTRIES`, `DATA_LEVEL`, `DATA_PENDING`, `DATA_PATH`, `DATA_MESSAGE`,
+/// `DATA_BYTES`); `None` for other kinds.
 ///
 /// # Safety
 /// Everything `d` points to must be readable for the call.
@@ -106,6 +106,13 @@ pub(crate) unsafe fn copy(d: &FmProvided) -> Option<Result<Provided, String>> {
             abi::DATA_LEVEL => copy_level(d.level).map(|level| Provided::Level(Box::new(level))),
             abi::DATA_PENDING => Ok(Provided::Pending),
             abi::DATA_PATH => texts(d.segments, CHAIN_MAX).map(Provided::Path),
+            abi::DATA_BYTES if d.byte_count > abi::STREAM_CHUNK_MAX || (d.byte_count > 0 && d.bytes.is_null()) => {
+                Err(format!("{} bytes in one answer, or none given", d.byte_count))
+            }
+            abi::DATA_BYTES => {
+                let bytes = if d.byte_count == 0 { &[] } else { std::slice::from_raw_parts(d.bytes, d.byte_count) };
+                Ok(Provided::Bytes { bytes: bytes.to_vec().into(), end: d.flags & abi::BYTES_END != 0 })
+            }
             abi::DATA_MESSAGE => (|| {
                 let command = text(d.command)?;
                 if !command.is_empty() && !crate::valid_id(command) {

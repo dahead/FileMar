@@ -34,6 +34,27 @@ pub struct ProvideRequest<'a> {
     /// API 0.9: the request's job, which ties a later answer ([`Provided::Pending`], [`crate::Host::job_answer`]),
     /// progress ([`crate::Host::job_progress`]) and [`crate::Event::JobCancelled`] to this request.
     pub job: u64,
+    /// [`ProvideReason::Read`] and [`ProvideReason::Write`] (API 0.9): where in the entry the bytes start.
+    pub offset: u64,
+    /// [`ProvideReason::Read`]: the most bytes to answer.
+    pub length: u64,
+    /// [`ProvideReason::Write`]: the bytes to write.
+    pub bytes: &'a [u8],
+    /// [`ProvideReason::Write`]: how to write them.
+    pub write: WriteFlags,
+}
+
+/// How a write treats the entry ([`ProvideRequest::write`]; see the `WRITE_*` flags of [`crate::abi::stream`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WriteFlags {
+    /// The entry may be missing: create it.
+    pub create: bool,
+    /// What the entry held before goes: it ends where the written bytes end.
+    pub truncate: bool,
+    /// The last write: commit what was written.
+    pub finish: bool,
+    /// filemar gives the entry up: drop what was written since the first write (no bytes come with it).
+    pub discard: bool,
 }
 
 /// Why filemar asks for the items of a virtual folder.
@@ -55,6 +76,15 @@ pub enum ProvideReason {
     /// level a list visits, or an entry whose address text filemar needs. Answer [`Provided::Level`], `None` (every
     /// field at its default), [`Provided::Error`], or [`Provided::Pending`] and later [`crate::Host::job_answer`].
     Level,
+    /// A virtual file system (API 0.9): the metadata of the entry [`ProvideRequest::segments`]. Answer
+    /// [`Provided::Entries`] with that one entry, or [`Provided::Error`].
+    Stat,
+    /// Up to [`ProvideRequest::length`] bytes of the entry from [`ProvideRequest::offset`] (API 0.9). Answer
+    /// [`Provided::Bytes`] or [`Provided::Error`].
+    Read,
+    /// Write [`ProvideRequest::bytes`] into the entry at [`ProvideRequest::offset`] as [`ProvideRequest::write`]
+    /// says (API 0.9). Answer [`Provided::Saved`] or [`Provided::Error`].
+    Write,
 }
 
 impl<'a> ProvideRequest<'a> {
@@ -90,11 +120,23 @@ impl<'a> ProvideRequest<'a> {
                     abi::PROVIDE_SAVE => Some(ProvideReason::Save),
                     abi::PROVIDE_RESOLVE => Some(ProvideReason::Resolve),
                     abi::PROVIDE_LEVEL => Some(ProvideReason::Level),
+                    abi::PROVIDE_STAT => Some(ProvideReason::Stat),
+                    abi::PROVIDE_READ => Some(ProvideReason::Read),
+                    abi::PROVIDE_WRITE => Some(ProvideReason::Write),
                     _ => None,
                 },
                 text: r.text.as_str().ok()?,
                 segments: r.segments.as_slice().iter().filter_map(|p| p.as_str().ok()).collect(),
                 job: r.job,
+                offset: r.offset,
+                length: r.length,
+                bytes: if r.bytes.is_null() { &[] } else { std::slice::from_raw_parts(r.bytes, r.byte_count) },
+                write: WriteFlags {
+                    create: r.flags & abi::WRITE_CREATE != 0,
+                    truncate: r.flags & abi::WRITE_TRUNCATE != 0,
+                    finish: r.flags & abi::WRITE_FINISH != 0,
+                    discard: r.flags & abi::WRITE_DISCARD != 0,
+                },
             })
         }
     }
@@ -166,7 +208,8 @@ pub enum Provided {
     /// The text of a file for its tab (API 0.7; up to [`abi::TEXT_MAX_BYTES`]): `editable` lets the user switch it to
     /// editing and save it; `caption` is shown in the tab's bar (e.g. `"UTF-8"`).
     Text { text: String, editable: bool, caption: String },
-    /// The edited text was written ([`ProvideReason::Save`], API 0.7).
+    /// The edited text ([`ProvideReason::Save`], API 0.7) or the bytes ([`ProvideReason::Write`], API 0.9) were
+    /// written.
     Saved,
     /// The request failed (API 0.7): why, in filemar's language – filemar shows it to the user.
     Error(String),
@@ -181,6 +224,9 @@ pub enum Provided {
     /// A message instead of entries (API 0.9), e.g. "Not connected", with the id of one of the plugin's commands
     /// shown as a button below it (empty: none).
     Message { text: String, command: String },
+    /// Bytes of an entry ([`ProvideReason::Read`], API 0.9), at most [`abi::STREAM_CHUNK_MAX`]; `end`: the entry
+    /// ends with them.
+    Bytes { bytes: Vec<u8>, end: bool },
 }
 
 /// Hands `data` to the host's sink.
@@ -216,6 +262,8 @@ pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> 
         level: std::ptr::null(),
         segments: FmStrList::EMPTY,
         command: FmStr::EMPTY,
+        bytes: std::ptr::null(),
+        byte_count: 0,
     };
     // Kept alive until `f` returned.
     let (mut spans, mut lines, mut rows): (Vec<Vec<FmDocSpan>>, Vec<FmDocLine>, Vec<FmRow>) = Default::default();
@@ -279,6 +327,10 @@ pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> 
         }
         Provided::Message { text, command } => {
             (raw.kind, raw.caption, raw.command) = (abi::DATA_MESSAGE, FmStr::new(text), FmStr::new(command));
+        }
+        Provided::Bytes { bytes, end } => {
+            (raw.kind, raw.bytes, raw.byte_count) = (abi::DATA_BYTES, bytes.as_ptr(), bytes.len());
+            raw.flags = if *end { abi::BYTES_END } else { 0 };
         }
     }
     let result = f(&raw);

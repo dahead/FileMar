@@ -18,8 +18,16 @@ pub struct ProvideRequest {
     pub reason: u32,
     /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the text to write; `PROVIDE_RESOLVE`: the typed address.
     pub text: String,
-    /// `PROVIDER_FOLDER` of a folder with a scheme: the level's segments.
+    /// `PROVIDER_FOLDER` of a folder with a scheme: the level's segments, or an entry's with its id last.
     pub segments: Vec<String>,
+    /// `PROVIDE_READ` and `PROVIDE_WRITE`: where in the entry the bytes start.
+    pub offset: u64,
+    /// `PROVIDE_READ`: the most bytes to answer.
+    pub length: u64,
+    /// `PROVIDE_WRITE`: the bytes to write.
+    pub bytes: super::Blob,
+    /// `PROVIDE_WRITE`: `WRITE_*` flags.
+    pub flags: u32,
 }
 
 /// A line of a provided document: style, level and runs (text, `SPAN_*`).
@@ -57,7 +65,7 @@ pub enum Provided {
         editable: bool,
         caption: String,
     },
-    /// The edited text was written.
+    /// The edited text or the bytes of a write were written.
     Saved,
     /// The request failed: why, in filemar's language.
     Error(String),
@@ -73,6 +81,11 @@ pub enum Provided {
     Message {
         text: String,
         command: String,
+    },
+    /// Bytes of an entry (API 0.9); `end`: the entry ends with them.
+    Bytes {
+        bytes: super::Blob,
+        end: bool,
     },
 }
 
@@ -93,6 +106,7 @@ impl std::fmt::Debug for Provided {
             Provided::Pending => write!(f, "Pending"),
             Provided::Path(segments) => write!(f, "Path({segments:?})"),
             Provided::Message { text, command } => write!(f, "Message({text:?}, {command:?})"),
+            Provided::Bytes { bytes, end } => write!(f, "Bytes({bytes:?}, end: {end})"),
         }
     }
 }

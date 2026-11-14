@@ -3,7 +3,10 @@
 
 use super::{HostContext, context, lock, status, text};
 use crate::protocol::{FromHost, JobProgress, LogLevel, ProvideRequest, Provided};
-use filemar_plugin_api::abi::{FmProvided, FmStatus, FmStr, PROVIDE_LEVEL, PROVIDE_RESOLVE, PROVIDER_FOLDER};
+use filemar_plugin_api::abi::{
+    FmProvided, FmStatus, FmStr, PROVIDE_LEVEL, PROVIDE_READ, PROVIDE_RESOLVE, PROVIDE_STAT, PROVIDE_WRITE,
+    PROVIDER_FOLDER,
+};
 use std::ffi::c_void;
 
 /// What a job asks for.
@@ -15,6 +18,12 @@ pub enum JobTopic {
     Level,
     /// The chain a typed address names: one answer.
     Resolve,
+    /// The metadata of one entry: one answer with that entry.
+    Stat,
+    /// Bytes of an entry: one answer.
+    Read,
+    /// Bytes written into an entry: one answer.
+    Write,
     /// A provider asked about an entry: one answer of the provider's kinds.
     Other,
 }
@@ -25,6 +34,9 @@ impl JobTopic {
         match (request.kind, request.reason) {
             (PROVIDER_FOLDER, PROVIDE_LEVEL) => JobTopic::Level,
             (PROVIDER_FOLDER, PROVIDE_RESOLVE) => JobTopic::Resolve,
+            (PROVIDER_FOLDER, PROVIDE_STAT) => JobTopic::Stat,
+            (PROVIDER_FOLDER, PROVIDE_READ) => JobTopic::Read,
+            (PROVIDER_FOLDER, PROVIDE_WRITE) => JobTopic::Write,
             (PROVIDER_FOLDER, _) => JobTopic::Entries,
             _ => JobTopic::Other,
         }
@@ -40,10 +52,19 @@ impl JobTopic {
             (JobTopic::Entries, _) => None,
             (JobTopic::Level, data) => once(matches!(data, None | Some(Provided::Level(_)))),
             (JobTopic::Resolve, data) => once(matches!(data, Some(Provided::Path(_)))),
+            (JobTopic::Stat, data) => once(matches!(data, Some(Provided::Entries(e)) if e.len() == 1)),
+            (JobTopic::Read, data) => once(matches!(data, Some(Provided::Bytes { .. }))),
+            (JobTopic::Write, data) => once(matches!(data, Some(Provided::Saved))),
             (JobTopic::Other, data) => {
                 let vfs = matches!(
                     data,
-                    Some(Provided::Entries(_) | Provided::Level(_) | Provided::Path(_) | Provided::Message { .. })
+                    Some(
+                        Provided::Entries(_)
+                            | Provided::Level(_)
+                            | Provided::Path(_)
+                            | Provided::Message { .. }
+                            | Provided::Bytes { .. }
+                    )
                 );
                 once(!vfs)
             }
@@ -134,6 +155,19 @@ mod tests {
         assert_eq!(JobTopic::Level.takes(Some(&entries), true), None);
         assert_eq!(JobTopic::Resolve.takes(Some(&path), true), Some(true));
         assert_eq!(JobTopic::Resolve.takes(None, true), None);
+        let bytes = Provided::Bytes { bytes: vec![1].into(), end: true };
+        let mut one = crate::protocol::EntryList::default();
+        one.push(crate::protocol::EntryParts { id: "x", ..Default::default() }, []);
+        let one = Provided::Entries(Box::new(one));
+        assert_eq!(JobTopic::Stat.takes(Some(&one), true), Some(true));
+        assert_eq!(JobTopic::Stat.takes(Some(&entries), true), None);
+        assert_eq!(JobTopic::Read.takes(Some(&bytes), true), Some(true));
+        assert_eq!(JobTopic::Read.takes(Some(&bytes), false), None);
+        assert_eq!(JobTopic::Read.takes(Some(&Provided::Saved), true), None);
+        assert_eq!(JobTopic::Write.takes(Some(&Provided::Saved), true), Some(true));
+        assert_eq!(JobTopic::Write.takes(Some(&bytes), true), None);
+        assert_eq!(JobTopic::Write.takes(Some(&error), true), Some(true));
+        assert_eq!(JobTopic::Other.takes(Some(&bytes), true), None);
         assert_eq!(JobTopic::Other.takes(Some(&Provided::Saved), true), Some(true));
         assert_eq!(JobTopic::Other.takes(Some(&path), true), None);
         assert_eq!(JobTopic::Other.takes(Some(&Provided::Pending), true), None);

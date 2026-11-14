@@ -49,7 +49,7 @@ pub use host::{
     SidebarSection, StatusItem, TabAction, TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId, TrashItem, View,
     VirtualFolder, WindowAction, WindowInfo, wipe,
 };
-pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle};
+pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle, WriteFlags};
 pub use vfs::{Address, Entry, EntryKind, LevelInfo, Profile};
 
 /// Implementation details of [`export_plugin!`]; not part of the API.

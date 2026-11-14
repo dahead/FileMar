@@ -88,6 +88,7 @@ pub(super) fn test_loader() -> Loader {
                 .or_else(|| super::viewer_tests::linked(path))
                 .or_else(|| super::form_tests::linked(path))
                 .or_else(|| super::vfs_tests::linked(path))
+                .or_else(|| super::stream_tests::linked(path))
                 .ok_or_else(|| "no such library".into())
         }
     })

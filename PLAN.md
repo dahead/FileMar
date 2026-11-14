@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing virtual file systems (26.2) and the foundation (26.3: entry addresses, jobs, level profiles) done, checked on Linux (headless sway); next 26.4 (streams); sub-phases up to 26.13, one at a time |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing virtual file systems (26.2), the foundation (26.3: entry addresses, jobs, level profiles) and streams (26.4) done, checked on Linux (headless sway); next 26.5 (look); sub-phases up to 26.13, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.13 |
 
 ## Rules for all work
@@ -158,18 +158,27 @@ What 26.3 built and the later sub-phases take up:
 - The profile holds the columns and the sort, grouping and view of a level's first show; a level without
   capabilities is read-only.
 
+What 26.4 built and the later sub-phases take up:
+
+- The plugin answers `PROVIDE_STAT` (one entry as `DATA_ENTRIES`), `PROVIDE_READ` (`DATA_BYTES`, at most 16 MiB,
+  `BYTES_END`) and `PROVIDE_WRITE` (`WRITE_CREATE`, `WRITE_TRUNCATE`, `WRITE_FINISH`, `WRITE_DISCARD`; answered
+  `DATA_SAVED`). filemar's side is `plugins/vfs/stream` (`stat`, `Reader` with four requests ahead of 1 MiB each –
+  one where the level cannot seek –, `Writer` with one write on its way, both cancelled by their caller's `stop`)
+  and `plugins/vfs/cache` (`fetch`: the whole entry in the temp folder, at most 512 MiB kept, the copies unused
+  longest go first). Nothing in filemar's UI uses them yet: previews, thumbnails and the viewer come in 26.5,
+  transfers in 26.7, other programs in 26.8.
+- `host.read` reads a real file in the host process and asks filemar for a virtual entry; where the entry's level
+  cannot seek, filemar fetches the whole entry into its cache first and reads the range from the copy.
+- The capabilities of an entry are those of the profile of the level it lies in; a level no list visited in this
+  run is described first (`PROVIDE_LEVEL`).
+- `Writer` can go on at an offset (`CAN_SEEK`), which nothing calls yet (resume, 26.7); the time of a written
+  entry is a field of the finishing write, added in 26.7.
+
 ### 26.4 – Contents of entries: streams
 
-- [ ] Requests to the plugin, each a job: `stat` (one entry's metadata without listing its level), `read(entry,
-  offset, length)` and `write(entry, offset, bytes, flags)` with create, truncate and finish (the plugin commits or
-  discards a partly written entry); whole small entries in one call. The same calls whatever carries the bytes.
-- [ ] `host.read(address, offset, length)` for every plugin: the same call reads a real file and a virtual entry
-  (filemar asks the owning plugin), so a provider needs no second code path.
-- [ ] Capabilities in the profile: `CAN_READ`, `CAN_WRITE`, `CAN_SEEK` (without it filemar reads and writes only
-  from the start to the end).
-- [ ] filemar's side: a reader / writer over the IPC with read-ahead, bounded memory, cancel; a private cache of
-  fetched entries in the process's temp folder keyed by address, size and modified time.
-- [ ] Throughput of the socket measured on real hardware with the test plugin (the baseline for 26.12).
+- [ ] Throughput of the socket measured on real hardware with the test plugin (the baseline for 26.12): the
+  self-test group `plugins` notes it ("stream over the socket, 256 MiB: …" for reads with chunks of 256 KiB, 1 MiB
+  and 4 MiB and for writes); set the chunk size (`stream::CHUNK`) by those numbers.
 
 ### 26.5 – Look: icons, tree, previews, properties
 

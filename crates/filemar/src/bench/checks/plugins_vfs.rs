@@ -3,7 +3,8 @@
 //! the reason and Enter does not answer; the plugin's live check refuses a value and accepts the next; the form
 //! stays open after OK, busy, then shows the plugin's error with the input kept; sent again, the plugin writes the
 //! values to `form-answer.txt` in its storage folder and closes it; Esc answers as cancelled without values; a
-//! secret stored, read back and removed in the real credential store.
+//! secret stored, read back and removed in the real credential store. The listing of 26.2 / 26.3 and the streams
+//! of 26.4 follow in their own files.
 
 use super::super::check::{Env, StepFn, act, frames, wait_until};
 use super::super::plugin_setup::{VFS_ID, vfs_failed};
@@ -88,6 +89,7 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
     cancelled(v);
     secrets(v);
     super::plugins_vfs_list::steps(v);
+    super::plugins_vfs_stream::steps(v);
 }
 
 /// Stored secrets: the fixture stores, reads back and removes one through the real credential store. A session

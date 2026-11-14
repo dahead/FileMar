@@ -20,8 +20,8 @@
 //!   [`super::FmHostApi::level_changed`];
 //! - the chain a typed address names ([`PROVIDE_RESOLVE`]): [`DATA_PATH`].
 //!
-//! What a level offers is its profile ([`FmProfile`], [`super::FmHostApi::register_profile`]): the shown columns
-//! and the sort, grouping and view of its first show. A level names its profile in its description; without one
+//! What a level offers is its profile ([`FmProfile`], [`super::FmHostApi::register_profile`]): the shown columns,
+//! the sort, grouping and view of its first show and what filemar may ask of its entries (`CAN_*`). A level names its profile in its description; without one
 //! the folder's ([`super::FmVirtualFolder::profile`]) applies.
 
 use super::{FmStr, FmStrList};
@@ -163,6 +163,9 @@ pub struct FmProfile {
     pub group_by: FmStr,
     /// The view on that first show: `VIEW_*`; `VIEW_DEFAULT`: the list's view stays.
     pub view: u32,
+    /// What filemar may ask of the level's entries: `CAN_*` flags ([`super::stream`]); 0: the level is read-only
+    /// and the contents of its entries stay with the plugin.
+    pub capabilities: u32,
 }
 
 /// What a path of the plugin's virtual file systems names ([`super::FmHostApi::entries_address`]).

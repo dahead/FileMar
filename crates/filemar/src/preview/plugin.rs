@@ -34,7 +34,8 @@ pub fn load(path: &Path, ext: &str, is_dir: bool) -> Option<Loaded> {
         | Provided::Level(_)
         | Provided::Pending
         | Provided::Path(_)
-        | Provided::Message { .. } => None,
+        | Provided::Message { .. }
+        | Provided::Bytes { .. } => None,
     }
 }
 
