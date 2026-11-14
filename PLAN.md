@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) done; 26.2 (listing) designed with the user, its code starts in a new session; sub-phases up to 26.10, one at a time |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) done; 26.2 (listing) in progress; sub-phases up to 26.11, one at a time |
 
 ## Rules for all work
 
@@ -96,7 +96,7 @@ Rules for every sub-phase:
 - `API_MINOR` becomes 9 with the first sub-phase; later sub-phases add to 0.9 as long as no filemar release ships in
   between (once a release has shipped 0.9, the next addition is 0.10). Every change of the IPC messages bumps
   `PROTOCOL_REVISION`. Plugins of 0.8 and older run unchanged.
-- Order (user, 2026-11-14): the API with its core side in 26.1–26.9, then the documentation (26.10), then plugins,
+- Order (user, 2026-11-14): the API with its core side in 26.1–26.10, then the documentation (26.11), then plugins,
   if any. No plugin is developed before that.
 - A test fixture (`tests/vfs-plugin`, an in-memory file system next to `tests/fault-plugin`, never shipped) grows
   with each sub-phase; the self-test group `plugins` checks each sub-phase with it.
@@ -195,14 +195,37 @@ Decided by the user (2026-11-14):
   operations show a card in filemar's operations panel (progress, pause and cancel go to the plugin). No undo for
   plugin operations.
 
-### 26.6 – Runtime: own process, fast data path
+### 26.6 – The plugin decides filemar's UI in its virtual file systems
+
+Decided by the user (2026-11-14): while a list shows a level of a plugin's virtual file system, the plugin decides
+everything filemar offers around it – toolbar, menu bar, context menus, views, panes, favorites, status bar. filemar's
+own offers appear there only when the plugin asks for them (e.g. an SQL plugin showing a database has no use for "New
+folder", filemar's context menu of items, thumbnails or icon views).
+
+- [ ] A UI profile per virtual folder (registration) and per level (answer): which of filemar's commands are offered
+  there (toolbar buttons, menu bar, context menus of entries and of the background; shortcuts and the command palette
+  follow). Commands it does not name are hidden there, not shown disabled.
+- [ ] The plugin's own toolbar buttons (also with a drop-down), menu bar entries and context menus only for its
+  virtual file systems (with `MENU_OWN_FOLDERS` of 26.4).
+- [ ] Taking over filemar's commands: New folder / New item ("New share" on NFS, "New FTP folder"), Copy, Paste,
+  Delete, Rename, Refresh, Properties, Add to favorites, … keep their place, shortcut and icon (the title may be the
+  plugin's) and go to the plugin with the level and the selected entries; it does what fits its file system (copy
+  a table). Builds on the capabilities of 26.5.
+- [ ] Favorites: when the plugin registers it, entries or levels can be favorites (databases, tables), stored as
+  their chains and opened like other favorites.
+- [ ] Panes: the navigation pane tree (26.3); in the preview / details pane panels the plugin builds from filemar's
+  widgets (text editor, buttons, drop-downs, check boxes, a result table) and keeps updating, e.g. an SQL editor with
+  Run and the result below (the form fields of 26.1, docked instead of a dialog, live in both directions).
+- [ ] Views: only the plugin's (26.10) unless it asks for filemar's; the status bar shows the plugin's items.
+
+### 26.7 – Runtime: own process, fast data path
 
 - [ ] `process = "own"` in `plugin.toml`: the plugin runs in a host process of its own (for heavy libraries such as
   database drivers, SSH, 3D), so its crash or hang takes down no other plugin.
 - [ ] A fast path for bulk data between filemar and a host (shared memory) for file contents and images; measured
   against the socket.
 
-### 26.7 – Copy and move between real and virtual folders
+### 26.8 – Copy and move between real and virtual folders
 
 - [ ] A file system abstraction in filemar's file operation engine: local folders keep their current code path
   (static dispatch, no regression), a plugin's file system works through IPC: stat, list, read and write in chunks at
@@ -214,15 +237,15 @@ Decided by the user (2026-11-14):
 - [ ] The local name of an entry copied or moved out: its id and label may hold characters Windows or Linux forbid.
 - [ ] Throughput measured on real hardware (test plugin against a local copy).
 
-### 26.8 – Other programs and drag out
+### 26.9 – Other programs and drag out
 
 - [ ] Open a virtual file in another program (and Open with): filemar fetches it into its private temp folder, opens
   it and writes it back when it changes (with a question when the remote file changed meanwhile); its local name
-  follows the rule of 26.7.
+  follows the rule of 26.8.
 - [ ] Drag out of a virtual folder into other programs: fetched first (Linux and Windows); later Windows virtual
   files (FileDescriptor / FileContents) without fetching first.
 
-### 26.9 – Views drawn by plugins (canvas)
+### 26.10 – Views drawn by plugins (canvas)
 
 - [ ] `host.register_view(View { id, title, icon, targets })`: a view in the View menu, the command palette and per
   tab, for real folders, the plugin's own virtual folders or all; tabs, address bar and navigation pane stay around it.
@@ -242,10 +265,10 @@ Decided by the user (2026-11-14):
 - [ ] Animation: the plugin sends frames at its own pace; filemar paints only the newest and nothing while none
   comes; a limit of elements per frame keeps frames < 4 ms (logged when exceeded).
 - [ ] A full-size image element lets a plugin render with an engine of its own (wgpu offscreen, software), fast
-  through the data path of 26.6.
+  through the data path of 26.7.
 - [ ] Later option: the same canvas in the preview pane (`Provided::Canvas`).
 
-### 26.10 – Documentation of API 0.9
+### 26.11 – Documentation of API 0.9
 
 - [ ] Check the whole of 0.9 on Linux (headless sway) and Windows (VM) with the test fixture.
 - [ ] `docs/plugins.md`: the version table row of 0.9, every new call in the reference, a chapter on file system
