@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the first part of the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file) done, checked on Linux (headless sway); next the rest of 26.5 (fewer copies of a type), then 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the first part of the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left; next 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -171,6 +171,11 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   asks a plugin of 0.8 through `provide` and answers the job with what it hands over. Providers are still
   registered with `register_provider` (one struct for all kinds) until 26.6. The requests name a file by its
   path, so 26.7 can ask them for nodes with contents.
+- Fewer copies of a type: the SDK's owned types `Address`, `Description` and `Text` are the IPC messages too
+  (serde behind the feature `serde` of the API crate, which only the host turns on; a plugin still builds without
+  dependencies). New owned types of 0.9 go the same way. What keeps a form of its own in the IPC, and why: nodes
+  (`NodeList`, one arena for the 100k level), bytes and pixels (`Blob`, written in one piece), documents (styles
+  as the numbers filemar's drawing reads) and everything a plugin registers (the SDK's types borrow their texts).
 - `EVENT_JOB_PAUSED` and `EVENT_JOB_RESUMED` exist with filemar's side (`control_job`); nothing sends them until a
   card offers Pause (26.8 / 26.9). The progress of a pending read shows as text in the status bar; jobs with a
   card (26.8) show it there.
@@ -218,11 +223,9 @@ the provider call of API 0.5 instead of being an interface (`FmProvideRequest` a
 request about a node or a real file, the SDK's typed methods and filemar's side are done and checked on Linux
 (headless sway, group `plugins` with the fixture's roots `memfs://` – files – and `memdb://` – node types of its
 own – and its providers for `.vfsdoc` files); so are groups and filter chips by a field (a group or a choice per
-distinct shown value) and sorting and grouping by the names of the node types. Left:
+distinct shown value), sorting and grouping by the names of the node types, and the first SDK types that are
+their own IPC messages. Left:
 
-- [ ] **Fewer copies of a type**: a type exists as ABI struct, SDK type and IPC message (and often once more in
-  filemar). Try the SDK's owned types as the IPC messages (serde behind a feature that only the host turns on;
-  plugins keep building without dependencies); keep it where it removes a definition without costing the 100k level.
 - [ ] Measure the 100k level on real hardware against the numbers before the re-cut (debug build in the headless
   sway: 372 ms, own memory 93.8 MB).
 

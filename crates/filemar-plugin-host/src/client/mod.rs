@@ -19,11 +19,12 @@ mod supervisor;
 pub use jobs::{JobControl, JobMsg};
 
 pub use crate::protocol::{
-    Action, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution,
-    Description, Dialog, DocLine, Event, Field, FileAsk, FileOperation, FolderData, FormField, IS_CONTAINER, Icon,
-    Invocation, Item, JobProgress, ListInfo, ListRef, LogLevel, Mark, NodeList, NodeParts, NodeRec, NodeType, Profile,
-    ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry,
-    Span, StatusItem, TabAction, TabInfo, Theme, TrashItem, VIRTUAL_CACHE, Value, VirtualFolder, WindowInfo,
+    Action, Address, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo,
+    Contribution, Description, Dialog, DocLine, Event, Field, FileAsk, FileOperation, FolderData, FormField,
+    IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo, ListRef, LogLevel, Mark, NodeList, NodeParts, NodeRec,
+    NodeType, Profile, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo,
+    Setting, SidebarEntry, Span, StatusItem, TabAction, TabInfo, Text, Theme, TrashItem, VIRTUAL_CACHE, Value,
+    VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;

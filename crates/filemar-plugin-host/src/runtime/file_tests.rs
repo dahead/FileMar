@@ -145,7 +145,7 @@ fn each_request_about_a_file_reaches_its_function_and_takes_its_answers() {
     assert_eq!(outcome(&sent, 7), (Some(&document), true));
     let rows = Answer::Rows(vec![("Item".into(), "/a.md".into()), ("Items".into(), "2".into())]);
     assert_eq!(outcome(&sent, 8), (Some(&rows), true));
-    let text = Answer::Text { text: "/a.txt, refresh: true".into(), editable: true, caption: "UTF-8".into() };
+    let text = Answer::Text(Text { text: "/a.txt, refresh: true".into(), editable: true, caption: "UTF-8".into() });
     assert_eq!(outcome(&sent, 9), (Some(&text), true));
     assert_eq!(outcome(&sent, 10), (Some(&Answer::Error("Cannot read".into())), true));
     assert_eq!(outcome(&sent, 11).0, None, "a text over the limit is refused");
@@ -166,7 +166,7 @@ fn a_plugin_of_api_08_answers_requests_about_files_through_provide() {
         ask(5, FileAsk::Preview { provider: p(), path: "/a.md".into() }),
         ask(6, FileAsk::Thumbnail { provider: p(), path: "/a.png".into(), pixels: 64 }),
     ]);
-    let text = Answer::Text { text: "0.8: /a/B.TXT (txt)".into(), editable: false, caption: String::new() };
+    let text = Answer::Text(Text { text: "0.8: /a/B.TXT (txt)".into(), editable: false, caption: String::new() });
     assert_eq!(outcome(&sent, 3), (Some(&text), true));
     assert_eq!(outcome(&sent, 4), (Some(&Answer::Done), true));
     assert_eq!(outcome(&sent, 5), (None, false), "a provider that hands over nothing");

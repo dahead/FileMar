@@ -13,8 +13,9 @@ use filemar_plugin_api::abi::{
 /// it, refused or failed.
 pub(super) fn ask(running: &Running, call: CallId, ask: &Ask) -> bool {
     let api = &running.api;
-    let chain: Vec<FmStr> = ask.chain.iter().map(|id| FmStr::new(id)).collect();
-    let node = FmAddress { size: size_of::<FmAddress>(), root: FmStr::new(&ask.root), chain: FmStrList::new(&chain) };
+    let chain: Vec<FmStr> = ask.node.chain.iter().map(|id| FmStr::new(id)).collect();
+    let root = FmStr::new(&ask.node.root);
+    let node = FmAddress { size: size_of::<FmAddress>(), root, chain: FmStrList::new(&chain) };
     running.context.open_job(call, JobTopic::of(&ask.what));
     // SAFETY (every call below): a live plugin table; the request and everything it points to live for the call;
     // only this thread calls the plugin.

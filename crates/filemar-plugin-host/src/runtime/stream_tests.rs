@@ -99,8 +99,11 @@ fn stream_requests_reach_the_plugin_and_their_answers_filemar() {
     if let ToHost::Load(spec) = &mut spec {
         spec.api_minor = filemar_plugin_api::abi::API_MINOR;
     }
-    let ask =
-        |call, what| ToHost::Ask { call, plugin: 1, ask: Ask { root: "fs".into(), chain: vec!["e".into()], what } };
+    let ask = |call, what| ToHost::Ask {
+        call,
+        plugin: 1,
+        ask: Ask { node: crate::protocol::Address::root("fs").child("e"), what },
+    };
     let write = AskWhat::Write { offset: 5, bytes: b"abc".to_vec().into(), flags: WRITE_CREATE | WRITE_FINISH };
     let requests = [
         spec,

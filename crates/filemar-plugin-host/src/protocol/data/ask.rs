@@ -3,13 +3,13 @@
 
 use serde::{Deserialize, Serialize};
 
-/// What filemar asks a plugin about the node `chain` of its root `root`.
+/// A node's root and the ids down to it, and the text of a file for its tab: the SDK's types as they are.
+pub use filemar_plugin_api::{Address, Text};
+
+/// What filemar asks a plugin about the node `node`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Ask {
-    /// Id of the root.
-    pub root: String,
-    /// The ids from the root's children down to the node; empty: the root itself.
-    pub chain: Vec<String>,
+    pub node: Address,
     pub what: AskWhat,
 }
 
@@ -91,11 +91,8 @@ pub enum Answer {
         command: String,
     },
     Description(Box<super::Description>),
-    /// The root and chain of the node an address names.
-    Address {
-        root: String,
-        chain: Vec<String>,
-    },
+    /// The node an address names.
+    Address(Address),
     /// Bytes of what a node holds; `end`: it ends with them.
     Bytes {
         bytes: super::Blob,
@@ -117,12 +114,8 @@ pub enum Answer {
     },
     /// Label / value rows of a Properties section.
     Rows(Vec<(String, String)>),
-    /// A file's text for its tab; `editable`: the user may edit and save it.
-    Text {
-        text: String,
-        editable: bool,
-        caption: String,
-    },
+    /// A file's text for its tab.
+    Text(Text),
     /// The request failed: why, in filemar's language.
     Error(String),
 }
@@ -133,13 +126,13 @@ impl std::fmt::Debug for Answer {
             Answer::Nodes(n) => write!(f, "Nodes({} nodes)", n.len()),
             Answer::Message { text, command } => write!(f, "Message({text:?}, {command:?})"),
             Answer::Description(d) => write!(f, "Description({:?}, profile {:?})", d.title, d.profile),
-            Answer::Address { root, chain } => write!(f, "Address({root:?}, {chain:?})"),
+            Answer::Address(node) => write!(f, "Address({:?}, {:?})", node.root, node.chain),
             Answer::Bytes { bytes, end } => write!(f, "Bytes({bytes:?}, end: {end})"),
             Answer::Done => write!(f, "Done"),
             Answer::Image { width, height, .. } => write!(f, "Image({width}x{height})"),
             Answer::Document { lines, .. } => write!(f, "Document({} lines)", lines.len()),
             Answer::Rows(rows) => write!(f, "Rows({} rows)", rows.len()),
-            Answer::Text { text, editable, .. } => write!(f, "Text({} bytes, editable: {editable})", text.len()),
+            Answer::Text(t) => write!(f, "Text({} bytes, editable: {})", t.text.len(), t.editable),
             Answer::Error(reason) => write!(f, "Error({reason:?})"),
         }
     }
@@ -155,7 +148,7 @@ impl Answer {
             Answer::Description(d) => {
                 strings(&d.selected) + d.title.len() + d.address.len() + d.status.len() + d.profile.len() + 30
             }
-            Answer::Address { root, chain } => root.len() + strings(chain) + 15,
+            Answer::Address(node) => node.root.len() + strings(&node.chain) + 15,
             Answer::Bytes { bytes, .. } => bytes.0.len() + 16,
             Answer::Done => 5,
             Answer::Image { rgba, .. } => rgba.0.len() + 21,
@@ -164,7 +157,7 @@ impl Answer {
                 lines.iter().map(|l| spans(l) + 15).sum::<usize>() + caption.len() + 15
             }
             Answer::Rows(rows) => rows.iter().map(|(label, value)| label.len() + value.len() + 10).sum::<usize>() + 10,
-            Answer::Text { text, caption, .. } => text.len() + caption.len() + 15,
+            Answer::Text(t) => t.text.len() + t.caption.len() + 15,
             Answer::Error(reason) => reason.len() + 10,
         }
     }
@@ -184,7 +177,7 @@ mod tests {
                 selected: vec![long.clone(); 3],
                 ..Default::default()
             })),
-            Answer::Address { root: "r".into(), chain: vec![long.clone(); 40] },
+            Answer::Address(Address { root: "r".into(), chain: vec![long.clone(); 40] }),
             Answer::Bytes { bytes: vec![7; 70_000].into(), end: true },
             Answer::Done,
             Answer::Image { width: 64, height: 64, rgba: vec![7; 64 * 64 * 4].into() },
@@ -201,7 +194,7 @@ mod tests {
                 caption: "c".into(),
             },
             Answer::Rows(vec![(long.clone(), "v".into()); 20]),
-            Answer::Text { text: long.repeat(40), editable: true, caption: "UTF-8".into() },
+            Answer::Text(Text { text: long.repeat(40), editable: true, caption: "UTF-8".into() }),
             Answer::Error(long),
         ];
         for answer in &answers {

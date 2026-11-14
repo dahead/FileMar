@@ -290,6 +290,7 @@ impl Root<'_> {
 
 /// What names a node: its root and the ids from the root's children down to it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Address {
     /// Id of the root.
     pub root: String,
@@ -341,6 +342,7 @@ impl Address {
 /// What a container says about itself while a list shows its children ([`crate::Plugin::describe`],
 /// [`crate::Host::description_changed`]). For any other node only `address` counts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Description {
     /// Its name (tab, window title, breadcrumb); empty: its id, for the root the root's title.
     pub title: String,

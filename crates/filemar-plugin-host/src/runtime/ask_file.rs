@@ -6,7 +6,7 @@
 use super::host_api::JobTopic;
 use super::provide;
 use super::worker::Running;
-use crate::protocol::{Answer, CallId, FileAsk, ProvideRequest, Provided};
+use crate::protocol::{Answer, CallId, FileAsk, ProvideRequest, Provided, Text};
 use filemar_plugin_api::abi::{
     self, FmIconRequest, FmPreviewRequest, FmPropertiesRequest, FmSaveRequest, FmStatus, FmStr, FmStrList,
     FmThumbnailRequest, FmViewerRequest,
@@ -133,7 +133,7 @@ fn answer_of(provided: Provided) -> Option<Answer> {
         Provided::Image { width, height, rgba } => Answer::Image { width, height, rgba: rgba.into() },
         Provided::Document { lines, wrap, caption } => Answer::Document { lines, wrap, caption },
         Provided::Rows(rows) => Answer::Rows(rows),
-        Provided::Text { text, editable, caption } => Answer::Text { text, editable, caption },
+        Provided::Text { text, editable, caption } => Answer::Text(Text { text, editable, caption }),
         Provided::Saved => Answer::Done,
         Provided::Error(reason) => Answer::Error(reason),
         Provided::Items { .. } => return None,

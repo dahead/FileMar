@@ -9,7 +9,7 @@ use super::plugins::State;
 use super::plugins_vfs_list::{until, vfs};
 use super::plugins_vfs_stream::{Line, Report};
 use crate::plugins::providers;
-use filemar_plugin_host::client::Answer;
+use filemar_plugin_host::client::{Answer, Text};
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::time::Duration;
@@ -55,7 +55,7 @@ fn work(folder: &Path) -> Vec<Line> {
     check("A plugin's Properties section has its title and rows", ok, format!("{sections:?}"));
 
     let text = |answer: &Option<Answer>| match answer {
-        Some(Answer::Text { text, editable: true, caption }) => Some((text.clone(), caption.clone())),
+        Some(Answer::Text(Text { text, editable: true, caption })) => Some((text.clone(), caption.clone())),
         _ => None,
     };
     let (first, again) = (providers::viewer(&doc, false), providers::viewer(&doc, true));

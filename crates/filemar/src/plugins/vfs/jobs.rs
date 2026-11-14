@@ -4,7 +4,7 @@
 //! container only while it runs. When the last list waiting for it leaves, the plugin hears `EVENT_JOB_CANCELLED`.
 //! [`ask`] runs a job with one answer (a description, an address).
 
-use filemar_plugin_host::client::{Answer, Ask, AskWhat, CallId, JobControl, JobMsg, ProviderClient};
+use filemar_plugin_host::client::{Address, Answer, Ask, AskWhat, CallId, JobControl, JobMsg, ProviderClient};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -62,7 +62,7 @@ impl Drop for Subscription {
 pub fn about(path: &std::path::Path, what: AskWhat) -> Option<(&str, Ask)> {
     let node = filemar_core::virtual_folder::vfs_level(path)?;
     let chain = filemar_core::chain::segment_list(node.argument);
-    Some((node.plugin, Ask { root: node.folder.to_owned(), chain, what }))
+    Some((node.plugin, Ask { node: Address { root: node.folder.to_owned(), chain }, what }))
 }
 
 /// Reads the children of the container `path` of `plugin` with `ask`, or joins the read of them that runs.

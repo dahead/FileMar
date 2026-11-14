@@ -2,7 +2,7 @@
 //! of the plugin's memory within the limits filemar draws in.
 
 use super::context;
-use crate::protocol::Answer;
+use crate::protocol::{Answer, Text};
 use crate::runtime::provide::{copy_image, copy_lines, copy_rows, copy_text};
 use filemar_plugin_api::abi::{self, FmDocument, FmImage, FmRow, FmStatus, FmText};
 use std::ffi::c_void;
@@ -48,6 +48,6 @@ pub(super) unsafe extern "C" fn answer_text(host: *mut c_void, job: u64, text: *
         // SAFETY: borrowed strings (ABI contract).
         let (text, caption) = unsafe { (copy_text(t.text)?, t.caption.as_str()) };
         let caption = caption.map_err(|_| "text is not UTF-8")?.to_owned();
-        Ok(Answer::Text { text, editable: t.editable != 0, caption })
+        Ok(Answer::Text(Text { text, editable: t.editable != 0, caption }))
     })
 }

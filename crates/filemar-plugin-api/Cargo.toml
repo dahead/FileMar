@@ -7,5 +7,10 @@ rust-version.workspace = true
 repository.workspace = true
 publish = false
 
-# No dependencies on purpose: every plugin links this crate.
+# No dependencies on purpose: every plugin links this crate. The feature `serde` is for filemar's plugin host
+# alone, which sends some of the SDK's types to filemar as they are; a plugin never turns it on.
+[features]
+serde = ["dep:serde"]
+
 [dependencies]
+serde = { version = "1.0.229", features = ["derive"], optional = true }

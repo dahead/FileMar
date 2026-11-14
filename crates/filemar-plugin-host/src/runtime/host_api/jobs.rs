@@ -3,7 +3,7 @@
 //! of its request only.
 
 use super::{HostContext, context, lock, status, text};
-use crate::protocol::{Answer, AskWhat, FileAsk, FromHost, JobProgress, LogLevel, MAX_FRAME};
+use crate::protocol::{Address, Answer, AskWhat, FileAsk, FromHost, JobProgress, LogLevel, MAX_FRAME};
 use crate::runtime::nodes;
 use filemar_plugin_api::abi::{FmAddress, FmDescription, FmNode, FmStatus, FmStr, STREAM_CHUNK_MAX};
 use std::ffi::c_void;
@@ -70,13 +70,13 @@ impl JobTopic {
             (JobTopic::Children, Answer::Nodes(_)) => Some(done),
             (JobTopic::Stat, Answer::Nodes(nodes)) => (nodes.len() == 1).then_some(true),
             (JobTopic::Describe, Answer::Description(_))
-            | (JobTopic::Resolve, Answer::Address { .. })
+            | (JobTopic::Resolve, Answer::Address(_))
             | (JobTopic::Read, Answer::Bytes { .. })
             | (JobTopic::Write | JobTopic::Save, Answer::Done)
             | (JobTopic::Icon | JobTopic::Thumbnail | JobTopic::Preview, Answer::Image { .. })
             | (JobTopic::Preview | JobTopic::Viewer, Answer::Document { .. })
             | (JobTopic::Properties, Answer::Rows(_))
-            | (JobTopic::Viewer, Answer::Text { .. }) => Some(true),
+            | (JobTopic::Viewer, Answer::Text(_)) => Some(true),
             _ => None,
         }
     }
@@ -187,7 +187,7 @@ pub(super) unsafe extern "C" fn answer_address(host: *mut c_void, job: u64, addr
     ctx.copied_answer(job, true, || {
         // SAFETY: as above.
         let (root, chain) = unsafe { super::node::address(ctx, address) }.map_err(|_| "no address of this plugin")?;
-        Ok(Answer::Address { root, chain })
+        Ok(Answer::Address(Address { root, chain }))
     })
 }
 
@@ -259,7 +259,7 @@ mod tests {
             Answer::Nodes(Box::new(list))
         };
         let description = Answer::Description(Box::default());
-        let address = Answer::Address { root: "r".into(), chain: Vec::new() };
+        let address = Answer::Address(Address::root("r"));
         let bytes = Answer::Bytes { bytes: vec![1].into(), end: true };
         let error = Answer::Error("gone".into());
         let message = Answer::Message { text: "Not connected".into(), command: String::new() };
@@ -279,7 +279,7 @@ mod tests {
         assert_eq!(JobTopic::Write.takes(&bytes, true), None);
         let image = Answer::Image { width: 1, height: 1, rgba: vec![0; 4].into() };
         let document = Answer::Document { lines: Vec::new(), wrap: false, caption: String::new() };
-        let text = Answer::Text { text: "t".into(), editable: true, caption: String::new() };
+        let text = Answer::Text(crate::protocol::Text { text: "t".into(), editable: true, caption: String::new() });
         let rows = Answer::Rows(Vec::new());
         for topic in [JobTopic::Icon, JobTopic::Thumbnail, JobTopic::Preview] {
             assert_eq!(topic.takes(&image, false), Some(true));

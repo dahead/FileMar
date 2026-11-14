@@ -81,6 +81,7 @@ pub struct Image {
 
 /// The text of a file for its tab ([`crate::Host::answer_text`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Text {
     /// At most [`abi::TEXT_MAX_BYTES`].
     pub text: String,

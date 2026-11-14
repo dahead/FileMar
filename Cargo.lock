@@ -2058,6 +2058,9 @@ dependencies = [
 [[package]]
 name = "filemar-plugin-api"
 version = "0.3.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "filemar-plugin-host"

@@ -6,7 +6,7 @@
 //! shown chain as the base (`..`, `.` and `a/b` are the plugin's to read).
 
 use filemar_core::{chain, virtual_folder};
-use filemar_plugin_host::client::{Answer, Ask, AskWhat, Description};
+use filemar_plugin_host::client::{Address, Answer, Ask, AskWhat, Description};
 use std::path::{Path, PathBuf};
 
 /// The scheme, `://` and the segments of `path` joined by its folder's separator.
@@ -96,12 +96,11 @@ pub fn resolve(typed: &ToPlugin) -> Result<PathBuf, String> {
     let client = super::super::providers::client()
         .ok_or_else(|| filemar_core::tf!("The plugin “{}” is not running.", typed.plugin))?;
     let ask = Ask {
-        root: typed.folder.clone(),
-        chain: typed.base.clone(),
+        node: Address { root: typed.folder.clone(), chain: typed.base.clone() },
         what: AskWhat::Resolve { text: typed.text.clone() },
     };
     match super::jobs::ask(&client, &typed.plugin, ask, &|| false) {
-        Ok(Some(Answer::Address { root, chain })) => Ok(PathBuf::from(chain::path(&typed.plugin, &root, &chain))),
+        Ok(Some(Answer::Address(node))) => Ok(PathBuf::from(chain::path(&typed.plugin, &node.root, &node.chain))),
         Ok(Some(Answer::Error(text))) => Err(text),
         _ => Err(failed()),
     }

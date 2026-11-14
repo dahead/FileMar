@@ -9,7 +9,7 @@ mod view;
 use crate::preview::DocView;
 use crate::widgets::text_area::{AreaEvent, TextArea};
 use filemar_core::i18n::t;
-use filemar_plugin_host::client::Answer as PluginAnswer;
+use filemar_plugin_host::client::{Answer as PluginAnswer, Text};
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Global, SharedString, Subscription,
     Window,
@@ -183,7 +183,7 @@ impl FileView {
         self.busy = false;
         self.note = None;
         match answer {
-            Answer::Plugin(PluginAnswer::Text { text, editable, caption }) => {
+            Answer::Plugin(PluginAnswer::Text(Text { text, editable, caption })) => {
                 self.caption = caption;
                 self.editable = editable;
                 self.editing &= editable;

@@ -12,7 +12,9 @@ pub use writer::Writer;
 
 use filemar_plugin_api::abi::{CAN_READ, CAN_SEEK, CAN_WRITE, STREAM_CHUNK_MAX};
 use filemar_plugin_host::client::Value;
-use filemar_plugin_host::client::{Answer, Ask, AskWhat, CallId, JobControl, JobMsg, NodeList, ProviderClient, Reply};
+use filemar_plugin_host::client::{
+    Address, Answer, Ask, AskWhat, CallId, JobControl, JobMsg, NodeList, ProviderClient, Reply,
+};
 use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -94,8 +96,7 @@ pub struct Target {
     jobs: Box<dyn Jobs>,
     /// The plugin's id.
     pub plugin: String,
-    root: String,
-    chain: Vec<String>,
+    node: Address,
     /// `CAN_*` of the node's type.
     pub capabilities: u32,
 }
@@ -109,8 +110,7 @@ impl Target {
         Ok(Target {
             jobs: Box::new(Live { client, plugin: plugin.to_owned() }),
             plugin: plugin.to_owned(),
-            root: ask.root,
-            chain: ask.chain,
+            node: ask.node,
             capabilities: 0,
         })
     }
@@ -142,7 +142,7 @@ impl Target {
     /// A node behind `jobs` (tests).
     #[cfg(test)]
     pub fn with(jobs: Box<dyn Jobs>, capabilities: u32) -> Target {
-        Target { jobs, plugin: "test".to_owned(), root: "f".to_owned(), chain: vec!["e".to_owned()], capabilities }
+        Target { jobs, plugin: "test".to_owned(), node: Address::root("f").child("e"), capabilities }
     }
 
     pub fn can_read(&self) -> bool {
@@ -159,7 +159,7 @@ impl Target {
 
     /// Sends the request `what` about the node.
     fn start(&self, what: AskWhat) -> Flying {
-        let (call, answers) = self.jobs.start(Ask { root: self.root.clone(), chain: self.chain.clone(), what });
+        let (call, answers) = self.jobs.start(Ask { node: self.node.clone(), what });
         Flying { call, answers }
     }
 

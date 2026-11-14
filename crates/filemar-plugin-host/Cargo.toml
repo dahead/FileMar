@@ -15,7 +15,7 @@ name = "filemar-plugin-host"
 path = "src/main.rs"
 
 [dependencies]
-filemar-plugin-api = { path = "../filemar-plugin-api" }
+filemar-plugin-api = { path = "../filemar-plugin-api", features = ["serde"] }
 filemar-i18n = { path = "../filemar-i18n" }
 filemar-core.workspace = true
 filemar-platform.workspace = true

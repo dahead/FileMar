@@ -347,18 +347,8 @@ impl NodeList {
     }
 }
 
-/// What a container says about itself; see `filemar_plugin_api::abi::FmDescription`.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Description {
-    pub title: String,
-    pub address: String,
-    /// Status bar text.
-    pub status: String,
-    /// Id of a profile of the plugin; empty: the root's.
-    pub profile: String,
-    /// Paths of children to select; empty: the selection stays.
-    pub selected: Vec<String>,
-}
+/// What a container says about itself, the SDK's type as it is.
+pub use filemar_plugin_api::Description;
 
 /// What a node is; see `filemar_plugin_api::abi::FmNodeType`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
