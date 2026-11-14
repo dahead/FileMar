@@ -6,6 +6,10 @@
 //! range, saying why next to the buttons and below the field. A plugin checks more itself: the changes of its
 //! [`FIELD_LIVE`] fields come as `EVENT_DIALOG_CHANGED`, and `dialog_field_error` shows its verdict below the field
 //! (an empty text clears it); the default button stays off while a field has an error.
+//!
+//! Stored secrets (`secret_set`, `secret_get`, `secret_delete`): a plugin keeps passwords in the user's credential
+//! store – the Windows Credential Manager, the Secret Service on Linux (GNOME Keyring, KWallet, KeePassXC) –, never
+//! in its storage folder. Its entries are named "filemar plugin <plugin id>: <key>" and belong to it alone.
 
 use super::{FmStr, FmStrList};
 
@@ -25,6 +29,9 @@ pub const DIALOG_BUSY: u32 = 1;
 pub const DIALOG_ERROR: u32 = 2;
 /// The plugin is done: the form closes (no further event).
 pub const DIALOG_CLOSE: u32 = 3;
+
+/// The longest value `secret_set` stores, in bytes (the Windows Credential Manager takes 2560).
+pub const SECRET_MAX_BYTES: usize = 2048;
 
 /// [`FmFormField::kind`]: a one-line text field.
 pub const FIELD_TEXT: u32 = 1;

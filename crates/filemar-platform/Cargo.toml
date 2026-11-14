@@ -25,6 +25,7 @@ windows = { version = "0.62.2", features = [
     "Win32_NetworkManagement_WNet",
     "Win32_Security",
     "Win32_Security_Authorization",
+    "Win32_Security_Credentials",
     "Win32_Security_Cryptography",
     "Win32_Security_Cryptography_Catalog",
     "Win32_Security_Cryptography_Sip",
@@ -59,7 +60,11 @@ windows-core = "0.62.2"
 interprocess = "2.4.7"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Runs the Secret Service calls of `oo7` (stored secrets) on the calling worker.
+async-io = "2.6.0"
 freedesktop-icons = "0.4.0"
+# The Secret Service (stored secrets); the same build GPUI uses, so nothing new is compiled.
+oo7 = { version = "0.6", default-features = false, features = ["async-std", "native_crypto"] }
 zbus = { version = "5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
 ksni = { version = "0.3.7", default-features = false, features = ["blocking", "async-io"] }
 md-5 = "0.11.0"

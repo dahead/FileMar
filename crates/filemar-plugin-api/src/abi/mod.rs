@@ -87,7 +87,8 @@
 //! - 0.9: forms ([`form`]): dialogs with any number of fields ([`DIALOG_FORM`], [`FmFormField`]) whose values come
 //!   with the answer ([`FmEvent::fields`], [`FmEvent::values`]), checked by filemar and live by the plugin
 //!   ([`FIELD_LIVE`], [`EVENT_DIALOG_CHANGED`], [`FmHostApi::dialog_field_error`]); forms that stay open while
-//!   the plugin works with the answer ([`DIALOG_KEEP_OPEN`], [`FmHostApi::dialog_state`]).
+//!   the plugin works with the answer ([`DIALOG_KEEP_OPEN`], [`FmHostApi::dialog_state`]); stored secrets
+//!   ([`FmHostApi::secret_set`], [`FmHostApi::secret_get`], [`FmHostApi::secret_delete`]).
 
 pub mod actions;
 pub mod events;
@@ -491,6 +492,16 @@ pub struct FmHostApi {
     /// The state of the open form `dialog` shown with `DIALOG_KEEP_OPEN`: `DIALOG_BUSY` / `DIALOG_ERROR` with `text`,
     /// or `DIALOG_CLOSE`. Nothing happens once the form is closed.
     pub dialog_state: unsafe extern "C" fn(host: *mut c_void, dialog: u64, state: u32, text: FmStr) -> FmStatus,
+    /// Stores `value` (at most [`SECRET_MAX_BYTES`]) under `key` (an id) in the user's credential store, replacing
+    /// what was stored there ([`form`]). Blocks until it is stored – the store may ask the user to unlock it first –,
+    /// so call it from a thread of your own, never from `invoke` or `event`. `UNSUPPORTED`: there is no store (no
+    /// keyring running); `FAILED`: the store refused (the plugin's log says why).
+    pub secret_set: unsafe extern "C" fn(host: *mut c_void, key: FmStr, value: FmStr) -> FmStatus,
+    /// Hands the value stored under `key` to `sink`, borrowed for the call (overwrite your copy once it is used).
+    /// `NOT_FOUND`: nothing is stored. Blocks like `secret_set`.
+    pub secret_get: unsafe extern "C" fn(host: *mut c_void, key: FmStr, user: *mut c_void, sink: FmStrSink) -> FmStatus,
+    /// Removes the value stored under `key`; nothing stored is no error. Blocks like `secret_set`.
+    pub secret_delete: unsafe extern "C" fn(host: *mut c_void, key: FmStr) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.

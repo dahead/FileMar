@@ -24,6 +24,7 @@ mod mime;
 mod mime_magic;
 mod netwatch;
 mod pty;
+mod secrets;
 mod shell;
 mod shell_folders;
 pub mod temp_folder;
@@ -330,6 +331,18 @@ impl Platform for LinuxPlatform {
 
     fn named_memory(&self, name: &str) -> Option<u64> {
         memory::named_memory(name)
+    }
+
+    fn secret_set(&self, name: &str, secret: &str) -> io::Result<()> {
+        secrets::set(name, secret)
+    }
+
+    fn secret_get(&self, name: &str) -> io::Result<Option<filemar_core::secret::Secret>> {
+        secrets::get(name)
+    }
+
+    fn secret_delete(&self, name: &str) -> io::Result<()> {
+        secrets::delete(name)
     }
 
     fn limit_memory(&self) {

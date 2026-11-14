@@ -14,6 +14,7 @@ mod ops;
 mod places;
 mod register;
 mod registry;
+mod secrets;
 mod select;
 mod strings;
 mod tabs;
@@ -198,6 +199,9 @@ impl HostContext {
             show_preview: general::show_preview,
             dialog_field_error: form::dialog_field_error,
             dialog_state: form::dialog_state,
+            secret_set: secrets::secret_set,
+            secret_get: secrets::secret_get,
+            secret_delete: secrets::secret_delete,
         }
     }
 
@@ -239,6 +243,11 @@ impl HostContext {
     /// is under way, so nothing of the plugin's follows the host's answer to the unload.
     pub fn close(&self) {
         *self.out.write().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    /// The plugin is not shut down yet.
+    fn is_open(&self) -> bool {
+        self.out.read().unwrap_or_else(PoisonError::into_inner).is_some()
     }
 
     /// Sends `message`; false once the plugin is shut down.

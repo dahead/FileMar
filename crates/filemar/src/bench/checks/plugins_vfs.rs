@@ -2,7 +2,8 @@
 //! id `vfs`): 26.1's form – every kind of field drawn; the empty required field keeps the default button off with
 //! the reason and Enter does not answer; the plugin's live check refuses a value and accepts the next; the form
 //! stays open after OK, busy, then shows the plugin's error with the input kept; sent again, the plugin writes the
-//! values to `form-answer.txt` in its storage folder and closes it; Esc answers as cancelled without values.
+//! values to `form-answer.txt` in its storage folder and closes it; Esc answers as cancelled without values; a
+//! secret stored, read back and removed in the real credential store.
 
 use super::super::check::{Env, StepFn, act, frames, wait_until};
 use super::super::plugin_setup::{VFS_ID, vfs_failed};
@@ -14,6 +15,9 @@ use std::time::Duration;
 const FORM: &str = "plugin.vfs.form";
 /// The file the fixture writes a form's answer to.
 const ANSWER: &str = "form-answer.txt";
+/// The fixture's command `secret` and the file it writes the outcome to.
+const SECRET: &str = "plugin.vfs.secret";
+const SECRET_RESULT: &str = "secret-result.txt";
 
 fn running(e: &Env) -> bool {
     let plugins = &e.shared().plugins;
@@ -82,6 +86,25 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
     }));
     checked_form(v);
     cancelled(v);
+    secrets(v);
+}
+
+/// Stored secrets: the fixture stores, reads back and removes one through the real credential store. A session
+/// without one (the headless sway has no keyring) is noted, not checked.
+fn secrets(v: &mut Vec<StepFn<State>>) {
+    v.push(vfs(|s, e| {
+        let _ = std::fs::remove_file(s.vfs_storage.join(SECRET_RESULT));
+        e.root(|r, _, cx| r.run_plugin_command(SECRET, None, cx));
+    }));
+    v.push(until(Duration::from_secs(30), |s, _| s.vfs_storage.join(SECRET_RESULT).is_file()));
+    v.push(vfs(|s, e| {
+        let got = std::fs::read_to_string(s.vfs_storage.join(SECRET_RESULT)).unwrap_or_default();
+        if got == "unsupported" {
+            e.note("stored secrets: no credential store in this session, not checked");
+        } else {
+            e.check("A plugin stores a secret, reads it back and removes it", got == "ok", got);
+        }
+    }));
 }
 
 /// The form: every field drawn, the empty required field, the plugin's live check.

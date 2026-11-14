@@ -217,6 +217,22 @@ pub trait Platform: Send + Sync {
     /// manager (Windows: explorer.exe); unsupported elsewhere.
     fn hand_off_command_line(&self, raw: &str) -> io::Result<()>;
 
+    // ---- Stored secrets -------------------------------------------------------------------------------------
+    /// Stores `secret` under `name` (replacing one stored before) in the user's credential store – Windows Credential
+    /// Manager, Linux Secret Service –, `name` also its title there. Blocking, and the store may ask the user to
+    /// unlock it first: workers only. `Unsupported` when there is no store.
+    fn secret_set(&self, _name: &str, _secret: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    /// The secret stored under `name` (`None`: none). Blocking like [`Platform::secret_set`].
+    fn secret_get(&self, _name: &str) -> io::Result<Option<filemar_core::secret::Secret>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    /// Removes the secret stored under `name`; none stored is no error. Blocking like [`Platform::secret_set`].
+    fn secret_delete(&self, _name: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
     // ---- Clipboard ------------------------------------------------------------------------------------------
     /// Puts a file list on the clipboard; `cut` marks it for moving (paste then moves the files).
     fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()>;

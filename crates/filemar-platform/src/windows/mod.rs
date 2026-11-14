@@ -33,6 +33,7 @@ mod pty;
 mod pty_tree;
 mod recycle;
 mod registry;
+mod secrets;
 mod shell;
 #[cfg(test)]
 mod shell_tests;
@@ -332,6 +333,18 @@ impl Platform for WindowsPlatform {
 
     fn named_memory(&self, _name: &str) -> Option<u64> {
         None
+    }
+
+    fn secret_set(&self, name: &str, secret: &str) -> io::Result<()> {
+        secrets::set(name, secret)
+    }
+
+    fn secret_get(&self, name: &str) -> io::Result<Option<filemar_core::secret::Secret>> {
+        secrets::get(name)
+    }
+
+    fn secret_delete(&self, name: &str) -> io::Result<()> {
+        secrets::delete(name)
     }
 
     fn limit_memory(&self) {

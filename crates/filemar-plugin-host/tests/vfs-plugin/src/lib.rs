@@ -5,8 +5,10 @@
 //! `form-answer.txt` in the plugin's storage folder (the button, then one `id=value` line per field) for the
 //! self-test to read. The field "Server" is required and checked live: a name with "bad" in it is refused. The
 //! form stays open after OK: a server with "refused" in its name fails after "Connecting …", any other closes it.
+//! The command `secret` stores, reads and removes a secret ([`secrets`]).
 
 mod form;
+mod secrets;
 
 use filemar_plugin_api::{Command, Event, Host, Invocation, Plugin};
 
@@ -17,14 +19,19 @@ pub struct Vfs {
 
 impl Plugin for Vfs {
     fn load(host: Host) -> Result<Self, String> {
-        host.register_command(&Command { id: "form", title: "VFS form", ..Command::default() })
-            .map_err(|e| e.to_string())?;
+        let e = |e: filemar_plugin_api::Error| e.to_string();
+        host.register_command(&Command { id: "form", title: "VFS form", ..Command::default() }).map_err(e)?;
+        host.register_command(&Command { id: "secret", title: "VFS secret", ..Command::default() }).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
     fn invoke(&mut self, invocation: &Invocation<'_>) -> Result<(), String> {
         match invocation.command() {
             "form" => form::show(&self.host),
+            "secret" => {
+                secrets::run(&self.host, &mut self.work);
+                Ok(())
+            }
             other => Err(format!("unknown command {other}")),
         }
     }

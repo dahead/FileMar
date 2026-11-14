@@ -70,7 +70,7 @@ pub fn answered(host: &Host, id: DialogId, button: Option<usize>, values: &[(&st
 pub struct Work(Vec<JoinHandle<()>>);
 
 impl Work {
-    fn start(&mut self, thread: JoinHandle<()>) {
+    pub fn start(&mut self, thread: JoinHandle<()>) {
         self.0.retain(|t| !t.is_finished());
         self.0.push(thread);
     }

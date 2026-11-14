@@ -74,6 +74,13 @@ impl Plugin for Forms {
                     return Err("a state for dialog 0 was accepted".into());
                 }
             }
+            "secret-limits" => {
+                // Refused before the credential store is asked (a test must not write to the user's store).
+                let long = "x".repeat(abi::SECRET_MAX_BYTES + 1);
+                let refused = [h.secret_set("no spaces", "x"), h.secret_set("k", &long)];
+                let invalid = refused.iter().filter(|r| matches!(r, Err(e) if e.0 == abi::FmStatus::INVALID_ARGUMENT));
+                h.info(&format!("refused {}", invalid.count()));
+            }
             other => return Err(format!("unknown {other}")),
         }
         Ok(())
@@ -198,4 +205,12 @@ fn a_form_kept_open_hears_what_the_plugin_does_with_its_answer() {
         })
         .collect();
     assert_eq!(states, [(abi::DIALOG_BUSY, "Connecting …"), (abi::DIALOG_ERROR, "Refused"), (abi::DIALOG_CLOSE, "")]);
+}
+
+#[test]
+fn secrets_with_a_bad_key_or_too_long_are_refused() {
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    start(&live, "forms", storage.path());
+    let sent = call(&live, 2, "secret-limits");
+    assert_eq!(logs(&sent), ["refused 2"]);
 }

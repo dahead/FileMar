@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: 26.1 (sub-phases 26.1–26.10, one at a time) |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) done; next 26.2, sub-phases up to 26.10, one at a time |
 
 ## Rules for all work
 
@@ -101,13 +101,6 @@ Rules for every sub-phase:
 - A test fixture (`tests/vfs-plugin`, an in-memory file system next to `tests/fault-plugin`, never shipped) grows
   with each sub-phase; the self-test group `plugins` checks each sub-phase with it.
 - Nothing in filemar touches the disk with the path of a virtual entry; local folders keep every performance target.
-
-### 26.1 – Forms, passwords, stored secrets
-
-- [ ] `host.secret_set / secret_get / secret_delete(key)`, per plugin, in filemar-platform (user, 2026-11-14: not
-  GPUI's credentials, which file everything under Zed's names): Linux Secret Service via `oo7` (already built for
-  GPUI), Windows Credential Manager (`CredWriteW` / `CredReadW` / `CredDeleteW`); entries named
-  "filemar plugin <id>: <key>".
 
 ### 26.2 – Virtual file systems: listing
 
