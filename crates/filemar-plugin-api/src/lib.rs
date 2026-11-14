@@ -53,9 +53,9 @@ pub use host::{
     ControlKind, Dialog, DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, FileOperation, FolderData,
     Form, Host, Icon, Item, JobShow, Level, ListColumn, ListInfo, ListRef, LogLevel, Mark, MenuBarItem, MenuBarMenu,
     MenuItem, MenuTargets, NavTarget, OperationId, OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId,
-    Provider, ProviderKind, Search, SearchScope, Select, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind,
-    SidebarEntry, SidebarSection, StatusItem, TabAction, TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId,
-    TrashItem, View, VirtualFolder, WindowAction, WindowInfo, wipe,
+    Provider, ProviderKind, Search, SearchScope, Select, SelectIn, SelectItems, SelectMode, SelectionInfo, Setting,
+    SettingKind, SidebarEntry, SidebarSection, StatusItem, TabAction, TabInfo, TabKind, TerminalPlace, Theme, Toolbar,
+    TrashId, TrashItem, View, VirtualFolder, WindowAction, WindowInfo, wipe,
 };
 pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Profile, Root, Value};
 pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle};

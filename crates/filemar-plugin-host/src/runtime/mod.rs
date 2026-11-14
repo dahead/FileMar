@@ -222,6 +222,8 @@ mod node_tests;
 #[cfg(test)]
 mod places_tests;
 #[cfg(test)]
+mod recut_tests;
+#[cfg(test)]
 mod stream_tests;
 #[cfg(test)]
 mod tests;

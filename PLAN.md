@@ -240,12 +240,9 @@ one vocabulary (`job_start`, `job_progress`, `job_end`, `job_cancel`, `EVENT_JOB
 `_RESUMED` / `_PROGRESS` / `_ENDED`) for work the plugin starts, file operations and filemar's requests; one
 function and one struct per file operation (`op_copy` … `op_set_attributes`, `FmOperationOptions`); one dialog
 (`FmForm`, `show_form`) and one description of a control (`FmControl` with the details of its kind) for dialogs
-and settings (`define_setting`). Left:
+and settings (`define_setting`); one call per action on a tab or a list (`tab_activate` … `list_set_filter`) and
+per way of selecting (`select_items`, `select_pattern`, `select_all`, `select_none`, `select_invert`). Left:
 
-- [ ] **Tab and list actions**: `FmTabAction` serves twelve kinds through `group`, `text` and `value`: one call per
-  purpose (a tab: activate, close, pin; groups; a list's view, sort, grouping, filter).
-- [ ] **Selecting**: `FmSelect` (`paths` or `pattern`, by `what`; `mode` ignored for two of five): by addresses, by
-  pattern and all / none / invert as calls of their own.
 - [ ] **Data for real folders**: `FmFolderData` mixes marks, cell texts (three parallel lists) and a status text,
   and names items by name, full path or address depending on the folder: three calls (the marks of items, the
   values of a field for items, the status text), an item always named by its full path or address.

@@ -1,6 +1,10 @@
-//! Tabs and windows (API 0.5): activating, closing, pinning and grouping tabs, a list's view, sort, grouping and
-//! quick filter, and focusing or closing windows. These calls block until filemar answered and report the real
-//! outcome.
+//! Tabs and windows: activating, closing, pinning and grouping tabs, a list's view, sort, grouping and quick
+//! filter, and focusing or closing windows. These calls block until filemar answered and report the real outcome.
+//!
+//! In API 0.9 each is a call of its own in [`super::FmHostApi`] – `tab_activate`, `tab_close`, `tab_pin`,
+//! `tab_group`, `tab_group_new`, `group_rename` for a tab, `list_set_view`, `list_set_sort`, `list_set_grouping`
+//! and `list_set_filter` for a list. A plugin built for API 0.8 does all of them with
+//! [`super::FmHostApi::tab_action`] and one [`FmTabAction`].
 
 use super::{FmListRef, FmStr};
 
@@ -31,7 +35,8 @@ pub const TAB_SET_GROUP_BY: u32 = 11;
 /// Set the list's quick filter (filter box) to `text`; empty: clears it.
 pub const TAB_SET_FILTER: u32 = 12;
 
-/// An action on a tab or on one of its lists ([`super::FmHostApi::tab_action`]). The view, sort, grouping and
+/// An action of a plugin built for API 0.8 on a tab or on one of its lists
+/// ([`super::FmHostApi::tab_action`]). The view, sort, grouping and
 /// filter actions change the list `list` names (its `pane`); the others its tab.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]

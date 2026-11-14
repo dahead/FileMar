@@ -185,7 +185,12 @@ fn start(live: &Live, storage: &Path) -> Vec<FromHost> {
 }
 
 /// Invokes `command` and answers its queries with `answer` until it is done; the queries and every message.
-fn run(live: &Live, call: u64, command: &str, answer: impl Fn(&Query) -> Reply) -> (Vec<Query>, Vec<FromHost>) {
+pub(super) fn run(
+    live: &Live,
+    call: u64,
+    command: &str,
+    answer: impl Fn(&Query) -> Reply,
+) -> (Vec<Query>, Vec<FromHost>) {
     let invocation = Invocation { command: command.into(), ..Invocation::default() };
     live.send(&ToHost::Invoke { call, plugin: 1, invocation });
     let (mut queries, mut seen) = (Vec::new(), Vec::new());

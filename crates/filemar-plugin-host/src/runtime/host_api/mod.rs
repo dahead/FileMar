@@ -23,6 +23,7 @@ mod secrets;
 mod select;
 mod stream;
 mod strings;
+mod tab_calls;
 mod tabs;
 mod ui;
 
@@ -284,6 +285,21 @@ impl HostContext {
             op_set_attributes: operations::op_set_attributes,
             show_form: form::show_form,
             define_setting: form::define_setting,
+            tab_activate: tab_calls::tab_activate,
+            tab_close: tab_calls::tab_close,
+            tab_pin: tab_calls::tab_pin,
+            tab_group: tab_calls::tab_group,
+            tab_group_new: tab_calls::tab_group_new,
+            group_rename: tab_calls::group_rename,
+            list_set_view: tab_calls::list_set_view,
+            list_set_sort: tab_calls::list_set_sort,
+            list_set_grouping: tab_calls::list_set_grouping,
+            list_set_filter: tab_calls::list_set_filter,
+            select_items: select::select_items,
+            select_pattern: select::select_pattern,
+            select_all: select::select_all,
+            select_none: select::select_none,
+            select_invert: select::select_invert,
         }
     }
 

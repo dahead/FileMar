@@ -3,7 +3,7 @@
 use super::info::owned;
 use super::{Error, Host, ListRef, Pane, check, strs};
 use crate::abi::elements;
-use crate::abi::{self, FmSelect, FmSelectionInfo, FmStatus, FmStr, FmStrList};
+use crate::abi::{self, FmSelect, FmSelectItems, FmSelectPattern, FmSelectionInfo, FmStatus, FmStr, FmStrList};
 use std::ffi::c_void;
 
 /// How [`Select`] changes the selection.
@@ -96,8 +96,73 @@ pub struct SelectionInfo {
     pub active: bool,
 }
 
+/// Which list a selection of API 0.9 changes and what it must show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SelectIn<'a> {
+    pub list: ListRef<'a>,
+    /// What the list must show (a folder's path, the path of a container of nodes); `None`: whatever it shows.
+    pub folder: Option<&'a str>,
+    pub mode: SelectMode,
+}
+
 impl Host {
-    /// Selects items of a list and returns how many matched. Blocks until filemar answered; while the list loads
+    /// Selects the items of a list that `paths` name (full paths, paths of nodes) and returns how many matched;
+    /// `focus`: the item to focus and scroll to. This and the calls below block until filemar answered; while the
+    /// list loads (e.g. right after [`Host::navigate`]) until the load is done.
+    pub fn select_items(&self, within: &SelectIn<'_>, paths: &[&str], focus: Option<&str>) -> Result<u64, Error> {
+        let paths = strs(paths);
+        let raw = FmSelectItems {
+            size: size_of::<FmSelectItems>(),
+            list: within.list.raw(),
+            folder: FmStr::new(within.folder.unwrap_or("")),
+            mode: within.mode as u32,
+            paths: FmStrList::new(&paths),
+            focus: FmStr::new(focus.unwrap_or("")),
+        };
+        let mut matched = 0;
+        // SAFETY: valid table; the request, its list and `matched` live for the call.
+        check(unsafe { (self.api.select_items)(self.api.host, &raw, &mut matched) })?;
+        Ok(matched)
+    }
+
+    /// Selects the items whose names match wildcard patterns separated by `;` (`"*.jpg;*.png"`).
+    pub fn select_pattern(&self, within: &SelectIn<'_>, pattern: &str) -> Result<u64, Error> {
+        let raw = FmSelectPattern {
+            size: size_of::<FmSelectPattern>(),
+            list: within.list.raw(),
+            folder: FmStr::new(within.folder.unwrap_or("")),
+            mode: within.mode as u32,
+            pattern: FmStr::new(pattern),
+        };
+        let mut matched = 0;
+        // SAFETY: as `select_items`.
+        check(unsafe { (self.api.select_pattern)(self.api.host, &raw, &mut matched) })?;
+        Ok(matched)
+    }
+
+    /// Selects every item the list shows.
+    pub fn select_all(&self, list: &ListRef<'_>) -> Result<u64, Error> {
+        let mut matched = 0;
+        // SAFETY: valid table; the reference and `matched` live for the call.
+        check(unsafe { (self.api.select_all)(self.api.host, &list.raw(), &mut matched) })?;
+        Ok(matched)
+    }
+
+    /// Clears the list's selection.
+    pub fn select_none(&self, list: &ListRef<'_>) -> Result<(), Error> {
+        // SAFETY: valid table; the reference lives for the call.
+        check(unsafe { (self.api.select_none)(self.api.host, &list.raw()) })
+    }
+
+    /// Inverts the list's selection.
+    pub fn select_invert(&self, list: &ListRef<'_>) -> Result<u64, Error> {
+        let mut matched = 0;
+        // SAFETY: as `select_all`.
+        check(unsafe { (self.api.select_invert)(self.api.host, &list.raw(), &mut matched) })?;
+        Ok(matched)
+    }
+
+    /// API 0.8: selects items of a list and returns how many matched. Blocks until filemar answered; while the list loads
     /// (e.g. right after [`Host::navigate`]) until the load is done.
     pub fn select(&self, select: &Select<'_>) -> Result<u64, Error> {
         let mut matched = 0u64;

@@ -4,8 +4,8 @@
 use super::{context, list_ref, list_ref_value, read, status, text, texts, write_out};
 use crate::protocol::{Query, Reply, Select, SelectionInfo};
 use filemar_plugin_api::abi::{
-    FmListRef, FmSelect, FmSelectionInfo, FmSelectionsSink, FmStatus, FmStr, FmStrList, SELECT_PATHS, SELECT_PATTERN,
-    SELECT_TOGGLE,
+    FmListRef, FmSelect, FmSelectItems, FmSelectPattern, FmSelectionInfo, FmSelectionsSink, FmStatus, FmStr, FmStrList,
+    SELECT_ALL, SELECT_INVERT, SELECT_NONE, SELECT_PATHS, SELECT_PATTERN, SELECT_REPLACE, SELECT_TOGGLE,
 };
 use std::ffi::c_void;
 
@@ -34,6 +34,102 @@ pub(super) unsafe extern "C" fn select(host: *mut c_void, select: *const FmSelec
             Ok(())
         })())
     }
+}
+
+/// Asks filemar to select what `make` reads from the plugin's arguments and writes the number of matched items.
+///
+/// # Safety
+/// `host` must be the plugin's context and `matched` null or writable.
+unsafe fn ask(host: *mut c_void, matched: *mut u64, make: impl FnOnce() -> Result<Select, FmStatus>) -> FmStatus {
+    // SAFETY: guaranteed by the caller.
+    unsafe {
+        write_out(matched, 0);
+        status((|| {
+            let request = make()?;
+            if request.mode > SELECT_TOGGLE {
+                return Err(FmStatus::UNSUPPORTED);
+            }
+            write_out(matched, context(host).ask(Query::Select(request))?);
+            Ok(())
+        })())
+    }
+}
+
+pub(super) unsafe extern "C" fn select_items(
+    host: *mut c_void,
+    items: *const FmSelectItems,
+    matched: *mut u64,
+) -> FmStatus {
+    // SAFETY: our pointer, a struct valid for the call and a writable count or null (ABI contract).
+    unsafe {
+        ask(host, matched, || {
+            let s = read(items)?;
+            Ok(Select {
+                list: list_ref_value(s.list)?,
+                folder: text(s.folder)?.to_owned(),
+                mode: s.mode,
+                what: SELECT_PATHS,
+                paths: texts(s.paths)?,
+                pattern: String::new(),
+                focus: text(s.focus)?.to_owned(),
+            })
+        })
+    }
+}
+
+pub(super) unsafe extern "C" fn select_pattern(
+    host: *mut c_void,
+    pattern: *const FmSelectPattern,
+    matched: *mut u64,
+) -> FmStatus {
+    // SAFETY: as `select_items`.
+    unsafe {
+        ask(host, matched, || {
+            let s = read(pattern)?;
+            let pattern = text(s.pattern)?;
+            if pattern.trim().is_empty() {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
+            Ok(Select {
+                list: list_ref_value(s.list)?,
+                folder: text(s.folder)?.to_owned(),
+                mode: s.mode,
+                what: SELECT_PATTERN,
+                pattern: pattern.to_owned(),
+                ..Select::default()
+            })
+        })
+    }
+}
+
+/// All, none or invert (`what`) in `list`.
+///
+/// # Safety
+/// As [`ask`], with `list` null or valid for the call.
+unsafe fn whole(host: *mut c_void, list: *const FmListRef, matched: *mut u64, what: u32) -> FmStatus {
+    // SAFETY: forwarded.
+    unsafe {
+        ask(host, matched, || Ok(Select { list: list_ref(list)?, mode: SELECT_REPLACE, what, ..Select::default() }))
+    }
+}
+
+pub(super) unsafe extern "C" fn select_all(host: *mut c_void, list: *const FmListRef, matched: *mut u64) -> FmStatus {
+    // SAFETY: our pointer, a reference valid for the call and a writable count or null (ABI contract).
+    unsafe { whole(host, list, matched, SELECT_ALL) }
+}
+
+pub(super) unsafe extern "C" fn select_none(host: *mut c_void, list: *const FmListRef) -> FmStatus {
+    // SAFETY: as `select_all`.
+    unsafe { whole(host, list, std::ptr::null_mut(), SELECT_NONE) }
+}
+
+pub(super) unsafe extern "C" fn select_invert(
+    host: *mut c_void,
+    list: *const FmListRef,
+    matched: *mut u64,
+) -> FmStatus {
+    // SAFETY: as `select_all`.
+    unsafe { whole(host, list, matched, SELECT_INVERT) }
 }
 
 pub(super) unsafe extern "C" fn get_selection(

@@ -344,6 +344,45 @@ pub struct FmHostApi {
     /// A setting on the plugin's settings page, described as a control ([`FmControl`]: a text, a number, a check
     /// box or a drop-down; `UNSUPPORTED` for the other kinds and for flags).
     pub define_setting: unsafe extern "C" fn(host: *mut c_void, setting: *const FmControl) -> FmStatus,
+    // ---- Tabs and lists (API 0.9, [`tabs`]); `tab` / `list` null: the focused list of the window the user works
+    // in, and its tab. All block until filemar answered; `NOT_FOUND`: no such tab, list, group or column ----
+    /// Makes the tab its window's active tab.
+    pub tab_activate: unsafe extern "C" fn(host: *mut c_void, tab: *const FmListRef) -> FmStatus,
+    /// Closes the tab (also a pinned one).
+    pub tab_close: unsafe extern "C" fn(host: *mut c_void, tab: *const FmListRef) -> FmStatus,
+    /// Pins the tab (`pinned` 1) or unpins it (0).
+    pub tab_pin: unsafe extern "C" fn(host: *mut c_void, tab: *const FmListRef, pinned: u32) -> FmStatus,
+    /// Moves the tab into the group `group` of its window ([`FmTabInfo::group_id`]); 0: takes it out of its group.
+    pub tab_group: unsafe extern "C" fn(host: *mut c_void, tab: *const FmListRef, group: u64) -> FmStatus,
+    /// Puts the tab into a new group named `name` and writes the group's id to `group` (may be null).
+    pub tab_group_new:
+        unsafe extern "C" fn(host: *mut c_void, tab: *const FmListRef, name: FmStr, group: *mut u64) -> FmStatus,
+    /// Renames the group `group` of `window` (empty: the window the user works in).
+    pub group_rename: unsafe extern "C" fn(host: *mut c_void, window: FmStr, group: u64, name: FmStr) -> FmStatus,
+    /// Sets the list's view: `VIEW_*`, not `VIEW_DEFAULT`.
+    pub list_set_view: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, view: u32) -> FmStatus,
+    /// Sorts the list by the column `by` (see [`COLUMN_PLUGIN_PREFIX`]) in the direction `order` (`SORT_*`).
+    pub list_set_sort:
+        unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, by: FmStr, order: u32) -> FmStatus,
+    /// Groups the list by the column `by` (see [`COLUMN_PLUGIN_PREFIX`]); empty: no grouping. The list keeps it
+    /// until the plugin or the user changes it; filemar's grouping setting no longer applies to that list.
+    pub list_set_grouping: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, by: FmStr) -> FmStatus,
+    /// Sets the list's quick filter (filter box); empty: clears it.
+    pub list_set_filter: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, filter: FmStr) -> FmStatus,
+    // ---- Selecting (API 0.9, [`select`]); all block until filemar answered and write the number of matched
+    // items to `matched` (may be null) ----
+    /// Selects the items that paths name; see [`FmSelectItems`].
+    pub select_items:
+        unsafe extern "C" fn(host: *mut c_void, items: *const FmSelectItems, matched: *mut u64) -> FmStatus,
+    /// Selects the items whose names match a pattern; see [`FmSelectPattern`].
+    pub select_pattern:
+        unsafe extern "C" fn(host: *mut c_void, pattern: *const FmSelectPattern, matched: *mut u64) -> FmStatus,
+    /// Selects every item the list shows (after filters).
+    pub select_all: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, matched: *mut u64) -> FmStatus,
+    /// Clears the list's selection.
+    pub select_none: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef) -> FmStatus,
+    /// Inverts the list's selection.
+    pub select_invert: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, matched: *mut u64) -> FmStatus,
 }
 
 /// A file operation of API 0.9 ([`ops`]): what it works on, the options every operation takes (null: the

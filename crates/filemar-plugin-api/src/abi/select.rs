@@ -1,5 +1,14 @@
-//! Selection (API 0.5): selecting items of any list by full path, pattern or all / none / invert, and reading the
-//! selection of one list ([`super::FmHostApi::get_selection`]) or of every list ([`super::FmHostApi::get_selections`]).
+//! Selection: selecting items of any list, and reading the selection of one list
+//! ([`super::FmHostApi::get_selection`]) or of every list ([`super::FmHostApi::get_selections`]).
+//!
+//! In API 0.9 each way of selecting is a call of its own in [`super::FmHostApi`]: `select_items` names the items
+//! ([`FmSelectItems`]), `select_pattern` matches their names ([`FmSelectPattern`]), `select_all`, `select_none`
+//! and `select_invert` take a list only. They block until filemar answered and report the real outcome:
+//! `NOT_FOUND` when the list does not exist or shows another folder than the call asks for, else `OK` with the
+//! number of matched items. While the list is loading, for example right after `navigate`, filemar answers once
+//! the load is done – a plugin can call `navigate` and then select without polling.
+//!
+//! A plugin built for API 0.8 selects with [`super::FmHostApi::select`] and one [`FmSelect`].
 
 use super::{FmListRef, FmStr, FmStrList};
 use std::ffi::c_void;
@@ -24,7 +33,38 @@ pub const SELECT_INVERT: u32 = 3;
 /// The items whose names match `pattern`.
 pub const SELECT_PATTERN: u32 = 4;
 
-/// Selects items of a list ([`super::FmHostApi::select`]).
+/// `select_items` (API 0.9): selects the items of a list that `paths` name.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmSelectItems {
+    pub size: usize,
+    pub list: FmListRef,
+    /// What the list must show (a folder's path, or the path of a container of nodes); empty: whatever it shows.
+    pub folder: FmStr,
+    /// `SELECT_REPLACE`, `SELECT_ADD`, `SELECT_REMOVE` or `SELECT_TOGGLE`.
+    pub mode: u32,
+    /// The items: full paths of files and folders, paths of nodes. Those the list does not show are ignored.
+    pub paths: FmStrList,
+    /// The path of the item to focus and scroll to; empty: the focus stays (with `SELECT_REPLACE`: the first
+    /// matched item).
+    pub focus: FmStr,
+}
+
+/// `select_pattern` (API 0.9): selects the items of a list whose names match a pattern.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmSelectPattern {
+    pub size: usize,
+    pub list: FmListRef,
+    /// What the list must show; empty: whatever it shows.
+    pub folder: FmStr,
+    /// `SELECT_REPLACE`, `SELECT_ADD`, `SELECT_REMOVE` or `SELECT_TOGGLE`.
+    pub mode: u32,
+    /// Wildcard patterns separated by `;` (`"*.jpg;*.png"`), compared like filemar's filters; not empty.
+    pub pattern: FmStr,
+}
+
+/// Selects items of a list for a plugin built for API 0.8 ([`super::FmHostApi::select`]).
 ///
 /// The call blocks until filemar answered and reports the real outcome: `NOT_FOUND` when the list does not exist,
 /// or `folder` is set and the list shows (or is navigating to) another folder; `OK` with the number of matched

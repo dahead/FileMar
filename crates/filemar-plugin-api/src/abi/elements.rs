@@ -126,6 +126,8 @@ growable!(
     FmRemove,
     FmRename,
     FmRestore,
+    FmSelectItems,
+    FmSelectPattern,
     FmSelectionEvent,
     FmSetAttributes,
     FmSettingEvent,

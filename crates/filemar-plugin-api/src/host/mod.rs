@@ -31,7 +31,7 @@ pub use info_types::*;
 pub use job::JobShow;
 pub use ops_types::*;
 pub use secrets::wipe;
-pub use select::{Select, SelectItems, SelectMode, SelectionInfo};
+pub use select::{Select, SelectIn, SelectItems, SelectMode, SelectionInfo};
 pub use tabs::{TabAction, WindowAction};
 pub use target::*;
 pub use types::*;
