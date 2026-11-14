@@ -154,7 +154,7 @@ impl Host {
         check(unsafe { (self.api.select_none)(self.api.host, &list.raw()) })
     }
 
-    /// Inverts the list's selection.
+    /// Inverts the list's selection and returns the number of items the list shows.
     pub fn select_invert(&self, list: &ListRef<'_>) -> Result<u64, Error> {
         let mut matched = 0;
         // SAFETY: as `select_all`.

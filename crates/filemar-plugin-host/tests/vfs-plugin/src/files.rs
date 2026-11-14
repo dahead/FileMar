@@ -5,24 +5,19 @@
 //! for the text `refuse`).
 
 use filemar_plugin_api::{
-    Answer, DocLine, Document, Error, Host, IconRequest, Image, LineStyle, Preview, PreviewRequest, PropertiesRequest,
-    Provider, ProviderKind, SaveRequest, TabContent, Text, ThumbnailRequest, ViewerRequest,
+    Answer, DocLine, Document, Error, FileTypes, Host, IconRequest, Image, LineStyle, Preview, PreviewRequest,
+    PropertiesRequest, SaveRequest, TabContent, Text, ThumbnailRequest, ViewerRequest,
 };
 
 const EXTENSIONS: &[&str] = &["vfsdoc"];
 
 pub fn register(host: &Host) -> Result<(), Error> {
-    let kinds = [
-        ("vfs-icon", ProviderKind::Icon),
-        ("vfs-thumbnail", ProviderKind::Thumbnail),
-        ("vfs-preview", ProviderKind::Preview),
-        ("vfs-facts", ProviderKind::Properties),
-        ("vfs-tab", ProviderKind::Viewer),
-    ];
-    for (id, kind) in kinds {
-        host.register_provider(&Provider { id, kind, title: "VFS facts", extensions: EXTENSIONS, folders: false })?;
-    }
-    Ok(())
+    let types = |id| FileTypes { id, extensions: EXTENSIONS };
+    host.register_icon_provider(&types("vfs-icon"))?;
+    host.register_thumbnail_provider(&types("vfs-thumbnail"))?;
+    host.register_preview_provider(&types("vfs-preview"), false)?;
+    host.register_properties_provider(&types("vfs-facts"), "VFS facts", false)?;
+    host.register_viewer_provider(&types("vfs-tab"))
 }
 
 /// A square of one color.

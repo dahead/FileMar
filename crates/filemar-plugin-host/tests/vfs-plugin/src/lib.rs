@@ -17,11 +17,16 @@
 //! 26.5 ([`db`]): the root `memdb://`, whose nodes are no files: node types and fields of the plugin's own, with
 //! numbers, sizes and times as values. [`files`]: requests about real files – a provider of every kind for
 //! `.vfsdoc` files, each request answered by its own function.
+//!
+//! 26.6 ([`recut`]): the calls that took the place of the structs with several purposes – jobs for the plugin's
+//! own work and a file operation, the parts of a folder's data, the ways of selecting, tab and list calls, a list
+//! read as nodes, a context menu entry for nodes and a navigation pane section that shows a node's children.
 
 mod db;
 mod files;
 mod form;
 mod fs;
+mod recut;
 mod secrets;
 mod stream;
 
@@ -45,6 +50,7 @@ impl Plugin for Vfs {
         stream::register(&host).map_err(e)?;
         db::register(&host).map_err(e)?;
         files::register(&host).map_err(e)?;
+        recut::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -55,7 +61,7 @@ impl Plugin for Vfs {
                 secrets::run(&self.host, &mut self.work);
                 Ok(())
             }
-            _ if fs::invoke(&self.host, invocation) => Ok(()),
+            _ if fs::invoke(&self.host, invocation) || recut::invoke(&self.host, invocation) => Ok(()),
             other => Err(format!("unknown command {other}")),
         }
     }
@@ -66,6 +72,7 @@ impl Plugin for Vfs {
                 form::answered(&self.host, *id, *button, values, &mut self.work);
             }
             Event::DialogChanged { id, field, value } => form::changed(&self.host, *id, field, value),
+            other if recut::event(&self.host, other) => {}
             other => fs::event(&self.host, other),
         }
     }

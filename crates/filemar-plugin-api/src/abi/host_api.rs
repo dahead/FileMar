@@ -381,7 +381,7 @@ pub struct FmHostApi {
     pub select_all: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, matched: *mut u64) -> FmStatus,
     /// Clears the list's selection.
     pub select_none: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef) -> FmStatus,
-    /// Inverts the list's selection.
+    /// Inverts the list's selection; `matched`: the number of items the list shows.
     pub select_invert: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, matched: *mut u64) -> FmStatus,
     // ---- A plugin's data of a folder (API 0.9, [`view`]): `folder` is a folder's full path or the path of a
     // container of nodes. Each call replaces its part and keeps the others; callable at any time from any

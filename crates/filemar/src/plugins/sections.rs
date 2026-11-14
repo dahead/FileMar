@@ -30,7 +30,10 @@ pub fn load(plugin: String, section: String, node: String, events: EventSender) 
             match answer {
                 Some(Answer::Nodes(list)) => {
                     let room = MAX_ENTRIES - entries.len();
-                    entries.extend((0..list.len()).take(room).map(|i| {
+                    // A hidden node shows only with "Hidden items", which the navigation pane does not have.
+                    let hidden = filemar_plugin_api::abi::NODE_HIDDEN;
+                    let shown = (0..list.len()).filter(|&i| u32::from(list.flags(i)) & hidden == 0);
+                    entries.extend(shown.take(room).map(|i| {
                         let node_type = list.node_type(i);
                         let icon = super::vfs::types::get(&plugin, node_type).map(|t| t.icon.clone());
                         let mut path = node.clone();

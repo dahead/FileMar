@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the first part of the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left; next 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips; next 26.7 (look: icons, tree, previews, properties); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -234,8 +234,8 @@ their own IPC messages. Left:
 The rule of 26.5 for what API 0.1 – 0.8 left behind. Found in the same review; the calls of 0.8 stay for the plugins
 of 0.8 until phase 27, a plugin of 0.9 gets only the new ones.
 
-Done in the ABI, the SDK and the host (unit tests of the host; filemar's side and the IPC are unchanged, the host
-maps the new calls to the messages filemar knows): each event as a struct of its own through `on_event`; jobs with
+Done in the ABI, the SDK and the host, with unit tests of the host (the host maps the new calls to the messages
+filemar knows; where filemar's side changed it is said): each event as a struct of its own through `on_event`; jobs with
 one vocabulary (`job_start`, `job_progress`, `job_end`, `job_cancel`, `EVENT_JOB_CANCELLED` / `_PAUSED` /
 `_RESUMED` / `_PROGRESS` / `_ENDED`) for work the plugin starts, file operations and filemar's requests; one
 function and one struct per file operation (`op_copy` … `op_set_attributes`, `FmOperationOptions`); one dialog
@@ -251,15 +251,12 @@ lists of files only; a context menu entry per place (`register_file_menu_item`, 
 per kind with its own fields (`register_icon_provider`, `_thumbnail_`, `_preview_`, `_properties_`,
 `_viewer_provider`) and the drives an icon stands for as a call (`set_drive_icon`); a navigation pane section
 that shows the children of a node (`register_node_section`: filemar reads them like a list does and again after
-`nodes_changed`; flat until 26.7 builds the tree). IPC revision 21. Left:
+`nodes_changed`; flat until 26.7 builds the tree). IPC revision 21. Checked on Linux (headless sway, group
+`plugins`: the fixture uses the calls of 26.6 and registers its providers per kind). Left:
 
 - [ ] Values of a field for the items of a real folder (`set_item_values`): the cells show a number, a size or a
   time by the field's kind, but group headings and filter chips name such values in digits – format their labels
   by the kind too.
-- [ ] Check in the headless sway with the fixture plugin (self-test group `plugins`): the fixture uses the calls
-  of 26.6 in place of those of 0.8 (jobs for its own work and a file operation, tab and list calls, the ways of
-  selecting, the parts of a folder's data with a field in a real folder, `get_node_list`, a menu entry for its
-  nodes, a node section) and the self-test checks what filemar shows for each.
 
 ### 26.7 – Look: icons, tree, previews, properties
 
@@ -410,10 +407,14 @@ Planned (user, 2026-11-14); starts after 26.15.
     `group_by` and `view` of `FmVirtualFolder`, a name in `FmNavigate::select`;
   - replaced by 26.5: `provide` with `FmProvideRequest`, `FmProvided`, `PROVIDE_*` and `DATA_*`, `FmEntry`,
     `FmVirtualFolder`, `FmColumn`, `ENTRY_COLUMNS`;
-  - replaced by 26.6: `FmEvent`, `FmFileOperation`, `FmTabAction`, the dialog kinds beside the form, `FmSetting`,
-    `FmSelect`, `FmFolderData`, `FmSidebarEntry` and `set_sidebar_entries`, `FmMenuItem`, `FmIcon::drive_kinds`,
-    `FmProvider` in one struct for all kinds, `progress_start` / `_update` / `_end` / `_cancelled`, `EVENT_PROGRESS`, `EVENT_OPERATION_PROGRESS`,
-    `cancel_operation`.
+  - replaced by 26.6: `event` with `FmEvent` (and `EVENT_OPERATION`, `EVENT_OPERATION_PROGRESS`, `EVENT_PROGRESS`;
+    `on_event` takes the name `event`), `file_operation` with `FmFileOperation` and `cancel_operation`,
+    `progress_start` / `_update` / `_end` / `_cancelled`, `show_dialog` with `FmDialog`, `register_setting` with
+    `FmSetting`, `tab_action` with `FmTabAction`, `select` with `FmSelect`, `set_folder_data` with `FmFolderData`,
+    `register_column` with `FmColumn`, `register_sidebar_section` and `set_sidebar_entries` with
+    `FmSidebarEntry`, `register_menu_item` with `FmMenuItem` and the `MENU_*` flags, `FmIcon::drive_kinds`,
+    `register_provider` with `FmProvider`; in the SDK `Dialog`, `Setting`, `TabAction`, `Select`, `FolderData`,
+    `MenuItem`, `Provider`, `SidebarSection` / `SidebarEntry`, `Host::file_operation` and the progress calls.
 - [ ] Decide "Connect to server" (phase 23): a plugin with a root of files, or the core.
 
 ## Decided, not done yet (user, 2026-11-13)
