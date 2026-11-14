@@ -21,11 +21,16 @@
 //! 26.6 ([`recut`]): the calls that took the place of the structs with several purposes – jobs for the plugin's
 //! own work and a file operation, the parts of a folder's data, the ways of selecting, tab and list calls, a list
 //! read as nodes, a context menu entry for nodes and a navigation pane section that shows a node's children.
+//!
+//! 26.7 ([`look`]): the root `memlook://` – an icon with several images, a node type with an overlay, children
+//! that differ by where they are shown, and providers asked about nodes with contents, whose preview is a
+//! document with a picture.
 
 mod db;
 mod files;
 mod form;
 mod fs;
+mod look;
 mod recut;
 mod secrets;
 mod stream;
@@ -51,6 +56,7 @@ impl Plugin for Vfs {
         db::register(&host).map_err(e)?;
         files::register(&host).map_err(e)?;
         recut::register(&host).map_err(e)?;
+        look::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -80,6 +86,7 @@ impl Plugin for Vfs {
     fn children(&mut self, request: &ChildrenRequest) -> Answer<Children> {
         match request.node.root.as_str() {
             db::ROOT => db::children(request),
+            look::ROOT => look::children(request),
             _ => fs::children(&self.host, request),
         }
     }
@@ -99,15 +106,24 @@ impl Plugin for Vfs {
     }
 
     fn stat(&mut self, request: &StatRequest) -> Answer<Node> {
-        stream::stat(&self.host, request)
+        match request.node.root.as_str() {
+            look::ROOT => look::stat(request),
+            _ => stream::stat(&self.host, request),
+        }
     }
 
     fn read(&mut self, request: &ReadRequest) -> Answer<Bytes> {
-        stream::read(&self.host, request)
+        match request.node.root.as_str() {
+            look::ROOT => look::read(request),
+            _ => stream::read(&self.host, request),
+        }
     }
 
     fn write(&mut self, request: &WriteRequest<'_>) -> Answer<()> {
-        stream::write(&self.host, request)
+        match request.node.root.as_str() {
+            look::ROOT => look::write(request),
+            _ => stream::write(&self.host, request),
+        }
     }
 
     fn icon(&mut self, request: &IconRequest<'_>) -> Answer<Image> {
@@ -119,11 +135,17 @@ impl Plugin for Vfs {
     }
 
     fn preview(&mut self, request: &PreviewRequest<'_>) -> Answer<Preview> {
-        files::preview(request)
+        match look::provides(request.provider) {
+            true => look::preview(&self.host, request),
+            false => files::preview(request),
+        }
     }
 
     fn properties(&mut self, request: &PropertiesRequest<'_>) -> Answer<Vec<(String, String)>> {
-        files::properties(request)
+        match look::provides(request.provider) {
+            true => look::properties(&self.host, request),
+            false => files::properties(request),
+        }
     }
 
     fn viewer(&mut self, request: &ViewerRequest<'_>) -> Answer<TabContent> {

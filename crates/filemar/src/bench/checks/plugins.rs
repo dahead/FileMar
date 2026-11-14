@@ -76,6 +76,8 @@ pub struct State {
     pub vfs_stream: super::plugins_vfs_stream::Report,
     /// What the worker of the checks of requests about files found ([`super::plugins_vfs_files`]).
     pub vfs_files: super::plugins_vfs_stream::Report,
+    /// What the worker of the checks of requests about nodes found ([`super::plugins_vfs_look`]).
+    pub vfs_look: super::plugins_vfs_stream::Report,
 }
 
 impl State {

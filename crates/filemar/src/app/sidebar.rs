@@ -353,7 +353,7 @@ impl Root {
 
     /// Expands (`open`) or collapses a row of the pane: a folder into its subfolders, a plugin's node (`node`)
     /// into its children, which its plugin is asked for.
-    fn expand_side_row(
+    pub(super) fn expand_side_row(
         &mut self,
         section: Section,
         path: &std::path::Path,

@@ -105,6 +105,14 @@ impl FileView {
         view
     }
 
+    /// The text shown and whether the user may edit it (self-test).
+    pub fn bench_text(&self, cx: &App) -> Option<(String, bool)> {
+        match &self.body {
+            Body::Text(editor) => Some((editor.read(cx).text().to_owned(), self.editable)),
+            _ => None,
+        }
+    }
+
     /// The flag the tab keeps: the text has unsaved changes.
     pub fn unsaved_flag(&self) -> Rc<Cell<bool>> {
         self.unsaved.clone()

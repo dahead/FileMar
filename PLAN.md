@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips; next 26.7 (look: icons, tree, previews, properties); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 a look at it on a real display; next 26.8 (activate, search and editing inside one root); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -156,9 +156,9 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
 
 - A call that takes a path takes the path of a node (`node_path` makes it from an address – root and chain –,
   `node_address` reads it). `navigate`, `select`, `refresh`, `nodes_changed`, `description_changed`, folder data and
-  Copy path work with it; `open`, `open_with`, `set_favorite`, `file_operation`, `show_properties` and `show_preview`
-  answer `UNSUPPORTED` for a node until their sub-phase carries them there (26.7: Properties, preview; 26.8:
-  activate, favorites, operations inside one root; 26.9: `file_operation` across roots).
+  Copy path, `show_properties` and `show_preview` work with it; `open`, `open_with`, `set_favorite` and
+  `file_operation` answer `UNSUPPORTED` for a node until their sub-phase carries them there (26.8: activate,
+  favorites, operations inside one root; 26.9: `file_operation` across roots).
 - Every request about a node is a job with a function of its own in the plugin's table (`children`, `describe`,
   `resolve`, `stat`, `read`, `write`) and is answered – during the call or later, from any thread – with the
   host's answer function of its kind (`answer_nodes`, `answer_message`, `answer_description`, `answer_address`,
@@ -170,7 +170,8 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   document (rendered Markdown), so `viewer` takes both. filemar asks every plugin this way (`FileAsk`); the host
   asks a plugin of 0.8 through `provide` and answers the job with what it hands over. Providers are still
   registered with `register_provider` (one struct for all kinds) until 26.6. The requests name a file by its
-  path, so 26.7 can ask them for nodes with contents.
+  path; a node with contents is asked about the same way (26.7): its path, the provider found by the extension
+  of its label, only providers of plugins of API 0.9, which read it with `host.read`.
 - Fewer copies of a type: the SDK's owned types `Address`, `Description` and `Text` are the IPC messages too
   (serde behind the feature `serde` of the API crate, which only the host turns on; a plugin still builds without
   dependencies). New owned types of 0.9 go the same way. What keeps a form of its own in the IPC, and why: nodes
@@ -191,8 +192,9 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   write on its way, given the node type it creates; both cancelled by their caller's `stop`) and
   `plugins/vfs/cache` (copies in the temp folder that grow from the node's start as far as asked – `range` – or to
   its end – `fetch` –, at most 512 MiB kept, the copies unused longest go first; a copy is kept while the node's
-  values stay the same). Nothing in filemar's UI uses them yet: previews, thumbnails and the viewer come in 26.7,
-  transfers in 26.9, other programs in 26.10.
+  values stay the same). filemar's own previews, thumbnails (images, a setting that is off) and text viewer work
+  on them where no plugin answers for a node (`plugins/vfs/contents`, 26.7); transfers come in 26.9, other
+  programs in 26.10.
 - `host.read` reads a real file in the host process and asks filemar for a node; where the node's type cannot
   seek, filemar reads the node from its start into its cache only as far as the range needs and goes on from there
   for the next range. Its `job` argument ties a read to the job of the plugin it serves: cancelling that job ends
@@ -200,11 +202,13 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   its calls is `DEADLOCK`.
 - No request has a time limit: a wait ends with the answer, an error, its owner's cancel or the end of the plugin.
   The heartbeat watches the plugins instead (filemar pings the host while calls are open; every host function and
-  `beat` answer; after `plugin_heartbeat_misses` unanswered requests a bar asks the user: Wait / Turn off). What
-  the consumers of 26.7 – 26.10 still owe to this rule: each wait of theirs ends with its reason (thumbnails with
-  their list, a preview with the selection, a viewer with its tab), a wait longer than 400 ms shows "Waiting for
-  <plugin> …" with the job's progress and a way to cancel in the status bar, and each plugin has a limit of open
-  jobs so that a silent one holds up only requests to itself.
+  `beat` answer; after `plugin_heartbeat_misses` unanswered requests a bar asks the user: Wait / Turn off). The
+  rule for every consumer, kept by those of 26.7 (`plugins/waits`, `plugins/providers`) and owed by those of
+  26.8 – 26.10: each wait ends with its reason (thumbnails with their list, a preview with the selection, a
+  viewer with its tab, Properties with the dialog), a wait longer than 400 ms shows "Waiting for <plugin> …" with
+  the job's progress and a way to cancel in the status bar, and each plugin has a limit of open requests of a
+  kind (one), so that a silent one holds up only requests to itself – an icon or a thumbnail over the limit is
+  asked for again when it is drawn next.
 - `Writer` can go on at an offset (`CAN_SEEK`), which nothing calls yet (resume, 26.9).
 - The calls of API 0.8 that 0.9 replaces (`provide` for virtual folders and for the providers of real files,
   `FmColumn`) are in their 0.8 shape and serve the plugins of 0.8 until phase 27.
@@ -251,7 +255,7 @@ lists of files only; a context menu entry per place (`register_file_menu_item`, 
 per kind with its own fields (`register_icon_provider`, `_thumbnail_`, `_preview_`, `_properties_`,
 `_viewer_provider`) and the drives an icon stands for as a call (`set_drive_icon`); a navigation pane section
 that shows the children of a node (`register_node_section`: filemar reads them like a list does and again after
-`nodes_changed`; flat until 26.7 builds the tree). IPC revision 21. Checked on Linux (headless sway, group
+`nodes_changed`). IPC revision 21. Checked on Linux (headless sway, group
 `plugins`: the fixture uses the calls of 26.6 and registers its providers per kind). Left:
 
 - [ ] Values of a field for the items of a real folder (`set_item_values`): the cells show a number, a size or a
@@ -260,21 +264,22 @@ that shows the children of a node (`register_node_section`: filemar reads them l
 
 ### 26.7 – Look: icons, tree, previews, properties
 
-- [ ] `register_icon` with several sizes (16 / 32 / 48 / 256 px) and a dark variant; an overlay icon for a node
-  type (a link arrow), and with it the node type `link` in the file set.
-- [ ] Navigation pane: a section shows the children of its node; the request for children says where they are
-  shown (list, navigation pane, later a pane), so a plugin may answer each differently. Nodes that have children
-  expand and are asked for theirs. A hierarchy (server ▸ database ▸ table), a flat box of tools and the
-  commits of a repository are the same to filemar. A click shows a container in the list or activates the node
-  (26.8). Through the reads, jobs and held levels.
-- [ ] Thumbnail, preview, Properties and viewer requests (incl. saving) are asked for nodes with contents by the
-  rule for real files (extension of the label, order), as jobs; a plugin that reads contents does it with
-  `host.read`. Where none answers and the node's type allows reading, filemar's own previews, thumbnails and text
-  viewer work on the stream (size limits as for network folders; thumbnails stay off by default).
-- [ ] Properties: the General page shows what the node has – its label, the label of its type, its address and its
-  values (`stat`), each under the title of its field; tooltips show the same.
-- [ ] `Document` gets images (user, 2026-11-14). It gets no tables: rows and columns are nodes with fields, shown
-  in the list or in a pane of nodes (26.12).
+Done in the ABI, the SDK, the host and filemar, with unit tests and checked on Linux (headless sway, group
+`plugins`: the fixture's root `memlook://`): an icon has several images – sizes, and one for dark themes
+(`FmIcon::dark`; registering the id again adds an image) – of which filemar draws the one that fits; a node type
+names an icon drawn over its nodes' icons (`FmNodeType::overlay`, filemar's link arrow as `ICON_LINK`), and the
+file set has the node type `link`; the request for children says where they are shown
+(`FmChildrenRequest::place`), and a node with `NODE_HAS_CHILDREN` expands in the navigation pane into children
+asked for that place, held while it is expanded and read again after `nodes_changed`; thumbnail, preview,
+Properties and viewer requests (saving included) are asked for nodes with contents, and filemar's own preview,
+thumbnails of images (setting "Thumbnails for the items of plugins", off) and text viewer work on the stream where
+no plugin answers; `navigate` to a node with contents opens its tab; the Properties of a node show its label, the
+label of its type, its address and its values under the titles of their fields, and its tooltip in a list shows
+the same; a document has pictures (`LINE_IMAGE`). IPC revision 22. Left:
+
+- [ ] A look at it on a real display (the self-test checks state, not pixels): the link arrow and overlays over
+  node icons in every view, the expander and the levels of nodes in the navigation pane, pictures in documents
+  in a narrow preview pane, the Properties page of a node, "Waiting for <plugin> …" in the status bar.
 
 ### 26.8 – Activate, search and editing inside one root
 
@@ -285,7 +290,9 @@ commands on; filemar asks (inline name, confirmation) and the plugin does it.
   `CAN_MOVE`; for a container also `CAN_SEARCH`, `HAS_TRASH` and the node types that can be created in it.
 - [ ] Activate: `activate(nodes, target)` (double click, Enter, context menu; default, new tab, new window) for
   node types with `CAN_ACTIVATE`. Without it filemar enters a container itself and opens a node with contents in
-  its viewer or in another program (26.10).
+  its viewer (the node's own tab of 26.7) or in another program (26.10). A click on a node that is no container
+  in the navigation pane activates it too (it does nothing until then), and so does a typed address that names
+  such a node.
 - [ ] Search: a read of a level with a query, answered in batches like any read, matches on deeper levels with
   their `chain` (server-side `find`, SQL `LIKE`, …); the quick filter works on the loaded nodes as everywhere.
 - [ ] Rename: filemar's inline rename (F2), `rename(node, name)`.

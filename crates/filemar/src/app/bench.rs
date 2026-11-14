@@ -154,6 +154,23 @@ impl Root {
         (self.tabs.tabs.len(), self.tabs.active_tab().is_file())
     }
 
+    /// The text the active file tab shows and whether the user may edit it; `None` while it shows none.
+    pub fn bench_file_text(&self, cx: &App) -> Option<(String, bool)> {
+        self.active_file()?.read(cx).bench_text(cx)
+    }
+
+    /// Expands or collapses the row of a plugin's node in the navigation pane.
+    pub fn bench_expand_node(&mut self, node: &std::path::Path, open: bool, cx: &mut Context<Self>) {
+        self.expand_side_row(crate::sidebar::Section::Plugins, node, true, open, cx);
+        cx.notify();
+    }
+
+    /// The rows of plugins in the navigation pane: their names and levels.
+    pub fn bench_plugin_rows(&self) -> Vec<(String, u8)> {
+        let rows = self.chrome.sidebar.visible_rows().filter(|r| r.plugin.is_some());
+        rows.map(|r| (r.name.to_string(), r.indent)).collect()
+    }
+
     /// Types `text` into the open address bar (as one paste).
     pub fn bench_address_text(&mut self, text: &str, cx: &mut Context<Self>) {
         if let Some(edit) = self.chrome.nav.edit.as_ref() {

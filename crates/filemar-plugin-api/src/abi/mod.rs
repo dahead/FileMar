@@ -100,7 +100,12 @@
 //!   ([`FmHostApi::read`]); the heartbeat ([`FmHostApi::beat`]); requests about files ([`file`]), one function and
 //!   one answer each, as jobs: icon, thumbnail, preview, Properties rows, what a file's tab shows and saving it;
 //!   one struct per event ([`events`], [`FmPluginApi::on_event`]); jobs with one vocabulary for everything that
-//!   takes long ([`job`]); one function and one struct per file operation ([`ops`]).
+//!   takes long ([`job`]); one function and one struct per file operation ([`ops`]); icons with several images
+//!   – sizes, and one for dark themes ([`FmIcon::dark`]) –, an icon drawn over the icons of a node type's nodes
+//!   ([`FmNodeType::overlay`], [`ICON_LINK`]); the place children are shown in ([`FmChildrenRequest::place`]) and
+//!   nodes that expand in the navigation pane ([`FmNodeSection`], [`NODE_HAS_CHILDREN`]); requests about files
+//!   asked about nodes with contents too ([`file`]), Properties and the preview of a node
+//!   ([`FmHostApi::show_properties`], [`FmHostApi::show_preview`]); pictures in documents ([`LINE_IMAGE`]).
 //!   The calls of 0.8 that these replace stay for the plugins of 0.8 until they are ported:
 //!   [`FmPluginApi::provide`] for providers and virtual folders ([`FmVirtualFolder`], [`DATA_ITEMS`],
 //!   [`VIRTUAL_PREFIX`] paths), [`FmColumn`].

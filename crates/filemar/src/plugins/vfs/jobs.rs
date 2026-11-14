@@ -142,14 +142,17 @@ const POLL: Duration = Duration::from_millis(50);
 /// does not run, stopped, or `stop` became true (the plugin hears `EVENT_JOB_CANCELLED`).
 pub fn ask(client: &ProviderClient, plugin: &str, ask: Ask, stop: &dyn Fn() -> bool) -> Result<Option<Answer>, ()> {
     let (call, answers) = client.job(plugin, ask);
+    // A long wait shows in the status bar, where the user can give it up.
+    let waiting = super::super::waits::Wait::new(plugin);
     loop {
-        if stop() {
+        if stop() || waiting.given_up() {
             client.control_job(call, JobControl::Cancel);
             return Err(());
         }
         match answers.recv_timeout(POLL) {
             Ok(JobMsg::Answer { answer, .. }) => return Ok(answer),
-            Ok(JobMsg::Progress(_)) | Err(RecvTimeoutError::Timeout) => {}
+            Ok(JobMsg::Progress(progress)) => waiting.progress(&progress),
+            Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return Err(()),
         }
     }

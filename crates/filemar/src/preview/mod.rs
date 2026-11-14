@@ -58,6 +58,22 @@ struct Request {
 }
 
 /// Owners of a [`Preview`] (pane, quick look): the body's listeners reach the preview through this.
+/// What the preview of `path` is, in words (self-test; blocking): `text <first line>`, `picture <caption>` for
+/// a document that starts with one, `image`, `message <text>` or `native`.
+pub fn bench_load(path: &std::path::Path) -> String {
+    match load::load(filemar_platform::current(), path, false, false, &|| false) {
+        Loaded::Text { doc, caption, .. } => {
+            let first = doc.lines.first();
+            let kind = if first.is_some_and(|l| l.picture.is_some()) { "picture" } else { "text" };
+            let text = first.map(|l| l.text.to_string()).unwrap_or_default();
+            format!("{kind} {text} [{}] {} lines", caption.unwrap_or_default(), doc.lines.len())
+        }
+        Loaded::Image { .. } => "image".to_owned(),
+        Loaded::Message(text) => format!("message {text}"),
+        Loaded::Native => "native".to_owned(),
+    }
+}
+
 pub trait HasPreview: 'static {
     fn preview(&mut self) -> &mut Preview;
 }

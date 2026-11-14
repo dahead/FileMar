@@ -195,6 +195,12 @@ impl Properties {
         cx.notify();
     }
 
+    /// What the shown page of a plugin's node says, and the titles of the plugins' sections below it (self-test).
+    pub fn bench_node(&self) -> Option<BenchNode> {
+        let page = self.page.as_ref()?;
+        Some((page.node.clone()?, page.plugins.iter().map(|(title, _)| title.clone()).collect()))
+    }
+
     /// Several items: the summary and one page per item.
     pub(super) fn paged(&self) -> bool {
         self.paths.len() > 1
@@ -391,6 +397,10 @@ fn read_all(
 }
 
 /// The worker of one page: type name, link target, details, then the folder's contents.
+/// What the page of a plugin's node says – its rows, or why its plugin did not say – and the titles of the
+/// plugins' sections below it (self-test).
+pub type BenchNode = (Result<Vec<(String, String)>, String>, Vec<String>);
+
 /// Whether `path` names a node of a plugin (nothing on the disk).
 pub(super) fn is_node(path: &Path) -> bool {
     filemar_core::virtual_folder::vfs_level(path).is_some()

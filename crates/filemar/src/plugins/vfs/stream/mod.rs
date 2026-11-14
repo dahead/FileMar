@@ -171,13 +171,15 @@ impl Target {
     /// Waits for the one answer of `flying` as long as the plugin needs: until it answers, it stops, or `stop`
     /// is true (the plugin hears that the job is cancelled).
     fn wait(&self, flying: &Flying, stop: &dyn Fn() -> bool) -> Result<Answer, StreamError> {
+        // A long wait shows in the status bar, where the user can give it up.
+        let waiting = super::super::waits::Wait::new(&self.plugin);
         loop {
-            if stop() {
+            if stop() || waiting.given_up() {
                 self.jobs.cancel(flying.call);
                 return Err(StreamError::Stopped);
             }
             match flying.answers.recv_timeout(POLL) {
-                Ok(JobMsg::Progress(_)) => {}
+                Ok(JobMsg::Progress(progress)) => waiting.progress(&progress),
                 Ok(JobMsg::Answer { answer: Some(Answer::Error(text)), .. }) => return Err(StreamError::Failed(text)),
                 Ok(JobMsg::Answer { answer: Some(answer), .. }) => return Ok(answer),
                 Ok(JobMsg::Answer { answer: None, .. }) => return Err(StreamError::NoAnswer(self.plugin.clone())),
