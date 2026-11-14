@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) done; next 26.2, sub-phases up to 26.10, one at a time |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) done; 26.2 (listing) designed with the user, its code next; sub-phases up to 26.10, one at a time |
 
 ## Rules for all work
 
@@ -104,27 +104,44 @@ Rules for every sub-phase:
 
 ### 26.2 – Virtual file systems: listing
 
+Decided by the user (2026-11-14):
+
 - [ ] `VIRTUAL_ENTRIES` on a virtual folder: the plugin answers with entries instead of real paths,
-  `Provided::Entries { entries, status, selected }`.
-- [ ] An entry: `name` (its path segment), `label` (display name when different), kind (file, folder, link, other),
-  size, modified, created (each optional), hidden, icon (a registered icon; else from the extension, a folder icon for
-  folders), `type_name` (the Type column, e.g. "Table"), tooltip, `cells` for the plugin's columns.
-- [ ] Levels: a folder entry is entered (its name is appended to the argument, the plugin is asked again); Up,
-  history, tabs, session, window title and breadcrumbs (one per segment) work on that path.
-- [ ] A display address per folder (`sftp://host/home`, `mysql://db/customers`) for the address bar, breadcrumbs and
-  Copy path.
-- [ ] `host.register_scheme("sftp")`: an address typed with that scheme goes to the plugin (`ProvideReason::Resolve`),
-  which answers a virtual path or an error.
-- [ ] Asynchronous, in batches: `Provided::Pending`, then `host.set_entries(path, batch, done)` from any thread; the
-  list shows the first batch at once; `Event::FolderCancelled { path }` once no list shows the folder any more.
-- [ ] Messages in the list: `Provided::Message { text, command }` (e.g. "Not connected" with a Connect button running
-  a plugin command); errors the same way, Refresh retries.
-- [ ] `VIRTUAL_CACHE`: filemar keeps visited folders (switching tabs < 1 ms); `host.entries_changed(path, added,
-  changed, removed)` updates in place, keeping selection and scroll position.
-- [ ] Per virtual folder: which built-in columns show (Name, Size, Modified, Type, …) besides the plugin's own.
+  `Provided::Entries { entries, status, selected, address, title, columns }` (`selected`: entry names).
+- [ ] A location in such a folder is a **chain of segments**, each any string (also `.`, `..`, `/`, empty – no
+  reserved values). The plugin gets `segments` in the request and builds paths with `Host::entries_path(folder,
+  &segments)`; filemar encodes the chain reversibly in its path string (history, tabs, session), the plugin never
+  parses it. The separator belongs to the virtual folder's registration (`/` SFTP, `\` a registry, `.` SQL).
+- [ ] An entry: `name` (its segment), `label` (display name; sort, filter and type-ahead use it), kind (file, folder,
+  link, other), size, modified, created (each optional: an empty cell, never "0 KB"), hidden, icon (a registered
+  icon; else from the extension, a folder icon for folders), `type_name` (the Type column), tooltip, `cells` for the
+  plugin's columns. Their texts in one arena per list, no allocation per entry.
+- [ ] Levels: a folder entry is entered (its name appended to the chain, the plugin asked again); Up drops the last
+  segment and ends at the folder without segments; history, tabs, session, window title and breadcrumbs (one per
+  segment, named by the level's `title`, else its segment) work on that path. Opening a file entry does nothing
+  until 26.4.
+- [ ] Display address per folder for the address bar and Copy path: the answer's `address`, else `<scheme>://` and
+  the segments joined by the folder's separator; Copy path of an entry: address, separator, name.
+- [ ] `host.register_scheme(scheme, folder)`: an address typed with that scheme goes to the plugin
+  (`ProvideReason::Resolve`), which answers segments (`Provided::Path`) or an error. While a virtual file system is
+  shown, every typed text that is no absolute local path and no other scheme goes to its plugin unchanged with the
+  current chain as base (`..`, `.`, `a/b` are the plugin's to interpret). The first plugin to register a scheme
+  keeps it; a second one is refused with a warning naming the first plugin, which has to be turned off first.
+- [ ] Asynchronous, in batches: `Provided::Pending`, then `host.set_entries(path, batch, done)` from any thread (a
+  batch may end the read with a message); the list shows the first batch at once; `Event::FolderCancelled { path }`
+  only when a list leaves a read that is still running (other cases get events of their own later).
+- [ ] Messages in the list: `Provided::Message { text, command }` (e.g. "Not connected" with a button running a
+  plugin command); errors the same way, Refresh retries.
+- [ ] `VIRTUAL_CACHE`: filemar keeps visited levels in the list's cache and shows them without asking the plugin
+  (Refresh asks); `host.entries_changed(path, added, changed, removed)` updates lists and cached levels in place,
+  keeping selection and scroll position.
+- [ ] Columns: the plugin decides every column of its folder, in its order – filemar's built-in ones (Name, Size,
+  Modified, Created, Type, …; Name too is optional) and its own registered columns; the user's column choice does
+  not apply there.
 - [ ] 100,000 entries: compact encoding in the protocol (strings in one buffer); benchmark and self-test figure.
 - [ ] Every filemar command that would touch the disk is off in these folders (audit of every file system call on
-  item paths); Open, Open in new tab, Copy path, View, Sort, Group, Refresh and Select all stay.
+  item paths – `::Plugin:…` is a relative path on Linux); Open, Open in new tab, Copy path, View, Sort, Group,
+  Refresh and Select all stay.
 
 ### 26.3 – Look: icons, previews, properties
 
