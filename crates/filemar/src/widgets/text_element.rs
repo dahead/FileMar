@@ -64,7 +64,7 @@ impl EntityInputHandler for TextInput {
     ) {
         let range =
             range.as_ref().map(|r| self.range_from_utf16(r)).or(self.marked.clone()).unwrap_or(self.selected.clone());
-        if self.marked.is_none() && !text.is_empty() {
+        if self.marked.is_none() && !text.is_empty() && !self.secret {
             self.history.before(Edit::Typing, self.snapshot(), text);
         }
         self.content.replace_range(range.clone(), text);

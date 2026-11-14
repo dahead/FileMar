@@ -43,7 +43,9 @@ impl ConnectServer {
         let field = |placeholder: &'static str, masked: bool, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| {
                 let mut input = TextInput::new(window, cx).with_placeholder(placeholder);
-                input.masked = masked;
+                if masked {
+                    input.make_secret();
+                }
                 input
             });
             cx.subscribe(&input, |this, _, e: &InputEvent, cx| match e {

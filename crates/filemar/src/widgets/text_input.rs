@@ -45,9 +45,15 @@ pub struct TextInput {
     pub(super) history: History,
     /// Report Up/Down/Tab instead of ignoring them.
     pub forward_keys: bool,
-    /// A password: shown as stars, never copied.
+    /// Shown as stars, never copied.
     pub masked: bool,
+    /// A password ([`TextInput::make_secret`]): no undo history, never copied (also while shown), overwritten when
+    /// replaced and when the field goes.
+    pub(super) secret: bool,
 }
+
+/// Room reserved in a password field, so typing does not move it (a move would leave the old bytes behind).
+const SECRET_CAPACITY: usize = 256;
 
 /// Ctrl for select all / copy / cut / paste: not together with Alt, which is AltGr on Windows.
 fn ctrl_only(m: Modifiers) -> bool {
@@ -55,6 +61,14 @@ fn ctrl_only(m: Modifiers) -> bool {
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
+
+impl Drop for TextInput {
+    fn drop(&mut self) {
+        if self.secret {
+            filemar_core::secret::wipe(&mut self.content);
+        }
+    }
+}
 
 impl Focusable for TextInput {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -82,7 +96,17 @@ impl TextInput {
             history: History::default(),
             forward_keys: false,
             masked: false,
+            secret: false,
         }
+    }
+
+    /// Turns the field into a password field: masked, no undo history, never copied, overwritten when replaced and
+    /// dropped.
+    pub fn make_secret(&mut self) {
+        self.secret = true;
+        self.masked = true;
+        self.history.clear();
+        self.content.reserve(SECRET_CAPACITY);
     }
 
     pub fn with_placeholder(mut self, text: impl Into<SharedString>) -> Self {
@@ -101,7 +125,15 @@ impl TextInput {
     /// Replaces the text; the caret goes to the end. Emits no [`InputEvent::Changed`].
     pub fn set_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.history.clear();
-        self.content = text.into();
+        let mut text = text.into();
+        if self.secret {
+            // Into the reserved buffer; the old text and the handed-over one are overwritten.
+            filemar_core::secret::wipe(&mut self.content);
+            self.content.push_str(&text);
+            filemar_core::secret::wipe(&mut text);
+        } else {
+            self.content = text;
+        }
         self.selected = self.content.len()..self.content.len();
         self.reversed = false;
         self.marked = None;
@@ -194,7 +226,9 @@ impl TextInput {
 
     /// Replaces `range` with `text` as a change the user can undo.
     pub(super) fn edit(&mut self, kind: Edit, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
-        self.history.before(kind, self.snapshot(), text);
+        if !self.secret {
+            self.history.before(kind, self.snapshot(), text);
+        }
         self.replace(range, text, cx);
     }
 
@@ -306,7 +340,7 @@ impl TextInput {
     }
 
     fn copy(&self, cx: &mut Context<Self>) {
-        if !self.selected.is_empty() && !self.masked {
+        if !self.selected.is_empty() && !self.masked && !self.secret {
             cx.write_to_clipboard(ClipboardItem::new_string(self.content[self.selected.clone()].to_owned()));
         }
     }

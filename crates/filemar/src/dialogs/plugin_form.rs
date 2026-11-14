@@ -14,6 +14,7 @@ use crate::theme::metrics as m;
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::text_area::{AreaEvent, TextArea};
 use crate::widgets::{InputEvent, TextInput};
+use filemar_core::secret::Secret;
 use filemar_plugin_api::abi::{
     FIELD_ADVANCED, FIELD_CHECK, FIELD_CHOICE, FIELD_HEADING, FIELD_MULTILINE, FIELD_NOTE, FIELD_PASSWORD,
 };
@@ -77,11 +78,15 @@ impl Form {
             .map(|(i, def)| {
                 let control = match def.kind {
                     FIELD_NOTE | FIELD_HEADING | FIELD_ADVANCED => Control::Label,
-                    FIELD_CHECK => Control::Check(def.value == "true"),
-                    FIELD_CHOICE => Control::Choice(def.choices.iter().position(|(v, _)| *v == def.value).unwrap_or(0)),
+                    FIELD_CHECK => Control::Check(&*def.value == "true"),
+                    FIELD_CHOICE => {
+                        Control::Choice(def.choices.iter().position(|(v, _)| *v == *def.value).unwrap_or(0))
+                    }
                     FIELD_MULTILINE => Control::Area(area(i, &def, cx)),
                     _ => Control::Line(line(i, &def, window, cx)),
                 };
+                // The value lives in the control from now on; the copy here is overwritten (it may be a password).
+                let def = FormField { value: Secret::default(), ..def };
                 Field { def, control, revealed: false, touched: false, plugin_error: String::new(), edits: 0 }
             })
             .collect();
@@ -120,20 +125,21 @@ impl Form {
         })
     }
 
-    /// The value of field `i`; `None` for notes, headings and the expander.
-    fn value(&self, i: usize, cx: &App) -> Option<String> {
+    /// The value of field `i` (overwritten when dropped: it may be a password); `None` for notes, headings and the
+    /// expander.
+    fn value(&self, i: usize, cx: &App) -> Option<Secret> {
         let f = &self.fields[i];
         Some(match &f.control {
-            Control::Line(input) => input.read(cx).text().to_owned(),
-            Control::Area(area) => area.read(cx).text().to_owned(),
-            Control::Check(on) => on.to_string(),
-            Control::Choice(c) => f.def.choices.get(*c).map(|(v, _)| v.clone()).unwrap_or_default(),
+            Control::Line(input) => input.read(cx).text().into(),
+            Control::Area(area) => area.read(cx).text().into(),
+            Control::Check(on) => if *on { "true" } else { "false" }.into(),
+            Control::Choice(c) => f.def.choices.get(*c).map(|(v, _)| v.as_str()).unwrap_or_default().into(),
             Control::Label => return None,
         })
     }
 
     /// Every field's id and value (also the hidden and the disabled ones).
-    pub fn values(&self, cx: &App) -> Vec<(String, String)> {
+    pub fn values(&self, cx: &App) -> Vec<(String, Secret)> {
         (0..self.fields.len()).filter_map(|i| Some((self.fields[i].def.id.clone(), self.value(i, cx)?))).collect()
     }
 
@@ -232,8 +238,10 @@ impl PluginDialog {
 fn line(i: usize, def: &FormField, window: &mut Window, cx: &mut Context<PluginDialog>) -> Entity<TextInput> {
     let input = cx.new(|cx| {
         let mut input = TextInput::new(window, cx).with_placeholder(def.placeholder.clone());
-        input.masked = def.kind == FIELD_PASSWORD;
-        input.set_text(def.value.clone(), cx);
+        if def.kind == FIELD_PASSWORD {
+            input.make_secret();
+        }
+        input.set_text(def.value.to_string(), cx);
         input
     });
     cx.subscribe(&input, move |this, _, e: &InputEvent, cx| match e {
@@ -250,7 +258,7 @@ fn line(i: usize, def: &FormField, window: &mut Window, cx: &mut Context<PluginD
 /// A field of several lines (field `i`); Tab moves on instead of typing a tab.
 fn area(i: usize, def: &FormField, cx: &mut Context<PluginDialog>) -> Entity<TextArea> {
     let area = cx.new(|cx| {
-        let mut area = TextArea::new(def.value.clone(), cx);
+        let mut area = TextArea::new(def.value.to_string(), cx);
         area.set_read_only(!def.enabled, cx);
         area.tab_moves_focus = true;
         area

@@ -46,7 +46,7 @@ fn state(e: &Env) -> String {
 
 /// The value of field `id` of the open form.
 fn value(e: &Env, id: &str) -> String {
-    form(e).and_then(|f| f.values.into_iter().find(|(f, _)| f == id)).map(|(_, v)| v).unwrap_or_default()
+    form(e).and_then(|f| f.values.into_iter().find(|(f, _)| f == id)).map(|(_, v)| v.to_string()).unwrap_or_default()
 }
 
 /// Why the open form's default button is off (empty: it is on, or no form is open).

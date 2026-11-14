@@ -24,6 +24,7 @@ pub mod paths;
 pub mod places;
 pub mod rename;
 pub mod search;
+pub mod secret;
 pub mod session;
 pub mod settings;
 pub mod sidebar;

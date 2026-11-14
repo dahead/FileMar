@@ -12,7 +12,7 @@ use crate::protocol::{self, FromHost, PluginKey, SharedStream, ToHost};
 use filemar_platform::local_socket::Stream;
 use host_api::HostShared;
 use std::collections::HashMap;
-use std::io::{self, BufReader, Read, Write};
+use std::io::{self, Read, Write};
 use std::sync::Arc;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
@@ -43,7 +43,8 @@ fn run(socket: &str, token: u64) -> io::Result<()> {
     let stream = SharedStream::new(Stream::connect(socket)?);
     let out = spawn_writer(stream.clone())?;
     let _ = out.send(FromHost::Hello { build: protocol::build_id(), token });
-    serve(BufReader::new(stream), out, library_loader())
+    // Unbuffered: a reader's buffer would keep the bytes of form values (passwords) that `serve` overwrites.
+    serve(stream, out, library_loader())
 }
 
 /// Sends the host's messages on a thread of its own, so plugin threads never block on the socket. Progress updates
@@ -83,6 +84,9 @@ fn spawn_writer_within(mut send: impl Write + Send + 'static, limit: u32) -> io:
                     }
                     result => result.is_ok(),
                 };
+                if message.carries_secrets() {
+                    filemar_core::secret::wipe_bytes(&mut buf);
+                }
                 if !written {
                     return;
                 }
@@ -112,6 +116,10 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
     let mut buf = Vec::new();
     let result = loop {
         let request = match protocol::read_frame::<ToHost>(&mut input, &mut buf) {
+            Ok(request) if request.carries_secrets() => {
+                filemar_core::secret::wipe_bytes(&mut buf);
+                request
+            }
             Ok(request) => request,
             Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => break Ok(()),
             Err(e) => break Err(e),

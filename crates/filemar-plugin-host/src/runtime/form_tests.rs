@@ -134,14 +134,14 @@ fn a_form_reaches_filemar_with_its_fields_checked() {
     let f = &dialog.fields;
     assert!(f[0].required && f[0].live && f[0].placeholder == "example.com" && f[0].hint == "The server");
     assert!(!f[1].live);
-    assert_eq!((f[3].min, f[3].max, f[3].value.as_str()), (1.0, 65535.0, "22"));
-    assert_eq!(f[4].value, "false", "a check box is true or false");
-    assert_eq!(f[5].value, "sftp", "a choice's value is one of its choices");
+    assert_eq!((f[3].min, f[3].max, &*f[3].value), (1.0, 65535.0, "22"));
+    assert_eq!(&*f[4].value, "false", "a check box is true or false");
+    assert_eq!(&*f[5].value, "sftp", "a choice's value is one of its choices");
     assert_eq!(f[5].choices, [("sftp".into(), "SFTP".into()), ("ftp".into(), "FTP".into())]);
     assert!(!f[7].enabled && f[6].enabled);
     assert_eq!(f[8].label, "A note");
 
-    let values = vec![("host".to_owned(), "h.example".to_owned()), ("port".to_owned(), "22".to_owned())];
+    let values = vec![("host".to_owned(), "h.example".into()), ("port".to_owned(), "22".into())];
     let answer = Event::Dialog { id: *id, button: 0, text: String::new(), choice: -1, values };
     live.send(&ToHost::Event { call: 3, plugin: 1, event: answer });
     let answered = live.until(|m| matches!(m, FromHost::Done { call: 3, .. }));

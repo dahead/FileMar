@@ -53,7 +53,11 @@ impl Session {
     }
 
     pub fn send(&mut self, request: &ToHost) -> io::Result<()> {
-        protocol::write_frame(&mut self.stream, request, &mut self.buf)
+        let sent = protocol::write_frame(&mut self.stream, request, &mut self.buf);
+        if request.carries_secrets() {
+            filemar_core::secret::wipe_bytes(&mut self.buf);
+        }
+        sent
     }
 
     /// Asks the host to unload its plugins and exit; kills it if it is not gone after `grace`.
@@ -89,6 +93,9 @@ fn spawn_reader(stream: SharedStream, generation: u64, inbox: Sender<Input>) -> 
         loop {
             match protocol::read_frame::<FromHost>(&mut input, &mut buf) {
                 Ok(message) => {
+                    if message.carries_secrets() {
+                        filemar_core::secret::wipe_bytes(&mut buf);
+                    }
                     if inbox.send(Input::Host(generation, message)).is_err() {
                         return;
                     }

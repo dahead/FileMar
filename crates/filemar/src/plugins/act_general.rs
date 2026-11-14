@@ -41,7 +41,7 @@ pub(super) fn show_dialog(plugin: String, id: u64, dialog: Dialog, cx: &mut App)
             let mut view = PluginDialog::new(dialog, id, &owner, name, window, cx);
             let plugin = owner.clone();
             view.set_on_change(move |field, value, cx| {
-                let event = Event::DialogChanged { id, field: field.to_owned(), value: value.to_owned() };
+                let event = Event::DialogChanged { id, field: field.to_owned(), value: value.into() };
                 Shared::get(cx).plugins.send_event(&plugin, event);
             });
             view

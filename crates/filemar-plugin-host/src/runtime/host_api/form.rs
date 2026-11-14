@@ -2,6 +2,7 @@
 
 use super::{context, id, optional_id, status, text, texts};
 use crate::protocol::{Action, FormField};
+use filemar_core::secret::Secret;
 use filemar_plugin_api::abi::{
     self, DIALOG_BUSY, DIALOG_CLOSE, FIELD_ADVANCED, FIELD_CHECK, FIELD_CHOICE, FIELD_DISABLED, FIELD_HEADING,
     FIELD_LIVE, FIELD_NOTE, FIELD_REQUIRED, FIELD_TEXT, FmFormField, FmStatus, FmStr,
@@ -61,7 +62,7 @@ pub(super) unsafe fn read_fields(ptr: *const FmFormField, count: usize) -> Resul
             enabled: f.flags & FIELD_DISABLED == 0,
             live: f.flags & FIELD_LIVE != 0 && valued,
             label: label.to_owned(),
-            value: value.to_owned(),
+            value: Secret::from(value),
             placeholder: placeholder.to_owned(),
             hint: hint.to_owned(),
             choices: Vec::new(),
@@ -73,14 +74,14 @@ pub(super) unsafe fn read_fields(ptr: *const FmFormField, count: usize) -> Resul
                 if choices.is_empty() {
                     return Err(FmStatus::INVALID_ARGUMENT);
                 }
-                if !choices.contains(&field.value) {
-                    field.value = choices[0].clone();
+                if !choices.iter().any(|c| *c == *field.value) {
+                    field.value = Secret::from(choices[0].as_str());
                 }
                 let labels = if labels.is_empty() { choices.clone() } else { labels };
                 field.choices = choices.into_iter().zip(labels).collect();
             }
-            FIELD_CHECK => field.value = if field.value == "true" { "true" } else { "false" }.to_owned(),
-            _ if !valued => field.value.clear(),
+            FIELD_CHECK => field.value = Secret::from(if &*field.value == "true" { "true" } else { "false" }),
+            _ if !valued => field.value = Secret::default(),
             _ => {}
         }
         fields.push(field);

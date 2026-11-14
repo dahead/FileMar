@@ -8,6 +8,7 @@ use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::i18n::t;
+use filemar_core::secret::Secret;
 use filemar_plugin_api::abi::{DIALOG_BUSY, DIALOG_CHOICE, DIALOG_ERROR, DIALOG_FORM, DIALOG_INPUT, DIALOG_MESSAGE};
 use filemar_plugin_host::client::Dialog;
 use gpui::{
@@ -24,7 +25,8 @@ pub struct DialogAnswer {
     pub button: Option<usize>,
     pub text: String,
     pub choice: Option<usize>,
-    pub values: Vec<(String, String)>,
+    /// Overwritten when dropped (passwords among them).
+    pub values: Vec<(String, Secret)>,
     pub stays: bool,
 }
 
@@ -73,7 +75,7 @@ type OnChange = Rc<dyn Fn(&str, &str, &mut App)>;
 /// A form as the self-test sees it.
 pub struct BenchForm {
     pub fields: usize,
-    pub values: Vec<(String, String)>,
+    pub values: Vec<(String, Secret)>,
     /// Why the default button is off.
     pub problem: Option<String>,
     /// `busy: <text>`, `error: <text>` or empty.

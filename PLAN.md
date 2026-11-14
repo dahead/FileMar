@@ -104,7 +104,6 @@ Rules for every sub-phase:
 
 ### 26.1 – Forms, passwords, stored secrets
 
-- [ ] Passwords are never logged, never kept in the session or history and are overwritten after the hand-over.
 - [ ] `host.secret_set / secret_get / secret_delete(key)`, per plugin, in filemar-platform (user, 2026-11-14: not
   GPUI's credentials, which file everything under Zed's names): Linux Secret Service via `oo7` (already built for
   GPUI), Windows Credential Manager (`CredWriteW` / `CredReadW` / `CredDeleteW`); entries named

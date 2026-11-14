@@ -1,5 +1,6 @@
 //! Events for a plugin and the theme they carry.
 
+use filemar_core::secret::Secret;
 use serde::{Deserialize, Serialize};
 
 /// An event for a plugin; see `filemar_plugin_api::abi::FmEvent`. Theme, language and setting events also update
@@ -32,19 +33,20 @@ pub enum Event {
     Language(String),
     /// `APP_*`.
     App(u32),
-    /// `button` / `choice`: -1 for none; `values`: a form's `(field id, value)`.
+    /// `button` / `choice`: -1 for none; `values`: a form's `(field id, value)`, overwritten when dropped (passwords
+    /// among them).
     Dialog {
         id: u64,
         button: i64,
         text: String,
         choice: i64,
-        values: Vec<(String, String)>,
+        values: Vec<(String, Secret)>,
     },
     /// A live field of an open form changed.
     DialogChanged {
         id: u64,
         field: String,
-        value: String,
+        value: Secret,
     },
     /// `result`: `RESULT_*`.
     Operation {

@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 10;
+pub const PROTOCOL_REVISION: u32 = 11;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -182,6 +182,18 @@ impl FromHost {
             | FromHost::Query { plugin, .. }
             | FromHost::Act { plugin, .. } => Some(*plugin),
         }
+    }
+
+    /// The message holds a password or another value of a form: its frame is overwritten once it is read.
+    pub fn carries_secrets(&self) -> bool {
+        matches!(self, FromHost::Act { action: Action::Dialog { dialog, .. }, .. } if !dialog.fields.is_empty())
+    }
+}
+
+impl ToHost {
+    /// The message holds a form's values: its frame is overwritten once it is written or read.
+    pub fn carries_secrets(&self) -> bool {
+        matches!(self, ToHost::Event { event: Event::Dialog { .. } | Event::DialogChanged { .. }, .. })
     }
 }
 
@@ -365,5 +377,22 @@ mod tests {
         assert_eq!(parse_host_greeting(&line), Some(("filemar-plugins-1-ab".into(), 0xdead_beef)));
         assert_eq!(parse_host_greeting("--connect x --token 1"), None);
         assert_eq!(parse_host_greeting(""), None);
+    }
+
+    #[test]
+    fn form_values_are_secrets_that_never_show_in_debug_output() {
+        let values = vec![("password".to_owned(), "hunter2".into())];
+        let event = Event::Dialog { id: 1, button: 0, text: String::new(), choice: -1, values };
+        let answer = ToHost::Event { call: 1, plugin: 1, event };
+        assert!(answer.carries_secrets());
+        assert!(!format!("{answer:?}").contains("hunter2"));
+        let changed = Event::DialogChanged { id: 1, field: "password".into(), value: "hunter2".into() };
+        assert!(ToHost::Event { call: 2, plugin: 1, event: changed }.carries_secrets());
+        assert!(!ToHost::Event { call: 3, plugin: 1, event: Event::App(1) }.carries_secrets());
+        let field = FormField { value: "hunter2".into(), ..FormField::default() };
+        let dialog = Dialog { fields: vec![field], ..Dialog::default() };
+        let form = FromHost::Act { plugin: 1, action: Action::Dialog { id: 1, dialog } };
+        assert!(form.carries_secrets());
+        assert!(!format!("{form:?}").contains("hunter2"));
     }
 }

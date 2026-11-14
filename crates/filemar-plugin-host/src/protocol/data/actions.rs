@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Clipboard, ListRef};
+use filemar_core::secret::Secret;
 
 /// See `filemar_plugin_api::abi::FmDialog`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -35,7 +36,8 @@ pub struct FormField {
     /// `FIELD_LIVE`: its changes go to the plugin.
     pub live: bool,
     pub label: String,
-    pub value: String,
+    /// Overwritten when dropped: it may be a password.
+    pub value: Secret,
     pub placeholder: String,
     pub hint: String,
     /// `FIELD_CHOICE`: `(value, label)`.
