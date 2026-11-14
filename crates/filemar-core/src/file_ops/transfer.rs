@@ -21,6 +21,9 @@ pub fn run(
     progress: &Progress,
     outcome: &mut OpOutcome,
 ) {
+    if super::nodes::is_node(target) || request.sources.iter().any(|s| super::nodes::is_node(s)) {
+        return super::bridge::run(request, target, ctx, control, progress, outcome);
+    }
     let sources: Vec<&Path> = request.sources.iter().map(PathBuf::as_path).collect();
     progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
@@ -216,11 +219,13 @@ impl<'a> Transfer<'a> {
             target: dest.to_path_buf(),
             source_meta: meta_from_std(meta),
             target_meta: meta_from_std(&dest_meta),
+            can_resume: false,
         };
         let Some(resolution) = self.decide(&conflict) else { return };
         match resolution {
             Resolution::Skip => self.done_uncopied(top, || Totals { bytes: meta.len(), items: 1 }),
-            Resolution::Replace => self.file(src, dest, meta, Some(&dest_meta)),
+            // Never offered between real folders; "for all" from elsewhere means writing anew.
+            Resolution::Replace | Resolution::Resume => self.file(src, dest, meta, Some(&dest_meta)),
             Resolution::KeepBoth => {
                 let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let free = unique_name(dest.parent().unwrap_or(dest), &name, false, "");

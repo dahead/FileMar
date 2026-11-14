@@ -22,9 +22,9 @@ pub use crate::protocol::{
     Action, Address, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo,
     Contribution, Description, Dialog, DocImage, DocLine, Event, Field, FileAsk, FileOperation, FolderData, FolderPart,
     FormField, IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo, ListRef, LogLevel, MENU_NODES, Mark,
-    NodeList, NodeListInfo, NodeParts, NodeRec, NodeType, Profile, ProvideRequest, Provided, Provider, Query, QueryId,
-    Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, Span, StatusItem, TabAction, TabInfo, Text, Theme,
-    TrashItem, VIRTUAL_CACHE, Value, VirtualFolder, WindowInfo,
+    NodeList, NodeListInfo, NodeParts, NodeRec, NodeType, OwnedValue, Profile, ProvideRequest, Provided, Provider,
+    Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, Span, StatusItem, TabAction, TabInfo,
+    Text, Theme, TrashItem, VIRTUAL_CACHE, Value, VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;

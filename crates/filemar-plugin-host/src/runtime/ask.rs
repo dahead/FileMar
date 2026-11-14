@@ -67,7 +67,8 @@ pub(super) fn ask(running: &Running, call: CallId, ask: &Ask) -> bool {
                 FmReadRequest { size: size_of::<FmReadRequest>(), job: call, node, offset: *offset, length: *length };
             api.read.map_or(FmStatus::UNSUPPORTED, |read| unsafe { read(api.plugin, &request) })
         }
-        AskWhat::Write { offset, bytes, flags } => {
+        AskWhat::Write { offset, bytes, flags, values } => {
+            let values = super::nodes::raw_values(values);
             let request = FmWriteRequest {
                 size: size_of::<FmWriteRequest>(),
                 job: call,
@@ -76,6 +77,8 @@ pub(super) fn ask(running: &Running, call: CallId, ask: &Ask) -> bool {
                 bytes: bytes.0.as_ptr(),
                 byte_count: bytes.0.len(),
                 flags: *flags,
+                values: values.as_ptr(),
+                value_count: values.len(),
             };
             api.write.map_or(FmStatus::UNSUPPORTED, |write| unsafe { write(api.plugin, &request) })
         }

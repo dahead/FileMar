@@ -4,7 +4,7 @@
 
 use super::{CHUNK, Flying, StreamError, Target};
 use filemar_plugin_api::abi::{WRITE_CREATE, WRITE_DISCARD, WRITE_FINISH, WRITE_TRUNCATE};
-use filemar_plugin_host::client::{Answer, AskWhat};
+use filemar_plugin_host::client::{Answer, AskWhat, OwnedValue};
 use std::io;
 use std::path::Path;
 
@@ -73,15 +73,15 @@ impl Writer {
         answer
     }
 
-    /// Sends the first `count` bytes of the buffer as the next write.
-    fn send(&mut self, count: usize, flags: u32) -> Result<(), StreamError> {
+    /// Sends the first `count` bytes of the buffer as the next write, with `values` for the node.
+    fn send(&mut self, count: usize, flags: u32, values: Vec<OwnedValue>) -> Result<(), StreamError> {
         self.settle()?;
         let rest = self.buffer.split_off(count);
         let bytes = std::mem::replace(&mut self.buffer, rest);
         let (offset, flags) = (self.offset, self.flags | flags);
         self.offset += bytes.len() as u64;
         self.flags = 0;
-        self.flying = Some(self.target.start(AskWhat::Write { offset, bytes: bytes.into(), flags }));
+        self.flying = Some(self.target.start(AskWhat::Write { offset, bytes: bytes.into(), flags, values }));
         Ok(())
     }
 
@@ -92,17 +92,22 @@ impl Writer {
         }
         self.buffer.extend_from_slice(bytes);
         while self.buffer.len() >= self.chunk {
-            self.send(self.chunk, 0)?;
+            self.send(self.chunk, 0, Vec::new())?;
         }
         Ok(())
     }
 
     /// Sends what is left as the last write and waits until the plugin committed the entry.
-    pub fn finish(mut self) -> Result<(), StreamError> {
+    pub fn finish(self) -> Result<(), StreamError> {
+        self.finish_with(Vec::new())
+    }
+
+    /// [`Writer::finish`] that also sets the node's `values` (following the fields of its container's profile).
+    pub fn finish_with(mut self, values: Vec<OwnedValue>) -> Result<(), StreamError> {
         if self.broken {
             return Err(StreamError::Stopped);
         }
-        self.send(self.buffer.len(), WRITE_FINISH)?;
+        self.send(self.buffer.len(), WRITE_FINISH, values)?;
         self.settle()?;
         self.closed = true;
         Ok(())
@@ -118,7 +123,8 @@ impl Drop for Writer {
             self.target.jobs.cancel(flying.call);
         }
         // Nobody waits for the answer.
-        let discard = AskWhat::Write { offset: self.offset, bytes: Vec::new().into(), flags: WRITE_DISCARD };
+        let (offset, flags) = (self.offset, WRITE_DISCARD);
+        let discard = AskWhat::Write { offset, bytes: Vec::new().into(), flags, values: Vec::new() };
         drop(self.target.start(discard));
     }
 }
@@ -158,6 +164,15 @@ mod tests {
         assert_eq!(memory.committed(), Some(pattern(2500)));
         let create = WRITE_CREATE | WRITE_TRUNCATE;
         assert_eq!(memory.writes(), [(0, 1000, create), (1000, 1000, 0), (2000, 500, WRITE_FINISH)]);
+    }
+
+    #[test]
+    fn the_last_write_carries_the_values() {
+        let memory = Memory::default();
+        let mut w = writer(&memory, CAN_WRITE, None).unwrap().chunk_size(2);
+        w.write_chunk(b"abc").unwrap();
+        w.finish_with(vec![OwnedValue::None, OwnedValue::Number(7)]).unwrap();
+        assert_eq!(memory.values(), [vec![], vec![OwnedValue::None, OwnedValue::Number(7)]]);
     }
 
     #[test]

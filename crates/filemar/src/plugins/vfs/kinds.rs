@@ -53,6 +53,16 @@ pub fn of(path: &Path, stop: &dyn Fn() -> bool) -> String {
     node_type
 }
 
+/// The id of the node type of the container `path` when it is known without asking its plugin (a root, or a
+/// container a list showed); `None` otherwise.
+pub fn known(path: &Path) -> Option<String> {
+    let level = virtual_folder::vfs_level(path)?;
+    if level.argument.is_empty() {
+        return super::super::virtual_folders::root_type(path);
+    }
+    with(|kinds| kinds.get(path.to_str()?).cloned()).filter(|t| !t.is_empty())
+}
+
 /// Forgets every container of `plugin` (it stopped: its next run may register other types).
 pub fn forget(plugin: &str) {
     let prefix = filemar_core::chain::path::<&str>(plugin, "", &[]);

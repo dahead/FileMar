@@ -3,7 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
-/// A node's root and the ids down to it, and the text of a file for its tab: the SDK's types as they are.
+/// A value a write sets (the SDK's owned value; [`super::Value`] is one borrowed from a [`super::NodeList`]).
+pub use filemar_plugin_api::Value as OwnedValue;
+/// A node's root and the ids down to it, the text of a file for its tab and a value a write sets: the SDK's types as
+/// they are.
 pub use filemar_plugin_api::{Address, Text};
 
 /// What filemar asks a plugin about the node `node`, or to do with it.
@@ -30,8 +33,9 @@ pub enum AskWhat {
     Stat,
     /// Up to `length` bytes of what the node holds from `offset`: [`Answer::Bytes`].
     Read { offset: u64, length: u64 },
-    /// Takes `bytes` into the node at `offset`, as the `WRITE_*` flags say: [`Answer::Done`].
-    Write { offset: u64, bytes: super::Blob, flags: u32 },
+    /// Takes `bytes` into the node at `offset`, as the `WRITE_*` flags say, and with the last write the
+    /// `values` (following the fields of its container's profile): [`Answer::Done`].
+    Write { offset: u64, bytes: super::Blob, flags: u32, values: Vec<OwnedValue> },
     /// The user activated `nodes` (`target`: `ACTIVATE_*`): [`Answer::Done`].
     Activate { nodes: Vec<Address>, target: u32 },
     /// The nodes below the node that match `query`: [`Answer::Nodes`] in batches.

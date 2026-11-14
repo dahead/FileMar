@@ -19,6 +19,8 @@ pub struct SelectionSummary {
     pub virtual_entries: usize,
     /// The `CAN_*` flags that the types of all those entries share: what can be done with every one of them.
     pub node_caps: u32,
+    /// Those entries that can be copied out of their root: containers, and nodes whose contents can be read.
+    pub nodes_out: usize,
 }
 
 /// The versions a total was counted for: listing, shown items, selection.
@@ -44,7 +46,11 @@ impl FileList {
             let it = self.listing.item(i as usize);
             if self.is_virtual_entry(i as usize) {
                 s.virtual_entries += 1;
-                s.node_caps &= self.level.capabilities(i as usize);
+                let caps = self.level.capabilities(i as usize);
+                s.node_caps &= caps;
+                if it.is_dir() || caps & filemar_plugin_api::abi::CAN_READ != 0 {
+                    s.nodes_out += 1;
+                }
                 if it.is_dir() {
                     s.folders += 1;
                 } else {

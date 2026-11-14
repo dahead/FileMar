@@ -129,6 +129,10 @@ pub struct WriteRequest<'a> {
     pub offset: u64,
     pub bytes: &'a [u8],
     pub flags: WriteFlags,
+    /// The values the node takes, following the fields of its container's profile; [`crate::Value::None`] for a
+    /// field to leave as it is. Only the last write ([`WriteFlags::finish`]) has any: the times of what filemar
+    /// copies, in the fields of the kinds [`crate::FieldKind::Changed`] and [`crate::FieldKind::Created`].
+    pub values: Vec<crate::Value>,
 }
 
 /// # Safety
@@ -221,7 +225,9 @@ impl<'a> WriteRequest<'a> {
                 finish: has(abi::WRITE_FINISH),
                 discard: has(abi::WRITE_DISCARD),
             };
-            Some(WriteRequest { job: r.job, node: address(&r.node)?, offset: r.offset, bytes, flags })
+            let values =
+                abi::elements(r.values, r.value_count)?.map(|v| crate::Value::from_abi(&v)).collect::<Option<_>>()?;
+            Some(WriteRequest { job: r.job, node: address(&r.node)?, offset: r.offset, bytes, flags, values })
         }
     }
 }
@@ -236,6 +242,7 @@ mod tests {
         let chain = [FmStr::new(".."), FmStr::new(""), FmStr::new("a/b")];
         let node =
             FmAddress { size: size_of::<FmAddress>(), root: FmStr::new("remote"), chain: FmStrList::new(&chain) };
+        let values = [crate::Value::None.to_abi(), crate::Value::Number(1_600_000_000).to_abi()];
         let raw = FmWriteRequest {
             size: size_of::<FmWriteRequest>(),
             job: 42,
@@ -244,6 +251,8 @@ mod tests {
             bytes: b"abc".as_ptr(),
             byte_count: 3,
             flags: abi::WRITE_CREATE | abi::WRITE_FINISH,
+            values: values.as_ptr(),
+            value_count: values.len(),
         };
         // SAFETY: `raw` and what it points to live for the test.
         let request = unsafe { WriteRequest::from_abi(&raw) }.unwrap();
@@ -251,6 +260,7 @@ mod tests {
         assert_eq!((request.job, request.offset, request.bytes), (42, 7, b"abc".as_slice()));
         let flags = request.flags;
         assert_eq!((flags.create, flags.truncate, flags.finish, flags.discard), (true, false, true, false));
+        assert_eq!(request.values, [crate::Value::None, crate::Value::Number(1_600_000_000)]);
         // SAFETY: a null pointer.
         assert!(unsafe { WriteRequest::from_abi(std::ptr::null()) }.is_none());
     }

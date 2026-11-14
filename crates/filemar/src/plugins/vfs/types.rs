@@ -12,7 +12,7 @@ struct Entry {
 
 static TABLE: RwLock<Vec<Entry>> = RwLock::new(Vec::new());
 
-/// The kinds (`FIELD_TEXT` … `FIELD_PATH`) and titles of the plugins' fields: (plugin, field id, kind, title).
+/// The kinds (`FIELD_TEXT` … `FIELD_CREATED`) and titles of the plugins' fields: (plugin, field id, kind, title).
 static FIELDS: RwLock<Vec<(String, String, u32, String)>> = RwLock::new(Vec::new());
 
 fn write_fields(f: impl FnOnce(&mut Vec<(String, String, u32, String)>)) {

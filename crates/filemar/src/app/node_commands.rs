@@ -1,15 +1,18 @@
 //! filemar's commands on a plugin's nodes (API 0.9): which of them can run – by the capabilities of the selected
-//! nodes' types and of the shown container's type – and what they do: Rename and Delete, Cut / Copy / Paste inside
-//! one root (a clipboard of nodes of this process, [`NodeClip`]), "New" for the node types the container lists,
-//! and "Open in new tab / window" for nodes their plugin activates. The plugin does the work as a job
-//! (`crate::plugins::vfs::ops`); filemar asks before a delete that is final.
+//! nodes' types and of the shown container's type – and what they do: Rename and Delete, Cut / Copy / Paste (a
+//! clipboard of nodes of this process, [`NodeClip`]), "New" for the node types the container lists, and "Open in
+//! new tab / window" for nodes their plugin activates. The plugin does the work inside its root as a job
+//! (`crate::plugins::vfs::ops`); filemar asks before a delete that is final. Nodes pasted into a real folder or
+//! another root's container, and files pasted into a container, are copied by filemar's file operations.
 
 use super::Root;
 use crate::commands::Cmd;
 use crate::dialogs::confirm::Confirm;
 use crate::list::FileList;
 use crate::plugins::vfs::ops::{NodeOp, can_transfer};
+use crate::plugins::vfs::transfers::{go_out_into, takes_copies};
 use crate::widgets::menu::MenuEntry;
+use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_plugin_api::abi::{
@@ -18,12 +21,15 @@ use filemar_plugin_api::abi::{
 use gpui::{App, AppContext as _, Context, Entity, Global, Window};
 use std::path::{Path, PathBuf};
 
-/// The nodes the user cut or copied; they can be pasted into a container of their root.
+/// The nodes the user cut or copied; they can be pasted into a container of their root (where their types allow
+/// it), into a real folder and into another root's container.
 #[derive(Default)]
 pub struct NodeClip {
     pub nodes: Vec<PathBuf>,
     /// Cut: pasting moves them, once.
     pub cut: bool,
+    /// Their types let their plugin copy (or move, when cut) them inside their root.
+    pub inside: bool,
 }
 
 impl Global for NodeClip {}
@@ -36,9 +42,24 @@ impl NodeClip {
         }
     }
 
-    /// Whether the nodes on the clipboard can be pasted into the container `target`.
+    /// Whether the nodes on the clipboard can be pasted into `target`.
     fn fits(target: &Path, cx: &App) -> bool {
-        cx.try_global::<NodeClip>().is_some_and(|clip| can_transfer(&clip.nodes, target))
+        let fits = |clip: &NodeClip| match can_transfer(&clip.nodes, target) {
+            true => clip.inside,
+            false => go_out_into(&clip.nodes, target),
+        };
+        cx.try_global::<NodeClip>().is_some_and(fits)
+    }
+
+    /// Whether nodes are on the clipboard.
+    fn holds_nodes(cx: &App) -> bool {
+        cx.try_global::<NodeClip>().is_some_and(|clip| !clip.nodes.is_empty())
+    }
+
+    /// Whether Paste into the container `target` has something to do: the nodes on the clipboard fit, or the
+    /// clipboard may hold files and the container takes copies.
+    fn pastes_into(target: &Path, cx: &App) -> bool {
+        if NodeClip::holds_nodes(cx) { NodeClip::fits(target, cx) } else { takes_copies(target) }
     }
 }
 
@@ -53,7 +74,7 @@ impl Root {
         let list = self.node_list(cx)?;
         let l = list.read(cx);
         match cmd {
-            Cmd::Paste => return Some(NodeClip::fits(l.folder(), cx)),
+            Cmd::Paste => return Some(NodeClip::pastes_into(l.folder(), cx)),
             Cmd::NewFolder => return Some(self.new_container_type(cx).is_some()),
             _ => {}
         }
@@ -63,9 +84,9 @@ impl Root {
         Some(match cmd {
             Cmd::Rename => l.selected_count() == 1 && l.selected_nodes_can(CAN_RENAME),
             Cmd::Delete | Cmd::DeletePermanently => l.selected_nodes_can(CAN_DELETE),
-            Cmd::Cut => l.selected_nodes_can(CAN_MOVE),
-            Cmd::Copy => l.selected_nodes_can(CAN_COPY),
-            Cmd::PasteIntoFolder => l.selected_container_node().is_some_and(|c| NodeClip::fits(&c, cx)),
+            Cmd::Cut => l.selected_nodes_can_go(true),
+            Cmd::Copy => l.selected_nodes_can_go(false),
+            Cmd::PasteIntoFolder => l.selected_container_node().is_some_and(|c| NodeClip::pastes_into(&c, cx)),
             Cmd::OpenInNewTab | Cmd::OpenInNewWindow if l.selected_nodes_can(CAN_ACTIVATE) => true,
             _ => return None,
         })
@@ -80,11 +101,11 @@ impl Root {
         match cmd {
             Cmd::Paste => {
                 let target = list.read(cx).folder().to_path_buf();
-                self.paste_nodes(&list, target, cx);
+                self.paste_into_container(&list, target, window, cx);
             }
             Cmd::PasteIntoFolder => {
                 if let Some(target) = list.read(cx).selected_container_node() {
-                    self.paste_nodes(&list, target, cx);
+                    self.paste_into_container(&list, target, window, cx);
                 }
             }
             Cmd::NewFolder => {
@@ -95,9 +116,13 @@ impl Root {
             Cmd::Rename => list.update(cx, |l, cx| l.begin_rename(cx)),
             Cmd::Delete | Cmd::DeletePermanently => self.delete_nodes(&list, cmd == Cmd::Delete, window, cx),
             Cmd::Cut | Cmd::Copy => {
-                let nodes = list.read(cx).selected_node_paths();
-                let message = super::clipboard::clipboard_message(nodes.len(), cmd == Cmd::Cut);
-                cx.set_global(NodeClip { nodes, cut: cmd == Cmd::Cut });
+                let cut = cmd == Cmd::Cut;
+                let (nodes, inside) = {
+                    let l = list.read(cx);
+                    (l.selected_node_paths(), l.selected_nodes_can(if cut { CAN_MOVE } else { CAN_COPY }))
+                };
+                let message = super::clipboard::clipboard_message(nodes.len(), cut);
+                cx.set_global(NodeClip { nodes, cut, inside });
                 self.show_message(message, false, cx);
             }
             Cmd::OpenInNewTab | Cmd::OpenInNewWindow => {
@@ -223,16 +248,43 @@ impl Root {
         );
     }
 
-    /// Pastes the nodes on the clipboard into the container `target`; cut nodes are pasted once.
-    fn paste_nodes(&mut self, list: &Entity<FileList>, target: PathBuf, cx: &mut Context<Self>) {
+    /// Paste into the container `target`: the nodes on the clipboard, else the files on it.
+    fn paste_into_container(
+        &mut self,
+        list: &Entity<FileList>,
+        target: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !NodeClip::holds_nodes(cx) {
+            return self.paste(Some(target), None, window, cx);
+        }
         let Some(clip) = cx.try_global::<NodeClip>() else { return };
         let (nodes, cut) = (clip.nodes.clone(), clip.cut);
-        if !can_transfer(&nodes, &target) {
+        if can_transfer(&nodes, &target) {
+            if clip.inside {
+                cx.set_global(NodeClip::default());
+                list.update(cx, |l, cx| l.transfer_nodes(nodes, target, cut, cx));
+            }
             return;
+        }
+        self.paste_nodes_into(target, cx);
+    }
+
+    /// Pastes the nodes on the clipboard out of their root into `target` (a real folder or another root's
+    /// container) with filemar's file operations; false when no nodes are on the clipboard or they cannot go
+    /// there. Cut nodes are pasted once.
+    pub(super) fn paste_nodes_into(&mut self, target: PathBuf, cx: &mut Context<Self>) -> bool {
+        let Some(clip) = cx.try_global::<NodeClip>() else { return false };
+        let (nodes, cut) = (clip.nodes.clone(), clip.cut);
+        if !go_out_into(&nodes, &target) {
+            return false;
         }
         if cut {
             cx.set_global(NodeClip::default());
         }
-        list.update(cx, |l, cx| l.transfer_nodes(nodes, target, cut, cx));
+        let kind = if cut { OpKind::Move } else { OpKind::Copy };
+        crate::ops::start(kind, nodes, Some(target), &self.id, cx);
+        true
     }
 }

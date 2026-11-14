@@ -216,8 +216,17 @@ impl JobSpec {
     }
 }
 
-fn file_name(path: &Path) -> String {
+/// The name of `path` in a card's texts; a plugin's node by its name ([`crate::plugins::vfs::address::name`]).
+pub fn file_name(path: &Path) -> String {
+    if let Some(name) = crate::plugins::vfs::address::name(path) {
+        return name;
+    }
     path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())
+}
+
+/// The folder or container `path` as a card's detail shows it; a node by its address.
+fn place(path: &Path) -> String {
+    crate::plugins::vfs::address::display(path).unwrap_or_else(|| path.to_string_lossy().into_owned())
 }
 
 /// "3 items" or "“name”".
@@ -241,9 +250,13 @@ fn transfer_titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, tra
 
 /// "From C:\Users\me\Downloads to D:\Backup" (the first source's folder).
 fn detail(sources: &[PathBuf], target: Option<&Path>) -> String {
-    let from = sources.first().and_then(|s| s.parent()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let parent = |s: &PathBuf| match filemar_core::virtual_folder::vfs_level(s) {
+        Some(_) => crate::plugins::vfs::facts::container(s),
+        None => s.parent().map(Path::to_path_buf),
+    };
+    let from = sources.first().and_then(parent).map(|p| place(&p)).unwrap_or_default();
     match target {
-        Some(target) => tf!("From {} to {}", from, target.display()),
+        Some(target) => tf!("From {} to {}", from, place(target)),
         None => tf!("In {}", from),
     }
 }

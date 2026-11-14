@@ -8,6 +8,7 @@ use super::copy::{CopyError, copy_portable};
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::Path;
+use std::time::SystemTime;
 
 /// Volume and file number: equal for two paths that lead to one file (hard links, through links, other spelling).
 pub type FileIdentity = (u64, u128);
@@ -65,6 +66,14 @@ pub trait Files: Send + Sync {
     /// Makes the file at `path` executable for everyone who may read it (a file an archive marks as executable).
     /// Nothing where files have no such mark. Best effort.
     fn set_executable(&self, _path: &Path) {}
+
+    /// Gives the item at `path` the time of its last change and, where the file system lets it be set, of its
+    /// creation (a copy of a plugin's node). Best effort.
+    fn set_times(&self, path: &Path, modified: Option<SystemTime>, _created: Option<SystemTime>) {
+        if let Some(time) = modified {
+            let _ = filetime::set_file_mtime(path, filetime::FileTime::from_system_time(time));
+        }
+    }
 
     /// Makes the item at `path` (`meta`: of the item itself, not of a link's target) deletable and replaceable
     /// when a read-only flag stands in the way, without opening it to other users. Best effort.

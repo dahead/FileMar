@@ -78,6 +78,8 @@ pub struct State {
     pub vfs_files: super::plugins_vfs_stream::Report,
     /// What the worker of the checks of requests about nodes found ([`super::plugins_vfs_look`]).
     pub vfs_look: super::plugins_vfs_stream::Report,
+    /// What the worker of the throughput of copies found ([`super::plugins_vfs_xfer`]).
+    pub vfs_xfer: super::plugins_vfs_stream::Report,
 }
 
 impl State {

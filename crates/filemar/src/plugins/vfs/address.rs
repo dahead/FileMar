@@ -31,6 +31,15 @@ pub fn display(path: &Path) -> Option<String> {
     described.or_else(|| joined(path))
 }
 
+/// The name texts give the node `path`: the title its plugin gave a container, else its id (a root's id when it
+/// has none); `None` when `path` is no node.
+pub fn name(path: &Path) -> Option<String> {
+    let level = virtual_folder::vfs_level(path)?;
+    let title = path.to_str().and_then(super::levels::title);
+    let id = || chain::last(level.argument).map(std::borrow::Cow::into_owned);
+    Some(title.or_else(id).unwrap_or_else(|| level.folder.to_owned()))
+}
+
 /// Asks the plugin what the node `path` says about itself. `Ok(None)`: the plugin does not describe its nodes
 /// (every field at its default); `Err`: why it failed, for the user (empty: `stop` became true). Blocks until the
 /// plugin answered: call it from a worker.

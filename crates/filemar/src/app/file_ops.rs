@@ -108,6 +108,7 @@ impl Root {
                 list.update(cx, |l, cx| {
                     l.recheck_results(&changed);
                     l.recheck_plugin_folder(&changed, cx);
+                    l.recheck_node_level(&changed, cx);
                 });
             }
         }

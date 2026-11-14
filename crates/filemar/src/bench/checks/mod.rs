@@ -26,6 +26,7 @@ mod plugins_vfs_nodes;
 mod plugins_vfs_ops;
 mod plugins_vfs_recut;
 mod plugins_vfs_stream;
+mod plugins_vfs_xfer;
 mod plugins_viewer;
 mod reload;
 mod rename;

@@ -14,8 +14,13 @@
 //! - A file is never copied onto itself (the same file by another path or a hard link); replacing writes the new
 //!   file under a temporary name first, so a cancelled or failed copy leaves the old file as it was.
 //! - What the file system keeps with a file travels with it through the platform's [`Files`].
+//! - Copies into and out of plugins' roots go through their nodes' streams ([`nodes`]); a copy between two levels
+//!   of one root is the plugin's own operation and does not come here.
 
 pub mod attrs;
+mod bridge;
+mod bridge_copy;
+mod bridge_items;
 mod conflict;
 mod copy;
 mod count;
@@ -23,6 +28,7 @@ mod files;
 mod job;
 pub mod links;
 mod new_item;
+pub mod nodes;
 mod progress;
 mod remove;
 pub(crate) mod scan;
@@ -41,6 +47,7 @@ pub use progress::{Phase, Progress, ProgressSnapshot};
 pub use transfer::copy_as;
 
 use crate::control::Control;
+use crate::naming::NameRules;
 use crate::paths::PathCase;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -93,6 +100,10 @@ pub struct OpContext {
     pub trash: Arc<dyn Trash>,
     pub files: Arc<dyn Files>,
     pub conflicts: Arc<dyn ConflictHandler>,
+    /// The plugins' nodes, for copies into and out of their roots.
+    pub nodes: Arc<dyn nodes::Nodes>,
+    /// The names the file system accepts: a node copied out is named by its label made valid.
+    pub names: NameRules,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -167,3 +178,7 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "bridge_tests.rs"]
+mod bridge_tests;

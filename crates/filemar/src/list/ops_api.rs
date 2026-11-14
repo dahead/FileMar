@@ -87,6 +87,8 @@ impl crate::drop::DragSource for FileList {
     fn drag_nodes(&self) -> Option<crate::drop::NodeDrag> {
         use filemar_plugin_api::abi::{CAN_COPY, CAN_MOVE};
         let (can_copy, can_move) = (self.selected_nodes_can(CAN_COPY), self.selected_nodes_can(CAN_MOVE));
-        (can_copy || can_move).then_some(crate::drop::NodeDrag { can_copy, can_move })
+        let (copy_out, move_out) = (self.selected_nodes_go_out(false), self.selected_nodes_go_out(true));
+        let drag = crate::drop::NodeDrag { can_copy, can_move, copy_out, move_out };
+        (can_copy || can_move || copy_out).then_some(drag)
     }
 }

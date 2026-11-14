@@ -66,6 +66,15 @@ pub const FIELD_TIME: u32 = 3;
 /// The full path of a real file or folder the node stands for: opening, copying and Properties act on it. The
 /// column shows the path.
 pub const FIELD_PATH: u32 = 4;
+/// The number of bytes the node holds ([`super::CAN_READ`]), shown like a file's size. filemar compares it in a
+/// conflict, counts the progress of a copy by it and continues a copy that ended early from it.
+pub const FIELD_LENGTH: u32 = 5;
+/// When what the node holds last changed, seconds since the Unix epoch, shown like a file's date. A copy carries it
+/// over: from a real file's time of last change, and to the local copy of a node.
+pub const FIELD_CHANGED: u32 = 6;
+/// When the node was made, seconds since the Unix epoch, shown like a file's date; carried over like
+/// [`FIELD_CHANGED`].
+pub const FIELD_CREATED: u32 = 7;
 
 /// [`FmField::flags`]: `Sort by <title>` in the sort menus, and a click on the column's header sorts by it.
 pub const FIELD_SORT: u32 = 1 << 0;
@@ -87,7 +96,7 @@ pub struct FmField {
     pub title: FmStr,
     /// Longer text for the header's tooltip; may be empty.
     pub description: FmStr,
-    /// `FIELD_TEXT` … `FIELD_PATH`.
+    /// `FIELD_TEXT` … `FIELD_CREATED`.
     pub kind: u32,
     /// Default width of its column in points; 0: filemar's default for the kind.
     pub width: u32,
@@ -101,7 +110,8 @@ pub struct FmField {
 pub const VALUE_NONE: u32 = 0;
 /// `text` holds the value (fields of the kinds [`FIELD_TEXT`] and [`FIELD_PATH`]).
 pub const VALUE_TEXT: u32 = 1;
-/// `number` holds the value (fields of the kinds [`FIELD_NUMBER`], [`FIELD_SIZE`] and [`FIELD_TIME`]).
+/// `number` holds the value (fields of the kinds [`FIELD_NUMBER`], [`FIELD_SIZE`], [`FIELD_TIME`],
+/// [`FIELD_LENGTH`], [`FIELD_CHANGED`] and [`FIELD_CREATED`]).
 pub const VALUE_NUMBER: u32 = 2;
 
 /// One value of a node. An array element: walked by its `size`.

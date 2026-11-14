@@ -96,6 +96,13 @@ pub enum FieldKind {
     Time = abi::FIELD_TIME,
     /// The full path of a real file or folder the node stands for ([`Value::Text`]).
     Path = abi::FIELD_PATH,
+    /// The number of bytes the node holds ([`Value::Number`]), shown like a file's size; copies compare, count and
+    /// continue by it.
+    Length = abi::FIELD_LENGTH,
+    /// When what the node holds last changed ([`Value::Number`], seconds since the Unix epoch); copies carry it.
+    Changed = abi::FIELD_CHANGED,
+    /// When the node was made ([`Value::Number`], seconds since the Unix epoch); copies carry it.
+    Created = abi::FIELD_CREATED,
 }
 
 /// One kind of value nodes carry ([`crate::Host::register_field`]), a column where a profile lists it.
@@ -137,13 +144,15 @@ impl Field<'_> {
 
 /// One value of a node for a field.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Value {
     /// The node has none: an empty cell.
     #[default]
     None,
     /// For fields of the kinds [`FieldKind::Text`] and [`FieldKind::Path`].
     Text(String),
-    /// For fields of the kinds [`FieldKind::Number`], [`FieldKind::Size`] and [`FieldKind::Time`].
+    /// For fields of the kinds [`FieldKind::Number`], [`FieldKind::Size`], [`FieldKind::Time`],
+    /// [`FieldKind::Length`], [`FieldKind::Changed`] and [`FieldKind::Created`].
     Number(i64),
 }
 
@@ -166,7 +175,21 @@ impl From<i64> for Value {
 }
 
 impl Value {
-    fn to_abi(&self) -> FmValue {
+    /// The value `raw` holds; `None` for a kind this API version does not know or a text that is no UTF-8.
+    ///
+    /// # Safety
+    /// The text of `raw` must be readable for the call.
+    pub(crate) unsafe fn from_abi(raw: &FmValue) -> Option<Value> {
+        Some(match raw.kind {
+            abi::VALUE_NONE => Value::None,
+            // SAFETY: forwarded.
+            abi::VALUE_TEXT => Value::Text(unsafe { raw.text.as_str() }.ok()?.to_owned()),
+            abi::VALUE_NUMBER => Value::Number(raw.number),
+            _ => return None,
+        })
+    }
+
+    pub(crate) fn to_abi(&self) -> FmValue {
         let (kind, number, text) = match self {
             Value::None => (abi::VALUE_NONE, 0, FmStr::EMPTY),
             Value::Text(text) => (abi::VALUE_TEXT, 0, FmStr::new(text)),

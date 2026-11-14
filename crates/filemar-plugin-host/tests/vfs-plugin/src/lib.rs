@@ -28,6 +28,9 @@
 //!
 //! 26.8 ([`ops`]): the root `memops://`, whose nodes the user activates, searches, renames, deletes, creates,
 //! copies and moves – each operation done by the plugin, which tells filemar what changed.
+//!
+//! 26.9 ([`xfer`]): the root `memxfer://`, which takes copies of real files and of other roots' nodes and gives
+//! its own out, with their times, continued where a copy ended early.
 
 mod db;
 mod files;
@@ -38,6 +41,7 @@ mod ops;
 mod recut;
 mod secrets;
 mod stream;
+mod xfer;
 
 use filemar_plugin_api::{
     ActivateRequest, CreateRequest, DeleteRequest, RenameRequest, SearchRequest, TransferRequest,
@@ -65,6 +69,7 @@ impl Plugin for Vfs {
         recut::register(&host).map_err(e)?;
         look::register(&host).map_err(e)?;
         ops::register(&host).map_err(e)?;
+        xfer::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -101,6 +106,7 @@ impl Plugin for Vfs {
             db::ROOT => db::children(request),
             look::ROOT => look::children(request),
             ops::ROOT => ops::children(request),
+            xfer::ROOT => xfer::children(request),
             _ => fs::children(&self.host, request),
         }
     }
@@ -108,7 +114,7 @@ impl Plugin for Vfs {
     fn describe(&mut self, request: &DescribeRequest) -> Answer<Description> {
         match request.node.root.as_str() {
             db::ROOT => db::describe(request),
-            ops::ROOT => Answer::Now(Description::default()),
+            ops::ROOT | xfer::ROOT => Answer::Now(Description::default()),
             _ => fs::describe(&self.host, request),
         }
     }
@@ -125,6 +131,7 @@ impl Plugin for Vfs {
         match request.node.root.as_str() {
             look::ROOT => look::stat(request),
             ops::ROOT => ops::stat(request),
+            xfer::ROOT => xfer::stat(request),
             _ => stream::stat(&self.host, request),
         }
     }
@@ -132,6 +139,7 @@ impl Plugin for Vfs {
     fn read(&mut self, request: &ReadRequest) -> Answer<Bytes> {
         match request.node.root.as_str() {
             look::ROOT => look::read(request),
+            xfer::ROOT => xfer::read(request),
             _ => stream::read(&self.host, request),
         }
     }
@@ -139,6 +147,7 @@ impl Plugin for Vfs {
     fn write(&mut self, request: &WriteRequest<'_>) -> Answer<()> {
         match request.node.root.as_str() {
             look::ROOT => look::write(request),
+            xfer::ROOT => xfer::write(&self.host, request),
             _ => stream::write(&self.host, request),
         }
     }
@@ -156,11 +165,17 @@ impl Plugin for Vfs {
     }
 
     fn delete(&mut self, request: &DeleteRequest) -> Answer<()> {
-        ops::delete(&self.host, request)
+        match request.nodes.first().is_some_and(|n| n.root == xfer::ROOT) {
+            true => xfer::delete(&self.host, request),
+            false => ops::delete(&self.host, request),
+        }
     }
 
     fn create(&mut self, request: &CreateRequest<'_>) -> Answer<Address> {
-        ops::create(&self.host, request)
+        match request.container.root.as_str() {
+            xfer::ROOT => xfer::create(&self.host, request),
+            _ => ops::create(&self.host, request),
+        }
     }
 
     fn transfer(&mut self, request: &TransferRequest) -> Answer<()> {

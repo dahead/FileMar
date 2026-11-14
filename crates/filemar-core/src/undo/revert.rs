@@ -146,7 +146,8 @@ fn move_back(
         other => return other,
     }
     let conflicts = Arc::new(FixedDecision(Resolution::Skip));
-    let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts };
+    let (nodes, names) = (Arc::new(file_ops::nodes::NoNodes), crate::naming::NameRules::POSIX);
+    let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts, nodes, names };
     let request =
         OpRequest { kind: OpKind::Move, sources: vec![current.to_path_buf()], target: Some(parent.to_path_buf()) };
     let outcome = file_ops::run(&request, &ctx, &Control::new(), &Progress::default());

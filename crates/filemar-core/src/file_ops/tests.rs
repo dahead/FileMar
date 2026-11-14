@@ -8,6 +8,8 @@ fn ctx(resolution: Resolution) -> OpContext {
         trash: Arc::new(NoTrash),
         files: Arc::new(PortableFiles),
         conflicts: Arc::new(FixedDecision(resolution)),
+        nodes: Arc::new(nodes::NoNodes),
+        names: NameRules::POSIX,
     }
 }
 

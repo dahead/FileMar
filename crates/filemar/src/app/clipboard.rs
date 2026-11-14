@@ -89,6 +89,13 @@ impl Root {
         }
         let paste_into = into.is_some();
         let Some(target) = into.or_else(|| Some(list.read(cx).folder().to_path_buf())) else { return };
+        // Nodes copied in filemar go out of their root as folders and files.
+        if link.is_none()
+            && !filemar_core::file_ops::nodes::is_node(&target)
+            && self.paste_nodes_into(target.clone(), cx)
+        {
+            return;
+        }
         self.fops.clip_reading = true;
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel();

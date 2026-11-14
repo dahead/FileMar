@@ -3,7 +3,7 @@
 
 use super::Jobs;
 use filemar_plugin_api::abi::{WRITE_DISCARD, WRITE_FINISH, WRITE_TRUNCATE};
-use filemar_plugin_host::client::{Answer, Ask, AskWhat, CallId, JobMsg};
+use filemar_plugin_host::client::{Answer, Ask, AskWhat, CallId, JobMsg, OwnedValue};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -24,6 +24,8 @@ struct Inner {
     fail_at: Option<u64>,
     reads: Vec<u64>,
     writes: Vec<(u64, usize, u32)>,
+    /// The values of the writes.
+    values: Vec<Vec<OwnedValue>>,
     cancelled: usize,
     calls: CallId,
     /// The senders of unanswered requests, so their channels stay open.
@@ -70,6 +72,11 @@ impl Memory {
         self.inner().writes.clone()
     }
 
+    /// The values each write carried.
+    pub fn values(&self) -> Vec<Vec<OwnedValue>> {
+        self.inner().values.clone()
+    }
+
     pub fn cancelled(&self) -> usize {
         self.inner().cancelled
     }
@@ -101,10 +108,11 @@ impl Jobs for Memory {
                 let bytes = inner.data[start..stop].to_vec();
                 Answer::Bytes { bytes: bytes.into(), end: stop == inner.data.len() }
             }
-            AskWhat::Write { offset, bytes, flags } => {
+            AskWhat::Write { offset, bytes, flags, values } => {
                 failed = inner.fail_at.is_some_and(|at| offset >= at);
                 let (bytes, at) = (&bytes.0, offset as usize);
                 inner.writes.push((offset, bytes.len(), flags));
+                inner.values.push(values);
                 if flags & WRITE_DISCARD != 0 {
                     inner.data.clear();
                 } else if !failed {

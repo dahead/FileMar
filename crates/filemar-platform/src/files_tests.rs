@@ -16,6 +16,8 @@ pub fn ctx(resolution: Resolution) -> OpContext {
         trash: Arc::new(NoTrash),
         files: platform.files(),
         conflicts: Arc::new(FixedDecision(resolution)),
+        nodes: Arc::new(filemar_core::file_ops::nodes::NoNodes),
+        names: platform.name_rules(),
     }
 }
 

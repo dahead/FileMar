@@ -9,7 +9,9 @@ use crate::plugins::vfs::ops::NodeOp;
 use crate::plugins::vfs::types;
 use filemar_core::i18n::t;
 use filemar_core::virtual_folder;
-use filemar_plugin_api::abi::{CAN_ACTIVATE, CAN_READ, CAN_SEARCH, HAS_TRASH, NODE_TYPE_CONTAINER};
+use filemar_plugin_api::abi::{
+    CAN_ACTIVATE, CAN_COPY, CAN_DELETE, CAN_MOVE, CAN_READ, CAN_SEARCH, HAS_TRASH, NODE_TYPE_CONTAINER,
+};
 use filemar_plugin_host::client::NodeParts;
 use gpui::Context;
 use std::path::PathBuf;
@@ -35,6 +37,28 @@ impl FileList {
     pub fn selected_nodes_can(&self, capability: u32) -> bool {
         let s = self.selection_summary();
         s.virtual_entries > 0 && s.virtual_entries == s.files + s.folders && s.node_caps & capability != 0
+    }
+
+    /// Whether the selection is nodes only that can be copied (`moving`: moved): into a container of their root
+    /// as their types allow (`CAN_COPY`, `CAN_MOVE`), or out of it as folders and files – containers and nodes
+    /// whose contents can be read, deleted after a move (`CAN_DELETE`).
+    pub fn selected_nodes_can_go(&self, moving: bool) -> bool {
+        self.selected_nodes_can(if moving { CAN_MOVE } else { CAN_COPY }) || self.selected_nodes_go_out(moving)
+    }
+
+    /// Whether the selection is nodes only that can be copied (`moving`: moved) out of their root.
+    pub fn selected_nodes_go_out(&self, moving: bool) -> bool {
+        let s = self.selection_summary();
+        let only_nodes = s.virtual_entries > 0 && s.virtual_entries == s.files + s.folders;
+        only_nodes && s.nodes_out == s.virtual_entries && (!moving || s.node_caps & CAN_DELETE != 0)
+    }
+
+    /// filemar's file operations changed `folders`: the shown container is read again when it is one of them (a
+    /// copy into it; a move out of it).
+    pub fn recheck_node_level(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
+        if self.in_vfs_level() && !self.is_unloaded() && folders.contains(&self.folder) {
+            self.refresh(cx);
+        }
     }
 
     /// Whether the selection holds a plugin's node (commands then go by the capabilities of the nodes' types).

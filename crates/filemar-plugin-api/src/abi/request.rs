@@ -123,7 +123,8 @@ pub struct FmReadRequest {
 pub const WRITE_CREATE: u32 = 1 << 0;
 /// What the node held before goes: after this write it ends where the written bytes end.
 pub const WRITE_TRUNCATE: u32 = 1 << 1;
-/// The last write of the node: the plugin commits what was written (an upload ends, a transaction closes).
+/// The last write of the node: the plugin commits what was written (an upload ends, a transaction closes) and
+/// takes the request's values.
 pub const WRITE_FINISH: u32 = 1 << 2;
 /// filemar gives the node up (the user cancelled, an error): the request has no bytes, and the plugin drops what
 /// was written since the first write – a node created by it is gone, one that existed is as it was where the
@@ -134,7 +135,9 @@ pub const WRITE_ALL: u32 = WRITE_CREATE | WRITE_TRUNCATE | WRITE_FINISH | WRITE_
 
 /// Takes `bytes` into `node` at `offset`. The writes of a node come in order, one after the other's answer, the
 /// first with [`WRITE_TRUNCATE`] unless filemar continues a node ([`CAN_SEEK`]); the last has [`WRITE_FINISH`],
-/// or [`WRITE_DISCARD`] follows.
+/// or [`WRITE_DISCARD`] follows. A node filemar copies is written into the container whose child it becomes, as
+/// the child with the copied item's name as its id; a container it copies is made with `create` first. After such
+/// a copy filemar reads the children of the containers it wrote into again.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmWriteRequest {
@@ -147,6 +150,12 @@ pub struct FmWriteRequest {
     pub byte_count: usize,
     /// `WRITE_*` flags.
     pub flags: u32,
+    /// The values the node takes, following the fields of the profile of its container (`value_count` elements,
+    /// walked by their `size`, borrowed for the call); [`super::VALUE_NONE`] for a field filemar leaves as it is.
+    /// Only the last write ([`WRITE_FINISH`]) has any: when filemar copies a real file or another node, the
+    /// fields of the kinds [`super::FIELD_CHANGED`] and [`super::FIELD_CREATED`] carry its times.
+    pub values: *const super::FmValue,
+    pub value_count: usize,
 }
 
 /// [`super::FmHostApi::read`]: receives the bytes, borrowed for the call; `end`: 1 when the file ends with them.

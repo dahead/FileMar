@@ -14,12 +14,19 @@ pub struct Conflict {
     pub target: PathBuf,
     pub source_meta: ItemMeta,
     pub target_meta: ItemMeta,
+    /// The target is a shorter copy that can be continued ([`Resolution::Resume`]).
+    pub can_resume: bool,
 }
 
 impl Conflict {
     /// Same size: worth offering a content comparison ([`same_content`]).
     pub fn same_size(&self) -> bool {
         self.source_meta.size == self.target_meta.size
+    }
+
+    /// Both are real files of the same size: their contents can be compared ([`same_content`]).
+    pub fn can_compare(&self) -> bool {
+        self.same_size() && !super::nodes::is_node(&self.source) && !super::nodes::is_node(&self.target)
     }
 }
 
@@ -29,6 +36,9 @@ pub enum Resolution {
     Skip,
     /// Keep the existing file and write the new one as "name (2).ext".
     KeepBoth,
+    /// Continue the shorter target from where it ends ([`Conflict::can_resume`]); with "for all", a conflict
+    /// that cannot be continued is skipped when both are as long, else replaced.
+    Resume,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

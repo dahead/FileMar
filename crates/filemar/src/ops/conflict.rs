@@ -1,7 +1,8 @@
 //! A conflict inside its operation's card, calm and neutral: one sentence (`“Report.txt” already exists in
 //! “Archive”`), the new and the existing file side by side in two small panels (size and date; `newer` / `larger` as
-//! small accent tags), for files of the same size a link that compares the contents byte by byte on a worker, and
-//! the decision: Replace (the default button), Skip, Keep both, and "For all remaining conflicts".
+//! small accent tags), for real files of the same size a link that compares the contents byte by byte on a
+//! worker, and the decision: Replace (the default button), Skip, Keep both, Resume where the existing one is a
+//! shorter copy that can be continued, and "For all remaining conflicts".
 
 use super::card::with_task;
 use super::look;
@@ -22,8 +23,11 @@ use std::path::Path;
 
 pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
     let c = &pending.conflict;
-    let name = c.target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let folder = c.target.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned());
+    let name = super::spec::file_name(&c.target);
+    let folder = match crate::plugins::vfs::facts::container(&c.target) {
+        Some(container) => Some(super::spec::file_name(&container)),
+        None => c.target.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()),
+    };
     let sentence = match &folder {
         Some(f) => tf!("“{}” already exists in “{}”", name, f),
         None => tf!("“{}” already exists", name),
@@ -70,6 +74,13 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
                 .tooltip(Tooltip::text(both))
                 .on_click(decide(Resolution::KeepBoth)),
         )
+        .when(c.can_resume, |d| {
+            d.child(
+                look::button(("conflict-resume", id), t("Resume"), false, p)
+                    .tooltip(Tooltip::text(t("Continue the existing file where it ends")))
+                    .on_click(decide(Resolution::Resume)),
+            )
+        })
         .child(div().ml(px(10.0)).text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(all));
     div()
         .flex()
@@ -77,7 +88,7 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
         .gap(px(10.0))
         .child(div().truncate().child(sentence))
         .child(sides)
-        .when(c.same_size(), |d| d.child(same_size(id, pending, p)))
+        .when(c.can_compare(), |d| d.child(same_size(id, pending, p)))
         .child(actions)
         .into_any_element()
 }
@@ -95,7 +106,8 @@ fn side(
     format::size_human(meta.size, &mut size);
     format::thousands(meta.size, &mut bytes);
     format::date(meta.modified, &mut date);
-    let tip = format!("{}\n{}", path.display(), tf!("{} bytes", bytes));
+    let shown = crate::plugins::vfs::address::display(path).unwrap_or_else(|| path.display().to_string());
+    let tip = format!("{}\n{}", shown, tf!("{} bytes", bytes));
     div()
         .id(id)
         .flex_1()

@@ -5,19 +5,19 @@
 use crate::list::format;
 use filemar_core::i18n::t;
 use filemar_core::{chain, virtual_folder};
-use filemar_plugin_api::abi::{FIELD_SIZE, FIELD_TIME};
+use filemar_plugin_api::abi::{FIELD_CHANGED, FIELD_CREATED, FIELD_LENGTH, FIELD_SIZE, FIELD_TIME};
 use filemar_plugin_host::client::Value;
 use std::path::{Path, PathBuf};
 
-/// Formats a node's value by the kind of its field (`FIELD_TEXT` … `FIELD_PATH`): a size like a file's, a time
+/// Formats a node's value by the kind of its field (`FIELD_TEXT` … `FIELD_CREATED`): a size like a file's, a time
 /// like a file's date, a number with the digit grouping of the UI language; nothing for no value.
 pub fn value_text(value: Value<'_>, kind: u32, out: &mut String) {
     out.clear();
     match (value, kind) {
         (Value::None, _) => {}
         (Value::Text(text), _) => out.push_str(text),
-        (Value::Number(bytes), FIELD_SIZE) => format::size_kb(u64::try_from(bytes).unwrap_or(0), out),
-        (Value::Number(seconds), FIELD_TIME) => format::date(seconds, out),
+        (Value::Number(bytes), FIELD_SIZE | FIELD_LENGTH) => format::size_kb(u64::try_from(bytes).unwrap_or(0), out),
+        (Value::Number(seconds), FIELD_TIME | FIELD_CHANGED | FIELD_CREATED) => format::date(seconds, out),
         (Value::Number(number), _) => {
             if number < 0 {
                 out.push('-');

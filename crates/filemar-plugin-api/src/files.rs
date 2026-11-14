@@ -56,9 +56,9 @@ pub fn register(host: &Host, contents: Contents, edits: Edits<'_>) -> Result<(),
     let folder = NodeType { id: FOLDER, label: "Folder", container: true, can_search, has_trash, creates, ..edited };
     host.register_node_type(&folder)?;
     let column = |id, title, kind, align| Field { id, title, kind, align, sort: true, ..Field::default() };
-    host.register_field(&column(SIZE, "Size", FieldKind::Size, Align::Right))?;
-    host.register_field(&column(MODIFIED, "Date modified", FieldKind::Time, Align::Left))?;
-    host.register_field(&column(CREATED, "Date created", FieldKind::Time, Align::Left))
+    host.register_field(&column(SIZE, "Size", FieldKind::Length, Align::Right))?;
+    host.register_field(&column(MODIFIED, "Date modified", FieldKind::Changed, Align::Left))?;
+    host.register_field(&column(CREATED, "Date created", FieldKind::Created, Align::Left))
 }
 
 /// The value of [`SIZE`] for `bytes`.

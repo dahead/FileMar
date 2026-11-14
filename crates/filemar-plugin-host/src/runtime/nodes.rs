@@ -102,6 +102,20 @@ pub(crate) unsafe fn copy_description(ptr: *const FmDescription) -> Result<Descr
     }
 }
 
+/// `values` as the ABI's structs; their texts are borrowed from `values`.
+pub(crate) fn raw_values(values: &[crate::protocol::OwnedValue]) -> Vec<abi::FmValue> {
+    use crate::protocol::OwnedValue;
+    let raw = |value: &OwnedValue| {
+        let (kind, number, text) = match value {
+            OwnedValue::None => (VALUE_NONE, 0, FmStr::EMPTY),
+            OwnedValue::Text(text) => (VALUE_TEXT, 0, FmStr::new(text)),
+            OwnedValue::Number(number) => (VALUE_NUMBER, *number, FmStr::EMPTY),
+        };
+        abi::FmValue { size: size_of::<abi::FmValue>(), kind, number, text }
+    };
+    values.iter().map(raw).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

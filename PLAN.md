@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 and 26.8 a look at it on a real display; next 26.9 (copy and move between real folders and nodes); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.9 a look at it on a real display, of 26.9 the throughput on real hardware; next 26.10 (other programs and drag out); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -157,8 +157,8 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
 - A call that takes a path takes the path of a node (`node_path` makes it from an address – root and chain –,
   `node_address` reads it). `navigate`, `select`, `refresh`, `nodes_changed`, `description_changed`, folder data and
   Copy path, `show_properties` and `show_preview` work with it; `open`, `open_with`, `set_favorite` and
-  `file_operation` answer `UNSUPPORTED` for a node until their sub-phase carries them there (26.9:
-  `file_operation` across roots; 26.10: `open_with`; 26.11: favorites). `open` of a node shows a container in the
+  `file_operation` answer `UNSUPPORTED` for a node until their sub-phase carries them there (`file_operation`
+  across roots; 26.10: `open_with`; 26.11: favorites). `open` of a node shows a container in the
   list and activates any other node (26.8).
 - Every request about a node is a job with a function of its own in the plugin's table (`children`, `describe`,
   `resolve`, `stat`, `read`, `write`) and is answered – during the call or later, from any thread – with the
@@ -194,8 +194,8 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   `plugins/vfs/cache` (copies in the temp folder that grow from the node's start as far as asked – `range` – or to
   its end – `fetch` –, at most 512 MiB kept, the copies unused longest go first; a copy is kept while the node's
   values stay the same). filemar's own previews, thumbnails (images, a setting that is off) and text viewer work
-  on them where no plugin answers for a node (`plugins/vfs/contents`, 26.7); transfers come in 26.9, other
-  programs in 26.10.
+  on them where no plugin answers for a node (`plugins/vfs/contents`, 26.7); transfers too (26.9), other
+  programs come in 26.10.
 - `host.read` reads a real file in the host process and asks filemar for a node; where the node's type cannot
   seek, filemar reads the node from its start into its cache only as far as the range needs and goes on from there
   for the next range. Its `job` argument ties a read to the job of the plugin it serves: cancelling that job ends
@@ -210,7 +210,6 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   the job's progress and a way to cancel in the status bar, and each plugin has a limit of open requests of a
   kind (one), so that a silent one holds up only requests to itself – an icon or a thumbnail over the limit is
   asked for again when it is drawn next.
-- `Writer` can go on at an offset (`CAN_SEEK`), which nothing calls yet (resume, 26.9).
 - The calls of API 0.8 that 0.9 replaces (`provide` for virtual folders and for the providers of real files,
   `FmColumn`) are in their 0.8 shape and serve the plugins of 0.8 until phase 27.
 
@@ -301,19 +300,27 @@ that reports progress has a card among the file operations with Pause and Cancel
 
 ### 26.9 – Copy and move between real folders and nodes
 
-Uses the streams of 26.4 and `stat`, `create`, `delete` and the reads; adds no request of its own. A container
-stands for a folder and a node with contents for a file; other nodes are neither a source nor a target.
+Done in core's file operation engine (`file_ops::nodes`, `file_ops::bridge`), the ABI, the SDK, the host and
+filemar (`plugins/vfs/transfers`), with unit tests and checked on Linux (headless sway, group `plugins`: the
+fixture's root `memxfer://`): a copy or move between two real folders keeps its code path; one with a node on
+either side goes through the nodes' streams – real files and folders into a container (written nodes of the first
+type its type creates that can be written, containers made with `create`), nodes out of their root into a real
+folder (named by their labels made valid for the file system) and between the roots of plugins. Two levels of one
+root stay the plugin's `transfer` (26.8). Cut, copy and paste and drags work in every direction (files and other
+roots' nodes are copied unless Shift is held); a container takes copies when its type creates a node type that
+can be written. New field kinds say what a value means: `FIELD_LENGTH` (the bytes a node holds: conflicts, the
+progress, Resume), `FIELD_CHANGED` and `FIELD_CREATED` (times a copy carries over; the file set uses all three);
+the last write of a node carries its values (`FmWriteRequest::values`), the times of a real file or another node
+in the fields of those kinds, and a node's times date its local copy. Conflicts offer Replace, Skip, Keep both and
+Resume, where the target is a shorter copy and both sides can start at an offset (`CAN_SEEK`); progress, Pause
+and Cancel as for any copy (a cancelled node is discarded, a cancelled local file never takes its place); a move
+removes each source once everything below it arrived (a container in one `delete`); no undo for what a node
+holds. IPC revision 24. Left:
 
-- [ ] A file system abstraction in filemar's file operation engine: local folders keep their current code path
-  (static dispatch, no regression), a plugin's root works through the jobs.
-- [ ] Copy / move local → root (upload), root → local (download) and between two plugins' roots; paste, drops and
-  cut / paste into and out of containers. Two levels of one root use `transfer` (26.8).
-- [ ] Conflicts (Replace, Skip, Keep both) with the target's values; progress, pause and cancel in the operations
-  panel; resume where the node type can (`CAN_SEEK`).
-- [ ] Times: a real file's times reach the plugin with the finish of the write, as values of the time fields of
-  the target's level (not a call of its own); a node's time fields set the times of its local copy.
-- [ ] The local name of a node copied or moved out: its id and label may hold characters Windows or Linux forbid.
-- [ ] Throughput measured on real hardware (test plugin against a local copy).
+- [ ] Throughput on real hardware (the self-test notes "copy through the file operations, 256 MiB: into a node …,
+  out of a node …"; debug build in the headless sway: 632 and 867 MiB/s).
+- [ ] A look at it on a real display: the conflict card with Resume, the badge of a drag of nodes into a real
+  folder and of files into a container.
 
 ### 26.10 – Other programs and drag out
 

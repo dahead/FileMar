@@ -5,7 +5,7 @@
 
 use super::tests::{exchange, load};
 use super::*;
-use crate::protocol::{Answer, Ask, AskWhat, Contribution, Value};
+use crate::protocol::{Answer, Ask, AskWhat, Contribution, OwnedValue, Value};
 use filemar_plugin_api::abi::{CAN_READ, CAN_SEEK, FmHostApi, FmPluginApi, FmStatus, WRITE_CREATE, WRITE_FINISH};
 use filemar_plugin_api::{
     Address, Answer as SdkAnswer, Bytes, Error, Host, Node, NodeType, Plugin, Profile as SdkProfile, ReadRequest, Root,
@@ -77,7 +77,8 @@ impl Plugin for Streams {
         if request.bytes != b"abc" {
             return SdkAnswer::Error("unexpected".into());
         }
-        self.host.info(&format!("{:?} {} {:?}", request.node.chain, request.offset, request.flags));
+        let flags = request.flags;
+        self.host.info(&format!("{:?} {} {:?} {:?}", request.node.chain, request.offset, flags, request.values));
         SdkAnswer::Now(())
     }
 }
@@ -104,7 +105,8 @@ fn stream_requests_reach_the_plugin_and_their_answers_filemar() {
         plugin: 1,
         ask: Ask { node: crate::protocol::Address::root("fs").child("e"), what },
     };
-    let write = AskWhat::Write { offset: 5, bytes: b"abc".to_vec().into(), flags: WRITE_CREATE | WRITE_FINISH };
+    let values = vec![OwnedValue::None, OwnedValue::Number(1_600_000_000), OwnedValue::Text("t".into())];
+    let write = AskWhat::Write { offset: 5, bytes: b"abc".to_vec().into(), flags: WRITE_CREATE | WRITE_FINISH, values };
     let requests = [
         spec,
         ask(3, AskWhat::Stat),
@@ -134,7 +136,8 @@ fn stream_requests_reach_the_plugin_and_their_answers_filemar() {
     assert_eq!(answer(4), Some(Answer::Bytes { bytes: said.as_bytes().to_vec().into(), end: false }));
     assert_eq!(answer(5), Some(Answer::Bytes { bytes: vec![9; 3].into(), end: true }));
     assert_eq!(answer(6), Some(Answer::Done));
-    let written = "[\"e\"] 5 WriteFlags { create: true, truncate: false, finish: true, discard: false }";
+    let written = "[\"e\"] 5 WriteFlags { create: true, truncate: false, finish: true, discard: false } \
+                   [None, Number(1600000000), Text(\"t\")]";
     assert!(sent.iter().any(|m| matches!(m, FromHost::Log { text, .. } if text == written)), "{sent:?}");
     for call in 3..=6 {
         assert!(sent.contains(&FromHost::Asked { call, taken: true }), "{call}: {sent:?}");

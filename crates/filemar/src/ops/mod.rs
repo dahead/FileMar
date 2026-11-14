@@ -180,7 +180,9 @@ impl Operations {
             }
         };
         let (trash, files) = (self.platform.trash(), self.platform.files());
-        let ctx = OpContext { case: self.case, trash, files, conflicts };
+        let (nodes, names) =
+            (std::sync::Arc::new(crate::plugins::vfs::transfers::PluginNodes), self.platform.name_rules());
+        let ctx = OpContext { case: self.case, trash, files, conflicts, nodes, names };
         let text = spec.text(self.platform.capabilities().trash_name);
         let job = match spec.start(conflict, ctx, self.platform) {
             Ok(job) => job,

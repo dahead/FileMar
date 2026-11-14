@@ -110,7 +110,7 @@ pub(super) unsafe extern "C" fn register_field(host: *mut c_void, field: *const 
     status(unsafe {
         (|| {
             let (ctx, f) = (context(host), read(field)?);
-            if f.kind > abi::FIELD_PATH || f.align > ALIGN_RIGHT || f.flags & !abi::FIELD_ALL != 0 {
+            if f.kind > abi::FIELD_CREATED || f.align > ALIGN_RIGHT || f.flags & !abi::FIELD_ALL != 0 {
                 return Err(FmStatus::UNSUPPORTED);
             }
             let field_id = id(f.id)?;

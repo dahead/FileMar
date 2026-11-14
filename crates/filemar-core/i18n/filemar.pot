@@ -539,6 +539,9 @@ msgstr ""
 msgid "Contains"
 msgstr ""
 
+msgid "Continue the existing file where it ends"
+msgstr ""
+
 msgid "Copied {}"
 msgstr ""
 
@@ -1022,6 +1025,9 @@ msgid "Folders and drives open in filemar instead of the system's file manager. 
 msgstr ""
 
 msgid "Folders cannot be hard-linked"
+msgstr ""
+
+msgid "Folders cannot be made in this folder."
 msgstr ""
 
 msgid "Folders keep the view you chose there last."
@@ -2691,6 +2697,9 @@ msgstr ""
 msgid "The package does not contain {}."
 msgstr ""
 
+msgid "The plugin of this item is not running."
+msgstr ""
+
 msgid "The plugin that shows this file did not answer."
 msgstr ""
 
@@ -2848,6 +2857,9 @@ msgid "This is the newest version."
 msgstr ""
 
 msgid "This item holds no text."
+msgstr ""
+
+msgid "This item holds nothing that can be copied."
 msgstr ""
 
 msgid "This item holds nothing that can be shown."

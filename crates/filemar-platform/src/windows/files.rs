@@ -101,6 +101,17 @@ impl Files for WindowsFiles {
         result.map_err(super::links::symlink_error)
     }
 
+    fn set_times(&self, path: &Path, modified: Option<std::time::SystemTime>, created: Option<std::time::SystemTime>) {
+        let mut times = FileTimes::new();
+        if let Some(time) = modified {
+            times = times.set_modified(time);
+        }
+        if let Some(time) = created {
+            times = times.set_created(time);
+        }
+        set_times(path, times);
+    }
+
     fn finish_folder(&self, _src: &Path, dst: &Path, meta: &Metadata) {
         let mut times = FileTimes::new();
         if let Ok(time) = meta.created() {

@@ -373,7 +373,7 @@ pub struct Field {
     pub id: String,
     pub title: String,
     pub description: String,
-    /// `FIELD_TEXT` … `FIELD_PATH`.
+    /// `FIELD_TEXT` … `FIELD_CREATED`.
     pub kind: u32,
     pub width: u32,
     pub align: u32,

@@ -539,6 +539,9 @@ msgstr "Verbinde …"
 msgid "Contains"
 msgstr "Inhalt"
 
+msgid "Continue the existing file where it ends"
+msgstr "Die vorhandene Datei dort fortsetzen, wo sie endet"
+
 msgid "Copied {}"
 msgstr "{} kopiert"
 
@@ -1023,6 +1026,9 @@ msgstr "Ordner und Laufwerke öffnen sich in filemar statt im Dateimanager des S
 
 msgid "Folders cannot be hard-linked"
 msgstr "Ordner können nicht hart verlinkt werden"
+
+msgid "Folders cannot be made in this folder."
+msgstr "In diesem Ordner können keine Ordner angelegt werden."
 
 msgid "Folders keep the view you chose there last."
 msgstr "Ordner behalten die Ansicht, die dort zuletzt gewählt wurde."
@@ -2691,6 +2697,9 @@ msgstr "Der ursprüngliche Name ist vergeben"
 msgid "The package does not contain {}."
 msgstr "Das Paket enthält {} nicht."
 
+msgid "The plugin of this item is not running."
+msgstr "Das Plugin dieses Elements läuft nicht."
+
 msgid "The plugin that shows this file did not answer."
 msgstr "Das Plugin, das diese Datei zeigt, hat nicht geantwortet."
 
@@ -2849,6 +2858,9 @@ msgstr "Das ist die neueste Version."
 
 msgid "This item holds no text."
 msgstr "Dieses Element enthält keinen Text."
+
+msgid "This item holds nothing that can be copied."
+msgstr "Dieses Element enthält nichts, was kopiert werden kann."
 
 msgid "This item holds nothing that can be shown."
 msgstr "Dieses Element enthält nichts, das angezeigt werden kann."
