@@ -61,8 +61,8 @@ pub use host::{
 pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Profile, Root, Value};
 pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle};
 pub use request::{
-    Answer, Bytes, Children, ChildrenRequest, DescribeRequest, ReadRequest, ResolveRequest, StatRequest, WriteFlags,
-    WriteRequest,
+    Answer, Bytes, Children, ChildrenRequest, DescribeRequest, Place, ReadRequest, ResolveRequest, StatRequest,
+    WriteFlags, WriteRequest,
 };
 
 /// Implementation details of [`export_plugin!`]; not part of the API.

@@ -40,7 +40,15 @@ pub const CAN_ALL: u32 = CAN_READ | CAN_WRITE | CAN_SEEK;
 /// Most bytes of one read's answer and of one write.
 pub const STREAM_CHUNK_MAX: usize = 16 << 20;
 
-/// The children of the container `node`.
+/// [`FmChildrenRequest::place`]: a list shows the children.
+pub const PLACE_LIST: u32 = 0;
+/// The navigation pane shows them: under a section ([`super::FmNodeSection`]) or under a node the user expanded
+/// there ([`super::NODE_HAS_CHILDREN`]).
+pub const PLACE_NAVIGATION: u32 = 1;
+
+/// The children of `node`: of a container for a list, of any node that says it has children for the navigation
+/// pane. A plugin may answer each place differently – every table for the list, the pinned ones for the pane. A
+/// place the plugin does not know is one it shows nothing in.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmChildrenRequest {
@@ -50,6 +58,8 @@ pub struct FmChildrenRequest {
     /// 0: a list shows the children for the first time (navigating to the container, also back and forward);
     /// 1: it shows them already and reads them again (the user refreshed, the plugin called `refresh`).
     pub refresh: u32,
+    /// `PLACE_*`: where the children are shown.
+    pub place: u32,
 }
 
 /// What `node` says about itself: asked when a list visits a container (once per visit, not on a refresh), and

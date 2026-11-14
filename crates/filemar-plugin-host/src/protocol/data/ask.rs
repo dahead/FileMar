@@ -16,9 +16,9 @@ pub struct Ask {
 /// The request; each takes the answers its documentation names, and [`Answer::Error`].
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AskWhat {
-    /// The children of the container: [`Answer::Nodes`] in batches or [`Answer::Message`]. `refresh`: the list
-    /// shows them already.
-    Children { refresh: bool },
+    /// The children of the node: [`Answer::Nodes`] in batches or [`Answer::Message`]. `refresh`: the list
+    /// shows them already; `place`: where they are shown (`PLACE_*`).
+    Children { refresh: bool, place: u32 },
     /// What the node says about itself: [`Answer::Description`].
     #[default]
     Describe,

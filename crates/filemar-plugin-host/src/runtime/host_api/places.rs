@@ -64,7 +64,7 @@ pub(super) unsafe extern "C" fn set_sidebar_entries(
                         icon: icon.to_owned(),
                         color: e.color,
                         color_dark: e.color_dark,
-                        node_type: String::new(),
+                        ..SidebarEntry::default()
                     })
                 })
                 .collect::<Result<Vec<_>, FmStatus>>()?;

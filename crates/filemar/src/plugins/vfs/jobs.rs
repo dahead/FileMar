@@ -65,8 +65,19 @@ pub fn about(path: &std::path::Path, what: AskWhat) -> Option<(&str, Ask)> {
     Some((node.plugin, Ask { node: Address { root: node.folder.to_owned(), chain }, what }))
 }
 
+/// What a running read is known by: its container, and for another place than a list that place (a plugin may
+/// answer each place differently).
+fn read_key(path: &str, ask: &Ask) -> String {
+    match ask.what {
+        AskWhat::Children { place, .. } if place != filemar_plugin_api::abi::PLACE_LIST => format!("{path}\0{place}"),
+        _ => path.to_owned(),
+    }
+}
+
 /// Reads the children of the container `path` of `plugin` with `ask`, or joins the read of them that runs.
 pub fn read(client: &ProviderClient, plugin: &str, path: &str, ask: Ask) -> Subscription {
+    let key = read_key(path, &ask);
+    let path = key.as_str();
     let (tx, rx) = channel();
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let subscription = Subscription { rx, path: path.to_owned(), id, client: client.clone() };

@@ -225,6 +225,10 @@ pub struct SidebarEntry {
     pub color_dark: u32,
     /// The entry is a node of this type of the plugin's (a section that shows a node's children); empty: no node.
     pub node_type: String,
+    /// A node that is a container: a click shows its children in the list.
+    pub container: bool,
+    /// A node that has children the navigation pane can show (`NODE_HAS_CHILDREN`): it expands.
+    pub has_children: bool,
 }
 
 /// See `filemar_plugin_api::abi::FmFolderData`.

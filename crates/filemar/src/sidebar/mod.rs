@@ -96,9 +96,18 @@ pub struct PluginRow {
     pub color_dark: Option<gpui::Rgba>,
     /// The row is a node of this type of the plugin's.
     pub node_type: Option<String>,
+    /// A node that is a container: a click shows its children in the list.
+    pub container: bool,
+    /// A node that expands into children the pane shows.
+    pub has_children: bool,
 }
 
 impl PluginRow {
+    /// A node that is no container: nothing to show in the list.
+    pub fn inert(&self) -> bool {
+        self.node_type.is_some() && !self.container
+    }
+
     /// The entry's dot color in a light or dark theme.
     pub fn color(&self, dark: bool) -> Option<gpui::Rgba> {
         if dark { self.color_dark.or(self.color) } else { self.color }
@@ -154,6 +163,9 @@ pub struct Sidebar {
     pub tree: Tree,
     /// [`Tree::expanded_version`] of the folders the watcher was last given.
     pub watched_version: u64,
+    /// Expanded nodes of plugins whose children nobody asked for yet (their plugin started again): the window
+    /// asks.
+    pub unread_nodes: Vec<PathBuf>,
 }
 
 impl Sidebar {
@@ -233,20 +245,47 @@ impl Sidebar {
             }
             self.entries.push(Entry::PluginHeader(section.serial, section.title.clone(), section.key.clone()));
             for e in section.entries.iter() {
-                let plugin = PluginRow {
-                    section: section.serial,
-                    plugin: section.plugin.clone(),
-                    tooltip: e.tooltip.clone(),
-                    icon: e.icon.clone(),
-                    color: e.color,
-                    color_dark: e.color_dark,
-                    node_type: e.node_type.clone(),
-                };
-                let row = Row {
-                    plugin: Some(std::sync::Arc::new(plugin)),
-                    ..plain_row(Section::Plugins, e.label.clone(), e.path.clone())
-                };
-                self.entries.push(Entry::Row(row));
+                self.push_plugin_entry(section, e, 0, places);
+            }
+        }
+    }
+
+    /// Appends the row of a plugin's entry and, while its node is expanded, the rows of the node's children
+    /// (recursively).
+    fn push_plugin_entry(
+        &mut self,
+        section: &crate::plugins::places::PluginSection,
+        e: &crate::plugins::places::PluginEntry,
+        indent: u8,
+        places: &crate::plugins::places::Places,
+    ) {
+        let plugin = PluginRow {
+            section: section.serial,
+            plugin: section.plugin.clone(),
+            tooltip: e.tooltip.clone(),
+            icon: e.icon.clone(),
+            color: e.color,
+            color_dark: e.color_dark,
+            node_type: e.node_type.clone(),
+            container: e.container,
+            has_children: e.has_children && !places.is_leaf(&e.path),
+        };
+        let row = Row {
+            plugin: Some(std::sync::Arc::new(plugin)),
+            indent,
+            sub: indent > 0,
+            ..plain_row(Section::Plugins, e.label.clone(), e.path.clone())
+        };
+        self.entries.push(Entry::Row(row));
+        if !e.has_children || indent >= tree::MAX_DEPTH || !self.tree.is_node_expanded(&e.path) {
+            return;
+        }
+        if !places.shows_children(&e.path) {
+            self.unread_nodes.push(e.path.clone());
+        }
+        if let Some(children) = places.children(&e.path) {
+            for child in children.iter() {
+                self.push_plugin_entry(section, child, indent + 1, places);
             }
         }
     }

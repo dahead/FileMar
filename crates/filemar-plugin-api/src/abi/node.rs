@@ -110,7 +110,8 @@ pub struct FmValue {
 
 /// [`FmNode::flags`]: shown only with "Hidden items".
 pub const NODE_HIDDEN: u32 = 1 << 0;
-/// The node has children the navigation pane's tree can show.
+/// The node has children the navigation pane's tree can show: it can be expanded there, and filemar asks for them
+/// ([`super::FmChildrenRequest`] with [`super::PLACE_NAVIGATION`]) – a container or not.
 pub const NODE_HAS_CHILDREN: u32 = 1 << 1;
 /// All node flags this API version knows.
 pub const NODE_ALL: u32 = NODE_HIDDEN | NODE_HAS_CHILDREN;

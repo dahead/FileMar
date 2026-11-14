@@ -183,6 +183,13 @@ pub enum HostEvent {
         section: String,
         entries: Vec<SidebarEntry>,
     },
+    /// The children of the plugin's node `node` as the navigation pane shows them below it (made by filemar from
+    /// the plugin's answer, not sent by the host).
+    NodeChildren {
+        plugin: String,
+        node: String,
+        entries: Vec<SidebarEntry>,
+    },
     /// Entries of the plugin's level `path` changed (API 0.9).
     NodesChanged {
         plugin: String,

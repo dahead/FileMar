@@ -11,7 +11,7 @@ use filemar_core::listing::{
     ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta, Listing, MISSING_CREATED, MISSING_MODIFIED, MISSING_SIZE,
 };
 use filemar_core::virtual_folder;
-use filemar_plugin_api::abi::NODE_HIDDEN;
+use filemar_plugin_api::abi::{NODE_HIDDEN, PLACE_LIST};
 use filemar_plugin_host::client::{Answer, AskWhat, IS_CONTAINER, JobMsg, NodeList, NodeParts, Value};
 use std::collections::HashSet;
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
@@ -200,7 +200,9 @@ fn read_level(
     };
     let not_listed = || filemar_core::tf!("The plugin “{}” did not list this folder.", parts.plugin);
     let first = reason == filemar_plugin_api::abi::PROVIDE_FIRST;
-    let Some((_, ask)) = crate::plugins::vfs::jobs::about(folder, AskWhat::Children { refresh: !first }) else {
+    let Some((_, ask)) =
+        crate::plugins::vfs::jobs::about(folder, AskWhat::Children { refresh: !first, place: PLACE_LIST })
+    else {
         return;
     };
     // Both requests go out at once; the description is short and comes first.

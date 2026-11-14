@@ -29,6 +29,30 @@ pub struct ChildrenRequest {
     pub node: Address,
     /// The list shows the children already and reads them again; false: it shows them for the first time.
     pub refresh: bool,
+    /// Where the children are shown.
+    pub place: Place,
+}
+
+/// Where the children a plugin is asked for are shown ([`ChildrenRequest::place`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Place {
+    /// A list.
+    #[default]
+    List,
+    /// The navigation pane: under a section that shows a node's children, or under a node expanded there.
+    Navigation,
+    /// A place this version of the SDK does not know: show nothing there.
+    Other(u32),
+}
+
+impl Place {
+    fn from_abi(place: u32) -> Place {
+        match place {
+            abi::PLACE_LIST => Place::List,
+            abi::PLACE_NAVIGATION => Place::Navigation,
+            other => Place::Other(other),
+        }
+    }
 }
 
 /// What [`crate::Plugin::children`] answers.
@@ -128,7 +152,8 @@ impl ChildrenRequest {
         // SAFETY: forwarded.
         unsafe {
             let r = read(raw)?;
-            Some(ChildrenRequest { job: r.job, node: address(&r.node)?, refresh: r.refresh != 0 })
+            let place = Place::from_abi(r.place);
+            Some(ChildrenRequest { job: r.job, node: address(&r.node)?, refresh: r.refresh != 0, place })
         }
     }
 }

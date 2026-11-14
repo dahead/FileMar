@@ -11,8 +11,9 @@ use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
 use filemar_core::i18n::t;
 use gpui::{
-    AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, BorrowAppContext as _, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 
 impl Root {
@@ -260,6 +261,8 @@ impl Root {
         let drop_folder = (!row.unreachable && !row.file && !filemar_core::virtual_folder::is_virtual(&row.path))
             .then(|| row.path.clone());
         let file = row.file;
+        // A node that is no container has nothing to show in the list.
+        let inert = row.plugin.as_ref().is_some_and(|e| e.inert());
         let el = div()
             .id(("side_row", index))
             .flex()
@@ -273,17 +276,17 @@ impl Root {
             .pr(px(6.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .when_some(fill, |d, f| d.bg(f))
-            .when(!current, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.08))))
+            .when(!current && !inert, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.08))))
             .when(focused, |d| d.border_1().border_color(p.accent))
             // No path tooltip over an open context menu.
             .when(self.menu.is_none(), |d| d.tooltip(Tooltip::text(tip)))
-            .when(!current, |d| {
+            .when(!current && !inert, |d| {
                 d.on_click(cx.listener(move |root, _, window, cx| {
                     let action = if file { SideAction::OpenFile(go.clone()) } else { SideAction::Go(go.clone()) };
                     root.side_action(action, window, cx)
                 }))
             })
-            .when(!file, |d| {
+            .when(!file && !inert, |d| {
                 d.on_mouse_up(
                     MouseButton::Middle,
                     cx.listener(move |root, _, window, cx| {
@@ -313,8 +316,12 @@ impl Root {
         crate::drop::target(el, drop_folder, mix(p.content, p.accent, 0.28)).into_any_element()
     }
 
-    /// Whether `row` can expand into its subfolders (real folders not known to have none).
+    /// Whether `row` can expand: into its subfolders (real folders not known to have none), or a plugin's node
+    /// into the children the pane shows.
     pub(super) fn expandable(&self, row: &Row) -> bool {
+        if let Some(plugin) = &row.plugin {
+            return plugin.has_children;
+        }
         !row.file
             && row.plugin.is_none()
             && !row.dim
@@ -329,17 +336,37 @@ impl Root {
         if !self.expandable(row) {
             return slot.into_any_element();
         }
-        let open = self.chrome.sidebar.tree.is_expanded(row.section, &row.path);
+        let node = row.plugin.is_some();
+        let tree = &self.chrome.sidebar.tree;
+        let open = if node { tree.is_node_expanded(&row.path) } else { tree.is_expanded(row.section, &row.path) };
         let (section, path) = (row.section, row.path.clone());
         slot.rounded(px(3.0))
             .hover(|s| s.bg(mix(p.content, p.text, 0.12)))
             .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0, p.text_secondary))
             .on_click(cx.listener(move |root, _, _, cx| {
                 cx.stop_propagation();
-                root.chrome.sidebar.tree.toggle(section, &path);
+                root.expand_side_row(section, &path, node, !open, cx);
                 cx.notify();
             }))
             .into_any_element()
+    }
+
+    /// Expands (`open`) or collapses a row of the pane: a folder into its subfolders, a plugin's node (`node`)
+    /// into its children, which its plugin is asked for.
+    fn expand_side_row(
+        &mut self,
+        section: Section,
+        path: &std::path::Path,
+        node: bool,
+        open: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let tree = &mut self.chrome.sidebar.tree;
+        if !node {
+            tree.set_expanded(section, path, open);
+        } else if tree.set_node_expanded(path, open) && open {
+            cx.update_global::<Shared, _>(|shared, _| shared.plugins.expand_node(path));
+        }
     }
 
     /// A folder changed (the watcher): the tree's rows and the subfolder pickers follow.
@@ -356,6 +383,14 @@ impl Root {
 
     /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
     fn read_tree_folders(&mut self, cx: &mut Context<Self>) {
+        let unread = std::mem::take(&mut self.chrome.sidebar.unread_nodes);
+        if !unread.is_empty() {
+            cx.defer(move |cx| {
+                cx.update_global::<Shared, _>(|shared, _| {
+                    unread.iter().for_each(|node| shared.plugins.expand_node(node))
+                });
+            });
+        }
         let shared = Shared::get(cx);
         let (reader, hidden) = (shared.platform.dir_reader(), shared.settings.show_hidden);
         let wanted = self.chrome.sidebar.tree.take_wanted(hidden);
@@ -411,12 +446,12 @@ impl Root {
                 if let Some(row) = side.focused_row().cloned()
                     && (!open || self.expandable(&row))
                 {
-                    self.chrome.sidebar.tree.set_expanded(row.section, &row.path, open);
+                    self.expand_side_row(row.section, &row.path, row.plugin.is_some(), open, cx);
                 }
             }
             "end" => side.move_focus(None, true),
             "enter" | "space" => {
-                if let Some(row) = side.focused_row() {
+                if let Some(row) = side.focused_row().filter(|r| !r.plugin.as_ref().is_some_and(|e| e.inert())) {
                     let path = row.path.clone();
                     let action = if row.file { SideAction::OpenFile(path) } else { SideAction::Go(path) };
                     self.side_action(action, window, cx);

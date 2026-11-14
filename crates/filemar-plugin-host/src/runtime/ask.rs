@@ -20,12 +20,13 @@ pub(super) fn ask(running: &Running, call: CallId, ask: &Ask) -> bool {
     // SAFETY (every call below): a live plugin table; the request and everything it points to live for the call;
     // only this thread calls the plugin.
     let status = match &ask.what {
-        AskWhat::Children { refresh } => {
+        AskWhat::Children { refresh, place } => {
             let request = FmChildrenRequest {
                 size: size_of::<FmChildrenRequest>(),
                 job: call,
                 node,
                 refresh: u32::from(*refresh),
+                place: *place,
             };
             match api.children {
                 Some(children) => unsafe { children(api.plugin, &request) },

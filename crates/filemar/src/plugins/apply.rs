@@ -64,11 +64,19 @@ impl Plugins {
                 self.places.set_entries(&plugin, &section, entries, &self.view);
                 return Some(Notice::Repaint);
             }
+            HostEvent::NodeChildren { plugin, node, entries } => {
+                self.places.set_children(&plugin, &node, entries, &self.view);
+                return Some(Notice::Repaint);
+            }
             HostEvent::CallDone { call, ok } => return self.call_done(call, ok),
             HostEvent::NodesChanged { plugin, path, added, changed, removed } => {
                 // The sections that show the node's children read them again.
                 for section in self.places.showing(&plugin, &path) {
-                    self.load_section(&plugin, section, Some(path.clone()));
+                    self.load_section(&plugin, Some(section), Some(path.clone()));
+                }
+                // So does the navigation pane, where the node is expanded.
+                if self.places.shows_children(std::path::Path::new(&path)) {
+                    self.load_section(&plugin, None, Some(path.clone()));
                 }
                 return Some(Notice::EntriesChanged { plugin, path, added, changed, removed });
             }
@@ -172,10 +180,20 @@ impl Plugins {
     }
 
     /// Reads the children of `node` for `plugin`'s navigation pane section `section` (nothing for a section
-    /// whose entries the plugin sets).
-    fn load_section(&self, plugin: &str, section: String, node: Option<String>) {
+    /// whose entries the plugin sets), or (`None`) for the node expanded in the pane.
+    fn load_section(&self, plugin: &str, section: Option<String>, node: Option<String>) {
         if let (Some(node), Some(events)) = (node, self.events.clone()) {
             super::sections::load(plugin.to_owned(), section, node, events);
+        }
+    }
+
+    /// A window expanded the plugin's node `node` in its navigation pane: its children are read – what was read
+    /// before shows until then – and are the same in every window.
+    pub fn expand_node(&mut self, node: &std::path::Path) {
+        let plugin = filemar_core::virtual_folder::plugin_folder(node).map(|f| f.plugin.to_owned());
+        if let (Some(plugin), Some(path)) = (plugin, node.to_str()) {
+            self.places.want_children(node);
+            self.load_section(&plugin, None, Some(path.to_owned()));
         }
     }
 
@@ -192,7 +210,7 @@ impl Plugins {
             Contribution::SidebarSection { id, title, node } => {
                 let node = Some(node).filter(|n| !n.is_empty());
                 self.places.add_section(plugin, id.clone(), title, node.clone());
-                self.load_section(plugin, id, node);
+                self.load_section(plugin, Some(id), node);
             }
             Contribution::NodeType(node_type) => {
                 super::vfs::types::set(plugin, node_type);

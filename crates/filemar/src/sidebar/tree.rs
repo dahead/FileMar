@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 pub const MAX_CHILDREN: usize = 500;
 
 /// Deepest level a tree row can have (the indent is a `u8`, and deeper trees do not fit the pane anyway).
-const MAX_DEPTH: u8 = 32;
+pub(super) const MAX_DEPTH: u8 = 32;
 
 #[derive(Default)]
 pub struct Tree {
@@ -31,6 +31,9 @@ pub struct Tree {
     pub version: u64,
     /// Whether hidden folders were included when the subfolders were read.
     hidden: bool,
+    /// The plugins' nodes expanded in this pane, each held while it is (its plugin hears when no list and no pane
+    /// shows its children any more). Their children are the plugins' sections' matter, the same in every window.
+    nodes: HashMap<PathBuf, Option<crate::plugins::vfs::Hold>>,
 }
 
 /// A folder whose subfolders are to be read.
@@ -58,6 +61,25 @@ impl Wanted {
 impl Tree {
     pub fn is_expanded(&self, section: Section, path: &Path) -> bool {
         self.expanded.contains(&(section, path.to_path_buf()))
+    }
+
+    /// Whether the plugin's node `path` is expanded.
+    pub fn is_node_expanded(&self, path: &Path) -> bool {
+        self.nodes.contains_key(path)
+    }
+
+    /// Expands (`true`) or collapses a plugin's node; false when it already was so.
+    pub fn set_node_expanded(&mut self, path: &Path, open: bool) -> bool {
+        if self.is_node_expanded(path) == open {
+            return false;
+        }
+        if open {
+            self.nodes.insert(path.to_path_buf(), crate::plugins::vfs::Hold::new(path));
+        } else {
+            self.nodes.remove(path);
+        }
+        self.version += 1;
+        true
     }
 
     /// Whether the folder is known to have no subfolders (no expander).
@@ -262,6 +284,53 @@ mod tests {
         tree.toggle(Section::Favorites, Path::new("/x"));
         assert_eq!(tree.take_wanted(false), [Wanted::all(PathBuf::from("/x"))]);
         assert_eq!(tree.watched(), [PathBuf::from("/x")]);
+    }
+
+    #[test]
+    fn an_expanded_node_of_a_plugin_shows_its_children_below_it() {
+        use crate::plugins::places::Places;
+        use filemar_plugin_host::client::SidebarEntry;
+        let node = |id: &str, has_children| SidebarEntry {
+            label: id.to_owned(),
+            path: filemar_core::chain::path("tree-test", "db", &[id]),
+            node_type: "table".into(),
+            container: true,
+            has_children,
+            ..SidebarEntry::default()
+        };
+        let (view, mut places) = (Default::default(), Places::default());
+        places.add_section("tree-test", "tables".into(), "Tables".into(), None);
+        places.set_entries("tree-test", "tables", vec![node("users", true), node("log", false)], &view);
+        let mut settings = filemar_core::settings::Settings::default();
+        settings.pinned_folders.clear();
+        let (net, pins) = (Default::default(), Default::default());
+        let case = filemar_core::paths::PathCase::Sensitive;
+        let rows = |side: &mut Sidebar, places: &Places| {
+            let sources =
+                super::super::Sources { locations: None, net: &net, pins: &pins, bookmarks: None, places, case };
+            side.sync(&settings, 0, &sources);
+            let plugin = side.visible_rows().filter(|r| r.plugin.is_some());
+            plugin.map(|r| (r.name.to_string(), r.indent)).collect::<Vec<_>>()
+        };
+        let mut side = Sidebar::default();
+        assert_eq!(rows(&mut side, &places), [("users".to_owned(), 0), ("log".to_owned(), 0)]);
+        let users = PathBuf::from(filemar_core::chain::path("tree-test", "db", &["users"]));
+        assert!(side.tree.set_node_expanded(&users, true) && !side.tree.set_node_expanded(&users, true));
+        // Nobody asked for the children yet: the window does, and the rows follow when they are read.
+        assert_eq!(rows(&mut side, &places).len(), 2);
+        assert_eq!(std::mem::take(&mut side.unread_nodes), std::slice::from_ref(&users));
+        places.want_children(&users);
+        places.set_children("tree-test", users.to_str().unwrap(), vec![node("users|r1", false)], &view);
+        let shown = rows(&mut side, &places);
+        assert_eq!(shown, [("users".to_owned(), 0), ("users|r1".to_owned(), 1), ("log".to_owned(), 0)]);
+        assert!(side.unread_nodes.is_empty());
+        // A node found to have no children loses its expander.
+        places.set_children("tree-test", users.to_str().unwrap(), Vec::new(), &view);
+        rows(&mut side, &places);
+        let expands = |side: &Sidebar| side.visible_rows().find_map(|r| r.plugin.as_ref().map(|p| p.has_children));
+        assert_eq!(expands(&side), Some(false));
+        side.tree.set_node_expanded(&users, false);
+        assert_eq!(rows(&mut side, &places).len(), 2);
     }
 
     /// The tree showed the subfolders as they were when the folder was expanded, for good.

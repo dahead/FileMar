@@ -140,7 +140,7 @@ fn types_profiles_paths_and_jobs_reach_filemar() {
     let requests = [
         spec,
         ask(3, AskWhat::Describe),
-        ask(4, AskWhat::Children { refresh: false }),
+        ask(4, AskWhat::Children { refresh: false, place: 0 }),
         ask(5, AskWhat::Resolve { text: "x".into() }),
     ];
     let sent = exchange(&requests);
