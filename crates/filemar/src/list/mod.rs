@@ -26,6 +26,7 @@ mod links;
 mod loader;
 mod loader_vfs;
 mod nav;
+mod node_ops;
 mod node_order;
 mod ops_api;
 mod paint;
@@ -112,6 +113,8 @@ pub enum ListEvent {
     /// Opening this many files at once waits for confirmation: ask, then call
     /// [`FileList::open_selected_confirmed`].
     ConfirmOpen(usize),
+    /// Open this node of a plugin, whose contents can be read, in a tab of its own.
+    OpenNode(PathBuf),
 }
 
 impl EventEmitter<ListEvent> for FileList {}
@@ -133,6 +136,8 @@ pub struct FileList {
     hold: Option<crate::plugins::vfs::Hold>,
     /// A plugin's virtual folder: what a running read listed, the selection to restore, the folders shown.
     vfolder: plugin_folder::PluginFolderState,
+    /// A plugin's nodes: the node to select once shown, the query its plugin searched for.
+    nodes: node_ops::NodeOpsState,
     /// Sorted by this plugin column (settings key) while it exists; `sort` gives the direction.
     plugin_sort: Option<String>,
     /// "Group by" a plugin column (from the settings).
@@ -282,6 +287,7 @@ impl FileList {
             level: level::Level::default(),
             hold: None,
             vfolder: Default::default(),
+            nodes: Default::default(),
             plugin_sort: None,
             group_by_plugin: settings.group_by_plugin.clone(),
             view: Vec::new(),

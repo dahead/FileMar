@@ -71,6 +71,7 @@ impl Plugins {
                         let title = filemar_core::tf!("Waiting for {} …", self.name(&plugin));
                         self.notes.start(super::waits::KEY, id, title, true, true);
                     }
+                    WaitState::Card(title) => self.notes.start_operation(super::waits::KEY, id, title),
                     WaitState::Progress(p) => self.notes.update(super::waits::KEY, id, p.fraction as f32, p.item),
                     WaitState::Over => self.notes.end(super::waits::KEY, id),
                 }
@@ -170,6 +171,7 @@ impl Plugins {
         super::vfs::profiles::remove(plugin, None);
         super::vfs::types::remove(plugin, None);
         super::vfs::levels::forget(plugin);
+        super::vfs::kinds::forget(plugin);
         self.notes.remove_plugin(plugin);
         self.images_changed |= providers::remove(plugin, None);
     }

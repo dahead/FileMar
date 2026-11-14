@@ -45,14 +45,9 @@ impl Root {
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
         let folder = paths[0].parent().map_or(shown, |p| p.to_path_buf());
         CutMark::set(cut.then_some((folder, names)), cx);
-        let what = filemar_core::tn!("{} item", "{} items", count);
-        let message = match (cut, Command::get(Cmd::Paste).shortcut_label()) {
-            (true, Some(keys)) => tf!("Cut {} – paste with {}", what, keys),
-            (false, Some(keys)) => tf!("Copied {} – paste with {}", what, keys),
-            (true, None) => tf!("Cut {}", what),
-            (false, None) => tf!("Copied {}", what),
-        };
-        self.show_message(message, false, cx);
+        // Files are on the clipboard now, not a plugin's nodes.
+        super::node_commands::NodeClip::clear(cx);
+        self.show_message(clipboard_message(count, cut), false, cx);
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel::<String>();
         let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
@@ -164,6 +159,17 @@ impl Root {
                 let _ = platform.set_clipboard_files(&[], false);
             });
         }
+    }
+}
+
+/// "Copied 3 items – paste with Ctrl+V": what the status bar says after Cut or Copy.
+pub(super) fn clipboard_message(count: usize, cut: bool) -> String {
+    let what = filemar_core::tn!("{} item", "{} items", count);
+    match (cut, Command::get(Cmd::Paste).shortcut_label()) {
+        (true, Some(keys)) => tf!("Cut {} – paste with {}", what, keys),
+        (false, Some(keys)) => tf!("Copied {} – paste with {}", what, keys),
+        (true, None) => tf!("Cut {}", what),
+        (false, None) => tf!("Copied {}", what),
     }
 }
 

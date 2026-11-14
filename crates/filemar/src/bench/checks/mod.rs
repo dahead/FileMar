@@ -23,6 +23,7 @@ mod plugins_vfs_files;
 mod plugins_vfs_list;
 mod plugins_vfs_look;
 mod plugins_vfs_nodes;
+mod plugins_vfs_ops;
 mod plugins_vfs_recut;
 mod plugins_vfs_stream;
 mod plugins_viewer;

@@ -63,7 +63,7 @@ pub(super) unsafe extern "C" fn open(host: *mut c_void, path: FmStr) -> FmStatus
             if path.is_empty() {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
-            ctx.act(Action::Open(super::args::real(path)?.to_owned()));
+            ctx.act(Action::Open(path.to_owned()));
             Ok(())
         })()
     })

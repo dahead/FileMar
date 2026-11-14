@@ -80,7 +80,10 @@ impl FileList {
     }
 
     fn find_drop_target(&mut self, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
-        if !self.body.contains(p) || !self.accepts_new_items() {
+        // A plugin's container takes its plugin's nodes (which ones is the drag's matter), nothing else.
+        let nodes = dragged.first().is_some_and(|d| filemar_core::virtual_folder::vfs_level(d).is_some());
+        let takes_nodes = nodes && self.in_vfs_level() && !self.is_container_searched();
+        if !self.body.contains(p) || !(self.accepts_new_items() || takes_nodes) {
             return None;
         }
         self.drag_scroll(p);

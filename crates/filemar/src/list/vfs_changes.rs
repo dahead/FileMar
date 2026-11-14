@@ -103,9 +103,11 @@ impl FileList {
         for snapshot in self.cache.iter_mut().filter(|s| s.folder_is(path)) {
             snapshot.take_changes(path, added, changed, removed);
         }
-        if self.folder.to_str() != Some(path) || self.loader.is_some() || self.search.is_some() {
-            if self.folder.to_str() == Some(path) && self.loader.is_some() {
-                // A read in progress may or may not contain the changes: read once more afterwards.
+        let searched = self.is_container_searched();
+        if self.folder.to_str() != Some(path) || self.loader.is_some() || self.search.is_some() || searched {
+            if self.folder.to_str() == Some(path) && (self.loader.is_some() || searched) {
+                // A read in progress may or may not contain the changes, and what a search found may no longer
+                // match: read once more afterwards.
                 self.stale = true;
             }
             return;
@@ -125,6 +127,8 @@ impl FileList {
         self.order = (0..self.listing.len() as u32).filter(|&i| !self.listing.item(i as usize).is_removed()).collect();
         self.reset_names();
         self.resort();
+        // The node an operation answered may have arrived with these changes.
+        self.select_answered_node(cx);
         cx.notify();
     }
 }

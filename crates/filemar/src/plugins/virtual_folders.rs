@@ -139,6 +139,12 @@ pub fn profile_id(path: &Path) -> Option<String> {
     read(|t| find(t, &parts).map(|e| e.folder.profile.clone()))
 }
 
+/// The id of the node type of the root that `path` lies in.
+pub fn root_type(path: &Path) -> Option<String> {
+    let parts = virtual_folder::vfs_level(path)?;
+    read(|t| find(t, &parts).map(|e| e.folder.node_type.clone()))
+}
+
 /// What a plugin lists in its virtual folder.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Listed {

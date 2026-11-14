@@ -28,6 +28,8 @@ pub struct LevelHead {
     pub path_field: Option<usize>,
     /// A message instead of nodes, and the id of the plugin's command shown as its button.
     pub message: Option<(String, String)>,
+    /// The id of the container's own node type (what can be done in it); empty: its plugin did not say.
+    pub container_type: String,
 }
 
 impl LevelHead {
@@ -55,8 +57,8 @@ pub struct ShownType {
     pub label: String,
     pub icon: String,
     pub overlay: String,
-    /// filemar may read what a node of the type holds.
-    pub can_read: bool,
+    /// What filemar may ask of a node of the type (`CAN_*`).
+    pub capabilities: u32,
 }
 
 /// The nodes of the shown plugin folder.
@@ -109,7 +111,7 @@ impl Level {
                 label: t.label.clone(),
                 icon: t.icon.clone(),
                 overlay: t.overlay.clone(),
-                can_read: t.capabilities & filemar_plugin_api::abi::CAN_READ != 0,
+                capabilities: t.capabilities,
             };
             registered.map(shown).unwrap_or_default()
         };
@@ -119,6 +121,11 @@ impl Level {
     /// What the type of node `i` shows.
     fn shown_type(&self, i: usize) -> Option<&ShownType> {
         self.types.get(usize::from(self.entries.nodes.get(i)?.node_type))
+    }
+
+    /// The `CAN_*` flags of the type of node `i`.
+    pub fn capabilities(&self, i: usize) -> u32 {
+        self.shown_type(i).map_or(0, |t| t.capabilities)
     }
 
     /// The real path node `i` stands for; empty: none.
@@ -280,7 +287,7 @@ impl FileList {
         if !self.is_virtual_entry(i) {
             return None;
         }
-        let own = self.level.shown_type(i).is_some_and(|t| t.can_read);
+        let own = self.node_can(i, filemar_plugin_api::abi::CAN_READ);
         let about = About::node(std::path::Path::new(""), ext);
         if !own && !providers::has(filemar_plugin_api::abi::PROVIDER_THUMBNAIL, &about) {
             return None;

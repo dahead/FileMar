@@ -97,7 +97,9 @@ pub struct FmHostApi {
     /// Reads the lists showing `folder` again (empty: the active list of the window the user works in). A virtual
     /// folder of the plugin without an argument refreshes it with every argument.
     pub refresh: unsafe extern "C" fn(host: *mut c_void, folder: FmStr) -> FmStatus,
-    /// Opens a file with its default application, or shows a folder in the active list.
+    /// Opens a file with its default application, or shows a folder in the active list. The path of a node (API
+    /// 0.9): a container is shown in the active list, any other node is activated as a double click on it is (its
+    /// plugin's activation where its type has [`CAN_ACTIVATE`], else what it holds in a tab of its own).
     pub open: unsafe extern "C" fn(host: *mut c_void, path: FmStr) -> FmStatus,
     /// Runs a file operation with filemar's engine (progress, conflicts, undo); returns its id (0: refused, e.g. an
     /// invalid argument or a kind this filemar does not support). The result comes as an `EVENT_OPERATION` event with

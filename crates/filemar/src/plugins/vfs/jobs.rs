@@ -65,11 +65,12 @@ pub fn about(path: &std::path::Path, what: AskWhat) -> Option<(&str, Ask)> {
     Some((node.plugin, Ask { node: Address { root: node.folder.to_owned(), chain }, what }))
 }
 
-/// What a running read is known by: its container, and for another place than a list that place (a plugin may
-/// answer each place differently).
+/// What a running read is known by: its container, for another place than a list that place (a plugin may
+/// answer each place differently), and for a search its query.
 fn read_key(path: &str, ask: &Ask) -> String {
-    match ask.what {
-        AskWhat::Children { place, .. } if place != filemar_plugin_api::abi::PLACE_LIST => format!("{path}\0{place}"),
+    match &ask.what {
+        AskWhat::Children { place, .. } if *place != filemar_plugin_api::abi::PLACE_LIST => format!("{path}\0{place}"),
+        AskWhat::Search { query } => format!("{path}\0?{query}"),
         _ => path.to_owned(),
     }
 }

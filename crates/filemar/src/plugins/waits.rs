@@ -1,7 +1,9 @@
 //! Waits for a plugin's answer that take long. No request to a plugin has a time limit: a wait ends with the
 //! answer, with its reason (the selection moved on, the tab closed, the folder was left) or with the user's
 //! Cancel. A wait longer than [`SHOW_AFTER`] shows in the status bar of every window as "Waiting for <plugin> …"
-//! with the job's progress and a ✕ that gives it up ([`super::notes`], a status bar progress of [`KEY`]).
+//! with the job's progress and a ✕ that gives it up ([`super::notes`], a status bar progress of [`KEY`]). A wait
+//! for an operation the user started ([`Wait::operation`]) becomes a card among the file operations once its
+//! plugin reports progress, with Pause and Cancel.
 //!
 //! Each plugin also has a limit of open requests about files and nodes ([`Slot`]), so that a silent plugin holds
 //! up only requests to itself and never every worker of a pool.
@@ -24,6 +26,8 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 static EVENTS: Mutex<Option<EventSender>> = Mutex::new(None);
 /// The shown waits the user gave up.
 static CANCELLED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+/// The shown operations the user paused.
+static PAUSED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 /// The open requests: (plugin, kind).
 static OPEN: Mutex<Vec<(String, u32)>> = Mutex::new(Vec::new());
 
@@ -47,18 +51,43 @@ pub fn cancel(id: u64) {
     lock(&CANCELLED).push(id);
 }
 
+/// The user paused or resumed the operation of the shown wait `id`.
+pub fn pause(id: u64, paused: bool) {
+    let mut list = lock(&PAUSED);
+    list.retain(|known| *known != id);
+    if paused {
+        list.push(id);
+    }
+}
+
 /// One wait for an answer of `plugin`, from its start to its drop.
 pub struct Wait {
     id: u64,
     plugin: String,
     since: Instant,
     shown: Cell<bool>,
+    /// An operation: the title of its card, until the card is shown.
+    card: std::cell::RefCell<Option<String>>,
 }
 
 impl Wait {
     pub fn new(plugin: &str) -> Wait {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        Wait { id, plugin: plugin.to_owned(), since: Instant::now(), shown: Cell::new(false) }
+        let (shown, card) = (Cell::new(false), std::cell::RefCell::new(None));
+        Wait { id, plugin: plugin.to_owned(), since: Instant::now(), shown, card }
+    }
+
+    /// A wait for an operation the user started (`title`: what it does, "Deleting 3 items"): it shows as a card
+    /// with Pause and Cancel from the first progress its plugin reports.
+    pub fn operation(plugin: &str, title: String) -> Wait {
+        let wait = Wait::new(plugin);
+        *wait.card.borrow_mut() = Some(title);
+        wait
+    }
+
+    /// Whether the user paused the operation (asked while waiting, like [`Self::given_up`]).
+    pub fn paused(&self) -> bool {
+        self.shown.get() && lock(&PAUSED).contains(&self.id)
     }
 
     /// Called while waiting, a few times a second: shows the wait once it is long. True: the user gave it up.
@@ -75,6 +104,10 @@ impl Wait {
 
     /// The plugin reported how far the job is.
     pub fn progress(&self, progress: &JobProgress) {
+        if let Some(title) = self.card.borrow_mut().take() {
+            self.shown.set(true);
+            send(self.id, &self.plugin, WaitState::Card(title));
+        }
         if self.shown.get() {
             send(self.id, &self.plugin, WaitState::Progress(progress.clone()));
         }
@@ -85,6 +118,7 @@ impl Drop for Wait {
     fn drop(&mut self) {
         if self.shown.get() {
             lock(&CANCELLED).retain(|id| *id != self.id);
+            lock(&PAUSED).retain(|id| *id != self.id);
             send(self.id, &self.plugin, WaitState::Over);
         }
     }
@@ -139,5 +173,20 @@ mod tests {
         let id = long.id;
         drop(long);
         assert!(!lock(&CANCELLED).contains(&id));
+    }
+
+    #[test]
+    fn an_operation_is_shown_from_its_first_progress_and_can_be_paused() {
+        let wait = Wait::operation("waits-test", "Deleting".into());
+        pause(wait.id, true);
+        assert!(!wait.paused(), "nothing is shown yet");
+        wait.progress(&JobProgress::default());
+        assert!(wait.shown.get() && wait.card.borrow().is_none() && wait.paused());
+        pause(wait.id, false);
+        assert!(!wait.paused() && !wait.given_up());
+        pause(wait.id, true);
+        let id = wait.id;
+        drop(wait);
+        assert!(!lock(&PAUSED).contains(&id));
     }
 }

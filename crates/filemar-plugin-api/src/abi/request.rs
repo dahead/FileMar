@@ -14,6 +14,9 @@
 //! | `read` ([`FmReadRequest`]) | bytes of what a node holds | [`super::FmHostApi::answer_bytes`] |
 //! | `write` ([`FmWriteRequest`]) | to take bytes into a node | [`super::FmHostApi::answer_done`] |
 //!
+//! What filemar asks a plugin to do with its nodes – activate, search, rename, delete, create, copy and move – are
+//! requests of the same kind, each with its function and struct ([`super::node_ops`]).
+//!
 //! Every request can fail with [`super::FmHostApi::answer_error`]. An answer of another request's kind is refused
 //! (`INVALID_ARGUMENT`). The request function returns `OK` when the plugin took the request; any other status
 //! ends the job without an answer. While a job is open the plugin reports with
@@ -34,8 +37,17 @@ pub const CAN_WRITE: u32 = 1 << 1;
 /// Reads and writes may start at any offset. Without it filemar reads and writes a node only from its start to
 /// its end.
 pub const CAN_SEEK: u32 = 1 << 2;
-/// All capabilities this API version knows.
-pub const CAN_ALL: u32 = CAN_READ | CAN_WRITE | CAN_SEEK;
+/// All capabilities this API version knows: these and those of the operations on nodes ([`super::node_ops`]).
+pub const CAN_ALL: u32 = CAN_READ
+    | CAN_WRITE
+    | CAN_SEEK
+    | super::CAN_ACTIVATE
+    | super::CAN_RENAME
+    | super::CAN_DELETE
+    | super::CAN_COPY
+    | super::CAN_MOVE
+    | super::CAN_SEARCH
+    | super::HAS_TRASH;
 
 /// Most bytes of one read's answer and of one write.
 pub const STREAM_CHUNK_MAX: usize = 16 << 20;

@@ -45,13 +45,15 @@ pub struct Loader {
 
 impl Loader {
     /// Starts reading `folder`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
-    /// `reason` is what a plugin's virtual folder is asked with (`PROVIDE_FIRST` / `PROVIDE_REFRESH`).
+    /// `reason` is what a plugin's virtual folder is asked with (`PROVIDE_FIRST` / `PROVIDE_REFRESH`); with
+    /// `query` the plugin of a container is asked for the nodes that match it instead of the container's children.
     pub fn start(
         folder: PathBuf,
         reader: Arc<dyn DirReader>,
         wake: Wake,
         sorted: Option<SortOrder>,
         reason: u32,
+        query: Option<String>,
     ) -> Loader {
         let (tx, rx) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -75,7 +77,7 @@ impl Loader {
                 return;
             }
             if filemar_core::virtual_folder::plugin_folder(&folder).is_some() {
-                super::loader_vfs::read(&folder, reason, sorted, &tx, &stop, &wake);
+                super::loader_vfs::read(&folder, reason, query.as_deref(), sorted, &tx, &stop, &wake);
                 wake();
                 return;
             }

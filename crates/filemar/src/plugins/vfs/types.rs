@@ -75,6 +75,14 @@ pub fn capabilities(plugin: &str, id: &str) -> u32 {
     get(plugin, id).map_or(0, |t| t.capabilities)
 }
 
+/// The node types the user can create in a container of `plugin`'s type `id`: (type id, label), in the order the
+/// type lists them; a listed type that is not registered is left out.
+pub fn creatable(plugin: &str, id: &str) -> Vec<(String, String)> {
+    let Some(container) = get(plugin, id) else { return Vec::new() };
+    let labeled = |id: &String| get(plugin, id).map(|t| (id.clone(), t.label.clone()));
+    container.creates.iter().filter_map(labeled).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

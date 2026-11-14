@@ -135,16 +135,26 @@ impl Root {
     ) {
         let (tx, rx) = futures::channel::oneshot::channel();
         let _ = std::thread::Builder::new().name("address".into()).spawn(move || {
-            let _ = tx.send(crate::plugins::vfs::address::resolve(&typed));
+            // What the address names: a container is shown in the list, any other node is activated.
+            let resolved = crate::plugins::vfs::address::resolve(&typed).map(|path| {
+                let leaf = crate::plugins::vfs::stream::node(&path, &|| false).ok();
+                let leaf = leaf.filter(|(stat, _)| !stat.is_container()).map(|(_, capabilities)| capabilities);
+                (path, leaf)
+            });
+            let _ = tx.send(resolved);
         });
         // A plugin may take its time (a password form): the user may have gone elsewhere meanwhile.
         let from = self.side_folder(second, cx);
         cx.spawn_in(window, async move |root, cx| {
             let Ok(result) = rx.await else { return };
             let _ = root.update_in(cx, |root, window, cx| match result {
-                Ok(path) if root.side_folder(second, cx) == from => {
-                    root.side_nav(second, NavAction::Go(path), window, cx)
-                }
+                Ok((path, leaf)) if root.side_folder(second, cx) == from => match leaf {
+                    Some(caps) => {
+                        root.activate_node(path, caps, filemar_plugin_api::abi::ACTIVATE_DEFAULT, window, cx);
+                        root.focus_list(window, cx);
+                    }
+                    None => root.side_nav(second, NavAction::Go(path), window, cx),
+                },
                 Ok(_) => {}
                 Err(error) => {
                     root.show_message(error, true, cx);

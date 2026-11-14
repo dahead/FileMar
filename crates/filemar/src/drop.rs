@@ -10,6 +10,10 @@
 //! allows, and a source that only offers a copy (a viewer, a mail attachment) would lose its file. Items inside a
 //! ZIP file are extracted on a worker when the drag starts and can only be copied.
 //!
+//! A plugin's nodes are dragged too ([`NodeDrag`]): only into a container of their own root, moved or copied as
+//! their types allow (moved unless Ctrl is held; copied where they cannot be moved), by their plugin
+//! (`crate::plugins::vfs::ops`). Files are not dropped into a plugin's container.
+//!
 //! The badge next to the pointer ("Move to Documents · 3 items") is the drag's view ([`DragBadge`]); it shows the
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
 //! one more frame).
@@ -39,6 +43,40 @@ pub struct FileDrag(Rc<RefCell<Option<Arc<Drag>>>>);
 pub trait DragSource {
     /// The selected items (path, is folder) and whether they lie inside a ZIP file.
     fn drag_items(&self, cx: &App) -> (Vec<(PathBuf, bool)>, bool);
+
+    /// What the dragged items' types allow when they are a plugin's nodes; `None` for files.
+    fn drag_nodes(&self) -> Option<NodeDrag> {
+        None
+    }
+}
+
+/// A drag of a plugin's nodes: what the types of all of them allow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NodeDrag {
+    pub can_copy: bool,
+    pub can_move: bool,
+}
+
+impl NodeDrag {
+    /// The effect of dropping `nodes` into the container `target` with `keys` held.
+    fn effect_into(self, nodes: &[PathBuf], target: &Path, keys: DragKeys) -> DropEffect {
+        if !crate::plugins::vfs::ops::can_transfer(nodes, target) {
+            return DropEffect::None;
+        }
+        let (copy, moving) = (
+            if self.can_copy { DropEffect::Copy } else { DropEffect::None },
+            if self.can_move { DropEffect::Move } else { DropEffect::None },
+        );
+        let here = nodes.first().and_then(|n| crate::plugins::vfs::facts::container(n));
+        match (here.as_deref() == Some(target), keys.ctrl, keys.shift) {
+            // In the container they come from only a copy does something.
+            (true, true, _) | (false, true, _) => copy,
+            (true, false, _) => DropEffect::None,
+            (false, false, true) => moving,
+            (false, false, false) if self.can_move => moving,
+            (false, false, false) => copy,
+        }
+    }
 }
 
 impl FileDrag {
@@ -52,7 +90,7 @@ impl FileDrag {
     }
 
     /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]).
-    pub fn fill(&self, items: Vec<(PathBuf, bool)>, in_archive: bool, cx: &App) -> Arc<Drag> {
+    pub fn fill(&self, items: Vec<(PathBuf, bool)>, in_archive: bool, nodes: Option<NodeDrag>, cx: &App) -> Arc<Drag> {
         let (paths, dirs): (Vec<PathBuf>, Vec<bool>) = items.into_iter().unzip();
         let prepared = in_archive.then(|| {
             let prepared: Prepared = Default::default();
@@ -68,6 +106,7 @@ impl FileDrag {
         let mut drag = Drag::new(paths.into(), cx);
         drag.dirs = dirs;
         drag.prepared = prepared;
+        drag.nodes = nodes;
         let drag = Arc::new(drag);
         *self.0.borrow_mut() = Some(drag.clone());
         drag
@@ -85,6 +124,8 @@ pub struct Drag {
     case: PathCase,
     /// Dragged in from another program ([`ExternalPaths`]): moved only with Shift.
     external: bool,
+    /// The items are a plugin's nodes.
+    pub nodes: Option<NodeDrag>,
 }
 
 /// Where a drop would go and what it would do.
@@ -129,7 +170,8 @@ fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
 impl Drag {
     pub fn new(paths: Arc<[PathBuf]>, cx: &App) -> Self {
         let case = crate::shared::Shared::get(cx).platform.path_case();
-        Drag { paths, dirs: Vec::new(), prepared: None, volumes: current_volumes(cx), case, external: false }
+        let (dirs, volumes) = (Vec::new(), current_volumes(cx));
+        Drag { paths, dirs, prepared: None, volumes, case, external: false, nodes: None }
     }
 
     /// Files dragged in from another program.
@@ -141,7 +183,12 @@ impl Drag {
     pub fn effect_into(&self, folder: &Path, keys: DragKeys) -> DropEffect {
         let Some(first) = self.paths.first() else { return DropEffect::None };
         let case = self.case;
-        if folder.as_os_str().is_empty() || crate::archive::in_archive(folder) {
+        if let Some(nodes) = self.nodes {
+            return nodes.effect_into(&self.paths, folder, keys);
+        }
+        // Files do not go into a plugin's container.
+        let node_target = filemar_core::virtual_folder::plugin_folder(folder).is_some();
+        if folder.as_os_str().is_empty() || crate::archive::in_archive(folder) || node_target {
             return DropEffect::None;
         }
         let same_folder = first.parent().is_some_and(|p| case.path_key(p) == case.path_key(folder));
@@ -185,7 +232,8 @@ pub fn start_drag<S: DragSource + 'static>(
 ) -> impl Fn(&FileDrag, Point<Pixels>, &mut Window, &mut App) -> Entity<DragBadge> {
     move |drag, offset, window, cx| {
         let (items, in_archive) = source.read(cx).drag_items(cx);
-        let filled = drag.fill(items, in_archive, cx);
+        let nodes = source.read(cx).drag_nodes();
+        let filled = drag.fill(items, in_archive, nodes, cx);
         HOVER.with_borrow_mut(|h| *h = (None, None));
         let font = window.root::<crate::app::Root>().flatten().and_then(|r| r.read(cx).ui_font());
         cx.new(|_| DragBadge { drag: Some(filled), offset, font })
@@ -263,7 +311,16 @@ fn over(
 /// Runs the drop of `drag` into `folder`: a copy or move operation for the window's undo stack. ZIP items are
 /// copied from their extracted files (waiting for them in the background if the extraction is still running).
 pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
-    let kind = match drag.effect_into(&folder, keys(window)) {
+    let effect = drag.effect_into(&folder, keys(window));
+    if drag.nodes.is_some() {
+        // A plugin's nodes: their plugin copies or moves them.
+        if matches!(effect, DropEffect::Copy | DropEffect::Move) {
+            let (sources, moving) = (drag.paths.to_vec(), effect == DropEffect::Move);
+            crate::plugins::vfs::ops::NodeOp::Transfer { sources, target: folder, moving }.start_reporting(cx);
+        }
+        return;
+    }
+    let kind = match effect {
         DropEffect::Copy => OpKind::Copy,
         DropEffect::Move => OpKind::Move,
         DropEffect::Link => {
@@ -333,7 +390,15 @@ impl Render for DragBadge {
 
 /// Text for the drag badge: "Move to Documents" / "Copy to Documents".
 pub fn effect_label(effect: DropEffect, folder: &Path) -> Option<String> {
-    let name = folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy());
+    let name = match filemar_core::virtual_folder::vfs_level(folder) {
+        // A plugin's container goes by the title its plugin gave it, else by its id.
+        Some(level) => {
+            let title = folder.to_str().and_then(crate::plugins::vfs::levels::title);
+            let id = || filemar_core::chain::last(level.argument).map(std::borrow::Cow::into_owned);
+            title.or_else(id).unwrap_or_else(|| level.folder.to_owned()).into()
+        }
+        None => folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy()),
+    };
     match effect {
         DropEffect::Copy => Some(filemar_core::tf!("Copy to {}", name)),
         DropEffect::Move => Some(filemar_core::tf!("Move to {}", name)),
@@ -349,7 +414,29 @@ mod tests {
     fn drag(paths: &[&str], external: bool) -> Drag {
         let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
         let volumes = Arc::new(vec![PathBuf::from("/")]);
-        Drag { paths: paths.into(), dirs: Vec::new(), prepared: None, volumes, case: PathCase::Sensitive, external }
+        let (dirs, case) = (Vec::new(), PathCase::Sensitive);
+        Drag { paths: paths.into(), dirs, prepared: None, volumes, case, external, nodes: None }
+    }
+
+    #[test]
+    fn nodes_move_inside_their_root_copy_with_ctrl_and_never_leave_it() {
+        let node = |ids: &[&str]| PathBuf::from(filemar_core::chain::path("p", "db", ids));
+        let mut d = drag(&[], false);
+        d.paths = vec![node(&["t", "a"])].into();
+        d.nodes = Some(NodeDrag { can_copy: true, can_move: true });
+        let ctrl = DragKeys { ctrl: true, ..DragKeys::default() };
+        assert_eq!(d.effect_into(&node(&["u"]), DragKeys::default()), DropEffect::Move);
+        assert_eq!(d.effect_into(&node(&["u"]), ctrl), DropEffect::Copy);
+        assert_eq!(d.effect_into(&node(&["t"]), DragKeys::default()), DropEffect::None, "where it is");
+        assert_eq!(d.effect_into(&node(&["t"]), ctrl), DropEffect::Copy);
+        assert_eq!(d.effect_into(&node(&["t", "a"]), DragKeys::default()), DropEffect::None, "into itself");
+        assert_eq!(d.effect_into(Path::new("/data"), DragKeys::default()), DropEffect::None, "out of its root");
+        d.nodes = Some(NodeDrag { can_copy: true, can_move: false });
+        assert_eq!(d.effect_into(&node(&["u"]), DragKeys::default()), DropEffect::Copy);
+        let shift = DragKeys { shift: true, ..DragKeys::default() };
+        assert_eq!(d.effect_into(&node(&["u"]), shift), DropEffect::None, "it cannot be moved");
+        let files = drag(&["/home/a.txt"], false);
+        assert_eq!(files.effect_into(&node(&["u"]), DragKeys::default()), DropEffect::None, "a file into a container");
     }
 
     #[test]

@@ -41,6 +41,11 @@ pub struct ProgressCard {
     pub glide: Glide,
     /// Shown in the status bar instead of as a card.
     pub status_bar: bool,
+    /// An operation on a plugin's nodes that the user started: its card stands among the file operations and
+    /// offers Pause.
+    pub operation: bool,
+    /// The user paused the operation.
+    pub paused: bool,
 }
 
 #[derive(Default)]
@@ -86,14 +91,36 @@ impl Notes {
             cancelled: false,
             glide: Glide::default(),
             status_bar,
+            operation: false,
+            paused: false,
         };
         self.progress.push(card);
         self.update_status_glide();
     }
 
-    /// The progresses shown as cards.
+    /// The progress `id` of `plugin` is an operation the user started: a card titled `title` among the file
+    /// operations, whatever it showed as before.
+    pub fn start_operation(&mut self, plugin: &str, id: u64, title: String) {
+        self.start(plugin, id, title, true, false);
+        if let Some(card) = self.progress.last_mut() {
+            card.operation = true;
+        }
+    }
+
+    /// The user paused or resumed the operation `id` of `plugin`; false when there is no such card.
+    pub fn pause(&mut self, plugin: &str, id: u64, paused: bool) -> bool {
+        let card = self.progress.iter_mut().find(|p| p.plugin == plugin && p.id == id && p.operation);
+        card.map(|card| card.paused = paused).is_some()
+    }
+
+    /// The progresses shown as cards at the lower right.
     pub fn cards(&self) -> impl Iterator<Item = &ProgressCard> {
-        self.progress.iter().filter(|p| !p.status_bar)
+        self.progress.iter().filter(|p| !p.status_bar && !p.operation)
+    }
+
+    /// The operations on plugins' nodes, shown as cards among the file operations.
+    pub fn operations(&self) -> impl Iterator<Item = &ProgressCard> {
+        self.progress.iter().filter(|p| p.operation)
     }
 
     /// The progresses shown in the status bar.
@@ -179,6 +206,17 @@ mod tests {
         assert!(!notes.status_indeterminate());
         let later = Instant::now() + Duration::from_secs(5);
         assert!((notes.status_glide.shown(later, false) - 0.75).abs() < 1e-4, "the mean of the known values");
+    }
+
+    #[test]
+    fn an_operation_has_a_card_of_its_own_kind_that_can_be_paused() {
+        let mut notes = Notes::default();
+        notes.start(":wait", 1, "Waiting".into(), true, true);
+        notes.start_operation(":wait", 1, "Deleting 3 items".into());
+        assert_eq!((notes.cards().count(), notes.in_status_bar().count(), notes.operations().count()), (0, 0, 1));
+        assert!(notes.pause(":wait", 1, true) && notes.progress[0].paused && !notes.pause(":wait", 2, true));
+        notes.end(":wait", 1);
+        assert!(notes.progress.is_empty());
     }
 
     #[test]

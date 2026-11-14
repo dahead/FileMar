@@ -108,6 +108,11 @@ impl PluginRow {
         self.node_type.is_some() && !self.container
     }
 
+    /// What filemar may ask of the row's node (`CAN_*` of its type); 0 for a row that is no node.
+    pub fn capabilities(&self) -> u32 {
+        self.node_type.as_ref().map_or(0, |id| crate::plugins::vfs::types::capabilities(&self.plugin, id))
+    }
+
     /// The entry's dot color in a light or dark theme.
     pub fn color(&self, dark: bool) -> Option<gpui::Rgba> {
         if dark { self.color_dark.or(self.color) } else { self.color }

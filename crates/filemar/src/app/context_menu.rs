@@ -229,7 +229,8 @@ impl MenuBuilder<'_> {
             let entry = self.command_entry(Command::get(Cmd::Open)).bold();
             self.entries.push(entry);
         }
-        if folders > 0 {
+        // Folders, and nodes that their plugin opens.
+        if folders > 0 || list.selected_nodes_can(filemar_plugin_api::abi::CAN_ACTIVATE) {
             self.entry(0, Cmd::OpenInNewTab);
             self.entry(0, Cmd::OpenInNewWindow);
         }
@@ -331,7 +332,15 @@ impl MenuBuilder<'_> {
         self.entry(0, Cmd::Refresh);
         self.entry(1, Cmd::Paste);
         self.submenu(1, tr_mark!("Paste special"));
-        self.submenu_of(1, tr_mark!("New"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        if self.root.in_node_list(self.cx) {
+            // What can be created in a plugin's container are the node types its type lists.
+            let entries = self.root.new_node_entries(&self.entity, self.cx);
+            if !entries.is_empty() {
+                self.push(1, MenuEntry::Submenu { label: t("New").into(), entries });
+            }
+        } else {
+            self.submenu_of(1, tr_mark!("New"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        }
         self.entry(1, Cmd::CopyPath);
         self.submenu(1, tr_mark!("Copy path as"));
         self.entry(2, Cmd::ToggleFavorite);

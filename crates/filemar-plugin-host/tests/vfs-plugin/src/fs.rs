@@ -43,7 +43,7 @@ const ADDRESS: &str = "address.txt";
 static SLOW_JOB: AtomicU64 = AtomicU64::new(0);
 
 pub fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
-    files::register(host, files::Contents::default())?;
+    files::register(host, files::Contents::default(), files::Edits::default())?;
     host.register_field(&Field { id: "kind", title: "Kind", sort: true, ..Field::default() })?;
     host.register_field(&Field { id: "target", title: "Target", kind: FieldKind::Path, ..Field::default() })?;
     let commands = [

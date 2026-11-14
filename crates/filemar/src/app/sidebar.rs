@@ -10,6 +10,7 @@ use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
 use filemar_core::i18n::t;
+use filemar_plugin_api::abi::{ACTIVATE_DEFAULT, ACTIVATE_NEW_TAB, CAN_ACTIVATE, CAN_READ};
 use gpui::{
     AnyElement, BorrowAppContext as _, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, MouseDownEvent, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -261,8 +262,10 @@ impl Root {
         let drop_folder = (!row.unreachable && !row.file && !filemar_core::virtual_folder::is_virtual(&row.path))
             .then(|| row.path.clone());
         let file = row.file;
-        // A node that is no container has nothing to show in the list.
-        let inert = row.plugin.as_ref().is_some_and(|e| e.inert());
+        // A node that is no container has nothing to show in the list: a click activates it where its type says
+        // what that means (its plugin's activation, or contents filemar shows in a tab).
+        let leaf = row.plugin.as_ref().filter(|e| e.inert()).map(|e| e.capabilities());
+        let inert = leaf.is_some_and(|caps| caps & (CAN_ACTIVATE | CAN_READ) == 0);
         let el = div()
             .id(("side_row", index))
             .flex()
@@ -282,6 +285,9 @@ impl Root {
             .when(self.menu.is_none(), |d| d.tooltip(Tooltip::text(tip)))
             .when(!current && !inert, |d| {
                 d.on_click(cx.listener(move |root, _, window, cx| {
+                    if let Some(caps) = leaf {
+                        return root.activate_node(go.clone(), caps, ACTIVATE_DEFAULT, window, cx);
+                    }
                     let action = if file { SideAction::OpenFile(go.clone()) } else { SideAction::Go(go.clone()) };
                     root.side_action(action, window, cx)
                 }))
@@ -289,8 +295,9 @@ impl Root {
             .when(!file && !inert, |d| {
                 d.on_mouse_up(
                     MouseButton::Middle,
-                    cx.listener(move |root, _, window, cx| {
-                        root.side_action(SideAction::GoNewTab(tab.clone()), window, cx)
+                    cx.listener(move |root, _, window, cx| match leaf {
+                        Some(caps) => root.activate_node(tab.clone(), caps, ACTIVATE_NEW_TAB, window, cx),
+                        None => root.side_action(SideAction::GoNewTab(tab.clone()), window, cx),
                     }),
                 )
             })

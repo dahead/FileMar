@@ -17,6 +17,8 @@ pub struct SelectionSummary {
     /// Selected entries of a virtual file system with nothing on the disk behind them: commands that touch the
     /// disk are off while there are any.
     pub virtual_entries: usize,
+    /// The `CAN_*` flags that the types of all those entries share: what can be done with every one of them.
+    pub node_caps: u32,
 }
 
 /// The versions a total was counted for: listing, shown items, selection.
@@ -37,11 +39,12 @@ impl FileList {
         {
             return s;
         }
-        let mut s = SelectionSummary::default();
+        let mut s = SelectionSummary { node_caps: u32::MAX, ..SelectionSummary::default() };
         for i in self.sel.in_order(&self.view) {
             let it = self.listing.item(i as usize);
             if self.is_virtual_entry(i as usize) {
                 s.virtual_entries += 1;
+                s.node_caps &= self.level.capabilities(i as usize);
                 if it.is_dir() {
                     s.folders += 1;
                 } else {
@@ -59,6 +62,9 @@ impl FileList {
                     s.archives += 1;
                 }
             }
+        }
+        if s.virtual_entries == 0 {
+            s.node_caps = 0;
         }
         self.summaries.selection.set(Some((key, s)));
         s

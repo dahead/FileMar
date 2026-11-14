@@ -33,21 +33,51 @@ pub struct NodeType<'a> {
     pub can_write: bool,
     /// Reads and writes may start at any offset; without it they run from the start to the end.
     pub can_seek: bool,
+    /// A double click or Enter on a node of this type is the plugin's to carry out ([`crate::Plugin::activate`]).
+    pub can_activate: bool,
+    /// The user can rename a node of this type ([`crate::Plugin::rename`]).
+    pub can_rename: bool,
+    /// The user can delete a node of this type ([`crate::Plugin::delete`]).
+    pub can_delete: bool,
+    /// The user can copy a node of this type into a container of its root ([`crate::Plugin::transfer`]).
+    pub can_copy: bool,
+    /// The user can move a node of this type into a container of its root ([`crate::Plugin::transfer`]).
+    pub can_move: bool,
+    /// The search box searches a container of this type ([`crate::Plugin::search`]).
+    pub can_search: bool,
+    /// Nodes deleted from a container of this type can go to a trash the plugin keeps; without it every delete
+    /// is final.
+    pub has_trash: bool,
+    /// Ids of the node types the user can create in a container of this type ([`crate::Plugin::create`]): "New"
+    /// lists them by their labels, in this order.
+    pub creates: &'a [&'a str],
 }
 
 impl NodeType<'_> {
-    pub(crate) fn to_abi(self) -> FmNodeType {
-        FmNodeType {
+    pub(crate) fn with_abi<R>(&self, f: impl FnOnce(&FmNodeType) -> R) -> R {
+        let creates = strs(self.creates);
+        let capabilities = [
+            (self.can_read, abi::CAN_READ),
+            (self.can_write, abi::CAN_WRITE),
+            (self.can_seek, abi::CAN_SEEK),
+            (self.can_activate, abi::CAN_ACTIVATE),
+            (self.can_rename, abi::CAN_RENAME),
+            (self.can_delete, abi::CAN_DELETE),
+            (self.can_copy, abi::CAN_COPY),
+            (self.can_move, abi::CAN_MOVE),
+            (self.can_search, abi::CAN_SEARCH),
+            (self.has_trash, abi::HAS_TRASH),
+        ];
+        f(&FmNodeType {
             size: size_of::<FmNodeType>(),
             id: FmStr::new(self.id),
             label: FmStr::new(self.label),
             icon: FmStr::new(self.icon),
             flags: flag(self.container, abi::NODE_TYPE_CONTAINER),
-            capabilities: flag(self.can_read, abi::CAN_READ)
-                | flag(self.can_write, abi::CAN_WRITE)
-                | flag(self.can_seek, abi::CAN_SEEK),
+            capabilities: capabilities.iter().map(|&(on, bit)| flag(on, bit)).sum(),
             overlay: FmStr::new(self.overlay),
-        }
+            creates: FmStrList::new(&creates),
+        })
     }
 }
 
@@ -482,8 +512,11 @@ mod tests {
     #[test]
     fn a_type_a_field_and_a_profile_carry_their_flags() {
         let node_type = NodeType { id: "t", container: true, can_read: true, can_seek: true, ..NodeType::default() };
-        let raw = node_type.to_abi();
-        assert_eq!((raw.flags, raw.capabilities), (abi::NODE_TYPE_CONTAINER, abi::CAN_READ | abi::CAN_SEEK));
+        let seen = node_type.with_abi(|raw| (raw.flags, raw.capabilities, raw.creates.len));
+        assert_eq!(seen, (abi::NODE_TYPE_CONTAINER, abi::CAN_READ | abi::CAN_SEEK, 0));
+        let editable = NodeType { can_rename: true, has_trash: true, creates: &["t", "u"], ..node_type };
+        let seen = editable.with_abi(|raw| (raw.capabilities, raw.creates.len));
+        assert_eq!(seen, (abi::CAN_READ | abi::CAN_SEEK | abi::CAN_RENAME | abi::HAS_TRASH, 2));
         let field = Field { id: "rows", kind: FieldKind::Number, sort: true, filter: true, ..Field::default() };
         let raw = field.to_abi();
         assert_eq!((raw.kind, raw.flags), (abi::FIELD_NUMBER, abi::FIELD_SORT | abi::FIELD_FILTER));

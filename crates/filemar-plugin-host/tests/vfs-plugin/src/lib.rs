@@ -25,16 +25,23 @@
 //! 26.7 ([`look`]): the root `memlook://` – an icon with several images, a node type with an overlay, children
 //! that differ by where they are shown, and providers asked about nodes with contents, whose preview is a
 //! document with a picture.
+//!
+//! 26.8 ([`ops`]): the root `memops://`, whose nodes the user activates, searches, renames, deletes, creates,
+//! copies and moves – each operation done by the plugin, which tells filemar what changed.
 
 mod db;
 mod files;
 mod form;
 mod fs;
 mod look;
+mod ops;
 mod recut;
 mod secrets;
 mod stream;
 
+use filemar_plugin_api::{
+    ActivateRequest, CreateRequest, DeleteRequest, RenameRequest, SearchRequest, TransferRequest,
+};
 use filemar_plugin_api::{
     Address, Answer, Bytes, Children, ChildrenRequest, Command, DescribeRequest, Description, Event, Host, IconRequest,
     Image, Invocation, Node, Plugin, Preview, PreviewRequest, PropertiesRequest, ReadRequest, ResolveRequest,
@@ -57,6 +64,7 @@ impl Plugin for Vfs {
         files::register(&host).map_err(e)?;
         recut::register(&host).map_err(e)?;
         look::register(&host).map_err(e)?;
+        ops::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -67,7 +75,12 @@ impl Plugin for Vfs {
                 secrets::run(&self.host, &mut self.work);
                 Ok(())
             }
-            _ if fs::invoke(&self.host, invocation) || recut::invoke(&self.host, invocation) => Ok(()),
+            _ if fs::invoke(&self.host, invocation)
+                || recut::invoke(&self.host, invocation)
+                || ops::invoke(&self.host, invocation) =>
+            {
+                Ok(())
+            }
             other => Err(format!("unknown command {other}")),
         }
     }
@@ -78,7 +91,7 @@ impl Plugin for Vfs {
                 form::answered(&self.host, *id, *button, values, &mut self.work);
             }
             Event::DialogChanged { id, field, value } => form::changed(&self.host, *id, field, value),
-            other if recut::event(&self.host, other) => {}
+            other if recut::event(&self.host, other) || ops::event(&self.host, other) => {}
             other => fs::event(&self.host, other),
         }
     }
@@ -87,6 +100,7 @@ impl Plugin for Vfs {
         match request.node.root.as_str() {
             db::ROOT => db::children(request),
             look::ROOT => look::children(request),
+            ops::ROOT => ops::children(request),
             _ => fs::children(&self.host, request),
         }
     }
@@ -94,6 +108,7 @@ impl Plugin for Vfs {
     fn describe(&mut self, request: &DescribeRequest) -> Answer<Description> {
         match request.node.root.as_str() {
             db::ROOT => db::describe(request),
+            ops::ROOT => Answer::Now(Description::default()),
             _ => fs::describe(&self.host, request),
         }
     }
@@ -101,6 +116,7 @@ impl Plugin for Vfs {
     fn resolve(&mut self, request: &ResolveRequest<'_>) -> Answer<Address> {
         match request.base.root.as_str() {
             fs::ROOT => fs::resolve(request),
+            ops::ROOT => ops::resolve(request),
             _ => Answer::Refused,
         }
     }
@@ -108,6 +124,7 @@ impl Plugin for Vfs {
     fn stat(&mut self, request: &StatRequest) -> Answer<Node> {
         match request.node.root.as_str() {
             look::ROOT => look::stat(request),
+            ops::ROOT => ops::stat(request),
             _ => stream::stat(&self.host, request),
         }
     }
@@ -124,6 +141,30 @@ impl Plugin for Vfs {
             look::ROOT => look::write(request),
             _ => stream::write(&self.host, request),
         }
+    }
+
+    fn activate(&mut self, request: &ActivateRequest) -> Answer<()> {
+        ops::activate(&self.host, request)
+    }
+
+    fn search(&mut self, request: &SearchRequest<'_>) -> Answer<Vec<Node>> {
+        ops::search(&self.host, request)
+    }
+
+    fn rename(&mut self, request: &RenameRequest<'_>) -> Answer<Address> {
+        ops::rename(&self.host, request)
+    }
+
+    fn delete(&mut self, request: &DeleteRequest) -> Answer<()> {
+        ops::delete(&self.host, request)
+    }
+
+    fn create(&mut self, request: &CreateRequest<'_>) -> Answer<Address> {
+        ops::create(&self.host, request)
+    }
+
+    fn transfer(&mut self, request: &TransferRequest) -> Answer<()> {
+        ops::transfer(&self.host, request)
     }
 
     fn icon(&mut self, request: &IconRequest<'_>) -> Answer<Image> {

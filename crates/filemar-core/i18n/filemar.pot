@@ -581,6 +581,9 @@ msgstr ""
 msgid "Copy to {}"
 msgstr ""
 
+msgid "Copying {}"
+msgstr ""
+
 msgid "Copying {} to “{}”"
 msgstr ""
 
@@ -1432,6 +1435,9 @@ msgstr ""
 msgid "Moved {} to “{}”"
 msgstr ""
 
+msgid "Moving {}"
+msgstr ""
+
 msgid "Moving {} to the {}"
 msgstr ""
 
@@ -1775,6 +1781,9 @@ msgid "Opened by the + button of the shell strip."
 msgstr ""
 
 msgid "Opened by {} and the + button of the shell strip."
+msgstr ""
+
+msgid "Opening {}"
 msgstr ""
 
 msgid "Optional"
@@ -2140,6 +2149,9 @@ msgid "Rename {} items"
 msgstr ""
 
 msgid "Renamed {}"
+msgstr ""
+
+msgid "Renaming to “{}”"
 msgstr ""
 
 msgid "Renaming {}"
@@ -2664,6 +2676,9 @@ msgstr ""
 msgid "The open tabs and windows cannot be saved: {}"
 msgstr ""
 
+msgid "The operation could not start: {}"
+msgstr ""
+
 msgid "The operation crashed"
 msgstr ""
 
@@ -2677,6 +2692,9 @@ msgid "The package does not contain {}."
 msgstr ""
 
 msgid "The plugin that shows this file did not answer."
+msgstr ""
+
+msgid "The plugin “{}” cannot do this."
 msgstr ""
 
 msgid "The plugin “{}” cannot use the address scheme “{}”: the plugin “{}” uses it. Turn that plugin off first."
@@ -2794,6 +2812,9 @@ msgid "There is no key to check the update's signature with – update rejected.
 msgstr ""
 
 msgid "There is no such window."
+msgstr ""
+
+msgid "These items do not belong to one plugin."
 msgstr ""
 
 msgid "This PC"

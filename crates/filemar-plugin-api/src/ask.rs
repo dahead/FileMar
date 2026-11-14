@@ -2,13 +2,15 @@
 //! request, calls the plugin's method and hands an answer given at once to the host's answer function for that
 //! request.
 
+use crate::abi::{FmActivateRequest, FmCreateRequest, FmDeleteRequest, FmRenameRequest, FmSearchRequest};
 use crate::abi::{FmChildrenRequest, FmDescribeRequest, FmReadRequest, FmResolveRequest, FmStatRequest, FmStatus};
 use crate::abi::{FmIconRequest, FmPreviewRequest, FmPropertiesRequest, FmSaveRequest, FmThumbnailRequest};
-use crate::abi::{FmViewerRequest, FmWriteRequest};
+use crate::abi::{FmTransferRequest, FmViewerRequest, FmWriteRequest};
 use crate::export::{Instance, panic_text};
 use crate::file::{IconRequest, Preview, PreviewRequest, PropertiesRequest, SaveRequest, TabContent};
 use crate::file::{ThumbnailRequest, ViewerRequest};
 use crate::host::Error;
+use crate::{ActivateRequest, CreateRequest, DeleteRequest, RenameRequest, SearchRequest, TransferRequest};
 use crate::{Answer, Children, ChildrenRequest, DescribeRequest, Host, Plugin, ReadRequest, ResolveRequest};
 use crate::{StatRequest, WriteRequest};
 use std::ffi::c_void;
@@ -89,6 +91,54 @@ pub(crate) unsafe extern "C" fn write<P: Plugin>(plugin: *mut c_void, raw: *cons
     unsafe {
         let request = WriteRequest::from_abi(raw).map(|r| (r.job, r));
         run(plugin, request, |p: &mut P, r| p.write(r), |host, job, ()| host.answer_done(job))
+    }
+}
+
+pub(crate) unsafe extern "C" fn activate<P: Plugin>(plugin: *mut c_void, raw: *const FmActivateRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = ActivateRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, P::activate, |host, job, ()| host.answer_done(job))
+    }
+}
+
+pub(crate) unsafe extern "C" fn search<P: Plugin>(plugin: *mut c_void, raw: *const FmSearchRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = SearchRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, |p: &mut P, r| p.search(r), |host, job, answer| host.answer_nodes(job, &answer, true))
+    }
+}
+
+pub(crate) unsafe extern "C" fn rename<P: Plugin>(plugin: *mut c_void, raw: *const FmRenameRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = RenameRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, |p: &mut P, r| p.rename(r), |host, job, answer| host.answer_address(job, &answer))
+    }
+}
+
+pub(crate) unsafe extern "C" fn delete<P: Plugin>(plugin: *mut c_void, raw: *const FmDeleteRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = DeleteRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, P::delete, |host, job, ()| host.answer_done(job))
+    }
+}
+
+pub(crate) unsafe extern "C" fn create<P: Plugin>(plugin: *mut c_void, raw: *const FmCreateRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = CreateRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, |p: &mut P, r| p.create(r), |host, job, answer| host.answer_address(job, &answer))
+    }
+}
+
+pub(crate) unsafe extern "C" fn transfer<P: Plugin>(plugin: *mut c_void, raw: *const FmTransferRequest) -> FmStatus {
+    // SAFETY: as `children`.
+    unsafe {
+        let request = TransferRequest::from_abi(raw).map(|r| (r.job, r));
+        run(plugin, request, P::transfer, |host, job, ()| host.answer_done(job))
     }
 }
 

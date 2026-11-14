@@ -72,7 +72,7 @@ impl Plugin for Nodes {
         }
         let elsewhere = host.node_path(&Address::root("nope")).map(|_| ());
         expect("a path in an unknown root", elsewhere, Err(FmStatus::NOT_FOUND))?;
-        expect("open of a node", host.open(&path), Err(FmStatus::UNSUPPORTED))?;
+        expect("open of a node", host.open(&path), Ok(()))?;
         expect("properties of a node", host.show_properties(&[&path]), Ok(()))?;
         expect("an answer to no job", host.answer_nodes(99, &[], true), Err(FmStatus::NOT_FOUND))?;
         Ok(Nodes { host })

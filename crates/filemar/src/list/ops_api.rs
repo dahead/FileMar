@@ -76,10 +76,17 @@ impl crate::drop::DragSource for FileList {
     /// Only a press on an item drags (a press on the background draws the rubber band): otherwise the drag is
     /// empty and every drop target ignores it.
     fn drag_items(&self, _: &gpui::App) -> (Vec<(PathBuf, bool)>, bool) {
-        // Entries of a virtual file system without a real path have nothing on the disk to drag (phase 26.9).
-        if !self.pointer.drag_armed || self.selection_summary().virtual_entries > 0 {
+        // A plugin's nodes are dragged only among themselves, where their types allow a copy or a move.
+        let nodes = self.selection_summary().virtual_entries > 0;
+        if !self.pointer.drag_armed || (nodes && self.drag_nodes().is_none()) {
             return (Vec::new(), false);
         }
-        (self.selected_items(), self.is_read_only())
+        (self.selected_items(), !nodes && self.is_read_only())
+    }
+
+    fn drag_nodes(&self) -> Option<crate::drop::NodeDrag> {
+        use filemar_plugin_api::abi::{CAN_COPY, CAN_MOVE};
+        let (can_copy, can_move) = (self.selected_nodes_can(CAN_COPY), self.selected_nodes_can(CAN_MOVE));
+        (can_copy || can_move).then_some(crate::drop::NodeDrag { can_copy, can_move })
     }
 }

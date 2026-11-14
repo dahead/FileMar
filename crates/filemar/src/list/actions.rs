@@ -53,16 +53,22 @@ impl FileList {
     }
 
     fn open_items(&mut self, confirmed: bool, cx: &mut Context<Self>) {
-        let items: Vec<u32> = self.sel.in_order(&self.view).collect();
+        let mut items: Vec<u32> = self.sel.in_order(&self.view).collect();
+        // What a plugin's node does when activated is its plugin's matter where its type says so.
+        if self.activate_nodes(&mut items, filemar_plugin_api::abi::ACTIVATE_DEFAULT, cx) && items.is_empty() {
+            return;
+        }
         if let [item] = items[..]
             && (self.listing.item(item as usize).is_dir()
                 || crate::archive::is_archive_name(self.listing.name(item as usize)))
         {
             let path = self.item_path(item as usize);
+            self.note_entered(item as usize);
             self.navigate(path, cx);
             return;
         }
-        // A file entry of a virtual file system without a real path opens nothing yet (phase 26.4 hands it to its plugin).
+        // A plugin's node that is no container shows what it holds in a tab of its own.
+        self.open_nodes(&items, cx);
         let files: Vec<_> = items
             .iter()
             .filter(|&&i| !self.listing.item(i as usize).is_dir() && !self.is_virtual_entry(i as usize))
@@ -206,6 +212,7 @@ impl FileList {
 
     /// Ctrl+Enter: the selected folders open in new tabs ([`ListEvent::OpenInNewTab`] each).
     pub fn open_selected_in_new_tabs(&mut self, cx: &mut Context<Self>) {
+        self.activate_selected(filemar_plugin_api::abi::ACTIVATE_NEW_TAB, cx);
         for path in self.selected_folder_paths() {
             cx.emit(ListEvent::OpenInNewTab(path));
         }

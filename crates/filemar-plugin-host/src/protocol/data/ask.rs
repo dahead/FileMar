@@ -6,9 +6,11 @@ use serde::{Deserialize, Serialize};
 /// A node's root and the ids down to it, and the text of a file for its tab: the SDK's types as they are.
 pub use filemar_plugin_api::{Address, Text};
 
-/// What filemar asks a plugin about the node `node`.
+/// What filemar asks a plugin about the node `node`, or to do with it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Ask {
+    /// The node asked about; for a request that names its nodes itself ([`AskWhat::Activate`],
+    /// [`AskWhat::Delete`]) their root.
     pub node: Address,
     pub what: AskWhat,
 }
@@ -30,6 +32,18 @@ pub enum AskWhat {
     Read { offset: u64, length: u64 },
     /// Takes `bytes` into the node at `offset`, as the `WRITE_*` flags say: [`Answer::Done`].
     Write { offset: u64, bytes: super::Blob, flags: u32 },
+    /// The user activated `nodes` (`target`: `ACTIVATE_*`): [`Answer::Done`].
+    Activate { nodes: Vec<Address>, target: u32 },
+    /// The nodes below the node that match `query`: [`Answer::Nodes`] in batches.
+    Search { query: String },
+    /// Names the node `name`: [`Answer::Address`], the node as it is named now.
+    Rename { name: String },
+    /// Removes `nodes` (`trash`: into the plugin's trash): [`Answer::Done`].
+    Delete { nodes: Vec<Address>, trash: bool },
+    /// Makes a node of the type `node_type` named `name` in the node: [`Answer::Address`], the new node.
+    Create { node_type: String, name: String },
+    /// Copies or moves (`moving`) `sources` into the node: [`Answer::Done`].
+    Transfer { sources: Vec<Address>, moving: bool },
 }
 
 /// What filemar asks a plugin about a file of a type one of its providers is registered for; `provider` is that

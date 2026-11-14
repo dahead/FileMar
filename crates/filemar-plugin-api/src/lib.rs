@@ -39,6 +39,7 @@ mod file;
 pub mod files;
 mod host;
 mod node;
+mod node_ops;
 mod provide;
 mod request;
 
@@ -59,6 +60,9 @@ pub use host::{
     wipe,
 };
 pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Profile, Root, Value};
+pub use node_ops::{
+    ActivateRequest, ActivateTarget, CreateRequest, DeleteRequest, RenameRequest, SearchRequest, TransferRequest,
+};
 pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle};
 pub use request::{
     Answer, Bytes, Children, ChildrenRequest, DescribeRequest, Place, ReadRequest, ResolveRequest, StatRequest,

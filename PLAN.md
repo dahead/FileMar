@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 a look at it on a real display; next 26.8 (activate, search and editing inside one root); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 and 26.8 a look at it on a real display; next 26.9 (copy and move between real folders and nodes); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -157,8 +157,9 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
 - A call that takes a path takes the path of a node (`node_path` makes it from an address – root and chain –,
   `node_address` reads it). `navigate`, `select`, `refresh`, `nodes_changed`, `description_changed`, folder data and
   Copy path, `show_properties` and `show_preview` work with it; `open`, `open_with`, `set_favorite` and
-  `file_operation` answer `UNSUPPORTED` for a node until their sub-phase carries them there (26.8: activate,
-  favorites, operations inside one root; 26.9: `file_operation` across roots).
+  `file_operation` answer `UNSUPPORTED` for a node until their sub-phase carries them there (26.9:
+  `file_operation` across roots; 26.10: `open_with`; 26.11: favorites). `open` of a node shows a container in the
+  list and activates any other node (26.8).
 - Every request about a node is a job with a function of its own in the plugin's table (`children`, `describe`,
   `resolve`, `stat`, `read`, `write`) and is answered – during the call or later, from any thread – with the
   host's answer function of its kind (`answer_nodes`, `answer_message`, `answer_description`, `answer_address`,
@@ -283,28 +284,20 @@ the same; a document has pictures (`LINE_IMAGE`). IPC revision 22. Left:
 
 ### 26.8 – Activate, search and editing inside one root
 
-One vocabulary of operations, each a job with node addresses; the capabilities of the node types turn filemar's
-commands on; filemar asks (inline name, confirmation) and the plugin does it.
+Done in the ABI (`abi::node_ops`), the SDK, the host and filemar, with unit tests and checked on Linux (headless
+sway, group `plugins`: the fixture's root `memops://`): the capabilities of a node type (`CAN_ACTIVATE`,
+`CAN_RENAME`, `CAN_DELETE`, `CAN_COPY`, `CAN_MOVE`, for a container `CAN_SEARCH`, `HAS_TRASH` and the node types
+it creates, `FmNodeType::creates`) turn filemar's commands on; one function and one struct per operation
+(`activate`, `search`, `rename`, `delete`, `create`, `transfer`), each a job answered with `answer_done`,
+`answer_nodes` or `answer_address`; Enter, a double click, "Open in new tab / window", a click in the navigation
+pane, a typed address and the plugin's `open` activate a node (the plugin's activation, else a container is entered
+and a node with contents opens in its tab); the search box asks the plugin of a container that can be searched; F2
+and "New" (the container's node types, by their labels) take the name inline; Delete goes to the plugin's trash or,
+after the confirmation, for good; cut, copy and paste and drags move or copy nodes inside their root; an operation
+that reports progress has a card among the file operations with Pause and Cancel; no undo. IPC revision 23. Left:
 
-- [ ] Capabilities of a node type: for its nodes `CAN_ACTIVATE`, `CAN_RENAME`, `CAN_DELETE`, `CAN_COPY` and
-  `CAN_MOVE`; for a container also `CAN_SEARCH`, `HAS_TRASH` and the node types that can be created in it.
-- [ ] Activate: `activate(nodes, target)` (double click, Enter, context menu; default, new tab, new window) for
-  node types with `CAN_ACTIVATE`. Without it filemar enters a container itself and opens a node with contents in
-  its viewer (the node's own tab of 26.7) or in another program (26.10). A click on a node that is no container
-  in the navigation pane activates it too (it does nothing until then), and so does a typed address that names
-  such a node.
-- [ ] Search: a read of a level with a query, answered in batches like any read, matches on deeper levels with
-  their `chain` (server-side `find`, SQL `LIKE`, …); the quick filter works on the loaded nodes as everywhere.
-- [ ] Rename: filemar's inline rename (F2), `rename(node, name)`.
-- [ ] Delete: Del / Shift+Del with filemar's confirmation (no trash unless `HAS_TRASH`), `delete(nodes)` – with
-  everything below them, done by the plugin.
-- [ ] New: "New" lists the node types the container's type names, by their labels ("Folder", "Table", "Share");
-  `create(container, node type, name)` after filemar's inline name entry.
-- [ ] Copy and move inside the plugin's own root (cut / copy / paste, drag within filemar):
-  `transfer(sources, target, move)`, done by the plugin (server-side where it can).
-- [ ] The job's answer ends the operation (done, or the error text); the plugin updates lists with the change call
-  of its level; a job that reports progress shows a card in filemar's operations panel (pause and cancel go to the
-  plugin as job events). No undo for plugin operations.
+- [ ] A look at it on a real display: the card of an operation with Pause, the inline name of "New" at the end of
+  the list, the badge of a drag of nodes, a click on a node in the navigation pane that activates it.
 
 ### 26.9 – Copy and move between real folders and nodes
 

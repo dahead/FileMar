@@ -32,7 +32,8 @@ impl Root {
     ) -> Option<AnyElement> {
         let reduced = Self::reduced_motion(cx);
         let mut stack = div().flex().flex_col().items_center().gap(px(8.0)).max_w_full();
-        let tasks = self.task_cards(p, reduced, cx);
+        let mut tasks = self.task_cards(p, reduced, cx);
+        tasks.extend(self.node_op_cards(p, reduced, cx));
         let shown = !tasks.is_empty();
         stack = stack.children(tasks);
         let ops = self.op_cards(p, reduced, window, cx);

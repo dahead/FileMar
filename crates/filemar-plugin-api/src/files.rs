@@ -25,14 +25,36 @@ pub struct Contents {
     pub can_seek: bool,
 }
 
+/// What the user can do with the files and folders.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Edits<'a> {
+    /// Files, links and folders can be renamed.
+    pub can_rename: bool,
+    /// They can be deleted.
+    pub can_delete: bool,
+    /// They can be copied into another folder of the root.
+    pub can_copy: bool,
+    /// They can be moved into another folder of the root.
+    pub can_move: bool,
+    /// Folders can be searched.
+    pub can_search: bool,
+    /// Deleted files and folders can go to a trash the plugin keeps.
+    pub has_trash: bool,
+    /// The node types the user can create in a folder, e.g. `&[files::FOLDER]`.
+    pub creates: &'a [&'a str],
+}
+
 /// Registers the node types [`FILE`], [`LINK`] and [`FOLDER`] and the fields [`SIZE`], [`MODIFIED`] and [`CREATED`]. A
 /// profile lists the fields it shows, e.g. `&[files::SIZE, files::MODIFIED]`.
-pub fn register(host: &Host, contents: Contents) -> Result<(), Error> {
+pub fn register(host: &Host, contents: Contents, edits: Edits<'_>) -> Result<(), Error> {
     let Contents { can_read, can_write, can_seek } = contents;
-    let file = NodeType { id: FILE, label: "File", can_read, can_write, can_seek, ..NodeType::default() };
+    let Edits { can_rename, can_delete, can_copy, can_move, can_search, has_trash, creates } = edits;
+    let edited = NodeType { can_rename, can_delete, can_copy, can_move, ..NodeType::default() };
+    let file = NodeType { id: FILE, label: "File", can_read, can_write, can_seek, ..edited };
     host.register_node_type(&file)?;
     host.register_node_type(&NodeType { id: LINK, label: "Link", overlay: crate::abi::ICON_LINK, ..file })?;
-    host.register_node_type(&NodeType { id: FOLDER, label: "Folder", container: true, ..NodeType::default() })?;
+    let folder = NodeType { id: FOLDER, label: "Folder", container: true, can_search, has_trash, creates, ..edited };
+    host.register_node_type(&folder)?;
     let column = |id, title, kind, align| Field { id, title, kind, align, sort: true, ..Field::default() };
     host.register_field(&column(SIZE, "Size", FieldKind::Size, Align::Right))?;
     host.register_field(&column(MODIFIED, "Date modified", FieldKind::Time, Align::Left))?;

@@ -42,6 +42,19 @@ pub struct FmPluginApi {
     pub read: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmReadRequest) -> FmStatus>,
     /// Bytes to take into a node.
     pub write: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmWriteRequest) -> FmStatus>,
+    // ---- Operations on nodes (API 0.9, [`node_ops`]); each may be null ----
+    /// What a double click or Enter on nodes means.
+    pub activate: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmActivateRequest) -> FmStatus>,
+    /// The nodes below a container that match a text.
+    pub search: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmSearchRequest) -> FmStatus>,
+    /// Another name for a node.
+    pub rename: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmRenameRequest) -> FmStatus>,
+    /// Removes nodes.
+    pub delete: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmDeleteRequest) -> FmStatus>,
+    /// A new node in a container.
+    pub create: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmCreateRequest) -> FmStatus>,
+    /// Copies or moves nodes into a container of their root.
+    pub transfer: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmTransferRequest) -> FmStatus>,
     // ---- Requests about files (API 0.9, [`file`]); each may be null ----
     /// The icon of a file type.
     pub icon: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmIconRequest) -> FmStatus>,

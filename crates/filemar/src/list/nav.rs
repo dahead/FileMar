@@ -84,6 +84,7 @@ impl FileList {
         self.forget_unloaded();
         self.scroll.after_load = None;
         self.stash();
+        self.reset_node_ops();
         let case = self.platform.path_case();
         let plugin_view = super::plugin_folder::default_view(&folder);
         self.mode = Shared::get(cx).settings.view_for(&folder, case, plugin_view);
@@ -155,6 +156,8 @@ impl FileList {
             || self.loader.is_some()
             || self.error.is_some()
             || !cacheable(&self.folder)
+            // What a plugin found for a query is not the container's children.
+            || self.is_container_searched()
         {
             self.hold = None;
             return;
@@ -301,7 +304,8 @@ impl FileList {
         let reader = self.platform.dir_reader();
         let sorted = keep.then_some(self.sort);
         let reason = self.plugin_reason();
-        self.loader = Some(Loader::start(self.folder.clone(), reader, self.wake.clone(), sorted, reason));
+        let query = self.nodes.query.clone();
+        self.loader = Some(Loader::start(self.folder.clone(), reader, self.wake.clone(), sorted, reason, query));
     }
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).

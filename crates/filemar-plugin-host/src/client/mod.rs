@@ -126,6 +126,9 @@ pub enum LossCause {
 pub enum WaitState {
     /// It took long enough to be shown.
     Shown,
+    /// The wait is for an operation the user started, and its plugin reports progress: it shows as a card with
+    /// this title, where the user can pause and cancel it.
+    Card(String),
     /// The plugin reported how far its job is.
     Progress(JobProgress),
     /// It ended: answered, failed or given up.

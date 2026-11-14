@@ -152,8 +152,12 @@ impl Root {
         }
     }
 
-    /// Opens `path` for a plugin: a folder in the list commands act on, a file with its application.
-    pub fn plugin_open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    /// Opens `path` for a plugin: a folder in the list commands act on, a file with its application; a plugin's
+    /// container is shown there too, any other node is activated.
+    pub fn plugin_open(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if filemar_core::virtual_folder::vfs_level(&path).is_some() {
+            return self.open_node(path, window, cx);
+        }
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel();
         crate::dialogs::spawn_worker("plugin open", move || {

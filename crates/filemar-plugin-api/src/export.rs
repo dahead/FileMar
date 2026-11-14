@@ -4,6 +4,7 @@ use crate::abi::{
     self, FmEvent, FmHostApi, FmInvocation, FmPluginApi, FmProvideRequest, FmProvideSink, FmStatus, FmStr,
 };
 use crate::provide::{ProvideRequest, Provided, hand_over};
+use crate::{ActivateRequest, CreateRequest, DeleteRequest, RenameRequest, SearchRequest, TransferRequest};
 use crate::{Address, Answer, Bytes, Children, ChildrenRequest, DescribeRequest, Description, Event, Host, Node};
 use crate::{IconRequest, Image, Preview, PreviewRequest, PropertiesRequest, SaveRequest, TabContent};
 use crate::{ReadRequest, ResolveRequest, StatRequest, ThumbnailRequest, ViewerRequest, WriteRequest};
@@ -78,6 +79,48 @@ pub trait Plugin: Sized + Send + 'static {
 
     /// Takes bytes into a node; its type needs `can_write`.
     fn write(&mut self, request: &WriteRequest<'_>) -> Answer<()> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// The user activated nodes whose type has `can_activate` (a double click, Enter, "Open"): do what that
+    /// means for them. Must return quickly like every method: answer [`Answer::Later`] for long work.
+    fn activate(&mut self, request: &ActivateRequest) -> Answer<()> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// The nodes below a container (its type has `can_search`) that match what the user typed into the search
+    /// box. Answer them here, or [`Answer::Later`] and then [`Host::answer_nodes`] in batches.
+    fn search(&mut self, request: &SearchRequest<'_>) -> Answer<Vec<Node>> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// Names a node (its type has `can_rename`) as the user typed; answers the node as it is named now. Say what
+    /// changed with [`Host::nodes_changed`].
+    fn rename(&mut self, request: &RenameRequest<'_>) -> Answer<Address> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// Removes nodes (their types have `can_delete`) with everything below them. Say what changed with
+    /// [`Host::nodes_changed`].
+    fn delete(&mut self, request: &DeleteRequest) -> Answer<()> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// Makes a node of a type the container's type lists in `creates`; answers the new node. Say what changed
+    /// with [`Host::nodes_changed`].
+    fn create(&mut self, request: &CreateRequest<'_>) -> Answer<Address> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// Copies (`can_copy`) or moves (`can_move`) nodes into a container of their root. Say what changed with
+    /// [`Host::nodes_changed`].
+    fn transfer(&mut self, request: &TransferRequest) -> Answer<()> {
         let _ = request;
         Answer::Refused
     }
@@ -241,6 +284,12 @@ pub unsafe fn init<P: Plugin>(host: *const FmHostApi) -> *const FmPluginApi {
             stat: Some(crate::ask::stat::<P>),
             read: Some(crate::ask::read::<P>),
             write: Some(crate::ask::write::<P>),
+            activate: Some(crate::ask::activate::<P>),
+            search: Some(crate::ask::search::<P>),
+            rename: Some(crate::ask::rename::<P>),
+            delete: Some(crate::ask::delete::<P>),
+            create: Some(crate::ask::create::<P>),
+            transfer: Some(crate::ask::transfer::<P>),
             icon: Some(crate::ask::icon::<P>),
             thumbnail: Some(crate::ask::thumbnail::<P>),
             preview: Some(crate::ask::preview::<P>),

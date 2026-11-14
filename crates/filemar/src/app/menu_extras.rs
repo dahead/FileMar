@@ -14,6 +14,14 @@ impl Root {
     pub(super) fn menu_extras(&self, menu: Menu, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let mut out = match menu {
             Menu::Shell => self.shell_lists(cx),
+            Menu::File => {
+                // In a plugin's container: the node types that can be created there.
+                let entries = self.new_node_entries(&cx.entity(), cx);
+                match entries.is_empty() {
+                    true => Vec::new(),
+                    false => vec![MenuEntry::Separator, MenuEntry::Submenu { label: t("New").into(), entries }],
+                }
+            }
             Menu::Tools => self.custom_entries(cx),
             Menu::View => {
                 super::plugin_ui::toolbars_menu(cx).map(|e| vec![MenuEntry::Separator, e]).unwrap_or_default()

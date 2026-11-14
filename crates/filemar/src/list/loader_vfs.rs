@@ -27,13 +27,14 @@ const POLL: Duration = Duration::from_millis(50);
 pub(super) fn read(
     folder: &Path,
     reason: u32,
+    query: Option<&str>,
     sorted: Option<SortOrder>,
     tx: &Sender<Msg>,
     stop: &AtomicBool,
     wake: &super::loader::Wake,
 ) {
     if virtual_folder::vfs_level(folder).is_some() {
-        read_level(folder, reason, sorted, tx, stop, wake);
+        read_level(folder, reason, query, sorted, tx, stop, wake);
     } else {
         read_paths(folder, reason, sorted, tx, stop);
     }
@@ -174,7 +175,9 @@ fn head_of(folder: &Path, path: &str, first: bool, stop: &AtomicBool) -> Result<
             described
         }
     };
-    let mut head = LevelHead { status: described.status, selected, ..LevelHead::default() };
+    // What can be done in the container is a matter of its own type.
+    let container_type = crate::plugins::vfs::kinds::of(folder, &|| stop.load(Ordering::Relaxed));
+    let mut head = LevelHead { status: described.status, selected, container_type, ..LevelHead::default() };
     if let Some(level) = virtual_folder::vfs_level(folder) {
         head.show(level.plugin, profiles::of_level_named(folder, &described.profile).as_deref());
     }
@@ -182,9 +185,12 @@ fn head_of(folder: &Path, path: &str, first: bool, stop: &AtomicBool) -> Result<
 }
 
 /// API 0.9: describes and reads a level, streaming its batches; a reload collects them and sends them sorted.
+/// With `query` the plugin is asked for the nodes below the container that match it (its search) instead of the
+/// container's children: the place of each match shows in the Location column.
 fn read_level(
     folder: &Path,
     reason: u32,
+    query: Option<&str>,
     sorted: Option<SortOrder>,
     tx: &Sender<Msg>,
     stop: &AtomicBool,
@@ -200,15 +206,15 @@ fn read_level(
     };
     let not_listed = || filemar_core::tf!("The plugin “{}” did not list this folder.", parts.plugin);
     let first = reason == filemar_plugin_api::abi::PROVIDE_FIRST;
-    let Some((_, ask)) =
-        crate::plugins::vfs::jobs::about(folder, AskWhat::Children { refresh: !first, place: PLACE_LIST })
-    else {
-        return;
+    let what = match query {
+        Some(query) => AskWhat::Search { query: query.to_owned() },
+        None => AskWhat::Children { refresh: !first, place: PLACE_LIST },
     };
+    let Some((_, ask)) = crate::plugins::vfs::jobs::about(folder, what) else { return };
     // Both requests go out at once; the description is short and comes first.
     let read = crate::plugins::vfs::jobs::read(&client, parts.plugin, path, ask);
     let mut head = match head_of(folder, path, first, stop) {
-        Ok(head) => Some(head),
+        Ok(head) => Some(LevelHead { location_column: head.location_column || query.is_some(), ..head }),
         Err(text) if text.is_empty() => return,
         Err(text) => return fail(text),
     };

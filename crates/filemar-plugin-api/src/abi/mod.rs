@@ -105,7 +105,9 @@
 //!   ([`FmNodeType::overlay`], [`ICON_LINK`]); the place children are shown in ([`FmChildrenRequest::place`]) and
 //!   nodes that expand in the navigation pane ([`FmNodeSection`], [`NODE_HAS_CHILDREN`]); requests about files
 //!   asked about nodes with contents too ([`file`]), Properties and the preview of a node
-//!   ([`FmHostApi::show_properties`], [`FmHostApi::show_preview`]); pictures in documents ([`LINE_IMAGE`]).
+//!   ([`FmHostApi::show_properties`], [`FmHostApi::show_preview`]); pictures in documents ([`LINE_IMAGE`]);
+//!   operations on nodes ([`node_ops`]), one function each, turned on by the capabilities of the node types:
+//!   activate, search, rename, delete, create ([`FmNodeType::creates`]) and copy / move inside one root.
 //!   The calls of 0.8 that these replace stay for the plugins of 0.8 until they are ported:
 //!   [`FmPluginApi::provide`] for providers and virtual folders ([`FmVirtualFolder`], [`DATA_ITEMS`],
 //!   [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
@@ -119,6 +121,7 @@ pub mod general;
 pub mod info;
 pub mod job;
 pub mod node;
+pub mod node_ops;
 pub mod ops;
 pub mod places;
 pub mod provide;
@@ -146,6 +149,7 @@ pub use host_api::{FmHostApi, FmOperationFn};
 pub use info::*;
 pub use job::*;
 pub use node::*;
+pub use node_ops::*;
 pub use ops::*;
 pub use places::*;
 pub use plugin_api::FmPluginApi;

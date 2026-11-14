@@ -40,13 +40,20 @@ pub struct FmNodeType {
     pub icon: FmStr,
     /// `NODE_TYPE_*` flags.
     pub flags: u32,
-    /// What filemar may ask of a node of this type: `CAN_*` flags ([`super::request`]); 0: nothing – what the
-    /// node holds stays with the plugin.
+    /// What filemar may ask of a node of this type: `CAN_*` flags ([`super::request`], [`super::node_ops`]); 0:
+    /// nothing – what the node holds stays with the plugin, and filemar offers no command that changes it.
     pub capabilities: u32,
     /// Id of a registered icon, or of one of filemar's ([`super::ICON_LINK`]), drawn small over a corner of the
     /// icon of its nodes; empty: none.
     pub overlay: FmStr,
+    /// Ids of registered node types whose nodes the user can create in a container of this type
+    /// ([`super::FmCreateRequest`]): "New" lists them by their labels, in this order. At most
+    /// [`NODE_TYPE_CREATES_MAX`]; empty: nothing can be created there.
+    pub creates: FmStrList,
 }
+
+/// Most node types a container's type lists as creatable ([`FmNodeType::creates`]).
+pub const NODE_TYPE_CREATES_MAX: usize = 32;
 
 /// [`FmField::kind`]: text, compared in natural order.
 pub const FIELD_TEXT: u32 = 0;

@@ -86,7 +86,13 @@ pub(super) unsafe extern "C" fn register_node_type(host: *mut c_void, node_type:
             if overlay != abi::ICON_LINK && !(overlay.is_empty() || ctx.registry().is_icon(optional_id(t.overlay)?)) {
                 return Err(FmStatus::NOT_FOUND);
             }
+            let creates =
+                nodes::texts(t.creates, abi::NODE_TYPE_CREATES_MAX).map_err(|_| FmStatus::INVALID_ARGUMENT)?;
+            if !creates.iter().all(|id| crate::valid_id(id)) {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
             let node_type = NodeType {
+                creates,
                 id: id(t.id)?.to_owned(),
                 label: text(t.label)?.to_owned(),
                 icon: icon.to_owned(),

@@ -89,6 +89,7 @@ pub(super) fn test_loader() -> Loader {
                 .or_else(|| super::form_tests::linked(path))
                 .or_else(|| super::file_tests::linked(path))
                 .or_else(|| super::node_tests::linked(path))
+                .or_else(|| super::node_ops_tests::linked(path))
                 .or_else(|| super::job_tests::linked(path))
                 .or_else(|| super::recut_tests::linked(path))
                 .or_else(|| super::stream_tests::linked(path))

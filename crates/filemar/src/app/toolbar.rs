@@ -247,6 +247,14 @@ impl Root {
                 })
                 .collect(),
         };
+        // In a plugin's container "New" starts with the node types that can be created there.
+        if id == "new" {
+            let mut nodes = self.new_node_entries(&cx.entity(), cx);
+            if !nodes.is_empty() {
+                nodes.push(MenuEntry::Separator);
+                entries.splice(0..0, nodes);
+            }
+        }
         // The plugins' sortable columns follow the built-in sort keys.
         if id == "sort" {
             let plugins = super::plugin_order_menu::sort_entries(self, cx);

@@ -137,6 +137,14 @@ impl super::Plugins {
         }
     }
 
+    /// The user paused or resumed an operation on a plugin's nodes (its card): the worker waiting for it tells
+    /// the plugin.
+    pub fn pause_operation(&mut self, id: u64, paused: bool) {
+        if self.notes.pause(super::waits::KEY, id, paused) {
+            super::waits::pause(id, paused);
+        }
+    }
+
     /// The user changed a setting on a plugin's page (the caller saves the settings).
     pub fn setting_changed(&self, plugin: &str, id: &str, value: &str) {
         if let Some(host) = &self.host {

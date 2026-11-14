@@ -96,15 +96,21 @@ impl FileList {
     }
 
     pub fn is_search_running(&self) -> bool {
-        self.search.as_ref().is_some_and(Results::is_running)
+        self.search.as_ref().is_some_and(Results::is_running) || (self.is_container_searched() && self.loader.is_some())
     }
 
     /// Starts (or restarts) a search below the shown folder; an empty query leaves the search.
     pub fn start_search(&mut self, scope: Scope, query: &str, cx: &mut Context<Self>) {
-        // A plugin's virtual folder has no folders on the disk to search (its plugin searches it: phase 26.4); the
-        // box filters its items.
-        let virtual_folder = filemar_core::virtual_folder::plugin_folder(&self.folder).is_some();
-        if scope == Scope::Folder || query.trim().is_empty() || virtual_folder {
+        // A plugin's folder has no folders on the disk to search: the plugin of a container that can be searched
+        // is asked for the matches; anywhere else the box filters the loaded items.
+        if filemar_core::virtual_folder::plugin_folder(&self.folder).is_some() {
+            let query = if scope == Scope::Folder { "" } else { query };
+            if !self.search_container(query, cx) {
+                self.leave_search(cx);
+            }
+            return;
+        }
+        if scope == Scope::Folder || query.trim().is_empty() {
             self.leave_search(cx);
             return;
         }
@@ -151,6 +157,8 @@ impl FileList {
 
     /// Shows the folder again instead of the search results (from the cache, at once); the search box keeps its text.
     pub fn leave_search(&mut self, cx: &mut Context<Self>) {
+        // A container whose plugin searched it shows its children again.
+        self.search_container("", cx);
         if self.search.is_none() {
             return;
         }

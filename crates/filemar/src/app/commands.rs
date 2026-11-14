@@ -21,7 +21,10 @@ impl Root {
             cx.notify();
             return;
         }
-        if self.run_trash_command(cmd, window, cx) || self.run_file_command(cmd, window, cx) {
+        if self.run_trash_command(cmd, window, cx)
+            || self.run_file_command(cmd, window, cx)
+            || self.run_node_command(cmd, window, cx)
+        {
             cx.notify();
             return;
         }

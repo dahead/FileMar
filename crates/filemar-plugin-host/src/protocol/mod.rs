@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 22;
+pub const PROTOCOL_REVISION: u32 = 23;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {

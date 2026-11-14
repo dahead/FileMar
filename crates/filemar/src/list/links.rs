@@ -96,6 +96,8 @@ impl FileList {
         self.sel
             .in_order(&self.view)
             .filter(|&i| self.listing.item(i as usize).is_dir())
+            // A container its plugin activates is opened by the plugin, not entered.
+            .filter(|&i| !self.node_can(i as usize, filemar_plugin_api::abi::CAN_ACTIVATE))
             .map(|i| self.item_path(i as usize))
             .collect()
     }

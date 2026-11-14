@@ -10,7 +10,7 @@ impl Host {
     /// Registers a node type, replacing one of the same id. Callable from any thread at any time.
     pub fn register_node_type(&self, node_type: &NodeType<'_>) -> Result<(), Error> {
         // SAFETY: valid table; the struct and its strings live for the call.
-        check(unsafe { (self.api.register_node_type)(self.api.host, &node_type.to_abi()) })
+        check(node_type.with_abi(|raw| unsafe { (self.api.register_node_type)(self.api.host, raw) }))
     }
 
     /// Registers a field, replacing one of the same id. Callable from any thread at any time.

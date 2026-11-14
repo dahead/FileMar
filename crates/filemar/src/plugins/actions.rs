@@ -34,7 +34,7 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
             }
             None => on_window(cx, move |root, _, cx| root.plugin_refresh(&folder, cx)),
         },
-        Action::Open(path) => on_window(cx, move |root, _, cx| root.plugin_open(PathBuf::from(path), cx)),
+        Action::Open(path) => on_window(cx, move |root, window, cx| root.plugin_open(PathBuf::from(path), window, cx)),
         Action::SetClipboard(clipboard) => set_clipboard(clipboard, cx),
         Action::FileOperation(operation) => file_operation(plugin, operation, cx),
         Action::Notify { level, title, text } => {

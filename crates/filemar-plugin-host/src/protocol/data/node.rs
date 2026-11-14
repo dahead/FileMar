@@ -363,6 +363,8 @@ pub struct NodeType {
     pub capabilities: u32,
     /// Icon id, or one of filemar's (`ICON_LINK`); empty: none.
     pub overlay: String,
+    /// Ids of the node types the user can create in a container of this type.
+    pub creates: Vec<String>,
 }
 
 /// One kind of value nodes carry; see `filemar_plugin_api::abi::FmField`.

@@ -38,6 +38,7 @@ impl Root {
                     s.session_dirty = true;
                 });
             }
+            ListEvent::OpenNode(path) => self.open_file_tab(path.clone(), window, cx),
             ListEvent::Undo(entry) => self.record_undo(entry.clone(), cx),
             ListEvent::PluginCommand(key) => self.run_plugin_command(key, None, cx),
             // "Open 42 files?": the first button opens them.

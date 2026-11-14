@@ -23,6 +23,12 @@ pub enum JobTopic {
     Read,
     /// Bytes taken into a node.
     Write,
+    /// An operation on nodes that ends without a result: activate, delete, transfer.
+    Operation,
+    /// The nodes that match a search: nodes in any number of batches.
+    Search,
+    /// An operation that ends with a node: the renamed one, the created one.
+    Named,
     /// The icon of a file type.
     Icon,
     /// The thumbnail of a file.
@@ -47,6 +53,9 @@ impl JobTopic {
             AskWhat::Stat => JobTopic::Stat,
             AskWhat::Read { .. } => JobTopic::Read,
             AskWhat::Write { .. } => JobTopic::Write,
+            AskWhat::Activate { .. } | AskWhat::Delete { .. } | AskWhat::Transfer { .. } => JobTopic::Operation,
+            AskWhat::Search { .. } => JobTopic::Search,
+            AskWhat::Rename { .. } | AskWhat::Create { .. } => JobTopic::Named,
         }
     }
 
@@ -67,12 +76,12 @@ impl JobTopic {
     fn takes(self, answer: &Answer, done: bool) -> Option<bool> {
         match (self, answer) {
             (_, Answer::Error(_)) | (JobTopic::Children, Answer::Message { .. }) => Some(true),
-            (JobTopic::Children, Answer::Nodes(_)) => Some(done),
+            (JobTopic::Children | JobTopic::Search, Answer::Nodes(_)) => Some(done),
             (JobTopic::Stat, Answer::Nodes(nodes)) => (nodes.len() == 1).then_some(true),
             (JobTopic::Describe, Answer::Description(_))
-            | (JobTopic::Resolve, Answer::Address(_))
+            | (JobTopic::Resolve | JobTopic::Named, Answer::Address(_))
             | (JobTopic::Read, Answer::Bytes { .. })
-            | (JobTopic::Write | JobTopic::Save, Answer::Done)
+            | (JobTopic::Write | JobTopic::Save | JobTopic::Operation, Answer::Done)
             | (JobTopic::Icon | JobTopic::Thumbnail | JobTopic::Preview, Answer::Image { .. })
             | (JobTopic::Preview | JobTopic::Viewer, Answer::Document { .. })
             | (JobTopic::Properties, Answer::Rows(_))
@@ -288,6 +297,13 @@ mod tests {
         assert_eq!(JobTopic::Read.takes(&Answer::Done, true), None);
         assert_eq!(JobTopic::Write.takes(&Answer::Done, true), Some(true));
         assert_eq!(JobTopic::Write.takes(&bytes, true), None);
+        assert_eq!(JobTopic::Operation.takes(&Answer::Done, false), Some(true));
+        assert_eq!(JobTopic::Operation.takes(&address, true), None);
+        assert_eq!(JobTopic::Named.takes(&address, true), Some(true));
+        assert_eq!(JobTopic::Named.takes(&Answer::Done, true), None);
+        assert_eq!(JobTopic::Search.takes(&nodes(3), false), Some(false));
+        assert_eq!(JobTopic::Search.takes(&nodes(0), true), Some(true));
+        assert_eq!(JobTopic::Search.takes(&message, true), None);
         let image = Answer::Image { width: 1, height: 1, rgba: vec![0; 4].into() };
         let document = Answer::Document { lines: Vec::new(), wrap: false, caption: String::new() };
         let text = Answer::Text(crate::protocol::Text { text: "t".into(), editable: true, caption: String::new() });

@@ -23,6 +23,8 @@ pub(super) struct Rename {
     pub problem: Option<&'static str>,
     /// The field got the keyboard (a blur before that is not the user leaving it).
     focused: bool,
+    /// The row is no item yet: the id of the type of the plugin's node that is created with the typed name.
+    draft: Option<String>,
 }
 
 impl FileList {
@@ -33,16 +35,28 @@ impl FileList {
     }
 
     pub fn begin_rename(&mut self, cx: &mut Context<Self>) {
-        if self.is_read_only() {
-            return;
-        }
         let item =
             self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next());
         let Some(item) = item else { return };
+        // A plugin's node is renamed by its plugin where its type allows it.
+        let node = self.is_virtual_entry(item as usize);
+        if (node && !self.node_can(item as usize, filemar_plugin_api::abi::CAN_RENAME))
+            || (!node && self.is_read_only())
+        {
+            return;
+        }
         let name = self.listing.name(item as usize).to_owned();
-        self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false });
+        self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false, draft: None });
         self.scroll.to_item = Some(item);
         cx.notify();
+    }
+
+    /// Starts the name entry of the new row `item`, which becomes a node of the type `node_type`.
+    pub(super) fn begin_draft_rename(&mut self, item: u32, node_type: String) {
+        let original = self.listing.name(item as usize).to_owned();
+        let draft = Some(node_type);
+        self.rename = Some(Rename { item, original, input: None, problem: None, focused: false, draft });
+        self.scroll.to_item = Some(item);
     }
 
     /// The name of the item being renamed, as the listing has it now (self-test).
@@ -58,8 +72,9 @@ impl FileList {
             (0..listing.len()).find(|&i| listing.name(i) == name && !listing.item(i).is_removed()).map(|i| i as u32)
         };
         if let Some(r) = &mut self.rename {
-            match find(&r.original) {
+            match find(&r.original).filter(|_| r.draft.is_none()) {
                 Some(item) => r.item = item,
+                // The row of a node to create is not part of what was read.
                 None => self.rename = None,
             }
         }
@@ -68,8 +83,11 @@ impl FileList {
 
     /// Ends a rename whose item is no longer shown (filtered out, deleted).
     pub(super) fn drop_lost_rename(&mut self) {
-        if self.rename.as_ref().is_some_and(|r| row_of(&self.view, r.item).is_none()) {
-            self.rename = None;
+        if self.rename.as_ref().is_some_and(|r| row_of(&self.view, r.item).is_none())
+            && let Some(r) = self.rename.take()
+            && r.draft.is_some()
+        {
+            self.remove_draft(r.item);
         }
     }
 
@@ -80,7 +98,8 @@ impl FileList {
             return;
         }
         let (name, is_dir) = (r.original.clone(), self.listing.item(r.item as usize).is_dir());
-        let stem = split_name(&name, is_dir).0.len();
+        // The whole placeholder name of a new node is replaced by what is typed.
+        let stem = if r.draft.is_some() { name.len() } else { split_name(&name, is_dir).0.len() };
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
             input.set_text(name, cx);
@@ -118,10 +137,12 @@ impl FileList {
 
     fn check_rename(&mut self, cx: &mut Context<Self>) {
         let rules = self.platform.name_rules();
+        // What a node may be called is its plugin's to say (it answers the rename with the reason).
+        let node = self.rename.as_ref().is_some_and(|r| self.is_virtual_entry(r.item as usize));
         let Some(r) = &mut self.rename else { return };
         let Some((input, _)) = &r.input else { return };
         let text = input.read(cx).text();
-        r.problem = rules.problem(rules.clean(text)).map(|p| p.message());
+        r.problem = if node { None } else { rules.problem(rules.clean(text)).map(|p| p.message()) };
         cx.notify();
     }
 
@@ -133,7 +154,13 @@ impl FileList {
             return; // Enter with an invalid name: keep editing, the reason is shown.
         }
         let Some(r) = self.rename.take() else { return };
-        if commit && let Some(text) = text {
+        if self.is_virtual_entry(r.item as usize) {
+            match (commit, text) {
+                (true, Some(text)) => self.commit_node_name(r.item, r.draft, &text, cx),
+                _ if r.draft.is_some() => self.remove_draft(r.item),
+                _ => {}
+            }
+        } else if commit && let Some(text) = text {
             self.commit_rename(r.item, r.original, &text);
         }
         window.focus(&self.focus, cx);

@@ -581,6 +581,9 @@ msgstr "In die zweite Liste kopieren"
 msgid "Copy to {}"
 msgstr "Nach {} kopieren"
 
+msgid "Copying {}"
+msgstr "{} wird kopiert"
+
 msgid "Copying {} to “{}”"
 msgstr "{} wird nach „{}“ kopiert"
 
@@ -1432,6 +1435,9 @@ msgstr "{} in den {} verschoben"
 msgid "Moved {} to “{}”"
 msgstr "{} nach „{}“ verschoben"
 
+msgid "Moving {}"
+msgstr "{} wird verschoben"
+
 msgid "Moving {} to the {}"
 msgstr "{} wird in den {} verschoben"
 
@@ -1776,6 +1782,9 @@ msgstr "Wird mit der Schaltfläche + der Shell-Leiste geöffnet."
 
 msgid "Opened by {} and the + button of the shell strip."
 msgstr "Wird mit {} und der Schaltfläche + der Shell-Leiste geöffnet."
+
+msgid "Opening {}"
+msgstr "{} wird geöffnet"
 
 msgid "Optional"
 msgstr "Optional"
@@ -2141,6 +2150,9 @@ msgstr "{} Elemente umbenennen"
 
 msgid "Renamed {}"
 msgstr "{} umbenannt"
+
+msgid "Renaming to “{}”"
+msgstr "Wird in „{}“ umbenannt"
 
 msgid "Renaming {}"
 msgstr "{} wird umbenannt"
@@ -2664,6 +2676,9 @@ msgstr "Der Netzlaufwerk-Dialog kann nicht angezeigt werden: {}"
 msgid "The open tabs and windows cannot be saved: {}"
 msgstr "Die offenen Tabs und Fenster können nicht gespeichert werden: {}"
 
+msgid "The operation could not start: {}"
+msgstr "Der Vorgang konnte nicht starten: {}"
+
 msgid "The operation crashed"
 msgstr "Der Vorgang ist abgestürzt"
 
@@ -2678,6 +2693,9 @@ msgstr "Das Paket enthält {} nicht."
 
 msgid "The plugin that shows this file did not answer."
 msgstr "Das Plugin, das diese Datei zeigt, hat nicht geantwortet."
+
+msgid "The plugin “{}” cannot do this."
+msgstr "Das Plugin „{}“ kann das nicht."
 
 msgid "The plugin “{}” cannot use the address scheme “{}”: the plugin “{}” uses it. Turn that plugin off first."
 msgstr "Das Plugin „{}“ kann das Adressschema „{}“ nicht verwenden: Das Plugin „{}“ verwendet es. Schalten Sie dieses Plugin zuerst aus."
@@ -2795,6 +2813,9 @@ msgstr "Es gibt keinen Schlüssel, um die Signatur des Updates zu prüfen – Up
 
 msgid "There is no such window."
 msgstr "Dieses Fenster gibt es nicht."
+
+msgid "These items do not belong to one plugin."
+msgstr "Diese Elemente gehören nicht zu einem Plugin."
 
 msgid "This PC"
 msgstr "Dieser PC"
