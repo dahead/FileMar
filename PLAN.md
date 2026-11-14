@@ -226,6 +226,10 @@ Decided by the user (2026-11-14):
 
 - [ ] `host.register_view(View { id, title, icon, targets })`: a view in the View menu, the command palette and per
   tab, for real folders, the plugin's own virtual folders or all; tabs, address bar and navigation pane stay around it.
+- [ ] Several views per plugin (user, 2026-11-14), each selectable as a view like filemar's own. In the plugin's own
+  virtual folders the View menu (and the palette, zoom) offers only the plugin's views; filemar's built-in ones
+  (Details, List, Tiles, icons, thumbnails) appear there only when the plugin asks for them (per folder, which of
+  them). In real folders a plugin's views come in addition to filemar's.
 - [ ] Drawing: `host.canvas_present(canvas, &DisplayList)` – rectangle (fill, border, radius), line / polyline, filled
   polygon, text (size, alignment, theme font), image (icon or RGBA), clip, 2D transform (pan / zoom without a new
   list), opacity; colors as `Color { light, dark }` or a theme role (text, accent, selection, background).
