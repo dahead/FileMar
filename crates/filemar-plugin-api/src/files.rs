@@ -8,6 +8,8 @@ use crate::{Align, Field, FieldKind, Host, NodeType, Value};
 pub const FILE: &str = "file";
 /// Id of the node type of a folder: a container.
 pub const FOLDER: &str = "folder";
+/// Id of the node type of a link to a file: a file shown with filemar's link arrow over its icon.
+pub const LINK: &str = "link";
 /// Id of the field of a file's size in bytes.
 pub const SIZE: &str = "size";
 /// Id of the field of the time of the last change.
@@ -23,12 +25,13 @@ pub struct Contents {
     pub can_seek: bool,
 }
 
-/// Registers the node types [`FILE`] and [`FOLDER`] and the fields [`SIZE`], [`MODIFIED`] and [`CREATED`]. A
+/// Registers the node types [`FILE`], [`LINK`] and [`FOLDER`] and the fields [`SIZE`], [`MODIFIED`] and [`CREATED`]. A
 /// profile lists the fields it shows, e.g. `&[files::SIZE, files::MODIFIED]`.
 pub fn register(host: &Host, contents: Contents) -> Result<(), Error> {
     let Contents { can_read, can_write, can_seek } = contents;
     let file = NodeType { id: FILE, label: "File", can_read, can_write, can_seek, ..NodeType::default() };
     host.register_node_type(&file)?;
+    host.register_node_type(&NodeType { id: LINK, label: "Link", overlay: crate::abi::ICON_LINK, ..file })?;
     host.register_node_type(&NodeType { id: FOLDER, label: "Folder", container: true, ..NodeType::default() })?;
     let column = |id, title, kind, align| Field { id, title, kind, align, sort: true, ..Field::default() };
     host.register_field(&column(SIZE, "Size", FieldKind::Size, Align::Right))?;

@@ -38,7 +38,7 @@ pub(super) struct PluginFolderState {
     pub button: Option<String>,
     pub button_rect: std::cell::Cell<Option<super::geom::Rect>>,
     /// The icons the shown level's plugin registered (entries name them by id), taken at the start of a paint.
-    pub icons: Vec<(String, crate::icons::Icon)>,
+    pub icons: Vec<(String, crate::icons::IconSet)>,
 }
 
 /// The view a list shows plugin folder `folder` in when the folder has no view of its own: the plugin's.

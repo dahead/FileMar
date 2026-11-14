@@ -22,6 +22,9 @@ pub struct NodeType<'a> {
     pub label: &'a str,
     /// Id of one of the plugin's icons; empty: a folder for a container, else by the extension of a node's label.
     pub icon: &'a str,
+    /// Id of one of the plugin's icons, or of one of filemar's ([`crate::abi::ICON_LINK`]), drawn small over a
+    /// corner of the icon of its nodes; empty: none.
+    pub overlay: &'a str,
     /// Entering a node of this type shows its children ([`crate::Plugin::children`]).
     pub container: bool,
     /// filemar may read what a node of this type holds ([`crate::Plugin::stat`], [`crate::Plugin::read`]).
@@ -43,6 +46,7 @@ impl NodeType<'_> {
             capabilities: flag(self.can_read, abi::CAN_READ)
                 | flag(self.can_write, abi::CAN_WRITE)
                 | flag(self.can_seek, abi::CAN_SEEK),
+            overlay: FmStr::new(self.overlay),
         }
     }
 }

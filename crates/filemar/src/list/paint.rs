@@ -62,6 +62,9 @@ pub(super) fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &P
     tint.unwrap_or(p.content)
 }
 
+/// The width of an overlay as a share of its icon's.
+const OVERLAY_SHARE: f32 = 0.45;
+
 /// What [`icon`] needs besides the item.
 pub(super) struct IconCtx<'a> {
     pub icons: &'a mut Icons,
@@ -93,13 +96,20 @@ pub(super) fn icon(
         Some(_) => std::borrow::Cow::Owned(list.item_folder(i)),
         None => std::borrow::Cow::Borrowed(list.folder.as_path()),
     };
+    let dark = c.palette.dark;
     if !list.plugins.drive_icons.is_empty() {
-        found = list.plugin_drive_icon(item).cloned();
+        found = list.plugin_drive_icon(item).map(|set| set.pick(px, dark).clone());
     }
     let (plugin_icon, overlay) = list.plugin_icons(item);
     if found.is_none() {
-        found = plugin_icon.or_else(|| list.entry_plugin_icon(i).cloned());
+        found = plugin_icon.or_else(|| list.entry_plugin_icon(i)).map(|set| set.pick(px, dark).clone());
     }
+    // What a node's type draws over its icon: filemar's link arrow, or an icon of its plugin (a mark's comes
+    // first).
+    let type_overlay = list.entry_overlay(i);
+    let link = it.is_link() || type_overlay == Some(filemar_plugin_api::abi::ICON_LINK);
+    let overlay = overlay.or_else(|| type_overlay.and_then(|id| list.level_icon(id)));
+    let overlay = overlay.map(|set| set.pick((OVERLAY_SHARE * px as f32).round() as u32, dark));
     // In a plugin's virtual folder an item's own icon and thumbnail come from its real file; an entry without one
     // has nothing on the disk to read.
     let real = list.real_path(i).and_then(|p| Some((p.parent()?, p.file_name()?)));
@@ -139,10 +149,10 @@ pub(super) fn icon(
             if list.is_unreachable(item) {
                 super::unreachable::mark(painter, target);
             }
-            if it.is_link() {
+            if link {
                 link_mark(painter, target, c.palette);
             }
-            if let Some(overlay) = &overlay {
+            if let Some(overlay) = overlay {
                 overlay_mark(painter, target, overlay);
             }
         }
@@ -153,7 +163,7 @@ pub(super) fn icon(
             if list.is_unreachable(item) {
                 super::unreachable::mark(painter, target);
             }
-            if it.is_link() {
+            if link {
                 link_mark(painter, target, c.palette);
             }
         }
@@ -176,7 +186,7 @@ fn link_mark(painter: &mut Painter, icon: Rect, p: &Palette) {
 
 /// A plugin's overlay at the lower right corner of the icon in `icon` (Git state, a tag).
 fn overlay_mark(painter: &mut Painter, icon: Rect, overlay: &Icon) {
-    let s = (icon.width() * 0.45).clamp(8.0, 20.0);
+    let s = (icon.width() * OVERLAY_SHARE).clamp(8.0, 20.0);
     let r = Rect::from_min_size(V2 { x: icon.max.x - s, y: icon.max.y - s }, v2(s, s));
     painter.image(r, &overlay.image);
 }

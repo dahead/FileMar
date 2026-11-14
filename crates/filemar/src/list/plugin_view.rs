@@ -4,7 +4,7 @@
 //! selecting by name for a plugin.
 
 use super::FileList;
-use crate::icons::Icon;
+use crate::icons::IconSet;
 use crate::plugins::folders::FolderMarks;
 use crate::shared::Shared;
 use filemar_core::virtual_folder;
@@ -19,7 +19,7 @@ pub(super) struct PluginView {
     /// What `marks` and `drive_icons` were read for: folder data and view generations, folder, item count.
     read: Option<(u64, u64, PathBuf, usize)>,
     /// This PC: plugin icons of the drives, by item name.
-    pub drive_icons: Vec<(String, Icon)>,
+    pub drive_icons: Vec<(String, IconSet)>,
     /// Sorting, grouping and filtering by plugins' columns.
     pub order: super::plugin_order::PluginOrder,
 }
@@ -89,18 +89,15 @@ impl FileList {
     }
 
     /// The icon and the overlay plugins give `item` (cheap when no plugin gives any in this folder).
-    pub(super) fn plugin_icons(&self, item: u32) -> (Option<Icon>, Option<Icon>) {
+    pub(super) fn plugin_icons(&self, item: u32) -> (Option<&IconSet>, Option<&IconSet>) {
         match self.plugins.marks.as_ref().filter(|m| m.has_icons()) {
-            Some(marks) => {
-                let (icon, overlay) = marks.icons(&self.plugin_key(item));
-                (icon.cloned(), overlay.cloned())
-            }
+            Some(marks) => marks.icons(&self.plugin_key(item)),
             None => (None, None),
         }
     }
 
     /// A plugin's icon for the drive `item` in This PC.
-    pub(super) fn plugin_drive_icon(&self, item: u32) -> Option<&Icon> {
+    pub(super) fn plugin_drive_icon(&self, item: u32) -> Option<&IconSet> {
         let name = self.listing.name(item as usize);
         self.plugins.drive_icons.iter().find(|(n, _)| n == name).map(|(_, icon)| icon)
     }

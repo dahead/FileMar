@@ -43,6 +43,9 @@ pub struct FmNodeType {
     /// What filemar may ask of a node of this type: `CAN_*` flags ([`super::request`]); 0: nothing – what the
     /// node holds stays with the plugin.
     pub capabilities: u32,
+    /// Id of a registered icon, or of one of filemar's ([`super::ICON_LINK`]), drawn small over a corner of the
+    /// icon of its nodes; empty: none.
+    pub overlay: FmStr,
 }
 
 /// [`FmField::kind`]: text, compared in natural order.

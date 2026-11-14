@@ -3,7 +3,7 @@
 //! to.
 
 use super::registry::COMMAND_PREFIX;
-use crate::icons::Icon;
+use crate::icons::IconSet;
 use filemar_platform::LocationKind;
 use filemar_plugin_api::abi::{
     ALIGN_CENTER, ALIGN_RIGHT, COLUMN_FILTER, COLUMN_GROUP, COLUMN_SORT, DRIVE_FIXED, DRIVE_NETWORK, DRIVE_OPTICAL,
@@ -48,7 +48,7 @@ pub struct PluginColumn {
 }
 
 /// A mark of a running plugin.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PluginMark {
     pub plugin: String,
     pub id: String,
@@ -63,9 +63,11 @@ pub struct PluginMark {
     /// The item's row is tinted with the mark's color (API 0.5).
     pub tint_row: bool,
     /// Drawn instead of the item's icon.
-    pub icon: Option<Icon>,
+    pub icon: Option<IconSet>,
     /// Drawn small over the item's icon.
-    pub overlay: Option<Icon>,
+    pub overlay: Option<IconSet>,
+    /// The ids of the plugin's icons `icon` and `overlay` are.
+    icon_ids: (String, String),
 }
 
 impl PluginMark {
@@ -84,7 +86,7 @@ impl PluginMark {
 struct PluginIcon {
     plugin: String,
     id: String,
-    icon: Icon,
+    icon: IconSet,
     /// `DRIVE_*` flags.
     drive_kinds: u32,
 }
@@ -191,6 +193,7 @@ impl ViewContributions {
             tint_row: m.flags & MARK_TINT_ROW != 0,
             icon: self.icon(plugin, &m.icon).cloned(),
             overlay: self.icon(plugin, &m.overlay).cloned(),
+            icon_ids: (m.icon, m.overlay),
         }));
         self.generation += 1;
     }
@@ -203,11 +206,35 @@ impl ViewContributions {
         }
     }
 
-    /// Takes an icon; a malformed one (wrong pixel count) is dropped.
+    /// Takes an image of an icon: the icon's only one (`only`, a plugin of API 0.8), else one more of the icon it
+    /// has under that id. A malformed image (wrong pixel count) is dropped. The plugin's marks that show the icon
+    /// follow.
     pub fn add_icon(&mut self, plugin: &str, i: IconData) {
-        self.icons.retain(|x| !(x.plugin == plugin && x.id == i.id));
-        if let Some(icon) = crate::icons::icon_from_rgba(i.width, i.height, i.rgba) {
-            self.icons.push(PluginIcon { plugin: plugin.to_owned(), id: i.id, icon, drive_kinds: i.drive_kinds });
+        let Some(image) = crate::icons::icon_from_rgba(i.width, i.height, i.rgba) else { return };
+        let known = self.icons.iter_mut().find(|x| x.plugin == plugin && x.id == i.id);
+        let icon = match known {
+            Some(known) => {
+                known.icon = if i.only { IconSet::one(image, i.dark) } else { known.icon.with(image, i.dark) };
+                known.icon.clone()
+            }
+            None => {
+                let icon = IconSet::one(image, i.dark);
+                let (plugin, drive_kinds) = (plugin.to_owned(), i.drive_kinds);
+                self.icons.push(PluginIcon { plugin, id: i.id.clone(), icon: icon.clone(), drive_kinds });
+                icon
+            }
+        };
+        for mark in self.marks.iter_mut().filter(|m| m.plugin == plugin) {
+            let (shown, over) = (mark.icon_ids.0 == i.id, mark.icon_ids.1 == i.id);
+            if shown || over {
+                let mark = Arc::make_mut(mark);
+                if shown {
+                    mark.icon = Some(icon.clone());
+                }
+                if over {
+                    mark.overlay = Some(icon.clone());
+                }
+            }
         }
         self.generation += 1;
     }
@@ -267,18 +294,18 @@ impl ViewContributions {
         self.marks.iter().find(|m| m.plugin == plugin && m.id == id)
     }
 
-    /// `plugin`'s icon `id`.
     /// Every icon `plugin` registered, with its id.
-    pub fn icons_of<'a>(&'a self, plugin: &'a str) -> impl Iterator<Item = (&'a str, &'a Icon)> + 'a {
+    pub fn icons_of<'a>(&'a self, plugin: &'a str) -> impl Iterator<Item = (&'a str, &'a IconSet)> + 'a {
         self.icons.iter().filter(move |i| i.plugin == plugin).map(|i| (i.id.as_str(), &i.icon))
     }
 
-    pub fn icon(&self, plugin: &str, id: &str) -> Option<&Icon> {
+    /// `plugin`'s icon `id`.
+    pub fn icon(&self, plugin: &str, id: &str) -> Option<&IconSet> {
         self.icons.iter().find(|i| i.plugin == plugin && i.id == id).map(|i| &i.icon)
     }
 
     /// The icon for drives of `kind`: the first one a plugin registered for it.
-    pub fn drive_icon(&self, kind: LocationKind) -> Option<&Icon> {
+    pub fn drive_icon(&self, kind: LocationKind) -> Option<&IconSet> {
         let flag = drive_flag(kind);
         (flag != 0).then(|| self.icons.iter().find(|i| i.drive_kinds & flag != 0)).flatten().map(|i| &i.icon)
     }

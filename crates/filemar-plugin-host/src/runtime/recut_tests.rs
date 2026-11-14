@@ -98,14 +98,27 @@ impl Recut {
             h.register_properties_provider(&FileTypes { id: "p-properties", ..types }, "Details", false),
             h.set_drive_icon("disc", DriveKinds::OPTICAL),
             h.register_node_section("tables", "Tables", &Address::root("db")),
+            // One more image of the icon: another size, for dark themes.
+            h.register_icon(&Icon { id: "disc", width: 2, height: 1, rgba: &[0; 8], dark: true, ..Icon::default() }),
+            // Over the icon of a type's nodes: one of filemar's icons, or one of the plugin's.
+            h.register_node_type(&NodeType { id: "link", overlay: abi::ICON_LINK, ..NodeType::default() }),
+            h.register_node_type(&NodeType { id: "marked", overlay: "disc", ..NodeType::default() }),
         ];
         let refused = [
             h.register_menu_entry("m-none", "nope", MenuPlace::Folders),
             h.register_menu_entry("m-type", "run", MenuPlace::Nodes(&["nope"])),
             h.set_drive_icon("nope", DriveKinds::OPTICAL),
             h.register_node_section("elsewhere", "E", &Address::root("nope")),
+            h.register_node_type(&NodeType { id: "unmarked", overlay: "nope", ..NodeType::default() }),
             // In API 0.9 an icon does not say which drives it stands for.
-            h.register_icon(&Icon { id: "d2", width: 1, height: 1, rgba: &[0; 4], drive_kinds: DriveKinds::FIXED }),
+            h.register_icon(&Icon {
+                id: "d2",
+                width: 1,
+                height: 1,
+                rgba: &[0; 4],
+                drive_kinds: DriveKinds::FIXED,
+                dark: false,
+            }),
             // The entries of a section that shows a node's children are those children.
             h.set_sidebar_entries("tables", &[]),
         ];
@@ -291,7 +304,7 @@ fn menu_entries_providers_drive_icons_and_node_sections_register_one_thing_each(
     use crate::protocol::{Contribution, MENU_NODES};
     let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
     let loaded = start(&live, storage.path());
-    assert_eq!(logs(&loaded), ["places 5 13 0"]);
+    assert_eq!(logs(&loaded), ["places 5 16 0"]);
     let contributions: Vec<&Contribution> = loaded
         .iter()
         .filter_map(|m| match m {
@@ -308,6 +321,22 @@ fn menu_entries_providers_drive_icons_and_node_sections_register_one_thing_each(
             _ => None,
         })
         .collect();
+    let images: Vec<(u32, bool, bool)> = contributions
+        .iter()
+        .filter_map(|c| match c {
+            Contribution::Icon(i) => Some((i.width, i.dark, i.only)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(images, [(1, false, false), (2, true, false)], "the second image joins the icon's first");
+    let overlays: Vec<&str> = contributions
+        .iter()
+        .filter_map(|c| match c {
+            Contribution::NodeType(t) if !t.overlay.is_empty() => Some(t.overlay.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(overlays, [abi::ICON_LINK, "disc"]);
     let expected = [
         ("m-files", abi::MENU_FILES, 1, 0, 0),
         ("m-folders", abi::MENU_FOLDERS, 0, 0, 0),

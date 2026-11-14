@@ -23,6 +23,11 @@ pub(super) struct PluginSeen {
     tab: u64,
 }
 
+/// The size of a status bar item's icon in points, and the display scale its image is picked for (the status bar
+/// is built without its window; an image for twice the size is sharp on every display).
+const STATUS_ICON: f32 = 12.0;
+const STATUS_SCALE: f32 = 2.0;
+
 impl Root {
     /// The plugins' command bar buttons (after filemar's own).
     pub(super) fn plugin_command_buttons(
@@ -47,7 +52,8 @@ impl Root {
         if let Some(description) = command.map(|c| &c.description).filter(|d| !d.is_empty()) {
             tip = format!("{tip}\n{description}");
         }
-        let icon = (!b.icon.is_empty()).then(|| plugins.view.icon(&b.plugin, &b.icon).cloned()).flatten();
+        let icon = (!b.icon.is_empty()).then(|| plugins.view.icon(&b.plugin, &b.icon)).flatten();
+        let icon = icon.map(|set| set.at(m::ICON_SMALL, window.scale_factor(), p.dark));
         let mut item = Item::icon(SharedString::from(format!("plugin-{}-{}", b.plugin, b.id)), Glyph::New)
             .enabled(command.is_some())
             .tooltip(tip);
@@ -111,7 +117,8 @@ impl Root {
         items
             .into_iter()
             .map(|s| {
-                let icon = (!s.icon.is_empty()).then(|| plugins.view.icon(&s.plugin, &s.icon).cloned()).flatten();
+                let icon = (!s.icon.is_empty()).then(|| plugins.view.icon(&s.plugin, &s.icon)).flatten();
+                let icon = icon.map(|set| set.at(STATUS_ICON, STATUS_SCALE, p.dark));
                 let clickable = !s.command.is_empty();
                 let command = s.command.clone();
                 div()
@@ -128,7 +135,7 @@ impl Root {
                             .on_click(cx.listener(move |root, _, _, cx| root.run_plugin_command(&command, None, cx)))
                     })
                     .when(!s.tooltip.is_empty(), |d| d.tooltip(Tooltip::text(s.tooltip.clone())))
-                    .children(icon.map(|i| img(i.image).size(px(12.0))))
+                    .children(icon.map(|i| img(i.image).size(px(STATUS_ICON))))
                     .child(s.text.clone())
                     .into_any_element()
             })

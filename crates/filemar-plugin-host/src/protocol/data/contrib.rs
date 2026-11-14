@@ -115,6 +115,11 @@ pub struct Icon {
     pub height: u32,
     pub rgba: Vec<u8>,
     pub drive_kinds: u32,
+    /// The image is for dark themes.
+    pub dark: bool,
+    /// The icon has this one image (a plugin of API 0.8); false: the image joins the icon's other images and
+    /// replaces the one of its size and theme.
+    pub only: bool,
 }
 
 impl std::fmt::Debug for Icon {

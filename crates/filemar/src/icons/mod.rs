@@ -9,7 +9,10 @@
 //! left folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond [`MAX_THUMBNAIL_BYTES`]
 //! and [`MAX_ITEM_ICON_BYTES`] of pixels (images drawn in the last batch always stay).
 
+mod set;
 mod worker;
+
+pub use set::IconSet;
 
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;

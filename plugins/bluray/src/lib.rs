@@ -59,6 +59,7 @@ fn register(host: &Host, players: &[(Player, PathBuf)]) -> Result<(), Error> {
         height: ICON_SIZE,
         rgba: &pixels,
         drive_kinds: DriveKinds::OPTICAL,
+        dark: false,
     })?;
     for (player, _) in players {
         let command = player.command();

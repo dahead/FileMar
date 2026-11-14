@@ -1,7 +1,7 @@
 //! `register_*` of commands, context menu entries, columns, marks and icons.
 
 use super::{context, id, optional_id, read, status, text, texts};
-use crate::protocol::{Column, Contribution, Icon, Mark};
+use crate::protocol::{Column, Contribution, FromHost, Icon, Mark};
 use filemar_plugin_api::abi::{
     ALIGN_RIGHT, COLUMN_ALL, DRIVE_ALL, FmColumn, FmCommand, FmIcon, FmMark, FmMenuItem, FmStatus, ICON_MAX_SIZE,
     MARK_ALL, MENU_ALL,
@@ -121,15 +121,26 @@ pub(super) unsafe extern "C" fn register_icon(host: *mut c_void, icon: *const Fm
             if i.drive_kinds & !DRIVE_ALL != 0 || (i.drive_kinds != 0 && context(host).api_minor() >= 9) {
                 return Err(FmStatus::UNSUPPORTED);
             }
-            let len = i.width as usize * i.height as usize * 4;
+            let (ctx, len) = (context(host), i.width as usize * i.height as usize * 4);
+            let several = ctx.api_minor() >= 9;
+            if i.dark > 1 || (i.dark != 0 && !several) {
+                return Err(FmStatus::UNSUPPORTED);
+            }
             let icon = Icon {
                 id: id(i.id)?.to_owned(),
                 width: i.width,
                 height: i.height,
                 rgba: std::slice::from_raw_parts(i.rgba, len).to_vec(),
                 drive_kinds: i.drive_kinds,
+                dark: i.dark != 0,
+                only: !several,
             };
-            context(host).contribute(&[], Contribution::Icon(icon))
+            // One more image of an icon the plugin has (API 0.9).
+            if several && ctx.registry().is_icon(&icon.id) {
+                ctx.send(FromHost::Contribute { plugin: ctx.plugin, contribution: Contribution::Icon(icon) });
+                return Ok(());
+            }
+            ctx.contribute(&[], Contribution::Icon(icon))
         })()
     })
 }

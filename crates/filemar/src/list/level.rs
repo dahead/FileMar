@@ -49,11 +49,12 @@ pub struct LevelBatch {
     pub head: Option<LevelHead>,
 }
 
-/// What a node type shows in the list: its name and the id of its icon.
+/// What a node type shows in the list: its name and the ids of its icon and of the icon drawn over it.
 #[derive(Clone, Debug, Default)]
 pub struct ShownType {
     pub label: String,
     pub icon: String,
+    pub overlay: String,
 }
 
 /// The nodes of the shown plugin folder.
@@ -102,7 +103,12 @@ impl Level {
         let shown = |i: usize| {
             let id = self.entries.str(self.entries.types[i]);
             let registered = crate::plugins::vfs::types::get(plugin, id);
-            registered.map(|t| ShownType { label: t.label.clone(), icon: t.icon.clone() }).unwrap_or_default()
+            let shown = |t: std::sync::Arc<filemar_plugin_host::client::NodeType>| ShownType {
+                label: t.label.clone(),
+                icon: t.icon.clone(),
+                overlay: t.overlay.clone(),
+            };
+            registered.map(shown).unwrap_or_default()
         };
         self.types = (0..self.entries.types.len()).map(shown).collect();
     }
@@ -234,6 +240,15 @@ impl FileList {
             return None;
         }
         self.level.shown_type(i).map(|t| t.icon.as_str()).filter(|icon| !icon.is_empty())
+    }
+
+    /// The id of the icon drawn over the icon of node `i` (one of its plugin's, or one of filemar's), if its type
+    /// names one.
+    pub(super) fn entry_overlay(&self, i: usize) -> Option<&str> {
+        if i >= self.level.entries.len() || !self.in_vfs_level() {
+            return None;
+        }
+        self.level.shown_type(i).map(|t| t.overlay.as_str()).filter(|icon| !icon.is_empty())
     }
 
     /// The status bar text the plugin gave the shown folder.

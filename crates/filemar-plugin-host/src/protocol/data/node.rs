@@ -361,6 +361,8 @@ pub struct NodeType {
     pub flags: u32,
     /// `CAN_*`.
     pub capabilities: u32,
+    /// Icon id, or one of filemar's (`ICON_LINK`); empty: none.
+    pub overlay: String,
 }
 
 /// One kind of value nodes carry; see `filemar_plugin_api::abi::FmField`.

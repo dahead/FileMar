@@ -206,6 +206,7 @@ impl Root {
             Some(entry) => entry.icon.clone(),
             None => row.kind.filter(|_| !row.sub).and_then(|k| Shared::get(cx).plugins.view.drive_icon(k).cloned()),
         };
+        let plugin_icon = plugin_icon.map(|set| set.at(m::ICON_SMALL, window.scale_factor(), p.dark));
         let dot = row.plugin.as_ref().filter(|e| e.icon.is_none()).and_then(|e| e.color(p.dark));
         let cached = match plugin_icon {
             Some(icon) => Some(icon),

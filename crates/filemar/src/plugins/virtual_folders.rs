@@ -174,9 +174,12 @@ pub fn name(path: &Path) -> Option<String> {
 }
 
 /// The plugin's icon of virtual folder `path` (tab, address bar), if it has one.
-pub fn icon(path: &Path, cx: &gpui::App) -> Option<crate::icons::Icon> {
+pub fn icon(path: &Path, window: &gpui::Window, cx: &gpui::App) -> Option<crate::icons::Icon> {
     let info = info(path).filter(|i| !i.icon.is_empty())?;
-    crate::shared::Shared::get(cx).plugins.view.icon(&info.plugin, &info.icon).cloned()
+    let shared = crate::shared::Shared::get(cx);
+    let set = shared.plugins.view.icon(&info.plugin, &info.icon)?;
+    let dark = crate::theme::palette(shared.settings.theme, window).dark;
+    Some(set.at(crate::theme::metrics::ICON_SMALL, window.scale_factor(), dark))
 }
 
 /// The items of virtual folder `path`, from its plugin (`reason`: `PROVIDE_FIRST` when the list shows the folder for

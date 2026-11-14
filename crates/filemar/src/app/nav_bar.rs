@@ -154,7 +154,7 @@ impl Root {
             let colors = &Shared::get(cx).settings.folder_colors;
             if colors.is_empty() { None } else { colors.inherited(folder) }
         };
-        let cached = crate::plugins::virtual_folders::icon(folder, cx);
+        let cached = crate::plugins::virtual_folders::icon(folder, window, cx);
         let icon = match cached.or_else(|| super::sidebar::cached_folder_icon(color, window, cx)) {
             Some(icon) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
             None => glyphs::folder(m::ICON_SMALL, color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb))

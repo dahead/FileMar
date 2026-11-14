@@ -89,7 +89,7 @@ pub fn register(host: &Host) -> Result<(), Error> {
         ..Column::default()
     })?;
     let pixels = disc(48);
-    host.register_icon(&Icon { id: "disc", width: 48, height: 48, rgba: &pixels, drive_kinds: DriveKinds::OPTICAL })?;
+    host.register_icon(&Icon { id: "disc", width: 48, height: 48, rgba: &pixels, drive_kinds: DriveKinds::OPTICAL, dark: false })?;
     let green = dot(16, [0x2E, 0xA0, 0x57]);
     host.register_icon(&Icon { id: "dot", width: 16, height: 16, rgba: &green, ..Icon::default() })?;
     let txt = Mark {

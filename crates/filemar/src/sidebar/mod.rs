@@ -91,7 +91,7 @@ pub struct PluginRow {
     pub section: u32,
     pub plugin: String,
     pub tooltip: SharedString,
-    pub icon: Option<crate::icons::Icon>,
+    pub icon: Option<crate::icons::IconSet>,
     pub color: Option<gpui::Rgba>,
     pub color_dark: Option<gpui::Rgba>,
     /// The row is a node of this type of the plugin's.

@@ -31,11 +31,7 @@ impl FileList {
         };
         let kept = &self.vfolder.icons;
         let same = plugins.view.icons_of(level.plugin).count() == kept.len()
-            && plugins
-                .view
-                .icons_of(level.plugin)
-                .zip(kept)
-                .all(|((id, i), (kept_id, k))| id == kept_id && std::sync::Arc::ptr_eq(&i.image, &k.image));
+            && plugins.view.icons_of(level.plugin).zip(kept).all(|((id, i), (kept_id, k))| id == kept_id && i == k);
         if !same {
             self.vfolder.icons =
                 plugins.view.icons_of(level.plugin).map(|(id, i)| (id.to_owned(), i.clone())).collect();
@@ -43,8 +39,13 @@ impl FileList {
     }
 
     /// The icon the plugin gave entry `i` (a registered icon of its own).
-    pub(super) fn entry_plugin_icon(&self, i: usize) -> Option<&crate::icons::Icon> {
+    pub(super) fn entry_plugin_icon(&self, i: usize) -> Option<&crate::icons::IconSet> {
         let id = self.entry_icon(i)?;
+        self.level_icon(id)
+    }
+
+    /// The icon `id` of the shown level's plugin.
+    pub(super) fn level_icon(&self, id: &str) -> Option<&crate::icons::IconSet> {
         self.vfolder.icons.iter().find(|(kept, _)| kept == id).map(|(_, icon)| icon)
     }
 

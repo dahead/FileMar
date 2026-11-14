@@ -9,6 +9,7 @@ mod cells;
 pub use cells::{ColumnValue, Value};
 
 use super::view::{PluginMark, ViewContributions};
+use crate::icons::IconSet;
 use filemar_plugin_host::client::{Cell, FolderData, FolderPart};
 use gpui::Rgba;
 use std::collections::HashMap;
@@ -140,7 +141,7 @@ impl FolderMarks {
     }
 
     /// The icon and the overlay plugins give item `name` (the first mark with one wins).
-    pub fn icons<'a>(&'a self, name: &str) -> (Option<&'a crate::icons::Icon>, Option<&'a crate::icons::Icon>) {
+    pub fn icons<'a>(&'a self, name: &str) -> (Option<&'a IconSet>, Option<&'a IconSet>) {
         let icon = self.item_marks(name).find_map(|m| m.icon.as_ref());
         let overlay = self.item_marks(name).find_map(|m| m.overlay.as_ref());
         (icon, overlay)

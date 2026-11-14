@@ -106,9 +106,15 @@ pub struct FmMark {
     pub overlay: FmStr,
 }
 
-/// An icon in straight (not premultiplied) RGBA, 8 bits per channel, rows top to bottom, no padding. filemar scales
-/// it to the size it needs: hand over the largest size that looks good (e.g. 64 × 64). Buttons, status bar items
-/// and marks name icons by id.
+/// One image of an icon in straight (not premultiplied) RGBA, 8 bits per channel, rows top to bottom, no padding.
+/// Buttons, status bar items, marks, node types, roots and navigation pane entries name icons by id.
+///
+/// An icon has one image or several (API 0.9): registering its id again adds an image of another size or the image
+/// for dark themes ([`FmIcon::dark`]); an image of the same width, height and theme replaces the one before.
+/// filemar draws the smallest image that is at least as large as it needs and scales the largest where none is –
+/// 16, 32, 48 and 256 pixels are the sizes worth handing over, and one image of 64 pixels serves where the icon
+/// shows small only. In a dark theme the images for dark themes count, where the icon has any. `unregister`
+/// removes the icon with all its images. An icon of a plugin built for API 0.8 has one image.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmIcon {
@@ -123,7 +129,14 @@ pub struct FmIcon {
     /// flags); 0: none. When several icons name a kind, the first one registered wins. API 0.9: 0 – which drives
     /// an icon stands for is [`super::FmHostApi::set_drive_icon`]'s to say.
     pub drive_kinds: u32,
+    /// 1: the image is for dark themes; 0: for light themes, and for dark ones while the icon has no image for
+    /// them (API 0.9).
+    pub dark: u32,
 }
+
+/// The id of an icon filemar has (API 0.9), for [`super::FmNodeType::overlay`]: the arrow filemar draws over links.
+/// Ids of filemar's icons start with `filemar:`, which no id of a plugin can.
+pub const ICON_LINK: &str = "filemar:link";
 
 /// One mark of one item ([`super::FmHostApi::set_item_marks`]). An array element: walked by its `size`.
 #[repr(C)]

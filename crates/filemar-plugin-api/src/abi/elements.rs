@@ -104,6 +104,7 @@ macro_rules! grown {
 
 grown!(
     FmPluginApi => children,
+    FmIcon => dark,
 );
 
 growable!(
@@ -183,7 +184,6 @@ growable!(
     FmEvent,
     FmForm,
     FmHostApi,
-    FmIcon,
     FmInvocation,
     FmItem,
     FmListInfo,

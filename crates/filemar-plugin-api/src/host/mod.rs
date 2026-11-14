@@ -185,7 +185,7 @@ impl Host {
         check(unsafe { (self.api.register_mark)(self.api.host, &raw) })
     }
 
-    /// Registers an icon (e.g. for drives of some kinds).
+    /// Registers an icon, or adds an image to one: another size, or the image for dark themes.
     pub fn register_icon(&self, icon: &Icon<'_>) -> Result<(), Error> {
         let expected = (icon.width as usize).checked_mul(icon.height as usize).and_then(|n| n.checked_mul(4));
         if expected != Some(icon.rgba.len()) {
@@ -198,6 +198,7 @@ impl Host {
             height: icon.height,
             rgba: icon.rgba.as_ptr(),
             drive_kinds: icon.drive_kinds.0,
+            dark: u32::from(icon.dark),
         };
         // SAFETY: valid table; `raw`, the pixels (length checked above) and the strings live for the call.
         check(unsafe { (self.api.register_icon)(self.api.host, &raw) })

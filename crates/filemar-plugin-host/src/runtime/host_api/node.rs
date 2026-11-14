@@ -81,12 +81,18 @@ pub(super) unsafe extern "C" fn register_node_type(host: *mut c_void, node_type:
             if !icon.is_empty() && !ctx.registry().is_icon(icon) {
                 return Err(FmStatus::NOT_FOUND);
             }
+            // One of filemar's icons, or one of the plugin's.
+            let overlay = text(t.overlay)?;
+            if overlay != abi::ICON_LINK && !(overlay.is_empty() || ctx.registry().is_icon(optional_id(t.overlay)?)) {
+                return Err(FmStatus::NOT_FOUND);
+            }
             let node_type = NodeType {
                 id: id(t.id)?.to_owned(),
                 label: text(t.label)?.to_owned(),
                 icon: icon.to_owned(),
                 flags: t.flags,
                 capabilities: t.capabilities,
+                overlay: overlay.to_owned(),
             };
             ctx.register_or_replace(Contribution::NodeType(node_type), |c| matches!(c, Contribution::NodeType(_)))
         })()

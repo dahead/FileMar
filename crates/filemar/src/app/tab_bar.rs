@@ -161,7 +161,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
-        let plugin_icon = crate::plugins::virtual_folders::icon(&self.tabs.tabs[i].path, cx);
+        let plugin_icon = crate::plugins::virtual_folders::icon(&self.tabs.tabs[i].path, window, cx);
         let icon = match self.tabs.tabs[i].is_file() {
             true => super::sidebar::cached_file_icon(&self.tabs.tabs[i].path.clone(), window, cx),
             false => plugin_icon.or_else(|| super::sidebar::cached_folder_icon(folder, window, cx)),

@@ -31,7 +31,8 @@ impl Plugin for Marks {
             ..Default::default()
         })
         .map_err(e)?;
-        let disc = SdkIcon { id: "disc", width: 2, height: 1, rgba: &PIXELS, drive_kinds: DriveKinds::OPTICAL };
+        let disc =
+            SdkIcon { id: "disc", width: 2, height: 1, rgba: &PIXELS, drive_kinds: DriveKinds::OPTICAL, dark: false };
         host.register_icon(&disc).map_err(e)?;
         let new = SdkMark {
             id: "new",
@@ -118,7 +119,15 @@ fn columns_marks_icons_and_folder_data_reach_filemar() {
         icon: String::new(),
         overlay: "disc".into(),
     };
-    let icon = Icon { id: "disc".into(), width: 2, height: 1, rgba: PIXELS.to_vec(), drive_kinds: DRIVE_OPTICAL };
+    let icon = Icon {
+        id: "disc".into(),
+        width: 2,
+        height: 1,
+        rgba: PIXELS.to_vec(),
+        drive_kinds: DRIVE_OPTICAL,
+        dark: false,
+        only: true,
+    };
     assert_eq!(contributions, [&Contribution::Column(column), &Contribution::Icon(icon), &Contribution::Mark(mark)]);
     assert!(sent.contains(&FromHost::Subscribe { plugin: 1, events: EVENT_FOLDER }));
     let data = FolderData {

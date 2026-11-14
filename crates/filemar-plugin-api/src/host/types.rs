@@ -181,7 +181,8 @@ pub struct Mark<'a> {
     pub overlay: &'a str,
 }
 
-/// An icon in straight RGBA; see [`crate::abi::FmIcon`].
+/// One image of an icon in straight RGBA; see [`crate::abi::FmIcon`]. Registering the id again with another
+/// size, or with `dark`, adds that image to the icon.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Icon<'a> {
     pub id: &'a str,
@@ -189,8 +190,10 @@ pub struct Icon<'a> {
     pub height: u32,
     /// `width * height * 4` bytes, rows top to bottom.
     pub rgba: &'a [u8],
-    /// Drives shown with this icon.
+    /// Drives shown with this icon (a plugin built for API 0.8; API 0.9: [`crate::Host::set_drive_icon`]).
     pub drive_kinds: DriveKinds,
+    /// The image is for dark themes.
+    pub dark: bool,
 }
 
 /// The plugin's data of one folder; see [`crate::abi::FmFolderData`].

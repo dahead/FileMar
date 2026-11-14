@@ -4,7 +4,7 @@
 
 use super::registry::COMMAND_PREFIX;
 use super::view::ViewContributions;
-use crate::icons::Icon;
+use crate::icons::IconSet;
 use filemar_plugin_host::client::SidebarEntry;
 use gpui::{Rgba, SharedString};
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ pub struct PluginEntry {
     pub label: SharedString,
     pub path: PathBuf,
     pub tooltip: SharedString,
-    pub icon: Option<Icon>,
+    pub icon: Option<IconSet>,
     /// A dot before the label (no icon), in a light and a dark theme.
     pub color: Option<Rgba>,
     pub color_dark: Option<Rgba>,
