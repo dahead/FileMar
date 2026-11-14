@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) and listing virtual file systems (26.2) done; next 26.3; sub-phases up to 26.11, one at a time |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) and listing virtual file systems (26.2) done; next 26.3 (foundation: entry addresses, jobs, level profiles); sub-phases up to 26.13, one at a time |
 
 ## Rules for all work
 
@@ -96,120 +96,201 @@ Rules for every sub-phase:
 - `API_MINOR` becomes 9 with the first sub-phase; later sub-phases add to 0.9 as long as no filemar release ships in
   between (once a release has shipped 0.9, the next addition is 0.10). Every change of the IPC messages bumps
   `PROTOCOL_REVISION`. Plugins of 0.8 and older run unchanged.
-- Order (user, 2026-11-14): the API with its core side in 26.1–26.10, then the documentation (26.11), then plugins,
+- Order (user, 2026-11-14): the API with its core side in 26.1–26.12, then the documentation (26.13), then plugins,
   if any. No plugin is developed before that.
 - A test fixture (`tests/vfs-plugin`, an in-memory file system next to `tests/fault-plugin`, never shipped) grows
   with each sub-phase; the self-test group `plugins` checks each sub-phase with it.
 - Nothing in filemar touches the disk with the path of a virtual entry; local folders keep every performance target.
 
-### 26.3 – Look: icons, previews, properties
+### Order and shared building blocks
+
+Reordered on 2026-11-14 so that nothing is built twice. Four building blocks are made once, in 26.3 and 26.4, and
+every later sub-phase only uses them:
+
+| Building block | Made in | Used by |
+|---|---|---|
+| **Entry address**: one path names an entry everywhere (the level's chain plus the entry's id) | 26.3 | providers, open, search, edits, transfers, favorites, drags, hit areas of views |
+| **Job**: every request to a file system plugin has a job id, may answer later, reports progress, is cancelled one way | 26.3 | reads, addresses, previews, thumbnails, edits, transfers, streams, search |
+| **Level profile**: one registered description of what a level offers (columns, capabilities, commands, views, panes) | 26.3, grows by fields | 26.5 (look), 26.6 (capabilities), 26.9 (commands, menus), 26.10 / 26.11 (views, panels) |
+| **Stream**: reading and writing the contents of an entry in chunks at offsets | 26.4 | previews, thumbnails, the text viewer, copy and move, other programs, drag out, image elements |
+
+What the old order would have built twice, and where it is now:
+
+- Late answers: `set_entries` and `resolved` (26.2), then `edit_done`, then answers for search, transfers and file
+  contents – now one answer call per job (26.3).
+- Delete, rename and new folder three times: as events (old 26.5), as primitives of the file operation engine (old
+  26.8) and as commands taken over (old 26.6) – now one operation vocabulary (26.6) that the engine (26.7) and the
+  taken-over commands (26.9) use.
+- Which commands a level offers twice: capabilities (old 26.5) and the UI profile (old 26.6) – now one gate fed by
+  the level profile.
+- Menus twice: `MENU_OWN_FOLDERS` and submenus (old 26.4), the plugin's own menus (old 26.6) – now together in 26.9.
+- File contents four times: previews (old 26.3), copy (old 26.8), other programs and drag out (old 26.9), image
+  elements (old 26.10) – now streams (26.4) first.
+- A plugin's own UI twice: docked panels of widgets (old 26.6) and views on a canvas (old 26.10) – now one
+  registration of a surface (26.10) with two kinds of content (widgets 26.10, canvas 26.11).
+- `FmEntry` grown twice (`has_children`, the chain of a search match) – now once (26.3).
+- The transport of bulk data: the stream calls are the same over the socket and over shared memory, so shared memory
+  (26.12) is a change inside filemar and the host, not of the API.
+
+The API of 0.9 is complete with 26.11; 26.12 changes no call of it (only `process` in `plugin.toml`).
+
+Proposed changes to what 26.2 built – allowed because no release has shipped 0.9; the user decides them before 26.3
+starts:
+
+- `set_entries` and `resolved` become one `job_answer(job, answer, done)`; `EVENT_FOLDER_CANCELLED` becomes
+  `EVENT_JOB_CANCELLED`.
+- The columns of a level move from the answer (`FmProvided::columns`) into the level profile the answer names.
+- Other plugins' providers (Markdown, code preview, media columns) are not asked for virtual entries in 0.9: they
+  read files by path. A `host.read` for them on top of the streams is an addition for a later version.
+
+### 26.3 – Foundation: entry addresses, jobs, level profiles
+
+- [ ] Entry address: the path of an entry is its level's path plus its id (`entries_path` with the id as the last
+  segment). Selections, invocations, events, `select`, `navigate`, Copy path and every later request name entries
+  this way; no call takes a bare id together with a level.
+- [ ] `FmEntry` grows once: `ENTRY_HAS_CHILDREN` (navigation pane tree) and `chain` (segments relative to the asked
+  level, for entries that lie deeper: search matches, flattened lists); the entry's address is then the level, that
+  chain and the id.
+- [ ] Jobs: every request filemar sends for a virtual folder with a scheme carries a job (any provider kind, later
+  operations and streams). The plugin answers at once or `DATA_PENDING` and then `job_answer(job, answer, done)`
+  from any thread; `job_progress(job, fraction, done, total, item)`; filemar ends a job with `EVENT_JOB_CANCELLED`
+  (and `EVENT_JOB_PAUSED` / `EVENT_JOB_RESUMED` where a card offers Pause). A pending job has no call timeout; the
+  plugin's crash or unload ends all its jobs with an error.
+- [ ] Level profile: `register_profile(Profile { id, columns, … })`; an answer names its profile by id (empty: the
+  folder's default profile from its registration). Later sub-phases add fields to it; filemar's single gate "what is
+  offered in this level" (`command_state`, menus, toolbar, views) reads only the profile.
+- [ ] `tests/vfs-plugin` and the self-test group `plugins` move to these calls.
+
+### 26.4 – Contents of entries: streams
+
+- [ ] Requests to the plugin, each a job: `stat` (one entry's metadata without listing its level), `read(entry,
+  offset, length)` and `write(entry, offset, bytes, flags)` with create, truncate and finish (the plugin commits or
+  discards a partly written entry); whole small entries in one call. The same calls whatever carries the bytes.
+- [ ] Capabilities in the profile: `CAN_READ`, `CAN_WRITE`, `CAN_SEEK` (without it filemar reads and writes only
+  from the start to the end).
+- [ ] filemar's side: a reader / writer over the IPC with read-ahead, bounded memory, cancel; a private cache of
+  fetched entries in the process's temp folder keyed by address, size and modified time.
+- [ ] Throughput of the socket measured on real hardware with the test plugin (the baseline for 26.12).
+
+### 26.5 – Look: icons, tree, previews, properties
 
 - [ ] `register_icon` with several sizes (16 / 32 / 48 / 256 px) and a dark variant.
-- [ ] The Thumbnail, Preview, Properties and Viewer providers (incl. Save) are asked for virtual entries too; the
-  General page of Properties comes from the entry's metadata.
-- [ ] `Document` gets tables (header and rows, e.g. SQL rows) and images.
-- [ ] Navigation pane: entries with `has_children`, their children asked from the plugin when expanded (e.g.
-  server ▸ database ▸ table), through the reads, jobs and held locations of 26.2.
+- [ ] Navigation pane: entries with `ENTRY_HAS_CHILDREN`, their children asked from the plugin when expanded (e.g.
+  server ▸ database ▸ table), through the reads, jobs and held locations.
+- [ ] The owning plugin's Thumbnail, Preview, Properties and Viewer providers (incl. Save) are asked for its entries,
+  as jobs. Where it has none and the profile allows reading, filemar's own previews, thumbnails and text viewer work
+  on the stream (size limits as for network folders; thumbnails stay off by default).
+- [ ] Properties: the General page comes from the entry's metadata (`stat`).
+- [ ] `Document` gets tables (header and rows, e.g. SQL rows) and images – the one table model that the panels of
+  26.10 show too.
 
-### 26.4 – Interaction: open, context menu, search
+### 26.6 – Open, search and editing inside one file system
 
-- [ ] `Event::Open { paths, target }` for file entries (double click, Enter, context menu; default, new tab, new
-  window); filemar enters folders itself.
-- [ ] `MENU_OWN_FOLDERS`: a menu item only in the plugin's own virtual folders; other plugins' items do not appear
-  there.
-- [ ] Submenus: `MenuItem.parent` (e.g. "Export ▸ CSV / JSON").
-- [ ] Search: `ProvideReason::Search { query }`, the plugin answers matches as entries in batches (server-side `find`,
-  SQL `LIKE`, …); the quick filter works on the loaded entries as everywhere. Matches lie on several levels, so an
-  entry gets a chain relative to the searched folder (`FmEntry` grows by its `size`).
+One vocabulary of operations, each a job with an entry address; the profile's capabilities turn filemar's commands
+on; filemar asks (inline name, confirmation) and the plugin does it.
 
-### 26.5 – Editing inside a virtual file system
-
-- [ ] Capabilities per answer (per level, like the columns of 26.2): `CAN_RENAME`, `CAN_DELETE`, `CAN_CREATE`, `CAN_COPY`, `CAN_MOVE`; filemar turns
-  its commands on accordingly.
-- [ ] Rename: filemar's inline rename (F2), `Event::Rename { path, name }`.
-- [ ] Delete: Del / Shift+Del with filemar's confirmation (a virtual file system has no trash unless the plugin says
-  so), `Event::Delete { paths }`.
-- [ ] New folder / new item: `Event::Create { folder, kind, name }` after filemar's inline name entry.
+- [ ] Capabilities in the profile: `CAN_OPEN`, `CAN_RENAME`, `CAN_DELETE`, `CAN_CREATE`, `CAN_COPY`, `CAN_MOVE`,
+  `CAN_SEARCH`, `HAS_TRASH`.
+- [ ] Open: `open(entries, target)` for file entries (double click, Enter, context menu; default, new tab, new
+  window) when the plugin has `CAN_OPEN`; without it filemar's viewer or another program (26.8). filemar enters
+  folders itself.
+- [ ] Search: a read of a level with a query (`PROVIDE_SEARCH`), answered in batches like any read, matches on deeper
+  levels with their `chain` (server-side `find`, SQL `LIKE`, …); the quick filter works on the loaded entries as
+  everywhere.
+- [ ] Rename: filemar's inline rename (F2), `rename(entry, name)`.
+- [ ] Delete: Del / Shift+Del with filemar's confirmation (no trash unless `HAS_TRASH`), `delete(entries)` – whole
+  folders, done by the plugin.
+- [ ] New folder / new item: `create(level, kind, name)` after filemar's inline name entry.
 - [ ] Copy and move inside the plugin's own file system (cut / copy / paste, drag within filemar):
-  `Event::Transfer { sources, target, move }`, done by the plugin (server-side where it can).
-- [ ] Answers: `host.edit_done(id, Ok | Error(text))`; the plugin updates the list with `entries_changed`; long
-  operations show a card in filemar's operations panel (progress, pause and cancel go to the plugin). No undo for
-  plugin operations.
+  `transfer(sources, target, move)`, done by the plugin (server-side where it can).
+- [ ] The job's answer ends the operation (done, or the error text); the plugin updates lists with
+  `entries_changed`; a job that reports progress shows a card in filemar's operations panel (pause and cancel go to
+  the plugin as job events). No undo for plugin operations.
 
-### 26.6 – The plugin decides filemar's UI in its virtual file systems
+### 26.7 – Copy and move between real and virtual folders
+
+Uses the streams of 26.4 and `stat`, `create`, `delete` and the reads; adds no request of its own.
+
+- [ ] A file system abstraction in filemar's file operation engine: local folders keep their current code path
+  (static dispatch, no regression), a plugin's file system works through the jobs.
+- [ ] Copy / move local → virtual (upload), virtual → local (download) and between two plugins' file systems; paste,
+  drops and cut / paste into and out of virtual folders. Two levels of one file system use `transfer` (26.6).
+- [ ] Conflicts (Replace, Skip, Keep both) with the target's metadata; progress, pause and cancel in the operations
+  panel; resume where the plugin can (`CAN_SEEK`).
+- [ ] Times of written entries: a field of the write's finish, not a call of its own.
+- [ ] The local name of an entry copied or moved out: its id and label may hold characters Windows or Linux forbid.
+- [ ] Throughput measured on real hardware (test plugin against a local copy).
+
+### 26.8 – Other programs and drag out
+
+- [ ] Open a virtual file in another program (and Open with): filemar fetches it through the stream into its private
+  cache (26.4), opens it and writes it back when it changes (with a question when the remote file changed meanwhile);
+  its local name follows the rule of 26.7.
+- [ ] Drag out of a virtual folder into other programs: fetched first (Linux and Windows); later Windows virtual
+  files (FileDescriptor / FileContents) without fetching first.
+
+### 26.9 – The plugin decides filemar's UI in its virtual file systems
 
 Decided by the user (2026-11-14): while a list shows a level of a plugin's virtual file system, the plugin decides
 everything filemar offers around it – toolbar, menu bar, context menus, views, panes, favorites, status bar. filemar's
 own offers appear there only when the plugin asks for them (e.g. an SQL plugin showing a database has no use for "New
-folder", filemar's context menu of items, thumbnails or icon views).
+folder", filemar's context menu of items, thumbnails or icon views). All of it is fields of the level profile.
 
-- [ ] A UI profile per virtual folder (registration) and per level (answer): which of filemar's commands are offered
-  there (toolbar buttons, menu bar, context menus of entries and of the background; shortcuts and the command palette
-  follow). Commands it does not name are hidden there, not shown disabled.
-- [ ] The plugin's own toolbar buttons (also with a drop-down), menu bar entries and context menus only for its
-  virtual file systems (with `MENU_OWN_FOLDERS` of 26.4).
+- [ ] Commands of the profile: which of filemar's commands are offered in the level (toolbar buttons, menu bar,
+  context menus of entries and of the background; shortcuts and the command palette follow). Commands it does not
+  name are hidden there, not shown disabled. A named command that needs a capability the profile lacks stays hidden.
 - [ ] Taking over filemar's commands: New folder / New item ("New share" on NFS, "New FTP folder"), Copy, Paste,
   Delete, Rename, Refresh, Properties, Add to favorites, … keep their place, shortcut and icon (the title may be the
-  plugin's) and go to the plugin with the level and the selected entries; it does what fits its file system (copy
-  a table). Builds on the capabilities of 26.5.
-- [ ] Favorites: when the plugin registers it, entries or levels can be favorites (databases, tables), stored as
-  their chains and opened like other favorites.
-- [ ] Panes: the navigation pane tree (26.3); in the preview / details pane panels the plugin builds from filemar's
-  widgets (text editor, buttons, drop-downs, check boxes, a result table) and keeps updating, e.g. an SQL editor with
-  Run and the result below (the form fields of 26.1, docked instead of a dialog, live in both directions).
-- [ ] Views: only the plugin's (26.10) unless it asks for filemar's; the status bar shows the plugin's items.
+  plugin's) and run one of the plugin's commands with the level and the selected entries instead of the operation of
+  26.6.
+- [ ] The plugin's own toolbar buttons (also with a drop-down), menu bar entries and context menu items only for its
+  virtual file systems (`MENU_OWN_FOLDERS`); other plugins' items do not appear there.
+- [ ] Submenus everywhere: `MenuItem.parent` (e.g. "Export ▸ CSV / JSON").
+- [ ] Favorites: when the profile allows it, entries or levels can be favorites (databases, tables), stored as their
+  addresses and opened like other favorites.
+- [ ] The status bar shows the plugin's items.
 
-### 26.7 – Runtime: own process, fast data path
+### 26.10 – Surfaces: panels and views of filemar's widgets
 
-- [ ] `process = "own"` in `plugin.toml`: the plugin runs in a host process of its own (for heavy libraries such as
-  database drivers, SSH, 3D), so its crash or hang takes down no other plugin.
-- [ ] A fast path for bulk data between filemar and a host (shared memory) for file contents and images; measured
-  against the socket.
+- [ ] One registration for everything a plugin shows itself: `register_surface(Surface { id, title, icon, place,
+  content, targets })` – place: a view of the list area, the preview pane or the details pane; content: widgets
+  (this sub-phase) or a canvas (26.11); targets: real folders, the plugin's own virtual folders or all. Tabs, address
+  bar and navigation pane stay around a view.
+- [ ] Widget content: the form fields of 26.1 docked instead of in a dialog, live in both directions (the plugin
+  sets values, states and errors; changes come as events), plus a text editor, buttons and the table of 26.5 – e.g.
+  an SQL editor with Run and the result below.
+- [ ] Views in the View menu, the command palette and per tab. In the plugin's own virtual folders the profile names
+  the views offered there: only the plugin's unless it asks for filemar's built-in ones (Details, List, Tiles, icons,
+  thumbnails; per level, which of them). In real folders a plugin's views come in addition to filemar's.
 
-### 26.8 – Copy and move between real and virtual folders
+### 26.11 – Canvas: views drawn by plugins
 
-- [ ] A file system abstraction in filemar's file operation engine: local folders keep their current code path
-  (static dispatch, no regression), a plugin's file system works through IPC: stat, list, read and write in chunks at
-  offsets, mkdir, remove, rename, set times.
-- [ ] Copy / move local → virtual (upload), virtual → local (download) and between two plugins' file systems; paste,
-  drops and cut / paste into and out of virtual folders.
-- [ ] Conflicts (Replace, Skip, Keep both) with the target's metadata; progress, pause and cancel in the operations
-  panel; resume where the plugin can.
-- [ ] The local name of an entry copied or moved out: its id and label may hold characters Windows or Linux forbid.
-- [ ] Throughput measured on real hardware (test plugin against a local copy).
-
-### 26.9 – Other programs and drag out
-
-- [ ] Open a virtual file in another program (and Open with): filemar fetches it into its private temp folder, opens
-  it and writes it back when it changes (with a question when the remote file changed meanwhile); its local name
-  follows the rule of 26.8.
-- [ ] Drag out of a virtual folder into other programs: fetched first (Linux and Windows); later Windows virtual
-  files (FileDescriptor / FileContents) without fetching first.
-
-### 26.10 – Views drawn by plugins (canvas)
-
-- [ ] `host.register_view(View { id, title, icon, targets })`: a view in the View menu, the command palette and per
-  tab, for real folders, the plugin's own virtual folders or all; tabs, address bar and navigation pane stay around it.
-- [ ] Several views per plugin (user, 2026-11-14), each selectable as a view like filemar's own. In the plugin's own
-  virtual folders the View menu (and the palette, zoom) offers only the plugin's views; filemar's built-in ones
-  (Details, List, Tiles, icons, thumbnails) appear there only when the plugin asks for them (per folder, which of
-  them). In real folders a plugin's views come in addition to filemar's.
-- [ ] Drawing: `host.canvas_present(canvas, &DisplayList)` – rectangle (fill, border, radius), line / polyline, filled
-  polygon, text (size, alignment, theme font), image (icon or RGBA), clip, 2D transform (pan / zoom without a new
-  list), opacity; colors as `Color { light, dark }` or a theme role (text, accent, selection, background).
+- [ ] Canvas content of a surface: `canvas_present(surface, &DisplayList)` – rectangle (fill, border, radius), line /
+  polyline, filled polygon, text (size, alignment, theme font), image (icon or RGBA), clip, 2D transform (pan / zoom
+  without a new list), opacity; colors as `Color { light, dark }` or a theme role (text, accent, selection,
+  background).
 - [ ] 3D stays in the plugin: it projects its scene onto 2D polygons and sorts them by depth (FSN: three visible faces
   per block, platforms, connecting lines, labels); no 3D engine in filemar.
-- [ ] Hit areas: an element may carry a hit id, a path and a tooltip; filemar shows the tooltip, its own context menu
-  for that path (the full menu for real files), opens / enters on double click and takes part in the selection.
+- [ ] Hit areas: an element may carry a hit id, an entry address or path and a tooltip; filemar shows the tooltip, the
+  context menu for that address (the full menu for real files, the profile's for virtual entries), opens / enters on
+  double click and takes part in the selection.
 - [ ] Input to the plugin: pointer (down, up, move, wheel, drag, modifiers, hit id), keys while focused (filemar's
   shortcuts first), size and scale, focus, visibility (a hidden tab stops animating), reduced motion.
 - [ ] Animation: the plugin sends frames at its own pace; filemar paints only the newest and nothing while none
   comes; a limit of elements per frame keeps frames < 4 ms (logged when exceeded).
-- [ ] A full-size image element lets a plugin render with an engine of its own (wgpu offscreen, software), fast
-  through the data path of 26.7.
-- [ ] Later option: the same canvas in the preview pane (`Provided::Canvas`).
+- [ ] A full-size image element lets a plugin render with an engine of its own (wgpu offscreen, software).
+- [ ] The same canvas in the preview pane comes with the surface's place, not as a call of its own.
 
-### 26.11 – Documentation of API 0.9
+### 26.12 – Runtime: own process, shared memory
+
+Changes no call of the API.
+
+- [ ] `process = "own"` in `plugin.toml`: the plugin runs in a host process of its own (for heavy libraries such as
+  database drivers, SSH, 3D), so its crash or hang takes down no other plugin.
+- [ ] Shared memory under the streams, large images and canvas frames between filemar and a host; kept only where it
+  beats the socket baseline of 26.4 on real hardware.
+
+### 26.13 – Documentation of API 0.9
 
 - [ ] Check the whole of 0.9 on Linux (headless sway) and Windows (VM) with the test fixture.
 - [ ] `docs/plugins.md`: the version table row of 0.9, every new call in the reference, a chapter on file system
