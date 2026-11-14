@@ -14,9 +14,10 @@ This file holds only what is open. What is done lives in the code and in the git
 | Phase | State |
 |---|---|
 | 0–22 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM (incl. the group `plugins`), many parts never tried by hand (list below) |
-| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server" (own phase and session) |
+| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **planned**, sub-phases 26.1–26.10, one at a time |
 
 ## Rules for all work
 
@@ -65,8 +66,8 @@ plugins (`plugins/`) and its code leaves the app. Stay in filemar: Copy hash (th
 search (names and contents), opening and extracting ZIP files, the Authenticode signature in Properties (Windows
 only; user, 2026-11-13).
 
-- [ ] Last, in a phase and session of its own: "Connect to server" (Linux, `gio mount`) as a plugin; needs API 0.9
-  with a masked text field in plugin dialogs (approved by the user).
+- [ ] "Connect to server" (Linux, `gio mount`) stays in the core for now (user, 2026-11-14); whether a file system
+  plugin of API 0.9 (phase 26) replaces it is decided once phase 26 is done.
 
 ## Phase 24 – Text viewer, tab placement, soak test, release key, open ends
 
@@ -79,6 +80,151 @@ Planned (user, 2026-11-13); starts when the user starts it.
 - [ ] Drag out of filemar on X11 (GPUI's X11 backend has no drag source).
 - [ ] Search results do not follow changes made by other programs in searched subfolders (only filemar's own
   operations).
+
+## Phase 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins
+
+Decided by the user (2026-11-14). Third-party plugins get the means to show and edit file systems of their own in
+filemar – remote ones (SFTP, FTP, SMB, NFS, WebDAV) or anything a plugin turns into folders and items (SQL
+databases, XML / HTML / JSON documents, …) – and views they draw themselves (e.g. a 3D file system navigator in the
+style of SGI's FSN: folders as platforms, files as blocks whose height is their size, subfolders as platforms further
+back joined by lines). filemar only draws and handles what the plugin hands it; the logic of each file system stays
+in its plugin. It is one API version, 0.9, done in the sub-phases below, one at a time; each starts when the user
+starts it.
+
+Rules for every sub-phase:
+
+- `API_MINOR` becomes 9 with the first sub-phase; later sub-phases add to 0.9 as long as no filemar release ships in
+  between (once a release has shipped 0.9, the next addition is 0.10). Every change of the IPC messages bumps
+  `PROTOCOL_REVISION`. Plugins of 0.8 and older run unchanged.
+- API first, then the plugin skill (`.claude/skills/filemar-plugin`), the version table and the reference in
+  `docs/plugins.md`.
+- A test plugin of filemar's own (`tests/vfs-plugin`, an in-memory file system, not shipped) grows with each
+  sub-phase; the self-test group `plugins` checks each sub-phase with it.
+- Nothing in filemar touches the disk with the path of a virtual entry; local folders keep every performance target.
+
+### 26.1 – Forms, passwords, stored secrets
+
+- [ ] `Dialog::Form { title, text, fields, buttons, keep_open }`: any number of fields, each with id, label, value,
+  placeholder (an example, never the label), hint, required, enabled.
+- [ ] Field kinds: single-line text, password (masked, with a reveal button), multi-line text, number (min / max),
+  check box, drop-down, path with Browse (file or folder), note text, group heading, an "Advanced" expander that
+  keeps its state.
+- [ ] Checks: filemar checks required fields and number ranges itself (the primary button is off only with the
+  reason next to it); optional live checks by the plugin: `Event::DialogChanged { id, field, value }` (coalesced) and
+  `host.dialog_field_error(id, field, text)`.
+- [ ] `keep_open`: the dialog stays open after the primary button; `host.dialog_state(id, Busy(text) | Error(text) |
+  Close)` (e.g. "Connecting …", then the reason, the input kept).
+- [ ] `Event::Dialog` gets `values: [(field id, value)]`.
+- [ ] Passwords are never logged, never kept in the session or history and are overwritten after the hand-over.
+- [ ] `host.secret_set / secret_get / secret_delete(key)`, per plugin, through GPUI's credentials (Windows Credential
+  Manager, Linux Secret Service via `oo7`).
+
+### 26.2 – Virtual file systems: listing
+
+- [ ] `VIRTUAL_ENTRIES` on a virtual folder: the plugin answers with entries instead of real paths,
+  `Provided::Entries { entries, status, selected }`.
+- [ ] An entry: `name` (its path segment), `label` (display name when different), kind (file, folder, link, other),
+  size, modified, created (each optional), hidden, icon (a registered icon; else from the extension, a folder icon for
+  folders), `type_name` (the Type column, e.g. "Table"), tooltip, `cells` for the plugin's columns.
+- [ ] Levels: a folder entry is entered (its name is appended to the argument, the plugin is asked again); Up,
+  history, tabs, session, window title and breadcrumbs (one per segment) work on that path.
+- [ ] A display address per folder (`sftp://host/home`, `mysql://db/customers`) for the address bar, breadcrumbs and
+  Copy path.
+- [ ] `host.register_scheme("sftp")`: an address typed with that scheme goes to the plugin (`ProvideReason::Resolve`),
+  which answers a virtual path or an error.
+- [ ] Asynchronous, in batches: `Provided::Pending`, then `host.set_entries(path, batch, done)` from any thread; the
+  list shows the first batch at once; `Event::FolderCancelled { path }` once no list shows the folder any more.
+- [ ] Messages in the list: `Provided::Message { text, command }` (e.g. "Not connected" with a Connect button running
+  a plugin command); errors the same way, Refresh retries.
+- [ ] `VIRTUAL_CACHE`: filemar keeps visited folders (switching tabs < 1 ms); `host.entries_changed(path, added,
+  changed, removed)` updates in place, keeping selection and scroll position.
+- [ ] Per virtual folder: which built-in columns show (Name, Size, Modified, Type, …) besides the plugin's own.
+- [ ] 100,000 entries: compact encoding in the protocol (strings in one buffer); benchmark and self-test figure.
+- [ ] Every filemar command that would touch the disk is off in these folders (audit of every file system call on
+  item paths); Open, Open in new tab, Copy path, View, Sort, Group, Refresh and Select all stay.
+
+### 26.3 – Look: icons, previews, properties
+
+- [ ] `register_icon` with several sizes (16 / 32 / 48 / 256 px) and a dark variant.
+- [ ] The Thumbnail, Preview, Properties and Viewer providers (incl. Save) are asked for virtual entries too; the
+  General page of Properties comes from the entry's metadata.
+- [ ] `Document` gets tables (header and rows, e.g. SQL rows) and images.
+- [ ] Navigation pane: entries with `has_children`, their children asked from the plugin when expanded (e.g.
+  server ▸ database ▸ table).
+
+### 26.4 – Interaction: open, context menu, search
+
+- [ ] `Event::Open { paths, target }` for file entries (double click, Enter, context menu; default, new tab, new
+  window); filemar enters folders itself.
+- [ ] `MENU_OWN_FOLDERS`: a menu item only in the plugin's own virtual folders; other plugins' items do not appear
+  there.
+- [ ] Submenus: `MenuItem.parent` (e.g. "Export ▸ CSV / JSON").
+- [ ] Search: `ProvideReason::Search { query }`, the plugin answers matches as entries in batches (server-side `find`,
+  SQL `LIKE`, …); the quick filter works on the loaded entries as everywhere.
+
+### 26.5 – Editing inside a virtual file system
+
+- [ ] Capabilities per virtual folder: `CAN_RENAME`, `CAN_DELETE`, `CAN_CREATE`, `CAN_COPY`, `CAN_MOVE`; filemar turns
+  its commands on accordingly.
+- [ ] Rename: filemar's inline rename (F2), `Event::Rename { path, name }`.
+- [ ] Delete: Del / Shift+Del with filemar's confirmation (a virtual file system has no trash unless the plugin says
+  so), `Event::Delete { paths }`.
+- [ ] New folder / new item: `Event::Create { folder, kind, name }` after filemar's inline name entry.
+- [ ] Copy and move inside the plugin's own file system (cut / copy / paste, drag within filemar):
+  `Event::Transfer { sources, target, move }`, done by the plugin (server-side where it can).
+- [ ] Answers: `host.edit_done(id, Ok | Error(text))`; the plugin updates the list with `entries_changed`; long
+  operations show a card in filemar's operations panel (progress, pause and cancel go to the plugin). No undo for
+  plugin operations.
+
+### 26.6 – Runtime: own process, fast data path
+
+- [ ] `process = "own"` in `plugin.toml`: the plugin runs in a host process of its own (for heavy libraries such as
+  database drivers, SSH, 3D), so its crash or hang takes down no other plugin.
+- [ ] A fast path for bulk data between filemar and a host (shared memory) for file contents and images; measured
+  against the socket.
+
+### 26.7 – Copy and move between real and virtual folders
+
+- [ ] A file system abstraction in filemar's file operation engine: local folders keep their current code path
+  (static dispatch, no regression), a plugin's file system works through IPC: stat, list, read and write in chunks at
+  offsets, mkdir, remove, rename, set times.
+- [ ] Copy / move local → virtual (upload), virtual → local (download) and between two plugins' file systems; paste,
+  drops and cut / paste into and out of virtual folders.
+- [ ] Conflicts (Replace, Skip, Keep both) with the target's metadata; progress, pause and cancel in the operations
+  panel; resume where the plugin can.
+- [ ] Throughput measured on real hardware (test plugin against a local copy).
+
+### 26.8 – Other programs and drag out
+
+- [ ] Open a virtual file in another program (and Open with): filemar fetches it into its private temp folder, opens
+  it and writes it back when it changes (with a question when the remote file changed meanwhile).
+- [ ] Drag out of a virtual folder into other programs: fetched first (Linux and Windows); later Windows virtual
+  files (FileDescriptor / FileContents) without fetching first.
+
+### 26.9 – Views drawn by plugins (canvas)
+
+- [ ] `host.register_view(View { id, title, icon, targets })`: a view in the View menu, the command palette and per
+  tab, for real folders, the plugin's own virtual folders or all; tabs, address bar and navigation pane stay around it.
+- [ ] Drawing: `host.canvas_present(canvas, &DisplayList)` – rectangle (fill, border, radius), line / polyline, filled
+  polygon, text (size, alignment, theme font), image (icon or RGBA), clip, 2D transform (pan / zoom without a new
+  list), opacity; colors as `Color { light, dark }` or a theme role (text, accent, selection, background).
+- [ ] 3D stays in the plugin: it projects its scene onto 2D polygons and sorts them by depth (FSN: three visible faces
+  per block, platforms, connecting lines, labels); no 3D engine in filemar.
+- [ ] Hit areas: an element may carry a hit id, a path and a tooltip; filemar shows the tooltip, its own context menu
+  for that path (the full menu for real files), opens / enters on double click and takes part in the selection.
+- [ ] Input to the plugin: pointer (down, up, move, wheel, drag, modifiers, hit id), keys while focused (filemar's
+  shortcuts first), size and scale, focus, visibility (a hidden tab stops animating), reduced motion.
+- [ ] Animation: the plugin sends frames at its own pace; filemar paints only the newest and nothing while none
+  comes; a limit of elements per frame keeps frames < 4 ms (logged when exceeded).
+- [ ] A full-size image element lets a plugin render with an engine of its own (wgpu offscreen, software), fast
+  through the data path of 26.6.
+- [ ] Later option: the same canvas in the preview pane (`Provided::Canvas`).
+
+### 26.10 – Finish API 0.9
+
+- [ ] `docs/plugins.md`: a complete chapter on file system plugins and plugin views with a small example of each;
+  the plugin skill covers all of 0.9.
+- [ ] Check the whole of 0.9 on Linux (headless sway) and Windows (VM) with the test plugin.
 
 ## Decided, not done yet (user, 2026-11-13)
 
@@ -98,7 +244,6 @@ Planned (user, 2026-11-13); starts when the user starts it.
   the time (SIGSTOP / SIGCONT) the mouse-down of a click never reaches the window's elements, the mouse-up does;
   this hits cards and list rows alike. At normal speed every click arrives. GPUI's dispatch code shows no reason, so
   the loss is in its Wayland input path or in the test setup; check whether the VM (WARP, slow frames) loses clicks.
-- Later option: run a single plugin in a process of its own.
 
 ## Not verified yet
 
