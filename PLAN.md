@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **planned**, sub-phases 26.1–26.10, one at a time |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: 26.1 (sub-phases 26.1–26.10, one at a time) |
 
 ## Rules for all work
 
@@ -104,20 +104,16 @@ Rules for every sub-phase:
 
 ### 26.1 – Forms, passwords, stored secrets
 
-- [ ] `Dialog::Form { title, text, fields, buttons, keep_open }`: any number of fields, each with id, label, value,
-  placeholder (an example, never the label), hint, required, enabled.
-- [ ] Field kinds: single-line text, password (masked, with a reveal button), multi-line text, number (min / max),
-  check box, drop-down, path with Browse (file or folder), note text, group heading, an "Advanced" expander that
-  keeps its state.
 - [ ] Checks: filemar checks required fields and number ranges itself (the primary button is off only with the
   reason next to it); optional live checks by the plugin: `Event::DialogChanged { id, field, value }` (coalesced) and
   `host.dialog_field_error(id, field, text)`.
 - [ ] `keep_open`: the dialog stays open after the primary button; `host.dialog_state(id, Busy(text) | Error(text) |
   Close)` (e.g. "Connecting …", then the reason, the input kept).
-- [ ] `Event::Dialog` gets `values: [(field id, value)]`.
 - [ ] Passwords are never logged, never kept in the session or history and are overwritten after the hand-over.
-- [ ] `host.secret_set / secret_get / secret_delete(key)`, per plugin, through GPUI's credentials (Windows Credential
-  Manager, Linux Secret Service via `oo7`).
+- [ ] `host.secret_set / secret_get / secret_delete(key)`, per plugin, in filemar-platform (user, 2026-11-14: not
+  GPUI's credentials, which file everything under Zed's names): Linux Secret Service via `oo7` (already built for
+  GPUI), Windows Credential Manager (`CredWriteW` / `CredReadW` / `CredDeleteW`); entries named
+  "filemar plugin <id>: <key>".
 
 ### 26.2 – Virtual file systems: listing
 

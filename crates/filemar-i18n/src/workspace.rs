@@ -13,8 +13,9 @@ pub const CATALOGS: &str = "crates/filemar-core/i18n";
 /// File name of the template.
 pub const TEMPLATE: &str = "filemar.pot";
 
-/// Crates whose texts are not filemar's (the extractor itself; the fault plugin used by the plugin host's tests).
-const SKIPPED: &[&str] = &["filemar-i18n", "fault-plugin", "target"];
+/// Crates whose texts are not filemar's (the extractor itself; the test plugins of the plugin host and the
+/// self-test).
+const SKIPPED: &[&str] = &["filemar-i18n", "fault-plugin", "vfs-plugin", "target"];
 
 /// Every Rust file under `crates/` that is not test code, sorted.
 pub fn source_files(root: &Path) -> Vec<PathBuf> {

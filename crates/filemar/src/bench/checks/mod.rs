@@ -17,6 +17,7 @@ mod plugins;
 mod plugins_ops;
 mod plugins_tabs;
 mod plugins_ui;
+mod plugins_vfs;
 mod plugins_viewer;
 mod reload;
 mod rename;

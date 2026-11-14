@@ -1,0 +1,67 @@
+//! Forms (API 0.9): a dialog with any number of fields ([`DIALOG_FORM`]), drawn by filemar from their description.
+//! The values come back with the dialog's answer (`EVENT_DIALOG`: [`super::FmEvent::fields`] and
+//! [`super::FmEvent::values`]).
+
+use super::{FmStr, FmStrList};
+
+/// [`super::FmDialog::kind`] (API 0.9): a form with the fields of [`super::FmDialog::fields`], `text` above them and
+/// `buttons` below (the first the default, the last of several the cancel button; empty: OK and Cancel).
+pub const DIALOG_FORM: u32 = 5;
+
+/// [`FmFormField::kind`]: a one-line text field.
+pub const FIELD_TEXT: u32 = 1;
+/// A password: shown masked, with a button that shows and hides it. filemar never logs it and never keeps it after
+/// the answer.
+pub const FIELD_PASSWORD: u32 = 2;
+/// A text of several lines (Enter starts a new line).
+pub const FIELD_MULTILINE: u32 = 3;
+/// A number from `min` to `max` (both 0: any number); the value is the number as text.
+pub const FIELD_NUMBER: u32 = 4;
+/// A check box with `label` next to it; the value is `"true"` or `"false"`.
+pub const FIELD_CHECK: u32 = 5;
+/// A drop-down of `choices` (the values) shown as `choice_labels`; the value is one of `choices`.
+pub const FIELD_CHOICE: u32 = 6;
+/// A path of a file: a text field with a Browse button.
+pub const FIELD_FILE: u32 = 7;
+/// A path of a folder: a text field with a Browse button.
+pub const FIELD_FOLDER: u32 = 8;
+/// A text between the fields (`label`); no value.
+pub const FIELD_NOTE: u32 = 9;
+/// A heading (`label`) above the fields that follow; no value.
+pub const FIELD_HEADING: u32 = 10;
+/// An expander titled `label` (empty: "Advanced"): every field after it belongs to it and shows only while it is
+/// open. filemar remembers whether it is open, per plugin and dialog title. No value; at most one per form.
+pub const FIELD_ADVANCED: u32 = 11;
+
+/// [`FmFormField::flags`]: the field must not be empty (filemar checks it).
+pub const FIELD_REQUIRED: u32 = 1 << 0;
+/// The field is shown but cannot be changed (its value is still answered).
+pub const FIELD_DISABLED: u32 = 1 << 1;
+
+/// A field of a form. An array element: walked by its `size`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmFormField {
+    pub size: usize,
+    /// Unique in the form (the id rules of contributions); may be empty for notes, headings and the expander.
+    pub id: FmStr,
+    /// `FIELD_*`.
+    pub kind: u32,
+    /// `FIELD_REQUIRED` | `FIELD_DISABLED`.
+    pub flags: u32,
+    /// Shown above the field (next to a check box; the text of a note or heading).
+    pub label: FmStr,
+    /// The value to start with.
+    pub value: FmStr,
+    /// A light example of a valid input in an empty field (e.g. `"sftp.example.com"`), never the label.
+    pub placeholder: FmStr,
+    /// A short help text below the field; may be empty.
+    pub hint: FmStr,
+    /// [`FIELD_CHOICE`]: the values.
+    pub choices: FmStrList,
+    /// [`FIELD_CHOICE`]: what the user sees for each value; empty: the values.
+    pub choice_labels: FmStrList,
+    /// [`FIELD_NUMBER`]: the range (both 0: any number).
+    pub min: f64,
+    pub max: f64,
+}

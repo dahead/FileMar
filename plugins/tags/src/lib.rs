@@ -150,7 +150,7 @@ impl Plugin for Tags {
                 let names = names.iter().map(|n| (*n).to_owned()).collect();
                 self.worker.send(Job::Folder { folder: (*folder).to_owned(), changed, names });
             }
-            &Event::Dialog { id, button, text, choice } => {
+            &Event::Dialog { id, button, text, choice, .. } => {
                 self.dialogs.answer(&self.shared, &self.worker, id, button, text, choice);
             }
             _ => {}

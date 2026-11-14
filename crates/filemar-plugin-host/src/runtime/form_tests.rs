@@ -1,0 +1,146 @@
+//! API 0.9 through the runtime: forms reach filemar with their fields checked, malformed forms are refused, a
+//! plugin of an older minor cannot show one, and the answer's values reach the plugin.
+
+use super::api_tests::{Live, actions, logs};
+use super::*;
+use crate::protocol::{Action, Event, Invocation, LoadSpec};
+use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
+use filemar_plugin_api::{Dialog, Event as SdkEvent, Field, FieldKind, Host, Plugin};
+use std::path::Path;
+
+struct Forms {
+    host: Host,
+}
+
+const CHOICES: &[(&str, &str)] = &[("sftp", "SFTP"), ("ftp", "FTP")];
+
+/// A form with every kind of field.
+fn full_form() -> Vec<Field<'static>> {
+    let field = |id, kind, label| Field { id, kind, label, ..Field::default() };
+    vec![
+        Field {
+            required: true,
+            placeholder: "example.com",
+            hint: "The server",
+            ..field("host", FieldKind::Text, "Host")
+        },
+        field("password", FieldKind::Password, "Password"),
+        field("notes", FieldKind::Multiline, "Notes"),
+        Field { value: "22", ..field("port", FieldKind::Number { min: 1.0, max: 65535.0 }, "Port") },
+        Field { value: "yes", ..field("save", FieldKind::Check, "Remember") },
+        Field { value: "smb", ..field("protocol", FieldKind::Choice(CHOICES), "Protocol") },
+        field("key", FieldKind::File, "Key file"),
+        Field { enabled: false, ..field("folder", FieldKind::Folder, "Folder") },
+        field("", FieldKind::Note, "A note"),
+        field("", FieldKind::Heading, "More"),
+        field("", FieldKind::Advanced, ""),
+        field("timeout", FieldKind::Number { min: 0.0, max: 0.0 }, "Timeout"),
+    ]
+}
+
+impl Plugin for Forms {
+    fn load(host: Host) -> Result<Self, String> {
+        Ok(Forms { host })
+    }
+
+    fn invoke(&mut self, invocation: &filemar_plugin_api::Invocation<'_>) -> Result<(), String> {
+        let h = self.host;
+        let show = |fields: &[Field<'_>]| h.show_dialog(&Dialog::Form { title: "T", text: "", fields, buttons: &[] });
+        match invocation.command() {
+            "show" => drop(show(&full_form()).map_err(|e| e.to_string())?),
+            "malformed" => {
+                let text = |id| Field { id, ..Field::default() };
+                let advanced = Field { kind: FieldKind::Advanced, ..Field::default() };
+                let malformed: [&[Field<'_>]; 5] = [
+                    &[],
+                    &[text("")],
+                    &[text("a"), text("a")],
+                    &[advanced, advanced],
+                    &[Field { kind: FieldKind::Choice(&[]), ..text("c") }],
+                ];
+                let refused = malformed.iter().filter(|f| show(f).is_err()).count();
+                h.info(&format!("refused {refused}"));
+            }
+            other => return Err(format!("unknown {other}")),
+        }
+        Ok(())
+    }
+
+    fn event(&mut self, event: &SdkEvent<'_>) {
+        if let SdkEvent::Dialog { button, values, .. } = event {
+            let host = event.value("host").unwrap_or("-");
+            self.host.info(&format!("{button:?} {} host={host}", values.len()));
+        }
+    }
+}
+
+unsafe extern "C" fn forms_init(host: *const FmHostApi) -> *const FmPluginApi {
+    // SAFETY: forwarded from the host.
+    unsafe { filemar_plugin_api::__private::init::<Forms>(host) }
+}
+
+/// The linked test plugins of this file, by library name: "forms", and "forms-0.8" built (it says) for 0.8.
+pub(super) fn linked(path: &Path) -> Option<Module> {
+    match path.to_str()? {
+        "forms" => Some(Module::linked(forms_init)),
+        "forms-0.8" => Some(Module::linked_as(forms_init, 8)),
+        _ => None,
+    }
+}
+
+fn start(live: &Live, library: &str, storage: &Path) {
+    let ToHost::Load(spec) = super::tests::load(1, library, storage) else { unreachable!() };
+    live.send(&ToHost::Load(LoadSpec { plugin: 1, ..spec }));
+    let loaded = live.until(|m| matches!(m, FromHost::Loaded { .. }));
+    assert!(loaded.contains(&FromHost::Loaded { plugin: 1, result: Ok(()) }), "{loaded:?}");
+}
+
+fn call(live: &Live, call: u64, command: &str) -> Vec<FromHost> {
+    let invocation = Invocation { command: command.into(), ..Invocation::default() };
+    live.send(&ToHost::Invoke { call, plugin: 1, invocation });
+    live.until(|m| matches!(m, FromHost::Done { call: c, .. } if *c == call))
+}
+
+#[test]
+fn a_form_reaches_filemar_with_its_fields_checked() {
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    start(&live, "forms", storage.path());
+    let sent = call(&live, 2, "show");
+    let acts = actions(&sent);
+    let [Action::Dialog { id, dialog }] = acts.as_slice() else { panic!("{sent:?}") };
+    assert_eq!(dialog.kind, abi::DIALOG_FORM);
+    let kinds: Vec<u32> = dialog.fields.iter().map(|f| f.kind).collect();
+    assert_eq!(kinds, (abi::FIELD_TEXT..=abi::FIELD_ADVANCED).chain([abi::FIELD_NUMBER]).collect::<Vec<_>>());
+    let f = &dialog.fields;
+    assert!(f[0].required && f[0].placeholder == "example.com" && f[0].hint == "The server");
+    assert_eq!((f[3].min, f[3].max, f[3].value.as_str()), (1.0, 65535.0, "22"));
+    assert_eq!(f[4].value, "false", "a check box is true or false");
+    assert_eq!(f[5].value, "sftp", "a choice's value is one of its choices");
+    assert_eq!(f[5].choices, [("sftp".into(), "SFTP".into()), ("ftp".into(), "FTP".into())]);
+    assert!(!f[7].enabled && f[6].enabled);
+    assert_eq!(f[8].label, "A note");
+
+    let values = vec![("host".to_owned(), "h.example".to_owned()), ("port".to_owned(), "22".to_owned())];
+    let answer = Event::Dialog { id: *id, button: 0, text: String::new(), choice: -1, values };
+    live.send(&ToHost::Event { call: 3, plugin: 1, event: answer });
+    let answered = live.until(|m| matches!(m, FromHost::Done { call: 3, .. }));
+    assert_eq!(logs(&answered), ["Some(0) 2 host=h.example"]);
+}
+
+#[test]
+fn malformed_forms_are_refused() {
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    start(&live, "forms", storage.path());
+    let sent = call(&live, 2, "malformed");
+    assert!(actions(&sent).is_empty(), "{sent:?}");
+    assert_eq!(logs(&sent), ["refused 5"]);
+}
+
+#[test]
+fn a_plugin_of_an_older_minor_shows_no_form() {
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    start(&live, "forms-0.8", storage.path());
+    let sent = call(&live, 2, "show");
+    assert!(actions(&sent).is_empty(), "{sent:?}");
+    assert!(sent.contains(&FromHost::Done { call: 2, ok: false }), "{sent:?}");
+}

@@ -15,6 +15,7 @@ log meanwhile, while the window just shows the usual start.
 | `MIMALLOC_*` | mimalloc's own options (e.g. `MIMALLOC_SHOW_STATS=1` prints its statistics at the end) |
 | `FILEMAR_BENCH_SHELLS=1` | the `exit` self-test opens shells as well |
 | `FILEMAR_BENCH_FAULT=<library>` | the fault plugin's library for the `plugins` self-test; default `target/fault-plugin/debug/` next to the running build |
+| `FILEMAR_BENCH_VFS=<library>` | the library of the fixture of plugin API 0.9 for the `plugins` self-test; default `target/vfs-plugin/debug/` next to the running build |
 | `FILEMAR_BENCH_DIR=<folder>` | folder with 100,000 files; created when missing (not timed), default `<temp>/filemar-bench-100k` |
 | `FILEMAR_CONFIG_DIR=<folder>` | measure with another configuration |
 
@@ -50,7 +51,7 @@ checks) and `bench/checks/`.
 | `shell` | every detected shell below the list and as a tab: time on the UI thread, prompt, a command's output, longest frame, closing |
 | `memory` | the memory budget for listings not on screen (`list/budget.rs`): the 100k folder in six new tabs – the oldest drops its listing in the background, the most recent keeps it; shown again, it is read again with its selection |
 | `show` | screenshots: item and background context menu (Shift+F10), menu bar, command palette, every settings page |
-| `plugins` | plugin API 0.5 with the fault plugin (below): selection modes, `navigate` directly followed by `select`, tab actions, `run_command`, every `OP_*` on a temp folder (conflict policies, `OPF_SELECT`, undo / redo, every archive format, the delete questions, `cancel_operation`; the trash is never emptied), status bar progress, tinted rows and cell texts, the editable virtual folder (preselection, default view and grouping, Delete, its refresh, Ctrl+Z / redo); benchmarks on a virtual folder of the 100k folder: listing it with a cell text per item, selecting every item by path and by pattern, own memory against the budget |
+| `plugins` | plugin API 0.5 with the fault plugin (below): selection modes, `navigate` directly followed by `select`, tab actions, `run_command`, every `OP_*` on a temp folder (conflict policies, `OPF_SELECT`, undo / redo, every archive format, the delete questions, `cancel_operation`; the trash is never emptied), status bar progress, tinted rows and cell texts, the editable virtual folder (preselection, default view and grouping, Delete, its refresh, Ctrl+Z / redo); benchmarks on a virtual folder of the 100k folder: listing it with a cell text per item, selecting every item by path and by pattern, own memory against the budget; API 0.9 with its fixture: a form with every kind of field, Enter answers with the values, Esc as cancelled |
 | `keyboard` | dialogs by keyboard: Tab reaches every button of a question and stays in the dialog, Enter clicks the focused button, Esc cancels; in the settings Tab reaches a check box, Space toggles it and Enter does not, the page scrolls to the focused control; a plugin's long list scrolls with the highlighted entry; the menu bar by keyboard (F10, Left / Right, Down), Right into a submenu and Left out of it alone, Esc closes a menu and keeps its title highlighted and a second Esc leaves the bar, Alt with a click does not toggle the bar, a menu taller than the window fits and scrolls to its highlight; the shortcut editor refuses Tab, the copy message names the user's Paste shortcut; undo / redo in a text field, Alt+Left from the address bar, a file's path typed there (its folder, the file selected), F10 and Tab with the tab bar's question, a replaced dialog answered with Cancel |
 | `reload` | what the list keeps while its folder changes: calculated folder sizes after a watcher change of the folder's entry and after a reload, an inline rename during a reload |
 | `windows` | maximize and restore (twice, back to the state before); the status bar spans the window after off and on; a press on the maximize button starts no window move; Windows (real input through `SendInput`, do not use the desktop meanwhile): one click on the maximize button maximizes, a second restores, Win+Up / Win+Down, and with "Snap windows" on Win+Left / Win+Right snap and come back; new window, a tab moved to a new window, a window closed and reopened, the session; as the last test: closing every window exits filemar |
@@ -61,14 +62,16 @@ FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=fileops,zip ./target/release/filemar
 ```
 
 **Plugins.** The self-test runs without plugins, except the group `plugins`: it installs only the fault plugin
-(`crates/filemar-plugin-host/tests/fault-plugin`) into `plugintest-config` in its own temporary folder and runs the plugin host
+(`crates/filemar-plugin-host/tests/fault-plugin`) and the fixture of plugin API 0.9 (`tests/vfs-plugin`, an in-memory
+file system that grows with phase 26) into `plugintest-config` in its own temporary folder and runs the plugin host
 (next to the binary, so build the workspace first); the user's plugins, their data and settings are not touched,
 plugin updates are not checked. The test drives the API through the plugin: it writes one call into the plugin's
 storage folder and runs its command `api`, the plugin makes the call through the real host process and writes the
-answer back (`fault-plugin/src/api.rs`). Build the plugin first:
+answer back (`fault-plugin/src/api.rs`). Build both plugins first:
 
 ```sh
 cargo build --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml --target-dir target/fault-plugin
+cargo build --manifest-path crates/filemar-plugin-host/tests/vfs-plugin/Cargo.toml --target-dir target/vfs-plugin
 FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=plugins scripts/headless.sh run
 ```
 On Linux without touching the desktop: run it inside `scripts/headless.sh` (`run` passes the environment on).

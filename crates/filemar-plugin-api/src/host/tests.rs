@@ -234,7 +234,27 @@ fn event(kind: u32) -> FmEvent {
         fraction: 0.0,
         done_bytes: 0,
         total_bytes: 0,
+        fields: FmStrList::EMPTY,
+        values: FmStrList::EMPTY,
     }
+}
+
+#[test]
+fn a_forms_answer_is_read_with_its_values() {
+    let (fields, values) = ([FmStr::new("host"), FmStr::new("port")], [FmStr::new("example.com"), FmStr::new("22")]);
+    let raw = FmEvent {
+        id: 4,
+        value: 0,
+        choice: -1,
+        fields: FmStrList::new(&fields),
+        values: FmStrList::new(&values),
+        ..event(abi::EVENT_DIALOG)
+    };
+    // SAFETY: `raw` and the lists it points to live for the call.
+    let e = unsafe { Event::from_raw(&raw) }.unwrap();
+    assert_eq!((e.value("port"), e.value("user")), (Some("22"), None));
+    let Event::Dialog { button, values, .. } = e else { panic!("{e:?}") };
+    assert_eq!((button, values), (Some(0), vec![("host", "example.com"), ("port", "22")]));
 }
 
 #[test]

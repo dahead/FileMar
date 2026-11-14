@@ -119,6 +119,9 @@ msgstr "Zu Favoriten hinzufügen"
 msgid "Add to window"
 msgstr "Zum Fenster hinzufügen"
 
+msgid "Advanced"
+msgstr "Erweitert"
+
 msgid "All file operations are done"
 msgstr "Alle Dateivorgänge sind abgeschlossen"
 
@@ -232,6 +235,9 @@ msgstr "Lesezeichen"
 
 msgid "Both {}"
 msgstr "Beide {}"
+
+msgid "Browse …"
+msgstr "Durchsuchen …"
 
 msgid "By {}"
 msgstr "Von {}"
@@ -1083,6 +1089,9 @@ msgstr "Versteckt"
 
 msgid "Hidden items"
 msgstr "Ausgeblendete Elemente"
+
+msgid "Hide"
+msgstr "Verbergen"
 
 msgid "Hide list"
 msgstr "Liste ausblenden"
@@ -2351,6 +2360,9 @@ msgstr "Umschalt+F10 öffnet das Kontextmenü."
 
 msgid "Short (language format)"
 msgstr "Kurz (Format der Sprache)"
+
+msgid "Show"
+msgstr "Anzeigen"
 
 msgid "Show as a button in the command bar"
 msgstr "Als Schaltfläche in der Befehlsleiste anzeigen"

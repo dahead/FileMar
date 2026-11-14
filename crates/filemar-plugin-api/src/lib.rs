@@ -41,12 +41,12 @@ pub use event::{AppEvent, Event, FolderReason, OperationResult};
 pub use export::{Invocation, Plugin};
 pub use host::{
     Align, ArchiveFormat, Attributes, Button, Clipboard, Color, Column, Command, CommandInfo, Conflict, Dialog,
-    DialogId, DriveKinds, Error, Events, FavoriteKind, FileOperation, FolderData, Host, Icon, Item, Level, ListColumn,
-    ListInfo, ListRef, LogLevel, Mark, MenuBarItem, MenuBarMenu, MenuItem, MenuTargets, NavTarget, OperationId,
-    OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId, Provider, ProviderKind, Search, SearchScope,
-    Select, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind, SidebarEntry, SidebarSection, StatusItem,
-    TabAction, TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId, TrashItem, View, VirtualFolder, WindowAction,
-    WindowInfo,
+    DialogId, DriveKinds, Error, Events, FavoriteKind, Field, FieldKind, FileOperation, FolderData, Host, Icon, Item,
+    Level, ListColumn, ListInfo, ListRef, LogLevel, Mark, MenuBarItem, MenuBarMenu, MenuItem, MenuTargets, NavTarget,
+    OperationId, OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId, Provider, ProviderKind, Search,
+    SearchScope, Select, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind, SidebarEntry, SidebarSection,
+    StatusItem, TabAction, TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId, TrashItem, View, VirtualFolder,
+    WindowAction, WindowInfo,
 };
 pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle};
 

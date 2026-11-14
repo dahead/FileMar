@@ -107,7 +107,7 @@ impl TextArea {
             "enter" if !self.read_only && !m.control && !m.alt => {
                 self.edit(Edit::Other, self.selected.clone(), "\n", cx)
             }
-            "tab" if !self.read_only && !m.control && !m.alt && !shift => {
+            "tab" if !self.read_only && !self.tab_moves_focus && !m.control && !m.alt && !shift => {
                 self.edit(Edit::Typing, self.selected.clone(), "\t", cx)
             }
             "a" if ctrl => self.select_all(cx),

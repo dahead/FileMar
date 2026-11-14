@@ -53,6 +53,8 @@ pub struct TextArea {
     reveal: bool,
     /// Geometry of the last paint (`element.rs`): where the text is, line height, the shaped lines in view.
     layout: Option<element::Layout>,
+    /// Tab moves the keyboard focus on (a field in a dialog) instead of typing a tab.
+    pub tab_moves_focus: bool,
 }
 
 impl EventEmitter<AreaEvent> for TextArea {}
@@ -83,6 +85,7 @@ impl TextArea {
             thumb_drag: None,
             reveal: false,
             layout: None,
+            tab_moves_focus: false,
         }
     }
 

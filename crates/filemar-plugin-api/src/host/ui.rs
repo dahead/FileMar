@@ -1,6 +1,7 @@
 //! [`Host`]'s UI contributions of API 0.3: buttons, toolbars, menu bar entries, status bar items, providers,
 //! settings and dialogs.
 
+use super::form::RawFields;
 use super::{
     Button, Dialog, DialogId, Error, Host, MenuBarItem, Provider, Setting, SettingKind, StatusItem, Toolbar, check,
     string_sink, strs,
@@ -130,6 +131,7 @@ impl Host {
     /// Shows a dialog in the window the user works in; the answer comes as [`crate::Event::Dialog`] with the
     /// returned id.
     pub fn show_dialog(&self, dialog: &Dialog<'_>) -> Result<DialogId, Error> {
+        let mut form: &[crate::Field<'_>] = &[];
         let (kind, title, text, buttons, value, placeholder, choices, selected, level) = match *dialog {
             Dialog::Message { title, text, error } => {
                 let level = if error { abi::LOG_ERROR } else { abi::LOG_INFO };
@@ -144,8 +146,12 @@ impl Host {
             Dialog::Choice { title, text, choices, selected } => {
                 (abi::DIALOG_CHOICE, title, text, &[][..], "", "", choices, selected, abi::LOG_INFO)
             }
+            Dialog::Form { title, text, fields, buttons } => {
+                form = fields;
+                (abi::DIALOG_FORM, title, text, buttons, "", "", &[][..], 0, abi::LOG_INFO)
+            }
         };
-        let (buttons, choices) = (strs(buttons), strs(choices));
+        let (buttons, choices, fields) = (strs(buttons), strs(choices), RawFields::new(form));
         let raw = FmDialog {
             size: size_of::<FmDialog>(),
             kind,
@@ -157,8 +163,10 @@ impl Host {
             choices: FmStrList::new(&choices),
             selected: u32::try_from(selected).unwrap_or(0),
             level,
+            fields: fields.fields.as_ptr(),
+            field_count: fields.fields.len(),
         };
-        // SAFETY: valid table; `raw`, both lists and the strings live for the call.
+        // SAFETY: valid table; `raw`, the lists, the fields and the strings live for the call.
         let id = unsafe { (self.api.show_dialog)(self.api.host, &raw) };
         if id == 0 { Err(Error(FmStatus::FAILED)) } else { Ok(DialogId(id)) }
     }

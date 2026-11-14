@@ -4,6 +4,7 @@
 //! window actions in [`tabs`] and general actions in [`general`].
 
 mod actions;
+mod form;
 mod general;
 mod info;
 mod info_types;
@@ -20,6 +21,7 @@ mod ui_types;
 #[cfg(test)]
 mod tests;
 
+pub use form::{Field, FieldKind};
 pub use general::*;
 pub use info_types::*;
 pub use ops_types::*;

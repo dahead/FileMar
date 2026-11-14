@@ -1,0 +1,127 @@
+//! Forms (API 0.9): the fields of [`crate::Dialog::Form`] and their raw form for [`crate::Host::show_dialog`].
+
+use crate::abi::{self, FmFormField, FmStr, FmStrList};
+
+/// What a [`Field`] is.
+#[derive(Clone, Copy, Debug, Default)]
+pub enum FieldKind<'a> {
+    /// A one-line text field.
+    #[default]
+    Text,
+    /// A password: masked, with a button that shows it; filemar never logs it and never keeps it.
+    Password,
+    /// A text of several lines.
+    Multiline,
+    /// A number from `min` to `max` (both 0: any number); the value is the number as text.
+    Number { min: f64, max: f64 },
+    /// A check box with the label next to it; the value is `"true"` or `"false"`.
+    Check,
+    /// A drop-down of `(value, label)` pairs; the value is one of the values.
+    Choice(&'a [(&'a str, &'a str)]),
+    /// A path of a file, with a Browse button.
+    File,
+    /// A path of a folder, with a Browse button.
+    Folder,
+    /// A text between the fields (the label); no value.
+    Note,
+    /// A heading (the label) above the fields that follow; no value.
+    Heading,
+    /// An expander titled with the label (empty: "Advanced"): every field after it shows only while it is open,
+    /// and filemar remembers whether it is open. No value; at most one per form.
+    Advanced,
+}
+
+/// A field of a form; see [`crate::abi::FmFormField`].
+#[derive(Clone, Copy, Debug)]
+pub struct Field<'a> {
+    /// Unique in the form; the answer names the field's value with it. May be empty for notes, headings and the
+    /// expander.
+    pub id: &'a str,
+    pub kind: FieldKind<'a>,
+    /// Above the field (next to a check box; the text of a note or heading).
+    pub label: &'a str,
+    /// The value to start with.
+    pub value: &'a str,
+    /// A light example of a valid input in an empty field, never the label.
+    pub placeholder: &'a str,
+    /// Short help below the field.
+    pub hint: &'a str,
+    /// filemar refuses the form while the field is empty.
+    pub required: bool,
+    /// `false`: shown but not changeable.
+    pub enabled: bool,
+}
+
+impl Default for Field<'_> {
+    fn default() -> Self {
+        Field {
+            id: "",
+            kind: FieldKind::Text,
+            label: "",
+            value: "",
+            placeholder: "",
+            hint: "",
+            required: false,
+            enabled: true,
+        }
+    }
+}
+
+/// The raw fields of a form and the string lists they point into; keep it alive while the raw fields are used.
+pub(super) struct RawFields {
+    /// Per field: the values and the labels of its choices.
+    _lists: Vec<(Vec<FmStr>, Vec<FmStr>)>,
+    pub fields: Vec<FmFormField>,
+}
+
+impl RawFields {
+    pub fn new(fields: &[Field<'_>]) -> RawFields {
+        let lists: Vec<(Vec<FmStr>, Vec<FmStr>)> = fields
+            .iter()
+            .map(|f| match f.kind {
+                FieldKind::Choice(choices) => (
+                    choices.iter().map(|(v, _)| FmStr::new(v)).collect(),
+                    choices.iter().map(|(_, l)| FmStr::new(l)).collect(),
+                ),
+                _ => (Vec::new(), Vec::new()),
+            })
+            .collect();
+        let raw = fields
+            .iter()
+            .zip(&lists)
+            .map(|(f, (values, labels))| {
+                let (kind, min, max) = match f.kind {
+                    FieldKind::Text => (abi::FIELD_TEXT, 0.0, 0.0),
+                    FieldKind::Password => (abi::FIELD_PASSWORD, 0.0, 0.0),
+                    FieldKind::Multiline => (abi::FIELD_MULTILINE, 0.0, 0.0),
+                    FieldKind::Number { min, max } => (abi::FIELD_NUMBER, min, max),
+                    FieldKind::Check => (abi::FIELD_CHECK, 0.0, 0.0),
+                    FieldKind::Choice(_) => (abi::FIELD_CHOICE, 0.0, 0.0),
+                    FieldKind::File => (abi::FIELD_FILE, 0.0, 0.0),
+                    FieldKind::Folder => (abi::FIELD_FOLDER, 0.0, 0.0),
+                    FieldKind::Note => (abi::FIELD_NOTE, 0.0, 0.0),
+                    FieldKind::Heading => (abi::FIELD_HEADING, 0.0, 0.0),
+                    FieldKind::Advanced => (abi::FIELD_ADVANCED, 0.0, 0.0),
+                };
+                let flags =
+                    if f.required { abi::FIELD_REQUIRED } else { 0 } | if f.enabled { 0 } else { abi::FIELD_DISABLED };
+                // The lists' heap buffers do not move when `lists` is moved into the result.
+                FmFormField {
+                    size: size_of::<FmFormField>(),
+                    id: FmStr::new(f.id),
+                    kind,
+                    flags,
+                    label: FmStr::new(f.label),
+                    value: FmStr::new(f.value),
+                    placeholder: FmStr::new(f.placeholder),
+                    hint: FmStr::new(f.hint),
+                    choices: FmStrList::new(values),
+                    choice_labels: FmStrList::new(labels),
+                    min,
+                    max,
+                }
+            })
+            .collect();
+        RawFields { _lists: lists, fields: raw }
+    }
+}

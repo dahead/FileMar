@@ -91,18 +91,33 @@ macro_rules! growable {
     };
 }
 
+/// Structs that grew after `API_MINOR_MIN` (0.8): their size in 0.8 is the offset of their first new field.
+macro_rules! grown {
+    ($($t:ty => $first_new:ident),* $(,)?) => {
+        // SAFETY: `#[repr(C)]`, starting with `size: usize`; the fields from `$first_new` on are pointers, integers,
+        // floats and `FmStr` / `FmStrList` (all valid as zero), and zero means what the struct meant in 0.8.
+        $(unsafe impl Growable for $t {
+            const MIN_SIZE: usize = std::mem::offset_of!($t, $first_new);
+        })*
+    };
+}
+
+grown!(
+    FmDialog => fields,
+    FmEvent => fields,
+);
+
 growable!(
     FmButton,
     FmClipboard,
     FmColumn,
     FmCommand,
     FmCommandInfo,
-    FmDialog,
     FmDocLine,
     FmDocSpan,
-    FmEvent,
     FmFileOperation,
     FmFolderData,
+    FmFormField,
     FmHostApi,
     FmIcon,
     FmInvocation,

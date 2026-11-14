@@ -1,10 +1,12 @@
-//! Plugins in the self-test: only for the group `plugins` (`FILEMAR_BENCH_ONLY=plugins`), and only the fault plugin
-//! (`crates/filemar-plugin-host/tests/fault-plugin`). It is installed into a plugin folder of its own below the
-//! temp folder, so the user's plugins and their data stay untouched; the configuration's plugin settings are only
-//! read (nothing is saved in this mode).
+//! Plugins in the self-test: only for the group `plugins` (`FILEMAR_BENCH_ONLY=plugins`), and only the test plugins
+//! of the plugin host: the fault plugin (`crates/filemar-plugin-host/tests/fault-plugin`) and the fixture of API 0.9
+//! (`tests/vfs-plugin`). They are installed into a plugin folder of their own below the temp folder, so the user's
+//! plugins and their data stay untouched; the configuration's plugin settings are only read (nothing is saved in
+//! this mode).
 //!
-//! The library is `FILEMAR_BENCH_FAULT`, else `target/fault-plugin/debug/` next to the running build (`cargo build
-//! --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml --target-dir target/fault-plugin`).
+//! Each library is `FILEMAR_BENCH_FAULT` / `FILEMAR_BENCH_VFS`, else `target/<fault|vfs>-plugin/debug/` next to the
+//! running build (`cargo build --manifest-path crates/filemar-plugin-host/tests/<fault|vfs>-plugin/Cargo.toml
+//! --target-dir target/<fault|vfs>-plugin`).
 
 use crate::shared::Shared;
 use gpui::{App, BorrowAppContext as _};
@@ -13,13 +15,34 @@ use std::sync::OnceLock;
 
 /// The plugin id the fault plugin gets here.
 pub const FAULT_ID: &str = "fault";
+/// The plugin id the fixture of API 0.9 gets here.
+pub const VFS_ID: &str = "vfs";
 
-/// Why the fault plugin could not be installed (`None`: it was, or the group does not run).
-static FAILED: OnceLock<String> = OnceLock::new();
+/// A test plugin: its id, its name, its crate's folder below `tests/` (and its target folder), the variable that
+/// names its library.
+struct TestPlugin {
+    id: &'static str,
+    name: &'static str,
+    folder: &'static str,
+    variable: &'static str,
+}
+
+const PLUGINS: [TestPlugin; 2] = [
+    TestPlugin { id: FAULT_ID, name: "Fault", folder: "fault-plugin", variable: "FILEMAR_BENCH_FAULT" },
+    TestPlugin { id: VFS_ID, name: "VFS", folder: "vfs-plugin", variable: "FILEMAR_BENCH_VFS" },
+];
+
+/// Why the fault plugin and the fixture could not be installed (`None`: it was, or the group does not run).
+static FAILED: [OnceLock<String>; 2] = [OnceLock::new(), OnceLock::new()];
 
 /// Why the fault plugin is not there, for the check's log.
 pub fn failed() -> Option<&'static str> {
-    FAILED.get().map(String::as_str)
+    FAILED[0].get().map(String::as_str)
+}
+
+/// Why the fixture of API 0.9 is not there, for the check's log.
+pub fn vfs_failed() -> Option<&'static str> {
+    FAILED[1].get().map(String::as_str)
 }
 
 /// Whether the self-test runs the group `plugins`.
@@ -28,54 +51,66 @@ pub fn wanted() -> bool {
     groups.iter().any(|g| super::scenarios::NAMES.iter().any(|(n, x)| *n == "plugins" && x == g))
 }
 
-/// The fault plugin's library.
-fn library() -> PathBuf {
-    if let Some(path) = std::env::var_os("FILEMAR_BENCH_FAULT").filter(|v| !v.is_empty()) {
+/// The library of the test plugin `p`.
+fn library(p: &TestPlugin) -> PathBuf {
+    if let Some(path) = std::env::var_os(p.variable).filter(|v| !v.is_empty()) {
         return PathBuf::from(path);
     }
     use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
     let exe = std::env::current_exe().unwrap_or_default();
-    // target/<profile>/filemar → target/fault-plugin/debug/
+    // target/<profile>/filemar → target/<folder>/debug/
     let target = exe.parent().and_then(Path::parent).unwrap_or(Path::new("."));
-    target.join("fault-plugin").join("debug").join(format!("{DLL_PREFIX}filemar_fault_plugin{DLL_SUFFIX}"))
+    target.join(p.folder).join("debug").join(format!("{DLL_PREFIX}{}{DLL_SUFFIX}", crate_library(p)))
 }
 
-/// Installs the fault plugin into `plugintest-config` in filemar's own temporary folder and points the plugins there; plugin updates
-/// are not checked. Call before `plugins::pump::start`.
+/// The library's name without prefix and suffix: `filemar_fault_plugin`.
+fn crate_library(p: &TestPlugin) -> String {
+    format!("filemar_{}", p.folder.replace('-', "_"))
+}
+
+/// Installs the test plugins into `plugintest-config` in filemar's own temporary folder and points the plugins
+/// there; plugin updates are not checked. Call before `plugins::pump::start`.
 pub fn install(cx: &mut App) {
     let root = filemar_platform::temp::dir().unwrap_or_else(|_| std::env::temp_dir()).join("plugintest-config");
-    match write_plugin(&root) {
-        Ok(()) => cx.update_global::<Shared, _>(|s, _| {
-            s.settings.check_plugin_updates = false;
-            s.settings.plugins_off.remove(FAULT_ID);
-            s.plugins.use_folders(root.join("plugins"), root.join("plugin-data"));
-        }),
-        Err(e) => {
-            let _ = FAILED.set(e);
+    let _ = std::fs::remove_dir_all(&root);
+    for (p, failed) in PLUGINS.iter().zip(&FAILED) {
+        if let Err(e) = write_plugin(&root, p) {
+            let _ = failed.set(e);
         }
     }
+    cx.update_global::<Shared, _>(|s, _| {
+        s.settings.check_plugin_updates = false;
+        for p in &PLUGINS {
+            s.settings.plugins_off.remove(p.id);
+        }
+        s.plugins.use_folders(root.join("plugins"), root.join("plugin-data"));
+    });
 }
 
-fn write_plugin(root: &Path) -> Result<(), String> {
-    let library = library();
+fn write_plugin(root: &Path, p: &TestPlugin) -> Result<(), String> {
+    let library = library(p);
     if !library.is_file() {
         return Err(format!(
-            "no fault plugin at {} (build it, or set FILEMAR_BENCH_FAULT; see docs/bench-mode.md)",
-            library.display()
+            "no {} plugin at {} (build it, or set {}; see docs/bench-mode.md)",
+            p.folder,
+            library.display(),
+            p.variable
         ));
     }
-    let _ = std::fs::remove_dir_all(root);
-    let dir = root.join("plugins").join(FAULT_ID);
+    let dir = root.join("plugins").join(p.id);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(root.join("plugin-data")).map_err(|e| e.to_string())?;
     let manifest = format!(
-        "id = \"{FAULT_ID}\"\nname = \"Fault\"\nversion = \"0.0.0\"\napi = \"{}.{}\"\nlibrary = \
-         \"filemar_fault_plugin\"\nplatforms = [\"linux\", \"windows\"]\n",
+        "id = \"{}\"\nname = \"{}\"\nversion = \"0.0.0\"\napi = \"{}.{}\"\nlibrary = \"{}\"\nplatforms = \
+         [\"linux\", \"windows\"]\n",
+        p.id,
+        p.name,
         filemar_plugin_api::abi::API_MAJOR,
-        filemar_plugin_api::abi::API_MINOR
+        filemar_plugin_api::abi::API_MINOR,
+        crate_library(p)
     );
     std::fs::write(dir.join(filemar_plugin_host::manifest::MANIFEST_FILE), manifest).map_err(|e| e.to_string())?;
     let name = library.file_name().ok_or("no library file name")?;
-    std::fs::copy(&library, dir.join(name)).map_err(|e| format!("copying the fault plugin: {e}"))?;
+    std::fs::copy(&library, dir.join(name)).map_err(|e| format!("copying the {} plugin: {e}", p.folder))?;
     Ok(())
 }

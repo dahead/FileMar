@@ -1,12 +1,14 @@
 //! A plugin's dialog (API 0.3), drawn by filemar from its description: a message, a question with buttons, a text
-//! field or a list to pick one entry from. Enter takes the default (first) button; Esc, the close button and the
-//! dialog's cancel button ([`cancel_button`]) cancel; the answer goes back to the plugin as an event.
+//! field, a list to pick one entry from or a form (API 0.9, [`super::plugin_form`]). Enter takes the default (first)
+//! button; Esc, the close button and the dialog's cancel button ([`cancel_button`]) cancel; the answer goes back to
+//! the plugin as an event.
 
+use super::plugin_form::{self, Form};
 use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::i18n::t;
-use filemar_plugin_api::abi::{DIALOG_CHOICE, DIALOG_INPUT, DIALOG_MESSAGE};
+use filemar_plugin_api::abi::{DIALOG_CHOICE, DIALOG_FORM, DIALOG_INPUT, DIALOG_MESSAGE};
 use filemar_plugin_host::client::Dialog;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -14,12 +16,14 @@ use gpui::{
     Window, div, prelude::FluentBuilder as _, px,
 };
 
-/// The answer: the button (`None`: cancelled), the text of a text field, the chosen entry.
+/// The answer: the button (`None`: cancelled), the text of a text field, the chosen entry, a form's values (none
+/// when cancelled).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogAnswer {
     pub button: Option<usize>,
     pub text: String,
     pub choice: Option<usize>,
+    pub values: Vec<(String, String)>,
 }
 
 /// The index of the cancel button of a dialog of `kind` with `buttons` buttons: the last of several buttons of a
@@ -38,6 +42,8 @@ pub struct PluginDialog {
     choice: usize,
     /// The list's scroll position (a long list scrolls; Up / Down keep the highlighted entry in view).
     choices_scroll: ScrollHandle,
+    /// A form's fields.
+    pub(super) form: Option<Form>,
     focus: FocusHandle,
 }
 
@@ -48,15 +54,18 @@ impl EventEmitter<DialogAnswer> for PluginDialog {}
 
 impl Focusable for PluginDialog {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
-        match &self.input {
-            Some(input) => input.read(cx).focus_handle(cx),
-            None => self.focus.clone(),
+        match (&self.input, &self.form) {
+            (Some(input), _) => input.read(cx).focus_handle(cx),
+            (None, Some(form)) => form.first_focus(cx).unwrap_or_else(|| self.focus.clone()),
+            (None, None) => self.focus.clone(),
         }
     }
 }
 
 impl PluginDialog {
-    pub fn new(dialog: Dialog, source: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// A dialog of the plugin `plugin` (its id) named `source`.
+    pub fn new(dialog: Dialog, plugin: &str, source: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut dialog = dialog;
         let mut buttons: Vec<SharedString> = dialog.buttons.iter().cloned().map(SharedString::from).collect();
         if buttons.is_empty() {
             buttons.push(t("OK").into());
@@ -82,20 +91,26 @@ impl PluginDialog {
         let choice = (dialog.selected as usize).min(dialog.choices.len().saturating_sub(1));
         let choices_scroll = ScrollHandle::new();
         choices_scroll.scroll_to_item(choice);
-        Self { dialog, source: source.into(), buttons, input, choice, choices_scroll, focus: cx.focus_handle() }
+        let form = (dialog.kind == DIALOG_FORM)
+            .then(|| Form::new(std::mem::take(&mut dialog.fields), plugin, &dialog.title, window, cx));
+        Self { dialog, source: source.into(), buttons, input, choice, choices_scroll, form, focus: cx.focus_handle() }
     }
 
     /// The answer for the close button and Esc.
     pub fn cancelled(&self) -> DialogAnswer {
-        DialogAnswer { button: None, text: String::new(), choice: None }
+        DialogAnswer { button: None, text: String::new(), choice: None, values: Vec::new() }
     }
 
-    fn answer(&mut self, button: Option<usize>, cx: &mut Context<Self>) {
+    pub(super) fn answer(&mut self, button: Option<usize>, cx: &mut Context<Self>) {
         // The cancel button answers like Esc: no button, no text, no choice.
         let button = button.filter(|&b| Some(b) != cancel_button(self.dialog.kind, self.buttons.len()));
         let text = self.input.as_ref().map(|i| i.read(cx).text().to_owned()).unwrap_or_default();
         let choice = (self.dialog.kind == DIALOG_CHOICE && button.is_some()).then_some(self.choice);
-        cx.emit(DialogAnswer { button, text: if button.is_some() { text } else { String::new() }, choice });
+        let values = match (&self.form, button) {
+            (Some(form), Some(_)) => form.values(cx),
+            _ => Vec::new(),
+        };
+        cx.emit(DialogAnswer { button, text: if button.is_some() { text } else { String::new() }, choice, values });
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
@@ -124,6 +139,11 @@ impl PluginDialog {
         self.choice
     }
 
+    /// A form's number of fields and its values now (self-test).
+    pub fn bench_form(&self, cx: &App) -> Option<(usize, Vec<(String, String)>)> {
+        self.form.as_ref().map(|f| (f.len(), f.values(cx)))
+    }
+
     /// How far the list is scrolled (self-test): 0 at the top.
     pub fn bench_choices_offset(&self) -> f32 {
         -f32::from(self.choices_scroll.offset().y)
@@ -147,7 +167,8 @@ impl Render for PluginDialog {
             })
             .collect();
         let text_color = if self.dialog.error { controls::error_color(p) } else { p.text_secondary };
-        let mut frame = modal::dialog_frame(m::CONFIRM_WIDTH, p)
+        let width = if self.form.is_some() { m::PLUGIN_FORM_WIDTH } else { m::CONFIRM_WIDTH };
+        let mut frame = modal::dialog_frame(width, p)
             .id("plugin_dialog")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
@@ -158,6 +179,9 @@ impl Render for PluginDialog {
             });
         if let Some(input) = &self.input {
             frame = frame.child(div().mt(px(10.0)).child(widgets::text_field(input, p, window, cx)));
+        }
+        if self.form.is_some() {
+            frame = frame.child(plugin_form::render(self, p, window, cx));
         }
         if self.dialog.kind == DIALOG_CHOICE {
             // A long list scrolls inside the dialog; the highlighted entry stays in view.

@@ -84,9 +84,12 @@
 //!   [`DATA_SAVED`]), errors for the user ([`DATA_ERROR`]); [`TAB_KIND_FILE`].
 //! - 0.8: [`FmNavigate`] with the path of a file that a viewer provider shows opens the file's own tab
 //!   ([`NAV_CURRENT`], [`NAV_NEW_TAB`]), so a plugin can offer it in the context menu.
+//! - 0.9: forms ([`form`]): dialogs with any number of fields ([`DIALOG_FORM`], [`FmFormField`]) whose values come
+//!   with the answer ([`FmEvent::fields`], [`FmEvent::values`]).
 
 pub mod actions;
 pub mod events;
+pub mod form;
 pub mod general;
 pub mod info;
 pub mod ops;
@@ -103,6 +106,7 @@ mod elements;
 pub use actions::*;
 pub use elements::{Growable, elements, read_sized, read_struct};
 pub use events::*;
+pub use form::*;
 pub use general::*;
 pub use info::*;
 pub use ops::*;
@@ -120,7 +124,7 @@ use std::str::Utf8Error;
 /// Major API version: changes break plugins built for another major.
 pub const API_MAJOR: u16 = 0;
 /// Minor API version: additions; plugins built for an older minor down to [`API_MINOR_MIN`] keep running.
-pub const API_MINOR: u16 = 8;
+pub const API_MINOR: u16 = 9;
 /// The oldest minor version of [`API_MAJOR`] the host still runs.
 pub const API_MINOR_MIN: u16 = 8;
 /// [`API_MAJOR`] and [`API_MINOR`] packed as `major << 16 | minor`.

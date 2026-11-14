@@ -270,7 +270,7 @@ fn actions_are_sent_and_answers_come_back_as_events() {
     assert_eq!(logs(&sent), ["flag=true"]);
 
     let events = [
-        Event::Dialog { id: *dialog, button: 0, text: String::new(), choice: -1 },
+        Event::Dialog { id: *dialog, button: 0, text: String::new(), choice: -1, values: Vec::new() },
         Event::ProgressCancelled(*progress),
         Event::Setting { id: "flag".into(), value: "false".into() },
         Event::Theme(Theme { dark: true, ..Theme::default() }),

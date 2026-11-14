@@ -127,8 +127,13 @@ build_all() {
     else
         cargo build "${flags[@]}" -p filemar -p filemar-plugin-host || return 1
     fi
-    # The fault plugin drives the self-test group "plugins"; filemar looks for its debug build.
-    cargo build -q --manifest-path crates/filemar-plugin-host/tests/fault-plugin/Cargo.toml --target-dir target/fault-plugin
+    # The fault plugin and the fixture of API 0.9 drive the self-test group "plugins"; filemar looks for their debug
+    # builds.
+    local plugin
+    for plugin in fault-plugin vfs-plugin; do
+        cargo build -q --manifest-path "crates/filemar-plugin-host/tests/$plugin/Cargo.toml" \
+            --target-dir "target/$plugin" || return 1
+    done
 }
 if [[ "$build" == 1 ]]; then
     step "Build ($profile)" build_all

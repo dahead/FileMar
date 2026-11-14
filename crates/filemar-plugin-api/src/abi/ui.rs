@@ -150,6 +150,7 @@ pub const DIALOG_QUESTION: u32 = 2;
 pub const DIALOG_INPUT: u32 = 3;
 /// A list of `choices` to pick one from (`selected`: the one selected at the start) with OK and Cancel.
 pub const DIALOG_CHOICE: u32 = 4;
+// `DIALOG_FORM` (API 0.9) is in `form`.
 
 /// A modal dialog, drawn by filemar. Esc, the close button and the cancel button cancel it: `EVENT_DIALOG` with
 /// `value` -1, an empty `text` and `choice` -1. The cancel button is the last of several buttons of a question, a
@@ -173,4 +174,7 @@ pub struct FmDialog {
     pub selected: u32,
     /// `LOG_ERROR` / `LOG_WARN` show the message as an error / a warning; anything else as information.
     pub level: u32,
+    /// [`super::DIALOG_FORM`] (API 0.9): its fields, `field_count` elements walked by their `size`.
+    pub fields: *const super::FmFormField,
+    pub field_count: usize,
 }

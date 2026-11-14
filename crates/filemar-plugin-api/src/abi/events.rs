@@ -37,7 +37,8 @@ pub const fn events_of(minor: u16) -> u32 {
 
 /// A dialog was closed (`id`: the dialog's, `value`: the button index or -1 when it was cancelled – Esc, the close
 /// button or the cancel button, see `FmDialog` –, `text`: the input of a text dialog, `choice`: the chosen entry of
-/// a choice dialog or -1). Always delivered.
+/// a choice dialog or -1; a form's values in `fields` and `values`, API 0.9, none when it was cancelled). Always
+/// delivered.
 pub const EVENT_DIALOG: u32 = 1 << 16;
 /// A file operation ended (`id`: the operation's, `reason`: `RESULT_*`, `text`: the errors, one per line).
 /// Always delivered.
@@ -106,4 +107,8 @@ pub struct FmEvent {
     /// Bytes done and in all (API 0.5; 0 when the operation does not count bytes).
     pub done_bytes: u64,
     pub total_bytes: u64,
+    /// The answer of a form ([`super::DIALOG_FORM`], API 0.9): the ids of its fields that have a value, and their
+    /// values (`values[i]` belongs to `fields[i]`).
+    pub fields: FmStrList,
+    pub values: FmStrList,
 }

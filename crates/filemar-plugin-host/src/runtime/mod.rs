@@ -164,6 +164,8 @@ mod api05_tests;
 #[cfg(test)]
 mod api_tests;
 #[cfg(test)]
+mod form_tests;
+#[cfg(test)]
 mod places_tests;
 #[cfg(test)]
 mod tests;

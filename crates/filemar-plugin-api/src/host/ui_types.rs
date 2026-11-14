@@ -129,6 +129,9 @@ pub enum Dialog<'a> {
     Input { title: &'a str, text: &'a str, value: &'a str, placeholder: &'a str },
     /// A list to pick one entry from.
     Choice { title: &'a str, text: &'a str, choices: &'a [&'a str], selected: usize },
+    /// A form (API 0.9): `text` above the fields, `buttons` below them (the first the default, the last of several
+    /// the cancel button; empty: OK and Cancel). The answer carries the fields' values.
+    Form { title: &'a str, text: &'a str, fields: &'a [crate::Field<'a>], buttons: &'a [&'a str] },
 }
 
 /// Id of a dialog shown with [`crate::Host::show_dialog`].

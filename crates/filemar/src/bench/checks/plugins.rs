@@ -4,7 +4,8 @@
 //! here: the selection modes (also `navigate` directly followed by `select`); [`super::plugins_tabs`]: tab actions
 //! and `run_command`; [`super::plugins_ops`]: every `OP_*` on a temp folder, cancel, undo and redo;
 //! [`super::plugins_ui`]: status bar progress, tinted rows, cell texts, the editable virtual folder (preselection,
-//! Delete, the refresh, Ctrl+Z / redo) and the 100k benchmarks. Test files in `<temp>/filemar-plugintest`.
+//! Delete, the refresh, Ctrl+Z / redo) and the 100k benchmarks; [`super::plugins_vfs`]: API 0.9 with its fixture
+//! (`tests/vfs-plugin`). Test files in `<temp>/filemar-plugintest`.
 
 use super::super::check::{Env, Flow, StepFn, act, loaded, step, wait_until};
 use super::super::plugin_setup::{FAULT_ID, failed};
@@ -67,6 +68,10 @@ pub struct State {
     /// The id of an operation whose end is checked later.
     pub pending: String,
     pub started: Option<std::time::Instant>,
+    /// The fixture of API 0.9 does not run: its steps only pass by ([`super::plugins_vfs`]).
+    pub vfs_off: bool,
+    /// The fixture's storage folder.
+    pub vfs_storage: PathBuf,
 }
 
 impl State {
@@ -241,6 +246,7 @@ pub fn steps() -> Vec<StepFn<State>> {
     super::plugins_ops::steps(&mut v);
     super::plugins_ui::steps(&mut v);
     super::plugins_viewer::steps(&mut v);
+    super::plugins_vfs::steps(&mut v);
     v.push(act(|s: &mut State, _| fs_util::remove_tree(&s.root)));
     v
 }

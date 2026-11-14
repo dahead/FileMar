@@ -218,6 +218,10 @@ pub const TERMINAL_MIN_SIZE: f32 = 120.0;
 
 /// Small confirmation dialogs.
 pub const CONFIRM_WIDTH: f32 = 380.0;
+/// A plugin's form: its width, the most its fields take before they scroll, a field of several lines.
+pub const PLUGIN_FORM_WIDTH: f32 = 460.0;
+pub const PLUGIN_FORM_MAX_HEIGHT: f32 = 440.0;
+pub const PLUGIN_FORM_AREA_HEIGHT: f32 = 96.0;
 
 // ---- Settings window (phase 11)
 pub const SETTINGS_WIDTH: f32 = 940.0;

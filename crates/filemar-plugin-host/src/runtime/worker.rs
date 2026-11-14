@@ -172,8 +172,11 @@ fn deliver(running: &Running, event: &Event) -> bool {
         fraction: 0.0,
         done_bytes: 0,
         total_bytes: 0,
+        fields: FmStrList::EMPTY,
+        values: FmStrList::EMPTY,
     };
     let paths: Vec<FmStr>;
+    let values: Vec<FmStr>;
     // More names or paths than the API allows say as little as none: the plugin reads the folder or the selection.
     let listed = |all: &[String]| -> Vec<FmStr> {
         if all.len() > EVENT_PATHS_MAX { Vec::new() } else { all.iter().map(|p| FmStr::new(p)).collect() }
@@ -195,8 +198,12 @@ fn deliver(running: &Running, event: &Event) -> bool {
         Event::Theme(_) => {}
         Event::Language(language) => raw.text = FmStr::new(language),
         Event::App(reason) => raw.reason = *reason,
-        Event::Dialog { id, button, text, choice } => {
+        Event::Dialog { id, button, text, choice, values: answered } => {
             (raw.id, raw.value, raw.text, raw.choice) = (*id, *button, FmStr::new(text), *choice);
+            // A form's ids and values as two lists (only a plugin of API 0.9 shows forms).
+            paths = answered.iter().map(|(f, _)| FmStr::new(f)).collect();
+            values = answered.iter().map(|(_, v)| FmStr::new(v)).collect();
+            (raw.fields, raw.values) = (FmStrList::new(&paths), FmStrList::new(&values));
         }
         Event::Operation { id, result, text } => (raw.id, raw.reason, raw.text) = (*id, *result, FmStr::new(text)),
         Event::OperationProgress { id, fraction, text, done_bytes, total_bytes } => {

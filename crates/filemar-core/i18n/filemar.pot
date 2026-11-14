@@ -119,6 +119,9 @@ msgstr ""
 msgid "Add to window"
 msgstr ""
 
+msgid "Advanced"
+msgstr ""
+
 msgid "All file operations are done"
 msgstr ""
 
@@ -231,6 +234,9 @@ msgid "Bookmarks"
 msgstr ""
 
 msgid "Both {}"
+msgstr ""
+
+msgid "Browse …"
 msgstr ""
 
 msgid "By {}"
@@ -1082,6 +1088,9 @@ msgid "Hidden"
 msgstr ""
 
 msgid "Hidden items"
+msgstr ""
+
+msgid "Hide"
 msgstr ""
 
 msgid "Hide list"
@@ -2350,6 +2359,9 @@ msgid "Shift+F10 opens the context menu."
 msgstr ""
 
 msgid "Short (language format)"
+msgstr ""
+
+msgid "Show"
 msgstr ""
 
 msgid "Show as a button in the command bar"

@@ -151,9 +151,13 @@ try {
                 foreach ($k in $cargoVars.Keys) { [Environment]::SetEnvironmentVariable($k, $null, 'Process') }
             }
             if (-not $ok) { return $false }
-            # The fault plugin drives the self-test group "plugins"; filemar looks for its debug build.
-            Test-Cargo build -q --manifest-path crates\filemar-plugin-host\tests\fault-plugin\Cargo.toml `
-                --target-dir target\fault-plugin
+            # The fault plugin and the fixture of API 0.9 drive the self-test group "plugins"; filemar looks for
+            # their debug builds.
+            foreach ($plugin in 'fault-plugin', 'vfs-plugin') {
+                if (-not (Test-Cargo build -q --manifest-path "crates\filemar-plugin-host\tests\$plugin\Cargo.toml" `
+                    --target-dir "target\$plugin")) { return $false }
+            }
+            $true
         }
     }
 

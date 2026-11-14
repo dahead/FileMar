@@ -7,6 +7,7 @@
 mod actions;
 mod args;
 mod folders;
+mod form;
 mod general;
 mod info;
 mod ops;

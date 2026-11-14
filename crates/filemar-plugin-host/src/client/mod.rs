@@ -11,9 +11,9 @@ mod supervisor;
 
 pub use crate::protocol::{
     Action, Attributes, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution, Dialog, DocLine, Event,
-    FileOperation, FolderData, Icon, Invocation, Item, ListInfo, ListRef, LogLevel, Mark, ProvideRequest, Provided,
-    Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, StatusItem, TabAction,
-    TabInfo, Theme, TrashItem, VirtualFolder, WindowInfo,
+    FileOperation, FolderData, FormField, Icon, Invocation, Item, ListInfo, ListRef, LogLevel, Mark, ProvideRequest,
+    Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, StatusItem,
+    TabAction, TabInfo, Theme, TrashItem, VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;

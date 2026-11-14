@@ -34,8 +34,15 @@ pub enum Event<'a> {
     /// filemar started or is about to exit.
     App(AppEvent),
     /// A dialog was closed: the button (`None`: cancelled), the text of an input dialog, the choice of a choice
-    /// dialog.
-    Dialog { id: DialogId, button: Option<usize>, text: &'a str, choice: Option<usize> },
+    /// dialog, the values of a form (API 0.9; none when it was cancelled) as `(field id, value)` – read one with
+    /// [`Event::value`].
+    Dialog {
+        id: DialogId,
+        button: Option<usize>,
+        text: &'a str,
+        choice: Option<usize>,
+        values: Vec<(&'a str, &'a str)>,
+    },
     /// A file operation ended.
     Operation { id: OperationId, result: OperationResult<'a> },
     /// A file operation of the plugin made progress (API 0.5): `fraction` 0..=1 (`None`: unknown), bytes done and
@@ -73,6 +80,14 @@ pub enum OperationResult<'a> {
 }
 
 impl<'a> Event<'a> {
+    /// The value of the field `id` of a form's answer ([`Event::Dialog`]); `None` for other events and fields.
+    pub fn value(&self, id: &str) -> Option<&'a str> {
+        match self {
+            Event::Dialog { values, .. } => values.iter().find(|(f, _)| *f == id).map(|&(_, v)| v),
+            _ => None,
+        }
+    }
+
     /// # Safety
     /// `raw` must be null or point to a valid event whose strings and lists live for `'a`.
     pub(crate) unsafe fn from_raw(raw: *const FmEvent) -> Option<Event<'a>> {
@@ -112,6 +127,13 @@ impl<'a> Event<'a> {
                     button: usize::try_from(e.value).ok(),
                     text: s(e.text)?,
                     choice: usize::try_from(e.choice).ok(),
+                    values: e
+                        .fields
+                        .as_slice()
+                        .iter()
+                        .zip(e.values.as_slice())
+                        .filter_map(|(&f, &v)| Some((s(f)?, s(v)?)))
+                        .collect(),
                 },
                 abi::EVENT_OPERATION => {
                     let result = match e.reason {

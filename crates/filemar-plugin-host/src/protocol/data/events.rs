@@ -32,12 +32,13 @@ pub enum Event {
     Language(String),
     /// `APP_*`.
     App(u32),
-    /// `button` / `choice`: -1 for none.
+    /// `button` / `choice`: -1 for none; `values`: a form's `(field id, value)`.
     Dialog {
         id: u64,
         button: i64,
         text: String,
         choice: i64,
+        values: Vec<(String, String)>,
     },
     /// `result`: `RESULT_*`.
     Operation {

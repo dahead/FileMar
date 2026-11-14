@@ -267,6 +267,8 @@ pub struct Settings {
     pub hidden_plugin_toolbars: BTreeSet<String>,
     /// Plugins' navigation pane sections (`plugin.<plugin id>.<section id>`) the user hid.
     pub hidden_plugin_sections: BTreeSet<String>,
+    /// Plugin forms whose "Advanced" part the user left open (`<plugin id>/<dialog title>`).
+    pub plugin_forms_advanced: BTreeSet<String>,
 
     // Updates
     pub check_for_updates: bool,
@@ -330,6 +332,7 @@ impl Default for Settings {
             plugin_settings: BTreeMap::new(),
             hidden_plugin_toolbars: BTreeSet::new(),
             hidden_plugin_sections: BTreeSet::new(),
+            plugin_forms_advanced: BTreeSet::new(),
             hidden_plugin_columns: BTreeSet::new(),
             plugin_column_after: BTreeMap::new(),
             check_for_updates: true,

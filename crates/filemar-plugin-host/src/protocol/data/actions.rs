@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{Clipboard, ListRef};
 
 /// See `filemar_plugin_api::abi::FmDialog`.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Dialog {
     /// `DIALOG_*`.
     pub kind: u32,
@@ -18,6 +18,27 @@ pub struct Dialog {
     pub selected: u32,
     /// `true` for `LOG_ERROR` / `LOG_WARN`.
     pub error: bool,
+    /// `DIALOG_FORM`: its fields.
+    pub fields: Vec<FormField>,
+}
+
+/// A field of a form; see `filemar_plugin_api::abi::FmFormField`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct FormField {
+    pub id: String,
+    /// `FIELD_*`.
+    pub kind: u32,
+    pub required: bool,
+    pub enabled: bool,
+    pub label: String,
+    pub value: String,
+    pub placeholder: String,
+    pub hint: String,
+    /// `FIELD_CHOICE`: `(value, label)`.
+    pub choices: Vec<(String, String)>,
+    /// `FIELD_NUMBER`: the range (both 0: any).
+    pub min: f64,
+    pub max: f64,
 }
 
 /// Something a plugin asks filemar to do; nothing is answered directly (dialogs, operations and progress answer
