@@ -4,9 +4,9 @@
 use super::{context, id, lock, optional_id, read, status, text, texts};
 use crate::protocol::{Action, Button, Contribution, Dialog, Provider, Setting, StatusItem};
 use filemar_plugin_api::abi::{
-    DIALOG_CHOICE, DIALOG_FORM, DIALOG_MESSAGE, FmButton, FmDialog, FmMenuBarItem, FmProvider, FmSetting, FmStatus,
-    FmStatusItem, FmStr, FmStrSink, FmToolbar, LOG_ERROR, LOG_WARN, MENUBAR_FILE, MENUBAR_HELP, PROVIDE_FOLDERS,
-    PROVIDER_ICON, PROVIDER_PROPERTIES, PROVIDER_VIEWER, SETTING_BOOL, SETTING_CHOICE,
+    DIALOG_CHOICE, DIALOG_FORM, DIALOG_KEEP_OPEN, DIALOG_MESSAGE, FmButton, FmDialog, FmMenuBarItem, FmProvider,
+    FmSetting, FmStatus, FmStatusItem, FmStr, FmStrSink, FmToolbar, LOG_ERROR, LOG_WARN, MENUBAR_FILE, MENUBAR_HELP,
+    PROVIDE_FOLDERS, PROVIDER_ICON, PROVIDER_PROPERTIES, PROVIDER_VIEWER, SETTING_BOOL, SETTING_CHOICE,
 };
 use std::ffi::c_void;
 
@@ -240,6 +240,7 @@ pub(super) unsafe extern "C" fn show_dialog(host: *mut c_void, dialog: *const Fm
                 choices,
                 error: matches!(d.level, LOG_ERROR | LOG_WARN),
                 fields,
+                keep_open: d.kind == DIALOG_FORM && d.flags & DIALOG_KEEP_OPEN != 0,
             };
             let id = ctx.shared.new_id();
             ctx.act(Action::Dialog { id, dialog });

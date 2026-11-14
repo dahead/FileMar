@@ -131,7 +131,7 @@ impl Host {
     /// Shows a dialog in the window the user works in; the answer comes as [`crate::Event::Dialog`] with the
     /// returned id.
     pub fn show_dialog(&self, dialog: &Dialog<'_>) -> Result<DialogId, Error> {
-        let mut form: &[crate::Field<'_>] = &[];
+        let (mut form, mut flags): (&[crate::Field<'_>], u32) = (&[], 0);
         let (kind, title, text, buttons, value, placeholder, choices, selected, level) = match *dialog {
             Dialog::Message { title, text, error } => {
                 let level = if error { abi::LOG_ERROR } else { abi::LOG_INFO };
@@ -146,8 +146,9 @@ impl Host {
             Dialog::Choice { title, text, choices, selected } => {
                 (abi::DIALOG_CHOICE, title, text, &[][..], "", "", choices, selected, abi::LOG_INFO)
             }
-            Dialog::Form { title, text, fields, buttons } => {
+            Dialog::Form { title, text, fields, buttons, keep_open } => {
                 form = fields;
+                flags = if keep_open { abi::DIALOG_KEEP_OPEN } else { 0 };
                 (abi::DIALOG_FORM, title, text, buttons, "", "", &[][..], 0, abi::LOG_INFO)
             }
         };
@@ -165,6 +166,7 @@ impl Host {
             level,
             fields: fields.fields.as_ptr(),
             field_count: fields.fields.len(),
+            flags,
         };
         // SAFETY: valid table; `raw`, the lists, the fields and the strings live for the call.
         let id = unsafe { (self.api.show_dialog)(self.api.host, &raw) };

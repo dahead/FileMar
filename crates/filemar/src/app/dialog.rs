@@ -415,7 +415,10 @@ impl Root {
             false,
             |d: &crate::dialogs::plugin_dialog::PluginDialog| Some(d.cancelled()),
             move |root, answer, window, cx| {
-                root.close_dialog(window, cx);
+                // A form kept open waits for the plugin's word.
+                if !answer.stays {
+                    root.close_dialog(window, cx);
+                }
                 on_answer(root, answer, window, cx);
             },
             window,

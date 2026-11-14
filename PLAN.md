@@ -104,8 +104,6 @@ Rules for every sub-phase:
 
 ### 26.1 – Forms, passwords, stored secrets
 
-- [ ] `keep_open`: the dialog stays open after the primary button; `host.dialog_state(id, Busy(text) | Error(text) |
-  Close)` (e.g. "Connecting …", then the reason, the input kept).
 - [ ] Passwords are never logged, never kept in the session or history and are overwritten after the hand-over.
 - [ ] `host.secret_set / secret_get / secret_delete(key)`, per plugin, in filemar-platform (user, 2026-11-14: not
   GPUI's credentials, which file everything under Zed's names): Linux Secret Service via `oo7` (already built for

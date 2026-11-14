@@ -177,4 +177,6 @@ pub struct FmDialog {
     /// [`super::DIALOG_FORM`] (API 0.9): its fields, `field_count` elements walked by their `size`.
     pub fields: *const super::FmFormField,
     pub field_count: usize,
+    /// [`super::DIALOG_FORM`] (API 0.9): `DIALOG_KEEP_OPEN`.
+    pub flags: u32,
 }

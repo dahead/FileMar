@@ -8,7 +8,7 @@ use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::i18n::t;
-use filemar_plugin_api::abi::{DIALOG_CHOICE, DIALOG_FORM, DIALOG_INPUT, DIALOG_MESSAGE};
+use filemar_plugin_api::abi::{DIALOG_BUSY, DIALOG_CHOICE, DIALOG_ERROR, DIALOG_FORM, DIALOG_INPUT, DIALOG_MESSAGE};
 use filemar_plugin_host::client::Dialog;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -18,13 +18,25 @@ use gpui::{
 use std::rc::Rc;
 
 /// The answer: the button (`None`: cancelled), the text of a text field, the chosen entry, a form's values (none
-/// when cancelled).
+/// when cancelled); `stays`: the form stays open (`keep_open`), busy until the plugin says what happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogAnswer {
     pub button: Option<usize>,
     pub text: String,
     pub choice: Option<usize>,
     pub values: Vec<(String, String)>,
+    pub stays: bool,
+}
+
+/// What a form kept open does with its last answer (`host.dialog_state`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Waiting {
+    /// Nothing: it can be answered.
+    Idle,
+    /// The plugin works with the answer: the text says with what (empty: just the busy indicator).
+    Busy(String),
+    /// The answer failed: the reason.
+    Error(String),
 }
 
 /// The index of the cancel button of a dialog of `kind` with `buttons` buttons: the last of several buttons of a
@@ -47,6 +59,8 @@ pub struct PluginDialog {
     pub(super) form: Option<Form>,
     /// Gets a live field's id and value when it changes (a form).
     pub(super) on_change: Option<OnChange>,
+    /// A form kept open: busy with its answer, or why the answer failed.
+    waiting: Waiting,
     /// The dialog's id and the id of the plugin that shows it.
     id: u64,
     plugin: String,
@@ -62,6 +76,8 @@ pub struct BenchForm {
     pub values: Vec<(String, String)>,
     /// Why the default button is off.
     pub problem: Option<String>,
+    /// `busy: <text>`, `error: <text>` or empty.
+    pub state: String,
 }
 
 /// Entries of a list shown at once; Page Up / Page Down move by as many.
@@ -126,6 +142,7 @@ impl PluginDialog {
             choices_scroll,
             form,
             on_change: None,
+            waiting: Waiting::Idle,
             id,
             plugin: plugin.to_owned(),
             focus: cx.focus_handle(),
@@ -149,12 +166,38 @@ impl PluginDialog {
         }
     }
 
+    /// The plugin's word on a form kept open: busy (`DIALOG_BUSY`) or failed (`DIALOG_ERROR`) with `text`.
+    pub fn set_state(&mut self, state: u32, text: &str, cx: &mut Context<Self>) {
+        self.waiting = match state {
+            DIALOG_BUSY => Waiting::Busy(text.to_owned()),
+            DIALOG_ERROR => Waiting::Error(text.to_owned()),
+            _ => return,
+        };
+        cx.notify();
+    }
+
+    /// A field of the form changed: the reason the last answer failed no longer applies.
+    pub(super) fn clear_failure(&mut self) {
+        if matches!(self.waiting, Waiting::Error(_)) {
+            self.waiting = Waiting::Idle;
+        }
+    }
+
+    fn busy(&self) -> bool {
+        matches!(self.waiting, Waiting::Busy(_))
+    }
+
     /// The answer for the close button and Esc.
     pub fn cancelled(&self) -> DialogAnswer {
-        DialogAnswer { button: None, text: String::new(), choice: None, values: Vec::new() }
+        DialogAnswer { button: None, text: String::new(), choice: None, values: Vec::new(), stays: false }
     }
 
     pub(super) fn answer(&mut self, button: Option<usize>, cx: &mut Context<Self>) {
+        let cancel = cancel_button(self.dialog.kind, self.buttons.len());
+        // While the plugin works with the last answer only cancelling answers.
+        if self.busy() && button.is_some() && button != cancel {
+            return;
+        }
         // A form with a wrong field is not answered with its default button: every error shows instead.
         if button == Some(0)
             && let Some(form) = &mut self.form
@@ -165,14 +208,20 @@ impl PluginDialog {
             return;
         }
         // The cancel button answers like Esc: no button, no text, no choice.
-        let button = button.filter(|&b| Some(b) != cancel_button(self.dialog.kind, self.buttons.len()));
+        let button = button.filter(|&b| Some(b) != cancel);
         let text = self.input.as_ref().map(|i| i.read(cx).text().to_owned()).unwrap_or_default();
         let choice = (self.dialog.kind == DIALOG_CHOICE && button.is_some()).then_some(self.choice);
         let values = match (&self.form, button) {
             (Some(form), Some(_)) => form.values(cx),
             _ => Vec::new(),
         };
-        cx.emit(DialogAnswer { button, text: if button.is_some() { text } else { String::new() }, choice, values });
+        let stays = self.dialog.keep_open && button.is_some();
+        if stays {
+            self.waiting = Waiting::Busy(String::new());
+            cx.notify();
+        }
+        let text = if button.is_some() { text } else { String::new() };
+        cx.emit(DialogAnswer { button, text, choice, values, stays });
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
@@ -203,7 +252,12 @@ impl PluginDialog {
 
     /// A form's number of fields, its values now and why its default button is off (self-test).
     pub fn bench_form(&self, cx: &App) -> Option<BenchForm> {
-        self.form.as_ref().map(|f| BenchForm { fields: f.len(), values: f.values(cx), problem: f.problem(cx) })
+        let state = match &self.waiting {
+            Waiting::Idle => String::new(),
+            Waiting::Busy(text) => format!("busy: {text}"),
+            Waiting::Error(text) => format!("error: {text}"),
+        };
+        self.form.as_ref().map(|f| BenchForm { fields: f.len(), values: f.values(cx), problem: f.problem(cx), state })
     }
 
     /// How far the list is scrolled (self-test): 0 at the top.
@@ -212,17 +266,18 @@ impl PluginDialog {
     }
 }
 
-impl Render for PluginDialog {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        // A form with a wrong field: the default button is off, the reason next to it.
+impl PluginDialog {
+    /// The buttons, and left of them why the default button is off (a wrong field), that the plugin works with the
+    /// answer (only Cancel on) or why the answer failed.
+    fn buttons(&self, p: &crate::theme::Palette, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let problem = self.form.as_ref().and_then(|f| f.problem(cx));
+        let (busy, cancel) = (self.busy(), cancel_button(self.dialog.kind, self.buttons.len()));
         let mut buttons: Vec<_> = self
             .buttons
             .iter()
             .enumerate()
             .map(|(i, label)| {
-                if i == 0 && problem.is_some() {
+                if (busy && Some(i) != cancel) || (i == 0 && problem.is_some()) {
                     return controls::disabled_button(("plugin_answer", i), label.clone(), p).into_any_element();
                 }
                 let b = if i == 0 {
@@ -233,11 +288,29 @@ impl Render for PluginDialog {
                 b.on_click(cx.listener(move |this, _, _, cx| this.answer(Some(i), cx))).into_any_element()
             })
             .collect();
-        if let Some(problem) = problem {
-            let reason =
-                div().flex_1().text_size(px(m::FONT_SMALL)).text_color(controls::error_color(p)).child(problem);
-            buttons.insert(0, reason.into_any_element());
+        let small = || div().flex_1().flex().items_center().gap(px(8.0)).text_size(px(m::FONT_SMALL));
+        let status = match (&self.waiting, problem) {
+            (Waiting::Busy(text), _) => Some(
+                small()
+                    .text_color(p.text_secondary)
+                    .child(controls::busy_indicator(m::PLUGIN_FORM_BUSY_WIDTH, p))
+                    .child(text.clone()),
+            ),
+            (_, Some(problem)) => Some(small().text_color(controls::error_color(p)).child(problem)),
+            (Waiting::Error(error), None) => Some(small().text_color(controls::error_color(p)).child(error.clone())),
+            (Waiting::Idle, None) => None,
+        };
+        if let Some(status) = status {
+            buttons.insert(0, status.into_any_element());
         }
+        buttons
+    }
+}
+
+impl Render for PluginDialog {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let buttons = self.buttons(p, cx);
         let text_color = if self.dialog.error { controls::error_color(p) } else { p.text_secondary };
         let width = if self.form.is_some() { m::PLUGIN_FORM_WIDTH } else { m::CONFIRM_WIDTH };
         let mut frame = modal::dialog_frame(width, p)

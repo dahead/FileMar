@@ -224,6 +224,8 @@ pub const PLUGIN_FORM_MAX_HEIGHT: f32 = 440.0;
 pub const PLUGIN_FORM_AREA_HEIGHT: f32 = 96.0;
 /// The pause in typing after which a live field of a plugin's form goes to the plugin.
 pub const PLUGIN_FORM_LIVE_PAUSE_MS: u64 = 300;
+/// The busy indicator next to the buttons of a plugin's form kept open.
+pub const PLUGIN_FORM_BUSY_WIDTH: f32 = 48.0;
 
 // ---- Settings window (phase 11)
 pub const SETTINGS_WIDTH: f32 = 940.0;

@@ -1,8 +1,8 @@
 //! The plugins self-test's part for API 0.9 with its fixture (`crates/filemar-plugin-host/tests/vfs-plugin`, plugin
 //! id `vfs`): 26.1's form – every kind of field drawn; the empty required field keeps the default button off with
-//! the reason and Enter does not answer; the plugin's live check refuses a value and accepts the next; Enter then
-//! answers with the values (the plugin writes them to `form-answer.txt` in its storage folder); Esc answers as
-//! cancelled without values.
+//! the reason and Enter does not answer; the plugin's live check refuses a value and accepts the next; the form
+//! stays open after OK, busy, then shows the plugin's error with the input kept; sent again, the plugin writes the
+//! values to `form-answer.txt` in its storage folder and closes it; Esc answers as cancelled without values.
 
 use super::super::check::{Env, StepFn, act, frames, wait_until};
 use super::super::plugin_setup::{VFS_ID, vfs_failed};
@@ -39,6 +39,16 @@ fn form(e: &Env) -> Option<BenchForm> {
     e.read(|r, cx| r.bench_dialog_as::<PluginDialog>().and_then(|d| d.read(cx).bench_form(cx)))
 }
 
+/// The open form's state: `busy: …`, `error: …` or empty.
+fn state(e: &Env) -> String {
+    form(e).map(|f| f.state).unwrap_or_default()
+}
+
+/// The value of field `id` of the open form.
+fn value(e: &Env, id: &str) -> String {
+    form(e).and_then(|f| f.values.into_iter().find(|(f, _)| f == id)).map(|(_, v)| v).unwrap_or_default()
+}
+
 /// Why the open form's default button is off (empty: it is on, or no form is open).
 fn problem(e: &Env) -> String {
     form(e).and_then(|f| f.problem).unwrap_or_default()
@@ -70,6 +80,12 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
         s.vfs_off = !ok;
         s.vfs_storage = e.shared().plugins.data_dir(VFS_ID);
     }));
+    checked_form(v);
+    cancelled(v);
+}
+
+/// The form: every field drawn, the empty required field, the plugin's live check.
+fn checked_form(v: &mut Vec<StepFn<State>>) {
     open_form(v);
     v.push(vfs(|_, e| {
         let fields = form(e).map(|f| (f.fields, f.values.len()));
@@ -89,7 +105,7 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
         let problem = problem(e);
         e.check("The plugin's live check refuses a value", problem.contains("not allowed"), problem);
         e.key("ctrl-a");
-        e.type_text("files.example.org");
+        e.type_text("refused.example.org");
     }));
     v.push(until(Duration::from_secs(5), |_, e| problem(e).is_empty()));
     v.push(vfs(|_, e| {
@@ -97,15 +113,38 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
         e.check("The plugin's live check accepts the next value", problem.is_empty(), problem);
         e.key("enter");
     }));
-    v.push(until(Duration::from_secs(5), |s, _| answer(s).is_some()));
+    kept_open(v);
+}
+
+/// The form stays open after OK: busy at once, the plugin's "Connecting …" and its error with the input kept; sent
+/// again, the plugin closes it.
+fn kept_open(v: &mut Vec<StepFn<State>>) {
+    v.push(vfs(|_, e| {
+        let state = state(e);
+        e.check("A form kept open is busy after OK", state.starts_with("busy"), state);
+    }));
+    v.push(until(Duration::from_secs(5), |_, e| state(e).starts_with("error")));
+    v.push(vfs(|s, e| {
+        let (state, host) = (state(e), value(e, "host"));
+        let ok = state == "error: Connection refused." && host == "refused.example.org" && answer(s).is_none();
+        e.check("The plugin's error shows and the input is kept", ok, format!("{state}; {host}"));
+        e.key("ctrl-a");
+        e.type_text("files.example.org");
+    }));
+    v.push(until(Duration::from_secs(5), |_, e| state(e).is_empty() && problem(e).is_empty()));
+    v.push(vfs(|_, e| e.key("enter")));
+    v.push(until(Duration::from_secs(5), |s, e| answer(s).is_some() && form(e).is_none()));
     v.push(vfs(|s, e| {
         let got = answer(s).unwrap_or_default();
         let expected = "0\nhost=files.example.org\nport=22\nprotocol=sftp\nuser=\npassword=secret\nremember=true\n\
                         key=\nremote=/srv\noptions=\ntimeout=30";
         e.check("Enter answers a form with its values", got == expected, got.replace('\n', " | "));
-        let closed = form(e).is_none();
-        e.check("The form closes after its answer", closed, "");
+        e.check("The plugin closes a form kept open", form(e).is_none(), "");
     }));
+}
+
+/// Esc closes a form and answers it as cancelled.
+fn cancelled(v: &mut Vec<StepFn<State>>) {
     open_form(v);
     v.push(vfs(|_, e| e.key("escape")));
     v.push(until(Duration::from_secs(5), |s, _| answer(s).is_some()));

@@ -5,7 +5,7 @@ use crate::dialogs::plugin_dialog::PluginDialog;
 use crate::list::search::Scope;
 use crate::shared::Shared;
 use filemar_core::i18n::t;
-use filemar_plugin_api::abi::{SEARCH_CONTENTS, SEARCH_SUBFOLDERS};
+use filemar_plugin_api::abi::{DIALOG_CLOSE, SEARCH_CONTENTS, SEARCH_SUBFOLDERS};
 use filemar_plugin_host::client::{Clipboard, Dialog, Event, Search};
 use gpui::{App, AppContext as _, BorrowAppContext as _, ClipboardItem};
 use std::path::PathBuf;
@@ -64,6 +64,25 @@ pub(super) fn show_dialog(plugin: String, id: u64, dialog: Dialog, cx: &mut App)
         let text = t("A plugin's dialog was not shown because another dialog is open.").to_owned();
         let _ = handle.update(cx, |root, _, cx| root.show_message(text, true, cx));
         Shared::get(cx).plugins.send_event(&plugin, cancelled);
+    }
+}
+
+/// The plugin's word on its open form `id` kept open (`DIALOG_BUSY` / `DIALOG_ERROR` / `DIALOG_CLOSE`).
+pub(super) fn dialog_state(plugin: &str, id: u64, state: u32, text: &str, cx: &mut App) {
+    let handles: Vec<_> = crate::windows::Windows::get(cx).list.iter().map(|w| w.handle).collect();
+    for handle in handles {
+        let found = handle.update(cx, |root, window, cx| {
+            let Some(dialog) = root.plugin_dialog().filter(|d| d.read(cx).is(id, plugin)) else { return false };
+            if state == DIALOG_CLOSE {
+                root.close_dialog(window, cx);
+            } else {
+                dialog.update(cx, |d, cx| d.set_state(state, text, cx));
+            }
+            true
+        });
+        if found.unwrap_or(false) {
+            return;
+        }
     }
 }
 

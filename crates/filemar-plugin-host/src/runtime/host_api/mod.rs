@@ -197,6 +197,7 @@ impl HostContext {
             set_favorite: general::set_favorite,
             show_preview: general::show_preview,
             dialog_field_error: form::dialog_field_error,
+            dialog_state: form::dialog_state,
         }
     }
 

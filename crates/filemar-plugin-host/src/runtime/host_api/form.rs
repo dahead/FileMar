@@ -3,8 +3,8 @@
 use super::{context, id, optional_id, status, text, texts};
 use crate::protocol::{Action, FormField};
 use filemar_plugin_api::abi::{
-    self, FIELD_ADVANCED, FIELD_CHECK, FIELD_CHOICE, FIELD_DISABLED, FIELD_HEADING, FIELD_LIVE, FIELD_NOTE,
-    FIELD_REQUIRED, FIELD_TEXT, FmFormField, FmStatus, FmStr,
+    self, DIALOG_BUSY, DIALOG_CLOSE, FIELD_ADVANCED, FIELD_CHECK, FIELD_CHOICE, FIELD_DISABLED, FIELD_HEADING,
+    FIELD_LIVE, FIELD_NOTE, FIELD_REQUIRED, FIELD_TEXT, FmFormField, FmStatus, FmStr,
 };
 use std::collections::HashSet;
 use std::ffi::c_void;
@@ -103,6 +103,21 @@ pub(super) unsafe extern "C" fn dialog_field_error(
             }
             let (field, text) = (id(field)?.to_owned(), text(error)?.to_owned());
             ctx.act(Action::DialogFieldError { id: dialog, field, text });
+            Ok(())
+        })()
+    })
+}
+
+pub(super) unsafe extern "C" fn dialog_state(host: *mut c_void, dialog: u64, state: u32, text: FmStr) -> FmStatus {
+    // SAFETY: our pointer and a borrowed string (ABI contract).
+    status(unsafe {
+        (|| {
+            let ctx = context(host);
+            if dialog == 0 || !(DIALOG_BUSY..=DIALOG_CLOSE).contains(&state) {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
+            let text = super::text(text)?.to_owned();
+            ctx.act(Action::DialogState { id: dialog, state, text });
             Ok(())
         })()
     })

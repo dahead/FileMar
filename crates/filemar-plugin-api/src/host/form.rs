@@ -5,7 +5,29 @@ use super::{Error, Host, check};
 use crate::DialogId;
 use crate::abi::{self, FmFormField, FmStr, FmStrList};
 
+/// What a form shown with `keep_open` does now ([`crate::Host::dialog_state`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DialogState<'a> {
+    /// Busy with the answer ("Connecting …"): fields and buttons are off, Cancel stays on.
+    Busy(&'a str),
+    /// The answer failed: the reason shows, the input is kept and can be sent again.
+    Error(&'a str),
+    /// Done: the form closes.
+    Close,
+}
+
 impl Host {
+    /// Tells a form shown with `keep_open` what happens with its answer; nothing happens once it is closed.
+    pub fn dialog_state(&self, dialog: DialogId, state: DialogState<'_>) -> Result<(), Error> {
+        let (state, text) = match state {
+            DialogState::Busy(text) => (abi::DIALOG_BUSY, text),
+            DialogState::Error(text) => (abi::DIALOG_ERROR, text),
+            DialogState::Close => (abi::DIALOG_CLOSE, ""),
+        };
+        // SAFETY: valid table; the string is borrowed for the call.
+        check(unsafe { (self.api.dialog_state)(self.api.host, dialog.0, state, FmStr::new(text)) })
+    }
+
     /// Shows `text` below field `field` of the open form `dialog` as its error (empty: clears it); filemar keeps the
     /// default button off while a field has an error. Usually the answer to [`crate::Event::DialogChanged`].
     pub fn dialog_field_error(&self, dialog: DialogId, field: &str, text: &str) -> Result<(), Error> {

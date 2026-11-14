@@ -6,7 +6,7 @@ use super::api_tests::{Live, actions, logs};
 use super::*;
 use crate::protocol::{Action, Event, Invocation, LoadSpec};
 use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
-use filemar_plugin_api::{Dialog, Event as SdkEvent, Field, FieldKind, Host, Plugin};
+use filemar_plugin_api::{Dialog, DialogId, DialogState, Event as SdkEvent, Field, FieldKind, Host, Plugin};
 use std::path::Path;
 
 struct Forms {
@@ -47,7 +47,9 @@ impl Plugin for Forms {
 
     fn invoke(&mut self, invocation: &filemar_plugin_api::Invocation<'_>) -> Result<(), String> {
         let h = self.host;
-        let show = |fields: &[Field<'_>]| h.show_dialog(&Dialog::Form { title: "T", text: "", fields, buttons: &[] });
+        let show = |fields: &[Field<'_>]| {
+            h.show_dialog(&Dialog::Form { title: "T", text: "", fields, buttons: &[], keep_open: fields.len() > 1 })
+        };
         match invocation.command() {
             "show" => drop(show(&full_form()).map_err(|e| e.to_string())?),
             "malformed" => {
@@ -62,6 +64,15 @@ impl Plugin for Forms {
                 ];
                 let refused = malformed.iter().filter(|f| show(f).is_err()).count();
                 h.info(&format!("refused {refused}"));
+            }
+            "state" => {
+                let e = |e: filemar_plugin_api::Error| e.to_string();
+                h.dialog_state(DialogId(5), DialogState::Busy("Connecting …")).map_err(e)?;
+                h.dialog_state(DialogId(5), DialogState::Error("Refused")).map_err(e)?;
+                h.dialog_state(DialogId(5), DialogState::Close).map_err(e)?;
+                if h.dialog_state(DialogId(0), DialogState::Close).is_ok() {
+                    return Err("a state for dialog 0 was accepted".into());
+                }
             }
             other => return Err(format!("unknown {other}")),
         }
@@ -117,7 +128,7 @@ fn a_form_reaches_filemar_with_its_fields_checked() {
     let sent = call(&live, 2, "show");
     let acts = actions(&sent);
     let [Action::Dialog { id, dialog }] = acts.as_slice() else { panic!("{sent:?}") };
-    assert_eq!(dialog.kind, abi::DIALOG_FORM);
+    assert_eq!((dialog.kind, dialog.keep_open), (abi::DIALOG_FORM, true));
     let kinds: Vec<u32> = dialog.fields.iter().map(|f| f.kind).collect();
     assert_eq!(kinds, (abi::FIELD_TEXT..=abi::FIELD_ADVANCED).chain([abi::FIELD_NUMBER]).collect::<Vec<_>>());
     let f = &dialog.fields;
@@ -171,4 +182,20 @@ fn a_live_fields_changes_reach_the_plugin_and_its_errors_come_back() {
         })
         .collect();
     assert_eq!(errors, ["No spaces", ""]);
+}
+
+#[test]
+fn a_form_kept_open_hears_what_the_plugin_does_with_its_answer() {
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    start(&live, "forms", storage.path());
+    let sent = call(&live, 2, "state");
+    assert!(sent.contains(&FromHost::Done { call: 2, ok: true }), "{sent:?}");
+    let states: Vec<_> = actions(&sent)
+        .into_iter()
+        .map(|a| match a {
+            Action::DialogState { id: 5, state, text } => (*state, text.as_str()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(states, [(abi::DIALOG_BUSY, "Connecting …"), (abi::DIALOG_ERROR, "Refused"), (abi::DIALOG_CLOSE, "")]);
 }

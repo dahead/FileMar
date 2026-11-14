@@ -21,7 +21,7 @@ mod ui_types;
 #[cfg(test)]
 mod tests;
 
-pub use form::{Field, FieldKind};
+pub use form::{DialogState, Field, FieldKind};
 pub use general::*;
 pub use info_types::*;
 pub use ops_types::*;

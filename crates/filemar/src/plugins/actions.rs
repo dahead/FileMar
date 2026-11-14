@@ -4,7 +4,7 @@
 //! Properties, Open with, terminals and the preview. This file only dispatches; the work is in `act_ops` (file
 //! operations), `act_general` (clipboard, dialogs, notifications, searching) and the window (`app/plugin_*.rs`).
 
-use super::act_general::{expire_notes_later, field_error, set_clipboard, show_dialog, start_search};
+use super::act_general::{dialog_state, expire_notes_later, field_error, set_clipboard, show_dialog, start_search};
 use super::act_ops::file_operation;
 use super::notes::NoteLevel;
 use super::targets::recent_window;
@@ -59,6 +59,7 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
         Action::ProgressEnd(id) => cx.update_global::<Shared, _>(|s, _| s.plugins.notes.end(&plugin, id)),
         Action::Dialog { id, dialog } => show_dialog(plugin, id, dialog, cx),
         Action::DialogFieldError { id, field, text } => field_error(&plugin, id, &field, &text, cx),
+        Action::DialogState { id, state, text } => dialog_state(&plugin, id, state, &text, cx),
         Action::StatusItem { id, text, tooltip } => {
             cx.update_global::<Shared, _>(|s, _| s.plugins.ui.set_status(&plugin, &id, text, tooltip));
         }

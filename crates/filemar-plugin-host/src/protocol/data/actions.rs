@@ -20,6 +20,8 @@ pub struct Dialog {
     pub error: bool,
     /// `DIALOG_FORM`: its fields.
     pub fields: Vec<FormField>,
+    /// `DIALOG_FORM` with `DIALOG_KEEP_OPEN`.
+    pub keep_open: bool,
 }
 
 /// A field of a form; see `filemar_plugin_api::abi::FmFormField`.
@@ -80,6 +82,12 @@ pub enum Action {
     Dialog {
         id: u64,
         dialog: Dialog,
+    },
+    /// What an open form shown with `keep_open` does: `state` `DIALOG_BUSY` / `DIALOG_ERROR` / `DIALOG_CLOSE`.
+    DialogState {
+        id: u64,
+        state: u32,
+        text: String,
     },
     /// The plugin's error for a field of an open form (empty: none).
     DialogFieldError {

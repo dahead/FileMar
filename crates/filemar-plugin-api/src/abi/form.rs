@@ -13,6 +13,19 @@ use super::{FmStr, FmStrList};
 /// `buttons` below (the first the default, the last of several the cancel button; empty: OK and Cancel).
 pub const DIALOG_FORM: u32 = 5;
 
+/// [`super::FmDialog::flags`] of a form (API 0.9): the form stays open after a button other than the cancel button.
+/// filemar answers as always and shows the form busy (its fields and buttons off, Cancel on) until the plugin calls
+/// `dialog_state`: [`DIALOG_BUSY`] with a text ("Connecting …"), [`DIALOG_ERROR`] with the reason (the input is kept
+/// and can be changed and sent again) or [`DIALOG_CLOSE`]. Cancel, Esc and the close button close it as always.
+pub const DIALOG_KEEP_OPEN: u32 = 1 << 0;
+
+/// `dialog_state`: the form is busy; `text` says with what.
+pub const DIALOG_BUSY: u32 = 1;
+/// The form's last answer failed; `text` says why. The form can be changed and sent again.
+pub const DIALOG_ERROR: u32 = 2;
+/// The plugin is done: the form closes (no further event).
+pub const DIALOG_CLOSE: u32 = 3;
+
 /// [`FmFormField::kind`]: a one-line text field.
 pub const FIELD_TEXT: u32 = 1;
 /// A password: shown masked, with a button that shows and hides it. filemar never logs it and never keeps it after

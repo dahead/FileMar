@@ -188,6 +188,7 @@ impl PluginDialog {
     /// Field `i` changed: its error shows from now on, and a live field's value goes to the plugin – a check box or
     /// drop-down at once, typing after a pause.
     pub(super) fn field_changed(&mut self, i: usize, cx: &mut Context<Self>) {
+        self.clear_failure();
         let f = &mut form(self).fields[i];
         f.touched = true;
         f.edits += 1;
