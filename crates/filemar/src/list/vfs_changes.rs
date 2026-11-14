@@ -6,7 +6,7 @@
 use super::FileList;
 use super::level::Level;
 use filemar_core::listing::Listing;
-use filemar_plugin_host::client::EntryList;
+use filemar_plugin_host::client::NodeList;
 use gpui::{App, Context};
 use std::collections::HashMap;
 
@@ -16,7 +16,7 @@ type ById<'a> = HashMap<&'a str, Vec<usize>>;
 /// The entry of `entries` with the id `id` in the chain `chain`.
 fn find<'c>(
     by_id: &ById<'_>,
-    entries: &EntryList,
+    entries: &NodeList,
     id: &str,
     chain: impl Iterator<Item = &'c str> + Clone,
 ) -> Option<usize> {
@@ -24,7 +24,7 @@ fn find<'c>(
 }
 
 /// Hands the changes of the level `path` to every list showing or caching it.
-pub fn apply(path: &str, added: &EntryList, changed: &EntryList, removed: &[String], cx: &mut App) {
+pub fn apply(path: &str, added: &NodeList, changed: &NodeList, removed: &[String], cx: &mut App) {
     let handles: Vec<_> = crate::windows::Windows::get(cx).list.iter().map(|w| w.handle).collect();
     for handle in handles {
         let _ = handle.update(cx, |root, _, cx| {
@@ -41,8 +41,8 @@ fn change(
     path: &str,
     listing: &mut Listing,
     level: &mut Level,
-    added: &EntryList,
-    changed: &EntryList,
+    added: &NodeList,
+    changed: &NodeList,
     removed: &[String],
 ) -> (Vec<u32>, bool) {
     let entries = &level.entries;
@@ -83,6 +83,10 @@ fn change(
         listing.push_str(list.label(j), super::loader_vfs::plugin_meta(list, j));
         level.entries.push_from(list, j);
     }
+    if any {
+        let plugin = filemar_core::virtual_folder::vfs_level(std::path::Path::new(path)).map(|l| l.plugin);
+        level.sync_types(plugin);
+    }
     (gone, any)
 }
 
@@ -91,8 +95,8 @@ impl FileList {
     pub(super) fn take_entry_changes(
         &mut self,
         path: &str,
-        added: &EntryList,
-        changed: &EntryList,
+        added: &NodeList,
+        changed: &NodeList,
         removed: &[String],
         cx: &mut Context<Self>,
     ) {
@@ -127,7 +131,7 @@ impl FileList {
 
 impl super::nav::Snapshot {
     /// Takes changes of the cached level (its order is sorted again when it is shown).
-    fn take_changes(&mut self, path: &str, added: &EntryList, changed: &EntryList, removed: &[String]) {
+    fn take_changes(&mut self, path: &str, added: &NodeList, changed: &NodeList, removed: &[String]) {
         let (_, any) = change(path, &mut self.listing, &mut self.level, added, changed, removed);
         if any {
             self.order =

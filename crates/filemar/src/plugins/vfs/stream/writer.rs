@@ -3,8 +3,8 @@
 //! write finishes the entry ([`Writer::finish`]); a writer dropped before that tells the plugin to discard it.
 
 use super::{CHUNK, Flying, StreamError, Target};
-use filemar_plugin_api::abi::{PROVIDE_WRITE, WRITE_CREATE, WRITE_DISCARD, WRITE_FINISH, WRITE_TRUNCATE};
-use filemar_plugin_host::client::{ProvideRequest, Provided};
+use filemar_plugin_api::abi::{WRITE_CREATE, WRITE_DISCARD, WRITE_FINISH, WRITE_TRUNCATE};
+use filemar_plugin_host::client::{Answer, AskWhat};
 use std::io;
 use std::path::Path;
 
@@ -26,9 +26,14 @@ pub struct Writer {
 }
 
 impl Writer {
-    /// Writes the entry `path` anew from its start (created when it is missing); `stop` ends it early.
-    pub fn create(path: &Path, stop: impl Fn() -> bool + Send + 'static) -> Result<Writer, StreamError> {
-        Writer::over(Target::of(path)?, None, Box::new(stop))
+    /// Writes the node `path` of the node type `node_type` anew from its start (created when it is missing);
+    /// `stop` ends it early.
+    pub fn create(
+        path: &Path,
+        node_type: &str,
+        stop: impl Fn() -> bool + Send + 'static,
+    ) -> Result<Writer, StreamError> {
+        Writer::over(Target::of_type(path, node_type)?, None, Box::new(stop))
     }
 
     /// Writes the entry of `target`: anew, or on from `resume_at`, keeping what it holds before (needs a level
@@ -58,7 +63,7 @@ impl Writer {
         let Some(flying) = self.flying.take() else { return Ok(()) };
         let answer = self.target.wait(&flying, &*self.stop);
         let answer = match answer {
-            Ok(Provided::Saved) => return Ok(()),
+            Ok(Answer::Done) => return Ok(()),
             Ok(_) => Err(StreamError::NoAnswer(self.target.plugin.clone())),
             Err(e) => Err(e),
         };
@@ -73,11 +78,10 @@ impl Writer {
         self.settle()?;
         let rest = self.buffer.split_off(count);
         let bytes = std::mem::replace(&mut self.buffer, rest);
-        let request =
-            ProvideRequest { offset: self.offset, flags: self.flags | flags, ..self.target.request(PROVIDE_WRITE) };
+        let (offset, flags) = (self.offset, self.flags | flags);
         self.offset += bytes.len() as u64;
         self.flags = 0;
-        self.flying = Some(self.target.start(ProvideRequest { bytes: bytes.into(), ..request }));
+        self.flying = Some(self.target.start(AskWhat::Write { offset, bytes: bytes.into(), flags }));
         Ok(())
     }
 
@@ -114,9 +118,8 @@ impl Drop for Writer {
             self.target.jobs.cancel(flying.call);
         }
         // Nobody waits for the answer.
-        let request =
-            ProvideRequest { offset: self.offset, flags: WRITE_DISCARD, ..self.target.request(PROVIDE_WRITE) };
-        drop(self.target.start(request));
+        let discard = AskWhat::Write { offset: self.offset, bytes: Vec::new().into(), flags: WRITE_DISCARD };
+        drop(self.target.start(discard));
     }
 }
 

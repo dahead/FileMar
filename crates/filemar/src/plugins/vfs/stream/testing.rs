@@ -2,8 +2,8 @@
 //! once (or never), and records what it was asked.
 
 use super::Jobs;
-use filemar_plugin_api::abi::{PROVIDE_READ, PROVIDE_WRITE, WRITE_DISCARD, WRITE_FINISH, WRITE_TRUNCATE};
-use filemar_plugin_host::client::{CallId, JobMsg, ProvideRequest, Provided};
+use filemar_plugin_api::abi::{WRITE_DISCARD, WRITE_FINISH, WRITE_TRUNCATE};
+use filemar_plugin_host::client::{Answer, Ask, AskWhat, CallId, JobMsg};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -82,45 +82,47 @@ impl Memory {
 }
 
 impl Jobs for Memory {
-    fn start(&self, request: ProvideRequest) -> (CallId, Receiver<JobMsg>) {
+    fn start(&self, ask: Ask) -> (CallId, Receiver<JobMsg>) {
         let (tx, rx) = channel();
         let mut inner = self.inner();
         inner.calls += 1;
         let call = inner.calls;
-        let failed = inner.fail_at.is_some_and(|at| request.offset >= at);
-        let answer = match request.reason {
-            PROVIDE_READ => {
-                inner.reads.push(request.offset);
-                let start = (request.offset as usize).min(inner.data.len());
-                let mut length = request.length as usize;
+        let mut failed = false;
+        let answer = match ask.what {
+            AskWhat::Read { offset, length } => {
+                failed = inner.fail_at.is_some_and(|at| offset >= at);
+                inner.reads.push(offset);
+                let start = (offset as usize).min(inner.data.len());
+                let mut length = length as usize;
                 if inner.at_most > 0 {
                     length = length.min(inner.at_most);
                 }
                 let stop = (start + length).min(inner.data.len());
                 let bytes = inner.data[start..stop].to_vec();
-                Provided::Bytes { bytes: bytes.into(), end: stop == inner.data.len() }
+                Answer::Bytes { bytes: bytes.into(), end: stop == inner.data.len() }
             }
-            PROVIDE_WRITE => {
-                let (bytes, at) = (&request.bytes.0, request.offset as usize);
-                inner.writes.push((request.offset, bytes.len(), request.flags));
-                if request.flags & WRITE_DISCARD != 0 {
+            AskWhat::Write { offset, bytes, flags } => {
+                failed = inner.fail_at.is_some_and(|at| offset >= at);
+                let (bytes, at) = (&bytes.0, offset as usize);
+                inner.writes.push((offset, bytes.len(), flags));
+                if flags & WRITE_DISCARD != 0 {
                     inner.data.clear();
                 } else if !failed {
-                    if inner.data.len() < at + bytes.len() || request.flags & WRITE_TRUNCATE != 0 {
+                    if inner.data.len() < at + bytes.len() || flags & WRITE_TRUNCATE != 0 {
                         inner.data.resize(at + bytes.len(), 0);
                     }
                     inner.data[at..at + bytes.len()].copy_from_slice(bytes);
-                    inner.committed |= request.flags & WRITE_FINISH != 0;
+                    inner.committed |= flags & WRITE_FINISH != 0;
                 }
-                Provided::Saved
+                Answer::Done
             }
-            _ => Provided::Error("unknown request".into()),
+            _ => Answer::Error("unknown request".into()),
         };
         if inner.silent {
             inner.waiting.push(tx);
         } else {
-            let answer = if failed { Provided::Error("broken".into()) } else { answer };
-            let _ = tx.send(JobMsg::Answer(Some(answer)));
+            let answer = if failed { Answer::Error("broken".into()) } else { answer };
+            let _ = tx.send(JobMsg::Answer { answer: Some(answer), done: true });
         }
         (call, rx)
     }

@@ -7,7 +7,7 @@ use super::jobs::{JobControl, JobMsg, Jobs};
 use super::session::Session;
 use super::{Event, HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
 use crate::protocol::{
-    self, CallId, FromHost, LoadSpec, PluginKey, ProvideRequest, Provided, QueryId, Reply, Theme, ToHost,
+    self, Ask, CallId, FromHost, LoadSpec, PluginKey, ProvideRequest, Provided, QueryId, Reply, Theme, ToHost,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender};
@@ -35,11 +35,11 @@ pub enum Input {
         request: ProvideRequest,
         reply: SyncSender<Option<Provided>>,
     },
-    /// A job: the answer, later answers and progress go to `reply`.
+    /// A job: its answers and progress go to `reply`.
     Job {
         call: CallId,
         plugin: String,
-        request: ProvideRequest,
+        ask: Ask,
         reply: Sender<JobMsg>,
     },
     /// The plugin of the job `call` hears that it is cancelled, paused or resumed.
@@ -76,6 +76,7 @@ pub enum Request {
     Invoke(Invocation),
     Event(Event),
     Provide(ProvideRequest),
+    Ask(Ask),
 }
 
 /// Something the host still has to answer.
@@ -209,12 +210,12 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                         self.waiting.insert(call, (key, reply));
                     }
                 }
-                Input::Job { call, plugin, request, reply } => {
-                    if self.call(call, &plugin, Request::Provide(request)) {
-                        let key = self.live.as_ref().and_then(|l| l.key_of(&plugin)).unwrap_or_default();
-                        self.jobs.start(call, key, reply);
-                    } else {
-                        let _ = reply.send(JobMsg::Answer(None));
+                Input::Job { call, plugin, ask, reply } => {
+                    // The job is known before its request leaves: the plugin may answer during the call.
+                    let key = self.live.as_ref().and_then(|l| l.key_of(&plugin)).unwrap_or_default();
+                    self.jobs.start(call, key, reply);
+                    if !self.call(call, &plugin, Request::Ask(ask)) {
+                        self.jobs.refused(call);
                     }
                 }
                 Input::JobControl { call, control } => {
@@ -371,7 +372,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             Some(key)
         });
         let Some(plugin) = target else {
-            if !matches!(request, Request::Provide(_)) {
+            if !matches!(request, Request::Provide(_) | Request::Ask(_)) {
                 self.emit(HostEvent::CallDone { call, ok: false });
             }
             return false;
@@ -380,6 +381,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             Request::Invoke(invocation) => ToHost::Invoke { call, plugin, invocation },
             Request::Event(event) => ToHost::Event { call, plugin, event },
             Request::Provide(request) => ToHost::Provide { call, plugin, request },
+            Request::Ask(ask) => ToHost::Ask { call, plugin, ask },
         }]);
         true
     }
@@ -490,20 +492,24 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 live.pending.remove(&Pending::Call(call));
                 if let Some((_, reply)) = self.waiting.remove(&call) {
                     let _ = reply.try_send(data);
-                } else {
-                    self.jobs.answer(call, data);
                 }
             }
-            FromHost::JobAnswer { plugin, job, data, done } => self.jobs.later(plugin, job, data, done),
+            FromHost::Asked { call, taken } => {
+                live.pending.remove(&Pending::Call(call));
+                if !taken {
+                    self.jobs.refused(call);
+                }
+            }
+            FromHost::JobAnswer { plugin, job, answer, done } => self.jobs.answer(plugin, job, answer, done),
             FromHost::JobProgress { plugin, job, progress } => self.jobs.progress(plugin, job, progress),
-            FromHost::LevelChanged { plugin, path, level } => {
+            FromHost::DescriptionChanged { plugin, path, description } => {
                 if let Some(plugin) = live.id_of(plugin) {
-                    self.emit(HostEvent::LevelChanged { plugin, path, level });
+                    self.emit(HostEvent::DescriptionChanged { plugin, path, description });
                 }
             }
-            FromHost::EntriesChanged { plugin, path, added, changed, removed } => {
+            FromHost::NodesChanged { plugin, path, added, changed, removed } => {
                 if let Some(plugin) = live.id_of(plugin) {
-                    self.emit(HostEvent::EntriesChanged { plugin, path, added, changed, removed });
+                    self.emit(HostEvent::NodesChanged { plugin, path, added, changed, removed });
                 }
             }
             FromHost::Query { query, plugin, request } => match live.id_of(plugin) {

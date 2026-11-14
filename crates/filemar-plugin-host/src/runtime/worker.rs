@@ -4,7 +4,7 @@ use super::host_api::{ContextSpec, HostContext, HostShared};
 use super::loader::{Loader, Module};
 use super::provide;
 use super::pulse::Pulse;
-use crate::protocol::{CallId, Event, FromHost, Invocation, LoadSpec, LogLevel, ProvideRequest};
+use crate::protocol::{Ask, CallId, Event, FromHost, Invocation, LoadSpec, LogLevel, ProvideRequest};
 use filemar_plugin_api::abi::{EVENT_PATHS_MAX, FmEvent, FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -15,6 +15,7 @@ pub enum Job {
     Invoke(CallId, Invocation),
     Event(CallId, Event),
     Provide(CallId, ProvideRequest),
+    Ask(CallId, Ask),
     Unload,
 }
 
@@ -97,17 +98,13 @@ fn run(
                 let _ = out.send(FromHost::Done { call, ok });
             }
             Job::Provide(call, request) => {
-                // A request about a virtual file system is a job: the plugin may answer it from its own thread,
-                // even before this call returns `Pending`.
-                let job = running.as_ref().filter(|_| is_job(&request));
-                if let Some(r) = job {
-                    r.context.open_job(call, super::host_api::JobTopic::of(&request));
-                }
-                let data = running.as_ref().and_then(|r| provide::ask(r, call, &request));
-                if let (Some(r), true) = (job, data != Some(crate::protocol::Provided::Pending)) {
-                    r.context.close_job(call);
-                }
+                let data = running.as_ref().and_then(|r| provide::ask(r, &request));
                 let _ = out.send(FromHost::Provided { call, data });
+            }
+            Job::Ask(call, ask) => {
+                // The request is a job: the plugin answers it through the host, from this call or later.
+                let taken = running.as_ref().is_some_and(|r| super::ask::ask(r, call, &ask));
+                let _ = out.send(FromHost::Asked { call, taken });
             }
             Job::Unload => break,
         }
@@ -120,11 +117,6 @@ fn run(
     }
     pulse.busy(false);
     let _ = out.send(FromHost::Unloaded { plugin });
-}
-
-/// Whether `request` is about a virtual file system (its level, or an entry a provider is asked about).
-fn is_job(request: &ProvideRequest) -> bool {
-    filemar_core::virtual_folder::vfs_level(std::path::Path::new(&request.path)).is_some()
 }
 
 fn start(
@@ -263,7 +255,7 @@ fn deliver(running: &Running, event: &Event) -> bool {
             (raw.id, raw.name, raw.text) = (*id, FmStr::new(field), FmStr::new(value));
         }
         Event::JobCancelled(job) | Event::JobPaused(job) | Event::JobResumed(job) => raw.id = *job,
-        Event::FolderReleased { path } => raw.folder = FmStr::new(path),
+        Event::NodeReleased { path } => raw.folder = FmStr::new(path),
     }
     // SAFETY: as `invoke`.
     unsafe { handler(running.api.plugin, &raw) };

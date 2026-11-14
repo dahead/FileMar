@@ -73,6 +73,7 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
     addresses(v);
     changes(v);
     super::plugins_vfs_base::steps(v);
+    super::plugins_vfs_nodes::steps(v);
     big(v);
 }
 
@@ -82,10 +83,19 @@ fn top_level(v: &mut Vec<StepFn<State>>) {
         let (names, level) = (names(e), level(e));
         let ok = names.iter().any(|n| n == "docs") && names.iter().any(|n| n == "readme.txt");
         e.check("A virtual file system lists its entries", ok, names.join(", "));
-        let ok = level.columns == ["name", "size", "modified", "plugin.vfs.kind"];
-        e.check("The plugin decides the columns of its level", ok, level.columns.join(", "));
-        let ok = level.no_size.iter().any(|n| n == "nosize") && !level.no_size.iter().any(|n| n == "readme.txt");
-        e.check("An entry without a size has an empty Size cell", ok, level.no_size.join(", "));
+        let ok = level.columns == ["name", "plugin.vfs.size", "plugin.vfs.modified", "plugin.vfs.kind"];
+        e.check("The fields of a profile are the columns of its level", ok, level.columns.join(", "));
+        let cells = |name: &str| level.node(name).map(|n| n.cells.clone()).unwrap_or_default();
+        let (readme, nosize) = (cells("readme.txt"), cells("nosize"));
+        let ok =
+            readme.first().is_some_and(|size| size == "1 KB") && readme.get(1).is_some_and(|date| !date.is_empty());
+        e.check(
+            "A size and a time are shown like a file's",
+            ok && readme.get(2).is_some_and(|k| k == "text"),
+            readme.join(" | "),
+        );
+        let ok = nosize.len() == 3 && nosize[0].is_empty() && nosize[1].is_empty() && nosize[2] == "unknown";
+        e.check("A node without a value has an empty cell", ok, nosize.join(" | "));
         e.select(&["docs"]);
         e.run(Cmd::Open);
     }));
@@ -225,8 +235,8 @@ fn changes(v: &mut Vec<StepFn<State>>) {
     v.push(vfs(|_, e| {
         let level = level(e);
         let (names, _, selected) = e.list_names();
-        let readme = level.sizes.iter().find(|(n, _)| n == "readme.txt").map(|&(_, s)| s);
-        let ok = readme == Some(99) && !names.iter().any(|n| n == "nosize") && selected == ["docs"];
+        let readme = level.node("readme.txt").and_then(|n| n.values.first().cloned());
+        let ok = readme.as_deref() == Some("99") && !names.iter().any(|n| n == "nosize") && selected == ["docs"];
         e.check("Entries change in place and the selection stays", ok, format!("{readme:?} {selected:?}"));
         e.root(|r, _, cx| r.run_plugin_command("plugin.vfs.held", None, cx));
     }));

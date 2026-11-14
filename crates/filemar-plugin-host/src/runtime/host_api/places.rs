@@ -89,30 +89,6 @@ pub(super) unsafe extern "C" fn register_virtual_folder(host: *mut c_void, folde
             if !sort.is_empty() && !valid_column(sort) {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
-            let (scheme, separator) = (text(f.scheme)?, text(f.separator)?);
-            // From API 0.9 on every virtual folder is a virtual file system with a scheme; before, none has one.
-            let wanted = ctx.api_minor >= 9;
-            if wanted != !scheme.is_empty() || (wanted && !super::vfs::valid_scheme(scheme)) {
-                return Err(FmStatus::INVALID_ARGUMENT);
-            }
-            if wanted == separator.is_empty() || separator.len() > 8 {
-                return Err(FmStatus::INVALID_ARGUMENT);
-            }
-            if !wanted && f.flags & abi::VIRTUAL_CACHE != 0 {
-                return Err(FmStatus::UNSUPPORTED);
-            }
-            // A virtual file system names the profile of its levels; what the profile decides stays empty here.
-            let profile = optional_id(f.profile)?;
-            let replaced = f.flags & (abi::VIRTUAL_EDITABLE | abi::VIRTUAL_FOLDER_COLUMN) != 0
-                || !sort.is_empty()
-                || f.group_by.len != 0
-                || f.view != abi::VIEW_DEFAULT;
-            if wanted == profile.is_empty() || (wanted && replaced) {
-                return Err(FmStatus::INVALID_ARGUMENT);
-            }
-            if wanted && !matches!(ctx.registry().get(profile), Some(Contribution::Profile(_))) {
-                return Err(FmStatus::NOT_FOUND);
-            }
             let folder = VirtualFolder {
                 id: id(f.id)?.to_owned(),
                 title: text(f.title)?.to_owned(),
@@ -122,9 +98,7 @@ pub(super) unsafe extern "C" fn register_virtual_folder(host: *mut c_void, folde
                 sort_order: f.sort_order,
                 group_by: optional_id(f.group_by)?.to_owned(),
                 view: f.view,
-                scheme: scheme.to_owned(),
-                separator: separator.to_owned(),
-                profile: profile.to_owned(),
+                ..VirtualFolder::default()
             };
             ctx.contribute(&[], Contribution::VirtualFolder(folder))
         })()

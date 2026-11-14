@@ -96,18 +96,33 @@ impl FileList {
     }
 }
 
+/// What the self-test reads of one shown node.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BenchNode {
+    pub name: String,
+    pub type_label: String,
+    pub values: Vec<String>,
+    pub cells: Vec<String>,
+}
+
+impl BenchLevel {
+    /// The node shown as `name`.
+    pub fn node(&self, name: &str) -> Option<&BenchNode> {
+        self.nodes.iter().find(|n| n.name == name)
+    }
+}
+
 /// What the self-test reads of a shown plugin level.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BenchLevel {
     /// The shown columns' settings keys (`name`, `plugin.<plugin>.<id>`, …), as last painted.
     pub columns: Vec<String>,
-    /// The shown names of items without a size.
-    pub no_size: Vec<String>,
+    /// Every shown node by name with the text of its type and, per field of the profile, its value as the plugin
+    /// gave it (a number in digits, nothing for none) and as its cell shows it.
+    pub nodes: Vec<BenchNode>,
     /// The plugin's message and its button's title.
     pub message: Option<String>,
     pub button: Option<String>,
-    /// The size of every shown item by name.
-    pub sizes: Vec<(String, u64)>,
     /// The plugin's status bar text of the level.
     pub status: String,
     /// The progress of the running read: its fraction in percent and its item.
@@ -119,16 +134,35 @@ pub struct BenchLevel {
 impl FileList {
     /// The shown level as the self-test checks it.
     pub fn bench_level(&self) -> BenchLevel {
-        use filemar_core::listing::sort::SortKey;
+        use filemar_plugin_host::client::Value;
         let columns = self.header.cols.iter().map(|&(c, ..)| self.header.bench_key(c)).collect();
         let name = |i: u32| self.display_name(i as usize).to_owned();
-        let no_size = self.view.iter().copied().filter(|&i| self.listing.item(i as usize).lacks(SortKey::Size));
+        let plugin = filemar_core::virtual_folder::vfs_level(&self.folder).map(|l| l.plugin).unwrap_or_default();
+        let kind = |field: &str| crate::plugins::vfs::types::field_kind(plugin, field).unwrap_or_default();
+        let node = |i: u32| {
+            let values = self.level.head.fields.iter().map(|field| self.node_value(plugin, field, i as usize));
+            let raw = |value: Option<Value<'_>>| match value {
+                Some(Value::Text(text)) => text.to_owned(),
+                Some(Value::Number(number)) => number.to_string(),
+                Some(Value::None) | None => String::new(),
+            };
+            let cell = |(value, field): (Option<Value<'_>>, &String)| {
+                let mut text = String::new();
+                super::details::value_text(value.unwrap_or_default(), kind(field), &mut text);
+                text
+            };
+            BenchNode {
+                name: name(i),
+                type_label: self.node_type_label(i as usize).unwrap_or_default().to_owned(),
+                values: values.clone().map(raw).collect(),
+                cells: values.zip(&self.level.head.fields).map(cell).collect(),
+            }
+        };
         BenchLevel {
             columns,
-            no_size: no_size.map(name).collect(),
+            nodes: if self.in_vfs_level() { self.view.iter().map(|&i| node(i)).collect() } else { Vec::new() },
             message: self.plugin_message().map(str::to_owned),
             button: self.vfolder.button.clone(),
-            sizes: self.view.iter().map(|&i| (name(i), self.listing.item(i as usize).size)).collect(),
             status: self.virtual_status().to_owned(),
             progress: self.vfolder.progress.as_ref().map(|p| ((p.fraction * 100.0).round() as u32, p.item.clone())),
             folders: self

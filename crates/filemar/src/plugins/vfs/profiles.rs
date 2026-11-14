@@ -1,6 +1,6 @@
-//! The profiles plugins registered for the levels of their virtual file systems (API 0.9): what a level offers –
-//! its columns and the sort, grouping and view of its first show. Everything that asks "what is offered in this
-//! level" reads the level's profile here ([`of_level`]): the one its description names, else its folder's.
+//! The profiles plugins registered (API 0.9): how the children of a container are shown – the fields that are its
+//! columns and the sort, grouping and view of the first show. Everything that asks how a container's children are
+//! shown reads its profile here ([`of_level`]): the one its description names, else its root's.
 
 use filemar_core::virtual_folder;
 use filemar_plugin_host::client::Profile;
@@ -66,7 +66,7 @@ mod tests {
     #[test]
     fn a_level_uses_the_profile_it_names_else_its_folders() {
         let profile =
-            |id: &str, column: &str| Profile { id: id.into(), columns: vec![column.into()], ..Profile::default() };
+            |id: &str, column: &str| Profile { id: id.into(), fields: vec![column.into()], ..Profile::default() };
         set("profiles-test", profile("plain", "name"));
         set("profiles-test", profile("table", "size"));
         let folder = VirtualFolder {
@@ -78,7 +78,7 @@ mod tests {
         };
         super::super::super::virtual_folders::add("profiles-test", folder).unwrap();
         let path = filemar_core::chain::path("profiles-test", "f", &["a"]);
-        let columns = |named: &str| of_level_named(Path::new(&path), named).map(|p| p.columns.clone());
+        let columns = |named: &str| of_level_named(Path::new(&path), named).map(|p| p.fields.clone());
         assert_eq!(columns(""), Some(vec!["name".to_owned()]));
         assert_eq!(columns("table"), Some(vec!["size".to_owned()]));
         assert_eq!(columns("unknown"), Some(vec!["name".to_owned()]));
@@ -89,7 +89,7 @@ mod tests {
             &path,
             super::super::levels::Described { profile: "table".into(), ..Default::default() },
         );
-        assert_eq!(of_level(Path::new(&path)).map(|p| p.columns.clone()), Some(vec!["type".to_owned()]));
+        assert_eq!(of_level(Path::new(&path)).map(|p| p.fields.clone()), Some(vec!["type".to_owned()]));
         remove("profiles-test", Some(&["table".to_owned()]));
         assert_eq!(columns("table"), Some(vec!["name".to_owned()]));
         remove("profiles-test", None);

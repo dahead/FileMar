@@ -53,7 +53,7 @@ pub(super) fn key_of<'a>(
     }
     // In a virtual folder an item is named by its real path. An entry of a virtual file system without one is
     // named by its address, kept as what follows its level there: for most entries that is their id as it is.
-    let (entries, real) = (&level.entries, level.entries.real_path(i));
+    let (entries, real) = (&level.entries, level.real_path(i));
     if !real.is_empty() {
         return Cow::Borrowed(real);
     }
@@ -123,15 +123,33 @@ impl FileList {
     /// Sorts `order` by the plugin column, if the list is sorted by one; true when it did.
     pub(super) fn sort_by_plugin(&mut self) -> bool {
         let Some(col) = self.plugins.order.sort.clone() else { return false };
-        let marks = self.plugins.marks.clone().unwrap_or_default();
-        let keys: Vec<Option<String>> = (0..self.listing.len() as u32)
-            .map(|i| match self.entry_cell(&col.plugin, &col.column, i as usize) {
-                Some(cell) => (!cell.is_empty()).then(|| cell.to_lowercase()),
-                None => marks.sort_text(&col.plugin, &col.column, &self.plugin_key(i)),
-            })
-            .collect();
+        use filemar_plugin_host::client::Value;
+        let items = 0..self.listing.len() as u32;
         let mut order = std::mem::take(&mut self.order);
-        custom::sort_by_text(&self.listing, &mut order, |i| keys[i as usize].as_deref(), self.sort.descending);
+        // Nodes carry their values: numbers, sizes and times are compared as numbers.
+        let numbers = self.in_vfs_level()
+            && items
+                .clone()
+                .any(|i| matches!(self.node_value(&col.plugin, &col.column, i as usize), Some(Value::Number(_))));
+        if numbers {
+            let keys: Vec<Option<i64>> = items
+                .map(|i| match self.node_value(&col.plugin, &col.column, i as usize) {
+                    Some(Value::Number(number)) => Some(number),
+                    _ => None,
+                })
+                .collect();
+            custom::sort_by_number(&self.listing, &mut order, |i| keys[i as usize], self.sort.descending);
+        } else {
+            let marks = self.plugins.marks.clone().unwrap_or_default();
+            let keys: Vec<Option<String>> = items
+                .map(|i| match self.node_value(&col.plugin, &col.column, i as usize) {
+                    Some(Value::Text(text)) => (!text.is_empty()).then(|| text.to_lowercase()),
+                    Some(_) => None,
+                    None => marks.sort_text(&col.plugin, &col.column, &self.plugin_key(i)),
+                })
+                .collect();
+            custom::sort_by_text(&self.listing, &mut order, |i| keys[i as usize].as_deref(), self.sort.descending);
+        }
         self.order = order;
         true
     }

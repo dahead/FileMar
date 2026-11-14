@@ -1,41 +1,68 @@
-//! What a list keeps of a plugin's virtual folder: its entries by item index ([`EntryList`], texts in one arena)
-//! and what the list shows of the level besides them (status, columns, preselection, message). One model for both
-//! kinds: a virtual file system's level (API 0.9), whose head comes from its description and its profile
-//! ([`crate::plugins::vfs`]), and the path lists of API 0.4–0.8, whose paths become entries with real paths when
-//! they are read.
+//! What a list keeps of a plugin's folder: its nodes by item index ([`NodeList`], texts in one arena) and what
+//! the list shows besides them (status, columns, preselection, message). One model for both kinds: the children of
+//! a container of a plugin's root (API 0.9), whose head comes from the container's description and its profile
+//! ([`crate::plugins::vfs`]), and the path lists of API 0.4–0.8, whose paths become nodes that stand for real files
+//! when they are read.
 
 use super::FileList;
 use filemar_core::virtual_folder;
-use filemar_plugin_host::client::EntryList;
+use filemar_plugin_api::abi::{FIELD_PATH, PROFILE_LOCATION, PROFILE_TYPE};
+use filemar_plugin_host::client::{NodeList, Profile, Value};
 use gpui::Context;
 use std::path::{Path, PathBuf};
 
-/// What a list shows of a level besides its entries.
+/// What a list shows of a container besides its children.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LevelHead {
     /// The status bar text.
     pub status: String,
-    /// Paths of the entries to select once shown (an entry of a virtual file system by its address).
+    /// Paths of the nodes to select once shown.
     pub selected: Vec<String>,
-    /// The shown columns of a virtual file system's level, from its profile (`name`, …, `plugin:<id>`).
-    pub columns: Vec<String>,
-    /// A message instead of entries, and the id of the plugin's command shown as its button.
+    /// The fields of the container's profile: the columns after the name, and the order of a node's values.
+    pub fields: Vec<String>,
+    /// The profile shows a column with the name of each node's type.
+    pub type_column: bool,
+    /// The profile shows a column with the place of nodes that lie deeper.
+    pub location_column: bool,
+    /// The first field whose values are real paths: a node with a value there stands for that file.
+    pub path_field: Option<usize>,
+    /// A message instead of nodes, and the id of the plugin's command shown as its button.
     pub message: Option<(String, String)>,
 }
 
-/// A batch of a read: its entries (in the order of the listing batch they come with) and, from the first answer,
+impl LevelHead {
+    /// Takes what `plugin`'s profile says is shown (`None`: nothing but the name).
+    pub fn show(&mut self, plugin: &str, profile: Option<&Profile>) {
+        let flags = profile.map_or(0, |p| p.flags);
+        self.fields = profile.map(|p| p.fields.clone()).unwrap_or_default();
+        (self.type_column, self.location_column) = (flags & PROFILE_TYPE != 0, flags & PROFILE_LOCATION != 0);
+        let is_path = |field: &String| crate::plugins::vfs::types::field_kind(plugin, field) == Some(FIELD_PATH);
+        self.path_field = self.fields.iter().position(is_path);
+    }
+}
+
+/// A batch of a read: its nodes (in the order of the listing batch they come with) and, from the first answer,
 /// the head.
 #[derive(Debug, Default)]
 pub struct LevelBatch {
-    pub entries: EntryList,
+    pub entries: NodeList,
     pub head: Option<LevelHead>,
 }
 
-/// The entries of the shown plugin folder.
+/// What a node type shows in the list: its name and the id of its icon.
+#[derive(Clone, Debug, Default)]
+pub struct ShownType {
+    pub label: String,
+    pub icon: String,
+}
+
+/// The nodes of the shown plugin folder.
 #[derive(Clone, Debug, Default)]
 pub struct Level {
-    pub entries: EntryList,
+    pub entries: NodeList,
     pub head: LevelHead,
+    /// What the node types of `entries` show, by their index in [`NodeList::types`].
+    pub types: Vec<ShownType>,
 }
 
 /// Hands a changed description (of the level `path`; `None`: a changed profile, any level) to every list, which
@@ -52,18 +79,47 @@ pub fn described(path: Option<&str>, selected: &[String], cx: &mut gpui::App) {
 }
 
 impl Level {
-    /// Takes a batch: appended to a streamed read, or replacing everything (`replace`: a complete reload).
-    pub fn take(&mut self, batch: LevelBatch, replace: bool) {
+    /// Takes a batch of `plugin`'s nodes (`None`: of a path list): appended to a streamed read, or replacing
+    /// everything (`replace`: a complete reload).
+    pub fn take(&mut self, batch: LevelBatch, replace: bool, plugin: Option<&str>) {
         if replace {
             self.entries = batch.entries;
         } else {
             self.entries.append(batch.entries);
         }
         match batch.head {
-            // A message that ends a read after entries came keeps what the level's first answer said.
+            // A message that ends a read after nodes came keeps what the container's first answer said.
             Some(head) if head.message.is_some() && !self.entries.is_empty() => self.head.message = head.message,
             Some(head) => self.head = head,
             None => {}
+        }
+        self.sync_types(plugin);
+    }
+
+    /// Reads what the node types of the nodes show (after the nodes changed).
+    pub fn sync_types(&mut self, plugin: Option<&str>) {
+        let Some(plugin) = plugin else { return self.types.clear() };
+        let shown = |i: usize| {
+            let id = self.entries.str(self.entries.types[i]);
+            let registered = crate::plugins::vfs::types::get(plugin, id);
+            registered.map(|t| ShownType { label: t.label.clone(), icon: t.icon.clone() }).unwrap_or_default()
+        };
+        self.types = (0..self.entries.types.len()).map(shown).collect();
+    }
+
+    /// What the type of node `i` shows.
+    fn shown_type(&self, i: usize) -> Option<&ShownType> {
+        self.types.get(usize::from(self.entries.nodes.get(i)?.node_type))
+    }
+
+    /// The real path node `i` stands for; empty: none.
+    pub fn real_path(&self, i: usize) -> &str {
+        if self.entries.real_is_id(i) {
+            return self.entries.id(i);
+        }
+        match self.head.path_field.map(|field| self.entries.value(i, field)) {
+            Some(Value::Text(path)) => path,
+            _ => "",
         }
     }
 
@@ -83,7 +139,7 @@ impl FileList {
         if i >= self.level.entries.len() || !self.in_plugin_folder() {
             return None;
         }
-        Some(self.level.entries.real_path(i)).filter(|p| !p.is_empty()).map(Path::new)
+        Some(self.level.real_path(i)).filter(|p| !p.is_empty()).map(Path::new)
     }
 
     /// The id of entry `i` of a virtual file system's level.
@@ -126,7 +182,9 @@ impl FileList {
         let described = shown.and_then(crate::plugins::vfs::levels::get).unwrap_or_default();
         let profile = crate::plugins::vfs::profiles::of_level_named(&self.folder, &described.profile);
         self.level.head.status = described.status;
-        self.level.head.columns = profile.map(|p| p.columns.clone()).unwrap_or_default();
+        if let Some(level) = virtual_folder::vfs_level(&self.folder) {
+            self.level.head.show(level.plugin, profile.as_deref());
+        }
         if !selected.is_empty() {
             self.vfolder.reselect = Some(selected.to_vec());
             // A read in progress selects them when it is done.
@@ -143,22 +201,28 @@ impl FileList {
         self.entry_id(i).is_some() && self.real_path(i).is_none()
     }
 
-    /// The cell of the plugin's own column `column` (its id) of entry `i` in a virtual file system's level: the
-    /// answer's cells follow the plugin columns it lists, in that order. `None` outside such a level.
-    pub(super) fn entry_cell(&self, plugin: &str, column: &str, i: usize) -> Option<&str> {
+    /// The value of node `i` for `plugin`'s field `field` while children of one of its containers are shown: a
+    /// node's values follow the fields of the container's profile. `None` elsewhere.
+    pub(super) fn node_value(&self, plugin: &str, field: &str, i: usize) -> Option<Value<'_>> {
         virtual_folder::vfs_level(&self.folder).filter(|l| l.plugin == plugin)?;
-        let prefix = filemar_plugin_api::abi::COLUMN_PLUGIN_PREFIX;
-        let index =
-            self.level.head.columns.iter().filter_map(|c| c.strip_prefix(prefix)).position(|id| id == column)?;
-        (i < self.level.entries.len()).then(|| self.level.entries.cell(i, index))
+        let index = self.level.head.fields.iter().position(|id| id == field)?;
+        (i < self.level.entries.len()).then(|| self.level.entries.value(i, index))
     }
 
-    /// The id of the registered icon the plugin gave entry `i`, if any.
-    pub(super) fn entry_icon(&self, i: usize) -> Option<&str> {
-        if i >= self.level.entries.len() || !self.in_plugin_folder() {
+    /// The name of the type of node `i` (the Type column of a plugin's container).
+    pub(super) fn node_type_label(&self, i: usize) -> Option<&str> {
+        if !self.in_vfs_level() {
             return None;
         }
-        Some(self.level.entries.icon(i)).filter(|t| !t.is_empty())
+        self.level.shown_type(i).map(|t| t.label.as_str())
+    }
+
+    /// The id of the registered icon of the type of node `i`, if it has one.
+    pub(super) fn entry_icon(&self, i: usize) -> Option<&str> {
+        if i >= self.level.entries.len() || !self.in_vfs_level() {
+            return None;
+        }
+        self.level.shown_type(i).map(|t| t.icon.as_str()).filter(|icon| !icon.is_empty())
     }
 
     /// The status bar text the plugin gave the shown folder.

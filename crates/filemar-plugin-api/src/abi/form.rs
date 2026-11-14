@@ -4,7 +4,7 @@
 //!
 //! Checks: filemar refuses the default button while a required field is empty or a number is not a number in its
 //! range, saying why next to the buttons and below the field. A plugin checks more itself: the changes of its
-//! [`FIELD_LIVE`] fields come as `EVENT_DIALOG_CHANGED`, and `dialog_field_error` shows its verdict below the field
+//! [`FORM_LIVE`] fields come as `EVENT_DIALOG_CHANGED`, and `dialog_field_error` shows its verdict below the field
 //! (an empty text clears it); the default button stays off while a field has an error.
 //!
 //! Stored secrets (`secret_set`, `secret_get`, `secret_delete`): a plugin keeps passwords in the user's credential
@@ -34,37 +34,37 @@ pub const DIALOG_CLOSE: u32 = 3;
 pub const SECRET_MAX_BYTES: usize = 2048;
 
 /// [`FmFormField::kind`]: a one-line text field.
-pub const FIELD_TEXT: u32 = 1;
+pub const FORM_TEXT: u32 = 1;
 /// A password: shown masked, with a button that shows and hides it. filemar never logs it and never keeps it after
 /// the answer.
-pub const FIELD_PASSWORD: u32 = 2;
+pub const FORM_PASSWORD: u32 = 2;
 /// A text of several lines (Enter starts a new line).
-pub const FIELD_MULTILINE: u32 = 3;
+pub const FORM_MULTILINE: u32 = 3;
 /// A number from `min` to `max` (both 0: any number); the value is the number as text.
-pub const FIELD_NUMBER: u32 = 4;
+pub const FORM_NUMBER: u32 = 4;
 /// A check box with `label` next to it; the value is `"true"` or `"false"`.
-pub const FIELD_CHECK: u32 = 5;
+pub const FORM_CHECK: u32 = 5;
 /// A drop-down of `choices` (the values) shown as `choice_labels`; the value is one of `choices`.
-pub const FIELD_CHOICE: u32 = 6;
+pub const FORM_CHOICE: u32 = 6;
 /// A path of a file: a text field with a Browse button.
-pub const FIELD_FILE: u32 = 7;
+pub const FORM_FILE: u32 = 7;
 /// A path of a folder: a text field with a Browse button.
-pub const FIELD_FOLDER: u32 = 8;
+pub const FORM_FOLDER: u32 = 8;
 /// A text between the fields (`label`); no value.
-pub const FIELD_NOTE: u32 = 9;
+pub const FORM_NOTE: u32 = 9;
 /// A heading (`label`) above the fields that follow; no value.
-pub const FIELD_HEADING: u32 = 10;
+pub const FORM_HEADING: u32 = 10;
 /// An expander titled `label` (empty: "Advanced"): every field after it belongs to it and shows only while it is
 /// open. filemar remembers whether it is open, per plugin and dialog title. No value; at most one per form.
-pub const FIELD_ADVANCED: u32 = 11;
+pub const FORM_ADVANCED: u32 = 11;
 
 /// [`FmFormField::flags`]: the field must not be empty (filemar checks it).
-pub const FIELD_REQUIRED: u32 = 1 << 0;
+pub const FORM_REQUIRED: u32 = 1 << 0;
 /// The field is shown but cannot be changed (its value is still answered).
-pub const FIELD_DISABLED: u32 = 1 << 1;
+pub const FORM_DISABLED: u32 = 1 << 1;
 /// The plugin checks the field while the user edits it: its changes come as `EVENT_DIALOG_CHANGED` (a pause in
 /// typing apart), and the plugin answers with `dialog_field_error`.
-pub const FIELD_LIVE: u32 = 1 << 2;
+pub const FORM_LIVE: u32 = 1 << 2;
 
 /// A field of a form. An array element: walked by its `size`.
 #[repr(C)]
@@ -75,7 +75,7 @@ pub struct FmFormField {
     pub id: FmStr,
     /// `FIELD_*`.
     pub kind: u32,
-    /// `FIELD_REQUIRED` | `FIELD_DISABLED`.
+    /// `FORM_REQUIRED` | `FORM_DISABLED`.
     pub flags: u32,
     /// Shown above the field (next to a check box; the text of a note or heading).
     pub label: FmStr,
@@ -85,11 +85,11 @@ pub struct FmFormField {
     pub placeholder: FmStr,
     /// A short help text below the field; may be empty.
     pub hint: FmStr,
-    /// [`FIELD_CHOICE`]: the values.
+    /// [`FORM_CHOICE`]: the values.
     pub choices: FmStrList,
-    /// [`FIELD_CHOICE`]: what the user sees for each value; empty: the values.
+    /// [`FORM_CHOICE`]: what the user sees for each value; empty: the values.
     pub choice_labels: FmStrList,
-    /// [`FIELD_NUMBER`]: the range (both 0: any number).
+    /// [`FORM_NUMBER`]: the range (both 0: any number).
     pub min: f64,
     pub max: f64,
 }

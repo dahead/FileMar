@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing virtual file systems (26.2), the foundation (26.3: entry addresses, jobs, level profiles) and streams (26.4) done, checked on Linux (headless sway); next 26.5 (re-cut of the API's types: nodes, one type per request), then 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the first part of the re-cut (26.5: node types, fields, nodes and one function per request about a node) done, checked on Linux (headless sway); next the rest of 26.5 (requests about real files, grouping by a field), then 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -152,47 +152,50 @@ What the old order would have built twice, and where it is now:
 
 The API of 0.9 is complete with 26.13; 26.14 changes no call of it (only `process` in `plugin.toml`).
 
-What 26.3 built and the later sub-phases take up:
+What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5):
 
-- A call that takes a path takes an entry address. `navigate`, `select`, `refresh`, `entries_changed`,
-  `level_changed`, folder data and Copy path work with it; `open`, `open_with`, `set_favorite`, `file_operation`,
-  `show_properties` and `show_preview` answer `UNSUPPORTED` for a virtual entry until their sub-phase carries them
-  there (26.7: Properties, preview; 26.8: open, favorites, operations inside one file system; 26.9: `file_operation`
-  across file systems).
+- A call that takes a path takes the path of a node (`node_path` makes it from an address – root and chain –,
+  `node_address` reads it). `navigate`, `select`, `refresh`, `nodes_changed`, `description_changed`, folder data and
+  Copy path work with it; `open`, `open_with`, `set_favorite`, `file_operation`, `show_properties` and `show_preview`
+  answer `UNSUPPORTED` for a node until their sub-phase carries them there (26.7: Properties, preview; 26.8:
+  activate, favorites, operations inside one root; 26.9: `file_operation` across roots).
+- Every request about a node is a job with a function of its own in the plugin's table (`children`, `describe`,
+  `resolve`, `stat`, `read`, `write`) and is answered – during the call or later, from any thread – with the
+  host's answer function of its kind (`answer_nodes`, `answer_message`, `answer_description`, `answer_address`,
+  `answer_bytes`, `answer_done`, `answer_error`); an answer of another kind is refused. In the SDK each is a method
+  of `Plugin` with a typed result (`Answer::Now`, `Later`, `Error`, `Refused`).
 - `EVENT_JOB_PAUSED` and `EVENT_JOB_RESUMED` exist with filemar's side (`control_job`); nothing sends them until a
-  card offers Pause (26.8 / 26.9).
-- The progress of a pending read shows as text in the status bar; jobs with a card (26.8) show it there.
-- filemar starts a job for the entries, the description and the address of a level. A provider asked about a
-  virtual entry (26.7) is a job in the host already; filemar's side still calls providers with the call timeout.
-- The profile holds the columns and the sort, grouping and view of a level's first show; a level without
-  capabilities is read-only.
-
-What 26.4 built and the later sub-phases take up:
-
-- The plugin answers `PROVIDE_STAT` (one entry as `DATA_ENTRIES`), `PROVIDE_READ` (`DATA_BYTES`, at most 16 MiB,
-  `BYTES_END`) and `PROVIDE_WRITE` (`WRITE_CREATE`, `WRITE_TRUNCATE`, `WRITE_FINISH`, `WRITE_DISCARD`; answered
-  `DATA_SAVED`). filemar's side is `plugins/vfs/stream` (`stat`, `Reader` with four requests ahead of 1 MiB each –
-  one where the level cannot seek –, `Writer` with one write on its way, both cancelled by their caller's `stop`)
-  and `plugins/vfs/cache` (copies in the temp folder that grow from the entry's start as far as asked – `range` –
-  or to its end – `fetch` –, at most 512 MiB kept, the copies unused longest go first). Nothing in filemar's UI uses them yet: previews, thumbnails and the viewer come in 26.7,
+  card offers Pause (26.8 / 26.9). The progress of a pending read shows as text in the status bar; jobs with a
+  card (26.8) show it there.
+- A plugin defines node types (label, icon, container, `CAN_READ` / `CAN_WRITE` / `CAN_SEEK`), fields (kind: text,
+  number, size, time, real path) and profiles (the fields shown as columns, the Type and Location columns, the
+  sort, grouping and view of the first show); a root names its node type and the profile of every container that
+  names none. A node has an id, a label, a type and values; filemar formats and sorts a value by its field's kind.
+  A node whose value of a path field names a real file is that file to filemar (size, times and operations from
+  the disk); any other node has no size or date of its own. The SDK's `files` module registers the file set
+  (`file`, `folder`; `size`, `modified`, `created`).
+- Streams: filemar's side is `plugins/vfs/stream` (`stat`, which also tells a node's type and with it what it
+  allows; `Reader` with four requests ahead of 1 MiB each – one where the type cannot seek –; `Writer` with one
+  write on its way, given the node type it creates; both cancelled by their caller's `stop`) and
+  `plugins/vfs/cache` (copies in the temp folder that grow from the node's start as far as asked – `range` – or to
+  its end – `fetch` –, at most 512 MiB kept, the copies unused longest go first; a copy is kept while the node's
+  values stay the same). Nothing in filemar's UI uses them yet: previews, thumbnails and the viewer come in 26.7,
   transfers in 26.9, other programs in 26.10.
-- `host.read` reads a real file in the host process and asks filemar for a virtual entry; where the entry's level
-  cannot seek, filemar reads the entry from its start into its cache only as far as the range needs and goes on
-  from there for the next range. Its `job` argument ties a read to the job of the plugin it serves: cancelling
-  that job ends the read (`CANCELLED`) and the request to the entry's plugin. A provider asked about a virtual
-  entry passes its job (26.7). An own entry read on the thread of the plugin's calls is `DEADLOCK`.
+- `host.read` reads a real file in the host process and asks filemar for a node; where the node's type cannot
+  seek, filemar reads the node from its start into its cache only as far as the range needs and goes on from there
+  for the next range. Its `job` argument ties a read to the job of the plugin it serves: cancelling that job ends
+  the read (`CANCELLED`) and the request to the node's plugin. One of the plugin's own nodes read on the thread of
+  its calls is `DEADLOCK`.
 - No request has a time limit: a wait ends with the answer, an error, its owner's cancel or the end of the plugin.
   The heartbeat watches the plugins instead (filemar pings the host while calls are open; every host function and
-  `beat` answer; after `plugin_heartbeat_misses` unanswered requests a bar asks the user: Wait / Turn off).
-  Provider calls for a plugin that does not respond end without an answer. What the consumers of 26.7 – 26.10
-  still owe to this rule: each wait of theirs ends with its reason (thumbnails with their list, a preview with
-  the selection, a viewer with its tab), a wait longer than 400 ms shows "Waiting for <plugin> …" with the job's
-  progress and a way to cancel in the status bar, and each plugin has a limit of open jobs so that a silent one
-  holds up only requests to itself.
-- The capabilities of an entry are those of the profile of the level it lies in; a level no list visited in this
-  run is described first (`PROVIDE_LEVEL`).
-- `Writer` can go on at an offset (`CAN_SEEK`), which nothing calls yet (resume, 26.9); the time of a written
-  entry is a field of the finishing write, added in 26.9.
+  `beat` answer; after `plugin_heartbeat_misses` unanswered requests a bar asks the user: Wait / Turn off). What
+  the consumers of 26.7 – 26.10 still owe to this rule: each wait of theirs ends with its reason (thumbnails with
+  their list, a preview with the selection, a viewer with its tab), a wait longer than 400 ms shows "Waiting for
+  <plugin> …" with the job's progress and a way to cancel in the status bar, and each plugin has a limit of open
+  jobs so that a silent one holds up only requests to itself.
+- `Writer` can go on at an offset (`CAN_SEEK`), which nothing calls yet (resume, 26.9).
+- The calls of API 0.8 that nodes replace (`provide` for virtual folders and for the providers of real files,
+  `FmColumn`) are back in their 0.8 shape and serve the plugins of 0.8 until phase 27.
 
 ### 26.4 – Contents of entries: streams
 
@@ -202,60 +205,24 @@ What 26.4 built and the later sub-phases take up:
 
 ### 26.5 – Re-cut: nodes, and one type per request
 
-Decided by the user (2026-11-14) after reading the API of 26.1 – 26.4: its types follow filemar's file list and the
-provider call of API 0.5 instead of being an interface. Found in the review of `crates/filemar-plugin-api`:
+Decided by the user (2026-11-14) after reading the API of 26.1 – 26.4: its types followed filemar's file list and
+the provider call of API 0.5 instead of being an interface (`FmProvideRequest` and `FmProvided` for every purpose,
+`FmEntry` a file). Node types, fields, nodes, profiles, roots, the file set, one function and one answer per
+request about a node, the SDK's typed methods and filemar's side are done and checked on Linux (headless sway,
+group `plugins` with the fixture's roots `memfs://` – files – and `memdb://` – node types of its own). Left:
 
-- `FmProvideRequest` / `ProvideRequest` serves six provider kinds and eight reasons; most of its fields count for
-  one of them (`pixels`, `paths`, `argument`, `text`, `segments`, `offset`, `length`, `bytes`, `flags`).
-- `FmProvided` holds fourteen kinds of answer in one struct of 22 fields, filled by one function (`with_raw`);
-  `job_answer` takes the same struct "of the kinds its topic allows".
-- `FmEntry` / `Entry` is a file: `kind` (file, folder, link, other), `bytes`, `modified`, `created`, `real_path`, an
-  icon by the extension; the built-in columns of a profile are a file's (`size`, `modified`, `created`, `type`,
-  `folder`), and the capabilities speak of "file entries".
-- Names that say nothing or say it twice: `provide`, `Provided`, `with_raw`, `DATA_*`; one address is called
-  `path`, `entries_path`, `entries_address`, `folder` and `segments` depending on the call.
-
-Processes, the IPC, the heartbeat, jobs, addresses, levels held and updated in place, forms, secrets and streams
-stay as built. This sub-phase changes the types that travel over them and adds no feature.
-
-- [ ] **Node types** (`register_node_type`, at any time): id, label (the text of the Type column and of Properties),
-  icon, `container` (entering it shows its children), and what can be asked of its nodes – the capabilities move here
-  from the profile (`CAN_READ`, `CAN_WRITE`, `CAN_SEEK`; 26.8 adds the others). A plugin registers the types it
-  thinks of: `table`, `row`, `commit`, `share`, `tool`.
-- [ ] **Fields** (`register_field`, at any time): id, title, description, kind (text, number, size in bytes, time,
-  real path), width, alignment, and whether filemar sorts, groups and filters by it. filemar formats and compares a
-  value by its field's kind. One definition for the columns of nodes and for a plugin's columns in real folders: it
-  takes the place of `FmColumn`.
-- [ ] **Nodes** take the place of `FmEntry`: id, label, node type, flags (hidden, has children), its values for the
-  fields the profile of its level lists, and the chain of a node that lies deeper. Nothing else: a size and a time
-  are values of fields; the icon is its type's (none: a folder for a container, by the label's extension for a type
-  with contents); a real file the node stands for is its value of a field of the kind real path.
-- [ ] **Profiles** list fields by id (the label is always the first column) and keep the sort, grouping and view of
-  the first show. `ENTRY_COLUMNS` and the `plugin:` prefix go; the Type column is the label of the node's type; the
-  place of a deeper node (the column `folder` today) is a switch of the profile.
-- [ ] **The file set in the SDK**: the node types `file`, `folder` and `link` and the fields `size`, `modified` and
-  `created`, registered with one call by a plugin whose nodes are files (SFTP, FTP, SMB, NFS). The test fixture
-  `vfs-plugin` uses it for one root and node types of its own for another.
-- [ ] **Roots**: what registers a hierarchy (`FmVirtualFolder` with a scheme) becomes a root: id, title, icon,
-  scheme, separator, and the node type and profile of its top level. "Virtual file system", "folder" and "entry"
-  leave the names and texts of API 0.9: a node that is a container has children.
-- [ ] **One function per request** in the plugin's table instead of `provide`: the children of a node (first show
-  or refresh; asked for the list, the navigation pane or a pane), the description of a node, the address a typed
-  text names, one node (`stat`), read, write; for real files: icon, thumbnail, preview, Properties rows, the text of
-  a viewer tab, saving it. Each has a request struct with its own fields only, the job id among them.
-- [ ] **One answer type per request**, the same at once and later: nodes in batches, a description, an address,
-  bytes, written, an image, a preview (an image or a document), rows, a text. "Later", an error text and a message
-  with a command are the result every request shares, not kinds of data. `FmProvided`, `with_raw`, `DATA_*` and
-  `PROVIDE_*` have no part in 0.9.
-- [ ] **The SDK**: one method of `Plugin` per request with its typed result (now, later, error); the conversion of a
-  type to and from the ABI sits with that type. Names say the purpose, and an address is called an address in every
-  call.
-- [ ] **Fewer copies of a type**: a type exists as ABI struct, SDK type and IPC message today (and often once more
-  in filemar). Try the SDK's owned types as the IPC messages (serde behind a feature that only the host turns on;
+- [ ] **Requests about real files** get the same cut, next to `provide` for the plugins of 0.8: icon, thumbnail,
+  preview, Properties rows, the text of a viewer tab and saving it are a function of their own each, with a request
+  struct of their own fields and one answer type (an image, a preview – an image or a document –, rows, a text,
+  written).
+- [ ] **Grouping and filter chips by a field**: `FIELD_GROUP` and `FIELD_FILTER` are taken but do nothing yet (both
+  work on folder data, which nodes do not have); sorting by the Type column still goes by the label's extension
+  instead of the type's label.
+- [ ] **Fewer copies of a type**: a type exists as ABI struct, SDK type and IPC message (and often once more in
+  filemar). Try the SDK's owned types as the IPC messages (serde behind a feature that only the host turns on;
   plugins keep building without dependencies); keep it where it removes a definition without costing the 100k level.
-- [ ] filemar's side follows: list, cache, addresses, streams, the self-test group `plugins`. Values go into the
-  listing's arenas (no allocation per node); local folders keep every performance target and the 100k level of the
-  test fixture its numbers.
+- [ ] Measure the 100k level on real hardware against the numbers before the re-cut (debug build in the headless
+  sway: 372 ms, own memory 93.8 MB).
 
 ### 26.6 – Re-cut: the other types that serve several purposes
 
@@ -298,9 +265,11 @@ of 0.8 until phase 27, a plugin of 0.9 gets only the new ones.
 
 ### 26.7 – Look: icons, tree, previews, properties
 
-- [ ] `register_icon` with several sizes (16 / 32 / 48 / 256 px) and a dark variant.
-- [ ] Navigation pane: a section shows the children of its node, asked for the navigation pane; nodes that have
-  children expand and are asked for theirs. A hierarchy (server ▸ database ▸ table), a flat box of tools and the
+- [ ] `register_icon` with several sizes (16 / 32 / 48 / 256 px) and a dark variant; an overlay icon for a node
+  type (a link arrow), and with it the node type `link` in the file set.
+- [ ] Navigation pane: a section shows the children of its node; the request for children says where they are
+  shown (list, navigation pane, later a pane), so a plugin may answer each differently. Nodes that have children
+  expand and are asked for theirs. A hierarchy (server ▸ database ▸ table), a flat box of tools and the
   commits of a repository are the same to filemar. A click shows a container in the list or activates the node
   (26.8). Through the reads, jobs and held levels.
 - [ ] Thumbnail, preview, Properties and viewer requests (incl. saving) are asked for nodes with contents by the

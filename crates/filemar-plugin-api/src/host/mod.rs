@@ -4,10 +4,12 @@
 //! window actions in [`tabs`] and general actions in [`general`].
 
 mod actions;
+mod answer;
 mod form;
 mod general;
 mod info;
 mod info_types;
+mod node;
 mod ops;
 mod ops_types;
 mod places;
@@ -18,12 +20,11 @@ mod target;
 mod types;
 mod ui;
 mod ui_types;
-mod vfs;
 
 #[cfg(test)]
 mod tests;
 
-pub use form::{DialogState, Field, FieldKind};
+pub use form::{DialogState, FormField, FormFieldKind};
 pub use general::*;
 pub use info_types::*;
 pub use ops_types::*;

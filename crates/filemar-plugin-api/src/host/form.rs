@@ -36,9 +36,9 @@ impl Host {
     }
 }
 
-/// What a [`Field`] is.
+/// What a [`FormField`] is.
 #[derive(Clone, Copy, Debug, Default)]
-pub enum FieldKind<'a> {
+pub enum FormFieldKind<'a> {
     /// A one-line text field.
     #[default]
     Text,
@@ -67,11 +67,11 @@ pub enum FieldKind<'a> {
 
 /// A field of a form; see [`crate::abi::FmFormField`].
 #[derive(Clone, Copy, Debug)]
-pub struct Field<'a> {
+pub struct FormField<'a> {
     /// Unique in the form; the answer names the field's value with it. May be empty for notes, headings and the
     /// expander.
     pub id: &'a str,
-    pub kind: FieldKind<'a>,
+    pub kind: FormFieldKind<'a>,
     /// Above the field (next to a check box; the text of a note or heading).
     pub label: &'a str,
     /// The value to start with.
@@ -89,11 +89,11 @@ pub struct Field<'a> {
     pub live: bool,
 }
 
-impl Default for Field<'_> {
+impl Default for FormField<'_> {
     fn default() -> Self {
-        Field {
+        FormField {
             id: "",
-            kind: FieldKind::Text,
+            kind: FormFieldKind::Text,
             label: "",
             value: "",
             placeholder: "",
@@ -113,11 +113,11 @@ pub(super) struct RawFields {
 }
 
 impl RawFields {
-    pub fn new(fields: &[Field<'_>]) -> RawFields {
+    pub fn new(fields: &[FormField<'_>]) -> RawFields {
         let lists: Vec<(Vec<FmStr>, Vec<FmStr>)> = fields
             .iter()
             .map(|f| match f.kind {
-                FieldKind::Choice(choices) => (
+                FormFieldKind::Choice(choices) => (
                     choices.iter().map(|(v, _)| FmStr::new(v)).collect(),
                     choices.iter().map(|(_, l)| FmStr::new(l)).collect(),
                 ),
@@ -129,21 +129,21 @@ impl RawFields {
             .zip(&lists)
             .map(|(f, (values, labels))| {
                 let (kind, min, max) = match f.kind {
-                    FieldKind::Text => (abi::FIELD_TEXT, 0.0, 0.0),
-                    FieldKind::Password => (abi::FIELD_PASSWORD, 0.0, 0.0),
-                    FieldKind::Multiline => (abi::FIELD_MULTILINE, 0.0, 0.0),
-                    FieldKind::Number { min, max } => (abi::FIELD_NUMBER, min, max),
-                    FieldKind::Check => (abi::FIELD_CHECK, 0.0, 0.0),
-                    FieldKind::Choice(_) => (abi::FIELD_CHOICE, 0.0, 0.0),
-                    FieldKind::File => (abi::FIELD_FILE, 0.0, 0.0),
-                    FieldKind::Folder => (abi::FIELD_FOLDER, 0.0, 0.0),
-                    FieldKind::Note => (abi::FIELD_NOTE, 0.0, 0.0),
-                    FieldKind::Heading => (abi::FIELD_HEADING, 0.0, 0.0),
-                    FieldKind::Advanced => (abi::FIELD_ADVANCED, 0.0, 0.0),
+                    FormFieldKind::Text => (abi::FORM_TEXT, 0.0, 0.0),
+                    FormFieldKind::Password => (abi::FORM_PASSWORD, 0.0, 0.0),
+                    FormFieldKind::Multiline => (abi::FORM_MULTILINE, 0.0, 0.0),
+                    FormFieldKind::Number { min, max } => (abi::FORM_NUMBER, min, max),
+                    FormFieldKind::Check => (abi::FORM_CHECK, 0.0, 0.0),
+                    FormFieldKind::Choice(_) => (abi::FORM_CHOICE, 0.0, 0.0),
+                    FormFieldKind::File => (abi::FORM_FILE, 0.0, 0.0),
+                    FormFieldKind::Folder => (abi::FORM_FOLDER, 0.0, 0.0),
+                    FormFieldKind::Note => (abi::FORM_NOTE, 0.0, 0.0),
+                    FormFieldKind::Heading => (abi::FORM_HEADING, 0.0, 0.0),
+                    FormFieldKind::Advanced => (abi::FORM_ADVANCED, 0.0, 0.0),
                 };
-                let flags = if f.required { abi::FIELD_REQUIRED } else { 0 }
-                    | if f.enabled { 0 } else { abi::FIELD_DISABLED }
-                    | if f.live { abi::FIELD_LIVE } else { 0 };
+                let flags = if f.required { abi::FORM_REQUIRED } else { 0 }
+                    | if f.enabled { 0 } else { abi::FORM_DISABLED }
+                    | if f.live { abi::FORM_LIVE } else { 0 };
                 // The lists' heap buffers do not move when `lists` is moved into the result.
                 FmFormField {
                     size: size_of::<FmFormField>(),

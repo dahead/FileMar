@@ -16,18 +16,8 @@ pub struct ProvideRequest {
     /// `PROVIDER_FOLDER` and `PROVIDER_VIEWER`: `PROVIDE_FIRST`, `PROVIDE_REFRESH` (or for a viewer
     /// `PROVIDE_SAVE`); 0 for the other kinds.
     pub reason: u32,
-    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the text to write; `PROVIDE_RESOLVE`: the typed address.
+    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the text to write.
     pub text: String,
-    /// `PROVIDER_FOLDER` of a folder with a scheme: the level's segments, or an entry's with its id last.
-    pub segments: Vec<String>,
-    /// `PROVIDE_READ` and `PROVIDE_WRITE`: where in the entry the bytes start.
-    pub offset: u64,
-    /// `PROVIDE_READ`: the most bytes to answer.
-    pub length: u64,
-    /// `PROVIDE_WRITE`: the bytes to write.
-    pub bytes: super::Blob,
-    /// `PROVIDE_WRITE`: `WRITE_*` flags.
-    pub flags: u32,
 }
 
 /// A line of a provided document: style, level and runs (text, `SPAN_*`).
@@ -65,28 +55,10 @@ pub enum Provided {
         editable: bool,
         caption: String,
     },
-    /// The edited text or the bytes of a write were written.
+    /// The edited text was written.
     Saved,
     /// The request failed: why, in filemar's language.
     Error(String),
-    /// Entries of a level (API 0.9); boxed, so the other answers stay small.
-    Entries(Box<super::EntryList>),
-    /// The description of a chain (API 0.9).
-    Level(Box<super::Level>),
-    /// The answer comes later, tied to the call's number (API 0.9).
-    Pending,
-    /// The chain of segments an address names (API 0.9).
-    Path(Vec<String>),
-    /// A message instead of entries, with the id of a command of the plugin as its button (API 0.9).
-    Message {
-        text: String,
-        command: String,
-    },
-    /// Bytes of an entry (API 0.9); `end`: the entry ends with them.
-    Bytes {
-        bytes: super::Blob,
-        end: bool,
-    },
 }
 
 impl std::fmt::Debug for Provided {
@@ -101,12 +73,6 @@ impl std::fmt::Debug for Provided {
             Provided::Text { text, editable, .. } => write!(f, "Text({} bytes, editable: {editable})", text.len()),
             Provided::Saved => write!(f, "Saved"),
             Provided::Error(reason) => write!(f, "Error({reason:?})"),
-            Provided::Entries(e) => write!(f, "Entries({} entries)", e.len()),
-            Provided::Level(l) => write!(f, "Level({:?}, profile {:?})", l.title, l.profile),
-            Provided::Pending => write!(f, "Pending"),
-            Provided::Path(segments) => write!(f, "Path({segments:?})"),
-            Provided::Message { text, command } => write!(f, "Message({text:?}, {command:?})"),
-            Provided::Bytes { bytes, end } => write!(f, "Bytes({bytes:?}, end: {end})"),
         }
     }
 }

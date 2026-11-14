@@ -48,8 +48,8 @@ pub const VIRTUAL_FOLDER_COLUMN: u32 = 1 << 0;
 /// file operation that touched the real paths of the items, filemar asks the plugin for the items again
 /// (`PROVIDE_REFRESH`).
 pub const VIRTUAL_EDITABLE: u32 = 1 << 1;
-/// All virtual folder flags this API version knows ([`super::VIRTUAL_CACHE`]: API 0.9).
-pub const VIRTUAL_ALL: u32 = VIRTUAL_FOLDER_COLUMN | VIRTUAL_EDITABLE | super::VIRTUAL_CACHE;
+/// All virtual folder flags this API version knows.
+pub const VIRTUAL_ALL: u32 = VIRTUAL_FOLDER_COLUMN | VIRTUAL_EDITABLE;
 
 /// A virtual folder of the plugin; see the module docs. Without [`VIRTUAL_EDITABLE`] it is read-only: nothing can be
 /// created, pasted, renamed or deleted in it. Nothing can be created or pasted in any virtual folder.
@@ -76,16 +76,4 @@ pub struct FmVirtualFolder {
     /// The view when a list shows the folder for the first time: `VIEW_*`; `VIEW_DEFAULT`: the list's view stays
     /// (API 0.5).
     pub view: u32,
-    /// API 0.9, required from 0.9 on: the folder is a virtual file system ([`super::vfs`]) whose addresses start
-    /// with this scheme and `://` (`sftp`, `tags`): lowercase ASCII letters, digits, `+`, `-` and `.`, starting with
-    /// a letter, at most 32 bytes. The first plugin to register a scheme keeps it; filemar refuses a later
-    /// registration of it with a warning naming the plugin that owns it.
-    pub scheme: FmStr,
-    /// API 0.9: what joins the segments of the folder's addresses (`/` for SFTP, `\` for a registry, `.` for SQL);
-    /// not empty, at most 8 bytes.
-    pub separator: FmStr,
-    /// API 0.9, required from 0.9 on: the id of a registered profile ([`super::FmProfile`]) for the levels that
-    /// name none. `sort`, `sort_order`, `group_by`, `view` and the flags [`VIRTUAL_FOLDER_COLUMN`] and
-    /// [`VIRTUAL_EDITABLE`] are the profile's matter then and must be empty / zero here.
-    pub profile: FmStr,
 }

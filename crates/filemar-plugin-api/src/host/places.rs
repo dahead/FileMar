@@ -61,15 +61,11 @@ impl Host {
             title: FmStr::new(folder.title),
             icon: FmStr::new(folder.icon),
             flags: (if folder.folder_column { abi::VIRTUAL_FOLDER_COLUMN } else { 0 })
-                | (if folder.editable { abi::VIRTUAL_EDITABLE } else { 0 })
-                | (if folder.cache { abi::VIRTUAL_CACHE } else { 0 }),
+                | (if folder.editable { abi::VIRTUAL_EDITABLE } else { 0 }),
             sort: FmStr::new(&sort),
             sort_order: if descending { abi::SORT_DESCENDING } else { abi::SORT_ASCENDING },
             group_by: FmStr::new(folder.group_by),
             view: folder.view.map_or(abi::VIEW_DEFAULT, |v: View| v as u32),
-            scheme: FmStr::new(folder.scheme),
-            separator: FmStr::new(folder.separator),
-            profile: FmStr::new(folder.profile),
         };
         // SAFETY: valid table; `raw` and its strings live for the call.
         check(unsafe { (self.api.register_virtual_folder)(self.api.host, &raw) })

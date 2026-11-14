@@ -168,7 +168,7 @@ impl Drop for Fetched {
 }
 
 /// Size and time of the last change of the entry a copy was made of.
-type Version = (u64, i64);
+type Version = u64;
 
 struct Slot {
     version: Version,
@@ -213,7 +213,7 @@ fn copy_of(path: &Path, stop: &dyn Fn() -> bool) -> Result<Arc<Fetched>, StreamE
     let address = path.to_str().ok_or_else(|| StreamError::NotRunning(String::new()))?;
     let stat = super::stream::stat(path, stop)?;
     let fresh = || Fetched::new(path).map(Arc::new).map_err(|e| StreamError::Failed(e.to_string()));
-    let Some(version) = stat.size().zip(stat.modified()) else { return fresh() };
+    let Some(version) = stat.version() else { return fresh() };
     let have = with(|cache| {
         cache.clock += 1;
         let clock = cache.clock;
@@ -296,7 +296,7 @@ mod tests {
         let mut cache = Cache::default();
         let held = copy(BUDGET / 2);
         let mut add = |address: &str, copy: Arc<Fetched>, used| {
-            cache.slots.insert(address.to_owned(), Slot { version: (0, 0), copy, used });
+            cache.slots.insert(address.to_owned(), Slot { version: 0, copy, used });
         };
         add("held", held.clone(), 1);
         add("old", copy(BUDGET / 2), 2);

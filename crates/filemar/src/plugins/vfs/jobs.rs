@@ -1,10 +1,10 @@
-//! Reads of levels of virtual file systems, shared by the lists that ask for the same level while it is read: the
-//! first list starts the job ([`ProviderClient::job`]), later ones join it and get every answer delivered so far,
-//! then the rest (progress only as it comes). A read is known by its level only while it runs. When the last list
-//! waiting for it leaves, the plugin hears `EVENT_JOB_CANCELLED`. [`ask`] runs a job with one answer (the
-//! description of a level, an address).
+//! Requests to plugins about their nodes ([`Ask`]). The children of a container are read once for all the lists
+//! that ask for them while they are read: the first list starts the job ([`ProviderClient::job`]), later ones join
+//! it and get every answer delivered so far, then the rest (progress only as it comes). A read is known by its
+//! container only while it runs. When the last list waiting for it leaves, the plugin hears `EVENT_JOB_CANCELLED`.
+//! [`ask`] runs a job with one answer (a description, an address).
 
-use filemar_plugin_host::client::{CallId, JobControl, JobMsg, ProvideRequest, Provided, ProviderClient};
+use filemar_plugin_host::client::{Answer, Ask, AskWhat, CallId, JobControl, JobMsg, ProviderClient};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -58,8 +58,15 @@ impl Drop for Subscription {
     }
 }
 
-/// Reads the level `path` of `plugin` with `request`, or joins the read of it that runs.
-pub fn read(client: &ProviderClient, plugin: &str, path: &str, request: ProvideRequest) -> Subscription {
+/// The plugin of the node `path` and the request `what` about it; `None` when `path` names no node.
+pub fn about(path: &std::path::Path, what: AskWhat) -> Option<(&str, Ask)> {
+    let node = filemar_core::virtual_folder::vfs_level(path)?;
+    let chain = filemar_core::chain::segment_list(node.argument);
+    Some((node.plugin, Ask { root: node.folder.to_owned(), chain, what }))
+}
+
+/// Reads the children of the container `path` of `plugin` with `ask`, or joins the read of them that runs.
+pub fn read(client: &ProviderClient, plugin: &str, path: &str, ask: Ask) -> Subscription {
     let (tx, rx) = channel();
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let subscription = Subscription { rx, path: path.to_owned(), id, client: client.clone() };
@@ -74,7 +81,7 @@ pub fn read(client: &ProviderClient, plugin: &str, path: &str, request: ProvideR
     if joined.is_some() {
         return subscription;
     }
-    let (call, answers) = client.job(plugin, request);
+    let (call, answers) = client.job(plugin, ask);
     with(|jobs| jobs.insert(path.to_owned(), Job { call, seen: Vec::new(), waiting: vec![(id, tx)] }));
     let path = path.to_owned();
     let spawned = std::thread::Builder::new().name("vfs-read".into()).spawn(move || forward(&path, call, &answers));
@@ -88,8 +95,7 @@ pub fn read(client: &ProviderClient, plugin: &str, path: &str, request: ProvideR
 fn forward(path: &str, call: CallId, answers: &Receiver<JobMsg>) {
     for msg in answers {
         let last = match &msg {
-            JobMsg::Answer(answer) => !matches!(answer, Some(Provided::Pending)),
-            JobMsg::Later { done, .. } => *done,
+            JobMsg::Answer { done, .. } => *done,
             JobMsg::Progress(_) => false,
         };
         let progress = matches!(msg, JobMsg::Progress(_));
@@ -121,24 +127,18 @@ fn forward(path: &str, call: CallId, answers: &Receiver<JobMsg>) {
 const POLL: Duration = Duration::from_millis(50);
 
 /// Runs a job of `plugin` that has one answer and waits for it – as long as the plugin needs (it may show a
-/// password form first): call it from a worker. `Ok(None)`: the plugin answered nothing; `Err`: it does not run,
-/// stopped, or `stop` became true (the plugin hears `EVENT_JOB_CANCELLED`).
-pub fn ask(
-    client: &ProviderClient,
-    plugin: &str,
-    request: ProvideRequest,
-    stop: &dyn Fn() -> bool,
-) -> Result<Option<Provided>, ()> {
-    let (call, answers) = client.job(plugin, request);
+/// password form first): call it from a worker. `Ok(None)`: the plugin does not answer such requests; `Err`: it
+/// does not run, stopped, or `stop` became true (the plugin hears `EVENT_JOB_CANCELLED`).
+pub fn ask(client: &ProviderClient, plugin: &str, ask: Ask, stop: &dyn Fn() -> bool) -> Result<Option<Answer>, ()> {
+    let (call, answers) = client.job(plugin, ask);
     loop {
         if stop() {
             client.control_job(call, JobControl::Cancel);
             return Err(());
         }
         match answers.recv_timeout(POLL) {
-            Ok(JobMsg::Answer(Some(Provided::Pending)) | JobMsg::Progress(_)) => {}
-            Ok(JobMsg::Answer(data) | JobMsg::Later { data, .. }) => return Ok(data),
-            Err(RecvTimeoutError::Timeout) => {}
+            Ok(JobMsg::Answer { answer, .. }) => return Ok(answer),
+            Ok(JobMsg::Progress(_)) | Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return Err(()),
         }
     }

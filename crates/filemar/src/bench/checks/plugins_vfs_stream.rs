@@ -22,6 +22,8 @@ const BLOB: u64 = 3 * MIB + 123;
 const REEL: u64 = 5 * MIB / 2;
 const SPEED: u64 = 256 * MIB;
 const EVENTS: &str = "events.txt";
+/// The fixture's node type of the nodes of `data`.
+const DATA_FILE: &str = "data-file";
 const RESULT: &str = "read-result.txt";
 
 /// What the worker found: a check (name, passed, detail) or a note.
@@ -50,7 +52,7 @@ fn read_all(path: &Path, offset: u64) -> Result<Vec<u8>, String> {
 }
 
 fn write_all(path: &Path, bytes: &[u8]) -> Result<(), StreamError> {
-    let mut writer = Writer::create(path, || false)?;
+    let mut writer = Writer::create(path, DATA_FILE, || false)?;
     for part in bytes.chunks(300_000) {
         writer.write_chunk(part)?;
     }
@@ -79,12 +81,9 @@ fn work(storage: &Path) -> Vec<Line> {
     let (blob, reel) = (at(&["data", "blob.bin"]), at(&["tape", "reel.bin"]));
 
     let stat = stream::stat(&blob, &|| false);
-    let got = stat.as_ref().map(|s| (s.kind(), s.size(), s.modified())).map_err(StreamError::text);
-    check(
-        "A plugin states the metadata of one entry",
-        got == Ok((0, Some(BLOB), Some(1_700_000_000))),
-        format!("{got:?}"),
-    );
+    let got = stat.as_ref().map(|s| (s.node_type(), s.is_container(), s.value(0))).map_err(StreamError::text);
+    let size = filemar_plugin_host::client::Value::Number(BLOB as i64);
+    check("A plugin states one node with its type and values", got == Ok((DATA_FILE, false, size)), format!("{got:?}"));
     let missing = stream::stat(&at(&["data", "nothing"]), &|| false).map(|_| ());
     let ok = missing == Err(StreamError::Failed("No such entry".into()));
     check("The plugin's error for a missing entry reaches filemar", ok, format!("{missing:?}"));
@@ -117,7 +116,7 @@ fn work(storage: &Path) -> Vec<Line> {
         written.is_ok() && back.as_ref() == Ok(&content) && logged(storage, &format!("finished out.bin {REEL}")) == 1;
     check("An entry is written in chunks and read back", ok, format!("{written:?} {:?}", back.map(|b| b.len())));
     let gone = at(&["data", "gone.bin"]);
-    let dropped = Writer::create(&gone, || false).and_then(|mut w| w.write_chunk(&bytes(0..2 * MIB)));
+    let dropped = Writer::create(&gone, DATA_FILE, || false).and_then(|mut w| w.write_chunk(&bytes(0..2 * MIB)));
     let discarded = logged_soon(storage, "discarded gone.bin");
     let left = stream::stat(&gone, &|| false).map(|_| ());
     let ok = dropped.is_ok() && discarded && left.is_err();
@@ -201,7 +200,7 @@ fn throughput(lines: &mut Vec<Line>) {
     lines.push(Line::Check("256 MiB are read through the socket", true, String::new()));
     let block = vec![0x5a; 1 << 20];
     let started = Instant::now();
-    let written = Writer::create(&at(&["data", "sink.bin"]), || false).and_then(|mut writer| {
+    let written = Writer::create(&at(&["data", "sink.bin"]), DATA_FILE, || false).and_then(|mut writer| {
         for _ in 0..SPEED / MIB {
             writer.write_chunk(&block)?;
         }

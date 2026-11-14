@@ -131,7 +131,7 @@ impl Host {
     /// Shows a dialog in the window the user works in; the answer comes as [`crate::Event::Dialog`] with the
     /// returned id.
     pub fn show_dialog(&self, dialog: &Dialog<'_>) -> Result<DialogId, Error> {
-        let (mut form, mut flags): (&[crate::Field<'_>], u32) = (&[], 0);
+        let (mut form, mut flags): (&[crate::FormField<'_>], u32) = (&[], 0);
         let (kind, title, text, buttons, value, placeholder, choices, selected, level) = match *dialog {
             Dialog::Message { title, text, error } => {
                 let level = if error { abi::LOG_ERROR } else { abi::LOG_INFO };

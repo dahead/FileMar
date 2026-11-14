@@ -1,38 +1,40 @@
-//! 26.2 / 26.3: an in-memory file system, folder `mem` with the scheme `memfs` and the separator `/`, whose levels
-//! filemar keeps (`cache`). Every request is logged to `events.txt` in the plugin's storage folder – `asked
-//! <segments joined by |>` for entries, `described <segments>` for descriptions –, and so are a cancelled read of
-//! `slow`, released levels and the message's button:
+//! 26.2 / 26.3 / 26.5: an in-memory hierarchy of files, the root `mem` with the scheme `memfs` and the separator
+//! `/`, whose children filemar keeps (`cache`). Its nodes are files and folders of the SDK's file set, with a
+//! field "Kind" of the plugin's own. Every request is logged to `events.txt` in the plugin's storage folder –
+//! `asked <chain joined by |>` for children, `described <chain>` for descriptions –, and so are a cancelled read
+//! of `slow`, released containers and the message's button:
 //!
 //! - the top: `docs`, `slow`, `offline`, `dup`, `big`, `odd`, `flat`, `watch`, `data`, `tape` (folders),
-//!   `readme.txt` (12 bytes, dated), `nosize` (no size, no times), `.hidden` (hidden); the profile `plain`: Name, Size, Date modified and
-//!   the plugin's "Kind", shown as details;
-//! - `docs` (titled "Documents", status "3 documents", `b.md` selected on a visit): `a.txt` (described with the
-//!   address `mem:docs>a.txt`), `b.md` and `real`, a folder entry with the storage folder as real path;
-//! - `slow`: described and listed later from threads: 3 entries after 300 ms, progress (3 of 5, "s3"), 2 more
+//!   `readme.txt` (12 bytes, dated), `nosize` (no size, no times), `.hidden` (hidden); the profile `plain`: Size,
+//!   Date modified and "Kind", shown as details;
+//! - `docs` (titled "Documents", status "3 documents", `b.md` selected on a visit; the profile `docs`: as `plain`
+//!   plus "Target", a field of the kind path): `a.txt` (described with the address `mem:docs>a.txt`), `b.md` and
+//!   `real`, a folder that stands for the storage folder;
+//! - `slow`: described and listed later from threads: 3 nodes after 300 ms, progress (3 of 5, "s3"), 2 more
 //!   after another 300 ms;
 //! - `offline`: the message "Not connected" with the button of the command `connect`;
 //! - `dup`: names the id `x` twice; `big`: 100,000 files; `odd`: folders with the ids "", ".", ".." and "a/b",
-//!   each a level titled `in "<id>"` with one file;
-//! - `flat` (profile `flat`: Name, Folder, Kind; sorted by name, descending): `top.txt` in the level, `deep.txt`
-//!   in the chain `docs`, and the folder `x` in the chain `odd`, `a/b`, whose level lists `found`;
-//! - `watch` (profile `watch`: Name; status "v1"): `w1`, `w2`;
-//! - typed addresses: `memfs://a/b` from the top, else relative to the shown level (`..` up, `.` stays).
+//!   each titled `in "<id>"` with one file;
+//! - `flat` (profile `flat`: Location and Kind; sorted by the label, descending): `top.txt` as a child, `deep.txt`
+//!   in the chain `docs`, and the folder `x` in the chain `odd`, `a/b`, whose children are `found`;
+//! - `watch` (profile `watch`: no fields; status "v1"): `w1`, `w2`;
+//! - typed addresses: `memfs://a/b` from the top, else relative to the shown container (`..` up, `.` stays).
 //!
-//! Commands: `touch` changes the top level through `entries_changed` (adds `new.txt`, `readme.txt` grows to 99
-//! bytes, `nosize` goes); `held` writes the held levels to `held.txt`; `describe` changes the description of
-//! `watch` (titled "Watched", status "v2", `w2` selected); `reprofile` registers the profile `watch` again with
-//! Name and Size; `where` writes what the focused item's path names to `address.txt` (`<folder>:<segments joined by
-//! |>`, or `real`).
+//! Commands: `touch` changes the top through `nodes_changed` (adds `new.txt`, `readme.txt` grows to 99 bytes,
+//! `nosize` goes); `held` writes the held containers to `held.txt`; `describe` changes the description of `watch`
+//! (titled "Watched", status "v2", `w2` selected); `reprofile` registers the profile `watch` again with Size;
+//! `where` writes what the focused item's path names to `address.txt` (`<root>:<chain joined by |>`, or `real`).
 
+use filemar_plugin_api::files::{self, FILE, FOLDER as DIR, MODIFIED, SIZE};
 use filemar_plugin_api::{
-    Column, Command, Entry, Event, Host, Invocation, LevelInfo, Profile, ProvideReason, ProvideRequest, Provided, View,
-    VirtualFolder,
+    Address, Answer, Children, ChildrenRequest, Command, DescribeRequest, Description, Event, Field, FieldKind, Host,
+    Invocation, Node, NodeChanges, Profile, ResolveRequest, Root, Value, View,
 };
 use std::io::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-pub const FOLDER: &str = "mem";
+pub const ROOT: &str = "mem";
 const EVENTS: &str = "events.txt";
 const HELD: &str = "held.txt";
 const ADDRESS: &str = "address.txt";
@@ -41,7 +43,9 @@ const ADDRESS: &str = "address.txt";
 static SLOW_JOB: AtomicU64 = AtomicU64::new(0);
 
 pub fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
-    host.register_column(&Column { id: "kind", title: "Kind", ..Column::default() })?;
+    files::register(host, files::Contents::default())?;
+    host.register_field(&Field { id: "kind", title: "Kind", sort: true, ..Field::default() })?;
+    host.register_field(&Field { id: "target", title: "Target", kind: FieldKind::Path, ..Field::default() })?;
     let commands = [
         ("connect", "Connect"),
         ("touch", "VFS touch"),
@@ -54,25 +58,27 @@ pub fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
     for (id, title) in commands {
         host.register_command(&Command { id, title, ..Command::default() })?;
     }
-    let plain = ["name", "size", "modified", "plugin:kind"];
-    host.register_profile(&Profile { id: "plain", columns: &plain, view: Some(View::Details), ..Profile::default() })?;
-    let flat = ["name", "folder", "plugin:kind"];
+    let plain = [SIZE, MODIFIED, "kind"];
+    host.register_profile(&Profile { id: "plain", fields: &plain, view: Some(View::Details), ..Profile::default() })?;
+    host.register_profile(&Profile { id: "docs", fields: &[SIZE, MODIFIED, "kind", "target"], ..Profile::default() })?;
     host.register_profile(&Profile {
         id: "flat",
-        columns: &flat,
-        sort: "name",
+        fields: &["kind"],
+        sort: filemar_plugin_api::abi::SORT_BY_LABEL,
         descending: true,
+        location_column: true,
         ..Profile::default()
     })?;
-    host.register_profile(&Profile { id: "watch", columns: &["name"], ..Profile::default() })?;
-    host.register_virtual_folder(&VirtualFolder {
-        id: FOLDER,
+    host.register_profile(&Profile { id: "watch", ..Profile::default() })?;
+    host.register_root(&Root {
+        id: ROOT,
         title: "Memory",
         scheme: "memfs",
         separator: "/",
-        cache: true,
+        node_type: DIR,
         profile: "plain",
-        ..VirtualFolder::default()
+        cache: true,
+        ..Root::default()
     })
 }
 
@@ -84,22 +90,28 @@ pub fn log(host: &Host, line: &str) {
     }
 }
 
+/// The path of the node `chain` of the root.
+pub fn path(host: &Host, chain: &[&str]) -> String {
+    let address = Address { root: ROOT.to_owned(), chain: chain.iter().map(|id| (*id).to_owned()).collect() };
+    host.node_path(&address).unwrap_or_default()
+}
+
 pub fn invoke(host: &Host, invocation: &Invocation<'_>) -> bool {
     match invocation.command() {
         "connect" => log(host, "connected"),
         "hostread" => crate::stream::host_read(host),
         "touch" => touch(host),
         "held" => {
-            let held = host.held_folders().unwrap_or_default();
+            let held = host.held_nodes().unwrap_or_default();
             let _ = std::fs::write(host.storage_dir().join(HELD), held.join("\n"));
         }
         "describe" => describe_watch(host),
         "reprofile" => {
-            let _ = host.register_profile(&Profile { id: "watch", columns: &["name", "size"], ..Profile::default() });
+            let _ = host.register_profile(&Profile { id: "watch", fields: &[SIZE], ..Profile::default() });
         }
         "where" => {
-            let text = match invocation.focused().and_then(|path| host.address(path)) {
-                Some(address) => format!("{}:{}", address.folder, address.segments.join("|")),
+            let text = match invocation.focused().and_then(|path| host.node_address(path)) {
+                Some(address) => format!("{}:{}", address.root, address.chain.join("|")),
                 None => "real".to_owned(),
             };
             let _ = std::fs::write(host.storage_dir().join(ADDRESS), text);
@@ -113,92 +125,98 @@ pub fn event(host: &Host, event: &Event<'_>) {
     match event {
         Event::JobCancelled { job } if *job == SLOW_JOB.load(Ordering::Relaxed) => log(host, "cancelled slow"),
         Event::JobCancelled { job } => crate::stream::cancelled(host, *job),
-        Event::FolderReleased { path } => log(host, &format!("released {path}")),
+        Event::NodeReleased { path } => log(host, &format!("released {path}")),
         _ => {}
     }
 }
 
-fn file(id: &str, size: Option<u64>, kind: &str) -> Entry {
-    Entry { size, modified: size.map(|_| 1_700_000_000), cells: vec![kind.into()], ..Entry::file(id) }
+/// A file with the values of the profile `plain`: size, date modified, kind.
+fn file(id: &str, size: Option<u64>, kind: &str) -> Node {
+    let dated = size.map_or(Value::None, |_| files::time(1_700_000_000));
+    Node::new(FILE, id).with([size.map_or(Value::None, files::size), dated, kind.into()])
 }
 
-fn folder(id: &str, label: &str) -> Entry {
-    Entry { label: label.into(), cells: vec!["folder".into()], ..Entry::folder(id) }
+/// A folder with the values of the profile `plain`.
+fn folder(id: &str, label: &str) -> Node {
+    Node { label: label.into(), ..Node::new(DIR, id).with([Value::None, Value::None, "folder".into()]) }
 }
 
-fn top() -> Vec<Entry> {
+fn top() -> Vec<Node> {
     let folders = ["docs", "slow", "offline", "dup", "big", "odd", "flat", "watch", "data", "tape"];
-    let mut v: Vec<Entry> = folders.iter().map(|id| folder(id, "")).collect();
+    let mut v: Vec<Node> = folders.iter().map(|id| folder(id, "")).collect();
     v.push(file("readme.txt", Some(12), "text"));
-    v.push(Entry { cells: vec!["unknown".into()], ..Entry::file("nosize") });
-    v.push(Entry { hidden: true, ..file(".hidden", Some(1), "text") });
+    v.push(file("nosize", None, "unknown"));
+    v.push(Node { hidden: true, ..file(".hidden", Some(1), "text") });
     v
 }
 
-pub fn provide(host: &Host, request: &ProvideRequest<'_>) -> Option<Provided> {
-    match request.reason {
-        Some(ProvideReason::Resolve) => Some(resolve(request)),
-        Some(ProvideReason::Level) => describe(host, request),
-        _ => Some(entries(host, request)),
-    }
+fn ids(chain: &[String]) -> Vec<&str> {
+    chain.iter().map(String::as_str).collect()
 }
 
-/// The description of a chain.
-fn describe(host: &Host, request: &ProvideRequest<'_>) -> Option<Provided> {
-    log(host, &format!("described {}", request.segments.join("|")));
-    let titled = |title: &str| LevelInfo { title: title.into(), ..LevelInfo::default() };
-    Some(Provided::Level(match request.segments.as_slice() {
-        ["docs"] => {
-            let selected = host.entries_path(FOLDER, &["docs", "b.md"]).into_iter().collect();
-            LevelInfo { status: "3 documents".into(), selected, ..titled("Documents") }
-        }
-        ["docs", "a.txt"] => LevelInfo { address: "mem:docs>a.txt".into(), ..LevelInfo::default() },
+/// What a node says about itself.
+pub fn describe(host: &Host, request: &DescribeRequest) -> Answer<Description> {
+    let chain = ids(&request.node.chain);
+    log(host, &format!("described {}", chain.join("|")));
+    let titled = |title: &str| Description { title: title.into(), ..Description::default() };
+    Answer::Now(match chain.as_slice() {
+        ["docs"] => Description {
+            status: "3 documents".into(),
+            profile: "docs".into(),
+            selected: vec![path(host, &["docs", "b.md"])],
+            ..titled("Documents")
+        },
+        ["docs", "a.txt"] => Description { address: "mem:docs>a.txt".into(), ..Description::default() },
         ["slow"] => {
             // A description may come later too.
             let (host, job) = (*host, request.job);
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(50));
-                let _ = host.job_answer(job, &Provided::Level(titled("Slow")), true);
+                let _ = host.answer_description(job, &titled("Slow"));
             });
-            return Some(Provided::Pending);
+            return Answer::Later;
         }
         ["odd", id] => titled(&format!("in {id:?}")),
-        ["flat"] => LevelInfo { profile: "flat".into(), ..LevelInfo::default() },
-        ["watch"] => LevelInfo { profile: "watch".into(), status: "v1".into(), ..LevelInfo::default() },
+        ["flat"] => Description { profile: "flat".into(), ..Description::default() },
+        ["watch"] => Description { profile: "watch".into(), status: "v1".into(), ..Description::default() },
         // Nothing: every field at its default.
-        other => LevelInfo { profile: crate::stream::profile(other)?.into(), ..LevelInfo::default() },
-    }))
+        other => {
+            Description { profile: crate::stream::profile(other).unwrap_or_default().into(), ..Description::default() }
+        }
+    })
 }
 
-/// The entries of a level.
-fn entries(host: &Host, request: &ProvideRequest<'_>) -> Provided {
-    log(host, &format!("asked {}", request.segments.join("|")));
-    Provided::Entries(match request.segments.as_slice() {
+/// The children of a container.
+pub fn children(host: &Host, request: &ChildrenRequest) -> Answer<Children> {
+    let chain = ids(&request.node.chain);
+    log(host, &format!("asked {}", chain.join("|")));
+    let kind = |id: &str, kind: &str| Node::new(FILE, id).with([kind.into()]);
+    Answer::Now(Children::Nodes(match chain.as_slice() {
         [] => top(),
         ["docs"] => {
             let real = host.storage_dir().to_string_lossy().into_owned();
-            vec![
-                file("a.txt", Some(3), "text"),
-                file("b.md", Some(5), "markdown"),
-                Entry { real_path: real, ..folder("real", "") },
-            ]
+            let mut target = folder("real", "");
+            target.values.push(real.into());
+            vec![file("a.txt", Some(3), "text"), file("b.md", Some(5), "markdown"), target]
         }
         ["slow"] => {
             let (host, job) = (*host, request.job);
             SLOW_JOB.store(job, Ordering::Relaxed);
             std::thread::spawn(move || {
-                let batch = |range: std::ops::RangeInclusive<u64>| {
-                    Provided::Entries(range.map(|i| file(&format!("s{i}"), Some(i), "slow")).collect())
+                let batch = |range: std::ops::RangeInclusive<u64>| -> Vec<Node> {
+                    range.map(|i| file(&format!("s{i}"), Some(i), "slow")).collect()
                 };
                 std::thread::sleep(Duration::from_millis(300));
-                let _ = host.job_answer(job, &batch(1..=3), false);
+                let _ = host.answer_nodes(job, &batch(1..=3), false);
                 let _ = host.job_progress(job, Some(0.6), 3, 5, "s3");
                 std::thread::sleep(Duration::from_millis(300));
-                let _ = host.job_answer(job, &batch(4..=5), true);
+                let _ = host.answer_nodes(job, &batch(4..=5), true);
             });
-            return Provided::Pending;
+            return Answer::Later;
         }
-        ["offline"] => return Provided::Message { text: "Not connected".into(), command: "connect".into() },
+        ["offline"] => {
+            return Answer::Now(Children::Message { text: "Not connected".into(), command: "connect".into() });
+        }
         ["dup"] => vec![file("x", None, ""), file("y", None, ""), file("x", None, "")],
         ["big"] => (0..100_000).map(|i| file(&format!("item-{i:06}.dat"), Some(i), "big")).collect(),
         ["odd"] => {
@@ -207,62 +225,60 @@ fn entries(host: &Host, request: &ProvideRequest<'_>) -> Provided {
         }
         ["odd", _] => vec![file("inside", Some(1), "text")],
         ["flat"] => vec![
-            file("top.txt", Some(1), "text"),
-            Entry { chain: vec!["docs".into()], ..file("deep.txt", Some(2), "text") },
-            Entry { chain: vec!["odd".into(), "a/b".into()], ..folder("x", "") },
+            kind("top.txt", "text"),
+            Node { chain: vec!["docs".into()], ..kind("deep.txt", "text") },
+            Node { chain: vec!["odd".into(), "a/b".into()], ..Node::new(DIR, "x").with(["folder".into()]) },
         ],
         ["flat", "odd", "a/b", "x"] => vec![file("found", Some(1), "text")],
-        ["watch"] => vec![file("w1", Some(1), "text"), file("w2", Some(2), "text")],
-        other => match crate::stream::entries(other) {
-            Some(entries) => entries,
-            None => return Provided::Error("No such folder".into()),
+        ["watch"] => vec![Node::new(FILE, "w1").with([files::size(1)]), Node::new(FILE, "w2").with([files::size(2)])],
+        other => match crate::stream::children(other) {
+            Some(nodes) => nodes,
+            None => return Answer::Error("No such folder".into()),
         },
-    })
+    }))
 }
 
-/// A typed address: `memfs://a/b` from the top, else relative to the shown level.
-fn resolve(request: &ProvideRequest<'_>) -> Provided {
+/// A typed address: `memfs://a/b` from the top, else relative to the shown container.
+pub fn resolve(request: &ResolveRequest<'_>) -> Answer<Address> {
     let (mut chain, rest): (Vec<String>, &str) = match request.text.strip_prefix("memfs://") {
         Some(rest) => (Vec::new(), rest),
-        None => (request.segments.iter().map(|s| (*s).to_owned()).collect(), request.text),
+        None => (request.base.chain.clone(), request.text),
     };
     for part in rest.split('/').filter(|p| !p.is_empty()) {
         match part {
             "." => {}
             ".." => {
                 if chain.pop().is_none() {
-                    return Provided::Error("There is nothing above the top.".into());
+                    return Answer::Error("There is nothing above the top.".into());
                 }
             }
             part => chain.push(part.to_owned()),
         }
     }
-    Provided::Path(chain)
+    Answer::Now(Address { root: ROOT.to_owned(), chain })
 }
 
-/// Changes the top level in place.
+/// Changes the top in place.
 fn touch(host: &Host) {
-    let Ok(top) = host.entries_path(FOLDER, &[]) else { return };
     let added = [file("new.txt", Some(7), "text")];
     let changed = [file("readme.txt", Some(99), "text")];
-    let Ok(gone) = host.entries_path(FOLDER, &["nosize"]) else { return };
-    if let Err(e) = host.entries_changed(&top, &added, &changed, &[&gone]) {
+    let gone = path(host, &["nosize"]);
+    let changes = NodeChanges { added: &added, changed: &changed, removed: &[&gone] };
+    if let Err(e) = host.nodes_changed(&path(host, &[]), &changes) {
         log(host, &format!("touch failed: {e}"));
     }
 }
 
-/// Describes the level `watch` anew.
+/// Describes the container `watch` anew.
 fn describe_watch(host: &Host) {
-    let Ok(watch) = host.entries_path(FOLDER, &["watch"]) else { return };
-    let selected = host.entries_path(FOLDER, &["watch", "w2"]).into_iter().collect();
-    let level = LevelInfo {
+    let description = Description {
         title: "Watched".into(),
         status: "v2".into(),
         profile: "watch".into(),
-        selected,
-        ..LevelInfo::default()
+        selected: vec![path(host, &["watch", "w2"])],
+        ..Description::default()
     };
-    if let Err(e) = host.level_changed(&watch, &level) {
+    if let Err(e) = host.description_changed(&path(host, &["watch"]), &description) {
         log(host, &format!("describe failed: {e}"));
     }
 }

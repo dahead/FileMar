@@ -1,7 +1,6 @@
-//! The contents of entries of virtual file systems (API 0.9): one entry's metadata ([`stat`]), reading
-//! ([`Reader`]) and writing ([`Writer`]) in chunks over the IPC, and one range for a plugin's `read` ([`range`]).
-//! Every request is a job of the entry's plugin; what an entry allows comes from the profile of its level
-//! (`CAN_READ`, `CAN_WRITE`, `CAN_SEEK`). Everything here blocks: call it from workers, never from the UI thread.
+//! What nodes hold (API 0.9): one node as its plugin states it now ([`stat`]), reading ([`Reader`]) and writing
+//! ([`Writer`]) in chunks over the IPC, and one range for a plugin's `read` ([`range`]). Every request is a job
+//! of the node's plugin; what a node allows comes from its node type (`CAN_READ`, `CAN_WRITE`, `CAN_SEEK`). Everything here blocks: call it from workers, never from the UI thread.
 
 mod reader;
 #[cfg(test)]
@@ -11,14 +10,10 @@ mod writer;
 pub use reader::Reader;
 pub use writer::Writer;
 
-use filemar_core::{chain, virtual_folder};
-use filemar_plugin_api::abi::{
-    CAN_READ, CAN_SEEK, CAN_WRITE, ENTRY_HAS_MODIFIED, ENTRY_HAS_SIZE, PROVIDE_READ, PROVIDE_STAT, PROVIDER_FOLDER,
-    STREAM_CHUNK_MAX,
-};
-use filemar_plugin_host::client::{
-    CallId, EntryList, JobControl, JobMsg, ProvideRequest, Provided, ProviderClient, Reply,
-};
+use filemar_plugin_api::abi::{CAN_READ, CAN_SEEK, CAN_WRITE, STREAM_CHUNK_MAX};
+use filemar_plugin_host::client::Value;
+use filemar_plugin_host::client::{Answer, Ask, AskWhat, CallId, JobControl, JobMsg, NodeList, ProviderClient, Reply};
+use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
@@ -33,7 +28,7 @@ const POLL: Duration = Duration::from_millis(50);
 pub enum StreamError {
     /// The entry's plugin does not run (its id), or the path names no entry.
     NotRunning(String),
-    /// The entry's level does not allow it (`reading`, else writing).
+    /// The node's type does not allow it (`reading`, else writing).
     Unsupported { reading: bool },
     /// The caller left.
     Stopped,
@@ -74,7 +69,7 @@ impl From<StreamError> for std::io::Error {
 
 /// Starts and cancels the jobs of one plugin (the plugin host; tests put a file system of their own behind it).
 pub trait Jobs: Send {
-    fn start(&self, request: ProvideRequest) -> (CallId, Receiver<JobMsg>);
+    fn start(&self, ask: Ask) -> (CallId, Receiver<JobMsg>);
     fn cancel(&self, call: CallId);
 }
 
@@ -85,8 +80,8 @@ struct Live {
 }
 
 impl Jobs for Live {
-    fn start(&self, request: ProvideRequest) -> (CallId, Receiver<JobMsg>) {
-        self.client.job(&self.plugin, request)
+    fn start(&self, ask: Ask) -> (CallId, Receiver<JobMsg>) {
+        self.client.job(&self.plugin, ask)
     }
 
     fn cancel(&self, call: CallId) {
@@ -94,62 +89,60 @@ impl Jobs for Live {
     }
 }
 
-/// An entry and the way to its plugin.
+/// A node and the way to its plugin.
 pub struct Target {
     jobs: Box<dyn Jobs>,
     /// The plugin's id.
     pub plugin: String,
-    folder: String,
-    path: String,
-    segments: Vec<String>,
-    /// `CAN_*` of the entry's level.
+    root: String,
+    chain: Vec<String>,
+    /// `CAN_*` of the node's type.
     pub capabilities: u32,
 }
 
 impl Target {
-    /// The entry `path` (its address) with the capabilities of the level it lies in.
-    pub fn of(path: &Path) -> Result<Target, StreamError> {
-        let none = || StreamError::NotRunning(String::new());
-        let (level, text) = virtual_folder::vfs_level(path).zip(path.to_str()).ok_or_else(none)?;
-        let not_running = || StreamError::NotRunning(level.plugin.to_owned());
-        let above = chain::parent(text, level.argument).ok_or_else(not_running)?;
-        let client = super::super::providers::client().ok_or_else(not_running)?;
-        // What the level offers is in its profile, which its description names: asked now when no list visited
-        // the level in this run.
-        let named = match super::levels::get(above) {
-            Some(described) => described.profile,
-            None => match super::address::describe(Path::new(above), &|| false) {
-                Ok(level) => {
-                    let level = level.unwrap_or_default();
-                    let described = super::levels::Described {
-                        title: level.title,
-                        address: level.address,
-                        status: level.status,
-                        profile: level.profile,
-                    };
-                    super::levels::set(above, described.clone());
-                    described.profile
-                }
-                Err(text) if text.is_empty() => return Err(not_running()),
-                Err(text) => return Err(StreamError::Failed(text)),
-            },
-        };
-        let profile = super::profiles::of_level_named(Path::new(above), &named).ok_or_else(not_running)?;
+    /// The node `path` with nothing allowed yet.
+    fn at(path: &Path) -> Result<Target, StreamError> {
+        let (plugin, ask) =
+            super::jobs::about(path, AskWhat::Stat).ok_or_else(|| StreamError::NotRunning(String::new()))?;
+        let client = super::super::providers::client().ok_or_else(|| StreamError::NotRunning(plugin.to_owned()))?;
         Ok(Target {
-            jobs: Box::new(Live { client, plugin: level.plugin.to_owned() }),
-            plugin: level.plugin.to_owned(),
-            folder: level.folder.to_owned(),
-            path: text.to_owned(),
-            segments: chain::segment_list(level.argument),
-            capabilities: profile.capabilities,
+            jobs: Box::new(Live { client, plugin: plugin.to_owned() }),
+            plugin: plugin.to_owned(),
+            root: ask.root,
+            chain: ask.chain,
+            capabilities: 0,
         })
     }
 
-    /// An entry behind `jobs` (tests).
+    /// The node `path` as its plugin states it now, with what its node type allows.
+    fn stated(path: &Path, stop: &dyn Fn() -> bool) -> Result<(Target, Stat), StreamError> {
+        let mut target = Target::at(path)?;
+        let flying = target.start(AskWhat::Stat);
+        let stat = match target.wait(&flying, stop)? {
+            Answer::Nodes(nodes) if nodes.len() == 1 => Stat { nodes },
+            _ => return Err(StreamError::NoAnswer(target.plugin.clone())),
+        };
+        target.capabilities = super::types::capabilities(&target.plugin, stat.node_type());
+        Ok((target, stat))
+    }
+
+    /// The node `path`, which its plugin is asked for; `stop` ends the wait early.
+    pub fn of(path: &Path, stop: &dyn Fn() -> bool) -> Result<Target, StreamError> {
+        Target::stated(path, stop).map(|(target, _)| target)
+    }
+
+    /// The node `path` of the node type `node_type` (an id of its plugin's), which need not exist yet.
+    pub fn of_type(path: &Path, node_type: &str) -> Result<Target, StreamError> {
+        let mut target = Target::at(path)?;
+        target.capabilities = super::types::capabilities(&target.plugin, node_type);
+        Ok(target)
+    }
+
+    /// A node behind `jobs` (tests).
     #[cfg(test)]
     pub fn with(jobs: Box<dyn Jobs>, capabilities: u32) -> Target {
-        let (plugin, folder, path) = ("test".to_owned(), "f".to_owned(), chain::path("test", "f", &["e"]));
-        Target { jobs, plugin, folder, path, segments: vec!["e".to_owned()], capabilities }
+        Target { jobs, plugin: "test".to_owned(), root: "f".to_owned(), chain: vec!["e".to_owned()], capabilities }
     }
 
     pub fn can_read(&self) -> bool {
@@ -164,59 +157,40 @@ impl Target {
         self.capabilities & CAN_SEEK != 0
     }
 
-    /// A request about the entry.
-    fn request(&self, reason: u32) -> ProvideRequest {
-        ProvideRequest {
-            provider: self.folder.clone(),
-            kind: PROVIDER_FOLDER,
-            path: self.path.clone(),
-            segments: self.segments.clone(),
-            reason,
-            ..ProvideRequest::default()
-        }
-    }
-
-    fn start(&self, request: ProvideRequest) -> Flying {
-        let (call, answers) = self.jobs.start(request);
+    /// Sends the request `what` about the node.
+    fn start(&self, what: AskWhat) -> Flying {
+        let (call, answers) = self.jobs.start(Ask { root: self.root.clone(), chain: self.chain.clone(), what });
         Flying { call, answers }
     }
 
     /// Asks for up to `length` bytes from `offset`.
     fn read(&self, offset: u64, length: usize) -> Flying {
-        let length = length.min(STREAM_CHUNK_MAX) as u64;
-        self.start(ProvideRequest { offset, length, ..self.request(PROVIDE_READ) })
+        self.start(AskWhat::Read { offset, length: length.min(STREAM_CHUNK_MAX) as u64 })
     }
 
     /// Waits for the one answer of `flying` as long as the plugin needs: until it answers, it stops, or `stop`
     /// is true (the plugin hears that the job is cancelled).
-    fn wait(&self, flying: &Flying, stop: &dyn Fn() -> bool) -> Result<Provided, StreamError> {
+    fn wait(&self, flying: &Flying, stop: &dyn Fn() -> bool) -> Result<Answer, StreamError> {
         loop {
             if stop() {
                 self.jobs.cancel(flying.call);
                 return Err(StreamError::Stopped);
             }
             match flying.answers.recv_timeout(POLL) {
-                Ok(JobMsg::Answer(Some(Provided::Pending)) | JobMsg::Progress(_)) => {}
-                Ok(
-                    JobMsg::Answer(Some(Provided::Error(text)))
-                    | JobMsg::Later { data: Some(Provided::Error(text)), .. },
-                ) => {
-                    return Err(StreamError::Failed(text));
-                }
-                Ok(JobMsg::Answer(Some(data)) | JobMsg::Later { data: Some(data), .. }) => return Ok(data),
-                Ok(JobMsg::Answer(None) | JobMsg::Later { data: None, .. }) => {
-                    return Err(StreamError::NoAnswer(self.plugin.clone()));
-                }
+                Ok(JobMsg::Progress(_)) => {}
+                Ok(JobMsg::Answer { answer: Some(Answer::Error(text)), .. }) => return Err(StreamError::Failed(text)),
+                Ok(JobMsg::Answer { answer: Some(answer), .. }) => return Ok(answer),
+                Ok(JobMsg::Answer { answer: None, .. }) => return Err(StreamError::NoAnswer(self.plugin.clone())),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Err(StreamError::NotRunning(self.plugin.clone())),
             }
         }
     }
 
-    /// The bytes of a read's answer (at most the `asked` ones) and whether the entry ends with them.
-    fn bytes(&self, answer: Provided, asked: u64) -> Result<(Vec<u8>, bool), StreamError> {
+    /// The bytes of a read's answer (at most the `asked` ones) and whether the node ends with them.
+    fn bytes(&self, answer: Answer, asked: u64) -> Result<(Vec<u8>, bool), StreamError> {
         match answer {
-            Provided::Bytes { bytes, end } if bytes.0.len() as u64 <= asked => {
+            Answer::Bytes { bytes, end } if bytes.0.len() as u64 <= asked => {
                 let end = end || bytes.0.is_empty();
                 Ok((bytes.0, end))
             }
@@ -231,45 +205,52 @@ struct Flying {
     answers: Receiver<JobMsg>,
 }
 
-/// What a plugin says about one entry.
+/// One node as its plugin states it now.
 #[derive(Clone, Debug)]
 pub struct Stat {
-    /// The one entry.
-    pub entries: Box<EntryList>,
+    /// The one node.
+    pub nodes: Box<NodeList>,
 }
 
 impl Stat {
-    /// `ENTRY_FILE` … `ENTRY_OTHER`.
-    pub fn kind(&self) -> u8 {
-        self.entries.entries[0].kind
+    /// The id of the node's type.
+    pub fn node_type(&self) -> &str {
+        self.nodes.node_type(0)
     }
 
-    /// The size in bytes, if the plugin knows it.
-    pub fn size(&self) -> Option<u64> {
-        (u32::from(self.entries.flags(0)) & ENTRY_HAS_SIZE != 0).then(|| self.entries.meta(0).0)
+    pub fn is_container(&self) -> bool {
+        self.nodes.is_container(0)
     }
 
-    /// Seconds since the Unix epoch of the last change, if the plugin knows it.
-    pub fn modified(&self) -> Option<i64> {
-        (u32::from(self.entries.flags(0)) & ENTRY_HAS_MODIFIED != 0).then(|| self.entries.meta(0).1)
+    /// The node's value for field `field` of its container's profile.
+    pub fn value(&self, field: usize) -> Value<'_> {
+        self.nodes.value(0, field)
+    }
+
+    /// A number that changes when one of the node's values does; `None` for a node without values, whose state
+    /// nothing tells.
+    pub fn version(&self) -> Option<u64> {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        let mut any = false;
+        for value in self.nodes.values_of(0) {
+            match value {
+                Value::None => 0u8.hash(&mut hasher),
+                Value::Text(text) => (1u8, text).hash(&mut hasher),
+                Value::Number(number) => (2u8, number).hash(&mut hasher),
+            }
+            any |= value != Value::None;
+        }
+        any.then(|| hasher.finish())
     }
 }
 
-/// The metadata of the entry `path`, asked from its plugin without listing its level.
+/// The node `path` as its plugin states it now, without reading the children of its container.
 pub fn stat(path: &Path, stop: &dyn Fn() -> bool) -> Result<Stat, StreamError> {
-    let target = Target::of(path)?;
+    let (target, stat) = Target::stated(path, stop)?;
     if !target.can_read() && !target.can_write() {
         return Err(StreamError::Unsupported { reading: true });
     }
-    stat_of(&target, stop)
-}
-
-fn stat_of(target: &Target, stop: &dyn Fn() -> bool) -> Result<Stat, StreamError> {
-    let flying = target.start(target.request(PROVIDE_STAT));
-    match target.wait(&flying, stop)? {
-        Provided::Entries(entries) if entries.len() == 1 => Ok(Stat { entries }),
-        _ => Err(StreamError::NoAnswer(target.plugin.clone())),
-    }
+    Ok(stat)
 }
 
 /// [`range`] as the reply to a plugin's `read`: the bytes, or why there are none.
@@ -282,11 +263,11 @@ pub fn reply(path: &Path, offset: u64, length: u64, stop: &dyn Fn() -> bool) -> 
     }
 }
 
-/// Up to `length` bytes from `offset` of the entry `path` and whether it ends with them, for another plugin's
-/// `read`: asked from the entry's plugin where its level can seek, else read from filemar's copy of the entry,
-/// which is read from the entry's start as far as the range needs. `stop`: the asking plugin no longer waits.
+/// Up to `length` bytes from `offset` of what the node `path` holds and whether it ends with them, for another
+/// plugin's `read`: asked from the node's plugin where its type can seek, else read from filemar's copy of it,
+/// which is read from the node's start as far as the range needs. `stop`: the asking plugin no longer waits.
 pub fn range(path: &Path, offset: u64, length: u64, stop: &dyn Fn() -> bool) -> Result<(Vec<u8>, bool), StreamError> {
-    let target = Target::of(path)?;
+    let target = Target::of(path, stop)?;
     if !target.can_read() {
         return Err(StreamError::Unsupported { reading: true });
     }

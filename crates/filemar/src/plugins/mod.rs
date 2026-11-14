@@ -124,8 +124,8 @@ pub enum Notice {
     EntriesChanged {
         plugin: String,
         path: String,
-        added: filemar_plugin_host::client::EntryList,
-        changed: filemar_plugin_host::client::EntryList,
+        added: filemar_plugin_host::client::NodeList,
+        changed: filemar_plugin_host::client::NodeList,
         removed: Vec<String>,
     },
     /// The plugin described its level `path` anew (`level_changed`) or, with `None`, registered a profile again:

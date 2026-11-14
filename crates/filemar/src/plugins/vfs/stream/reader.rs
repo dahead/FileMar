@@ -36,7 +36,7 @@ impl Reader {
     /// Reads the entry `path` from `offset`; `stop` ends it early. An offset other than 0 needs a level that
     /// can seek.
     pub fn open(path: &Path, offset: u64, stop: impl Fn() -> bool + Send + 'static) -> Result<Reader, StreamError> {
-        Reader::over(Target::of(path)?, offset, Box::new(stop))
+        Reader::over(Target::of(path, &stop)?, offset, Box::new(stop))
     }
 
     /// Reads the entry of `target` from `offset`.

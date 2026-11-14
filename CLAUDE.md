@@ -61,8 +61,8 @@ over again (instructions in the file header). Before implementing a feature, che
   Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
   Version lives in `[workspace.package]` and is changed by hand only – no script ever bumps it; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
 - Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs`,
-  `crates/filemar-platform/benches/enumerate.rs` and `crates/filemar-plugin-host/benches/entries.rs` (entries of
-  virtual file systems); a single one: `cargo bench -p filemar-core --bench listing`.
+  `crates/filemar-platform/benches/enumerate.rs` and `crates/filemar-plugin-host/benches/nodes.rs` (nodes of
+  plugins); a single one: `cargo bench -p filemar-core --bench listing`.
   `scripts/bench_compare.py` compares results against the baseline.
 - **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
   representative. Benchmarks and performance numbers come from the user's real Windows and Linux hardware.

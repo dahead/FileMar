@@ -19,11 +19,11 @@ mod supervisor;
 pub use jobs::{JobControl, JobMsg};
 
 pub use crate::protocol::{
-    Action, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution, Dialog, DocLine,
-    EntryExtra, EntryList, EntryParts, EntryRec, Event, FileOperation, FolderData, FormField, Icon, Invocation, Item,
-    JobProgress, Level, ListInfo, ListRef, LogLevel, Mark, Profile, ProvideRequest, Provided, Provider, Query, QueryId,
-    Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, Span, StatusItem, TabAction, TabInfo, Theme,
-    TrashItem, VirtualFolder, WindowInfo,
+    Action, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo, Contribution,
+    Description, Dialog, DocLine, Event, Field, FileOperation, FolderData, FormField, IS_CONTAINER, Icon, Invocation,
+    Item, JobProgress, ListInfo, ListRef, LogLevel, Mark, NodeList, NodeParts, NodeRec, NodeType, Profile,
+    ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry,
+    Span, StatusItem, TabAction, TabInfo, Theme, TrashItem, VIRTUAL_CACHE, Value, VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;
@@ -177,18 +177,18 @@ pub enum HostEvent {
         entries: Vec<SidebarEntry>,
     },
     /// Entries of the plugin's level `path` changed (API 0.9).
-    EntriesChanged {
+    NodesChanged {
         plugin: String,
         path: String,
-        added: EntryList,
-        changed: EntryList,
+        added: NodeList,
+        changed: NodeList,
         removed: Vec<String>,
     },
     /// The description of the plugin's level `path` changed (API 0.9).
-    LevelChanged {
+    DescriptionChanged {
         plugin: String,
         path: String,
-        level: Level,
+        description: Description,
     },
     /// Answer to [`PluginHost::invoke`] and [`PluginHost::send_event`]; on failure the plugin logged why.
     CallDone {
@@ -278,10 +278,10 @@ impl ProviderClient {
     /// Starts a job (API 0.9): asks `plugin` about its virtual file system without waiting. The answer and, after
     /// [`Provided::Pending`], the later answers and the progress arrive on the returned channel (its end without a
     /// last answer: the plugin stopped). The call's number is the job.
-    pub fn job(&self, plugin: &str, request: ProvideRequest) -> (CallId, Receiver<JobMsg>) {
+    pub fn job(&self, plugin: &str, ask: Ask) -> (CallId, Receiver<JobMsg>) {
         let call = self.next_call.fetch_add(1, Ordering::Relaxed);
         let (reply, rx) = channel();
-        let _ = self.inbox.send(Input::Job { call, plugin: plugin.to_owned(), request, reply });
+        let _ = self.inbox.send(Input::Job { call, plugin: plugin.to_owned(), ask, reply });
         (call, rx)
     }
 

@@ -32,25 +32,32 @@
 //! ```
 
 pub mod abi;
+mod ask;
 mod event;
 mod export;
+pub mod files;
 mod host;
+mod node;
 mod provide;
-mod vfs;
+mod request;
 
 pub use event::{AppEvent, Event, FolderReason, OperationResult};
 pub use export::{Invocation, Plugin};
 pub use host::{
     Align, ArchiveFormat, Attributes, Button, Clipboard, Color, Column, Command, CommandInfo, Conflict, Dialog,
-    DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, Field, FieldKind, FileOperation, FolderData, Host,
-    Icon, Item, Level, ListColumn, ListInfo, ListRef, LogLevel, Mark, MenuBarItem, MenuBarMenu, MenuItem, MenuTargets,
-    NavTarget, OperationId, OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId, Provider, ProviderKind,
-    Search, SearchScope, Select, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind, SidebarEntry,
-    SidebarSection, StatusItem, TabAction, TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId, TrashItem, View,
-    VirtualFolder, WindowAction, WindowInfo, wipe,
+    DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, FileOperation, FolderData, FormField,
+    FormFieldKind, Host, Icon, Item, Level, ListColumn, ListInfo, ListRef, LogLevel, Mark, MenuBarItem, MenuBarMenu,
+    MenuItem, MenuTargets, NavTarget, OperationId, OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId,
+    Provider, ProviderKind, Search, SearchScope, Select, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind,
+    SidebarEntry, SidebarSection, StatusItem, TabAction, TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId,
+    TrashItem, View, VirtualFolder, WindowAction, WindowInfo, wipe,
 };
-pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle, WriteFlags};
-pub use vfs::{Address, Entry, EntryKind, LevelInfo, Profile};
+pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Profile, Root, Value};
+pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle};
+pub use request::{
+    Answer, Bytes, Children, ChildrenRequest, DescribeRequest, ReadRequest, ResolveRequest, StatRequest, WriteFlags,
+    WriteRequest,
+};
 
 /// Implementation details of [`export_plugin!`]; not part of the API.
 #[doc(hidden)]

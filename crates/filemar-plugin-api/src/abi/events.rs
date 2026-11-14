@@ -47,16 +47,16 @@ pub const EVENT_OPERATION: u32 = 1 << 17;
 pub const EVENT_PROGRESS: u32 = 1 << 18;
 /// The user changed one of the plugin's settings (`name`: its id, `text`: the new value). Always delivered.
 pub const EVENT_SETTING: u32 = 1 << 19;
-/// The user changed a `FIELD_LIVE` field of an open form (API 0.9; `id`: the dialog's, `name`: the field's id,
+/// The user changed a `FORM_LIVE` field of an open form (API 0.9; `id`: the dialog's, `name`: the field's id,
 /// `text`: its value), after a pause in typing; a check box or a drop-down at once. Always delivered.
 pub const EVENT_DIALOG_CHANGED: u32 = 1 << 20;
 /// filemar no longer waits for the answer of a job (API 0.9; `id`: the job): the plugin may stop working on it;
 /// later answers are dropped. Always delivered.
 pub const EVENT_JOB_CANCELLED: u32 = 1 << 21;
-/// No list shows or caches a level of the plugin's virtual file systems any more (API 0.9; `folder`: its path), so
-/// it no longer needs [`super::FmHostApi::entries_changed`] and [`super::FmHostApi::level_changed`]. Always
+/// No list shows or holds the children of a container of the plugin any more (API 0.9; `folder`: its path), so it
+/// no longer needs [`super::FmHostApi::nodes_changed`] and [`super::FmHostApi::description_changed`]. Always
 /// delivered.
-pub const EVENT_FOLDER_RELEASED: u32 = 1 << 22;
+pub const EVENT_NODE_RELEASED: u32 = 1 << 22;
 /// The user paused a job whose card offers Pause (API 0.9; `id`: the job): the plugin stops working on it until
 /// [`EVENT_JOB_RESUMED`] and keeps what it did. Always delivered. No job of this version offers Pause yet.
 pub const EVENT_JOB_PAUSED: u32 = 1 << 23;

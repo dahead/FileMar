@@ -90,6 +90,8 @@ impl Strings {
             Contribution::Provider(p) => p.title = t(&p.title),
             Contribution::SidebarSection { title, .. } => *title = t(title),
             Contribution::VirtualFolder(v) => v.title = t(&v.title),
+            Contribution::NodeType(n) => n.label = t(&n.label),
+            Contribution::Field(f) => (f.title, f.description) = (t(&f.title), t(&f.description)),
             Contribution::Setting(s) => {
                 (s.title, s.description) = (t(&s.title), t(&s.description));
                 for (_, label) in &mut s.choices {

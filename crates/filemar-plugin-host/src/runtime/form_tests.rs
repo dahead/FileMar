@@ -6,7 +6,7 @@ use super::api_tests::{Live, actions, logs};
 use super::*;
 use crate::protocol::{Action, Event, Invocation, LoadSpec};
 use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
-use filemar_plugin_api::{Dialog, DialogId, DialogState, Event as SdkEvent, Field, FieldKind, Host, Plugin};
+use filemar_plugin_api::{Dialog, DialogId, DialogState, Event as SdkEvent, FormField, FormFieldKind, Host, Plugin};
 use std::path::Path;
 
 struct Forms {
@@ -16,27 +16,27 @@ struct Forms {
 const CHOICES: &[(&str, &str)] = &[("sftp", "SFTP"), ("ftp", "FTP")];
 
 /// A form with every kind of field.
-fn full_form() -> Vec<Field<'static>> {
-    let field = |id, kind, label| Field { id, kind, label, ..Field::default() };
+fn full_form() -> Vec<FormField<'static>> {
+    let field = |id, kind, label| FormField { id, kind, label, ..FormField::default() };
     vec![
-        Field {
+        FormField {
             required: true,
             live: true,
             placeholder: "example.com",
             hint: "The server",
-            ..field("host", FieldKind::Text, "Host")
+            ..field("host", FormFieldKind::Text, "Host")
         },
-        field("password", FieldKind::Password, "Password"),
-        field("notes", FieldKind::Multiline, "Notes"),
-        Field { value: "22", ..field("port", FieldKind::Number { min: 1.0, max: 65535.0 }, "Port") },
-        Field { value: "yes", ..field("save", FieldKind::Check, "Remember") },
-        Field { value: "smb", ..field("protocol", FieldKind::Choice(CHOICES), "Protocol") },
-        field("key", FieldKind::File, "Key file"),
-        Field { enabled: false, ..field("folder", FieldKind::Folder, "Folder") },
-        field("", FieldKind::Note, "A note"),
-        field("", FieldKind::Heading, "More"),
-        field("", FieldKind::Advanced, ""),
-        field("timeout", FieldKind::Number { min: 0.0, max: 0.0 }, "Timeout"),
+        field("password", FormFieldKind::Password, "Password"),
+        field("notes", FormFieldKind::Multiline, "Notes"),
+        FormField { value: "22", ..field("port", FormFieldKind::Number { min: 1.0, max: 65535.0 }, "Port") },
+        FormField { value: "yes", ..field("save", FormFieldKind::Check, "Remember") },
+        FormField { value: "smb", ..field("protocol", FormFieldKind::Choice(CHOICES), "Protocol") },
+        field("key", FormFieldKind::File, "Key file"),
+        FormField { enabled: false, ..field("folder", FormFieldKind::Folder, "Folder") },
+        field("", FormFieldKind::Note, "A note"),
+        field("", FormFieldKind::Heading, "More"),
+        field("", FormFieldKind::Advanced, ""),
+        field("timeout", FormFieldKind::Number { min: 0.0, max: 0.0 }, "Timeout"),
     ]
 }
 
@@ -47,20 +47,20 @@ impl Plugin for Forms {
 
     fn invoke(&mut self, invocation: &filemar_plugin_api::Invocation<'_>) -> Result<(), String> {
         let h = self.host;
-        let show = |fields: &[Field<'_>]| {
+        let show = |fields: &[FormField<'_>]| {
             h.show_dialog(&Dialog::Form { title: "T", text: "", fields, buttons: &[], keep_open: fields.len() > 1 })
         };
         match invocation.command() {
             "show" => drop(show(&full_form()).map_err(|e| e.to_string())?),
             "malformed" => {
-                let text = |id| Field { id, ..Field::default() };
-                let advanced = Field { kind: FieldKind::Advanced, ..Field::default() };
-                let malformed: [&[Field<'_>]; 5] = [
+                let text = |id| FormField { id, ..FormField::default() };
+                let advanced = FormField { kind: FormFieldKind::Advanced, ..FormField::default() };
+                let malformed: [&[FormField<'_>]; 5] = [
                     &[],
                     &[text("")],
                     &[text("a"), text("a")],
                     &[advanced, advanced],
-                    &[Field { kind: FieldKind::Choice(&[]), ..text("c") }],
+                    &[FormField { kind: FormFieldKind::Choice(&[]), ..text("c") }],
                 ];
                 let refused = malformed.iter().filter(|f| show(f).is_err()).count();
                 h.info(&format!("refused {refused}"));
@@ -138,7 +138,7 @@ fn a_form_reaches_filemar_with_its_fields_checked() {
     let [Action::Dialog { id, dialog }] = acts.as_slice() else { panic!("{sent:?}") };
     assert_eq!((dialog.kind, dialog.keep_open), (abi::DIALOG_FORM, true));
     let kinds: Vec<u32> = dialog.fields.iter().map(|f| f.kind).collect();
-    assert_eq!(kinds, (abi::FIELD_TEXT..=abi::FIELD_ADVANCED).chain([abi::FIELD_NUMBER]).collect::<Vec<_>>());
+    assert_eq!(kinds, (abi::FORM_TEXT..=abi::FORM_ADVANCED).chain([abi::FORM_NUMBER]).collect::<Vec<_>>());
     let f = &dialog.fields;
     assert!(f[0].required && f[0].live && f[0].placeholder == "example.com" && f[0].hint == "The server");
     assert!(!f[1].live);

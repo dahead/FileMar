@@ -335,13 +335,6 @@ fn virtual_folder_requests_and_answers_carry_reason_and_selection() {
         argument: FmStr::new("1"),
         reason: abi::PROVIDE_FIRST,
         text: FmStr::EMPTY,
-        segments: FmStrList::EMPTY,
-        job: 0,
-        offset: 0,
-        length: 0,
-        bytes: std::ptr::null(),
-        byte_count: 0,
-        flags: 0,
     };
     // SAFETY: `raw` and its strings live for the test.
     let request = unsafe { ProvideRequest::from_raw(&raw) }.unwrap();
@@ -389,13 +382,6 @@ fn viewer_requests_and_answers_carry_the_text() {
         argument: FmStr::EMPTY,
         reason: abi::PROVIDE_SAVE,
         text: FmStr::new("new text"),
-        segments: FmStrList::EMPTY,
-        job: 0,
-        offset: 0,
-        length: 0,
-        bytes: std::ptr::null(),
-        byte_count: 0,
-        flags: 0,
     };
     // SAFETY: `raw` and its strings live for the test.
     let request = unsafe { ProvideRequest::from_raw(&raw) }.unwrap();

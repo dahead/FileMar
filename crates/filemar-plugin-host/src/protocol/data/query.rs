@@ -39,10 +39,10 @@ pub enum Query {
     TerminalSend { list: ListRef, text: String },
     /// `kind`: `FAVORITE_*`; `on`: add, else remove.
     Favorite { path: String, kind: u32, on: bool },
-    /// The levels of the asking plugin's virtual folders that lists show or cache: [`Reply::Paths`].
-    HeldFolders,
-    /// Up to `length` bytes from `offset` of the entry `path` of a virtual file system (any plugin's):
-    /// [`Reply::Bytes`]. Answered as late as the entry's plugin answers, unless the asking plugin drops it first
+    /// The containers of the asking plugin whose children lists show or filemar holds: [`Reply::Paths`].
+    HeldNodes,
+    /// Up to `length` bytes from `offset` of what the node `path` (any plugin's) holds:
+    /// [`Reply::Bytes`]. Answered as late as the node's plugin answers, unless the asking plugin drops it first
     /// (`FromHost::QueryDropped`).
     Read { path: String, offset: u64, length: u64 },
 }

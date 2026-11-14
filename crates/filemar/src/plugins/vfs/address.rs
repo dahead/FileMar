@@ -6,8 +6,7 @@
 //! shown chain as the base (`..`, `.` and `a/b` are the plugin's to read).
 
 use filemar_core::{chain, virtual_folder};
-use filemar_plugin_api::abi::{PROVIDE_LEVEL, PROVIDE_RESOLVE, PROVIDER_FOLDER};
-use filemar_plugin_host::client::{Level, ProvideRequest, Provided};
+use filemar_plugin_host::client::{Answer, Ask, AskWhat, Description};
 use std::path::{Path, PathBuf};
 
 /// The scheme, `://` and the segments of `path` joined by its folder's separator.
@@ -31,29 +30,18 @@ pub fn display(path: &Path) -> Option<String> {
     described.or_else(|| joined(path))
 }
 
-/// Asks the plugin for the description of the chain `path` names (a level or an entry). `Ok(None)`: the plugin
-/// answered nothing (every field at its default); `Err`: why it failed, for the user (empty: `stop` became true).
-/// Blocks until the plugin answered: call it from a worker.
-pub fn describe(path: &Path, stop: &dyn Fn() -> bool) -> Result<Option<Level>, String> {
-    let (Some(level), Some(text)) = (virtual_folder::vfs_level(path), path.to_str()) else {
-        return Err(String::new());
-    };
-    let not_running =
-        || filemar_core::tf!("This folder belongs to the plugin “{}”, which is not running.", level.plugin);
+/// Asks the plugin what the node `path` says about itself. `Ok(None)`: the plugin does not describe its nodes
+/// (every field at its default); `Err`: why it failed, for the user (empty: `stop` became true). Blocks until the
+/// plugin answered: call it from a worker.
+pub fn describe(path: &Path, stop: &dyn Fn() -> bool) -> Result<Option<Description>, String> {
+    let Some((plugin, ask)) = super::jobs::about(path, AskWhat::Describe) else { return Err(String::new()) };
+    let not_running = || filemar_core::tf!("This folder belongs to the plugin “{}”, which is not running.", plugin);
     let client = super::super::providers::client().ok_or_else(not_running)?;
-    let request = ProvideRequest {
-        provider: level.folder.to_owned(),
-        kind: PROVIDER_FOLDER,
-        path: text.to_owned(),
-        segments: chain::segment_list(level.argument),
-        reason: PROVIDE_LEVEL,
-        ..ProvideRequest::default()
-    };
-    match super::jobs::ask(&client, level.plugin, request, stop) {
-        Ok(Some(Provided::Level(described))) => Ok(Some(*described)),
+    match super::jobs::ask(&client, plugin, ask, stop) {
+        Ok(Some(Answer::Description(described))) => Ok(Some(*described)),
         Ok(None) => Ok(None),
-        Ok(Some(Provided::Error(text))) => Err(text),
-        Ok(Some(_)) => Err(filemar_core::tf!("The plugin “{}” did not describe this folder.", level.plugin)),
+        Ok(Some(Answer::Error(text))) => Err(text),
+        Ok(Some(_)) => Err(filemar_core::tf!("The plugin “{}” did not describe this folder.", plugin)),
         Err(()) if stop() => Err(String::new()),
         Err(()) => Err(not_running()),
     }
@@ -107,18 +95,14 @@ pub fn resolve(typed: &ToPlugin) -> Result<PathBuf, String> {
     let failed = || filemar_core::tf!("The plugin “{}” could not open this address.", typed.plugin);
     let client = super::super::providers::client()
         .ok_or_else(|| filemar_core::tf!("The plugin “{}” is not running.", typed.plugin))?;
-    let request = ProvideRequest {
-        provider: typed.folder.clone(),
-        kind: PROVIDER_FOLDER,
-        path: chain::path(&typed.plugin, &typed.folder, &typed.base),
-        segments: typed.base.clone(),
-        reason: PROVIDE_RESOLVE,
-        text: typed.text.clone(),
-        ..ProvideRequest::default()
+    let ask = Ask {
+        root: typed.folder.clone(),
+        chain: typed.base.clone(),
+        what: AskWhat::Resolve { text: typed.text.clone() },
     };
-    match super::jobs::ask(&client, &typed.plugin, request, &|| false) {
-        Ok(Some(Provided::Path(segments))) => Ok(PathBuf::from(chain::path(&typed.plugin, &typed.folder, &segments))),
-        Ok(Some(Provided::Error(text))) => Err(text),
+    match super::jobs::ask(&client, &typed.plugin, ask, &|| false) {
+        Ok(Some(Answer::Address { root, chain })) => Ok(PathBuf::from(chain::path(&typed.plugin, &root, &chain))),
+        Ok(Some(Answer::Error(text))) => Err(text),
         _ => Err(failed()),
     }
 }

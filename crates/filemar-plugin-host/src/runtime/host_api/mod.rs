@@ -11,6 +11,7 @@ mod form;
 mod general;
 mod info;
 mod jobs;
+mod node;
 mod ops;
 mod places;
 mod register;
@@ -21,7 +22,6 @@ mod stream;
 mod strings;
 mod tabs;
 mod ui;
-mod vfs;
 
 pub use jobs::JobTopic;
 pub use registry::Registry;
@@ -235,14 +235,23 @@ impl HostContext {
             secret_set: secrets::secret_set,
             secret_get: secrets::secret_get,
             secret_delete: secrets::secret_delete,
-            entries_path: vfs::entries_path,
-            job_answer: jobs::job_answer,
+            register_node_type: node::register_node_type,
+            register_field: node::register_field,
+            register_profile: node::register_profile,
+            register_root: node::register_root,
+            node_path: node::node_path,
+            node_address: node::node_address,
+            nodes_changed: node::nodes_changed,
+            description_changed: node::description_changed,
+            get_held_nodes: node::get_held_nodes,
+            answer_nodes: jobs::answer_nodes,
+            answer_message: jobs::answer_message,
+            answer_description: jobs::answer_description,
+            answer_address: jobs::answer_address,
+            answer_bytes: jobs::answer_bytes,
+            answer_done: jobs::answer_done,
+            answer_error: jobs::answer_error,
             job_progress: jobs::job_progress,
-            entries_changed: vfs::entries_changed,
-            get_held_folders: vfs::get_held_folders,
-            register_profile: vfs::register_profile,
-            level_changed: vfs::level_changed,
-            entries_address: vfs::entries_address,
             read: stream::read,
             beat,
         }

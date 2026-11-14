@@ -26,6 +26,7 @@ impl Plugins {
                 self.places.withdraw(&plugin, &ids);
                 virtual_folders::remove(&plugin, Some(&ids));
                 super::vfs::profiles::remove(&plugin, Some(&ids));
+                super::vfs::types::remove(&plugin, Some(&ids));
                 self.images_changed |= providers::remove(&plugin, Some(&ids));
                 return Some(Notice::Repaint);
             }
@@ -60,10 +61,10 @@ impl Plugins {
                 return Some(Notice::Repaint);
             }
             HostEvent::CallDone { call, ok } => return self.call_done(call, ok),
-            HostEvent::EntriesChanged { plugin, path, added, changed, removed } => {
+            HostEvent::NodesChanged { plugin, path, added, changed, removed } => {
                 return Some(Notice::EntriesChanged { plugin, path, added, changed, removed });
             }
-            HostEvent::LevelChanged { plugin, path, level } => {
+            HostEvent::DescriptionChanged { plugin, path, description: level } => {
                 let described = super::vfs::levels::Described {
                     title: level.title,
                     address: level.address,
@@ -139,6 +140,7 @@ impl Plugins {
         self.places.remove_plugin(plugin);
         virtual_folders::remove(plugin, None);
         super::vfs::profiles::remove(plugin, None);
+        super::vfs::types::remove(plugin, None);
         super::vfs::levels::forget(plugin);
         self.notes.remove_plugin(plugin);
         self.images_changed |= providers::remove(plugin, None);
@@ -156,6 +158,7 @@ impl Plugins {
         self.places.clear();
         virtual_folders::clear();
         super::vfs::profiles::clear();
+        super::vfs::types::clear();
         self.notes.progress.clear();
         self.images_changed |= providers::clear();
     }
@@ -171,6 +174,15 @@ impl Plugins {
             Contribution::Provider(p) => self.images_changed |= providers::add(plugin, p),
             Contribution::Setting(s) => self.settings.add(plugin, s),
             Contribution::SidebarSection { id, title } => self.places.add_section(plugin, id, title),
+            Contribution::NodeType(node_type) => {
+                super::vfs::types::set(plugin, node_type);
+                return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });
+            }
+            Contribution::Field(field) => {
+                super::vfs::types::set_field(plugin, &field.id, field.kind);
+                self.view.add_field(plugin, field);
+                return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });
+            }
             Contribution::Profile(profile) => {
                 super::vfs::profiles::set(plugin, profile);
                 return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });

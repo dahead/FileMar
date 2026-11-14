@@ -78,8 +78,7 @@ impl FileList {
                     folder_column: crate::plugins::virtual_folders::shows_folder_column(&self.folder),
                     marks: self.plugins.marks.as_deref(),
                     // Field by field: the header is changed while these are borrowed.
-                    vfs: filemar_core::virtual_folder::vfs_level(&self.folder)
-                        .map(|l| (l.plugin, self.level.head.columns.as_slice())),
+                    vfs: filemar_core::virtual_folder::vfs_level(&self.folder).map(|l| (l.plugin, &self.level.head)),
                 };
                 let shared = Shared::get(cx);
                 columns::arrange(&mut self.header, &shared.settings, shared.plugins.view.columns(), &shown);

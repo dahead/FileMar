@@ -4,8 +4,8 @@ use super::{context, id, optional_id, status, text, texts};
 use crate::protocol::{Action, FormField};
 use filemar_core::secret::Secret;
 use filemar_plugin_api::abi::{
-    self, DIALOG_BUSY, DIALOG_CLOSE, FIELD_ADVANCED, FIELD_CHECK, FIELD_CHOICE, FIELD_DISABLED, FIELD_HEADING,
-    FIELD_LIVE, FIELD_NOTE, FIELD_REQUIRED, FIELD_TEXT, FmFormField, FmStatus, FmStr,
+    self, DIALOG_BUSY, DIALOG_CLOSE, FORM_ADVANCED, FORM_CHECK, FORM_CHOICE, FORM_DISABLED, FORM_HEADING, FORM_LIVE,
+    FORM_NOTE, FORM_REQUIRED, FORM_TEXT, FmFormField, FmStatus, FmStr,
 };
 use std::collections::HashSet;
 use std::ffi::c_void;
@@ -15,7 +15,7 @@ const MAX_FIELDS: usize = 200;
 
 /// Whether a field of `kind` has a value (and so needs an id).
 pub(crate) fn has_value(kind: u32) -> bool {
-    !matches!(kind, FIELD_NOTE | FIELD_HEADING | FIELD_ADVANCED)
+    !matches!(kind, FORM_NOTE | FORM_HEADING | FORM_ADVANCED)
 }
 
 /// Reads the fields of a form: every field of a kind with a value has an id of its own, a choice has choices (its
@@ -32,7 +32,7 @@ pub(super) unsafe fn read_fields(ptr: *const FmFormField, count: usize) -> Resul
     let raw = unsafe { abi::elements(ptr, count) }.ok_or(FmStatus::INVALID_ARGUMENT)?;
     let (mut ids, mut expanders, mut fields) = (HashSet::new(), 0, Vec::with_capacity(count));
     for f in raw {
-        if !(FIELD_TEXT..=FIELD_ADVANCED).contains(&f.kind) {
+        if !(FORM_TEXT..=FORM_ADVANCED).contains(&f.kind) {
             return Err(FmStatus::UNSUPPORTED);
         }
         // SAFETY: strings and lists valid for the call (caller).
@@ -51,16 +51,16 @@ pub(super) unsafe fn read_fields(ptr: *const FmFormField, count: usize) -> Resul
         if (valued && id.is_empty()) || (!id.is_empty() && !ids.insert(id)) {
             return Err(FmStatus::INVALID_ARGUMENT);
         }
-        expanders += usize::from(f.kind == FIELD_ADVANCED);
+        expanders += usize::from(f.kind == FORM_ADVANCED);
         if expanders > 1 || (!labels.is_empty() && labels.len() != choices.len()) {
             return Err(FmStatus::INVALID_ARGUMENT);
         }
         let mut field = FormField {
             id: id.to_owned(),
             kind: f.kind,
-            required: f.flags & FIELD_REQUIRED != 0 && valued,
-            enabled: f.flags & FIELD_DISABLED == 0,
-            live: f.flags & FIELD_LIVE != 0 && valued,
+            required: f.flags & FORM_REQUIRED != 0 && valued,
+            enabled: f.flags & FORM_DISABLED == 0,
+            live: f.flags & FORM_LIVE != 0 && valued,
             label: label.to_owned(),
             value: Secret::from(value),
             placeholder: placeholder.to_owned(),
@@ -70,7 +70,7 @@ pub(super) unsafe fn read_fields(ptr: *const FmFormField, count: usize) -> Resul
             max: if f.max.is_finite() { f.max } else { 0.0 },
         };
         match f.kind {
-            FIELD_CHOICE => {
+            FORM_CHOICE => {
                 if choices.is_empty() {
                     return Err(FmStatus::INVALID_ARGUMENT);
                 }
@@ -80,7 +80,7 @@ pub(super) unsafe fn read_fields(ptr: *const FmFormField, count: usize) -> Resul
                 let labels = if labels.is_empty() { choices.clone() } else { labels };
                 field.choices = choices.into_iter().zip(labels).collect();
             }
-            FIELD_CHECK => field.value = Secret::from(if &*field.value == "true" { "true" } else { "false" }),
+            FORM_CHECK => field.value = Secret::from(if &*field.value == "true" { "true" } else { "false" }),
             _ if !valued => field.value = Secret::default(),
             _ => {}
         }

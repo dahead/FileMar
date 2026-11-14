@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 15;
+pub const PROTOCOL_REVISION: u32 = 16;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -29,7 +29,8 @@ pub const MAX_FRAME: u32 = 96 << 20;
 /// filemar's number for a loaded plugin, valid for one run of the host.
 pub type PluginKey = u32;
 
-/// Number of one call from filemar to a plugin, answered by [`FromHost::Done`] or [`FromHost::Provided`].
+/// Number of one call from filemar to a plugin, answered by [`FromHost::Done`], [`FromHost::Provided`] or
+/// [`FromHost::Asked`]; for an [`ToHost::Ask`] also the number of its job.
 pub type CallId = u64;
 
 /// Number of one query of a plugin, answered by [`ToHost::Reply`]; unique in one run of the host.
@@ -51,6 +52,9 @@ pub enum ToHost {
     Event { call: CallId, plugin: PluginKey, event: Event },
     /// Asks a plugin's provider for data; answered by [`FromHost::Provided`].
     Provide { call: CallId, plugin: PluginKey, request: ProvideRequest },
+    /// Asks a plugin about a node (API 0.9); answered by [`FromHost::Asked`] once the plugin's function returned,
+    /// and by [`FromHost::JobAnswer`]s – before or after it – with what the plugin answers.
+    Ask { call: CallId, plugin: PluginKey, ask: Ask },
     /// filemar's answer to [`FromHost::Query`].
     Reply { query: QueryId, reply: Reply },
     /// Shuts a plugin down and unloads its library; answered by [`FromHost::Unloaded`].
@@ -180,31 +184,38 @@ pub enum FromHost {
         plugin: PluginKey,
         action: Action,
     },
-    /// An answer to the pending job `job` (API 0.9), of the kinds its topic allows; `done`: the last one.
+    /// Answer to [`ToHost::Ask`]: the plugin's function returned. `taken` false: the plugin does not answer the
+    /// request (it is not running, has no such function, refused or failed) and no [`FromHost::JobAnswer`]
+    /// follows.
+    Asked {
+        call: CallId,
+        taken: bool,
+    },
+    /// An answer of the plugin to the job `job` (API 0.9), of a kind its request takes; `done`: the last one.
     JobAnswer {
         plugin: PluginKey,
         job: CallId,
-        data: Option<Provided>,
+        answer: Answer,
         done: bool,
     },
-    /// How far the pending job `job` is (API 0.9); paced by the host.
+    /// How far the open job `job` is (API 0.9); paced by the host.
     JobProgress {
         plugin: PluginKey,
         job: CallId,
         progress: JobProgress,
     },
-    /// The description of the level `path` changed (API 0.9).
-    LevelChanged {
+    /// What the container `path` says about itself changed (API 0.9).
+    DescriptionChanged {
         plugin: PluginKey,
         path: String,
-        level: Level,
+        description: Description,
     },
-    /// Entries of the level `path` changed (API 0.9).
-    EntriesChanged {
+    /// Children of the container `path` changed (API 0.9).
+    NodesChanged {
         plugin: PluginKey,
         path: String,
-        added: EntryList,
-        changed: EntryList,
+        added: NodeList,
+        changed: NodeList,
         removed: Vec<String>,
     },
 }
@@ -217,7 +228,8 @@ impl FromHost {
             | FromHost::Pong { .. }
             | FromHost::QueryDropped { .. }
             | FromHost::Done { .. }
-            | FromHost::Provided { .. } => None,
+            | FromHost::Provided { .. }
+            | FromHost::Asked { .. } => None,
             FromHost::Loaded { plugin, .. }
             | FromHost::Unloaded { plugin }
             | FromHost::Contribute { plugin, .. }
@@ -232,8 +244,8 @@ impl FromHost {
             | FromHost::Act { plugin, .. }
             | FromHost::JobAnswer { plugin, .. }
             | FromHost::JobProgress { plugin, .. }
-            | FromHost::LevelChanged { plugin, .. }
-            | FromHost::EntriesChanged { plugin, .. } => Some(*plugin),
+            | FromHost::DescriptionChanged { plugin, .. }
+            | FromHost::NodesChanged { plugin, .. } => Some(*plugin),
         }
     }
 

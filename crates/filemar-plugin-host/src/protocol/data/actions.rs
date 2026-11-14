@@ -33,16 +33,16 @@ pub struct FormField {
     pub kind: u32,
     pub required: bool,
     pub enabled: bool,
-    /// `FIELD_LIVE`: its changes go to the plugin.
+    /// `FORM_LIVE`: its changes go to the plugin.
     pub live: bool,
     pub label: String,
     /// Overwritten when dropped: it may be a password.
     pub value: Secret,
     pub placeholder: String,
     pub hint: String,
-    /// `FIELD_CHOICE`: `(value, label)`.
+    /// `FORM_CHOICE`: `(value, label)`.
     pub choices: Vec<(String, String)>,
-    /// `FIELD_NUMBER`: the range (both 0: any).
+    /// `FORM_NUMBER`: the range (both 0: any).
     pub min: f64,
     pub max: f64,
 }

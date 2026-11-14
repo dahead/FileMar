@@ -7,7 +7,8 @@
 //! ([`super::vfs::profiles`]).
 
 use filemar_core::virtual_folder::{self, PluginFolder};
-use filemar_plugin_api::abi::{PROVIDER_FOLDER, VIRTUAL_CACHE, VIRTUAL_EDITABLE, VIRTUAL_FOLDER_COLUMN};
+use filemar_plugin_api::abi::{PROVIDER_FOLDER, VIRTUAL_EDITABLE, VIRTUAL_FOLDER_COLUMN};
+use filemar_plugin_host::client::VIRTUAL_CACHE;
 use filemar_plugin_host::client::{ProvideRequest, Provided, VirtualFolder};
 use std::path::Path;
 use std::sync::{PoisonError, RwLock};
@@ -120,7 +121,12 @@ pub fn info(path: &Path) -> Option<Info> {
     })?;
     // A level's sort, grouping and view of its first show come from its profile.
     if let Some(profile) = super::vfs::profiles::of_level(path) {
-        info.sort.clone_from(&profile.sort);
+        // A profile names the label or a field; the list knows them as its name column and a plugin's column.
+        info.sort = match profile.sort.as_str() {
+            "" => String::new(),
+            filemar_plugin_api::abi::SORT_BY_LABEL => "name".to_owned(),
+            field => format!("{}{field}", filemar_plugin_api::abi::COLUMN_PLUGIN_PREFIX),
+        };
         info.group_by.clone_from(&profile.group_by);
         (info.sort_order, info.view) = (profile.sort_order, profile.view);
     }

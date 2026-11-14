@@ -144,7 +144,8 @@ impl FileList {
         let Some(batch) = self.vfolder.next.take() else { return };
         let selected = batch.head.as_ref().map(|h| h.selected.clone()).unwrap_or_default();
         let message = batch.head.as_ref().and_then(|h| h.message.as_ref()).map(|(text, _)| text.clone());
-        self.level.take(batch, replace);
+        let plugin = filemar_core::virtual_folder::vfs_level(&self.folder).map(|l| l.plugin.to_owned());
+        self.level.take(batch, replace, plugin.as_deref());
         if let Some(text) = message.filter(|_| !self.listing.is_empty()) {
             // Entries are shown: the message goes to the status bar, its button follows as a link.
             self.message = Some((text, false));
@@ -211,7 +212,7 @@ impl FileList {
             return;
         }
         let entries = &self.level.entries;
-        let real = (0..entries.len()).map(|i| Path::new(entries.real_path(i))).filter(|p| !p.as_os_str().is_empty());
+        let real = (0..entries.len()).map(|i| Path::new(self.level.real_path(i))).filter(|p| !p.as_os_str().is_empty());
         if real.into_iter().any(|p| folders.iter().any(|f| p.starts_with(f))) {
             self.refresh(cx);
         }
@@ -225,14 +226,19 @@ impl FileList {
         }
         let from = folder.join(old);
         let entries = &self.level.entries;
-        let Some(i) = (0..entries.len()).find(|&i| Path::new(entries.real_path(i)) == from) else { return true };
+        let Some(i) = (0..entries.len()).find(|&i| Path::new(self.level.real_path(i)) == from) else { return true };
         let meta = self.listing.meta(i);
         self.listing.mark_removed(i);
         self.listing.push_str(new, meta);
         let to = folder.join(new).to_string_lossy().into_owned();
-        let kind = entries.entries[i].kind;
-        let parts =
-            filemar_plugin_host::client::EntryParts { id: &to, label: new, real_path: &to, kind, ..Default::default() };
+        let flags = entries.nodes[i].flags;
+        let parts = filemar_plugin_host::client::NodeParts {
+            id: &to,
+            label: new,
+            flags,
+            real_is_id: true,
+            ..Default::default()
+        };
         self.level.entries.push(parts, []);
         let new_i = (self.listing.len() - 1) as u32;
         self.order.retain(|&x| x as usize != i);

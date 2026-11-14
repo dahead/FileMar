@@ -83,8 +83,8 @@ fn profiles(v: &mut Vec<StepFn<State>>) {
         let (names, level) = (names(e), level(e));
         let ok = e.active_path() == deep() && names == ["found"];
         e.check("The address of a deeper entry is its level, its chain and its id", ok, names.join(", "));
-        let ok = level.columns == ["name", "size", "modified", "plugin.vfs.kind"];
-        e.check("A level that names no profile uses its folder's", ok, level.columns.join(", "));
+        let ok = level.columns == ["name", "plugin.vfs.size", "plugin.vfs.modified", "plugin.vfs.kind"];
+        e.check("A level that names no profile uses its root's", ok, level.columns.join(", "));
     }));
 }
 
@@ -110,7 +110,7 @@ fn changed(v: &mut Vec<StepFn<State>>) {
         let columns = level(e).columns;
         e.check(
             "A profile registered again replaces the shown columns",
-            columns == ["name", "size"],
+            columns == ["name", "plugin.vfs.size"],
             columns.join(", "),
         );
     }));

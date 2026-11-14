@@ -52,7 +52,7 @@ pub enum Event<'a> {
     ProgressCancelled { id: ProgressId },
     /// The user changed one of the plugin's settings.
     Setting { id: &'a str, value: &'a str },
-    /// The user changed a live field of an open form (API 0.9, [`crate::Field::live`]): answer with
+    /// The user changed a live field of an open form (API 0.9, [`crate::FormField::live`]): answer with
     /// [`crate::Host::dialog_field_error`].
     DialogChanged { id: DialogId, field: &'a str, value: &'a str },
     /// filemar no longer waits for the answer of the job `job` (API 0.9): stop working on it; later answers are
@@ -63,9 +63,9 @@ pub enum Event<'a> {
     JobPaused { job: u64 },
     /// The user resumed the paused job `job` (API 0.9).
     JobResumed { job: u64 },
-    /// No list shows or caches the level `path` any more (API 0.9): it needs no
-    /// [`crate::Host::entries_changed`] and [`crate::Host::level_changed`] now.
-    FolderReleased { path: &'a str },
+    /// No list shows or holds the children of the container `path` any more (API 0.9): it needs no
+    /// [`crate::Host::nodes_changed`] and [`crate::Host::description_changed`] now.
+    NodeReleased { path: &'a str },
 }
 
 /// Why a [`Event::Folder`] came.
@@ -172,7 +172,7 @@ impl<'a> Event<'a> {
                 abi::EVENT_JOB_CANCELLED => Event::JobCancelled { job: e.id },
                 abi::EVENT_JOB_PAUSED => Event::JobPaused { job: e.id },
                 abi::EVENT_JOB_RESUMED => Event::JobResumed { job: e.id },
-                abi::EVENT_FOLDER_RELEASED => Event::FolderReleased { path: s(e.folder)? },
+                abi::EVENT_NODE_RELEASED => Event::NodeReleased { path: s(e.folder)? },
                 _ => return None,
             })
         }

@@ -72,8 +72,8 @@ pub enum Event {
     /// The user paused / resumed the job (API 0.9).
     JobPaused(u64),
     JobResumed(u64),
-    /// No list shows or caches the level `path` any more (API 0.9).
-    FolderReleased {
+    /// No list shows or holds the children of the container `path` any more (API 0.9).
+    NodeReleased {
         path: String,
     },
 }
@@ -98,7 +98,7 @@ impl Event {
             Event::JobCancelled(_) => EVENT_JOB_CANCELLED,
             Event::JobPaused(_) => EVENT_JOB_PAUSED,
             Event::JobResumed(_) => EVENT_JOB_RESUMED,
-            Event::FolderReleased { .. } => EVENT_FOLDER_RELEASED,
+            Event::NodeReleased { .. } => EVENT_NODE_RELEASED,
         }
     }
 

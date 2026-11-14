@@ -1,6 +1,6 @@
 //! 26.1: a form with every kind of field, and its answer written for the self-test.
 
-use filemar_plugin_api::{Dialog, DialogId, DialogState, Field, FieldKind, Host};
+use filemar_plugin_api::{Dialog, DialogId, DialogState, FormField, FormFieldKind, Host};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -11,27 +11,27 @@ const PROTOCOLS: &[(&str, &str)] = &[("sftp", "SFTP"), ("ftp", "FTP"), ("webdav"
 
 /// Shows the form (the self-test counts its fields: 13, of which 10 have a value).
 pub fn show(host: &Host) -> Result<(), String> {
-    let field = |id, kind, label| Field { id, kind, label, ..Field::default() };
+    let field = |id, kind, label| FormField { id, kind, label, ..FormField::default() };
     let fields = [
-        Field {
+        FormField {
             required: true,
             live: true,
             placeholder: "sftp.example.com",
             hint: "Name or address of the server",
-            ..field("host", FieldKind::Text, "Server")
+            ..field("host", FormFieldKind::Text, "Server")
         },
-        Field { value: "22", ..field("port", FieldKind::Number { min: 1.0, max: 65535.0 }, "Port") },
-        Field { value: "sftp", ..field("protocol", FieldKind::Choice(PROTOCOLS), "Protocol") },
-        field("user", FieldKind::Text, "User name"),
-        Field { value: "secret", ..field("password", FieldKind::Password, "Password") },
-        Field { value: "true", ..field("remember", FieldKind::Check, "Remember the password") },
-        field("", FieldKind::Note, "The connection is only for this session."),
-        field("", FieldKind::Heading, "Folders"),
-        field("key", FieldKind::File, "Key file"),
-        Field { value: "/srv", enabled: false, ..field("remote", FieldKind::Folder, "Remote folder") },
-        field("", FieldKind::Advanced, ""),
-        Field { placeholder: "ServerAliveInterval 30", ..field("options", FieldKind::Multiline, "Options") },
-        Field { value: "30", ..field("timeout", FieldKind::Number { min: 0.0, max: 0.0 }, "Timeout") },
+        FormField { value: "22", ..field("port", FormFieldKind::Number { min: 1.0, max: 65535.0 }, "Port") },
+        FormField { value: "sftp", ..field("protocol", FormFieldKind::Choice(PROTOCOLS), "Protocol") },
+        field("user", FormFieldKind::Text, "User name"),
+        FormField { value: "secret", ..field("password", FormFieldKind::Password, "Password") },
+        FormField { value: "true", ..field("remember", FormFieldKind::Check, "Remember the password") },
+        field("", FormFieldKind::Note, "The connection is only for this session."),
+        field("", FormFieldKind::Heading, "Folders"),
+        field("key", FormFieldKind::File, "Key file"),
+        FormField { value: "/srv", enabled: false, ..field("remote", FormFieldKind::Folder, "Remote folder") },
+        field("", FormFieldKind::Advanced, ""),
+        FormField { placeholder: "ServerAliveInterval 30", ..field("options", FormFieldKind::Multiline, "Options") },
+        FormField { value: "30", ..field("timeout", FormFieldKind::Number { min: 0.0, max: 0.0 }, "Timeout") },
     ];
     let text = "Where to connect to.";
     let dialog = Dialog::Form { title: "Connect", text, fields: &fields, buttons: &[], keep_open: true };

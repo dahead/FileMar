@@ -36,6 +36,9 @@ pub struct PluginColumn {
     /// Default width in points; 0: filemar's default.
     pub width: f32,
     pub align: CellAlign,
+    /// How its values are formatted and compared: `FIELD_TEXT` for a column of API 0.2 – 0.8, else the kind of
+    /// the field of API 0.9 it shows.
+    pub kind: u32,
     /// "Sort by", "Group by" and a quick filter chip (API 0.4).
     pub sort: bool,
     pub group: bool,
@@ -139,12 +142,34 @@ impl ViewContributions {
             description: c.description,
             width: c.width as f32,
             align,
+            kind: filemar_plugin_api::abi::FIELD_TEXT,
             sort: c.flags & COLUMN_SORT != 0,
             group: c.flags & COLUMN_GROUP != 0,
             filter: c.flags & COLUMN_FILTER != 0,
         });
         self.columns = columns.into();
         self.generation += 1;
+    }
+
+    /// A field of API 0.9: a column in the containers whose profile lists it. Grouping and filter chips work on
+    /// folder data, which nodes do not have.
+    pub fn add_field(&mut self, plugin: &str, field: filemar_plugin_host::client::Field) {
+        use filemar_plugin_api::abi::FIELD_SORT;
+        let (kind, sort) = (field.kind, field.flags & FIELD_SORT != 0);
+        let column = Column {
+            id: field.id,
+            title: field.title,
+            description: field.description,
+            width: field.width,
+            align: field.align,
+            flags: 0,
+        };
+        self.add_column(plugin, column);
+        let mut columns: Vec<PluginColumn> = self.columns.to_vec();
+        if let Some(added) = columns.last_mut() {
+            (added.kind, added.sort) = (kind, sort);
+        }
+        self.columns = columns.into();
     }
 
     pub fn add_mark(&mut self, plugin: &str, m: Mark) {

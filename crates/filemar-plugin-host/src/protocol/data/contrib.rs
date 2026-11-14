@@ -39,7 +39,11 @@ pub enum Contribution {
         title: String,
     },
     VirtualFolder(VirtualFolder),
-    /// What levels of the plugin's virtual file systems offer (API 0.9); one of a known id replaces it.
+    /// API 0.9; one of a known id replaces it.
+    NodeType(super::NodeType),
+    /// API 0.9; one of a known id replaces it.
+    Field(super::Field),
+    /// How the children of containers are shown (API 0.9); one of a known id replaces it.
     Profile(super::Profile),
 }
 
@@ -59,6 +63,8 @@ impl Contribution {
             Contribution::Provider(p) => &p.id,
             Contribution::Setting(s) => &s.id,
             Contribution::VirtualFolder(v) => &v.id,
+            Contribution::NodeType(t) => &t.id,
+            Contribution::Field(f) => &f.id,
             Contribution::Profile(p) => &p.id,
         }
     }
@@ -159,14 +165,15 @@ pub struct Setting {
 
 impl Eq for Setting {}
 
-/// See `filemar_plugin_api::abi::FmVirtualFolder`.
+/// A virtual folder (`filemar_plugin_api::abi::FmVirtualFolder`) or, with a scheme, a root of nodes
+/// (`filemar_plugin_api::abi::FmRoot`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct VirtualFolder {
     pub id: String,
     pub title: String,
     /// Icon id; empty: none.
     pub icon: String,
-    /// `VIRTUAL_*`.
+    /// `VIRTUAL_*`; for a root [`VIRTUAL_CACHE`] or 0.
     pub flags: u32,
     /// Sort column on first show (`"name"`, `"plugin:<id>"`, …); empty: unchanged.
     pub sort: String,
@@ -176,13 +183,19 @@ pub struct VirtualFolder {
     pub group_by: String,
     /// `VIEW_*`; `VIEW_DEFAULT`: unchanged.
     pub view: u32,
-    /// API 0.9: the scheme of its addresses; empty: a folder of API 0.4–0.8 (an argument instead of segments).
+    /// A root: the scheme of its addresses; empty: a virtual folder (an argument instead of a chain).
     pub scheme: String,
-    /// API 0.9: what joins the segments of its addresses.
+    /// A root: what joins the ids of its addresses.
     pub separator: String,
-    /// API 0.9: the id of the profile of its levels that name none.
+    /// A root: the id of the profile of its containers that name none.
     pub profile: String,
+    /// A root: the id of its node type.
+    pub node_type: String,
 }
+
+/// [`VirtualFolder::flags`] of a root: filemar keeps visited children (`ROOT_CACHE`). The bit after the
+/// `VIRTUAL_*` flags of the ABI.
+pub const VIRTUAL_CACHE: u32 = 1 << 2;
 
 /// See `filemar_plugin_api::abi::FmSidebarEntry`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]

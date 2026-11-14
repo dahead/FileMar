@@ -2,7 +2,6 @@
 
 use crate::ProviderKind;
 use crate::abi::{self, FmDocLine, FmDocSpan, FmProvideRequest, FmProvideSink, FmProvided, FmRow, FmStr, FmStrList};
-use crate::vfs::{Entry, LevelInfo};
 use std::ffi::c_void;
 
 /// What filemar asks one of the plugin's providers for.
@@ -25,36 +24,8 @@ pub struct ProvideRequest<'a> {
     /// A virtual folder or a file's tab: why filemar asks (API 0.5; [`ProvideReason::Save`] API 0.7); `None` for the
     /// other kinds.
     pub reason: Option<ProvideReason>,
-    /// A file's tab with [`ProvideReason::Save`]: the whole text to write to `path` (API 0.7); with
-    /// [`ProvideReason::Resolve`] the typed address (API 0.9); empty otherwise.
+    /// A file's tab with [`ProvideReason::Save`]: the whole text to write to `path` (API 0.7); empty otherwise.
     pub text: &'a str,
-    /// A virtual folder with a scheme (API 0.9): the level's chain of segments; with [`ProvideReason::Resolve`] the
-    /// level the typed text is relative to (empty for an address with the scheme).
-    pub segments: Vec<&'a str>,
-    /// API 0.9: the request's job, which ties a later answer ([`Provided::Pending`], [`crate::Host::job_answer`]),
-    /// progress ([`crate::Host::job_progress`]) and [`crate::Event::JobCancelled`] to this request.
-    pub job: u64,
-    /// [`ProvideReason::Read`] and [`ProvideReason::Write`] (API 0.9): where in the entry the bytes start.
-    pub offset: u64,
-    /// [`ProvideReason::Read`]: the most bytes to answer.
-    pub length: u64,
-    /// [`ProvideReason::Write`]: the bytes to write.
-    pub bytes: &'a [u8],
-    /// [`ProvideReason::Write`]: how to write them.
-    pub write: WriteFlags,
-}
-
-/// How a write treats the entry ([`ProvideRequest::write`]; see the `WRITE_*` flags of [`crate::abi::stream`]).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct WriteFlags {
-    /// The entry may be missing: create it.
-    pub create: bool,
-    /// What the entry held before goes: it ends where the written bytes end.
-    pub truncate: bool,
-    /// The last write: commit what was written.
-    pub finish: bool,
-    /// filemar gives the entry up: drop what was written since the first write (no bytes come with it).
-    pub discard: bool,
 }
 
 /// Why filemar asks for the items of a virtual folder.
@@ -68,23 +39,6 @@ pub enum ProvideReason {
     /// A file's tab (API 0.7): the user saves the edited text ([`ProvideRequest::text`]). Write it to the file and
     /// answer [`Provided::Saved`], or [`Provided::Error`] with the reason.
     Save,
-    /// A virtual folder with a scheme (API 0.9): the user typed [`ProvideRequest::text`] into the address bar.
-    /// Answer [`Provided::Path`] with the chain it names, [`Provided::Error`], or [`Provided::Pending`] and later
-    /// [`crate::Host::job_answer`].
-    Resolve,
-    /// A virtual folder with a scheme (API 0.9): the description of the chain [`ProvideRequest::segments`] – a
-    /// level a list visits, or an entry whose address text filemar needs. Answer [`Provided::Level`], `None` (every
-    /// field at its default), [`Provided::Error`], or [`Provided::Pending`] and later [`crate::Host::job_answer`].
-    Level,
-    /// A virtual file system (API 0.9): the metadata of the entry [`ProvideRequest::segments`]. Answer
-    /// [`Provided::Entries`] with that one entry, or [`Provided::Error`].
-    Stat,
-    /// Up to [`ProvideRequest::length`] bytes of the entry from [`ProvideRequest::offset`] (API 0.9). Answer
-    /// [`Provided::Bytes`] or [`Provided::Error`].
-    Read,
-    /// Write [`ProvideRequest::bytes`] into the entry at [`ProvideRequest::offset`] as [`ProvideRequest::write`]
-    /// says (API 0.9). Answer [`Provided::Saved`] or [`Provided::Error`].
-    Write,
 }
 
 impl<'a> ProvideRequest<'a> {
@@ -118,25 +72,9 @@ impl<'a> ProvideRequest<'a> {
                     abi::PROVIDE_FIRST => Some(ProvideReason::First),
                     abi::PROVIDE_REFRESH => Some(ProvideReason::Refresh),
                     abi::PROVIDE_SAVE => Some(ProvideReason::Save),
-                    abi::PROVIDE_RESOLVE => Some(ProvideReason::Resolve),
-                    abi::PROVIDE_LEVEL => Some(ProvideReason::Level),
-                    abi::PROVIDE_STAT => Some(ProvideReason::Stat),
-                    abi::PROVIDE_READ => Some(ProvideReason::Read),
-                    abi::PROVIDE_WRITE => Some(ProvideReason::Write),
                     _ => None,
                 },
                 text: r.text.as_str().ok()?,
-                segments: r.segments.as_slice().iter().filter_map(|p| p.as_str().ok()).collect(),
-                job: r.job,
-                offset: r.offset,
-                length: r.length,
-                bytes: if r.bytes.is_null() { &[] } else { std::slice::from_raw_parts(r.bytes, r.byte_count) },
-                write: WriteFlags {
-                    create: r.flags & abi::WRITE_CREATE != 0,
-                    truncate: r.flags & abi::WRITE_TRUNCATE != 0,
-                    finish: r.flags & abi::WRITE_FINISH != 0,
-                    discard: r.flags & abi::WRITE_DISCARD != 0,
-                },
             })
         }
     }
@@ -208,25 +146,10 @@ pub enum Provided {
     /// The text of a file for its tab (API 0.7; up to [`abi::TEXT_MAX_BYTES`]): `editable` lets the user switch it to
     /// editing and save it; `caption` is shown in the tab's bar (e.g. `"UTF-8"`).
     Text { text: String, editable: bool, caption: String },
-    /// The edited text ([`ProvideReason::Save`], API 0.7) or the bytes ([`ProvideReason::Write`], API 0.9) were
-    /// written.
+    /// The edited text was written ([`ProvideReason::Save`], API 0.7).
     Saved,
     /// The request failed (API 0.7): why, in filemar's language – filemar shows it to the user.
     Error(String),
-    /// Entries of a level of a virtual folder with a scheme (API 0.9), and nothing else.
-    Entries(Vec<Entry>),
-    /// The description of a chain ([`ProvideReason::Level`], API 0.9).
-    Level(LevelInfo),
-    /// The answer comes later (API 0.9): [`crate::Host::job_answer`] with the request's [`ProvideRequest::job`].
-    Pending,
-    /// The chain of segments an address names ([`ProvideReason::Resolve`], API 0.9).
-    Path(Vec<String>),
-    /// A message instead of entries (API 0.9), e.g. "Not connected", with the id of one of the plugin's commands
-    /// shown as a button below it (empty: none).
-    Message { text: String, command: String },
-    /// Bytes of an entry ([`ProvideReason::Read`], API 0.9), at most [`abi::STREAM_CHUNK_MAX`]; `end`: the entry
-    /// ends with them.
-    Bytes { bytes: Vec<u8>, end: bool },
 }
 
 /// Hands `data` to the host's sink.
@@ -257,18 +180,10 @@ pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> 
         selected: FmStrList::EMPTY,
         text: FmStr::EMPTY,
         flags: 0,
-        entries: std::ptr::null(),
-        entry_count: 0,
-        level: std::ptr::null(),
-        segments: FmStrList::EMPTY,
-        command: FmStr::EMPTY,
-        bytes: std::ptr::null(),
-        byte_count: 0,
     };
     // Kept alive until `f` returned.
     let (mut spans, mut lines, mut rows): (Vec<Vec<FmDocSpan>>, Vec<FmDocLine>, Vec<FmRow>) = Default::default();
     let (mut items, mut selection): (Vec<FmStr>, Vec<FmStr>) = Default::default();
-    let (mut entries, mut level) = (None, None);
     let strs = |list: &[String]| -> Vec<FmStr> { list.iter().map(|p| FmStr::new(p)).collect() };
     match data {
         Provided::Image { width, height, rgba } => {
@@ -312,29 +227,9 @@ pub(crate) fn with_raw<R>(data: &Provided, f: impl FnOnce(&FmProvided) -> R) -> 
         }
         Provided::Saved => raw.kind = abi::DATA_SAVED,
         Provided::Error(reason) => (raw.kind, raw.caption) = (abi::DATA_ERROR, FmStr::new(reason)),
-        Provided::Entries(e) => {
-            let list = entries.insert(crate::vfs::raw_entries(e));
-            (raw.kind, raw.entries, raw.entry_count) = (abi::DATA_ENTRIES, list.entries.as_ptr(), list.entries.len());
-        }
-        Provided::Level(l) => {
-            let l = level.insert(crate::vfs::raw_level(l));
-            (raw.kind, raw.level) = (abi::DATA_LEVEL, &raw const l.level);
-        }
-        Provided::Pending => raw.kind = abi::DATA_PENDING,
-        Provided::Path(segments) => {
-            items = strs(segments);
-            (raw.kind, raw.segments) = (abi::DATA_PATH, FmStrList::new(&items));
-        }
-        Provided::Message { text, command } => {
-            (raw.kind, raw.caption, raw.command) = (abi::DATA_MESSAGE, FmStr::new(text), FmStr::new(command));
-        }
-        Provided::Bytes { bytes, end } => {
-            (raw.kind, raw.bytes, raw.byte_count) = (abi::DATA_BYTES, bytes.as_ptr(), bytes.len());
-            raw.flags = if *end { abi::BYTES_END } else { 0 };
-        }
     }
     let result = f(&raw);
-    drop((spans, lines, rows, items, selection, entries, level));
+    drop((spans, lines, rows, items, selection));
     Some(result)
 }
 

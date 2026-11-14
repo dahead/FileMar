@@ -18,7 +18,7 @@ use gpui::Context;
 use std::path::PathBuf;
 
 #[allow(unused_imports)]
-use filemar_plugin_api::abi::VIRTUAL_CACHE;
+use filemar_plugin_host::client::VIRTUAL_CACHE;
 
 /// Folders kept per list.
 const CACHED_FOLDERS: usize = 8;

@@ -7,22 +7,26 @@
 //! form stays open after OK: a server with "refused" in its name fails after "Connecting …", any other closes it.
 //! The command `secret` stores, reads and removes a secret ([`secrets`]).
 //!
-//! 26.2 ([`fs`]): an in-memory file system `memfs://` with levels, late batches, a message, a duplicate id, 100,000
-//! entries, ids no path could hold, typed addresses and entries changed in place.
+//! 26.2 – 26.4 ([`fs`], [`stream`]): the root `memfs://`, an in-memory hierarchy of files and folders (the SDK's
+//! file set): late batches, a message, a duplicate id, 100,000 nodes, ids no path could hold, typed addresses,
+//! nodes changed in place, descriptions (also later, also none), profiles per container and one registered again,
+//! nodes that lie deeper than their container, progress of a job, a preselection, reading what a path names; and
+//! what nodes hold: one node as it is now, reads and writes in chunks, a node type that cannot seek, a read
+//! answered later and cancelled, and `Host::read` for real files and nodes.
 //!
-//! 26.3 ([`fs`]): descriptions of levels and entries (also later, also none), profiles per level and one registered
-//! again, entries that lie deeper than their level, progress of a job, a description changed in place, a
-//! preselection by address and reading what a path names.
-//!
-//! 26.4 ([`stream`]): the contents of entries – metadata of one entry, reads and writes in chunks, a level that
-//! cannot seek, a read answered later and cancelled, and `Host::read` for real files and virtual entries.
+//! 26.5 ([`db`]): the root `memdb://`, whose nodes are no files: node types and fields of the plugin's own, with
+//! numbers, sizes and times as values.
 
+mod db;
 mod form;
 mod fs;
 mod secrets;
 mod stream;
 
-use filemar_plugin_api::{Command, Event, Host, Invocation, Plugin, ProvideRequest, Provided};
+use filemar_plugin_api::{
+    Address, Answer, Bytes, Children, ChildrenRequest, Command, DescribeRequest, Description, Event, Host, Invocation,
+    Node, Plugin, ReadRequest, ResolveRequest, StatRequest, WriteRequest,
+};
 
 pub struct Vfs {
     host: Host,
@@ -36,6 +40,7 @@ impl Plugin for Vfs {
         host.register_command(&Command { id: "secret", title: "VFS secret", ..Command::default() }).map_err(e)?;
         fs::register(&host).map_err(e)?;
         stream::register(&host).map_err(e)?;
+        db::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -61,8 +66,37 @@ impl Plugin for Vfs {
         }
     }
 
-    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
-        stream::provide(&self.host, request).or_else(|| fs::provide(&self.host, request))
+    fn children(&mut self, request: &ChildrenRequest) -> Answer<Children> {
+        match request.node.root.as_str() {
+            db::ROOT => db::children(request),
+            _ => fs::children(&self.host, request),
+        }
+    }
+
+    fn describe(&mut self, request: &DescribeRequest) -> Answer<Description> {
+        match request.node.root.as_str() {
+            db::ROOT => db::describe(request),
+            _ => fs::describe(&self.host, request),
+        }
+    }
+
+    fn resolve(&mut self, request: &ResolveRequest<'_>) -> Answer<Address> {
+        match request.base.root.as_str() {
+            fs::ROOT => fs::resolve(request),
+            _ => Answer::Refused,
+        }
+    }
+
+    fn stat(&mut self, request: &StatRequest) -> Answer<Node> {
+        stream::stat(&self.host, request)
+    }
+
+    fn read(&mut self, request: &ReadRequest) -> Answer<Bytes> {
+        stream::read(&self.host, request)
+    }
+
+    fn write(&mut self, request: &WriteRequest<'_>) -> Answer<()> {
+        stream::write(&self.host, request)
     }
 }
 

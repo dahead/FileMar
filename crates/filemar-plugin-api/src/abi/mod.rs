@@ -42,7 +42,7 @@
 //!   list of the window the user works in.
 //! - Never unwind (C++ exceptions, Rust panics) across these functions: the host process would abort.
 //! - Ids of contributions (commands, menu items, columns, marks, icons, buttons, toolbars, status items, providers,
-//!   settings, navigation pane sections, virtual folders, profiles) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
+//!   settings, navigation pane sections, virtual folders, node types, fields, profiles, roots) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
 //!   bytes.
 //! - Texts a plugin registers (titles, labels, descriptions) are translated by the host when the plugin ships a
 //!   translation for filemar's language (`i18n/<language>.po` next to its library, a gettext catalog:
@@ -88,41 +88,32 @@
 //!   ([`NAV_CURRENT`], [`NAV_NEW_TAB`]), so a plugin can offer it in the context menu.
 //! - 0.9: forms ([`form`]): dialogs with any number of fields ([`DIALOG_FORM`], [`FmFormField`]) whose values come
 //!   with the answer ([`FmEvent::fields`], [`FmEvent::values`]), checked by filemar and live by the plugin
-//!   ([`FIELD_LIVE`], [`EVENT_DIALOG_CHANGED`], [`FmHostApi::dialog_field_error`]); forms that stay open while
+//!   ([`FORM_LIVE`], [`EVENT_DIALOG_CHANGED`], [`FmHostApi::dialog_field_error`]); forms that stay open while
 //!   the plugin works with the answer ([`DIALOG_KEEP_OPEN`], [`FmHostApi::dialog_state`]); stored secrets
-//!   ([`FmHostApi::secret_set`], [`FmHostApi::secret_get`], [`FmHostApi::secret_delete`]); virtual file systems
-//!   ([`vfs`]): folders with a scheme and a separator ([`FmVirtualFolder::scheme`]) listing entries
-//!   ([`FmEntry`], [`DATA_ENTRIES`]) on levels named by chains of segments ([`FmProvideRequest::segments`]);
-//!   entry addresses ([`FmHostApi::entries_path`], [`FmHostApi::entries_address`]) in every call, selection and
-//!   event that names an entry; jobs ([`FmProvideRequest::job`], [`DATA_PENDING`], [`FmHostApi::job_answer`],
-//!   [`FmHostApi::job_progress`], [`EVENT_JOB_CANCELLED`], [`EVENT_JOB_PAUSED`], [`EVENT_JOB_RESUMED`]); one
-//!   request per topic: entries, the description of a level ([`PROVIDE_LEVEL`], [`FmLevel`],
-//!   [`FmHostApi::level_changed`]), addresses typed by the user ([`PROVIDE_RESOLVE`], [`DATA_PATH`]); messages
-//!   ([`DATA_MESSAGE`]); level profiles ([`FmProfile`], [`FmHostApi::register_profile`],
-//!   [`FmVirtualFolder::profile`]); held levels ([`VIRTUAL_CACHE`], [`FmHostApi::entries_changed`],
-//!   [`FmHostApi::get_held_folders`], [`EVENT_FOLDER_RELEASED`]); the contents of entries ([`stream`]): metadata
-//!   of one entry ([`PROVIDE_STAT`]), reads and writes in chunks at offsets ([`PROVIDE_READ`], [`PROVIDE_WRITE`],
-//!   [`DATA_BYTES`]), what a level's entries allow ([`FmProfile::capabilities`]: [`CAN_READ`], [`CAN_WRITE`],
-//!   [`CAN_SEEK`]) and reading any file, real or virtual ([`FmHostApi::read`]); the heartbeat ([`FmHostApi::beat`]). What 0.9 replaces, kept for plugins of 0.8 until
-//!   they are ported: [`DATA_ITEMS`] (entries), [`VIRTUAL_PREFIX`] paths and [`FmProvideRequest::argument`]
-//!   ([`FmHostApi::entries_path`], segments), [`VIRTUAL_EDITABLE`], [`VIRTUAL_FOLDER_COLUMN`] and the folder's
-//!   `sort`, `sort_order`, `group_by` and `view` (the profile), a name in [`FmNavigate::select`] and names in
-//!   [`FmFolderData::names`] of a level (entry addresses).
+//!   ([`FmHostApi::secret_set`], [`FmHostApi::secret_get`], [`FmHostApi::secret_delete`]); nodes ([`node`]): node
+//!   types, fields, profiles and roots the plugin defines, nodes named by addresses in every call, selection and
+//!   event; requests about nodes ([`request`]), one function and one answer each, as jobs with progress and cancel
+//!   ([`FmHostApi::job_progress`], [`EVENT_JOB_CANCELLED`], [`EVENT_JOB_PAUSED`], [`EVENT_JOB_RESUMED`]); children
+//!   filemar holds and the plugin updates in place ([`ROOT_CACHE`], [`FmHostApi::nodes_changed`],
+//!   [`FmHostApi::get_held_nodes`], [`EVENT_NODE_RELEASED`]); reading any file, real or a node
+//!   ([`FmHostApi::read`]); the heartbeat ([`FmHostApi::beat`]). The calls of 0.8 that nodes replace stay for the
+//!   plugins of 0.8 until they are ported: [`FmPluginApi::provide`] for virtual folders ([`FmVirtualFolder`],
+//!   [`DATA_ITEMS`], [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
 
 pub mod actions;
 pub mod events;
 pub mod form;
 pub mod general;
 pub mod info;
+pub mod node;
 pub mod ops;
 pub mod places;
 pub mod provide;
+pub mod request;
 pub mod select;
-pub mod stream;
 pub mod tabs;
 pub mod target;
 pub mod ui;
-pub mod vfs;
 pub mod view;
 
 mod basic;
@@ -135,15 +126,15 @@ pub use events::*;
 pub use form::*;
 pub use general::*;
 pub use info::*;
+pub use node::*;
 pub use ops::*;
 pub use places::*;
 pub use provide::*;
+pub use request::*;
 pub use select::*;
-pub use stream::*;
 pub use tabs::*;
 pub use target::*;
 pub use ui::*;
-pub use vfs::*;
 pub use view::*;
 
 use std::ffi::c_void;
@@ -447,25 +438,61 @@ pub struct FmHostApi {
     pub secret_get: unsafe extern "C" fn(host: *mut c_void, key: FmStr, user: *mut c_void, sink: FmStrSink) -> FmStatus,
     /// Removes the value stored under `key`; nothing stored is no error. Blocks like `secret_set`.
     pub secret_delete: unsafe extern "C" fn(host: *mut c_void, key: FmStr) -> FmStatus,
-    /// API 0.9: the path of a level of the plugin's virtual folder `folder` (its id) at the chain `segments`, handed
-    /// to `sink` (for `navigate`, `refresh`, navigation pane entries and `entries_changed`). The folder must have a
-    /// scheme. Never parse such a path.
-    pub entries_path: unsafe extern "C" fn(
+    // ---- Nodes (API 0.9, [`node`]) ----
+    /// Registers a node type ([`FmNodeType`]), at any time from any thread; an id registered before is replaced.
+    pub register_node_type: unsafe extern "C" fn(host: *mut c_void, node_type: *const FmNodeType) -> FmStatus,
+    /// Registers a field ([`FmField`]), at any time from any thread; an id registered before is replaced.
+    pub register_field: unsafe extern "C" fn(host: *mut c_void, field: *const FmField) -> FmStatus,
+    /// Registers a profile ([`FmProfile`]), at any time from any thread; an id registered before is replaced and
+    /// lists showing children with it follow. Its fields must be registered.
+    pub register_profile: unsafe extern "C" fn(host: *mut c_void, profile: *const FmProfile) -> FmStatus,
+    /// Registers a root ([`FmRoot`]); its node type and profile must be registered.
+    pub register_root: unsafe extern "C" fn(host: *mut c_void, root: *const FmRoot) -> FmStatus,
+    /// The path that names the node `address` in every call that takes a path (`navigate`, `select`, `refresh`,
+    /// `nodes_changed`, …), handed to `sink`. Does not block.
+    pub node_path: unsafe extern "C" fn(
         host: *mut c_void,
-        folder: FmStr,
-        segments: FmStrList,
+        address: *const FmAddress,
         user: *mut c_void,
         sink: FmStrSink,
     ) -> FmStatus,
-    /// API 0.9, from any thread: an answer to the job `job` whose request answered `DATA_PENDING`, of the kinds its
-    /// topic allows. `done`: 1 when nothing follows. Entries come in any number of `DATA_ENTRIES` batches; a
-    /// description (`DATA_LEVEL`, `DATA_NONE`) and an address (`DATA_PATH`) are one answer with `done` 1;
-    /// `DATA_MESSAGE` and `DATA_ERROR` end every job. `NOT_FOUND`: the job ended or was cancelled
-    /// (`EVENT_JOB_CANCELLED`).
-    pub job_answer: unsafe extern "C" fn(host: *mut c_void, job: u64, answer: *const FmProvided, done: u32) -> FmStatus,
-    /// API 0.9, from any thread: how far the pending job `job` is: `fraction` 0..=1 (below 0: unknown), `done` of
-    /// `total` units of the job's own (entries, bytes; 0: not counted) and the item it works on (may be empty).
-    /// Call it as often as you like: filemar gets at most ten a second per job, the newest last.
+    /// The node that `path` names – as selections, invocations and events name nodes –, handed to `sink`.
+    /// `NOT_FOUND`: not a node of this plugin (e.g. a real file). Does not block.
+    pub node_address:
+        unsafe extern "C" fn(host: *mut c_void, path: FmStr, user: *mut c_void, sink: FmAddressSink) -> FmStatus,
+    /// From any thread: children of the container `path` were added, changed or removed ([`FmNodeChanges`]). Lists
+    /// showing them and children filemar holds change in place, keeping the selection and the scroll position.
+    pub nodes_changed: unsafe extern "C" fn(host: *mut c_void, path: FmStr, changes: *const FmNodeChanges) -> FmStatus,
+    /// From any thread: what the container `path` says about itself changed: lists showing its children, tabs and
+    /// the address bar follow. Replaces the whole description.
+    pub description_changed:
+        unsafe extern "C" fn(host: *mut c_void, path: FmStr, description: *const FmDescription) -> FmStatus,
+    /// The paths of every container of the plugin whose children a list shows or filemar holds. Blocks until
+    /// filemar answered.
+    pub get_held_nodes: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmStrListSink) -> FmStatus,
+    // ---- Answers to requests (API 0.9, [`request`]); all from any thread ----
+    /// Children of a container (`children`) in any number of batches, `done` 1 with the last; or the one node of
+    /// `stat`, with `done` 1. `NOT_FOUND` from every answer function: the job ended or was cancelled.
+    pub answer_nodes:
+        unsafe extern "C" fn(host: *mut c_void, job: u64, nodes: *const FmNode, count: usize, done: u32) -> FmStatus,
+    /// A message instead of children (`children`), e.g. "Not connected", shown in the empty list; `command`: the
+    /// id of one of the plugin's commands, shown as a button below it (empty: none). Ends the job.
+    pub answer_message: unsafe extern "C" fn(host: *mut c_void, job: u64, text: FmStr, command: FmStr) -> FmStatus,
+    /// What a node says about itself (`describe`); null: every field at its default.
+    pub answer_description:
+        unsafe extern "C" fn(host: *mut c_void, job: u64, description: *const FmDescription) -> FmStatus,
+    /// The node a typed address names (`resolve`).
+    pub answer_address: unsafe extern "C" fn(host: *mut c_void, job: u64, address: *const FmAddress) -> FmStatus,
+    /// Bytes of what a node holds (`read`), at most `STREAM_CHUNK_MAX`; `end` 1, or no bytes: it ends there.
+    pub answer_bytes:
+        unsafe extern "C" fn(host: *mut c_void, job: u64, bytes: *const u8, count: usize, end: u32) -> FmStatus,
+    /// The bytes of a `write` were taken, all of them.
+    pub answer_done: unsafe extern "C" fn(host: *mut c_void, job: u64) -> FmStatus,
+    /// The request failed: why, in filemar's language – filemar shows it to the user. Ends every job.
+    pub answer_error: unsafe extern "C" fn(host: *mut c_void, job: u64, text: FmStr) -> FmStatus,
+    /// How far the open job `job` is: `fraction` 0..=1 (below 0: unknown), `done` of `total` units of the job's
+    /// own (nodes, bytes; 0: not counted) and the item it works on (may be empty). Call it as often as you like:
+    /// filemar gets at most ten a second per job, the newest last.
     pub job_progress: unsafe extern "C" fn(
         host: *mut c_void,
         job: u64,
@@ -474,40 +501,14 @@ pub struct FmHostApi {
         total: u64,
         item: FmStr,
     ) -> FmStatus,
-    /// API 0.9, from any thread: entries of the level `path` (from `entries_path`) were added, changed (matched by
-    /// chain and id) or removed (`removed`: their addresses). Lists showing the level and levels filemar caches are updated in place, keeping the
-    /// selection and the scroll position. The cells follow the columns of the level's profile.
-    pub entries_changed: unsafe extern "C" fn(
-        host: *mut c_void,
-        path: FmStr,
-        added: *const FmEntry,
-        added_count: usize,
-        changed: *const FmEntry,
-        changed_count: usize,
-        removed: FmStrList,
-    ) -> FmStatus,
-    /// API 0.9: the paths of every level of the plugin's virtual folders that a list shows or filemar caches.
-    /// Blocks like `get_list`.
-    pub get_held_folders: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmStrListSink) -> FmStatus,
-    /// API 0.9: registers a profile ([`FmProfile`]), at any time from any thread. Registering an id that names a
-    /// profile already replaces it: lists showing levels with it follow.
-    pub register_profile: unsafe extern "C" fn(host: *mut c_void, profile: *const FmProfile) -> FmStatus,
-    /// API 0.9, from any thread: the description of the level `path` (from `entries_path`) changed: lists showing
-    /// it, tabs and the address bar follow. Replaces the whole description.
-    pub level_changed: unsafe extern "C" fn(host: *mut c_void, path: FmStr, level: *const FmLevel) -> FmStatus,
-    /// API 0.9: what `path` – a level or an entry of the plugin's virtual file systems, as selections, invocations
-    /// and events name them – stands for, handed to `sink`: the folder and the chain. `NOT_FOUND`: not a path of
-    /// the plugin's virtual file systems (e.g. a real file). Does not block.
-    pub entries_address:
-        unsafe extern "C" fn(host: *mut c_void, path: FmStr, user: *mut c_void, sink: FmAddressSink) -> FmStatus,
-    /// API 0.9, from any thread: up to `length` bytes (at most `STREAM_CHUNK_MAX`) from `offset` of the file `path`
-    /// – a real file's full path, or the address of an entry of any plugin's virtual file system (filemar asks its
-    /// plugin) –, handed to `sink` once. Fewer bytes than asked without `end`: ask for the rest. Blocks until the
-    /// bytes are there, however long the entry's plugin takes, so call it from a thread of your own unless the
-    /// file is a real one. `NOT_FOUND`: no such file, or its plugin does not run; `UNSUPPORTED`: its level cannot
-    /// be read (`CAN_READ`); `FAILED`: reading failed (the plugin's log says why); `DEADLOCK`: one of the plugin's
-    /// own entries read on the thread of its calls, which would have to answer; `CANCELLED`: filemar cancelled
-    /// `job`, the job of the plugin this read serves (0: none).
+    /// From any thread: up to `length` bytes (at most `STREAM_CHUNK_MAX`) from `offset` of the file `path` – a
+    /// real file's full path, or the path of a node of any plugin (filemar asks its plugin) –, handed to `sink`
+    /// once. Fewer bytes than asked without `end`: ask for the rest. Blocks until the bytes are there, however
+    /// long the node's plugin takes, so call it from a thread of your own unless the file is a real one.
+    /// `NOT_FOUND`: no such file, or its plugin does not run; `UNSUPPORTED`: its node type cannot be read
+    /// (`CAN_READ`); `FAILED`: reading failed (the plugin's log says why); `DEADLOCK`: one of the plugin's own
+    /// nodes read on the thread of its calls, which would have to answer; `CANCELLED`: filemar cancelled `job`,
+    /// the job of the plugin this read serves (0: none).
     pub read: unsafe extern "C" fn(
         host: *mut c_void,
         job: u64,
@@ -517,8 +518,8 @@ pub struct FmHostApi {
         user: *mut c_void,
         sink: FmBytesSink,
     ) -> FmStatus,
-    /// API 0.9, from any thread: the plugin is alive. Call it about once a second from the thread of a call that
-    /// works for long without calling the host.
+    /// From any thread: the plugin is alive. Call it about once a second from the thread of a call that works for
+    /// long without calling the host.
     pub beat: unsafe extern "C" fn(host: *mut c_void),
 }
 
@@ -547,6 +548,19 @@ pub struct FmPluginApi {
             sink: FmProvideSink,
         ) -> FmStatus,
     >,
+    // ---- Requests about nodes (API 0.9, [`request`]); each may be null ----
+    /// The children of a container.
+    pub children: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmChildrenRequest) -> FmStatus>,
+    /// What a node says about itself.
+    pub describe: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmDescribeRequest) -> FmStatus>,
+    /// The node a typed address names.
+    pub resolve: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmResolveRequest) -> FmStatus>,
+    /// One node as it is now.
+    pub stat: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmStatRequest) -> FmStatus>,
+    /// Bytes of what a node holds.
+    pub read: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmReadRequest) -> FmStatus>,
+    /// Bytes to take into a node.
+    pub write: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmWriteRequest) -> FmStatus>,
 }
 
 /// Receives a string the host hands over; borrowed for the call.

@@ -107,9 +107,9 @@ pub(super) struct Shown<'a> {
     pub folder_column: bool,
     /// The plugins' data of the folder: a plugin's columns show where it has data.
     pub marks: Option<&'a FolderMarks>,
-    /// A level of a virtual file system: its plugin and the columns its answer lists – exactly those are shown, in
-    /// that order (the user's column choice does not apply there).
-    pub vfs: Option<(&'a str, &'a [String])>,
+    /// Children of a plugin's container: the plugin and what the container's profile shows – exactly that, in
+    /// its order (the user's column choice does not apply there).
+    pub vfs: Option<(&'a str, &'a super::level::LevelHead)>,
 }
 
 /// Lays out the visible columns (the status column only in cloud folders; search results
@@ -130,14 +130,17 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
         h.cols.push((c, x, w));
         x += w;
     };
-    if let Some((plugin, listed)) = shown.vfs {
-        for name in listed {
-            let col = match name.strip_prefix(filemar_plugin_api::abi::COLUMN_PLUGIN_PREFIX) {
-                Some(id) => plugins.iter().find(|p| p.plugin == plugin && p.id == id).map(|p| Col::Plugin(p.serial)),
-                None => vfs_column(name).map(Col::Std),
-            };
-            if let Some(col) = col {
-                push(col, h);
+    if let Some((plugin, head)) = shown.vfs {
+        push(Col::Std(Column::Name), h);
+        if head.type_column {
+            push(Col::Std(Column::Type), h);
+        }
+        if head.location_column {
+            push(Col::Std(Column::Folder), h);
+        }
+        for field in &head.fields {
+            if let Some(column) = plugins.iter().find(|p| p.plugin == plugin && p.id == *field) {
+                push(Col::Plugin(column.serial), h);
             }
         }
         return;
@@ -174,18 +177,6 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
 }
 
 /// A built-in column as an answer of a virtual file system names it.
-fn vfs_column(name: &str) -> Option<Column> {
-    Some(match name {
-        "name" => Column::Name,
-        "size" => Column::Size,
-        "modified" => Column::Modified,
-        "created" => Column::Created,
-        "type" => Column::Type,
-        "folder" => Column::Folder,
-        _ => return None,
-    })
-}
-
 fn default_width(c: Col, h: &HeaderState) -> f32 {
     let c = match c {
         Col::Std(c) => c,

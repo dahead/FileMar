@@ -20,6 +20,7 @@ mod plugins_ui;
 mod plugins_vfs;
 mod plugins_vfs_base;
 mod plugins_vfs_list;
+mod plugins_vfs_nodes;
 mod plugins_vfs_stream;
 mod plugins_viewer;
 mod reload;

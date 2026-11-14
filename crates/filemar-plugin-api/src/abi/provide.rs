@@ -1,7 +1,8 @@
 //! Providers: filemar asks a plugin for an icon, a thumbnail, a preview, a Properties section or the content of a
 //! file's tab ([`super::FmPluginApi::provide`]) and the plugin hands back an image, a styled document, label / value
 //! rows or a text (and saves the edited text). A provider is called on the plugin's thread like a command and must
-//! answer quickly. Virtual folders are asked the same way ([`super::vfs`]).
+//! answer quickly. The virtual folders of API 0.4 – 0.8 are asked the same way. Nodes (API 0.9) are not: each
+//! request about them is a function of its own ([`super::request`]).
 
 use super::{FmStr, FmStrList};
 use std::ffi::c_void;
@@ -28,25 +29,8 @@ pub struct FmProvideRequest {
     /// `PROVIDER_FOLDER`: `PROVIDE_FIRST` or `PROVIDE_REFRESH` (API 0.5); `PROVIDER_VIEWER`: also `PROVIDE_SAVE`
     /// (API 0.7); 0 for the other kinds.
     pub reason: u32,
-    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the whole text to write (API 0.7); `PROVIDE_RESOLVE`: the typed
-    /// address (API 0.9); empty otherwise.
+    /// `PROVIDER_VIEWER` with `PROVIDE_SAVE`: the whole text to write (API 0.7); empty otherwise.
     pub text: FmStr,
-    /// `PROVIDER_FOLDER` of a folder with a scheme (API 0.9): the level's chain of segments (`argument` is empty);
-    /// for `PROVIDE_RESOLVE` the level the typed text is relative to.
-    pub segments: FmStrList,
-    /// API 0.9: the request's job, never 0: the number that ties a later answer ([`super::DATA_PENDING`],
-    /// [`super::FmHostApi::job_answer`]), progress ([`super::FmHostApi::job_progress`]) and
-    /// [`super::EVENT_JOB_CANCELLED`] to this request. A request about a virtual file system may answer later.
-    pub job: u64,
-    /// [`super::PROVIDE_READ`] and [`super::PROVIDE_WRITE`] (API 0.9): where in the entry the bytes start.
-    pub offset: u64,
-    /// [`super::PROVIDE_READ`]: the most bytes to answer.
-    pub length: u64,
-    /// [`super::PROVIDE_WRITE`]: the bytes to write, borrowed for the call.
-    pub bytes: *const u8,
-    pub byte_count: usize,
-    /// [`super::PROVIDE_WRITE`]: `WRITE_*` flags.
-    pub flags: u32,
 }
 
 /// [`FmProvideRequest::reason`]: a list shows the virtual folder for the first time (navigating to it, also back
@@ -73,8 +57,7 @@ pub const DATA_ITEMS: u32 = 4;
 /// The text of a file for its tab (`PROVIDER_VIEWER`, API 0.7): `text` (up to [`TEXT_MAX_BYTES`]), `flags`
 /// ([`TEXT_EDITABLE`]) and `caption` (shown in the tab's bar, e.g. `"UTF-8"`).
 pub const DATA_TEXT: u32 = 5;
-/// What the request handed over was written: the text (`PROVIDE_SAVE`, API 0.7), the bytes
-/// ([`super::PROVIDE_WRITE`], API 0.9).
+/// The edited text was written (`PROVIDE_SAVE`, API 0.7).
 pub const DATA_SAVED: u32 = 6;
 /// The request failed (API 0.7): `caption` says why, in filemar's language; filemar shows it to the user.
 pub const DATA_ERROR: u32 = 7;
@@ -172,20 +155,8 @@ pub struct FmProvided {
     pub selected: FmStrList,
     /// `DATA_TEXT`: the file's text (API 0.7).
     pub text: FmStr,
-    /// `DATA_TEXT`: `TEXT_*` flags (API 0.7); `DATA_BYTES`: [`super::BYTES_END`] (API 0.9).
+    /// `DATA_TEXT`: `TEXT_*` flags (API 0.7).
     pub flags: u32,
-    /// `DATA_ENTRIES` (API 0.9): the entries ([`super::FmEntry`]).
-    pub entries: *const super::FmEntry,
-    pub entry_count: usize,
-    /// `DATA_LEVEL` (API 0.9): the description.
-    pub level: *const super::FmLevel,
-    /// `DATA_PATH`: the chain of segments (API 0.9).
-    pub segments: FmStrList,
-    /// `DATA_MESSAGE`: the id of a command of the plugin, shown as a button; empty: none (API 0.9).
-    pub command: FmStr,
-    /// `DATA_BYTES` (API 0.9): the bytes of an entry, at most [`super::STREAM_CHUNK_MAX`].
-    pub bytes: *const u8,
-    pub byte_count: usize,
 }
 
 /// Receives a provider's answer.

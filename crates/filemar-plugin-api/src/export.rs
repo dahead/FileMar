@@ -4,7 +4,8 @@ use crate::abi::{
     self, FmEvent, FmHostApi, FmInvocation, FmPluginApi, FmProvideRequest, FmProvideSink, FmStatus, FmStr,
 };
 use crate::provide::{ProvideRequest, Provided, hand_over};
-use crate::{Event, Host};
+use crate::{Address, Answer, Bytes, Children, ChildrenRequest, DescribeRequest, Description, Event, Host, Node};
+use crate::{ReadRequest, ResolveRequest, StatRequest, WriteRequest};
 use std::any::Any;
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -34,10 +35,49 @@ pub trait Plugin: Sized + Send + 'static {
     /// Answers one of the plugin's providers ([`Host::register_provider`]): an image, a document or rows; `None`:
     /// nothing to show (filemar uses its own). Also lists the plugin's virtual folders
     /// ([`Host::register_virtual_folder`], kind [`crate::ProviderKind::Folder`]) with [`Provided::Items`]. Called on
-    /// the plugin's thread like a command: must return quickly.
+    /// the plugin's thread like a command: must return quickly. Requests about nodes have methods of their own.
     fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
         let _ = request;
         None
+    }
+
+    /// The children of a container of one of the plugin's roots ([`Host::register_root`]). Answer them here, or
+    /// [`Answer::Later`] and then [`Host::answer_nodes`] in batches. Called on the plugin's thread like a command:
+    /// must return quickly.
+    fn children(&mut self, request: &ChildrenRequest) -> Answer<Children> {
+        let _ = request;
+        Answer::Now(Children::Nodes(Vec::new()))
+    }
+
+    /// What a node says about itself: asked when a list visits a container, and for any node whose address text
+    /// filemar needs. The default leaves everything to filemar.
+    fn describe(&mut self, request: &DescribeRequest) -> Answer<Description> {
+        let _ = request;
+        Answer::Now(Description::default())
+    }
+
+    /// The node that a text typed into the address bar names.
+    fn resolve(&mut self, request: &ResolveRequest<'_>) -> Answer<Address> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// One node as it is now, with the values of its container's profile.
+    fn stat(&mut self, request: &StatRequest) -> Answer<Node> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// Bytes of what a node holds; its type needs `can_read`.
+    fn read(&mut self, request: &ReadRequest) -> Answer<Bytes> {
+        let _ = request;
+        Answer::Refused
+    }
+
+    /// Takes bytes into a node; its type needs `can_write`.
+    fn write(&mut self, request: &WriteRequest<'_>) -> Answer<()> {
+        let _ = request;
+        Answer::Refused
     }
 }
 
@@ -115,10 +155,10 @@ impl<'a> Invocation<'a> {
 }
 
 /// The plugin's state behind [`FmPluginApi::plugin`]; `api` is what the host holds a pointer to.
-struct Instance<P> {
+pub(crate) struct Instance<P> {
     api: FmPluginApi,
-    host: Host,
-    plugin: P,
+    pub(crate) host: Host,
+    pub(crate) plugin: P,
 }
 
 /// The body of the exported `filemar_plugin_init`.
@@ -157,6 +197,12 @@ pub unsafe fn init<P: Plugin>(host: *const FmHostApi) -> *const FmPluginApi {
             shutdown: shutdown::<P>,
             event: Some(event::<P>),
             provide: Some(provide::<P>),
+            children: Some(crate::ask::children::<P>),
+            describe: Some(crate::ask::describe::<P>),
+            resolve: Some(crate::ask::resolve::<P>),
+            stat: Some(crate::ask::stat::<P>),
+            read: Some(crate::ask::read::<P>),
+            write: Some(crate::ask::write::<P>),
         },
         host,
         plugin,
@@ -249,6 +295,6 @@ unsafe extern "C" fn shutdown<P: Plugin>(plugin: *mut c_void) {
     }
 }
 
-fn panic_text(panic: &(dyn Any + Send)) -> &str {
+pub(crate) fn panic_text(panic: &(dyn Any + Send)) -> &str {
     panic.downcast_ref::<&str>().copied().or_else(|| panic.downcast_ref::<String>().map(String::as_str)).unwrap_or("?")
 }

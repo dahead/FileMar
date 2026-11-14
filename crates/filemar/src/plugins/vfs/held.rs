@@ -51,7 +51,7 @@ impl Drop for Hold {
             return;
         };
         if let Some(client) = super::super::providers::client() {
-            client.notify(&plugin, Event::FolderReleased { path: std::mem::take(&mut self.0) });
+            client.notify(&plugin, Event::NodeReleased { path: std::mem::take(&mut self.0) });
         }
     }
 }

@@ -84,6 +84,35 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
     list.header.cols = cols;
 }
 
+/// The text of node `item` in the column `serial` of one of its plugin's fields, formatted by the field's kind, and
+/// the column's alignment; `None` where no nodes are shown or the column is none of their fields.
+fn node_cell(list: &FileList, serial: u32, item: u32, out: &mut String) -> Option<CellAlign> {
+    let column = list.header.plugin(serial)?;
+    let value = list.node_value(&column.plugin, &column.id, item as usize)?;
+    value_text(value, column.kind, out);
+    Some(column.align)
+}
+
+/// Formats a node's value by the kind of its field (`FIELD_TEXT` … `FIELD_PATH`): a size like a file's, a time
+/// like a file's date, a number with the digit grouping of the UI language; nothing for no value.
+pub(super) fn value_text(value: filemar_plugin_host::client::Value<'_>, kind: u32, out: &mut String) {
+    use filemar_plugin_api::abi::{FIELD_SIZE, FIELD_TIME};
+    use filemar_plugin_host::client::Value;
+    out.clear();
+    match (value, kind) {
+        (Value::None, _) => {}
+        (Value::Text(text), _) => out.push_str(text),
+        (Value::Number(bytes), FIELD_SIZE) => format::size_kb(u64::try_from(bytes).unwrap_or(0), out),
+        (Value::Number(seconds), FIELD_TIME) => format::date(seconds, out),
+        (Value::Number(number), _) => {
+            if number < 0 {
+                out.push('-');
+            }
+            format::thousands(number.unsigned_abs(), out);
+        }
+    }
+}
+
 /// The cell of a plugin column: the item's cell text (API 0.5), else the texts of its marks in their colors (", "
 /// between them), their labels as tooltip.
 fn plugin_cell(
@@ -95,19 +124,24 @@ fn plugin_cell(
     hovered: bool,
     p: &crate::theme::Palette,
 ) {
-    let Some(column) = list.header.plugin(serial) else { return };
     let cy = cell.center().y;
     let at = |align: CellAlign| match align {
         CellAlign::Left => (v2(cell.left() + m::CELL_PAD, cy), Align::Left),
         CellAlign::Center => (cell.center(), Align::Center),
         CellAlign::Right => (v2(cell.right() - m::CELL_PAD, cy), Align::Right),
     };
-    // An entry of a virtual file system carries its cells itself.
-    if let Some(text) = list.entry_cell(&column.plugin, &column.id, item as usize) {
-        let (pos, align) = at(column.align);
-        painter.clipped(clip, |pt| pt.text(pos, align, text, Size::Body, p.text_secondary));
+    // A node carries its values itself: the column's field says how they are shown.
+    let mut text = std::mem::take(&mut list.buf);
+    let shown = node_cell(list, serial, item, &mut text);
+    if let Some(align) = shown {
+        let (pos, align) = at(align);
+        painter.clipped(clip, |pt| pt.text(pos, align, &text, Size::Body, p.text_secondary));
+    }
+    list.buf = text;
+    if shown.is_some() {
         return;
     }
+    let Some(column) = list.header.plugin(serial) else { return };
     let Some(marks) = list.plugins.marks.as_ref() else { return };
     let in_plugin = list.in_plugin_folder();
     let key = super::plugin_order::key_of(&list.listing, &list.level, in_plugin, item);
@@ -168,6 +202,14 @@ fn cell_text(
     if key.is_some_and(|k| it.lacks(k)) {
         list.buf.clear();
         return c == Column::Size;
+    }
+    // The type of a node is what its plugin calls it.
+    if c == Column::Type && list.in_vfs_level() {
+        let mut text = std::mem::take(&mut list.buf);
+        text.clear();
+        text.push_str(list.node_type_label(item as usize).unwrap_or_default());
+        list.buf = text;
+        return false;
     }
     let buf = &mut list.buf;
     match c {
