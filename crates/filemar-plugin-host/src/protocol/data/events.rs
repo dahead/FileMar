@@ -40,6 +40,12 @@ pub enum Event {
         choice: i64,
         values: Vec<(String, String)>,
     },
+    /// A live field of an open form changed.
+    DialogChanged {
+        id: u64,
+        field: String,
+        value: String,
+    },
     /// `result`: `RESULT_*`.
     Operation {
         id: u64,
@@ -73,6 +79,7 @@ impl Event {
             Event::Language(_) => EVENT_LANGUAGE,
             Event::App(_) => EVENT_APP,
             Event::Dialog { .. } => EVENT_DIALOG,
+            Event::DialogChanged { .. } => EVENT_DIALOG_CHANGED,
             Event::Operation { .. } => EVENT_OPERATION,
             Event::OperationProgress { .. } => EVENT_OPERATION_PROGRESS,
             Event::ProgressCancelled(_) => EVENT_PROGRESS,

@@ -1,5 +1,6 @@
 //! API 0.9 through the runtime: forms reach filemar with their fields checked, malformed forms are refused, a
-//! plugin of an older minor cannot show one, and the answer's values reach the plugin.
+//! plugin of an older minor cannot show one, the answer's values reach the plugin, and a live field's changes reach
+//! it and its verdict goes back to filemar.
 
 use super::api_tests::{Live, actions, logs};
 use super::*;
@@ -20,6 +21,7 @@ fn full_form() -> Vec<Field<'static>> {
     vec![
         Field {
             required: true,
+            live: true,
             placeholder: "example.com",
             hint: "The server",
             ..field("host", FieldKind::Text, "Host")
@@ -67,9 +69,16 @@ impl Plugin for Forms {
     }
 
     fn event(&mut self, event: &SdkEvent<'_>) {
-        if let SdkEvent::Dialog { button, values, .. } = event {
-            let host = event.value("host").unwrap_or("-");
-            self.host.info(&format!("{button:?} {} host={host}", values.len()));
+        match event {
+            SdkEvent::Dialog { button, values, .. } => {
+                let host = event.value("host").unwrap_or("-");
+                self.host.info(&format!("{button:?} {} host={host}", values.len()));
+            }
+            SdkEvent::DialogChanged { id, field, value } => {
+                let error = if value.contains(' ') { "No spaces" } else { "" };
+                let _ = self.host.dialog_field_error(*id, field, error);
+            }
+            _ => {}
         }
     }
 }
@@ -112,7 +121,8 @@ fn a_form_reaches_filemar_with_its_fields_checked() {
     let kinds: Vec<u32> = dialog.fields.iter().map(|f| f.kind).collect();
     assert_eq!(kinds, (abi::FIELD_TEXT..=abi::FIELD_ADVANCED).chain([abi::FIELD_NUMBER]).collect::<Vec<_>>());
     let f = &dialog.fields;
-    assert!(f[0].required && f[0].placeholder == "example.com" && f[0].hint == "The server");
+    assert!(f[0].required && f[0].live && f[0].placeholder == "example.com" && f[0].hint == "The server");
+    assert!(!f[1].live);
     assert_eq!((f[3].min, f[3].max, f[3].value.as_str()), (1.0, 65535.0, "22"));
     assert_eq!(f[4].value, "false", "a check box is true or false");
     assert_eq!(f[5].value, "sftp", "a choice's value is one of its choices");
@@ -143,4 +153,22 @@ fn a_plugin_of_an_older_minor_shows_no_form() {
     let sent = call(&live, 2, "show");
     assert!(actions(&sent).is_empty(), "{sent:?}");
     assert!(sent.contains(&FromHost::Done { call: 2, ok: false }), "{sent:?}");
+}
+
+#[test]
+fn a_live_fields_changes_reach_the_plugin_and_its_errors_come_back() {
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    start(&live, "forms", storage.path());
+    let changed = |value: &str| Event::DialogChanged { id: 7, field: "host".into(), value: value.into() };
+    live.send(&ToHost::Event { call: 2, plugin: 1, event: changed("a b") });
+    live.send(&ToHost::Event { call: 3, plugin: 1, event: changed("ab") });
+    let sent = live.until(|m| matches!(m, FromHost::Done { call: 3, .. }));
+    let errors: Vec<_> = actions(&sent)
+        .into_iter()
+        .map(|a| match a {
+            Action::DialogFieldError { id: 7, field, text } if field == "host" => text.as_str(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(errors, ["No spaces", ""]);
 }

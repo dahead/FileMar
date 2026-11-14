@@ -160,7 +160,7 @@ fn dialog_steps() -> Vec<StepFn<State>> {
                 ..Dialog::default()
             };
             e.root(|r, window, cx| {
-                let view = cx.new(|cx| PluginDialog::new(dialog, "self-test", "Self-test".into(), window, cx));
+                let view = cx.new(|cx| PluginDialog::new(dialog, 0, "self-test", "Self-test".into(), window, cx));
                 r.open_plugin_dialog(view, |_, _, _, _| {}, window, cx);
             });
         }),

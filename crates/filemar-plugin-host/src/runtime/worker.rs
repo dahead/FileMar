@@ -213,6 +213,9 @@ fn deliver(running: &Running, event: &Event) -> bool {
         }
         Event::ProgressCancelled(id) => raw.id = *id,
         Event::Setting { id, value } => (raw.name, raw.text) = (FmStr::new(id), FmStr::new(value)),
+        Event::DialogChanged { id, field, value } => {
+            (raw.id, raw.name, raw.text) = (*id, FmStr::new(field), FmStr::new(value));
+        }
     }
     // SAFETY: as `invoke`.
     unsafe { handler(running.api.plugin, &raw) };

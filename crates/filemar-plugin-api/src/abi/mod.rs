@@ -85,7 +85,8 @@
 //! - 0.8: [`FmNavigate`] with the path of a file that a viewer provider shows opens the file's own tab
 //!   ([`NAV_CURRENT`], [`NAV_NEW_TAB`]), so a plugin can offer it in the context menu.
 //! - 0.9: forms ([`form`]): dialogs with any number of fields ([`DIALOG_FORM`], [`FmFormField`]) whose values come
-//!   with the answer ([`FmEvent::fields`], [`FmEvent::values`]).
+//!   with the answer ([`FmEvent::fields`], [`FmEvent::values`]), checked by filemar and live by the plugin
+//!   ([`FIELD_LIVE`], [`EVENT_DIALOG_CHANGED`], [`FmHostApi::dialog_field_error`]).
 
 pub mod actions;
 pub mod events;
@@ -482,6 +483,10 @@ pub struct FmHostApi {
     pub set_favorite: unsafe extern "C" fn(host: *mut c_void, path: FmStr, kind: u32, on: u32) -> FmStatus,
     /// Shows the preview of the file `path`: `PREVIEW_*`.
     pub show_preview: unsafe extern "C" fn(host: *mut c_void, path: FmStr, place: u32) -> FmStatus,
+    // ---- Forms (API 0.9, [`form`]) ----
+    /// Shows `text` as the error of field `field` of the open form `dialog` (empty: no error); the default button
+    /// stays off while a field has one. Nothing happens once the form is closed.
+    pub dialog_field_error: unsafe extern "C" fn(host: *mut c_void, dialog: u64, field: FmStr, text: FmStr) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.

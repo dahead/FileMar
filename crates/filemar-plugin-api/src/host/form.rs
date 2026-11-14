@@ -1,6 +1,18 @@
-//! Forms (API 0.9): the fields of [`crate::Dialog::Form`] and their raw form for [`crate::Host::show_dialog`].
+//! Forms (API 0.9): the fields of [`crate::Dialog::Form`] and their raw form for [`crate::Host::show_dialog`], and
+//! the plugin's own checks of them.
 
+use super::{Error, Host, check};
+use crate::DialogId;
 use crate::abi::{self, FmFormField, FmStr, FmStrList};
+
+impl Host {
+    /// Shows `text` below field `field` of the open form `dialog` as its error (empty: clears it); filemar keeps the
+    /// default button off while a field has an error. Usually the answer to [`crate::Event::DialogChanged`].
+    pub fn dialog_field_error(&self, dialog: DialogId, field: &str, text: &str) -> Result<(), Error> {
+        // SAFETY: valid table; the strings are borrowed for the call.
+        check(unsafe { (self.api.dialog_field_error)(self.api.host, dialog.0, FmStr::new(field), FmStr::new(text)) })
+    }
+}
 
 /// What a [`Field`] is.
 #[derive(Clone, Copy, Debug, Default)]
@@ -50,6 +62,9 @@ pub struct Field<'a> {
     pub required: bool,
     /// `false`: shown but not changeable.
     pub enabled: bool,
+    /// The plugin checks the field while the user edits it: [`crate::Event::DialogChanged`] brings its changes,
+    /// [`crate::Host::dialog_field_error`] shows the verdict.
+    pub live: bool,
 }
 
 impl Default for Field<'_> {
@@ -63,6 +78,7 @@ impl Default for Field<'_> {
             hint: "",
             required: false,
             enabled: true,
+            live: false,
         }
     }
 }
@@ -103,8 +119,9 @@ impl RawFields {
                     FieldKind::Heading => (abi::FIELD_HEADING, 0.0, 0.0),
                     FieldKind::Advanced => (abi::FIELD_ADVANCED, 0.0, 0.0),
                 };
-                let flags =
-                    if f.required { abi::FIELD_REQUIRED } else { 0 } | if f.enabled { 0 } else { abi::FIELD_DISABLED };
+                let flags = if f.required { abi::FIELD_REQUIRED } else { 0 }
+                    | if f.enabled { 0 } else { abi::FIELD_DISABLED }
+                    | if f.live { abi::FIELD_LIVE } else { 0 };
                 // The lists' heap buffers do not move when `lists` is moved into the result.
                 FmFormField {
                     size: size_of::<FmFormField>(),

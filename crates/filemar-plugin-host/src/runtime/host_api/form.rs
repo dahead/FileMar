@@ -1,12 +1,13 @@
-//! Forms (API 0.9): reading and checking the fields of a `DIALOG_FORM`.
+//! Forms (API 0.9): reading and checking the fields of a `DIALOG_FORM`, and the plugin's errors for them.
 
-use super::{optional_id, text, texts};
-use crate::protocol::FormField;
+use super::{context, id, optional_id, status, text, texts};
+use crate::protocol::{Action, FormField};
 use filemar_plugin_api::abi::{
-    self, FIELD_ADVANCED, FIELD_CHECK, FIELD_CHOICE, FIELD_DISABLED, FIELD_HEADING, FIELD_NOTE, FIELD_REQUIRED,
-    FIELD_TEXT, FmFormField, FmStatus,
+    self, FIELD_ADVANCED, FIELD_CHECK, FIELD_CHOICE, FIELD_DISABLED, FIELD_HEADING, FIELD_LIVE, FIELD_NOTE,
+    FIELD_REQUIRED, FIELD_TEXT, FmFormField, FmStatus, FmStr,
 };
 use std::collections::HashSet;
+use std::ffi::c_void;
 
 /// Most fields of one form.
 const MAX_FIELDS: usize = 200;
@@ -58,6 +59,7 @@ pub(super) unsafe fn read_fields(ptr: *const FmFormField, count: usize) -> Resul
             kind: f.kind,
             required: f.flags & FIELD_REQUIRED != 0 && valued,
             enabled: f.flags & FIELD_DISABLED == 0,
+            live: f.flags & FIELD_LIVE != 0 && valued,
             label: label.to_owned(),
             value: value.to_owned(),
             placeholder: placeholder.to_owned(),
@@ -84,4 +86,24 @@ pub(super) unsafe fn read_fields(ptr: *const FmFormField, count: usize) -> Resul
         fields.push(field);
     }
     Ok(fields)
+}
+
+pub(super) unsafe extern "C" fn dialog_field_error(
+    host: *mut c_void,
+    dialog: u64,
+    field: FmStr,
+    error: FmStr,
+) -> FmStatus {
+    // SAFETY: our pointer and borrowed strings (ABI contract).
+    status(unsafe {
+        (|| {
+            let ctx = context(host);
+            if dialog == 0 {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
+            let (field, text) = (id(field)?.to_owned(), text(error)?.to_owned());
+            ctx.act(Action::DialogFieldError { id: dialog, field, text });
+            Ok(())
+        })()
+    })
 }

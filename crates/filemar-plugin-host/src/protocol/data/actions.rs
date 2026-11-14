@@ -30,6 +30,8 @@ pub struct FormField {
     pub kind: u32,
     pub required: bool,
     pub enabled: bool,
+    /// `FIELD_LIVE`: its changes go to the plugin.
+    pub live: bool,
     pub label: String,
     pub value: String,
     pub placeholder: String,
@@ -78,6 +80,12 @@ pub enum Action {
     Dialog {
         id: u64,
         dialog: Dialog,
+    },
+    /// The plugin's error for a field of an open form (empty: none).
+    DialogFieldError {
+        id: u64,
+        field: String,
+        text: String,
     },
     StatusItem {
         id: String,

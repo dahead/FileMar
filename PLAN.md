@@ -104,9 +104,6 @@ Rules for every sub-phase:
 
 ### 26.1 – Forms, passwords, stored secrets
 
-- [ ] Checks: filemar checks required fields and number ranges itself (the primary button is off only with the
-  reason next to it); optional live checks by the plugin: `Event::DialogChanged { id, field, value }` (coalesced) and
-  `host.dialog_field_error(id, field, text)`.
 - [ ] `keep_open`: the dialog stays open after the primary button; `host.dialog_state(id, Busy(text) | Error(text) |
   Close)` (e.g. "Connecting …", then the reason, the input kept).
 - [ ] Passwords are never logged, never kept in the session or history and are overwritten after the hand-over.

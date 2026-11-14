@@ -1,6 +1,6 @@
 //! 26.1: a form with every kind of field, and its answer written for the self-test.
 
-use filemar_plugin_api::{Dialog, Field, FieldKind, Host};
+use filemar_plugin_api::{Dialog, DialogId, Field, FieldKind, Host};
 
 /// The file in the storage folder the answer goes to.
 pub const ANSWER_FILE: &str = "form-answer.txt";
@@ -13,6 +13,7 @@ pub fn show(host: &Host) -> Result<(), String> {
     let fields = [
         Field {
             required: true,
+            live: true,
             placeholder: "sftp.example.com",
             hint: "Name or address of the server",
             ..field("host", FieldKind::Text, "Server")
@@ -32,6 +33,14 @@ pub fn show(host: &Host) -> Result<(), String> {
     ];
     let dialog = Dialog::Form { title: "Connect", text: "Where to connect to.", fields: &fields, buttons: &[] };
     host.show_dialog(&dialog).map(drop).map_err(|e| e.to_string())
+}
+
+/// The live check of the field `host`: a name with "bad" in it is refused.
+pub fn changed(host: &Host, id: DialogId, field: &str, value: &str) {
+    if field == "host" {
+        let error = if value.contains("bad") { "This server is not allowed." } else { "" };
+        let _ = host.dialog_field_error(id, field, error);
+    }
 }
 
 /// Writes the answer: the button (`none`: cancelled), then `id=value` per field.

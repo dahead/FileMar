@@ -52,6 +52,9 @@ pub enum Event<'a> {
     ProgressCancelled { id: ProgressId },
     /// The user changed one of the plugin's settings.
     Setting { id: &'a str, value: &'a str },
+    /// The user changed a live field of an open form (API 0.9, [`crate::Field::live`]): answer with
+    /// [`crate::Host::dialog_field_error`].
+    DialogChanged { id: DialogId, field: &'a str, value: &'a str },
 }
 
 /// Why a [`Event::Folder`] came.
@@ -152,6 +155,9 @@ impl<'a> Event<'a> {
                 },
                 abi::EVENT_PROGRESS => Event::ProgressCancelled { id: ProgressId(e.id) },
                 abi::EVENT_SETTING => Event::Setting { id: s(e.name)?, value: s(e.text)? },
+                abi::EVENT_DIALOG_CHANGED => {
+                    Event::DialogChanged { id: DialogId(e.id), field: s(e.name)?, value: s(e.text)? }
+                }
                 _ => return None,
             })
         }

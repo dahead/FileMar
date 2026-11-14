@@ -3,7 +3,7 @@
 //! button; Esc, the close button and the dialog's cancel button ([`cancel_button`]) cancel; the answer goes back to
 //! the plugin as an event.
 
-use super::plugin_form::{self, Form};
+use super::plugin_form::Form;
 use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
@@ -15,6 +15,7 @@ use gpui::{
     KeyDownEvent, ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
     Window, div, prelude::FluentBuilder as _, px,
 };
+use std::rc::Rc;
 
 /// The answer: the button (`None`: cancelled), the text of a text field, the chosen entry, a form's values (none
 /// when cancelled).
@@ -44,7 +45,23 @@ pub struct PluginDialog {
     choices_scroll: ScrollHandle,
     /// A form's fields.
     pub(super) form: Option<Form>,
+    /// Gets a live field's id and value when it changes (a form).
+    pub(super) on_change: Option<OnChange>,
+    /// The dialog's id and the id of the plugin that shows it.
+    id: u64,
+    plugin: String,
     focus: FocusHandle,
+}
+
+/// Gets a live field's id and value when it changes.
+type OnChange = Rc<dyn Fn(&str, &str, &mut App)>;
+
+/// A form as the self-test sees it.
+pub struct BenchForm {
+    pub fields: usize,
+    pub values: Vec<(String, String)>,
+    /// Why the default button is off.
+    pub problem: Option<String>,
 }
 
 /// Entries of a list shown at once; Page Up / Page Down move by as many.
@@ -63,8 +80,15 @@ impl Focusable for PluginDialog {
 }
 
 impl PluginDialog {
-    /// A dialog of the plugin `plugin` (its id) named `source`.
-    pub fn new(dialog: Dialog, plugin: &str, source: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// The dialog `id` of the plugin `plugin` (its id) named `source`.
+    pub fn new(
+        dialog: Dialog,
+        id: u64,
+        plugin: &str,
+        source: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut dialog = dialog;
         let mut buttons: Vec<SharedString> = dialog.buttons.iter().cloned().map(SharedString::from).collect();
         if buttons.is_empty() {
@@ -93,7 +117,36 @@ impl PluginDialog {
         choices_scroll.scroll_to_item(choice);
         let form = (dialog.kind == DIALOG_FORM)
             .then(|| Form::new(std::mem::take(&mut dialog.fields), plugin, &dialog.title, window, cx));
-        Self { dialog, source: source.into(), buttons, input, choice, choices_scroll, form, focus: cx.focus_handle() }
+        Self {
+            dialog,
+            source: source.into(),
+            buttons,
+            input,
+            choice,
+            choices_scroll,
+            form,
+            on_change: None,
+            id,
+            plugin: plugin.to_owned(),
+            focus: cx.focus_handle(),
+        }
+    }
+
+    /// Whether this is the dialog `id` of `plugin`.
+    pub fn is(&self, id: u64, plugin: &str) -> bool {
+        self.id == id && self.plugin == plugin
+    }
+
+    /// `on_change` gets a live field's id and value when it changes.
+    pub fn set_on_change(&mut self, on_change: impl Fn(&str, &str, &mut App) + 'static) {
+        self.on_change = Some(Rc::new(on_change));
+    }
+
+    /// The plugin's error for a field of the form (empty: none).
+    pub fn set_field_error(&mut self, field: &str, text: &str, cx: &mut Context<Self>) {
+        if self.form.as_mut().is_some_and(|f| f.set_plugin_error(field, text)) {
+            cx.notify();
+        }
     }
 
     /// The answer for the close button and Esc.
@@ -102,6 +155,15 @@ impl PluginDialog {
     }
 
     pub(super) fn answer(&mut self, button: Option<usize>, cx: &mut Context<Self>) {
+        // A form with a wrong field is not answered with its default button: every error shows instead.
+        if button == Some(0)
+            && let Some(form) = &mut self.form
+            && form.problem(cx).is_some()
+        {
+            form.tried();
+            cx.notify();
+            return;
+        }
         // The cancel button answers like Esc: no button, no text, no choice.
         let button = button.filter(|&b| Some(b) != cancel_button(self.dialog.kind, self.buttons.len()));
         let text = self.input.as_ref().map(|i| i.read(cx).text().to_owned()).unwrap_or_default();
@@ -139,9 +201,9 @@ impl PluginDialog {
         self.choice
     }
 
-    /// A form's number of fields and its values now (self-test).
-    pub fn bench_form(&self, cx: &App) -> Option<(usize, Vec<(String, String)>)> {
-        self.form.as_ref().map(|f| (f.len(), f.values(cx)))
+    /// A form's number of fields, its values now and why its default button is off (self-test).
+    pub fn bench_form(&self, cx: &App) -> Option<BenchForm> {
+        self.form.as_ref().map(|f| BenchForm { fields: f.len(), values: f.values(cx), problem: f.problem(cx) })
     }
 
     /// How far the list is scrolled (self-test): 0 at the top.
@@ -153,11 +215,16 @@ impl PluginDialog {
 impl Render for PluginDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        let buttons: Vec<_> = self
+        // A form with a wrong field: the default button is off, the reason next to it.
+        let problem = self.form.as_ref().and_then(|f| f.problem(cx));
+        let mut buttons: Vec<_> = self
             .buttons
             .iter()
             .enumerate()
             .map(|(i, label)| {
+                if i == 0 && problem.is_some() {
+                    return controls::disabled_button(("plugin_answer", i), label.clone(), p).into_any_element();
+                }
                 let b = if i == 0 {
                     widgets::primary_button(("plugin_answer", i), label.clone(), p)
                 } else {
@@ -166,6 +233,11 @@ impl Render for PluginDialog {
                 b.on_click(cx.listener(move |this, _, _, cx| this.answer(Some(i), cx))).into_any_element()
             })
             .collect();
+        if let Some(problem) = problem {
+            let reason =
+                div().flex_1().text_size(px(m::FONT_SMALL)).text_color(controls::error_color(p)).child(problem);
+            buttons.insert(0, reason.into_any_element());
+        }
         let text_color = if self.dialog.error { controls::error_color(p) } else { p.text_secondary };
         let width = if self.form.is_some() { m::PLUGIN_FORM_WIDTH } else { m::CONFIRM_WIDTH };
         let mut frame = modal::dialog_frame(width, p)
@@ -181,7 +253,7 @@ impl Render for PluginDialog {
             frame = frame.child(div().mt(px(10.0)).child(widgets::text_field(input, p, window, cx)));
         }
         if self.form.is_some() {
-            frame = frame.child(plugin_form::render(self, p, window, cx));
+            frame = frame.child(super::plugin_form_view::render(self, p, window, cx));
         }
         if self.dialog.kind == DIALOG_CHOICE {
             // A long list scrolls inside the dialog; the highlighted entry stays in view.

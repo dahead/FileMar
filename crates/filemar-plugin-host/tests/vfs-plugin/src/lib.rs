@@ -3,7 +3,7 @@
 //!
 //! 26.1 ([`form`]): the command `form` shows a form with every kind of field; its answer is written to
 //! `form-answer.txt` in the plugin's storage folder (the button, then one `id=value` line per field) for the
-//! self-test to read.
+//! self-test to read. The field "Server" is required and checked live: a name with "bad" in it is refused.
 
 mod form;
 
@@ -28,8 +28,10 @@ impl Plugin for Vfs {
     }
 
     fn event(&mut self, event: &Event<'_>) {
-        if let Event::Dialog { button, values, .. } = event {
-            form::answered(&self.host, *button, values);
+        match event {
+            Event::Dialog { button, values, .. } => form::answered(&self.host, *button, values),
+            Event::DialogChanged { id, field, value } => form::changed(&self.host, *id, field, value),
+            _ => {}
         }
     }
 }

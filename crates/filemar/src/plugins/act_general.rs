@@ -37,7 +37,15 @@ pub(super) fn show_dialog(plugin: String, id: u64, dialog: Dialog, cx: &mut App)
         if root.has_dialog() {
             return false;
         }
-        let view = cx.new(|cx| PluginDialog::new(dialog, &owner, name, window, cx));
+        let view = cx.new(|cx| {
+            let mut view = PluginDialog::new(dialog, id, &owner, name, window, cx);
+            let plugin = owner.clone();
+            view.set_on_change(move |field, value, cx| {
+                let event = Event::DialogChanged { id, field: field.to_owned(), value: value.to_owned() };
+                Shared::get(cx).plugins.send_event(&plugin, event);
+            });
+            view
+        });
         root.open_plugin_dialog(
             view,
             move |_, answer, _, cx| {
@@ -56,6 +64,18 @@ pub(super) fn show_dialog(plugin: String, id: u64, dialog: Dialog, cx: &mut App)
         let text = t("A plugin's dialog was not shown because another dialog is open.").to_owned();
         let _ = handle.update(cx, |root, _, cx| root.show_message(text, true, cx));
         Shared::get(cx).plugins.send_event(&plugin, cancelled);
+    }
+}
+
+/// Shows the plugin's error for a field of its open form `id` (in whichever window has it).
+pub(super) fn field_error(plugin: &str, id: u64, field: &str, text: &str, cx: &mut App) {
+    let handles: Vec<_> = crate::windows::Windows::get(cx).list.iter().map(|w| w.handle).collect();
+    for handle in handles {
+        let dialog = handle.read_with(cx, |root, cx| root.plugin_dialog().filter(|d| d.read(cx).is(id, plugin)));
+        if let Ok(Some(dialog)) = dialog {
+            dialog.update(cx, |d, cx| d.set_field_error(field, text, cx));
+            return;
+        }
     }
 }
 

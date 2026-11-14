@@ -1,6 +1,11 @@
 //! Forms (API 0.9): a dialog with any number of fields ([`DIALOG_FORM`]), drawn by filemar from their description.
 //! The values come back with the dialog's answer (`EVENT_DIALOG`: [`super::FmEvent::fields`] and
 //! [`super::FmEvent::values`]).
+//!
+//! Checks: filemar refuses the default button while a required field is empty or a number is not a number in its
+//! range, saying why next to the buttons and below the field. A plugin checks more itself: the changes of its
+//! [`FIELD_LIVE`] fields come as `EVENT_DIALOG_CHANGED`, and `dialog_field_error` shows its verdict below the field
+//! (an empty text clears it); the default button stays off while a field has an error.
 
 use super::{FmStr, FmStrList};
 
@@ -37,6 +42,9 @@ pub const FIELD_ADVANCED: u32 = 11;
 pub const FIELD_REQUIRED: u32 = 1 << 0;
 /// The field is shown but cannot be changed (its value is still answered).
 pub const FIELD_DISABLED: u32 = 1 << 1;
+/// The plugin checks the field while the user edits it: its changes come as `EVENT_DIALOG_CHANGED` (a pause in
+/// typing apart), and the plugin answers with `dialog_field_error`.
+pub const FIELD_LIVE: u32 = 1 << 2;
 
 /// A field of a form. An array element: walked by its `size`.
 #[repr(C)]

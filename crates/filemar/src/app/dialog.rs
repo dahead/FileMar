@@ -67,6 +67,11 @@ impl Root {
         self.dialogs.slot.is_some()
     }
 
+    /// The open dialog when it is a plugin's.
+    pub fn plugin_dialog(&self) -> Option<Entity<crate::dialogs::plugin_dialog::PluginDialog>> {
+        self.dialogs.slot.as_ref()?.view.clone().downcast().ok()
+    }
+
     /// Something modal has the keyboard: a dialog, the tab bar's overlays, the delete / extract question.
     pub(super) fn is_modal(&self) -> bool {
         self.has_dialog() || self.chrome.overlay.is_some() || self.fops.dialog.is_some()

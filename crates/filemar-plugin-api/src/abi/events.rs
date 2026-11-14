@@ -47,6 +47,9 @@ pub const EVENT_OPERATION: u32 = 1 << 17;
 pub const EVENT_PROGRESS: u32 = 1 << 18;
 /// The user changed one of the plugin's settings (`name`: its id, `text`: the new value). Always delivered.
 pub const EVENT_SETTING: u32 = 1 << 19;
+/// The user changed a `FIELD_LIVE` field of an open form (API 0.9; `id`: the dialog's, `name`: the field's id,
+/// `text`: its value), after a pause in typing; a check box or a drop-down at once. Always delivered.
+pub const EVENT_DIALOG_CHANGED: u32 = 1 << 20;
 
 /// [`FmEvent::reason`] of [`EVENT_FOLDER`]: a list started showing the folder.
 pub const FOLDER_SHOWN: u32 = 1;

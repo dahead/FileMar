@@ -1,11 +1,13 @@
 //! The plugins self-test's part for API 0.9 with its fixture (`crates/filemar-plugin-host/tests/vfs-plugin`, plugin
-//! id `vfs`): 26.1's form – every kind of field drawn, typing into the first field, Enter answers with the values
-//! (the plugin writes them to `form-answer.txt` in its storage folder), Esc answers as cancelled without values.
+//! id `vfs`): 26.1's form – every kind of field drawn; the empty required field keeps the default button off with
+//! the reason and Enter does not answer; the plugin's live check refuses a value and accepts the next; Enter then
+//! answers with the values (the plugin writes them to `form-answer.txt` in its storage folder); Esc answers as
+//! cancelled without values.
 
 use super::super::check::{Env, StepFn, act, frames, wait_until};
 use super::super::plugin_setup::{VFS_ID, vfs_failed};
 use super::plugins::State;
-use crate::dialogs::plugin_dialog::PluginDialog;
+use crate::dialogs::plugin_dialog::{BenchForm, PluginDialog};
 use std::time::Duration;
 
 /// The fixture's command `form`.
@@ -32,9 +34,14 @@ fn until(limit: Duration, mut done: impl FnMut(&mut State, &mut Env) -> bool + '
     wait_until(limit, move |s: &mut State, e: &mut Env| s.vfs_off || done(s, e))
 }
 
-/// The form a plugin shows: its number of fields and its values.
-fn form(e: &Env) -> Option<(usize, Vec<(String, String)>)> {
+/// The form a plugin shows: its number of fields, its values and why its default button is off.
+fn form(e: &Env) -> Option<BenchForm> {
     e.read(|r, cx| r.bench_dialog_as::<PluginDialog>().and_then(|d| d.read(cx).bench_form(cx)))
+}
+
+/// Why the open form's default button is off (empty: it is on, or no form is open).
+fn problem(e: &Env) -> String {
+    form(e).and_then(|f| f.problem).unwrap_or_default()
 }
 
 fn answer(s: &State) -> Option<String> {
@@ -65,12 +72,31 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
     }));
     open_form(v);
     v.push(vfs(|_, e| {
-        let fields = form(e).map(|(n, values)| (n, values.len()));
+        let fields = form(e).map(|f| (f.fields, f.values.len()));
         e.check("A plugin's form shows every field", fields == Some((13, 10)), format!("{fields:?}"));
-        e.type_text("files.example.org");
+        e.key("enter");
     }));
     v.push(frames(2));
-    v.push(vfs(|_, e| e.key("enter")));
+    v.push(vfs(|s, e| {
+        let problem = form(e).and_then(|f| f.problem);
+        let open = form(e).is_some() && answer(s).is_none();
+        let ok = open && problem.as_deref().is_some_and(|p| p.starts_with("Server"));
+        e.check("An empty required field keeps the default button off, with the reason", ok, format!("{problem:?}"));
+        e.type_text("bad.example.org");
+    }));
+    v.push(until(Duration::from_secs(5), |_, e| problem(e).contains("not allowed")));
+    v.push(vfs(|_, e| {
+        let problem = problem(e);
+        e.check("The plugin's live check refuses a value", problem.contains("not allowed"), problem);
+        e.key("ctrl-a");
+        e.type_text("files.example.org");
+    }));
+    v.push(until(Duration::from_secs(5), |_, e| problem(e).is_empty()));
+    v.push(vfs(|_, e| {
+        let problem = problem(e);
+        e.check("The plugin's live check accepts the next value", problem.is_empty(), problem);
+        e.key("enter");
+    }));
     v.push(until(Duration::from_secs(5), |s, _| answer(s).is_some()));
     v.push(vfs(|s, e| {
         let got = answer(s).unwrap_or_default();

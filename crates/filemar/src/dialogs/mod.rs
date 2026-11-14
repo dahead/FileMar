@@ -14,6 +14,8 @@ pub mod open_with;
 pub mod pattern_select;
 pub mod plugin_dialog;
 pub mod plugin_form;
+mod plugin_form_check;
+mod plugin_form_view;
 pub mod properties;
 mod props_details;
 mod props_view;

@@ -985,6 +985,9 @@ msgstr "Dateien und Ordner"
 msgid "Files only"
 msgstr "Nur Dateien"
 
+msgid "Fill in this field."
+msgstr "Füllen Sie dieses Feld aus."
+
 msgid "Filter"
 msgstr "Filtern"
 
@@ -3316,6 +3319,9 @@ msgid "{} – {} tab"
 msgid_plural "{} – {} tabs"
 msgstr[0] "{} – {} Tab"
 msgstr[1] "{} – {} Tabs"
+
+msgid "{}: {}"
+msgstr "{}: {}"
 
 msgid "{}; left as {}: {}"
 msgstr "{}; verbleibt als {}: {}"
