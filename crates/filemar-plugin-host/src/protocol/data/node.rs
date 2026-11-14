@@ -359,6 +359,8 @@ pub struct NodeType {
     pub icon: String,
     /// `NODE_TYPE_*`.
     pub flags: u32,
+    /// `ROLE_*`.
+    pub role: u32,
     /// `CAN_*`.
     pub capabilities: u32,
     /// Icon id, or one of filemar's (`ICON_LINK`); empty: none.

@@ -31,6 +31,7 @@ mod menu_extras;
 mod nav_bar;
 mod navigation;
 mod node_commands;
+mod node_open;
 mod op_cards;
 mod ops_commands;
 mod ops_view;

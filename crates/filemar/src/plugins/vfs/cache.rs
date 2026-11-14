@@ -73,7 +73,7 @@ impl Fetched {
     /// Up to `length` bytes from `offset` and whether the entry ends with them; the copy reads on first where it
     /// is too short. `stop` ends the wait.
     pub fn read(&self, offset: u64, length: u64, stop: &dyn Fn() -> bool) -> Result<(Vec<u8>, bool), StreamError> {
-        let (have, whole) = self.grow(offset.saturating_add(length), stop)?;
+        let (have, whole) = self.grow(offset.saturating_add(length), stop, &|_| {})?;
         let failed = |e: io::Error| StreamError::Failed(e.to_string());
         let mut bytes = Vec::new();
         if offset < have {
@@ -85,10 +85,12 @@ impl Fetched {
     }
 
     /// Reads on until the copy holds `upto` bytes or the entry ends: the bytes it holds then, and whether the
-    /// entry ends with them. One caller reads on at a time; the others wait for what it brings.
-    fn grow(&self, upto: u64, stop: &dyn Fn() -> bool) -> Result<(u64, bool), StreamError> {
+    /// entry ends with them. One caller reads on at a time; the others wait for what it brings. `report` hears the
+    /// bytes the copy holds as it grows.
+    fn grow(&self, upto: u64, stop: &dyn Fn() -> bool, report: &dyn Fn(u64)) -> Result<(u64, bool), StreamError> {
         let mut state = self.state();
         let stream = loop {
+            report(state.bytes);
             if state.whole || state.bytes >= upto {
                 return Ok((state.bytes, state.whole));
             }
@@ -105,7 +107,7 @@ impl Fetched {
             state = self.grown.wait_timeout(state, POLL).unwrap_or_else(PoisonError::into_inner).0;
         };
         drop(state);
-        let outcome = self.read_on(stream, upto, stop);
+        let outcome = self.read_on(stream, upto, stop, report);
         let mut state = self.state();
         state.growing = false;
         let result = match outcome {
@@ -130,6 +132,7 @@ impl Fetched {
         stream: Option<(Reader, File)>,
         upto: u64,
         stop: &dyn Fn() -> bool,
+        report: &dyn Fn(u64),
     ) -> Result<Option<(Reader, File)>, StreamError> {
         let failed = |e: io::Error| StreamError::Failed(e.to_string());
         let (mut reader, mut file) = match stream {
@@ -145,8 +148,9 @@ impl Fetched {
             file.write_all(&chunk).map_err(failed)?;
             let mut state = self.state();
             state.bytes += chunk.len() as u64;
-            let enough = state.bytes >= upto;
+            let (enough, bytes) = (state.bytes >= upto, state.bytes);
             drop(state);
+            report(bytes);
             self.grown.notify_all();
             if enough {
                 return Ok(Some((reader, file)));
@@ -260,9 +264,18 @@ fn used<R>(
 
 /// The whole entry `path` as a local file. `stop` ends the wait (and the reading, when this caller does it).
 pub fn fetch(path: &Path, stop: &dyn Fn() -> bool) -> Result<Arc<Fetched>, StreamError> {
+    fetch_reporting(path, stop, &|_| {})
+}
+
+/// [`fetch`], telling `report` how many bytes the copy holds as it grows.
+pub fn fetch_reporting(
+    path: &Path,
+    stop: &dyn Fn() -> bool,
+    report: &dyn Fn(u64),
+) -> Result<Arc<Fetched>, StreamError> {
     loop {
         let copy = copy_of(path, stop)?;
-        if let Some(outcome) = used(path, &copy, stop, || copy.grow(u64::MAX, stop)) {
+        if let Some(outcome) = used(path, &copy, stop, || copy.grow(u64::MAX, stop, report)) {
             return outcome.map(|_| copy);
         }
     }

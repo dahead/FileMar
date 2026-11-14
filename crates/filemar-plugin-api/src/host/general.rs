@@ -110,7 +110,7 @@ impl Host {
         check(unsafe { (self.api.show_properties)(self.api.host, FmStrList::new(&paths)) })
     }
 
-    /// Shows the "Open with" choice for a file.
+    /// Shows the "Open with" choice for a file: a real one, or a node whose type has the role of a file.
     pub fn open_with(&self, path: &str) -> Result<(), Error> {
         // SAFETY: valid table; the string is borrowed for the call.
         check(unsafe { (self.api.open_with)(self.api.host, FmStr::new(path)) })

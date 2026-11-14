@@ -27,6 +27,16 @@ pub const NODE_TYPE_CONTAINER: u32 = 1 << 0;
 /// All node type flags this API version knows.
 pub const NODE_TYPE_ALL: u32 = NODE_TYPE_CONTAINER;
 
+/// [`FmNodeType::role`]: a type of the plugin's own – what its nodes do is the plugin's matter (Enter activates
+/// them where the type has [`super::CAN_ACTIVATE`], else nothing).
+pub const ROLE_OWN: u32 = 0;
+/// Its nodes are files to filemar: Enter, the context menu, Open with and drags into other programs treat them
+/// like a real file (what they hold is fetched and opened with a program, changes are written back). Not a
+/// container.
+pub const ROLE_FILE: u32 = 1;
+/// Its nodes are folders to filemar: entered like a real folder, copied out as folders. A container.
+pub const ROLE_FOLDER: u32 = 2;
+
 /// What a node is ([`super::FmHostApi::register_node_type`]). Registering an id again replaces the type.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -40,6 +50,8 @@ pub struct FmNodeType {
     pub icon: FmStr,
     /// `NODE_TYPE_*` flags.
     pub flags: u32,
+    /// Which of filemar's own items its nodes behave like: `ROLE_*`.
+    pub role: u32,
     /// What filemar may ask of a node of this type: `CAN_*` flags ([`super::request`], [`super::node_ops`]); 0:
     /// nothing – what the node holds stays with the plugin, and filemar offers no command that changes it.
     pub capabilities: u32,

@@ -1,7 +1,7 @@
 //! filemar's commands on a plugin's nodes (API 0.9): which of them can run – by the capabilities of the selected
 //! nodes' types and of the shown container's type – and what they do: Rename and Delete, Cut / Copy / Paste (a
 //! clipboard of nodes of this process, [`NodeClip`]), "New" for the node types the container lists, and "Open in
-//! new tab / window" for nodes their plugin activates. The plugin does the work inside its root as a job
+//! new tab / window" for nodes their plugin activates, and Open with for nodes that are files to filemar. The plugin does the work inside its root as a job
 //! (`crate::plugins::vfs::ops`); filemar asks before a delete that is final. Nodes pasted into a real folder or
 //! another root's container, and files pasted into a container, are copied by filemar's file operations.
 
@@ -88,6 +88,8 @@ impl Root {
             Cmd::Copy => l.selected_nodes_can_go(false),
             Cmd::PasteIntoFolder => l.selected_container_node().is_some_and(|c| NodeClip::pastes_into(&c, cx)),
             Cmd::OpenInNewTab | Cmd::OpenInNewWindow if l.selected_nodes_can(CAN_ACTIVATE) => true,
+            // A file to filemar: other programs open it.
+            Cmd::OpenWith => l.selected_count() == 1 && l.selection_summary().node_files == 1,
             _ => return None,
         })
     }
@@ -128,6 +130,11 @@ impl Root {
             Cmd::OpenInNewTab | Cmd::OpenInNewWindow => {
                 let target = if cmd == Cmd::OpenInNewTab { ACTIVATE_NEW_TAB } else { ACTIVATE_NEW_WINDOW };
                 list.update(cx, |l, cx| l.activate_selected(target, cx));
+            }
+            Cmd::OpenWith => {
+                if let Some(node) = list.read(cx).selected_node_paths().pop() {
+                    self.open_node_with(node, window, cx);
+                }
             }
             _ => return false,
         }
@@ -180,22 +187,14 @@ impl Root {
     }
 
     /// Activates the node `node`, which is no container and whose type has the capabilities `caps` (a click in
-    /// the navigation pane, a typed address): its plugin carries out what that means (`target`: `ACTIVATE_*`), or
-    /// what it holds shows in a tab of its own.
-    pub(super) fn activate_node(
-        &mut self,
-        node: PathBuf,
-        caps: u32,
-        target: u32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// the navigation pane, a typed address): its plugin carries out what that means (`target`: `ACTIVATE_*`); a
+    /// file to filemar opens in a program, fetched first.
+    pub(super) fn activate_node(&mut self, node: PathBuf, caps: u32, target: u32, cx: &mut Context<Self>) {
         if caps & CAN_ACTIVATE != 0 {
             NodeOp::Activate { nodes: vec![node], target }.start_reporting(cx);
-        } else if caps & filemar_plugin_api::abi::CAN_READ != 0 {
-            self.open_file_tab(node, window, cx);
         } else {
-            self.show_message(t("This item holds nothing that can be shown.").to_owned(), false, cx);
+            // Whether it is a file to filemar, the worker finds out with its fetching.
+            self.open_node_in_program(node, cx);
         }
     }
 
@@ -210,8 +209,8 @@ impl Root {
         });
         cx.spawn_in(window, async move |root, cx| {
             let Ok(found) = rx.await else { return };
-            let _ = root.update_in(cx, |root, window, cx| match found {
-                Ok(Some(caps)) => root.activate_node(path, caps, ACTIVATE_DEFAULT, window, cx),
+            let _ = root.update_in(cx, |root, _, cx| match found {
+                Ok(Some(caps)) => root.activate_node(path, caps, ACTIVATE_DEFAULT, cx),
                 Ok(None) => root.go(path, cx),
                 Err(reason) => root.show_message(reason, true, cx),
             });

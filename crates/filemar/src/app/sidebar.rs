@@ -286,7 +286,7 @@ impl Root {
             .when(!current && !inert, |d| {
                 d.on_click(cx.listener(move |root, _, window, cx| {
                     if let Some(caps) = leaf {
-                        return root.activate_node(go.clone(), caps, ACTIVATE_DEFAULT, window, cx);
+                        return root.activate_node(go.clone(), caps, ACTIVATE_DEFAULT, cx);
                     }
                     let action = if file { SideAction::OpenFile(go.clone()) } else { SideAction::Go(go.clone()) };
                     root.side_action(action, window, cx)
@@ -296,7 +296,7 @@ impl Root {
                 d.on_mouse_up(
                     MouseButton::Middle,
                     cx.listener(move |root, _, window, cx| match leaf {
-                        Some(caps) => root.activate_node(tab.clone(), caps, ACTIVATE_NEW_TAB, window, cx),
+                        Some(caps) => root.activate_node(tab.clone(), caps, ACTIVATE_NEW_TAB, cx),
                         None => root.side_action(SideAction::GoNewTab(tab.clone()), window, cx),
                     }),
                 )

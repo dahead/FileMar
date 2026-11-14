@@ -6,7 +6,7 @@ fn drag(paths: &[&str], external: bool) -> Drag {
     let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
     let volumes = Arc::new(vec![PathBuf::from("/")]);
     let (dirs, case) = (Vec::new(), PathCase::Sensitive);
-    Drag { paths: paths.into(), dirs, prepared: None, volumes, case, external, nodes: None }
+    Drag { paths: paths.into(), dirs, prepared: None, fetched: None, volumes, case, external, nodes: None }
 }
 
 #[test]

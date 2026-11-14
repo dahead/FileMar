@@ -89,7 +89,7 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
 }
 
 /// Runs `f` on the window the user works in.
-fn on_window(
+pub(crate) fn on_window(
     cx: &mut App,
     f: impl FnOnce(&mut crate::app::Root, &mut gpui::Window, &mut gpui::Context<crate::app::Root>),
 ) {

@@ -7,7 +7,7 @@ use super::*;
 use crate::protocol::{FolderPart, ListRef, NodeList, NodeListInfo, NodeParts, Query, Reply, Select, TabAction};
 use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
 use filemar_plugin_api::{
-    Field, FieldKind, Host, ListColumn, ListRef as SdkListRef, Pane, Plugin, SelectIn, SelectMode, Value, View,
+    Field, FieldKind, Host, ListColumn, ListRef as SdkListRef, Pane, Plugin, Role, SelectIn, SelectMode, Value, View,
 };
 use std::path::Path;
 
@@ -103,6 +103,9 @@ impl Recut {
             // Over the icon of a type's nodes: one of filemar's icons, or one of the plugin's.
             h.register_node_type(&NodeType { id: "link", overlay: abi::ICON_LINK, ..NodeType::default() }),
             h.register_node_type(&NodeType { id: "marked", overlay: "disc", ..NodeType::default() }),
+            // Its nodes are files or folders to filemar.
+            h.register_node_type(&NodeType { id: "doc", role: Role::File, can_read: true, ..NodeType::default() }),
+            h.register_node_type(&NodeType { id: "dir", role: Role::Folder, container: true, ..NodeType::default() }),
         ];
         let refused = [
             h.register_menu_entry("m-none", "nope", MenuPlace::Folders),
@@ -110,6 +113,9 @@ impl Recut {
             h.set_drive_icon("nope", DriveKinds::OPTICAL),
             h.register_node_section("elsewhere", "E", &Address::root("nope")),
             h.register_node_type(&NodeType { id: "unmarked", overlay: "nope", ..NodeType::default() }),
+            // A file is no container, a folder is one.
+            h.register_node_type(&NodeType { id: "f", role: Role::File, container: true, ..NodeType::default() }),
+            h.register_node_type(&NodeType { id: "d", role: Role::Folder, ..NodeType::default() }),
             // In API 0.9 an icon does not say which drives it stands for.
             h.register_icon(&Icon {
                 id: "d2",
@@ -304,7 +310,7 @@ fn menu_entries_providers_drive_icons_and_node_sections_register_one_thing_each(
     use crate::protocol::{Contribution, MENU_NODES};
     let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
     let loaded = start(&live, storage.path());
-    assert_eq!(logs(&loaded), ["places 5 16 0"]);
+    assert_eq!(logs(&loaded), ["places 5 18 0"]);
     let contributions: Vec<&Contribution> = loaded
         .iter()
         .filter_map(|m| match m {

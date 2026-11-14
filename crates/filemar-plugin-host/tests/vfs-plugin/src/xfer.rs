@@ -12,11 +12,15 @@
 //! The top: `docs` with `a.txt` ("alpha\n", changed 1,600,000,000, created 1,500,000,000), `odd` (labeled
 //! "x/y.txt", a name no file can have) and `part.bin` (the first MiB of [`crate::stream::byte`]). A node whose id
 //! ends with `.sink` takes bytes and drops them (throughput).
+//!
+//! 26.10: the types have the roles of files and folders. `open` holds `note.txt` ("note\n", changed
+//! 1,600,000,000), opened in other programs and written back, and `ro.txt` of the type `xfer-ro`, which can be read
+//! but not written.
 
 use crate::fs::log;
 use filemar_plugin_api::{
     Address, Answer, Bytes, Children, ChildrenRequest, CreateRequest, DeleteRequest, Error, Field, FieldKind, Host,
-    Node, NodeType, Profile, ReadRequest, Root, StatRequest, Value, View, WriteRequest,
+    Node, NodeType, Profile, ReadRequest, Role, Root, StatRequest, Value, View, WriteRequest,
 };
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -24,12 +28,14 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 pub const ROOT: &str = "xfer";
 const DIR: &str = "xfer-dir";
 const FILE: &str = "xfer-file";
+const READ_ONLY: &str = "xfer-ro";
 const MIB: usize = 1 << 20;
 
 #[derive(Clone, Default)]
 struct Held {
     container: bool,
     label: String,
+    read_only: bool,
     bytes: Vec<u8>,
     changed: Option<i64>,
     created: Option<i64>,
@@ -49,11 +55,12 @@ fn chain(ids: &[&str]) -> Vec<String> {
 
 pub fn register(host: &Host) -> Result<(), Error> {
     let creates = &[DIR, FILE];
-    let dir = NodeType { container: true, can_delete: true, creates, ..NodeType::default() };
+    let dir = NodeType { container: true, role: Role::Folder, can_delete: true, creates, ..NodeType::default() };
     host.register_node_type(&NodeType { id: "xfer-root", label: "Transfers", ..dir })?;
     host.register_node_type(&NodeType { id: DIR, label: "Folder", ..dir })?;
-    let file = NodeType { can_read: true, can_write: true, can_seek: true, can_delete: true, ..NodeType::default() };
-    host.register_node_type(&NodeType { id: FILE, label: "File", ..file })?;
+    let file = NodeType { role: Role::File, can_read: true, can_write: true, can_seek: true, ..NodeType::default() };
+    host.register_node_type(&NodeType { id: FILE, label: "File", can_delete: true, ..file })?;
+    host.register_node_type(&NodeType { id: READ_ONLY, label: "Read-only file", can_write: false, ..file })?;
     let field = |id, title, kind| Field { id, title, kind, sort: true, ..Field::default() };
     host.register_field(&field("xfer-length", "Length", FieldKind::Length))?;
     host.register_field(&field("xfer-changed", "Changed", FieldKind::Changed))?;
@@ -73,6 +80,11 @@ pub fn register(host: &Host) -> Result<(), Error> {
     tree.insert(chain(&["docs", "odd"]), Held { label: "x/y.txt".into(), bytes: b"odd\n".to_vec(), ..Held::default() });
     let part = (0..MIB as u64).map(crate::stream::byte).collect();
     tree.insert(chain(&["docs", "part.bin"]), Held { bytes: part, ..Held::default() });
+    tree.insert(chain(&["open"]), Held { container: true, ..Held::default() });
+    let note = Held { bytes: b"note\n".to_vec(), changed: Some(1_600_000_000), ..Held::default() };
+    tree.insert(chain(&["open", "note.txt"]), note);
+    let ro = Held { read_only: true, bytes: b"read only\n".to_vec(), ..Held::default() };
+    tree.insert(chain(&["open", "ro.txt"]), ro);
     drop(tree);
     host.register_root(&Root {
         id: ROOT,
@@ -87,7 +99,11 @@ pub fn register(host: &Host) -> Result<(), Error> {
 
 fn node(path: &[String], held: &Held) -> Node {
     let id = path.last().cloned().unwrap_or_default();
-    let node_type = if held.container { DIR } else { FILE };
+    let node_type = match (held.container, held.read_only) {
+        (true, _) => DIR,
+        (false, true) => READ_ONLY,
+        (false, false) => FILE,
+    };
     let length = if held.container { Value::None } else { Value::Number(held.bytes.len() as i64) };
     let time = |t: Option<i64>| t.map_or(Value::None, Value::Number);
     let label = if held.label.is_empty() { id.clone() } else { held.label.clone() };
@@ -170,7 +186,7 @@ pub fn write(host: &Host, request: &WriteRequest<'_>) -> Answer<()> {
     if !sink {
         let mut tree = lock(&TREE);
         let label = tree.get(&at).map(|h| h.label.clone()).unwrap_or_default();
-        tree.insert(at, Held { container: false, label, bytes, changed, created });
+        tree.insert(at, Held { label, bytes, changed, created, ..Held::default() });
     }
     Answer::Now(())
 }

@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.9 a look at it on a real display, of 26.9 the throughput on real hardware; next 26.10 (other programs and drag out); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.10 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; next 26.11 (the plugin decides filemar's UI in its roots); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -158,7 +158,7 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   `node_address` reads it). `navigate`, `select`, `refresh`, `nodes_changed`, `description_changed`, folder data and
   Copy path, `show_properties` and `show_preview` work with it; `open`, `open_with`, `set_favorite` and
   `file_operation` answer `UNSUPPORTED` for a node until their sub-phase carries them there (`file_operation`
-  across roots; 26.10: `open_with`; 26.11: favorites). `open` of a node shows a container in the
+  across roots; 26.11: favorites; `open_with` takes a node since 26.10). `open` of a node shows a container in the
   list and activates any other node (26.8).
 - Every request about a node is a job with a function of its own in the plugin's table (`children`, `describe`,
   `resolve`, `stat`, `read`, `write`) and is answered – during the call or later, from any thread – with the
@@ -324,11 +324,28 @@ holds. IPC revision 24. Left:
 
 ### 26.10 – Other programs and drag out
 
-- [ ] Open a node with contents in another program (and Open with): filemar fetches it through the stream into its
-  private cache (26.4), opens it and writes it back when it changes (with a question when the node changed
-  meanwhile); its local name follows the rule of 26.9.
-- [ ] Drag out of a root into other programs: fetched first (Linux and Windows); later Windows virtual files
-  (FileDescriptor / FileContents) without fetching first.
+Decided by the user (2026-11-14): a node type says which of filemar's own items its nodes behave like
+(`FmNodeType::role`: `ROLE_OWN`, `ROLE_FILE`, `ROLE_FOLDER`; the file set sets them). A node of a file's role is
+treated like a real file – Enter, the context menu, Open with, drags into other programs –, one of a type of the
+plugin's own is the plugin's matter (Enter activates it where its type allows it, else nothing; filemar's own tab
+only when the plugin asks for it with `navigate`).
+
+Done in the ABI, the SDK, the host (IPC revision 25) and filemar (`plugins/vfs/opened`, `plugins/vfs/drag_out`),
+with unit tests and checked on Linux (headless sway, group `plugins`: the fixture's root `memxfer://`, folder
+`open`): Enter, the plugin's `open`, a click in the navigation pane and Open with fetch a file node through filemar's
+cache into a folder of its own in the private temporary folder, under its label made valid and dated by its time,
+and open it with a program (a typed address of one that a plugin's viewer shows opens its tab, as for a real file);
+opened again while unchanged, the same copy; a copy saved in the program is written back to the node (a card when
+fetching or saving takes long), after the question "… changed in <plugin> after you opened it" (Replace the item /
+Keep the item) when the node changed meanwhile; a node whose type cannot be written opens read-only. Nodes dragged
+out of the window leave as copies fetched while the drag lasts (copy only; ended when the drag ends inside filemar):
+on Windows once they are ready, on Wayland only if they are ready when the pointer leaves the window (GPUI asks once).
+Left:
+
+- [ ] Check it on Windows (VM): Enter and Open with on a file node (the system's dialog), the write-back after a
+  save in Notepad, a drag of nodes into Explorer, the read-only copy removed with the temporary folder at exit.
+- [ ] Windows virtual files (FileDescriptor / FileContents) for drags out without fetching first.
+- [ ] A look at it on a real display: the card while fetching a large node, the question after a save.
 
 ### 26.11 – The plugin decides filemar's UI in its roots
 

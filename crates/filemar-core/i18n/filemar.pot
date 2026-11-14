@@ -350,6 +350,9 @@ msgstr ""
 msgid "Cannot save the open tabs: {}"
 msgstr ""
 
+msgid "Cannot save “{}”: {}"
+msgstr ""
+
 msgid "Cannot show the system menu: {}"
 msgstr ""
 
@@ -1207,6 +1210,9 @@ msgstr ""
 msgid "Its icon stays in the notification area; folders opened from outside then appear at once."
 msgstr ""
 
+msgid "Its plugin does not open this item."
+msgstr ""
+
 msgid "January"
 msgstr ""
 
@@ -1232,6 +1238,9 @@ msgid "Keep the existing file and save the new one with a number added, like “
 msgstr ""
 
 msgid "Keep the existing file, do not copy this one"
+msgstr ""
+
+msgid "Keep the item"
 msgstr ""
 
 msgid "Keyboard shortcuts"
@@ -1792,6 +1801,9 @@ msgstr ""
 msgid "Opening {}"
 msgstr ""
 
+msgid "Opening “{}”"
+msgstr ""
+
 msgid "Optional"
 msgstr ""
 
@@ -2196,6 +2208,9 @@ msgstr ""
 msgid "Replace tabs"
 msgstr ""
 
+msgid "Replace the item"
+msgstr ""
+
 msgid "Replace version {}"
 msgstr ""
 
@@ -2302,6 +2317,9 @@ msgid "Saved"
 msgstr ""
 
 msgid "Saved to {}"
+msgstr ""
+
+msgid "Saving “{}”"
 msgstr ""
 
 msgid "Scanning … {} in {} files"
@@ -3120,6 +3138,9 @@ msgstr ""
 msgid "Your changes are lost if you don't save them."
 msgstr ""
 
+msgid "Your program saved changes to the copy. They can replace the item, or the item stays as it is."
+msgstr ""
+
 msgid "Zoom in"
 msgstr ""
 
@@ -3435,6 +3456,9 @@ msgid "“{}” already exists – move it away first"
 msgstr ""
 
 msgid "“{}” cannot be copied or moved into itself"
+msgstr ""
+
+msgid "“{}” changed in {} after you opened it"
 msgstr ""
 
 msgid "“{}” could not be installed: {}"

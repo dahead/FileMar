@@ -8,7 +8,7 @@
 //! A container takes written nodes of the first node type its type creates that holds bytes and can be written,
 //! and containers of the first container type it creates.
 
-use super::stream::{Reader, StreamError, Target, Writer};
+use super::stream::{Reader, Stat, StreamError, Target, Writer};
 use filemar_core::chain;
 use filemar_core::control::Control;
 use filemar_core::file_ops::nodes::{NodeError, NodeMeta, NodeRead, NodeWrite, Nodes, Takes, Times};
@@ -145,17 +145,52 @@ fn ask(path: &Path, what: AskWhat, at_root: bool, control: &Control) -> Result<A
     }
 }
 
+/// The node `path` as the file operations see it, with its plugin's statement and the `CAN_*` of its type.
+pub fn stated(path: &Path, stop: &dyn Fn() -> bool) -> Result<(NodeMeta, Stat, u32), StreamError> {
+    let (stat, caps) = super::stream::node(path, stop)?;
+    let level = virtual_folder::vfs_level(path).ok_or_else(|| StreamError::NotRunning(String::new()))?;
+    let container = super::facts::container(path).unwrap_or_default();
+    let kinds = field_kinds(level.plugin, &container);
+    let mut meta = meta_of(level.plugin, &container.to_string_lossy(), &stat.nodes, 0, &kinds);
+    // A node's path is the one it was asked by (a stat answers no chain).
+    meta.path = path.to_path_buf();
+    meta.id = chain::last(level.argument).map(|id| id.into_owned()).unwrap_or_default();
+    Ok((meta, stat, caps))
+}
+
+/// Writes the local file `file` as what the node `path` of the type `node_type` holds from now on, dated by the
+/// file's time of last change where a field of the node's container takes it; `report` hears the bytes written.
+pub fn write_from(
+    path: &Path,
+    node_type: &str,
+    file: &Path,
+    stop: impl Fn() -> bool + Send + 'static,
+    report: &dyn Fn(u64),
+) -> Result<(), StreamError> {
+    use std::io::Read as _;
+    let failed = |e: std::io::Error| StreamError::Failed(e.to_string());
+    let mut source = std::fs::File::open(file).map_err(failed)?;
+    let changed = source.metadata().and_then(|m| m.modified()).ok().map(filemar_core::dir_reader::unix_secs);
+    let mut writer = Writer::create(path, node_type, stop)?;
+    let mut chunk = vec![0; super::stream::CHUNK];
+    let mut written = 0;
+    loop {
+        let n = source.read(&mut chunk).map_err(failed)?;
+        if n == 0 {
+            break;
+        }
+        writer.write_chunk(&chunk[..n])?;
+        written += n as u64;
+        report(written);
+    }
+    let plugin = virtual_folder::vfs_level(path).map(|l| l.plugin).unwrap_or_default();
+    let container = super::facts::container(path).unwrap_or_default();
+    writer.finish_with(values_of(&field_kinds(plugin, &container), Times { changed, created: None }))
+}
+
 impl Nodes for PluginNodes {
     fn stat(&self, path: &Path, control: &Control) -> Result<NodeMeta, NodeError> {
-        let (stat, _) = super::stream::node(path, &|| control.is_cancelled()).map_err(failed)?;
-        let level = virtual_folder::vfs_level(path).ok_or_else(|| not_running(""))?;
-        let container = super::facts::container(path).unwrap_or_default();
-        let kinds = field_kinds(level.plugin, &container);
-        let mut meta = meta_of(level.plugin, &container.to_string_lossy(), &stat.nodes, 0, &kinds);
-        // A node's path is the one it was asked by (a stat answers no chain).
-        meta.path = path.to_path_buf();
-        meta.id = chain::last(level.argument).map(|id| id.into_owned()).unwrap_or_default();
-        Ok(meta)
+        stated(path, &|| control.is_cancelled()).map(|(meta, ..)| meta).map_err(failed)
     }
 
     fn children(&self, path: &Path, control: &Control) -> Result<Vec<NodeMeta>, NodeError> {

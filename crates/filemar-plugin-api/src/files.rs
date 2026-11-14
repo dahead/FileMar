@@ -1,8 +1,9 @@
 //! The file set (API 0.9): node types and fields for plugins whose nodes are files and folders (SFTP, FTP, SMB),
-//! ready to register. They are definitions like any plugin's own: filemar knows nothing special about them.
+//! ready to register. They are definitions like any plugin's own; their roles ([`Role::File`], [`Role::Folder`])
+//! make filemar treat their nodes like real files and folders.
 
 use crate::host::Error;
-use crate::{Align, Field, FieldKind, Host, NodeType, Value};
+use crate::{Align, Field, FieldKind, Host, NodeType, Role, Value};
 
 /// Id of the node type of a file: a node that holds bytes.
 pub const FILE: &str = "file";
@@ -50,10 +51,11 @@ pub fn register(host: &Host, contents: Contents, edits: Edits<'_>) -> Result<(),
     let Contents { can_read, can_write, can_seek } = contents;
     let Edits { can_rename, can_delete, can_copy, can_move, can_search, has_trash, creates } = edits;
     let edited = NodeType { can_rename, can_delete, can_copy, can_move, ..NodeType::default() };
-    let file = NodeType { id: FILE, label: "File", can_read, can_write, can_seek, ..edited };
+    let file = NodeType { id: FILE, label: "File", role: Role::File, can_read, can_write, can_seek, ..edited };
     host.register_node_type(&file)?;
     host.register_node_type(&NodeType { id: LINK, label: "Link", overlay: crate::abi::ICON_LINK, ..file })?;
-    let folder = NodeType { id: FOLDER, label: "Folder", container: true, can_search, has_trash, creates, ..edited };
+    let folder = NodeType { id: FOLDER, label: "Folder", role: Role::Folder, container: true, ..edited };
+    let folder = NodeType { can_search, has_trash, creates, ..folder };
     host.register_node_type(&folder)?;
     let column = |id, title, kind, align| Field { id, title, kind, align, sort: true, ..Field::default() };
     host.register_field(&column(SIZE, "Size", FieldKind::Length, Align::Right))?;

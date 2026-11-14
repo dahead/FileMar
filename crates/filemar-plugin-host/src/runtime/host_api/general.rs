@@ -58,7 +58,8 @@ pub(super) unsafe extern "C" fn open_with(host: *mut c_void, path: FmStr) -> FmS
     // SAFETY: our pointer and a borrowed string (ABI contract).
     status(unsafe {
         (|| {
-            context(host).act(Action::OpenWith(super::args::real(required(path)?)?.to_owned()));
+            // A real file, or a node that is a file to filemar (fetched first; filemar says when it is none).
+            context(host).act(Action::OpenWith(required(path)?.to_owned()));
             Ok(())
         })()
     })

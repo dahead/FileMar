@@ -15,7 +15,7 @@ use gpui::{
     AnyElement, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point,
     Styled as _, Window, deferred, div, prelude::FluentBuilder as _, px,
 };
-use std::path::{MAIN_SEPARATOR, PathBuf};
+use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 
 impl Root {
     /// Turns the address bar into a text field with the whole path selected.
@@ -135,10 +135,13 @@ impl Root {
     ) {
         let (tx, rx) = futures::channel::oneshot::channel();
         let _ = std::thread::Builder::new().name("address".into()).spawn(move || {
-            // What the address names: a container is shown in the list, any other node is activated.
+            // What the address names: a container is shown in the list, any other node is activated – a file to
+            // filemar that a plugin shows in a tab goes there, as a typed real file does.
             let resolved = crate::plugins::vfs::address::resolve(&typed).map(|path| {
                 let leaf = crate::plugins::vfs::stream::node(&path, &|| false).ok();
-                let leaf = leaf.filter(|(stat, _)| !stat.is_container()).map(|(_, capabilities)| capabilities);
+                let leaf = leaf
+                    .filter(|(stat, _)| !stat.is_container())
+                    .map(|(stat, caps)| (caps, in_tab(&path, &stat, caps)));
                 (path, leaf)
             });
             let _ = tx.send(resolved);
@@ -149,8 +152,9 @@ impl Root {
             let Ok(result) = rx.await else { return };
             let _ = root.update_in(cx, |root, window, cx| match result {
                 Ok((path, leaf)) if root.side_folder(second, cx) == from => match leaf {
-                    Some(caps) => {
-                        root.activate_node(path, caps, filemar_plugin_api::abi::ACTIVATE_DEFAULT, window, cx);
+                    Some((_, true)) => root.open_file_tab(path, window, cx),
+                    Some((caps, false)) => {
+                        root.activate_node(path, caps, filemar_plugin_api::abi::ACTIVATE_DEFAULT, cx);
                         root.focus_list(window, cx);
                     }
                     None => root.side_nav(second, NavAction::Go(path), window, cx),
@@ -335,6 +339,16 @@ impl Root {
             });
         }
     }
+}
+
+/// Whether the node `path` (stated `stat`, its type allowing `caps`) is shown in a tab of its own when its address
+/// is typed: a file to filemar that its plugin does not activate, of a kind a plugin's viewer shows.
+fn in_tab(path: &Path, stat: &crate::plugins::vfs::stream::Stat, caps: u32) -> bool {
+    use filemar_plugin_api::abi::{CAN_ACTIVATE, ROLE_FILE};
+    let Some(level) = filemar_core::virtual_folder::vfs_level(path) else { return false };
+    let file = crate::plugins::vfs::types::get(level.plugin, stat.node_type()).is_some_and(|t| t.role == ROLE_FILE);
+    let ext = crate::plugins::vfs::contents::ext_of_label(stat.label());
+    file && caps & CAN_ACTIVATE == 0 && crate::plugins::providers::has_viewer(&ext)
 }
 
 /// What a typed path turned out to be ([`typed_target`]).

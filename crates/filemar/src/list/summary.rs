@@ -21,6 +21,8 @@ pub struct SelectionSummary {
     pub node_caps: u32,
     /// Those entries that can be copied out of their root: containers, and nodes whose contents can be read.
     pub nodes_out: usize,
+    /// Those entries that are files to filemar (`ROLE_FILE`) whose contents can be read: other programs open them.
+    pub node_files: usize,
 }
 
 /// The versions a total was counted for: listing, shown items, selection.
@@ -48,8 +50,12 @@ impl FileList {
                 s.virtual_entries += 1;
                 let caps = self.level.capabilities(i as usize);
                 s.node_caps &= caps;
-                if it.is_dir() || caps & filemar_plugin_api::abi::CAN_READ != 0 {
+                let readable = caps & filemar_plugin_api::abi::CAN_READ != 0;
+                if it.is_dir() || readable {
                     s.nodes_out += 1;
+                }
+                if readable && self.level.role(i as usize) == filemar_plugin_api::abi::ROLE_FILE {
+                    s.node_files += 1;
                 }
                 if it.is_dir() {
                     s.folders += 1;

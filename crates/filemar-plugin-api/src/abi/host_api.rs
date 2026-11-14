@@ -175,7 +175,8 @@ pub struct FmHostApi {
     pub start_search: unsafe extern "C" fn(host: *mut c_void, search: *const FmSearch) -> FmStatus,
     /// Opens the Properties dialog of `paths` (full paths) in the window the user works in.
     pub show_properties: unsafe extern "C" fn(host: *mut c_void, paths: FmStrList) -> FmStatus,
-    /// Shows the "Open with" choice for the file `path`.
+    /// Shows the "Open with" choice for the file `path`: a real file, or a node whose type has the role of a file
+    /// ([`super::ROLE_FILE`]), which filemar fetches first.
     pub open_with: unsafe extern "C" fn(host: *mut c_void, path: FmStr) -> FmStatus,
     /// Opens a terminal in `folder` (empty: the folder of the focused list): `TERMINAL_*`.
     pub open_terminal: unsafe extern "C" fn(host: *mut c_void, folder: FmStr, place: u32) -> FmStatus,

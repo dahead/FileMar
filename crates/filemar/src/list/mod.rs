@@ -113,8 +113,6 @@ pub enum ListEvent {
     /// Opening this many files at once waits for confirmation: ask, then call
     /// [`FileList::open_selected_confirmed`].
     ConfirmOpen(usize),
-    /// Open this node of a plugin, whose contents can be read, in a tab of its own.
-    OpenNode(PathBuf),
 }
 
 impl EventEmitter<ListEvent> for FileList {}

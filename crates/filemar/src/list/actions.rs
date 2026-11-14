@@ -67,7 +67,7 @@ impl FileList {
             self.navigate(path, cx);
             return;
         }
-        // A plugin's node that is no container shows what it holds in a tab of its own.
+        // A plugin's node that is a file to filemar opens in a program.
         self.open_nodes(&items, cx);
         let files: Vec<_> = items
             .iter()

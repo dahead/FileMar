@@ -28,10 +28,13 @@ impl Root {
         }
     }
 
-    /// Open with … for the file `path` (the system's dialog needs no room in the window).
+    /// Open with … for the file `path`, a real one or a node (the system's dialog needs no room in the window).
     pub fn plugin_open_with(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if Shared::get(cx).platform.capabilities().open_with_dialog || self.plugin_dialog_allowed(cx) {
-            self.open_with_path(path, window, cx);
+            match filemar_core::virtual_folder::vfs_level(&path) {
+                Some(_) => self.open_node_with(path, window, cx),
+                None => self.open_with_path(path, window, cx),
+            }
         }
     }
 

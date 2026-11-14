@@ -32,6 +32,7 @@ impl EventSender {
 /// self-test runs without plugins, except its group `plugins` (the fault plugin, `bench/plugin_setup.rs`).
 pub fn start(cx: &mut App) {
     let (tx, mut rx) = unbounded();
+    super::vfs::opened::ui::start(cx);
     let (folder, bundled) = cx.update_global::<Shared, _>(|s, _| {
         super::waits::set_events(Some(EventSender(tx.clone())));
         s.plugins.events = Some(EventSender(tx));

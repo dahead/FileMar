@@ -350,6 +350,9 @@ msgstr "„{}“ kann nicht ausgeführt werden: {}"
 msgid "Cannot save the open tabs: {}"
 msgstr "Die offenen Tabs lassen sich nicht speichern: {}"
 
+msgid "Cannot save “{}”: {}"
+msgstr "„{}“ kann nicht gespeichert werden: {}"
+
 msgid "Cannot show the system menu: {}"
 msgstr "Das Systemmenü kann nicht angezeigt werden: {}"
 
@@ -1207,6 +1210,9 @@ msgstr "Elemente in einem Archiv: kopieren oder Entpacken verwenden."
 msgid "Its icon stays in the notification area; folders opened from outside then appear at once."
 msgstr "Das Symbol bleibt im Infobereich; von außen geöffnete Ordner erscheinen dann sofort."
 
+msgid "Its plugin does not open this item."
+msgstr "Sein Plugin öffnet dieses Element nicht."
+
 msgid "January"
 msgstr "Januar"
 
@@ -1233,6 +1239,9 @@ msgstr "Die vorhandene Datei behalten und die neue mit angehängter Nummer speic
 
 msgid "Keep the existing file, do not copy this one"
 msgstr "Die vorhandene Datei behalten, diese nicht kopieren"
+
+msgid "Keep the item"
+msgstr "Element behalten"
 
 msgid "Keyboard shortcuts"
 msgstr "Tastenkombinationen"
@@ -1792,6 +1801,9 @@ msgstr "Wird mit {} und der Schaltfläche + der Shell-Leiste geöffnet."
 msgid "Opening {}"
 msgstr "{} wird geöffnet"
 
+msgid "Opening “{}”"
+msgstr "„{}“ wird geöffnet"
+
 msgid "Optional"
 msgstr "Optional"
 
@@ -2196,6 +2208,9 @@ msgstr "Einstellungen ersetzen"
 msgid "Replace tabs"
 msgstr "Tabs ersetzen"
 
+msgid "Replace the item"
+msgstr "Element ersetzen"
+
 msgid "Replace version {}"
 msgstr "Version {} ersetzen"
 
@@ -2303,6 +2318,9 @@ msgstr "Gespeichert"
 
 msgid "Saved to {}"
 msgstr "Gespeichert unter {}"
+
+msgid "Saving “{}”"
+msgstr "„{}“ wird gespeichert"
 
 msgid "Scanning … {} in {} files"
 msgstr "Wird gelesen … {} in {} Dateien"
@@ -3120,6 +3138,9 @@ msgstr "Sie haben keine Berechtigung, diesen Ordner zu öffnen."
 msgid "Your changes are lost if you don't save them."
 msgstr "Ohne Speichern gehen die Änderungen verloren."
 
+msgid "Your program saved changes to the copy. They can replace the item, or the item stays as it is."
+msgstr "Ihr Programm hat Änderungen an der Kopie gespeichert. Sie können das Element ersetzen, oder das Element bleibt, wie es ist."
+
 msgid "Zoom in"
 msgstr "Vergrößern"
 
@@ -3436,6 +3457,9 @@ msgstr "„{}“ existiert bereits – zuerst verschieben"
 
 msgid "“{}” cannot be copied or moved into itself"
 msgstr "„{}“ kann nicht in sich selbst kopiert oder verschoben werden"
+
+msgid "“{}” changed in {} after you opened it"
+msgstr "„{}“ wurde in {} geändert, nachdem Sie es geöffnet haben"
 
 msgid "“{}” could not be installed: {}"
 msgstr "„{}“ konnte nicht installiert werden: {}"

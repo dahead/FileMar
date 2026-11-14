@@ -74,8 +74,13 @@ pub(super) unsafe extern "C" fn register_node_type(host: *mut c_void, node_type:
     status(unsafe {
         (|| {
             let (ctx, t) = (context(host), read(node_type)?);
-            if t.flags & !abi::NODE_TYPE_ALL != 0 || t.capabilities & !abi::CAN_ALL != 0 {
+            if t.flags & !abi::NODE_TYPE_ALL != 0 || t.capabilities & !abi::CAN_ALL != 0 || t.role > abi::ROLE_FOLDER {
                 return Err(FmStatus::UNSUPPORTED);
+            }
+            // A file is no container, a folder is one.
+            let container = t.flags & abi::NODE_TYPE_CONTAINER != 0;
+            if (t.role == abi::ROLE_FILE && container) || (t.role == abi::ROLE_FOLDER && !container) {
+                return Err(FmStatus::INVALID_ARGUMENT);
             }
             let icon = optional_id(t.icon)?;
             if !icon.is_empty() && !ctx.registry().is_icon(icon) {
@@ -97,6 +102,7 @@ pub(super) unsafe extern "C" fn register_node_type(host: *mut c_void, node_type:
                 label: text(t.label)?.to_owned(),
                 icon: icon.to_owned(),
                 flags: t.flags,
+                role: t.role,
                 capabilities: t.capabilities,
                 overlay: overlay.to_owned(),
             };

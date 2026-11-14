@@ -4,13 +4,13 @@
 //! ([`crate::plugins::vfs::ops`]). The plugin says what changed in the list; the node an operation answers – the
 //! renamed one, the new one – is selected once the list shows it.
 
-use super::{FileList, ListEvent};
+use super::FileList;
 use crate::plugins::vfs::ops::NodeOp;
 use crate::plugins::vfs::types;
 use filemar_core::i18n::t;
 use filemar_core::virtual_folder;
 use filemar_plugin_api::abi::{
-    CAN_ACTIVATE, CAN_COPY, CAN_DELETE, CAN_MOVE, CAN_READ, CAN_SEARCH, HAS_TRASH, NODE_TYPE_CONTAINER,
+    CAN_ACTIVATE, CAN_COPY, CAN_DELETE, CAN_MOVE, CAN_SEARCH, HAS_TRASH, NODE_TYPE_CONTAINER, ROLE_FILE,
 };
 use filemar_plugin_host::client::NodeParts;
 use gpui::Context;
@@ -128,19 +128,41 @@ impl FileList {
         self.activate_nodes(&mut items, target, cx)
     }
 
-    /// Opens the nodes among `items` that filemar opens itself (the plugin does not activate them): one whose
-    /// contents can be read gets its own tab; any other says that it holds nothing to show.
+    /// Opens the nodes among `items` that filemar opens itself (the plugin does not activate them): files to
+    /// filemar (`ROLE_FILE`) with the programs the system opens them with, fetched first; any other says that its
+    /// plugin does not open it.
     pub(super) fn open_nodes(&mut self, items: &[u32], cx: &mut Context<Self>) {
-        let mut nothing = false;
-        for &i in items.iter().filter(|&&i| self.is_virtual_entry(i as usize)) {
-            match self.entry_path(i as usize).filter(|_| self.node_can(i as usize, CAN_READ)) {
-                Some(path) => cx.emit(ListEvent::OpenNode(path)),
-                None => nothing = true,
+        let mut files = Vec::new();
+        let mut others = false;
+        for &i in
+            items.iter().filter(|&&i| self.is_virtual_entry(i as usize) && !self.listing.item(i as usize).is_dir())
+        {
+            match self.entry_path(i as usize).filter(|_| self.level.role(i as usize) == ROLE_FILE) {
+                Some(path) => files.push(path),
+                None => others = true,
             }
         }
-        if nothing {
-            self.show_message(t("This item holds nothing that can be shown.").to_owned(), false, cx);
+        if others {
+            self.show_message(t("Its plugin does not open this item.").to_owned(), false, cx);
         }
+        if !files.is_empty() {
+            self.open_nodes_in_programs(files);
+        }
+    }
+
+    /// Opens the nodes `nodes` with the programs the system opens their kinds of files with, one after the other on
+    /// a worker; errors show in the status bar.
+    pub fn open_nodes_in_programs(&self, nodes: Vec<PathBuf>) {
+        let (platform, send) = (self.platform, self.sender());
+        crate::dialogs::spawn_worker("open nodes", move || {
+            for node in nodes {
+                match crate::plugins::vfs::opened::open(&node, crate::plugins::vfs::opened::Program::Default, platform)
+                {
+                    Err(e) if !e.is_empty() => send(super::Async::Error(e)),
+                    _ => {}
+                }
+            }
+        });
     }
 
     /// The list enters item `i`: a container among a plugin's nodes is remembered with its type.

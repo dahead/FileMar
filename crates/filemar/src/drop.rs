@@ -14,12 +14,14 @@
 //! types allow (moved unless Ctrl is held; copied where they cannot be moved), by their plugin
 //! (`crate::plugins::vfs::ops`); out of their root into a real folder or another root's container as folders and
 //! files, copied unless Shift is held, by filemar's file operations. Files go into a plugin's container that
-//! takes copies the same way (copied unless Shift is held).
+//! takes copies the same way (copied unless Shift is held). Into other programs nodes go as copies fetched while
+//! the drag lasts (`crate::plugins::vfs::drag_out`).
 //!
 //! The badge next to the pointer ("Move to Documents · 3 items") is the drag's view ([`DragBadge`]); it shows the
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
 //! one more frame).
 
+use crate::plugins::vfs::drag_out::Fetching;
 use filemar_core::file_ops::OpKind;
 use filemar_core::paths::PathCase;
 use filemar_platform::dnd::{DragKeys, DropEffect};
@@ -98,8 +100,16 @@ impl FileDrag {
         self.0.borrow().clone()
     }
 
-    /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]).
-    pub fn fill(&self, items: Vec<(PathBuf, bool)>, in_archive: bool, nodes: Option<NodeDrag>, cx: &App) -> Arc<Drag> {
+    /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]). Nodes
+    /// that can be copied out of their root are fetched for other programs while the drag lasts: dropping the
+    /// returned guard ends that.
+    pub fn fill(
+        &self,
+        items: Vec<(PathBuf, bool)>,
+        in_archive: bool,
+        nodes: Option<NodeDrag>,
+        cx: &App,
+    ) -> (Arc<Drag>, Option<Fetching>) {
         let (paths, dirs): (Vec<PathBuf>, Vec<bool>) = items.into_iter().unzip();
         let prepared = in_archive.then(|| {
             let prepared: Prepared = Default::default();
@@ -112,13 +122,16 @@ impl FileDrag {
             }
             prepared
         });
+        let fetching = nodes.filter(|n| n.copy_out).map(|_| crate::plugins::vfs::drag_out::fetch(paths.clone()));
+        let (fetched, fetching) = fetching.unzip();
         let mut drag = Drag::new(paths.into(), cx);
         drag.dirs = dirs;
         drag.prepared = prepared;
+        drag.fetched = fetched;
         drag.nodes = nodes;
         let drag = Arc::new(drag);
         *self.0.borrow_mut() = Some(drag.clone());
-        drag
+        (drag, fetching)
     }
 }
 
@@ -129,6 +142,8 @@ pub struct Drag {
     pub dirs: Vec<bool>,
     /// Items from a ZIP file: their extracted copies, filled by a worker started with the drag.
     pub prepared: Option<Prepared>,
+    /// A plugin's nodes: their copies for other programs, fetched by a worker started with the drag.
+    pub fetched: Option<Prepared>,
     volumes: Arc<Vec<PathBuf>>,
     case: PathCase,
     /// Dragged in from another program ([`ExternalPaths`]): moved only with Shift.
@@ -180,7 +195,13 @@ impl Drag {
     pub fn new(paths: Arc<[PathBuf]>, cx: &App) -> Self {
         let case = crate::shared::Shared::get(cx).platform.path_case();
         let (dirs, volumes) = (Vec::new(), current_volumes(cx));
-        Drag { paths, dirs, prepared: None, volumes, case, external: false, nodes: None }
+        Drag { paths, dirs, prepared: None, fetched: None, volumes, case, external: false, nodes: None }
+    }
+
+    /// What leaves filemar for another program instead of the items themselves: the extracted copies of ZIP items,
+    /// the fetched copies of nodes; `None`: the items.
+    pub fn out_copies(&self) -> Option<&Prepared> {
+        self.prepared.as_ref().or(self.fetched.as_ref())
     }
 
     /// Files dragged in from another program.
@@ -250,10 +271,10 @@ pub fn start_drag<S: DragSource + 'static>(
     move |drag, offset, window, cx| {
         let (items, in_archive) = source.read(cx).drag_items(cx);
         let nodes = source.read(cx).drag_nodes();
-        let filled = drag.fill(items, in_archive, nodes, cx);
+        let (filled, fetching) = drag.fill(items, in_archive, nodes, cx);
         HOVER.with_borrow_mut(|h| *h = (None, None));
         let font = window.root::<crate::app::Root>().flatten().and_then(|r| r.read(cx).ui_font());
-        cx.new(|_| DragBadge { drag: Some(filled), offset, font })
+        cx.new(|_| DragBadge { drag: Some(filled), offset, font, _fetching: fetching })
     }
 }
 
@@ -376,6 +397,8 @@ pub struct DragBadge {
     /// Pointer position inside the dragged row (the view is placed at the row's origin).
     offset: Point<Pixels>,
     font: Option<gpui::SharedString>,
+    /// Ends the fetching of nodes for other programs with the drag.
+    _fetching: Option<Fetching>,
 }
 
 impl Render for DragBadge {

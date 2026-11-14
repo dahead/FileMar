@@ -59,7 +59,7 @@ pub use host::{
     TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId, TrashItem, View, VirtualFolder, WindowAction, WindowInfo,
     wipe,
 };
-pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Profile, Root, Value};
+pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Profile, Role, Root, Value};
 pub use node_ops::{
     ActivateRequest, ActivateTarget, CreateRequest, DeleteRequest, RenameRequest, SearchRequest, TransferRequest,
 };

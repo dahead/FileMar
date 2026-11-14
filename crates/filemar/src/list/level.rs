@@ -59,6 +59,8 @@ pub struct ShownType {
     pub overlay: String,
     /// What filemar may ask of a node of the type (`CAN_*`).
     pub capabilities: u32,
+    /// Which of filemar's own items its nodes behave like (`ROLE_*`).
+    pub role: u32,
 }
 
 /// The nodes of the shown plugin folder.
@@ -112,6 +114,7 @@ impl Level {
                 icon: t.icon.clone(),
                 overlay: t.overlay.clone(),
                 capabilities: t.capabilities,
+                role: t.role,
             };
             registered.map(shown).unwrap_or_default()
         };
@@ -126,6 +129,11 @@ impl Level {
     /// The `CAN_*` flags of the type of node `i`.
     pub fn capabilities(&self, i: usize) -> u32 {
         self.shown_type(i).map_or(0, |t| t.capabilities)
+    }
+
+    /// The `ROLE_*` of the type of node `i`.
+    pub fn role(&self, i: usize) -> u32 {
+        self.shown_type(i).map_or(0, |t| t.role)
     }
 
     /// The real path node `i` stands for; empty: none.

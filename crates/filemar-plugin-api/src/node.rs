@@ -27,6 +27,8 @@ pub struct NodeType<'a> {
     pub overlay: &'a str,
     /// Entering a node of this type shows its children ([`crate::Plugin::children`]).
     pub container: bool,
+    /// Which of filemar's own items its nodes behave like.
+    pub role: Role,
     /// filemar may read what a node of this type holds ([`crate::Plugin::stat`], [`crate::Plugin::read`]).
     pub can_read: bool,
     /// filemar may write it, and create a node of this type by writing ([`crate::Plugin::write`]).
@@ -74,11 +76,28 @@ impl NodeType<'_> {
             label: FmStr::new(self.label),
             icon: FmStr::new(self.icon),
             flags: flag(self.container, abi::NODE_TYPE_CONTAINER),
+            role: self.role as u32,
             capabilities: capabilities.iter().map(|&(on, bit)| flag(on, bit)).sum(),
             overlay: FmStr::new(self.overlay),
             creates: FmStrList::new(&creates),
         })
     }
+}
+
+/// Which of filemar's own items the nodes of a type behave like ([`NodeType::role`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Role {
+    /// A type of the plugin's own: what its nodes do is the plugin's matter (Enter activates them where the type
+    /// allows it, else nothing).
+    #[default]
+    Own = abi::ROLE_OWN,
+    /// Files to filemar: Enter, the context menu, Open with and drags into other programs treat them like a real
+    /// file (fetched, opened with a program, changes written back) as far as `can_read` and `can_write` allow. Not a
+    /// container.
+    File = abi::ROLE_FILE,
+    /// Folders to filemar: entered and copied out like real folders. Needs `container`.
+    Folder = abi::ROLE_FOLDER,
 }
 
 /// The kind of a field's values: how filemar formats and compares them.

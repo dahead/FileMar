@@ -1,7 +1,9 @@
 //! Dragging files out of the window. GPUI hands a drag that leaves the window to the system itself where its
 //! backend can (Wayland, through `external_drag_payload` on the list rows, see [`external_payload`]); elsewhere
 //! (Windows) the window watches the drag and passes it to `Platform::start_file_drag` when the pointer leaves.
-//! X11 cannot drag files out yet. Drops into filemar are GPUI's (`crate::drop`).
+//! X11 cannot drag files out yet. Drops into filemar are GPUI's (`crate::drop`). Items without a real file of their
+//! own (ZIP items, a plugin's nodes) leave as copies made when the drag starts: on Windows once they are ready, on
+//! Wayland only if they are ready when the pointer leaves the window (GPUI asks for the files once).
 
 use super::Root;
 use crate::drop::FileDrag;
@@ -20,8 +22,8 @@ impl Root {
         if inside || self.fops.drag_out_tried == key {
             return;
         }
-        // ZIP items leave as their extracted copies, once these are ready (copy only).
-        let (paths, allowed) = match drag.prepared.as_ref().map(|p| p.get()) {
+        // ZIP items and nodes leave as their copies, once these are ready (copy only).
+        let (paths, allowed) = match drag.out_copies().map(|p| p.get()) {
             None => (drag.paths.to_vec(), DropEffects::COPY_MOVE),
             Some(Some(Ok(paths))) => (paths.clone(), DropEffects { copy: true, move_: false, link: false }),
             Some(Some(Err(_))) => {
@@ -60,10 +62,10 @@ impl Root {
 }
 
 /// For `.external_drag_payload::<FileDrag>(crate::app::external_payload)` on list rows: what GPUI hands to the
-/// system when the drag leaves the window (Wayland). ZIP items go as their extracted copies once ready.
+/// system when the drag leaves the window (Wayland). ZIP items and nodes go as their copies once ready.
 pub fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> Option<ExternalDragPayload> {
     let drag = drag.current()?;
-    let entries: Vec<(std::path::PathBuf, bool)> = match drag.prepared.as_ref().map(|p| p.get()) {
+    let entries: Vec<(std::path::PathBuf, bool)> = match drag.out_copies().map(|p| p.get()) {
         None => drag.paths.iter().cloned().zip(drag.dirs.iter().copied().chain(std::iter::repeat(false))).collect(),
         Some(Some(Ok(paths))) => paths.iter().map(|p| (p.clone(), p.is_dir())).collect(),
         Some(_) => return None,
