@@ -164,11 +164,22 @@ What 26.4 built and the later sub-phases take up:
   `BYTES_END`) and `PROVIDE_WRITE` (`WRITE_CREATE`, `WRITE_TRUNCATE`, `WRITE_FINISH`, `WRITE_DISCARD`; answered
   `DATA_SAVED`). filemar's side is `plugins/vfs/stream` (`stat`, `Reader` with four requests ahead of 1 MiB each –
   one where the level cannot seek –, `Writer` with one write on its way, both cancelled by their caller's `stop`)
-  and `plugins/vfs/cache` (`fetch`: the whole entry in the temp folder, at most 512 MiB kept, the copies unused
-  longest go first). Nothing in filemar's UI uses them yet: previews, thumbnails and the viewer come in 26.5,
+  and `plugins/vfs/cache` (copies in the temp folder that grow from the entry's start as far as asked – `range` –
+  or to its end – `fetch` –, at most 512 MiB kept, the copies unused longest go first). Nothing in filemar's UI uses them yet: previews, thumbnails and the viewer come in 26.5,
   transfers in 26.7, other programs in 26.8.
 - `host.read` reads a real file in the host process and asks filemar for a virtual entry; where the entry's level
-  cannot seek, filemar fetches the whole entry into its cache first and reads the range from the copy.
+  cannot seek, filemar reads the entry from its start into its cache only as far as the range needs and goes on
+  from there for the next range. Its `job` argument ties a read to the job of the plugin it serves: cancelling
+  that job ends the read (`CANCELLED`) and the request to the entry's plugin. A provider asked about a virtual
+  entry passes its job (26.5). An own entry read on the thread of the plugin's calls is `DEADLOCK`.
+- No request has a time limit: a wait ends with the answer, an error, its owner's cancel or the end of the plugin.
+  The heartbeat watches the plugins instead (filemar pings the host while calls are open; every host function and
+  `beat` answer; after `plugin_heartbeat_misses` unanswered requests a bar asks the user: Wait / Turn off).
+  Provider calls for a plugin that does not respond end without an answer. What the consumers of 26.5 – 26.8
+  still owe to this rule: each wait of theirs ends with its reason (thumbnails with their list, a preview with
+  the selection, a viewer with its tab), a wait longer than 400 ms shows "Waiting for <plugin> …" with the job's
+  progress and a way to cancel in the status bar, and each plugin has a limit of open jobs so that a silent one
+  holds up only requests to itself.
 - The capabilities of an entry are those of the profile of the level it lies in; a level no list visited in this
   run is described first (`PROVIDE_LEVEL`).
 - `Writer` can go on at an offset (`CAN_SEEK`), which nothing calls yet (resume, 26.7); the time of a written

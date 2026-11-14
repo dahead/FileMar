@@ -228,12 +228,12 @@ pub fn cancelled(host: &Host, job: u64) {
 /// The command `hostread`.
 pub fn host_read(host: &Host) {
     let own = host.entries_path(FOLDER, &["data", "blob.bin"]).unwrap_or_default();
-    // From the plugin's own call nobody could answer: it fails at once.
+    // From the thread of the plugin's calls nobody could answer: `DEADLOCK` at once.
     let started = std::time::Instant::now();
     let in_call = host.read(&own, 0, 10);
     let mut lines = vec![format!(
         "own in a call: {}",
-        if in_call == Err(Error(FmStatus::FAILED)) && started.elapsed() < Duration::from_secs(1) {
+        if in_call == Err(Error(FmStatus::DEADLOCK)) && started.elapsed() < Duration::from_secs(1) {
             "ok"
         } else {
             "wrong"

@@ -176,6 +176,11 @@ pub struct Plugins {
     pub message: Option<(String, bool)>,
     /// What is known about updates, by plugin id.
     pub updates: HashMap<String, updates::UpdateState>,
+    /// Who does not answer the heartbeat and waits for the user's word: plugin ids, `None` for the plugin host as
+    /// a whole. Every window shows a bar for each (`app/plugin_silent.rs`).
+    pub silent: Vec<Option<String>>,
+    /// Unanswered heartbeat requests in a row before the user is asked (the setting of that name).
+    heartbeat_misses: u32,
 }
 
 impl Plugins {
@@ -203,6 +208,8 @@ impl Plugins {
             changes: manage::Changes::default(),
             message: None,
             updates: HashMap::new(),
+            silent: Vec::new(),
+            heartbeat_misses: 5,
         }
     }
 
@@ -273,6 +280,7 @@ impl Plugins {
     /// Hands the host the plugins that should run: compatible and not in `plugins_off` (one in the program's plugin
     /// folder also turned on by the user or the setup), with their stored settings. Starts the host for the first one.
     pub fn sync(&mut self, all: &Settings) {
+        self.heartbeat_misses = all.plugin_heartbeat_misses.max(1);
         let mut specs = Vec::new();
         for plugin in &mut self.installed {
             let Ok(manifest) = &plugin.manifest else { continue };
@@ -323,6 +331,7 @@ impl Plugins {
         let mut config = HostConfig::new(exe, self.language.clone());
         config.app_version = env!("CARGO_PKG_VERSION").to_owned();
         config.theme = self.theme;
+        config.heartbeat.misses = self.heartbeat_misses;
         match PluginHost::start(config, move |event| events.send(event)) {
             Ok(host) => {
                 providers::set_client(Some(host.providers()));

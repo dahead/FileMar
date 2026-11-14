@@ -1,7 +1,8 @@
 //! Answering the plugins' queries on the UI thread: the information queries (`info.rs`), the clipboard (its files
 //! read on a worker, the platform's clipboard may block) and selecting (`select.rs`, answered once the list is
 //! loaded), the file operations' cancel, undo and redo, and the tab, window, command, terminal and favorite calls
-//! (`act_tabs.rs`).
+//! (`act_tabs.rs`). A plugin's `read` of another plugin's entry waits on a worker for that plugin; the asking plugin
+//! can drop it ([`dropped`]), and it ends with its plugin ([`drop_reads`]).
 
 use super::targets::window_named;
 use super::{act_tabs, info};
@@ -9,6 +10,31 @@ use crate::ops::Operations;
 use crate::shared::Shared;
 use filemar_plugin_host::client::{Clipboard, Query, QueryId, Reply};
 use gpui::{App, BorrowAppContext as _};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+/// A plugin's read that waits for another plugin: its query, the asking plugin and the flag that ends the wait.
+type Read = (QueryId, String, Arc<AtomicBool>);
+
+static READS: Mutex<Vec<Read>> = Mutex::new(Vec::new());
+
+fn reads() -> std::sync::MutexGuard<'static, Vec<Read>> {
+    READS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The plugin no longer waits for the reply to `query`: a read made for it ends.
+pub fn dropped(query: QueryId) {
+    for (_, _, stop) in reads().iter().filter(|(q, _, _)| *q == query) {
+        stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// `plugin` stopped (`None`: the plugin host): the reads it waits for end.
+pub fn drop_reads(plugin: Option<&str>) {
+    for (_, _, stop) in reads().iter().filter(|(_, p, _)| plugin.is_none_or(|plugin| plugin == p)) {
+        stop.store(true, Ordering::Relaxed);
+    }
+}
 
 pub fn answer(plugin: &str, query: QueryId, request: Query, cx: &mut App) {
     let Some(replier) = Shared::get(cx).plugins.host().map(|h| h.replier()) else { return };
@@ -46,9 +72,14 @@ pub fn answer(plugin: &str, query: QueryId, request: Query, cx: &mut App) {
         Query::Favorite { path, kind, on } => act_tabs::favorite(path, kind, on, cx),
         Query::HeldFolders => Reply::Paths(super::vfs::held(plugin)),
         Query::Read { path, offset, length } => {
-            // The entry's plugin answers when it can: a worker waits for it.
+            // The entry's plugin answers when it can: a worker waits for it, until the asking plugin leaves.
+            let stop = Arc::new(AtomicBool::new(false));
+            reads().push((query, plugin.to_owned(), stop.clone()));
             crate::dialogs::spawn_worker("plugin read", move || {
-                replier.reply(query, super::vfs::stream::reply(std::path::Path::new(&path), offset, length));
+                let stopped = || stop.load(Ordering::Relaxed);
+                let reply = super::vfs::stream::reply(std::path::Path::new(&path), offset, length, &stopped);
+                reads().retain(|(q, _, _)| *q != query);
+                replier.reply(query, reply);
             });
             return;
         }

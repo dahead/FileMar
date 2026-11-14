@@ -1,7 +1,7 @@
 //! The plugins' providers (API 0.3): icons and thumbnails for the icon workers, previews for the preview workers,
 //! Properties sections for the Properties dialog's worker, and (API 0.7) the content of a file's tab for its worker. The table is process-wide so those threads can read it
-//! without the UI; asking a provider blocks the calling worker (never the UI thread) until the plugin answered or
-//! its call timed out.
+//! without the UI; asking a provider blocks the calling worker (never the UI thread) until the plugin answered,
+//! stopped, or was found not to respond (it does not answer the heartbeat).
 
 use filemar_plugin_api::abi::{
     PROVIDE_FOLDERS, PROVIDER_ICON, PROVIDER_PROPERTIES, PROVIDER_THUMBNAIL, PROVIDER_VIEWER,

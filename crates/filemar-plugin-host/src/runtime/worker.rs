@@ -3,6 +3,7 @@
 use super::host_api::{ContextSpec, HostContext, HostShared};
 use super::loader::{Loader, Module};
 use super::provide;
+use super::pulse::Pulse;
 use crate::protocol::{CallId, Event, FromHost, Invocation, LoadSpec, LogLevel, ProvideRequest};
 use filemar_plugin_api::abi::{EVENT_PATHS_MAX, FmEvent, FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
 use std::sync::Arc;
@@ -21,6 +22,7 @@ pub enum Job {
 pub struct Worker {
     jobs: Sender<Job>,
     thread: JoinHandle<()>,
+    pulse: Arc<Pulse>,
 }
 
 impl Worker {
@@ -32,10 +34,19 @@ impl Worker {
         shared: Arc<HostShared>,
     ) -> std::io::Result<Worker> {
         let (jobs, rx) = channel();
+        let pulse = Arc::new(Pulse::default());
+        // Loading runs the plugin's code already.
+        pulse.busy(true);
+        let beating = pulse.clone();
         let thread = std::thread::Builder::new()
             .name(format!("plugin {}", spec.id))
-            .spawn(move || run(spec, &loader, &out, &rx, shared))?;
-        Ok(Worker { jobs, thread })
+            .spawn(move || run(spec, &loader, &out, &rx, shared, beating))?;
+        Ok(Worker { jobs, thread, pulse })
+    }
+
+    /// One heartbeat request: the requests in a row the plugin has left unanswered.
+    pub fn asked(&self) -> u32 {
+        self.pulse.asked()
     }
 
     pub fn send(&self, job: Job) {
@@ -59,12 +70,23 @@ pub(super) struct Running {
     pub context: &'static HostContext,
 }
 
-fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<Job>, shared: Arc<HostShared>) {
+fn run(
+    spec: LoadSpec,
+    loader: &Loader,
+    out: &Sender<FromHost>,
+    jobs: &Receiver<Job>,
+    shared: Arc<HostShared>,
+    pulse: Arc<Pulse>,
+) {
     let plugin = spec.plugin;
-    let running = start(spec, loader, out, shared);
+    let running = start(spec, loader, out, shared, pulse.clone());
     let _ = out.send(FromHost::Loaded { plugin, result: running.as_ref().map(|_| ()).map_err(Clone::clone) });
     let running = running.ok();
-    for job in jobs {
+    loop {
+        // Between its calls the thread is the host's: nothing of the plugin can hang here.
+        pulse.busy(false);
+        let Ok(job) = jobs.recv() else { break };
+        pulse.busy(true);
         match job {
             Job::Invoke(call, invocation) => {
                 let ok = running.as_ref().is_some_and(|r| invoke(r, &invocation));
@@ -90,11 +112,13 @@ fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<
             Job::Unload => break,
         }
     }
+    pulse.busy(true);
     if let Some(running) = running {
         // SAFETY: the table came from the plugin's `init`; `shutdown` is the last call into it.
         unsafe { (running.api.shutdown)(running.api.plugin) };
         running.context.close();
     }
+    pulse.busy(false);
     let _ = out.send(FromHost::Unloaded { plugin });
 }
 
@@ -103,7 +127,13 @@ fn is_job(request: &ProvideRequest) -> bool {
     filemar_core::virtual_folder::vfs_level(std::path::Path::new(&request.path)).is_some()
 }
 
-fn start(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, shared: Arc<HostShared>) -> Result<Running, String> {
+fn start(
+    spec: LoadSpec,
+    loader: &Loader,
+    out: &Sender<FromHost>,
+    shared: Arc<HostShared>,
+    pulse: Arc<Pulse>,
+) -> Result<Running, String> {
     let module = loader(&spec.library)?;
     module.check_version()?;
     std::fs::create_dir_all(&spec.storage_dir)
@@ -119,6 +149,7 @@ fn start(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, shared: Arc<Ho
         theme: spec.theme,
         settings: spec.settings,
         api_minor: filemar_plugin_api::abi::unpack_version(module.api_version).1.min(spec.api_minor),
+        pulse,
     };
     // Never freed, see `Running`.
     let module: &'static Module = Box::leak(Box::new(module));

@@ -6,8 +6,7 @@ use crate::abi::{FmClipboard, FmListInfo, FmStatus, FmStr, FmStrList, FmWindowIn
 use std::ffi::c_void;
 
 impl Host {
-    /// The state of a list: folder, items, selection, focus. Blocks until filemar answered (a few milliseconds; at
-    /// most [`crate::abi::QUERY_TIMEOUT_MS`]).
+    /// The state of a list: folder, items, selection, focus. Blocks until filemar answered (a few milliseconds).
     pub fn list(&self, list: &ListRef<'_>) -> Result<ListInfo, Error> {
         let raw = list.raw();
         let mut out: Option<ListInfo> = None;

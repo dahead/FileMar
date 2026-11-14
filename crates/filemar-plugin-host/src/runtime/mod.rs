@@ -5,6 +5,7 @@ mod host_api;
 mod loader;
 mod pace;
 mod provide;
+mod pulse;
 mod worker;
 
 pub use loader::{Loader, Module, library_loader};
@@ -45,6 +46,12 @@ fn run(socket: &str, token: u64) -> io::Result<()> {
     let out = spawn_writer(stream.clone())?;
     let _ = out.send(FromHost::Hello { build: protocol::build_id(), token });
     // Unbuffered: a reader's buffer would keep the bytes of form values (passwords) that `serve` overwrites.
+    let mut stream = stream;
+    // The handshake: filemar confirms the connection before anything else.
+    match protocol::read_frame::<ToHost>(&mut stream, &mut Vec::new())? {
+        ToHost::Welcome => {}
+        other => return Err(io::Error::other(format!("filemar did not confirm the connection ({other:?})"))),
+    }
     serve(stream, out, library_loader())
 }
 
@@ -98,7 +105,7 @@ fn spawn_writer_within(mut send: impl Write + Send + 'static, limit: u32) -> io:
 }
 
 /// What goes out instead of a message too large for a frame: an empty answer to a provider call (filemar uses its
-/// own), else a line in the plugin's log. A query that was dropped fails when its time is up.
+/// own), else a line in the plugin's log.
 fn refused(message: &FromHost, why: &str) -> Option<FromHost> {
     match message {
         FromHost::Provided { call, .. } => Some(FromHost::Provided { call: *call, data: None }),
@@ -113,6 +120,8 @@ fn refused(message: &FromHost, why: &str) -> Option<FromHost> {
 /// Reads filemar's requests until the connection closes, then shuts the plugins down.
 pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io::Result<()> {
     let mut plugins: HashMap<PluginKey, Worker> = HashMap::new();
+    // Plugins that are shutting down: still asked for their heartbeat.
+    let mut leaving: Vec<(PluginKey, Worker)> = Vec::new();
     let shared = Arc::new(HostShared::default());
     let mut buf = Vec::new();
     let result = loop {
@@ -143,7 +152,14 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
                 None => drop(out.send(FromHost::Done { call, ok: false })),
             },
             ToHost::Event { call, plugin, event } => match plugins.get(&plugin) {
-                Some(worker) => worker.send(Job::Event(call, event)),
+                Some(worker) => {
+                    // Known at once, not when the plugin's thread gets to the event: that thread may be the one
+                    // waiting for filemar on behalf of the job.
+                    if let protocol::Event::JobCancelled(job) = &event {
+                        shared.cancel_job(*job);
+                    }
+                    worker.send(Job::Event(call, event));
+                }
                 None => drop(out.send(FromHost::Done { call, ok: false })),
             },
             ToHost::Provide { call, plugin, request } => match plugins.get(&plugin) {
@@ -152,9 +168,20 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
             },
             ToHost::Reply { query, reply } => shared.reply(query, reply),
             ToHost::Unload { plugin } => match plugins.remove(&plugin) {
-                Some(worker) => worker.send(Job::Unload),
+                Some(worker) => {
+                    worker.send(Job::Unload);
+                    leaving.push((plugin, worker));
+                }
                 None => drop(out.send(FromHost::Unloaded { plugin })),
             },
+            ToHost::Ping { seq } => {
+                leaving.retain(|(_, worker)| !worker.is_finished());
+                let all = plugins.iter().map(|(&key, worker)| (key, worker));
+                let all = all.chain(leaving.iter().map(|(key, worker)| (*key, worker)));
+                let silent = all.filter_map(|(key, worker)| Some((key, worker.asked())).filter(|&(_, n)| n > 0));
+                let _ = out.send(FromHost::Pong { seq, silent: silent.collect() });
+            }
+            ToHost::Welcome => {}
             ToHost::Exit => break Ok(()),
         }
     };
@@ -162,7 +189,8 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
         worker.send(Job::Unload);
     }
     let deadline = Instant::now() + SHUTDOWN_GRACE;
-    while Instant::now() < deadline && !plugins.values().all(Worker::is_finished) {
+    let finished = || plugins.values().chain(leaving.iter().map(|(_, worker)| worker)).all(Worker::is_finished);
+    while Instant::now() < deadline && !finished() {
         std::thread::sleep(Duration::from_millis(10));
     }
     result

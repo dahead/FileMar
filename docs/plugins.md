@@ -1,8 +1,9 @@
 # Plugins
 
 filemar plugins are native libraries (`.dll` on Windows, `.so` on Linux) with a C ABI. They run in a separate
-process, `filemar-plugin-host`, never inside filemar: a crashing or hanging plugin takes down only the host, filemar
-restarts it, disables the plugin that caused it and loads the others again. Plugins run with the user's full rights.
+process, `filemar-plugin-host`, never inside filemar: a crashing plugin takes down only the host, filemar
+restarts it, disables the plugin that caused it and loads the others again. A plugin that stops responding is
+shown to the user, who waits or turns it off. Plugins run with the user's full rights.
 
 Status: in development. API version **0.8**; the host also runs plugins built for an older minor of the same
 major down to `API_MINOR_MIN` (today 0.8) without a rebuild. Done: the ABI, the Rust SDK, the host
@@ -83,8 +84,8 @@ address bar and filled by a viewer provider (text the user may edit and save, or
   least recently set go first), shares it with the lists showing the folder and paints from it; nothing is asked
   per row. A mark shows its `text` in its column (in its color, its `label` as tooltip) and, with
   `MARK_COLOR_NAME`, colors the item's name in every view (the first plugin that colors a name wins). Status bar
-  texts follow the list's own (`·` separated). Events count as calls: a plugin that does not return from
-  `event` in time hangs the host and is turned off.
+  texts follow the list's own (`·` separated). Events count as calls: a plugin that stays in `event` without a
+  sign of life is shown to the user as not responding.
 - **Columns (0.2)** of a plugin show in the details view in the folders it has data for (even without marks),
   after the built-in columns. The column menu (right click on the header) lists them below the built-in ones
   (hide / show: setting `hidden_plugin_columns`); dragging one puts it after the built-in column left of it
@@ -95,9 +96,10 @@ address bar and filled by a viewer provider (text the user may edit and save, or
   wins).
 - **Messages:** `show_status` puts a short text into the status bar of the most recently used window (as an error
   for `LOG_ERROR` / `LOG_WARN`); a failed command shows "“<title>” failed: <the error it logged>" in the status bar of the window
-  it ran in; a plugin that did not start shows why in the status bar. A plugin that crashed or hung the host is
-  turned off (settings `plugins_off`: `Crashed` / `Hung`; `User` for plugins the user turned off) and stays off
-  across restarts; a dialog names it and offers "Turn it on again". The log of each plugin (its last 200 lines)
+  it ran in; a plugin that did not start shows why in the status bar. A plugin that crashed the host, or that
+  did not respond and that the user gave up on, is turned off (settings `plugins_off`: `Crashed` / `Hung`; `User`
+  for plugins the user turned off) and stays off across restarts; after a crash a dialog names it and offers
+  "Turn it on again". The log of each plugin (its last 200 lines)
   is kept in memory for Settings → Plugins; errors and warnings also go to stderr.
 - **Settings → Plugins** lists every installed plugin with an on / off check box (off: `plugins_off` = `User`),
   version and state (running, off, turned off after a crash or hang, not compatible, did not start, damaged
@@ -169,7 +171,7 @@ address bar and filled by a viewer provider (text the user may edit and save, or
 - **Information (0.3):** `get_list` (the active or the second list of the window the user works in: folder, the
   shown items in their order with size, times and attributes, the selection, the focused item), `get_windows` (every
   window with its tabs and groups, the second list's folder, which one is focused) and `get_clipboard` (text, files,
-  cut) ask filemar and block the calling thread until it answered (at most `QUERY_TIMEOUT_MS`; filemar's UI answers
+  cut) ask filemar and block the calling thread until it answered (filemar's UI answers
   at once, the clipboard's files are read on a worker). `get_theme` returns the colors the host keeps (filemar sends
   them when the theme changes).
 - **Actions (0.3)** run in the window the user works in: `navigate` (current list, new tab, new window, second
@@ -240,8 +242,8 @@ address bar and filled by a viewer provider (text the user may edit and save, or
   Tab ids are unique in the process and never 0. A tab whose list does not exist yet (restored, never shown) or a
   terminal tab has no items and no selection; changing its list answers `NOT_FOUND`.
 - **Blocking calls (0.5):** the information queries, `select`, `cancel_operation`, `undo`, `redo`, `tab_action`,
-  `window_action`, `run_command`, `terminal_send` and `set_favorite` wait for filemar's answer (at most
-  `QUERY_TIMEOUT_MS`, 3 s) and return a real status: `NOT_FOUND` for a window, tab, list, group, column or command
+  `window_action`, `run_command`, `terminal_send` and `set_favorite` wait for filemar's answer, however long it
+  takes, and return a real status: `NOT_FOUND` for a window, tab, list, group, column or command
   that does not exist, `UNSUPPORTED` for what this filemar or platform cannot do, `INVALID_ARGUMENT` for what the
   host refuses without asking filemar, `FAILED` otherwise (also while a dialog or overlay is open, for `run_command`).
   Calling them from `invoke` blocks the plugin's thread, which is allowed.
@@ -260,7 +262,7 @@ address bar and filled by a viewer provider (text the user may edit and save, or
   by full path (names are not accepted: they are ambiguous in virtual folders), all items, none, the inverse or name
   patterns (`*.jpg;*.png`), and can focus an item. With `folder` set it answers `NOT_FOUND` unless the list shows
   that folder. While the list loads (right after `navigate`, say) the answer waits for the load, so a plugin can
-  navigate and select without polling; a slow folder can reach the timeout. The answer says how many items matched.
+  navigate and select without polling. The answer says how many items matched.
   Search results are not waited for. Matching in a real folder compares only names below it, without allocating per
   item, so selecting 100,000 paths is fast. `EVENT_SELECTION` now comes for every list (tab, pane, the focused item).
 - **File operations (0.5):** `file_operation` runs every kind of filemar's engine like the user's own operations
@@ -677,17 +679,38 @@ const FmPluginApi *filemar_plugin_init(const FmHostApi *host);   // null: did no
 - Data the host hands over (lists, windows, the clipboard) comes through a sink callback and is borrowed for that
   call; dialogs, file operations and progress cards return an id and answer later with an event.
 - The host calls the plugin's functions from one thread at a time; the plugin may call the host's from any thread
-  until `shutdown` returns. Calls must return quickly – after a few seconds the host counts as hung, is killed and
-  the plugin disabled. Never let exceptions unwind across the ABI.
+  until `shutdown` returns. No call has a time limit, but a call must give a sign of life: every host function
+  does, and `beat` (API 0.9) is one for long work without any – about once a second. A plugin that stays silent
+  in a call is shown to the user, who waits or turns it off. Never let exceptions unwind across the ABI.
 
-## Crashes and hangs
+## Crashes and the heartbeat
 
-filemar tracks every request it sent to the host (load, command, unload) with a deadline (`client::Timeouts`:
-connect 5 s, load 10 s, call 5 s). When the host dies, the plugins with a request in flight are the suspects: a single
-suspect is disabled at once; with several, each gets a strike and two strikes disable. A late answer kills the host
-and disables the plugin that is late. A crash on a plugin's own thread outside any call has no suspect; the host is
+Starting the host is a handshake: filemar starts the process and waits for its connection and its `Hello` (build
+and token) for at most 5 s (`HostConfig::connect`) – before the connection stands there is nothing to ask –, then
+answers `Welcome`; a host that reads anything else first ends. A host that cannot connect ends with an error, and
+filemar reports why (`Stopped`). Each plugin confirms its start the same way: `Loaded` with success or the reason
+it did not start.
+
+After that nothing has a time limit: a load, a command, an event, an unload and a query of a plugin take as long
+as they take. Instead, filemar asks for a heartbeat while the host owes an answer (`client::Heartbeat`: a `Ping`
+every second, answered by a `Pong`). A plugin answers a request by having called any host function since the last
+one (`beat` does nothing else), by not running a call, or by waiting in the host's code for filemar (a query, the
+credential store, a file) – so a call that waits for another plugin never counts against the one that waits. The
+`Pong` names the plugins that ran a call through the whole interval without a sign of life. After 5 unanswered
+requests in a row (`plugin_heartbeat_misses` in the settings file, not in the settings window) filemar shows a bar
+in every window: "The plugin “X” is not responding." with **Wait** and **Turn off**. Wait: the bar goes and comes
+again after as many more unanswered requests. Turn off: the host is ended and started again without the plugin,
+which is disabled (`Hung`). The bar goes by itself when the plugin answers again. A host that does not answer the
+pings at all gets the same bar ("The plugins are not responding.", **Wait** / **Restart plugins**). While a plugin
+does not respond, provider calls for it (icons, thumbnails, previews, properties) end without an answer instead of
+holding up their workers; jobs wait on and are cancelled by whoever started them.
+
+When the host dies, the plugins with a request in flight are the suspects: a single
+suspect is disabled at once; with several, each gets a strike and two strikes disable. A crash on a plugin's own
+thread outside any call has no suspect; the host is
 just restarted. After three restarts within a minute the host stays off until the plugin list changes. filemar gets
-all of this as `client::HostEvent`s (`HostLost`, `Disabled`, `Stopped`, …) and removes the contributions. An empty
+all of this as `client::HostEvent`s (`HostLost`, `Disabled`, `NotResponding`, `Responding`, `Stopped`, …) and
+removes the contributions. An empty
 plugin list ends the host (waiting until the process is gone) and is answered with `Idle`.
 
 ## Shipping
@@ -708,7 +731,9 @@ test: UI contributions, queries answered while the plugin waits, actions, provid
 settings and progress), and `tests/host_process.rs` with the real host process and the fault plugin (built into
 `target/tmp/fault-plugin` by the test itself: commands `ok`, `crash`, `hang`, a folder event answered from the
 plugin's thread, queries answered through `PluginHost::reply`, a preview through `ProviderClient`, the exit event
-before the host ends; a storage folder named `crash-on-load` / `hang-on-load` fails while loading).
+before the host ends; a storage folder named `crash-on-load` / `hang-on-load` fails while loading; a hanging call
+and a hanging load are reported as not responding, waited for and given up on, and `busy` – three seconds in one
+call with `beat` – is not reported).
 `runtime/api05_tests.rs` checks every 0.5 call, field and refusal of the host.
 
 filemar's side of 0.5 is checked by the self-test group `plugins` (`crates/filemar/src/bench/checks/plugins*.rs`,

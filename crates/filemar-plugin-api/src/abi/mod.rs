@@ -27,10 +27,12 @@
 //!   stops its threads in `shutdown`. Calls after that do nothing (queries fail) and do not crash the host: the host
 //!   keeps the table's context and the library loaded until it exits. A plugin turned off and on again is
 //!   initialized again in the same library, so its global variables keep their values.
-//! - Calls must return quickly (the host gives up on a call after a few seconds and disables the plugin): run long
-//!   work on your own threads and show it with `progress_start` / `progress_update` / `progress_end`.
+//! - No call has a time limit, but a plugin must stay alive in it: while a call runs, the host asks once a
+//!   second, and every host function the plugin calls answers ([`FmHostApi::beat`] does nothing else). After a few
+//!   unanswered requests the user is asked whether to wait or to turn the plugin off. Run long work on your own
+//!   threads anyway – a call holds up the plugin's other calls.
 //! - Queries that filemar answers (`get_list`, `get_selection(s)`, `get_windows`, `get_commands`, `get_trash`,
-//!   `get_clipboard`) block the calling thread until the answer is there (at most [`QUERY_TIMEOUT_MS`]); the data is
+//!   `get_clipboard`) block the calling thread until the answer is there; the data is
 //!   handed to a sink callback and borrowed for that callback only. Calls that report filemar's real outcome
 //!   (`select`, `tab_action`, `window_action`, `run_command`, `undo`, `redo`, `cancel_operation`, `terminal_send`,
 //!   `set_favorite`) block the same way. Blocking in `invoke` is allowed, but it holds up the plugin's other calls.
@@ -101,7 +103,7 @@
 //!   [`FmHostApi::get_held_folders`], [`EVENT_FOLDER_RELEASED`]); the contents of entries ([`stream`]): metadata
 //!   of one entry ([`PROVIDE_STAT`]), reads and writes in chunks at offsets ([`PROVIDE_READ`], [`PROVIDE_WRITE`],
 //!   [`DATA_BYTES`]), what a level's entries allow ([`FmProfile::capabilities`]: [`CAN_READ`], [`CAN_WRITE`],
-//!   [`CAN_SEEK`]) and reading any file, real or virtual ([`FmHostApi::read`]). What 0.9 replaces, kept for plugins of 0.8 until
+//!   [`CAN_SEEK`]) and reading any file, real or virtual ([`FmHostApi::read`]); the heartbeat ([`FmHostApi::beat`]). What 0.9 replaces, kept for plugins of 0.8 until
 //!   they are ported: [`DATA_ITEMS`] (entries), [`VIRTUAL_PREFIX`] paths and [`FmProvideRequest::argument`]
 //!   ([`FmHostApi::entries_path`], segments), [`VIRTUAL_EDITABLE`], [`VIRTUAL_FOLDER_COLUMN`] and the folder's
 //!   `sort`, `sort_order`, `group_by` and `view` (the profile), a name in [`FmNavigate::select`] and names in
@@ -503,16 +505,21 @@ pub struct FmHostApi {
     /// plugin) –, handed to `sink` once. Fewer bytes than asked without `end`: ask for the rest. Blocks until the
     /// bytes are there, however long the entry's plugin takes, so call it from a thread of your own unless the
     /// file is a real one. `NOT_FOUND`: no such file, or its plugin does not run; `UNSUPPORTED`: its level cannot
-    /// be read (`CAN_READ`); `FAILED`: reading failed (the plugin's log says why), also for one of the plugin's own
-    /// entries read while one of its calls runs – a plugin reads those itself.
+    /// be read (`CAN_READ`); `FAILED`: reading failed (the plugin's log says why); `DEADLOCK`: one of the plugin's
+    /// own entries read on the thread of its calls, which would have to answer; `CANCELLED`: filemar cancelled
+    /// `job`, the job of the plugin this read serves (0: none).
     pub read: unsafe extern "C" fn(
         host: *mut c_void,
+        job: u64,
         path: FmStr,
         offset: u64,
         length: u64,
         user: *mut c_void,
         sink: FmBytesSink,
     ) -> FmStatus,
+    /// API 0.9, from any thread: the plugin is alive. Call it about once a second from the thread of a call that
+    /// works for long without calling the host.
+    pub beat: unsafe extern "C" fn(host: *mut c_void),
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.
@@ -541,9 +548,6 @@ pub struct FmPluginApi {
         ) -> FmStatus,
     >,
 }
-
-/// How long a blocking call (`get_list`, `select`, `tab_action`, …) waits for filemar's answer.
-pub const QUERY_TIMEOUT_MS: u32 = 3000;
 
 /// Receives a string the host hands over; borrowed for the call.
 pub type FmStrSink = unsafe extern "C" fn(user: *mut c_void, value: FmStr);

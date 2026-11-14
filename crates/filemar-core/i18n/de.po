@@ -2205,6 +2205,9 @@ msgstr "filemar als Administrator neu starten"
 msgid "Restart filemar now"
 msgstr "filemar jetzt neu starten"
 
+msgid "Restart plugins"
+msgstr "Plugins neu starten"
+
 msgid "Restart shell"
 msgstr "Shell neu starten"
 
@@ -2685,6 +2688,9 @@ msgstr "Das Plugin „{}“ hat diesen Ordner nicht beschrieben."
 msgid "The plugin “{}” did not list this folder."
 msgstr "Das Plugin „{}“ hat diesen Ordner nicht aufgelistet."
 
+msgid "The plugin “{}” is not responding."
+msgstr "Das Plugin „{}“ antwortet nicht."
+
 msgid "The plugin “{}” is not running."
 msgstr "Das Plugin „{}“ läuft nicht."
 
@@ -2702,6 +2708,9 @@ msgstr "Der Ordner des Plugins kann nicht gelesen werden."
 
 msgid "The plugin's library {} is missing."
 msgstr "Die Bibliothek {} des Plugins fehlt."
+
+msgid "The plugins are not responding."
+msgstr "Die Plugins antworten nicht."
 
 msgid "The plugins cannot be read: {}"
 msgstr "Die Plugins können nicht gelesen werden: {}"
@@ -2859,6 +2868,9 @@ msgstr "Erneut versuchen"
 msgid "Turn it on again"
 msgstr "Wieder einschalten"
 
+msgid "Turn off"
+msgstr "Ausschalten"
+
 msgid "Turned off: it crashed"
 msgstr "Ausgeschaltet: Es ist abgestürzt"
 
@@ -2996,6 +3008,9 @@ msgstr "Ansicht"
 
 msgid "View (Ctrl+mouse wheel)"
 msgstr "Ansicht (Strg+Mausrad)"
+
+msgid "Wait"
+msgstr "Warten"
 
 msgid "Waiting for the file operations to finish."
 msgstr "Wartet, bis die Dateivorgänge fertig sind."

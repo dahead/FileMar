@@ -70,7 +70,8 @@ impl Root {
         Some(command.key.clone())
     }
 
-    /// Plugin `id` crashed or hung the plugin host and was turned off: says so and lets the user turn it on again.
+    /// Plugin `id` was turned off: after a crash it says so and lets the user turn it on again; one the user gave
+    /// up on (it did not respond) is only named in the status bar.
     pub fn plugin_disabled(
         &mut self,
         id: String,
@@ -87,7 +88,7 @@ impl Root {
                 tf!("“{}” stopped responding and was turned off. filemar and the other plugins keep running.", name)
             }
         };
-        if self.has_dialog() {
+        if self.has_dialog() || cause == LossCause::Hang {
             self.show_message(text, true, cx);
             return;
         }

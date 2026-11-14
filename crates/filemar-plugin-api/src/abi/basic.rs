@@ -79,4 +79,8 @@ impl FmStatus {
     pub const UNSUPPORTED: FmStatus = FmStatus(4);
     /// Anything else; the plugin or the host logged the reason.
     pub const FAILED: FmStatus = FmStatus(5);
+    /// API 0.9: the call would wait for the thread that made it.
+    pub const DEADLOCK: FmStatus = FmStatus(6);
+    /// API 0.9: filemar cancelled the job the call served.
+    pub const CANCELLED: FmStatus = FmStatus(7);
 }

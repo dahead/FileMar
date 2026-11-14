@@ -98,7 +98,7 @@ pub struct SelectionInfo {
 
 impl Host {
     /// Selects items of a list and returns how many matched. Blocks until filemar answered; while the list loads
-    /// (e.g. right after [`Host::navigate`]) until the load is done, at most [`crate::abi::QUERY_TIMEOUT_MS`].
+    /// (e.g. right after [`Host::navigate`]) until the load is done.
     pub fn select(&self, select: &Select<'_>) -> Result<u64, Error> {
         let mut matched = 0u64;
         // SAFETY: valid table; the request and `matched` live for the call.

@@ -32,10 +32,8 @@ use args::{
 };
 
 use crate::protocol::{Action, Contribution, FromHost, LogLevel, PluginKey, Query, QueryId, Reply, Theme};
-use filemar_plugin_api::abi::{
-    self, FmHostApi, FmStatus, FmStr, LOG_DEBUG, LOG_ERROR, LOG_INFO, LOG_WARN, QUERY_TIMEOUT_MS,
-};
-use std::collections::{HashMap, HashSet};
+use filemar_plugin_api::abi::{self, FmHostApi, FmStatus, FmStr, LOG_DEBUG, LOG_ERROR, LOG_INFO, LOG_WARN};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, SyncSender, sync_channel};
@@ -44,13 +42,20 @@ use std::time::Duration;
 use strings::Strings;
 
 /// What every plugin of the host shares: queries waiting for filemar's reply, the next id for queries, dialogs,
-/// operations and progress cards, and the progress cards the user cancelled.
+/// operations and progress cards, the progress cards the user cancelled and the jobs filemar cancelled.
 #[derive(Default)]
 pub struct HostShared {
     queries: Mutex<HashMap<QueryId, SyncSender<Reply>>>,
     next_id: AtomicU64,
     cancelled: Mutex<HashSet<u64>>,
+    /// The jobs cancelled last ([`CANCELLED_JOBS`] at most).
+    cancelled_jobs: Mutex<VecDeque<u64>>,
 }
+
+/// So many cancelled jobs are remembered: a read made for one of them ends at once.
+const CANCELLED_JOBS: usize = 4096;
+/// How often a query waiting for filemar looks whether it should still wait.
+const QUERY_POLL: Duration = Duration::from_millis(100);
 
 impl HostShared {
     /// A new id (never 0) for a query, dialog, operation or progress card.
@@ -68,6 +73,20 @@ impl HostShared {
     /// The user cancelled progress card `id`.
     pub fn cancel(&self, id: u64) {
         lock(&self.cancelled).insert(id);
+    }
+
+    /// filemar cancelled the job `job`.
+    pub fn cancel_job(&self, job: u64) {
+        let mut jobs = lock(&self.cancelled_jobs);
+        if jobs.len() == CANCELLED_JOBS {
+            jobs.pop_front();
+        }
+        jobs.push_back(job);
+    }
+
+    /// Whether filemar cancelled the job `job` (0: no job).
+    fn job_cancelled(&self, job: u64) -> bool {
+        job != 0 && lock(&self.cancelled_jobs).contains(&job)
     }
 }
 
@@ -97,6 +116,8 @@ pub struct HostContext {
     jobs: Mutex<HashMap<u64, jobs::JobTopic>>,
     /// The thread that runs the plugin's calls (the one the context is made on).
     thread: std::thread::ThreadId,
+    /// The plugin's heartbeat: every host function it calls is a sign of life.
+    pub(super) pulse: std::sync::Arc<super::pulse::Pulse>,
 }
 
 /// What [`HostContext::new`] needs.
@@ -113,6 +134,7 @@ pub struct ContextSpec {
     pub settings: Vec<(String, String)>,
     /// Minor API version the plugin was built for.
     pub api_minor: u16,
+    pub pulse: std::sync::Arc<super::pulse::Pulse>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -136,6 +158,7 @@ impl HostContext {
             shared,
             jobs: Mutex::default(),
             thread: std::thread::current().id(),
+            pulse: spec.pulse,
         }
     }
 
@@ -221,6 +244,7 @@ impl HostContext {
             level_changed: vfs::level_changed,
             entries_address: vfs::entries_address,
             read: stream::read,
+            beat,
         }
     }
 
@@ -296,15 +320,36 @@ impl HostContext {
         Ok(())
     }
 
-    /// Asks filemar and waits for its reply (at most [`QUERY_TIMEOUT_MS`]).
+    /// Asks filemar and waits for its reply as long as it takes – filemar answers every query, late when a list
+    /// loads or another plugin has to be asked first – or until the plugin is shut down.
     fn query(&self, request: Query) -> Option<Reply> {
+        self.query_unless(request, &|| false)
+    }
+
+    /// [`HostContext::query`] that gives up (`None`) once `stop` is true; filemar hears that nobody waits.
+    fn query_unless(&self, request: Query, stop: &dyn Fn() -> bool) -> Option<Reply> {
         let query = self.shared.new_id();
         let (tx, rx) = sync_channel(1);
         lock(&self.shared.queries).insert(query, tx);
-        let sent = self.send(FromHost::Query { query, plugin: self.plugin, request });
-        let reply = sent.then(|| rx.recv_timeout(Duration::from_millis(u64::from(QUERY_TIMEOUT_MS))).ok()).flatten();
+        let _hosted = self.hosted();
+        let mut reply = None;
+        if self.send(FromHost::Query { query, plugin: self.plugin, request }) {
+            while self.is_open() && reply.is_none() {
+                if stop() {
+                    self.send(FromHost::QueryDropped { query });
+                    break;
+                }
+                reply = rx.recv_timeout(QUERY_POLL).ok();
+            }
+        }
         lock(&self.shared.queries).remove(&query);
         reply
+    }
+
+    /// For work of the host that may take long (waiting for filemar, the credential store, a file): while the
+    /// guard lives, the host answers the heartbeat for the plugin's thread – it is not in the plugin's code.
+    fn hosted(&self) -> Option<super::pulse::Hosted<'_>> {
+        self.on_plugin_thread().then(|| self.pulse.hosted())
     }
 
     /// Whether the caller is the thread that runs the plugin's calls.
@@ -312,24 +357,8 @@ impl HostContext {
         std::thread::current().id() == self.thread
     }
 
-    /// Asks filemar and waits for its reply as long as it takes – filemar answers every query, late when it has
-    /// to ask another plugin first – or until the plugin is shut down.
-    fn query_patiently(&self, request: Query) -> Option<Reply> {
-        let query = self.shared.new_id();
-        let (tx, rx) = sync_channel(1);
-        lock(&self.shared.queries).insert(query, tx);
-        let mut reply = None;
-        if self.send(FromHost::Query { query, plugin: self.plugin, request }) {
-            while self.is_open() && reply.is_none() {
-                reply = rx.recv_timeout(Duration::from_millis(200)).ok();
-            }
-        }
-        lock(&self.shared.queries).remove(&query);
-        reply
-    }
-
     /// [`HostContext::query`] for data: a [`Reply::Status`] is its error (`FAILED` for `OK` without data), no reply
-    /// in time `FAILED`.
+    /// (the plugin is shut down) `FAILED`.
     fn fetch(&self, request: Query) -> Result<Reply, FmStatus> {
         match self.query(request) {
             Some(Reply::Status(code, _)) => Err(if code == 0 { FmStatus::FAILED } else { FmStatus(code) }),
@@ -339,7 +368,7 @@ impl HostContext {
     }
 
     /// [`HostContext::query`] for an outcome: the value of a [`Reply::Status`] `OK`, else its status (`FAILED` for
-    /// another reply or none in time).
+    /// another reply or none).
     fn ask(&self, request: Query) -> Result<u64, FmStatus> {
         match self.query(request) {
             Some(Reply::Status(0, value)) => Ok(value),
@@ -363,6 +392,11 @@ unsafe extern "C" fn log(host: *mut c_void, level: u32, message: FmStr) {
     // SAFETY: the plugin passes back our pointer and a borrowed string (ABI contract).
     let (ctx, message) = unsafe { (context(host), message.as_str()) };
     ctx.log(log_level(level), message.map_or_else(|_| String::from("(log text is not UTF-8)"), str::to_owned));
+}
+
+unsafe extern "C" fn beat(host: *mut c_void) {
+    // SAFETY: our pointer (ABI contract). Taking the context is the sign of life.
+    let _ = unsafe { context(host) };
 }
 
 unsafe extern "C" fn show_status(host: *mut c_void, level: u32, message: FmStr) {
@@ -412,5 +446,23 @@ unsafe extern "C" fn translate(host: *mut c_void, s: FmStr) -> FmStr {
             Ok(original) => ctx.strings.translate(original).unwrap_or(s),
             Err(_) => FmStr::EMPTY,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_jobs_cancelled_last_are_remembered() {
+        let shared = HostShared::default();
+        assert!(!shared.job_cancelled(7));
+        shared.cancel_job(7);
+        assert!(shared.job_cancelled(7) && !shared.job_cancelled(8));
+        assert!(!shared.job_cancelled(0), "0 is no job");
+        for job in 100..100 + CANCELLED_JOBS as u64 {
+            shared.cancel_job(job);
+        }
+        assert!(!shared.job_cancelled(7) && shared.job_cancelled(100));
     }
 }

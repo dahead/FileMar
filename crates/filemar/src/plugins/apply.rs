@@ -74,6 +74,17 @@ impl Plugins {
                 return Some(Notice::LevelChanged { plugin, path: Some(path), selected: level.selected });
             }
             HostEvent::Query { plugin, query, request } => return Some(Notice::Query { plugin, query, request }),
+            HostEvent::QueryDropped { query } => super::queries::dropped(query),
+            HostEvent::NotResponding { plugin } => {
+                if !self.silent.contains(&plugin) {
+                    self.silent.push(plugin);
+                }
+                return Some(Notice::Repaint);
+            }
+            HostEvent::Responding { plugin } => {
+                self.silent.retain(|who| *who != plugin);
+                return Some(Notice::Repaint);
+            }
             HostEvent::Action { plugin, action } => return Some(Notice::Action { plugin, action }),
             HostEvent::HostLost { .. } => {
                 self.clear_contributions();
@@ -104,8 +115,22 @@ impl Plugins {
         None
     }
 
+    /// The user's answer to the bar of `plugin` (`None`: the plugin host), which does not respond: wait on – the
+    /// bar comes again when it stays silent as long once more – or give up: the plugin is turned off (the host:
+    /// started again).
+    pub fn answer_silent(&mut self, plugin: Option<&str>, wait: bool) {
+        self.silent.retain(|who| who.as_deref() != plugin);
+        match &self.host {
+            Some(host) if wait => host.keep_waiting(plugin),
+            Some(host) => host.give_up(plugin),
+            None => {}
+        }
+    }
+
     /// Removes everything `plugin` contributed and the data it set.
     pub(super) fn remove_plugin(&mut self, plugin: &str) {
+        self.silent.retain(|who| who.as_deref() != Some(plugin));
+        super::queries::drop_reads(Some(plugin));
         self.contributions.remove_plugin(plugin);
         self.view.remove_plugin(plugin);
         self.ui.remove_plugin(plugin);
@@ -121,6 +146,8 @@ impl Plugins {
 
     /// Removes every contribution (the host is gone).
     fn clear_contributions(&mut self) {
+        self.silent.clear();
+        super::queries::drop_reads(None);
         self.contributions.clear();
         self.view.clear();
         self.ui.clear();

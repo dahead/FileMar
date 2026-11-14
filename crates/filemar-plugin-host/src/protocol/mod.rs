@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 14;
+pub const PROTOCOL_REVISION: u32 = 15;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -38,6 +38,11 @@ pub type QueryId = u64;
 /// filemar → host.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum ToHost {
+    /// filemar's answer to [`FromHost::Hello`], the first message the host reads: the connection stands. A host
+    /// that reads anything else first ends.
+    Welcome,
+    /// The heartbeat, sent while calls are open: answered by [`FromHost::Pong`] with the same `seq`.
+    Ping { seq: u64 },
     /// Loads a plugin library; answered by [`FromHost::Loaded`].
     Load(LoadSpec),
     /// Runs a command of a loaded plugin; answered by [`FromHost::Done`].
@@ -88,10 +93,20 @@ pub struct Invocation {
 /// host → filemar.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum FromHost {
-    /// First message after connecting.
+    /// First message after connecting; filemar answers [`ToHost::Welcome`] or ends the host.
     Hello {
         build: String,
         token: u64,
+    },
+    /// Answer to [`ToHost::Ping`]: the host is alive. `silent`: the plugins that run a call and gave no sign of
+    /// life since the last ping, with the number of pings in a row they left unanswered.
+    Pong {
+        seq: u64,
+        silent: Vec<(PluginKey, u32)>,
+    },
+    /// The plugin no longer waits for filemar's reply to its query (the job it asked for was cancelled).
+    QueryDropped {
+        query: QueryId,
     },
     /// Answer to [`ToHost::Load`]; contributions made while loading arrive before it.
     Loaded {
@@ -198,7 +213,11 @@ impl FromHost {
     /// The plugin a message is about; `None` for the handshake and the answers to calls.
     pub fn plugin(&self) -> Option<PluginKey> {
         match self {
-            FromHost::Hello { .. } | FromHost::Done { .. } | FromHost::Provided { .. } => None,
+            FromHost::Hello { .. }
+            | FromHost::Pong { .. }
+            | FromHost::QueryDropped { .. }
+            | FromHost::Done { .. }
+            | FromHost::Provided { .. } => None,
             FromHost::Loaded { plugin, .. }
             | FromHost::Unloaded { plugin }
             | FromHost::Contribute { plugin, .. }

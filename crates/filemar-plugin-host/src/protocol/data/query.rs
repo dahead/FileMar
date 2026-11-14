@@ -42,7 +42,8 @@ pub enum Query {
     /// The levels of the asking plugin's virtual folders that lists show or cache: [`Reply::Paths`].
     HeldFolders,
     /// Up to `length` bytes from `offset` of the entry `path` of a virtual file system (any plugin's):
-    /// [`Reply::Bytes`]. May be answered as late as the entry's plugin answers.
+    /// [`Reply::Bytes`]. Answered as late as the entry's plugin answers, unless the asking plugin drops it first
+    /// (`FromHost::QueryDropped`).
     Read { path: String, offset: u64, length: u64 },
 }
 

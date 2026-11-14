@@ -91,6 +91,27 @@ fn a_disabled_plugin_loses_its_commands_and_is_reported() {
 }
 
 #[test]
+fn a_plugin_that_does_not_respond_is_listed_until_it_answers_or_stops() {
+    let mut p = plugins(&["a", "b"]);
+    let silent = |plugin: Option<&str>| HostEvent::NotResponding { plugin: plugin.map(str::to_owned) };
+    assert_eq!(p.apply(silent(Some("a"))), Some(Notice::Repaint));
+    p.apply(silent(Some("a")));
+    p.apply(silent(None));
+    assert_eq!(p.silent, [Some("a".to_owned()), None]);
+    p.apply(HostEvent::Responding { plugin: None });
+    assert_eq!(p.silent, [Some("a".to_owned())]);
+    // The user waits on: the bar goes until the host asks again.
+    p.answer_silent(Some("a"), true);
+    assert!(p.silent.is_empty());
+    p.apply(silent(Some("a")));
+    p.apply(silent(Some("b")));
+    p.apply(HostEvent::Disabled { plugin: "a".into(), cause: LossCause::Hang });
+    assert_eq!(p.silent, [Some("b".to_owned())]);
+    p.apply(HostEvent::HostLost { cause: LossCause::Hang });
+    assert!(p.silent.is_empty());
+}
+
+#[test]
 fn losing_the_host_clears_every_contribution() {
     let mut p = plugins(&["a"]);
     p.apply(HostEvent::Loaded { plugin: "a".into() });

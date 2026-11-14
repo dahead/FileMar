@@ -138,15 +138,30 @@ impl Host {
     /// full path, or the address of an entry of any plugin's virtual file system (filemar asks its plugin).
     /// Returns the bytes and whether the file ends with them; fewer bytes than asked without the end: ask for the
     /// rest. Blocks until the bytes are there, however long the entry's plugin takes: call it from a thread of
-    /// your own unless the file is a real one. One of the plugin's own entries read while one of its calls runs
-    /// fails – read those yourself.
+    /// your own unless the file is a real one. One of the plugin's own entries read on the thread of its calls is
+    /// [`FmStatus::DEADLOCK`] – that thread would have to answer.
     pub fn read(&self, path: &str, offset: u64, length: u64) -> Result<(Vec<u8>, bool), Error> {
+        self.read_for(0, path, offset, length)
+    }
+
+    /// [`Host::read`] for the job `job` of this plugin (a provider asked about an entry): once filemar cancels
+    /// the job, the read ends with [`FmStatus::CANCELLED`].
+    pub fn read_for(&self, job: u64, path: &str, offset: u64, length: u64) -> Result<(Vec<u8>, bool), Error> {
         let mut out: (Vec<u8>, bool) = (Vec::new(), false);
         // SAFETY: valid table; `out` outlives the call and is what `bytes_sink` writes to.
         check(unsafe {
-            (self.api.read)(self.api.host, FmStr::new(path), offset, length, (&raw mut out).cast(), bytes_sink)
+            (self.api.read)(self.api.host, job, FmStr::new(path), offset, length, (&raw mut out).cast(), bytes_sink)
         })?;
         Ok(out)
+    }
+
+    /// Tells filemar that the plugin is alive. While one of the plugin's calls runs, filemar asks once a second;
+    /// every call of the host answers, so only a call that works for long without one needs this (about once a
+    /// second, from the thread of the call). A plugin that does not answer several times in a row is shown to
+    /// the user, who waits or turns it off.
+    pub fn beat(&self) {
+        // SAFETY: valid table.
+        unsafe { (self.api.beat)(self.api.host) };
     }
 }
 

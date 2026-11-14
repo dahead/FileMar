@@ -116,6 +116,10 @@ impl Plugins {
             HostEvent::CallDone { call, ok } => Taken::Quiet(self.call_done(call, ok)),
             HostEvent::Query { plugin, query, request } => Taken::Quiet(Some(Notice::Query { plugin, query, request })),
             HostEvent::Action { plugin, action } => Taken::Quiet(Some(Notice::Action { plugin, action })),
+            HostEvent::QueryDropped { query } => {
+                super::queries::dropped(query);
+                Taken::Quiet(None)
+            }
             other => Taken::Loud(other),
         }
     }

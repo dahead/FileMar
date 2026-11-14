@@ -42,7 +42,7 @@ impl Plugin for Streams {
             return Err("a relative path was read".into());
         }
         let own = host.entries_path("fs", &["e"]).map_err(e)?;
-        if host.read(&own, 0, 1) != Err(Error(FmStatus::FAILED)) {
+        if host.read(&own, 0, 1) != Err(Error(FmStatus::DEADLOCK)) {
             return Err("an own entry was read from the plugin's call".into());
         }
         Ok(Streams { host })

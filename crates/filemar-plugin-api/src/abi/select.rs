@@ -30,7 +30,7 @@ pub const SELECT_PATTERN: u32 = 4;
 /// or `folder` is set and the list shows (or is navigating to) another folder; `OK` with the number of matched
 /// items otherwise (paths that are not in the list are ignored). While the list is loading, for example right after
 /// `navigate`, filemar answers once the load is done – a plugin can call `navigate` and then `select` without
-/// polling – but at most after [`super::QUERY_TIMEOUT_MS`] (a slow folder can reach it: `FAILED`).
+/// polling.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmSelect {

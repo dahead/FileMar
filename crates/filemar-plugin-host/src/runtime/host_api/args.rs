@@ -10,7 +10,10 @@ use std::ffi::c_void;
 /// `host` must be a pointer from [`HostContext::table`] whose context is alive.
 pub(super) unsafe fn context<'a>(host: *mut c_void) -> &'a HostContext {
     // SAFETY: guaranteed by the caller; the context lives until after the plugin's `shutdown`.
-    unsafe { &*host.cast::<HostContext>() }
+    let context = unsafe { &*host.cast::<HostContext>() };
+    // Every host function starts here: the plugin is alive.
+    context.pulse.beat();
+    context
 }
 
 /// # Safety

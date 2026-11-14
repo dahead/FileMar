@@ -261,6 +261,9 @@ pub struct Settings {
     pub plugins_on: BTreeSet<String>,
     /// Look for newer versions of the installed plugins when filemar starts.
     pub check_plugin_updates: bool,
+    /// Heartbeat requests (one a second while a plugin's call runs) a plugin may leave unanswered in a row before
+    /// the user is asked whether to wait or to turn it off. Only in this file, not in the settings window.
+    pub plugin_heartbeat_misses: u32,
     /// The plugins' settings the user changed: plugin id -> setting id -> value (the plugins' defaults otherwise).
     pub plugin_settings: BTreeMap<String, BTreeMap<String, String>>,
     /// Plugin toolbars (`plugin.<plugin id>.<toolbar id>`) the user hid (View → Toolbars).
@@ -329,6 +332,7 @@ impl Default for Settings {
             plugins_off: BTreeMap::new(),
             plugins_on: BTreeSet::new(),
             check_plugin_updates: false,
+            plugin_heartbeat_misses: 5,
             plugin_settings: BTreeMap::new(),
             hidden_plugin_toolbars: BTreeSet::new(),
             hidden_plugin_sections: BTreeSet::new(),

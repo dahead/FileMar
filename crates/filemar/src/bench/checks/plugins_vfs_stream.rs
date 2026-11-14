@@ -132,23 +132,24 @@ fn work(storage: &Path) -> Vec<Line> {
 /// filemar's copies of fetched entries.
 fn cached(storage: &Path, check: &mut dyn FnMut(&'static str, bool, String)) {
     let out = at(&["data", "out.bin"]);
-    let first = cache::fetch(&out, &|| false, None);
+    let first = cache::fetch(&out, &|| false);
     let content = first.as_ref().map(|f| std::fs::read(f.file()).unwrap_or_default()).map_err(StreamError::text);
     let ok = content.as_ref().is_ok_and(|c| *c == bytes(7..7 + REEL));
     check("An entry is fetched into filemar's private folder", ok, format!("{:?}", content.map(|c| c.len())));
     let reads = logged(storage, "read out.bin");
-    let again = cache::fetch(&out, &|| false, None);
+    let again = cache::fetch(&out, &|| false);
     let same = matches!((&first, &again), (Ok(a), Ok(b)) if Arc::ptr_eq(a, b));
     let ok = same && logged(storage, "read out.bin") == reads;
     check("A fetched entry is not fetched again while its size and time stay", ok, format!("{same}"));
-    let ranged = first.as_ref().map_err(|e| e.text()).and_then(|f| f.read(REEL - 4, 100).map_err(|e| e.to_string()));
+    let ranged =
+        first.as_ref().map_err(|e| e.text()).and_then(|f| f.read(REEL - 4, 100, &|| false).map_err(|e| e.text()));
     check(
         "A range of a fetched entry is read from its copy",
         ranged == Ok((bytes(3 + REEL..7 + REEL), true)),
         String::new(),
     );
     let shorter = write_all(&out, b"new contents");
-    let fresh = cache::fetch(&out, &|| false, None);
+    let fresh = cache::fetch(&out, &|| false);
     let content = fresh.as_ref().map(|f| std::fs::read(f.file()).unwrap_or_default()).map_err(StreamError::text);
     let ok = shorter.is_ok() && content == Ok(b"new contents".to_vec());
     check("An entry whose size changed is fetched anew", ok, format!("{content:?}"));

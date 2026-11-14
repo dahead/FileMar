@@ -5,7 +5,7 @@
 
 mod reader;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 mod writer;
 
 pub use reader::Reader;
@@ -21,14 +21,12 @@ use filemar_plugin_host::client::{
 };
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Bytes asked for and written per request unless the caller chooses.
 pub const CHUNK: usize = 1 << 20;
 /// How often a waiting request looks whether its caller left.
 const POLL: Duration = Duration::from_millis(50);
-/// How long a plugin may stay silent on a request made for another plugin's `read`, where no user can cancel.
-const STALL: Duration = Duration::from_secs(120);
 
 /// Why a request about an entry's contents failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,7 +37,7 @@ pub enum StreamError {
     Unsupported { reading: bool },
     /// The caller left.
     Stopped,
-    /// The plugin (its id) answered nothing that fits, or nothing in time.
+    /// The plugin (its id) answered nothing that fits.
     NoAnswer(String),
     /// The plugin's own words, or a failure of a local file.
     Failed(String),
@@ -189,16 +187,16 @@ impl Target {
         self.start(ProvideRequest { offset, length, ..self.request(PROVIDE_READ) })
     }
 
-    /// Waits for the one answer of `flying`. `stall`: the longest silence of the plugin that is waited out.
-    fn wait(&self, flying: &Flying, stop: &dyn Fn() -> bool, stall: Option<Duration>) -> Result<Provided, StreamError> {
-        let mut heard = Instant::now();
+    /// Waits for the one answer of `flying` as long as the plugin needs: until it answers, it stops, or `stop`
+    /// is true (the plugin hears that the job is cancelled).
+    fn wait(&self, flying: &Flying, stop: &dyn Fn() -> bool) -> Result<Provided, StreamError> {
         loop {
             if stop() {
                 self.jobs.cancel(flying.call);
                 return Err(StreamError::Stopped);
             }
             match flying.answers.recv_timeout(POLL) {
-                Ok(JobMsg::Answer(Some(Provided::Pending)) | JobMsg::Progress(_)) => heard = Instant::now(),
+                Ok(JobMsg::Answer(Some(Provided::Pending)) | JobMsg::Progress(_)) => {}
                 Ok(
                     JobMsg::Answer(Some(Provided::Error(text)))
                     | JobMsg::Later { data: Some(Provided::Error(text)), .. },
@@ -207,10 +205,6 @@ impl Target {
                 }
                 Ok(JobMsg::Answer(Some(data)) | JobMsg::Later { data: Some(data), .. }) => return Ok(data),
                 Ok(JobMsg::Answer(None) | JobMsg::Later { data: None, .. }) => {
-                    return Err(StreamError::NoAnswer(self.plugin.clone()));
-                }
-                Err(RecvTimeoutError::Timeout) if stall.is_some_and(|limit| heard.elapsed() > limit) => {
-                    self.jobs.cancel(flying.call);
                     return Err(StreamError::NoAnswer(self.plugin.clone()));
                 }
                 Err(RecvTimeoutError::Timeout) => {}
@@ -272,15 +266,15 @@ pub fn stat(path: &Path, stop: &dyn Fn() -> bool) -> Result<Stat, StreamError> {
 
 fn stat_of(target: &Target, stop: &dyn Fn() -> bool) -> Result<Stat, StreamError> {
     let flying = target.start(target.request(PROVIDE_STAT));
-    match target.wait(&flying, stop, None)? {
+    match target.wait(&flying, stop)? {
         Provided::Entries(entries) if entries.len() == 1 => Ok(Stat { entries }),
         _ => Err(StreamError::NoAnswer(target.plugin.clone())),
     }
 }
 
 /// [`range`] as the reply to a plugin's `read`: the bytes, or why there are none.
-pub fn reply(path: &Path, offset: u64, length: u64) -> Reply {
-    match range(path, offset, length) {
+pub fn reply(path: &Path, offset: u64, length: u64, stop: &dyn Fn() -> bool) -> Reply {
+    match range(path, offset, length, stop) {
         Ok((bytes, end)) => Reply::Bytes { bytes: bytes.into(), end },
         Err(StreamError::NotRunning(_)) => Reply::NOT_FOUND,
         Err(StreamError::Unsupported { .. }) => Reply::UNSUPPORTED,
@@ -289,9 +283,9 @@ pub fn reply(path: &Path, offset: u64, length: u64) -> Reply {
 }
 
 /// Up to `length` bytes from `offset` of the entry `path` and whether it ends with them, for another plugin's
-/// `read`: asked from the entry's plugin where its level can seek, else read from the copy of the whole entry in
-/// filemar's cache (fetched first).
-pub fn range(path: &Path, offset: u64, length: u64) -> Result<(Vec<u8>, bool), StreamError> {
+/// `read`: asked from the entry's plugin where its level can seek, else read from filemar's copy of the entry,
+/// which is read from the entry's start as far as the range needs. `stop`: the asking plugin no longer waits.
+pub fn range(path: &Path, offset: u64, length: u64, stop: &dyn Fn() -> bool) -> Result<(Vec<u8>, bool), StreamError> {
     let target = Target::of(path)?;
     if !target.can_read() {
         return Err(StreamError::Unsupported { reading: true });
@@ -299,9 +293,8 @@ pub fn range(path: &Path, offset: u64, length: u64) -> Result<(Vec<u8>, bool), S
     let length = length.min(STREAM_CHUNK_MAX as u64);
     if target.can_seek() {
         let flying = target.read(offset, length as usize);
-        let answer = target.wait(&flying, &|| false, Some(STALL))?;
+        let answer = target.wait(&flying, stop)?;
         return target.bytes(answer, length);
     }
-    let fetched = super::cache::fetch(path, &|| false, Some(STALL))?;
-    fetched.read(offset, length).map_err(|e| StreamError::Failed(e.to_string()))
+    super::cache::range(path, offset, length, stop)
 }

@@ -56,7 +56,7 @@ impl Writer {
     /// Waits for the answer of the write on its way.
     fn settle(&mut self) -> Result<(), StreamError> {
         let Some(flying) = self.flying.take() else { return Ok(()) };
-        let answer = self.target.wait(&flying, &*self.stop, None);
+        let answer = self.target.wait(&flying, &*self.stop);
         let answer = match answer {
             Ok(Provided::Saved) => return Ok(()),
             Ok(_) => Err(StreamError::NoAnswer(self.target.plugin.clone())),

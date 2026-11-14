@@ -6,7 +6,6 @@ use super::{CHUNK, Flying, StreamError, Target};
 use std::collections::VecDeque;
 use std::io;
 use std::path::Path;
-use std::time::Duration;
 
 /// Requests on their way at most where the level can seek.
 const AHEAD: usize = 4;
@@ -21,7 +20,6 @@ struct Asked {
 pub struct Reader {
     target: Target,
     stop: Box<dyn Fn() -> bool + Send>,
-    stall: Option<Duration>,
     chunk: usize,
     ahead: usize,
     /// Where the next request starts.
@@ -50,7 +48,6 @@ impl Reader {
         let mut reader = Reader {
             target,
             stop,
-            stall: None,
             chunk: CHUNK,
             ahead,
             next: offset,
@@ -71,12 +68,6 @@ impl Reader {
             self.next = first;
             self.ask();
         }
-        self
-    }
-
-    /// Gives up when the plugin stays silent for `limit` (for reads no user can cancel).
-    pub fn stall(mut self, limit: Option<Duration>) -> Reader {
-        self.stall = limit;
         self
     }
 
@@ -103,7 +94,7 @@ impl Reader {
     /// [`Reader::next_chunk`] that also ends early when `stop` becomes true.
     pub fn next_chunk_unless(&mut self, stop: &dyn Fn() -> bool) -> Result<Option<Vec<u8>>, StreamError> {
         let Some(asked) = self.asked.pop_front() else { return Ok(None) };
-        let answer = self.target.wait(&asked.flying, &|| stop() || (self.stop)(), self.stall);
+        let answer = self.target.wait(&asked.flying, &|| stop() || (self.stop)());
         let (bytes, end) = match answer.and_then(|a| self.target.bytes(a, asked.length as u64)) {
             Ok(got) => got,
             Err(e) => {

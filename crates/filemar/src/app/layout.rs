@@ -100,6 +100,7 @@ impl Render for Root {
             }
             root = root.children(self.chips_bar(p, window, cx));
         }
+        root = root.children(self.plugin_silent_bars(p, cx));
         let mut row = div().flex().flex_row().flex_1().min_h_0();
         if panes && show_sidebar {
             row = row.child(self.sidebar_part(cx));

@@ -1,6 +1,6 @@
 //! Test plugin: commands `ok` (logs "ok" and says so in the status bar), `fail` (fails with an error), `crash`
-//! (aborts the host) and `hang` (never returns); context menu entries for `ok` (files and folders, optical drives)
-//! and `fail` (folder background). Its storage folder's name picks a fault while loading: `crash-on-load` or
+//! (aborts the host), `hang` (never returns) and `busy` (three seconds in one call that beats); context menu
+//! entries for `ok` (files and folders, optical drives) and `fail` (folder background). Its storage folder's name picks a fault while loading: `crash-on-load` or
 //! `hang-on-load`.
 //!
 //! A column "Fault" and a mark `txt` ("T", green name, a dot over the icon) that it gives every `.txt` file of a
@@ -66,6 +66,14 @@ impl Plugin for Faults {
             "fail" => Err("failed on purpose".into()),
             "crash" => std::process::abort(),
             "hang" => hang(),
+            // A long call that stays alive: it answers the heartbeat.
+            "busy" => {
+                for _ in 0..30 {
+                    std::thread::sleep(Duration::from_millis(100));
+                    self.host.beat();
+                }
+                Ok(())
+            }
             "api" => api::run(self.host),
             other => work::run(self.host, &mut self.threads, other, invocation),
         }

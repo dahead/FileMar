@@ -20,9 +20,22 @@ fn read_file(path: &Path, offset: u64, length: usize) -> io::Result<(Vec<u8>, bo
     Ok((bytes, end))
 }
 
-/// The bytes of an entry of a virtual file system, asked from filemar.
-fn read_entry(ctx: &HostContext, path: &str, offset: u64, length: usize) -> Result<(Vec<u8>, bool), FmStatus> {
-    match ctx.query_patiently(Query::Read { path: path.to_owned(), offset, length: length as u64 }) {
+/// The bytes of an entry of a virtual file system, asked from filemar, for the plugin's job `job` (0: none):
+/// `CANCELLED` once filemar cancelled that job.
+fn read_entry(
+    ctx: &HostContext,
+    job: u64,
+    path: &str,
+    offset: u64,
+    length: usize,
+) -> Result<(Vec<u8>, bool), FmStatus> {
+    let cancelled = || ctx.shared.job_cancelled(job);
+    if cancelled() {
+        return Err(FmStatus::CANCELLED);
+    }
+    let request = Query::Read { path: path.to_owned(), offset, length: length as u64 };
+    match ctx.query_unless(request, &cancelled) {
+        None if cancelled() => Err(FmStatus::CANCELLED),
         Some(Reply::Bytes { bytes, end }) => Ok((bytes.0, end)),
         Some(Reply::Status(code, _)) if code != 0 => Err(FmStatus(code)),
         Some(Reply::Failed(why)) => {
@@ -35,6 +48,7 @@ fn read_entry(ctx: &HostContext, path: &str, offset: u64, length: usize) -> Resu
 
 pub(super) unsafe extern "C" fn read(
     host: *mut c_void,
+    job: u64,
     path: FmStr,
     offset: u64,
     length: u64,
@@ -49,13 +63,15 @@ pub(super) unsafe extern "C" fn read(
             let (bytes, end) = match filemar_core::virtual_folder::vfs_level(Path::new(path)) {
                 // filemar would ask this plugin while its thread waits here: nobody could answer.
                 Some(level) if level.plugin == ctx.id && ctx.on_plugin_thread() => {
-                    let why = "read: a plugin reads its own entries itself while one of its calls runs";
-                    ctx.log(LogLevel::Error, why.to_owned());
-                    return Err(FmStatus::FAILED);
+                    return Err(FmStatus::DEADLOCK);
                 }
-                Some(_) => read_entry(ctx, path, offset, length)?,
+                Some(_) => read_entry(ctx, job, path, offset, length)?,
                 None if !Path::new(path).is_absolute() => return Err(FmStatus::INVALID_ARGUMENT),
-                None => read_file(Path::new(path), offset, length).map_err(|e| {
+                None => {
+                    let _hosted = ctx.hosted();
+                    read_file(Path::new(path), offset, length)
+                }
+                .map_err(|e| {
                     if e.kind() == io::ErrorKind::NotFound {
                         return FmStatus::NOT_FOUND;
                     }

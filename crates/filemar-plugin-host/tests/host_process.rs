@@ -1,8 +1,8 @@
 //! The real host process with a real plugin library (`tests/fault-plugin`): loading, calls, crashes and hangs.
 
 use filemar_plugin_host::client::{
-    Contribution, Event, HostConfig, HostEvent, Invocation, ListInfo, LogLevel, LossCause, PluginHost, PluginSpec,
-    ProvideRequest, Provided, Query, Reply, SelectionInfo, Timeouts,
+    Contribution, Event, Heartbeat, HostConfig, HostEvent, Invocation, ListInfo, LogLevel, LossCause, PluginHost,
+    PluginSpec, ProvideRequest, Provided, Query, Reply, SelectionInfo,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -37,9 +37,9 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(timeouts: Timeouts) -> Harness {
+    fn new(heartbeat: Heartbeat) -> Harness {
         let mut config = HostConfig::new(PathBuf::from(env!("CARGO_BIN_EXE_filemar-plugin-host")), "en".into());
-        config.timeouts = timeouts;
+        config.heartbeat = heartbeat;
         let (tx, events) = channel();
         let host = PluginHost::start(config, move |event| drop(tx.send(event))).expect("supervisor");
         Harness { host, events, storage: tempfile::tempdir().expect("temp dir") }
@@ -82,7 +82,7 @@ impl Harness {
 
 #[test]
 fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
-    let h = Harness::new(Timeouts::default());
+    let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     let events = h.until_loaded("faults");
     let subscribed = events.iter().any(
@@ -110,7 +110,7 @@ fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
 
 #[test]
 fn queries_are_answered_and_providers_hand_over_data() {
-    let h = Harness::new(Timeouts::default());
+    let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     h.until_loaded("faults");
     let call = h.invoke("faults", "query");
@@ -167,7 +167,7 @@ fn queries_are_answered_and_providers_hand_over_data() {
 
 #[test]
 fn plugins_hear_about_the_exit_before_the_host_ends() {
-    let h = Harness::new(Timeouts::default());
+    let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     h.until_loaded("faults");
     let marker = h.storage.path().join("faults").join("exited");
@@ -178,13 +178,14 @@ fn plugins_hear_about_the_exit_before_the_host_ends() {
     drop(storage);
 }
 
-fn quick() -> Timeouts {
-    Timeouts { connect: Duration::from_secs(10), load: Duration::from_secs(1), call: Duration::from_millis(500) }
+/// A heartbeat that reports a silent plugin after 300 ms.
+fn quick() -> Heartbeat {
+    Heartbeat { interval: Duration::from_millis(100), misses: 3 }
 }
 
 #[test]
 fn plugin_registers_and_runs_commands_in_the_host_process() {
-    let h = Harness::new(Timeouts::default());
+    let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     let events = h.until_loaded("faults");
     let commands = events
@@ -229,7 +230,7 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
 
 #[test]
 fn emptying_the_list_ends_the_host_and_answers_idle() {
-    let h = Harness::new(Timeouts::default());
+    let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     h.until_loaded("faults");
     h.host.set_plugins(Vec::new());
@@ -239,7 +240,7 @@ fn emptying_the_list_ends_the_host_and_answers_idle() {
 
 #[test]
 fn crashing_plugin_is_disabled_and_the_others_load_again() {
-    let h = Harness::new(Timeouts::default());
+    let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("bad", "bad"), h.spec("good", "good")]);
     h.until(|e| matches!(e, HostEvent::Loaded { .. }));
     h.until(|e| matches!(e, HostEvent::Loaded { .. }));
@@ -253,36 +254,66 @@ fn crashing_plugin_is_disabled_and_the_others_load_again() {
 }
 
 #[test]
-fn hanging_call_kills_the_host_and_disables_the_plugin() {
+fn a_hanging_call_is_reported_and_the_user_waits_or_gives_up() {
     let h = Harness::new(quick());
-    h.host.set_plugins(vec![h.spec("slow", "slow")]);
-    h.until_loaded("slow");
-    h.invoke("slow", "hang");
-    let events = h.until(|e| matches!(e, HostEvent::Disabled { .. }));
-    assert_eq!(events.last(), Some(&HostEvent::Disabled { plugin: "slow".into(), cause: LossCause::Hang }));
+    h.host.set_plugins(vec![h.spec("slow", "slow"), h.spec("good", "good")]);
+    // Both load on threads of their own: either may be first.
+    h.until(|e| matches!(e, HostEvent::Loaded { .. }));
+    h.until(|e| matches!(e, HostEvent::Loaded { .. }));
+    let call = h.invoke("slow", "hang");
+    let silent = HostEvent::NotResponding { plugin: Some("slow".into()) };
+    let events = h.until(|e| *e == silent);
+    assert!(!events.iter().any(|e| matches!(e, HostEvent::HostLost { .. })), "nothing ends by itself: {events:#?}");
+    // A provider call does not wait for a plugin that does not respond; the other plugin works on.
+    assert!(h.host.providers().provide("slow", ProvideRequest::default()).is_none());
+    let ok = h.invoke("good", "ok");
+    h.until(|e| *e == HostEvent::CallDone { call: ok, ok: true });
+    // Waiting on: the question comes again.
+    h.host.keep_waiting(Some("slow"));
+    let events = h.until(|e| *e == silent);
+    assert!(!events.iter().any(|e| matches!(e, HostEvent::HostLost { .. })), "{events:#?}");
+    // Giving up: the host starts again without the plugin.
+    h.host.give_up(Some("slow"));
+    let events = h.until_loaded("good");
+    assert!(events.contains(&HostEvent::CallDone { call, ok: false }), "{events:#?}");
+    assert!(events.contains(&HostEvent::HostLost { cause: LossCause::Hang }), "{events:#?}");
+    assert!(events.contains(&HostEvent::Disabled { plugin: "slow".into(), cause: LossCause::Hang }), "{events:#?}");
+    assert!(!events.contains(&HostEvent::Loaded { plugin: "slow".into() }), "{events:#?}");
+}
+
+#[test]
+fn a_long_call_that_beats_is_not_reported() {
+    let h = Harness::new(quick());
+    h.host.set_plugins(vec![h.spec("faults", "faults")]);
+    h.until_loaded("faults");
+    // Three seconds in one call, ten times the limit of the heartbeat.
+    let call = h.invoke("faults", "busy");
+    let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));
+    assert_eq!(events.last(), Some(&HostEvent::CallDone { call, ok: true }));
+    assert!(!events.iter().any(|e| matches!(e, HostEvent::NotResponding { .. })), "{events:#?}");
 }
 
 #[test]
 fn crash_while_loading_disables_the_plugin() {
-    // Default timeouts: on Windows `abort` goes through Windows Error Reporting, which keeps the dying host alive
-    // for longer than `quick`'s load timeout, so the crash would be taken for a hang.
-    let h = Harness::new(Timeouts::default());
+    let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("crashy", "crash-on-load")]);
     let events = h.until(|e| matches!(e, HostEvent::Disabled { .. }));
     assert_eq!(events.last(), Some(&HostEvent::Disabled { plugin: "crashy".into(), cause: LossCause::Crash }));
 }
 
 #[test]
-fn hang_while_loading_disables_the_plugin() {
+fn a_hang_while_loading_is_reported_and_giving_up_disables_the_plugin() {
     let h = Harness::new(quick());
     h.host.set_plugins(vec![h.spec("stuck", "hang-on-load")]);
+    h.until(|e| *e == HostEvent::NotResponding { plugin: Some("stuck".into()) });
+    h.host.give_up(Some("stuck"));
     let events = h.until(|e| matches!(e, HostEvent::Disabled { .. }));
     assert_eq!(events.last(), Some(&HostEvent::Disabled { plugin: "stuck".into(), cause: LossCause::Hang }));
 }
 
 #[test]
 fn missing_library_fails_to_load_and_an_empty_list_unloads() {
-    let h = Harness::new(Timeouts::default());
+    let h = Harness::new(Heartbeat::default());
     let missing = PluginSpec { library: h.storage.path().join("missing.so"), ..h.spec("missing", "missing") };
     h.host.set_plugins(vec![missing, h.spec("faults", "faults")]);
     // Both load on threads of their own: either answer may come first.

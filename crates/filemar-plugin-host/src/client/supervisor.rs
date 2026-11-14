@@ -1,6 +1,8 @@
-//! The supervisor thread: keeps the host running with the wanted plugins, enforces timeouts, recovers from crashes.
+//! The supervisor thread: keeps the host running with the wanted plugins, asks for its heartbeat (`heartbeat.rs`)
+//! and recovers from crashes.
 
 use super::blame::{Blame, RestartBudget};
+use super::heartbeat::{Beat, Pings};
 use super::jobs::{JobControl, JobMsg, Jobs};
 use super::session::Session;
 use super::{Event, HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
@@ -47,6 +49,11 @@ pub enum Input {
     },
     /// filemar's answer to a plugin's query.
     Reply(QueryId, Reply),
+    /// The user's answer about `plugin` (`None`: the host), which does not respond: wait on, or give up.
+    Decide {
+        plugin: Option<String>,
+        wait: bool,
+    },
     /// An event for every loaded plugin.
     Broadcast(Event),
     Theme(Theme),
@@ -71,10 +78,9 @@ pub enum Request {
     Provide(ProvideRequest),
 }
 
-/// Something the host has to answer in time.
+/// Something the host still has to answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum Pending {
-    Hello,
+pub(super) enum Pending {
     Load(PluginKey),
     Call(CallId),
     Unload(PluginKey),
@@ -89,46 +95,56 @@ enum State {
     Failed,
 }
 
-struct Slot {
-    id: String,
+pub(super) struct Slot {
+    pub(super) id: String,
     state: State,
+    pub(super) beat: Beat,
 }
 
 /// A running host.
-struct Live {
-    session: Session,
+pub(super) struct Live {
+    pub(super) session: Session,
     generation: u64,
     greeted: bool,
-    plugins: HashMap<PluginKey, Slot>,
+    /// Until when the host has to say hello.
+    pub(super) hello_by: Instant,
+    pub(super) plugins: HashMap<PluginKey, Slot>,
     next_key: PluginKey,
-    /// What the host owes, with the plugin it concerns and the deadline.
-    pending: HashMap<Pending, (Option<PluginKey>, Instant)>,
+    /// What the host owes, with the plugin it concerns.
+    pub(super) pending: HashMap<Pending, Option<PluginKey>>,
+    /// The heartbeat of the host as a whole.
+    pub(super) beat: Beat,
+    pub(super) pings: Pings,
 }
 
 impl Live {
-    fn key_of(&self, id: &str) -> Option<PluginKey> {
+    pub(super) fn key_of(&self, id: &str) -> Option<PluginKey> {
         self.plugins.iter().find(|(_, slot)| slot.id == id).map(|(&key, _)| key)
     }
 
-    fn id_of(&self, key: PluginKey) -> Option<String> {
+    pub(super) fn greeted(&self) -> bool {
+        self.greeted
+    }
+
+    pub(super) fn id_of(&self, key: PluginKey) -> Option<String> {
         self.plugins.get(&key).map(|slot| slot.id.clone())
     }
 }
 
 pub struct Supervisor<F> {
-    config: HostConfig,
+    pub(super) config: HostConfig,
     inbox: Sender<Input>,
     on_event: F,
     wanted: Vec<PluginSpec>,
     disabled: HashSet<String>,
     blame: Blame,
     budget: RestartBudget,
-    live: Option<Live>,
+    pub(super) live: Option<Live>,
     generation: u64,
     /// The host stays off until the next `SetPlugins` (see [`HostEvent::Stopped`]).
     halted: bool,
-    /// Provider calls waiting for their answer.
-    waiting: HashMap<CallId, SyncSender<Option<Provided>>>,
+    /// Provider calls waiting for their answer, with their plugins.
+    pub(super) waiting: HashMap<CallId, (PluginKey, SyncSender<Option<Provided>>)>,
     jobs: Jobs,
     next_call: CallId,
 }
@@ -155,12 +171,11 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
 
     pub fn run(mut self, rx: &Receiver<Input>) {
         loop {
-            let next = self.live.as_ref().and_then(|l| l.pending.values().map(|&(_, deadline)| deadline).min());
-            let input = match next {
-                Some(deadline) => match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            let input = match self.next_wake() {
+                Some(wake) => match rx.recv_timeout(wake.saturating_duration_since(Instant::now())) {
                     Ok(input) => input,
                     Err(RecvTimeoutError::Timeout) => {
-                        self.check_deadlines();
+                        self.tick();
                         continue;
                     }
                     Err(RecvTimeoutError::Disconnected) => break,
@@ -188,8 +203,10 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     self.call(call, &plugin, request);
                 }
                 Input::Provide { call, plugin, request, reply } => {
-                    if self.call(call, &plugin, Request::Provide(request)) {
-                        self.waiting.insert(call, reply);
+                    // A plugin that does not respond holds up no worker: `reply` is dropped, the answer is nothing.
+                    let key = self.live.as_ref().and_then(|l| l.key_of(&plugin)).unwrap_or_default();
+                    if self.responds(key) && self.call(call, &plugin, Request::Provide(request)) {
+                        self.waiting.insert(call, (key, reply));
                     }
                 }
                 Input::Job { call, plugin, request, reply } => {
@@ -213,6 +230,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     }
                 }
                 Input::Reply(query, reply) => self.send_all(&[ToHost::Reply { query, reply }]),
+                Input::Decide { plugin, wait } => self.decide(plugin.as_deref(), wait),
                 Input::Broadcast(event) => self.broadcast(&event),
                 Input::Theme(theme) => {
                     self.config.theme = theme;
@@ -249,7 +267,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         }
     }
 
-    fn emit(&mut self, event: HostEvent) {
+    pub(super) fn emit(&mut self, event: HostEvent) {
         (self.on_event)(event);
     }
 
@@ -276,8 +294,8 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             if live.key_of(&spec.id).is_none() {
                 let plugin = live.next_key;
                 live.next_key += 1;
-                live.plugins.insert(plugin, Slot { id: spec.id.clone(), state: State::Loading });
-                live.pending.insert(Pending::Load(plugin), (Some(plugin), Instant::now() + self.config.timeouts.load));
+                live.plugins.insert(plugin, Slot { id: spec.id.clone(), state: State::Loading, beat: Beat::default() });
+                live.pending.insert(Pending::Load(plugin), Some(plugin));
                 requests.push(ToHost::Load(LoadSpec {
                     plugin,
                     id: spec.id.clone(),
@@ -294,8 +312,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         for (&plugin, slot) in &mut live.plugins {
             if slot.state == State::Ready && !wanted.iter().any(|w| w.id == slot.id) {
                 slot.state = State::Unloading;
-                live.pending
-                    .insert(Pending::Unload(plugin), (Some(plugin), Instant::now() + self.config.timeouts.call));
+                live.pending.insert(Pending::Unload(plugin), Some(plugin));
                 requests.push(ToHost::Unload { plugin });
             }
         }
@@ -304,13 +321,20 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
 
     fn start(&mut self) -> bool {
         self.generation += 1;
-        let timeouts = self.config.timeouts;
-        match Session::start(&self.config.host_exe, self.generation, timeouts.connect, self.inbox.clone()) {
+        let connect = self.config.connect;
+        match Session::start(&self.config.host_exe, self.generation, connect, self.inbox.clone()) {
             Ok(session) => {
-                let pending = HashMap::from([(Pending::Hello, (None, Instant::now() + timeouts.connect))]);
-                let generation = self.generation;
-                let plugins = HashMap::new();
-                self.live = Some(Live { session, generation, greeted: false, plugins, next_key: 1, pending });
+                self.live = Some(Live {
+                    session,
+                    generation: self.generation,
+                    greeted: false,
+                    hello_by: Instant::now() + connect,
+                    plugins: HashMap::new(),
+                    next_key: 1,
+                    pending: HashMap::new(),
+                    beat: Beat::default(),
+                    pings: Pings::default(),
+                });
                 true
             }
             Err(e) => {
@@ -332,7 +356,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         }
     }
 
-    fn send_all(&mut self, requests: &[ToHost]) {
+    pub(super) fn send_all(&mut self, requests: &[ToHost]) {
         let Some(live) = &mut self.live else { return };
         if requests.iter().any(|r| live.session.send(r).is_err()) {
             self.lose(LossCause::Crash, None);
@@ -343,7 +367,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
     fn call(&mut self, call: CallId, id: &str, request: Request) -> bool {
         let target = self.live.as_mut().and_then(|live| {
             let key = live.key_of(id).filter(|key| live.plugins[key].state == State::Ready)?;
-            live.pending.insert(Pending::Call(call), (Some(key), Instant::now() + self.config.timeouts.call));
+            live.pending.insert(Pending::Call(call), Some(key));
             Some(key)
         });
         let Some(plugin) = target else {
@@ -384,8 +408,9 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     self.halt(format!("the plugin host is from another filemar build ({build})"));
                     return;
                 }
+                // The handshake's other half: the connection stands.
                 live.greeted = true;
-                live.pending.remove(&Pending::Hello);
+                self.send_all(&[ToHost::Welcome]);
                 self.reconcile();
             }
             FromHost::Loaded { plugin, result } => {
@@ -402,10 +427,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     Err(reason) => {
                         // The host keeps a thread for it until it is unloaded.
                         slot.state = State::Failed;
-                        live.pending.insert(
-                            Pending::Unload(plugin),
-                            (Some(plugin), Instant::now() + self.config.timeouts.call),
-                        );
+                        live.pending.insert(Pending::Unload(plugin), Some(plugin));
                         self.emit(HostEvent::LoadFailed { plugin: id, reason });
                         self.send_all(&[ToHost::Unload { plugin }]);
                     }
@@ -466,7 +488,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             }
             FromHost::Provided { call, data } => {
                 live.pending.remove(&Pending::Call(call));
-                if let Some(reply) = self.waiting.remove(&call) {
+                if let Some((_, reply)) = self.waiting.remove(&call) {
                     let _ = reply.try_send(data);
                 } else {
                     self.jobs.answer(call, data);
@@ -488,6 +510,8 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 Some(plugin) => self.emit(HostEvent::Query { plugin, query, request }),
                 None => self.send_all(&[ToHost::Reply { query, reply: Reply::FAILED }]),
             },
+            FromHost::QueryDropped { query } => self.emit(HostEvent::QueryDropped { query }),
+            FromHost::Pong { silent, .. } => self.pong(&silent),
             FromHost::Act { plugin, action } => {
                 if let Some(plugin) = live.id_of(plugin) {
                     self.emit(HostEvent::Action { plugin, action });
@@ -496,22 +520,11 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         }
     }
 
-    /// Kills a host that missed a deadline; the plugins whose calls are late are to blame.
-    fn check_deadlines(&mut self) {
-        let Some(live) = &self.live else { return };
-        let now = Instant::now();
-        let late: Vec<PluginKey> =
-            live.pending.values().filter(|&&(_, deadline)| deadline <= now).filter_map(|&(plugin, _)| plugin).collect();
-        if !late.is_empty() || live.pending.get(&Pending::Hello).is_some_and(|&(_, deadline)| deadline <= now) {
-            self.lose(LossCause::Hang, Some(late));
-        }
-    }
-
     /// The host died (`Crash`, suspects: every plugin in a call) or was killed (`Hang`, suspects: `late`).
-    fn lose(&mut self, cause: LossCause, late: Option<Vec<PluginKey>>) {
+    pub(super) fn lose(&mut self, cause: LossCause, late: Option<Vec<PluginKey>>) {
         let Some(live) = self.live.take() else { return };
         let mut suspects: Vec<PluginKey> =
-            late.unwrap_or_else(|| live.pending.values().filter_map(|&(plugin, _)| plugin).collect());
+            late.unwrap_or_else(|| live.pending.values().filter_map(|&plugin| plugin).collect());
         suspects.sort_unstable();
         suspects.dedup();
         let suspects: Vec<String> = suspects.into_iter().filter_map(|key| live.id_of(key)).collect();

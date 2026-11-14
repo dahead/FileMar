@@ -2205,6 +2205,9 @@ msgstr ""
 msgid "Restart filemar now"
 msgstr ""
 
+msgid "Restart plugins"
+msgstr ""
+
 msgid "Restart shell"
 msgstr ""
 
@@ -2685,6 +2688,9 @@ msgstr ""
 msgid "The plugin “{}” did not list this folder."
 msgstr ""
 
+msgid "The plugin “{}” is not responding."
+msgstr ""
+
 msgid "The plugin “{}” is not running."
 msgstr ""
 
@@ -2701,6 +2707,9 @@ msgid "The plugin's folder cannot be read."
 msgstr ""
 
 msgid "The plugin's library {} is missing."
+msgstr ""
+
+msgid "The plugins are not responding."
 msgstr ""
 
 msgid "The plugins cannot be read: {}"
@@ -2859,6 +2868,9 @@ msgstr ""
 msgid "Turn it on again"
 msgstr ""
 
+msgid "Turn off"
+msgstr ""
+
 msgid "Turned off: it crashed"
 msgstr ""
 
@@ -2995,6 +3007,9 @@ msgid "View"
 msgstr ""
 
 msgid "View (Ctrl+mouse wheel)"
+msgstr ""
+
+msgid "Wait"
 msgstr ""
 
 msgid "Waiting for the file operations to finish."

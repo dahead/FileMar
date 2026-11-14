@@ -2,10 +2,16 @@
 //!
 //! [`PluginHost`] never blocks its caller: requests go to a supervisor thread and everything that happens comes back
 //! as [`HostEvent`]s through the callback given to [`PluginHost::start`] (called on that thread; the UI forwards
-//! them to its own thread). A crash or a hang of the host ends every plugin's contributions ([`HostEvent::HostLost`]);
+//! them to its own thread). A crash of the host ends every plugin's contributions ([`HostEvent::HostLost`]);
 //! the plugin that caused it is disabled ([`HostEvent::Disabled`]) and the others are loaded again in a new host.
+//!
+//! No call has a time limit. While calls are open, the supervisor asks the host for its heartbeat
+//! ([`Heartbeat`]): a plugin – or the host as a whole – that leaves several requests in a row unanswered is
+//! reported ([`HostEvent::NotResponding`]) and the user decides: [`PluginHost::keep_waiting`] or
+//! [`PluginHost::give_up`].
 
 mod blame;
+mod heartbeat;
 mod jobs;
 mod session;
 mod supervisor;
@@ -39,7 +45,10 @@ pub struct HostConfig {
     pub app_version: String,
     /// filemar's theme ([`PluginHost::set_theme`] changes it).
     pub theme: Theme,
-    pub timeouts: Timeouts,
+    /// How long the host process gets from its start to its hello: before the connection stands there is
+    /// nothing to ask.
+    pub connect: Duration,
+    pub heartbeat: Heartbeat,
 }
 
 impl HostConfig {
@@ -49,7 +58,8 @@ impl HostConfig {
             language,
             app_version: String::new(),
             theme: Theme::default(),
-            timeouts: Timeouts::default(),
+            connect: Duration::from_secs(5),
+            heartbeat: Heartbeat::default(),
         }
     }
 
@@ -60,20 +70,17 @@ impl HostConfig {
     }
 }
 
-/// How long the host may take before it counts as hung.
+/// The heartbeat: while calls are open, filemar asks the host every `interval`; a plugin (or the host) that
+/// leaves `misses` requests in a row unanswered is reported as not responding.
 #[derive(Clone, Copy, Debug)]
-pub struct Timeouts {
-    /// From starting the process to its hello.
-    pub connect: Duration,
-    /// Loading one plugin (its `init`).
-    pub load: Duration,
-    /// One command, or unloading one plugin.
-    pub call: Duration,
+pub struct Heartbeat {
+    pub interval: Duration,
+    pub misses: u32,
 }
 
-impl Default for Timeouts {
-    fn default() -> Timeouts {
-        Timeouts { connect: Duration::from_secs(5), load: Duration::from_secs(10), call: Duration::from_secs(5) }
+impl Default for Heartbeat {
+    fn default() -> Heartbeat {
+        Heartbeat { interval: Duration::from_secs(1), misses: 5 }
     }
 }
 
@@ -108,7 +115,8 @@ impl PluginSpec {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LossCause {
     Crash,
-    /// A call did not return in time; the host was killed.
+    /// It did not answer the heartbeat and the user gave up on it (or the host did not connect in time); the
+    /// host was killed.
     Hang,
 }
 
@@ -187,11 +195,25 @@ pub enum HostEvent {
         call: CallId,
         ok: bool,
     },
-    /// The plugin asks something; answer with [`PluginHost::reply`] (it waits a few seconds at most).
+    /// The plugin asks something; answer with [`PluginHost::reply`] – always: it waits for the answer.
     Query {
         plugin: String,
         query: QueryId,
         request: Query,
+    },
+    /// The plugin no longer waits for the reply to `query` (the job it asked for was cancelled).
+    QueryDropped {
+        query: QueryId,
+    },
+    /// `plugin` (`None`: the host as a whole) left several heartbeat requests in a row unanswered: the user
+    /// decides with [`PluginHost::keep_waiting`] or [`PluginHost::give_up`]. Provider calls waiting for it ended
+    /// without an answer, and new ones do until it responds.
+    NotResponding {
+        plugin: Option<String>,
+    },
+    /// It answers again: the question to the user is void.
+    Responding {
+        plugin: Option<String>,
     },
     /// The plugin asks filemar to do something.
     Action {
@@ -203,7 +225,7 @@ pub enum HostEvent {
     HostLost {
         cause: LossCause,
     },
-    /// The plugin crashed or hung the host and stays off until it is in [`PluginHost::set_plugins`] again; filemar
+    /// The plugin crashed the host, or the user gave up on it, and it stays off until it is in [`PluginHost::set_plugins`] again; filemar
     /// should record this (Settings → Plugins) and tell the user.
     Disabled {
         plugin: String,
@@ -223,7 +245,6 @@ pub enum HostEvent {
 pub struct PluginHost {
     inbox: Sender<Input>,
     next_call: Arc<AtomicU64>,
-    timeouts: Timeouts,
 }
 
 /// Answers plugins' queries from any thread; see [`PluginHost::replier`].
@@ -241,18 +262,17 @@ impl Replier {
 pub struct ProviderClient {
     inbox: Sender<Input>,
     next_call: Arc<AtomicU64>,
-    timeout: Duration,
 }
 
 impl ProviderClient {
-    /// Asks `plugin`'s provider and waits for the answer (at most the call timeout); `None` when the plugin is not
-    /// running, hands over nothing, fails or is too slow (then it counts as hung, like a slow command).
+    /// Asks `plugin`'s provider and waits for the answer; `None` when the plugin is not running, hands over
+    /// nothing, fails or does not respond (it stopped answering the heartbeat, or stops while this waits).
     pub fn provide(&self, plugin: &str, request: ProvideRequest) -> Option<Provided> {
         let call = self.next_call.fetch_add(1, Ordering::Relaxed);
         let (reply, answer) = sync_channel(1);
         let input = Input::Provide { call, plugin: plugin.to_owned(), request, reply };
         self.inbox.send(input).ok()?;
-        answer.recv_timeout(self.timeout + Duration::from_secs(1)).ok().flatten()
+        answer.recv().ok().flatten()
     }
 
     /// Starts a job (API 0.9): asks `plugin` about its virtual file system without waiting. The answer and, after
@@ -276,31 +296,38 @@ impl ProviderClient {
         let call = self.next_call.fetch_add(1, Ordering::Relaxed);
         let _ = self.inbox.send(Input::Call { call, plugin: plugin.to_owned(), request: Request::Event(event) });
     }
-
-    /// How long a blocking answer may take (the call timeout).
-    pub fn timeout(&self) -> Duration {
-        self.timeout
-    }
 }
 
 impl PluginHost {
     /// Starts the supervisor thread; the host process starts with the first non-empty [`PluginHost::set_plugins`].
     pub fn start(config: HostConfig, on_event: impl FnMut(HostEvent) + Send + 'static) -> std::io::Result<PluginHost> {
         let (inbox, rx) = channel();
-        let timeouts = config.timeouts;
         let supervisor = Supervisor::new(config, inbox.clone(), on_event);
         std::thread::Builder::new().name("plugin supervisor".into()).spawn(move || supervisor.run(&rx))?;
-        Ok(PluginHost { inbox, next_call: Arc::new(AtomicU64::new(1)), timeouts })
+        Ok(PluginHost { inbox, next_call: Arc::new(AtomicU64::new(1)) })
     }
 
     /// A handle for asking the plugins' providers from other threads.
     pub fn providers(&self) -> ProviderClient {
-        ProviderClient { inbox: self.inbox.clone(), next_call: self.next_call.clone(), timeout: self.timeouts.call }
+        ProviderClient { inbox: self.inbox.clone(), next_call: self.next_call.clone() }
     }
 
     /// Answers a [`HostEvent::Query`].
     pub fn reply(&self, query: QueryId, reply: Reply) {
         let _ = self.inbox.send(Input::Reply(query, reply));
+    }
+
+    /// The user's answer to [`HostEvent::NotResponding`]: wait on. The question comes again when `plugin`
+    /// (`None`: the host) leaves as many requests unanswered once more.
+    pub fn keep_waiting(&self, plugin: Option<&str>) {
+        let _ = self.inbox.send(Input::Decide { plugin: plugin.map(str::to_owned), wait: true });
+    }
+
+    /// The user's answer to [`HostEvent::NotResponding`]: no longer wait. The host is ended and started again
+    /// without `plugin`, which is disabled ([`HostEvent::Disabled`], cause [`LossCause::Hang`]); `None`: with
+    /// every plugin.
+    pub fn give_up(&self, plugin: Option<&str>) {
+        let _ = self.inbox.send(Input::Decide { plugin: plugin.map(str::to_owned), wait: false });
     }
 
     /// A handle for answering queries from other threads (an answer read by a worker).
@@ -351,8 +378,7 @@ impl PluginHost {
         call
     }
 
-    /// Hands a loaded plugin an event; [`HostEvent::CallDone`] with the returned id says it was handled (a plugin
-    /// that is slow to take it counts as hung, like a slow command).
+    /// Hands a loaded plugin an event; [`HostEvent::CallDone`] with the returned id says it was handled.
     pub fn send_event(&self, plugin: &str, event: Event) -> CallId {
         let call = self.next_call.fetch_add(1, Ordering::Relaxed);
         let _ = self.inbox.send(Input::Call { call, plugin: plugin.to_owned(), request: Request::Event(event) });

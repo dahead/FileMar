@@ -227,6 +227,8 @@ impl fmt::Display for Error {
             FmStatus::DUPLICATE_ID => "id already registered",
             FmStatus::NOT_FOUND => "not found",
             FmStatus::UNSUPPORTED => "not supported by this filemar",
+            FmStatus::DEADLOCK => "the call would wait for its own thread",
+            FmStatus::CANCELLED => "cancelled",
             _ => "failed",
         })
     }

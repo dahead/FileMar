@@ -33,6 +33,7 @@ pub(super) unsafe extern "C" fn secret_set(host: *mut c_void, key: FmStr, value:
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
             let name = ctx.secret_name(key).ok_or(FmStatus::FAILED)?;
+            let _hosted = ctx.hosted();
             filemar_platform::current().secret_set(&name, value).map_err(|e| ctx.secret_error("Storing", key, &e))
         })()
     })
@@ -50,6 +51,7 @@ pub(super) unsafe extern "C" fn secret_get(
         (|| {
             let (ctx, key) = (context(host), id(key)?);
             let name = ctx.secret_name(key).ok_or(FmStatus::FAILED)?;
+            let _hosted = ctx.hosted();
             let stored =
                 filemar_platform::current().secret_get(&name).map_err(|e| ctx.secret_error("Reading", key, &e))?;
             let secret = stored.ok_or(FmStatus::NOT_FOUND)?;
@@ -65,6 +67,7 @@ pub(super) unsafe extern "C" fn secret_delete(host: *mut c_void, key: FmStr) -> 
         (|| {
             let (ctx, key) = (context(host), id(key)?);
             let name = ctx.secret_name(key).ok_or(FmStatus::FAILED)?;
+            let _hosted = ctx.hosted();
             filemar_platform::current().secret_delete(&name).map_err(|e| ctx.secret_error("Removing", key, &e))
         })()
     })
