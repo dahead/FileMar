@@ -32,7 +32,7 @@ impl FileList {
         self.groups.clear();
         self.grouped = self.wants_groups();
         if self.grouped {
-            self.groups = match self.plugin_groups() {
+            self.groups = match self.plugin_groups().or_else(|| self.node_type_groups()) {
                 Some(groups) => groups,
                 None => group::group(&self.listing, &mut self.view, self.group_by, chrono::Local::now().date_naive()),
             };

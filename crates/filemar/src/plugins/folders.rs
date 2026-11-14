@@ -6,7 +6,7 @@
 
 mod cells;
 
-pub use cells::ColumnValue;
+pub use cells::{ColumnValue, Value};
 
 use super::view::{PluginMark, ViewContributions};
 use filemar_plugin_host::client::FolderData;

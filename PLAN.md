@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the first part of the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file) done, checked on Linux (headless sway); next the rest of 26.5 (grouping by a field, fewer copies of a type), then 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the first part of the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file) done, checked on Linux (headless sway); next the rest of 26.5 (fewer copies of a type), then 26.6 (the other types that serve several purposes); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -217,11 +217,9 @@ the provider call of API 0.5 instead of being an interface (`FmProvideRequest` a
 `FmEntry` a file). Node types, fields, nodes, profiles, roots, the file set, one function and one answer per
 request about a node or a real file, the SDK's typed methods and filemar's side are done and checked on Linux
 (headless sway, group `plugins` with the fixture's roots `memfs://` – files – and `memdb://` – node types of its
-own – and its providers for `.vfsdoc` files). Left:
+own – and its providers for `.vfsdoc` files); so are groups and filter chips by a field (a group or a choice per
+distinct shown value) and sorting and grouping by the names of the node types. Left:
 
-- [ ] **Grouping and filter chips by a field**: `FIELD_GROUP` and `FIELD_FILTER` are taken but do nothing yet (both
-  work on folder data, which nodes do not have); sorting by the Type column still goes by the label's extension
-  instead of the type's label.
 - [ ] **Fewer copies of a type**: a type exists as ABI struct, SDK type and IPC message (and often once more in
   filemar). Try the SDK's owned types as the IPC messages (serde behind a feature that only the host turns on;
   plugins keep building without dependencies); keep it where it removes a definition without costing the 100k level.

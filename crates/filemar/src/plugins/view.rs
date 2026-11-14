@@ -43,6 +43,8 @@ pub struct PluginColumn {
     pub sort: bool,
     pub group: bool,
     pub filter: bool,
+    /// A field of API 0.9: its values are the nodes' own, in the containers whose profile lists it.
+    pub field: bool,
 }
 
 /// A mark of a running plugin.
@@ -146,16 +148,17 @@ impl ViewContributions {
             sort: c.flags & COLUMN_SORT != 0,
             group: c.flags & COLUMN_GROUP != 0,
             filter: c.flags & COLUMN_FILTER != 0,
+            field: false,
         });
         self.columns = columns.into();
         self.generation += 1;
     }
 
-    /// A field of API 0.9: a column in the containers whose profile lists it. Grouping and filter chips work on
-    /// folder data, which nodes do not have.
+    /// A field of API 0.9: a column in the containers whose profile lists it; sorting, grouping and its filter
+    /// chip work on the nodes' values.
     pub fn add_field(&mut self, plugin: &str, field: filemar_plugin_host::client::Field) {
-        use filemar_plugin_api::abi::FIELD_SORT;
-        let (kind, sort) = (field.kind, field.flags & FIELD_SORT != 0);
+        use filemar_plugin_api::abi::{FIELD_FILTER, FIELD_GROUP, FIELD_SORT};
+        let (kind, flags) = (field.kind, field.flags);
         let column = Column {
             id: field.id,
             title: field.title,
@@ -167,7 +170,9 @@ impl ViewContributions {
         self.add_column(plugin, column);
         let mut columns: Vec<PluginColumn> = self.columns.to_vec();
         if let Some(added) = columns.last_mut() {
-            (added.kind, added.sort) = (kind, sort);
+            (added.kind, added.field) = (kind, true);
+            added.sort = flags & FIELD_SORT != 0;
+            (added.group, added.filter) = (flags & FIELD_GROUP != 0, flags & FIELD_FILTER != 0);
         }
         self.columns = columns.into();
     }

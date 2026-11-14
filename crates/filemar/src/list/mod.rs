@@ -26,6 +26,7 @@ mod links;
 mod loader;
 mod loader_vfs;
 mod nav;
+mod node_order;
 mod ops_api;
 mod paint;
 pub use paint::ERROR;
@@ -402,7 +403,7 @@ impl FileList {
     }
 
     fn resort(&mut self) {
-        if !self.sort_by_plugin() {
+        if !self.sort_by_plugin() && !self.sort_by_node_type() {
             filemar_core::listing::sort::sort_indices(&self.listing, &mut self.order, self.sort);
         }
         self.rebuild_view();

@@ -1,6 +1,6 @@
 //! Sorting, grouping and filtering by plugins' columns (API 0.4): the values are the items' cell texts (API 0.5),
 //! else the texts of their marks, in the plugins' folder data ([`crate::plugins::folders`]), read once per change –
-//! never per row while painting.
+//! never per row while painting. In a plugin's container (API 0.9) the values of a field are the nodes' own.
 //! The columns are named by their settings key (`plugin.<plugin id>.<column id>`); [`FileList::sync_plugins`]
 //! resolves the keys at the start of a paint and orders the list again when the folder data changed.
 
@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 /// A plugin column resolved from its key: plugin id and column id.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct ColumnRef {
+pub(in crate::list) struct ColumnRef {
     pub plugin: String,
     pub column: String,
 }
@@ -159,22 +159,35 @@ impl FileList {
         if self.find.quick.marks.is_empty() {
             return;
         }
-        let Some(marks) = self.plugins.marks.clone() else {
-            self.view.clear();
-            return;
-        };
-        let filters = &self.find.quick.marks;
+        use filemar_core::listing::filter::MarkValue;
+        let marks = self.plugins.marks.clone();
         let mut view = std::mem::take(&mut self.view);
-        view.retain(|&i| {
-            let key = self.plugin_key(i);
-            filters.iter().all(|f| marks.has_value(&f.plugin, &f.value, &key))
-        });
+        for filter in &self.find.quick.marks {
+            // A field's chip keeps the nodes whose cell shows the chosen text.
+            let field = match &filter.value {
+                MarkValue::Cell { column, text } => self.field_ranks(&filter.plugin, column).map(|r| (r, text)),
+                MarkValue::Mark(_) => None,
+            };
+            match (field, &marks) {
+                (Some((ranked, text)), _) => {
+                    let wanted = ranked.labels.iter().position(|label| label.as_ref() == text).map(|at| at as u32);
+                    view.retain(|&i| wanted.is_some() && ranked.ranks.get(i as usize).copied() == wanted);
+                }
+                (None, Some(marks)) => {
+                    view.retain(|&i| marks.has_value(&filter.plugin, &filter.value, &self.plugin_key(i)));
+                }
+                (None, None) => view.clear(),
+            }
+        }
         self.view = view;
     }
 
     /// Groups the view by the plugin column, if "Group by" names one; `None` when it does not.
     pub(super) fn plugin_groups(&mut self) -> Option<Vec<GroupHead>> {
         let col = self.plugins.order.group.clone()?;
+        if let Some(heads) = self.field_groups(&col) {
+            return Some(heads);
+        }
         let marks = self.plugins.marks.clone().unwrap_or_default();
         let present = marks.column_values(&col.plugin, &col.column);
         // Values with the same label (a cell text named like a mark) form one group.
@@ -207,13 +220,21 @@ impl FileList {
 }
 
 impl FileList {
-    /// Whether `plugin` has data for the shown folder (its columns' sort, group and filter entries apply here).
-    pub fn plugin_has_data(&self, plugin: &str) -> bool {
-        self.plugins.marks.as_ref().is_some_and(|m| m.has(plugin))
+    /// Whether the plugin column has values in the shown folder (its sort, group and filter entries apply here): a
+    /// field where the shown container's profile lists it, another column where its plugin has data for the
+    /// folder.
+    pub fn has_plugin_column(&self, column: &crate::plugins::view::PluginColumn) -> bool {
+        if column.field {
+            return self.shows_field(&column.plugin, &column.id);
+        }
+        self.plugins.marks.as_ref().is_some_and(|m| m.has(&column.plugin))
     }
 
     /// The values of a plugin column the shown folder's items have, with their counts (a filter chip's choices).
     pub fn plugin_column_values(&self, plugin: &str, column: &str) -> Vec<ColumnValue> {
+        if let Some(values) = self.field_values(plugin, column) {
+            return values;
+        }
         self.plugins.marks.as_ref().map(|m| m.column_values(plugin, column)).unwrap_or_default()
     }
 }

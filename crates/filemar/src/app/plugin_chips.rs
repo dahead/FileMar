@@ -32,7 +32,7 @@ impl Root {
             .iter()
             .filter(|c| c.filter)
             .map(|c| (c.clone(), l.find().quick.marks.iter().find(|f| f.column == c.key).cloned()))
-            .filter(|(c, active)| active.is_some() || l.plugin_has_data(&c.plugin))
+            .filter(|(c, active)| active.is_some() || l.has_plugin_column(c))
             .collect();
         shown.into_iter().map(|(c, active)| self.plugin_chip(c, active, list, p, cx)).collect()
     }

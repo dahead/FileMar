@@ -16,7 +16,7 @@ pub(super) fn sort_entries(root: &Root, cx: &mut Context<Root>) -> Vec<MenuEntry
     let active = l.plugin_sort().map(str::to_owned);
     columns
         .iter()
-        .filter(|c| c.sort && (l.plugin_has_data(&c.plugin) || active.as_deref() == Some(c.key.as_str())))
+        .filter(|c| c.sort && (l.has_plugin_column(c) || active.as_deref() == Some(c.key.as_str())))
         .map(|c| {
             let (list, key) = (list.clone(), c.key.clone());
             let checked = active.as_deref() == Some(key.as_str());
@@ -44,7 +44,8 @@ pub(super) fn group_entries(root: &Root, cx: &App) -> Vec<MenuEntry> {
         .view
         .columns()
         .iter()
-        .filter(|c| c.group)
+        // A field groups only the containers that show it.
+        .filter(|c| c.group && (!c.field || list.as_ref().is_some_and(|l| l.read(cx).has_plugin_column(c))))
         .map(|c| {
             let key = c.key.clone();
             let checked = *chosen == key;
