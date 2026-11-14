@@ -15,12 +15,18 @@ pub(super) unsafe extern "C" fn register_button(host: *mut c_void, button: *cons
     status(unsafe {
         (|| {
             let (ctx, b) = (context(host), read(button)?);
-            let (command, toolbar, icon) = (id(b.command)?, optional_id(b.toolbar)?, optional_id(b.icon)?);
+            let (command, toolbar, icon) = (optional_id(b.command)?, optional_id(b.toolbar)?, optional_id(b.icon)?);
+            // A button runs a command, opens a drop-down (API 0.9), or both.
+            let menu = super::level::parent(ctx, b.menu)?;
+            if command.is_empty() && menu.is_empty() {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
             {
                 let registry = ctx.registry();
                 let toolbar_ok =
                     toolbar.is_empty() || matches!(registry.get(toolbar), Some(Contribution::Toolbar { .. }));
-                if !registry.is_command(command) || !toolbar_ok || !(icon.is_empty() || registry.is_icon(icon)) {
+                let command_ok = command.is_empty() || registry.is_command(command);
+                if !command_ok || !toolbar_ok || !(icon.is_empty() || registry.is_icon(icon)) {
                     return Err(FmStatus::NOT_FOUND);
                 }
             }
@@ -30,8 +36,9 @@ pub(super) unsafe extern "C" fn register_button(host: *mut c_void, button: *cons
                 toolbar: toolbar.to_owned(),
                 icon: icon.to_owned(),
                 label: text(b.label)?.to_owned(),
+                menu: menu.clone(),
             };
-            ctx.contribute(&[command, toolbar], Contribution::Button(button))
+            ctx.contribute(&[command, toolbar, &menu], Contribution::Button(button))
         })()
     })
 }
@@ -55,13 +62,14 @@ pub(super) unsafe extern "C" fn register_menu_bar_item(host: *mut c_void, item: 
             if !(MENUBAR_FILE..=MENUBAR_HELP).contains(&m.menu) {
                 return Err(FmStatus::UNSUPPORTED);
             }
-            let command = id(m.command)?;
+            let (command, parent) = (id(m.command)?, super::level::parent(ctx, m.parent)?);
             if !ctx.registry().is_command(command) {
                 return Err(FmStatus::NOT_FOUND);
             }
+            let (item, menu) = (id(m.id)?.to_owned(), m.menu);
             let contribution =
-                Contribution::MenuBarItem { id: id(m.id)?.to_owned(), command: command.to_owned(), menu: m.menu };
-            ctx.contribute(&[command], contribution)
+                Contribution::MenuBarItem { id: item, command: command.to_owned(), menu, parent: parent.clone() };
+            ctx.contribute(&[command, &parent], contribution)
         })()
     })
 }

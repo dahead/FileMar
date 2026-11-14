@@ -5,6 +5,7 @@
 
 pub mod key;
 pub mod keymap;
+pub mod scope;
 mod table;
 
 pub use table::{ALIASES, COMMANDS};

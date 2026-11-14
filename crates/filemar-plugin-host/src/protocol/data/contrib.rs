@@ -20,6 +20,8 @@ pub enum Contribution {
         drive_kinds: u32,
         /// [`MENU_NODES`]: the ids of the plugin's node types the entry is for; empty: every one.
         node_types: Vec<String>,
+        /// Id of the plugin's menu ([`Contribution::Menu`]) the entry is shown in; empty: the place itself.
+        parent: String,
     },
     Column(Column),
     Mark(Mark),
@@ -33,7 +35,11 @@ pub enum Contribution {
         id: String,
         command: String,
         menu: u32,
+        /// Id of the plugin's menu the entry is shown in; empty: `menu` itself.
+        parent: String,
     },
+    /// A menu of the plugin's own: a submenu or a button's drop-down (API 0.9); one of a known id replaces it.
+    Menu(Menu),
     StatusItem(StatusItem),
     Provider(Provider),
     Setting(Setting),
@@ -60,6 +66,7 @@ impl Contribution {
             | Contribution::Toolbar { id, .. }
             | Contribution::MenuBarItem { id, .. }
             | Contribution::SidebarSection { id, .. } => id,
+            Contribution::Menu(m) => &m.id,
             Contribution::Column(c) => &c.id,
             Contribution::Mark(m) => &m.id,
             Contribution::Icon(i) => &i.id,
@@ -78,6 +85,17 @@ impl Contribution {
 /// [`Contribution::MenuItem::targets`]: the context menu of the plugin's own nodes (API 0.9). The bit after the
 /// `MENU_*` flags of the ABI.
 pub const MENU_NODES: u32 = 1 << 6;
+/// [`Contribution::MenuItem::targets`]: the drop-down of a button (API 0.9); `parent` names the menu.
+pub const MENU_DROPDOWN: u32 = 1 << 7;
+
+/// See `filemar_plugin_api::abi::FmMenu`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Menu {
+    pub id: String,
+    pub title: String,
+    /// Id of the menu it is shown in; empty: the place of its entries.
+    pub parent: String,
+}
 
 /// See `filemar_plugin_api::abi::FmColumn`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -137,6 +155,8 @@ pub struct Button {
     pub toolbar: String,
     pub icon: String,
     pub label: String,
+    /// Id of the plugin's menu shown as the button's drop-down (API 0.9); empty: none.
+    pub menu: String,
 }
 
 /// See `filemar_plugin_api::abi::FmStatusItem`.

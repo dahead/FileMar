@@ -18,6 +18,50 @@ pub const MODIFIED: &str = "modified";
 /// Id of the field of the time of creation.
 pub const CREATED: &str = "created";
 
+/// filemar's commands a file manager offers on files and folders ([`crate::Profile::commands`]): opening,
+/// the clipboard, New, Rename, Delete, selecting, copying paths, the views, sorting, the preview, refreshing,
+/// filtering and searching, favorites and Properties. Each is offered where the node types allow it.
+pub const COMMANDS: &[&str] = &[
+    "Open",
+    "OpenInNewTab",
+    "OpenInNewWindow",
+    "OpenWith",
+    "QuickLook",
+    "NewFolder",
+    "Cut",
+    "Copy",
+    "Paste",
+    "PasteIntoFolder",
+    "Rename",
+    "Delete",
+    "DeletePermanently",
+    "SelectAll",
+    "InvertSelection",
+    "SelectByPattern",
+    "DeselectByPattern",
+    "CopyPath",
+    "View(Details)",
+    "View(List)",
+    "View(Tiles)",
+    "View(MediumIcons)",
+    "View(LargeIcons)",
+    "Zoom(true)",
+    "Zoom(false)",
+    "HiddenItems",
+    "ShowThumbnails",
+    "PreviewPane",
+    "SortBy(Name)",
+    "SortDescending(false)",
+    "SortDescending(true)",
+    "Refresh",
+    "Filter",
+    "SearchSubfolders",
+    "AddToFavorites",
+    "RemoveFromFavorites",
+    "ToggleFavorite",
+    "Properties",
+];
+
 /// What filemar may ask of a file's contents.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Contents {

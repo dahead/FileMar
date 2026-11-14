@@ -38,7 +38,11 @@ impl HostContext {
 
     /// Registers `contribution`, replacing one of the same kind and id (`same` says whether a registered one is
     /// of that kind); anything else under the id keeps it.
-    fn register_or_replace(&self, contribution: Contribution, same: fn(&Contribution) -> bool) -> Result<(), FmStatus> {
+    pub(super) fn register_or_replace(
+        &self,
+        contribution: Contribution,
+        same: fn(&Contribution) -> bool,
+    ) -> Result<(), FmStatus> {
         let mut registry = self.registry();
         let translated = self.strings.translated(&contribution);
         match registry.get(contribution.id()) {
@@ -167,6 +171,7 @@ pub(super) unsafe extern "C" fn register_profile(host: *mut c_void, profile: *co
                 group_by: group_by.to_owned(),
                 view: p.view,
                 flags: p.flags,
+                offers: super::level::offers(ctx, &p)?,
             };
             ctx.register_or_replace(Contribution::Profile(profile), |c| matches!(c, Contribution::Profile(_)))
         })()

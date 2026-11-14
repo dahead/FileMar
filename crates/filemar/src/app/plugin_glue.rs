@@ -108,8 +108,8 @@ impl Root {
     }
 }
 
-/// The plugin entries of a context menu opened on `target` in `root`'s window; `on` is what they run on (`None`: the
-/// active list).
+/// The plugin entries of a context menu opened on `target` in `root`'s window, in the plugins' submenus; `on` is
+/// what they run on (`None`: the active list).
 pub(super) fn menu_entries(
     root: &WeakEntity<Root>,
     target: MenuTarget<'_>,
@@ -117,8 +117,32 @@ pub(super) fn menu_entries(
     cx: &gpui::App,
 ) -> Vec<MenuEntry> {
     let shared = Shared::get(cx);
-    let commands = shared.plugins.contributions.menu_commands(target);
-    commands.into_iter().map(|c| command_entry(c, &shared.settings.shortcuts, root, on.clone(), cx)).collect()
+    let placed = placed(target, on, root, cx);
+    super::plugin_menus::nest(&shared.plugins.ui, placed)
+}
+
+/// The entries of the drop-down of `plugin`'s button whose menu is `menu`, run on the active list.
+pub(super) fn dropdown_entries(root: &WeakEntity<Root>, plugin: &str, menu: &str, cx: &gpui::App) -> Vec<MenuEntry> {
+    let placed = placed(MenuTarget::Dropdown(plugin), None, root, cx);
+    super::plugin_menus::dropdown(&Shared::get(cx).plugins.ui, menu, placed)
+}
+
+/// The plugin entries that belong in the menu of `target`, each with the menu its plugin shows it in.
+fn placed(
+    target: MenuTarget<'_>,
+    on: Option<Target>,
+    root: &WeakEntity<Root>,
+    cx: &gpui::App,
+) -> Vec<super::plugin_menus::Placed> {
+    let shared = Shared::get(cx);
+    let hits = shared.plugins.contributions.menu_hits(target);
+    hits.into_iter()
+        .map(|hit| super::plugin_menus::Placed {
+            plugin: hit.command.plugin.clone(),
+            parent: hit.parent.to_owned(),
+            entry: command_entry(hit.command, &shared.settings.shortcuts, root, on.clone(), cx),
+        })
+        .collect()
 }
 
 /// Tools → Plugins: every plugin command, in a submenu per plugin when there are several plugins.
@@ -148,8 +172,14 @@ pub(super) fn tools_menu(root: &WeakEntity<Root>, cx: &gpui::App) -> Option<Menu
     Some(MenuEntry::Submenu { label: t("Plugins").into(), entries })
 }
 
-/// The plugins' entries of menu bar menu `menu`.
-pub(super) fn menu_bar_entries(root: &WeakEntity<Root>, menu: crate::commands::Menu, cx: &gpui::App) -> Vec<MenuEntry> {
+/// The plugins' entries of menu bar menu `menu`, in their submenus: in a level of a plugin's root (`level`) the
+/// entries its profile names, elsewhere those no profile names.
+pub(super) fn menu_bar_entries(
+    root: &WeakEntity<Root>,
+    menu: crate::commands::Menu,
+    level: Option<&crate::plugins::vfs::offers::Offered>,
+    cx: &gpui::App,
+) -> Vec<MenuEntry> {
     use crate::commands::Menu;
     use filemar_plugin_api::abi::*;
     let flag = match menu {
@@ -165,12 +195,22 @@ pub(super) fn menu_bar_entries(root: &WeakEntity<Root>, menu: crate::commands::M
     };
     let shared = Shared::get(cx);
     let plugins = &shared.plugins;
-    plugins
+    let here = |item: &&crate::plugins::ui::PluginMenuBarItem| match level {
+        Some(o) => item.plugin == o.plugin && o.profile.offers.menu_bar_items.contains(&item.id),
+        None => !crate::plugins::vfs::profiles::names(&item.plugin, &item.id, |o| &o.menu_bar_items),
+    };
+    let placed = plugins
         .ui
         .menu_items(flag)
-        .filter_map(|item| plugins.contributions.command(&item.command))
-        .map(|c| command_entry(c, &shared.settings.shortcuts, root, None, cx))
-        .collect()
+        .filter(here)
+        .filter_map(|item| Some((item, plugins.contributions.command(&item.command)?)))
+        .map(|(item, c)| super::plugin_menus::Placed {
+            plugin: item.plugin.clone(),
+            parent: item.parent.clone(),
+            entry: command_entry(c, &shared.settings.shortcuts, root, None, cx),
+        })
+        .collect();
+    super::plugin_menus::nest(&plugins.ui, placed)
 }
 
 /// A menu entry that runs a plugin command (description as tooltip, shortcut in effect).

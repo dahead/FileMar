@@ -3,14 +3,14 @@
 
 use super::{FmStr, FmStrList};
 
-/// A button that runs one of the plugin's commands; its tooltip is the command's title with its shortcut (and the
+/// A button that runs one of the plugin's commands (or opens its drop-down); its tooltip is the command's title with its shortcut (and the
 /// command's description).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmButton {
     pub size: usize,
     pub id: FmStr,
-    /// Id of a command of this plugin.
+    /// Id of a command of this plugin; empty (API 0.9): the button only opens its drop-down (`menu`).
     pub command: FmStr,
     /// Id of a toolbar of this plugin ([`FmToolbar`]); empty: the command bar (after filemar's own buttons).
     pub toolbar: FmStr,
@@ -18,6 +18,11 @@ pub struct FmButton {
     pub icon: FmStr,
     /// Text on the button (next to the icon); empty: none, or the command's title when there is no icon.
     pub label: FmStr,
+    /// Id of one of the plugin's menus ([`super::FmMenu`], API 0.9): the button has a drop-down with the entries
+    /// registered for it ([`super::FmHostApi::register_dropdown_item`]). With a command the button runs it and a
+    /// small arrow next to it opens the drop-down; with an empty `command` the whole button opens it. Empty: no
+    /// drop-down.
+    pub menu: FmStr,
 }
 
 /// A toolbar of the plugin's own: a row of its buttons below the command bar. View → Toolbars shows and hides it.
@@ -50,6 +55,8 @@ pub struct FmMenuBarItem {
     pub command: FmStr,
     /// `MENUBAR_*`.
     pub menu: u32,
+    /// Id of one of the plugin's menus ([`super::FmMenu`], API 0.9) the entry is shown in; empty: `menu` itself.
+    pub parent: FmStr,
 }
 
 /// An item at the right end of the status bar of every window: an icon and / or a short text; a click runs a

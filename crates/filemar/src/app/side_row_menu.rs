@@ -54,6 +54,9 @@ impl Entries {
 
 impl Root {
     pub(super) fn side_menu(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        if crate::sidebar::PluginRow::favorite(row) {
+            return self.node_favorite_menu(row, cx);
+        }
         let path = row.path.clone();
         let volume = Root::volume_entries(&path, &cx.weak_entity(), cx);
         if virtual_folder::mount_device(&path).is_some() {

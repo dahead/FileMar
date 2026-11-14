@@ -9,7 +9,7 @@ use filemar_core::tr_mark;
 use gpui::{App, Context};
 
 /// "Sort by" entries of the plugins' sortable columns for the active list.
-pub(super) fn sort_entries(root: &Root, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+pub(super) fn sort_entries(root: &Root, cx: &App) -> Vec<MenuEntry> {
     let Some(list) = root.active_list() else { return Vec::new() };
     let columns = Shared::get(cx).plugins.view.columns().clone();
     let l = list.read(cx);

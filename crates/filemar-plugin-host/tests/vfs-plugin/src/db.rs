@@ -29,6 +29,8 @@ pub fn register(host: &Host) -> Result<(), Error> {
         id: "tables",
         fields: &["rows", "owner"],
         type_column: true,
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
         ..Profile::default()
     })?;
     host.register_profile(&Profile {
@@ -36,6 +38,8 @@ pub fn register(host: &Host) -> Result<(), Error> {
         fields: &["amount", "when"],
         sort: "amount",
         descending: true,
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
         ..Profile::default()
     })?;
     host.register_root(&Root {

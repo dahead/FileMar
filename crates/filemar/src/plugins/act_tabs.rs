@@ -160,8 +160,12 @@ pub fn terminal_send(list: &ListRef, text: String, cx: &mut App) -> Reply {
         .unwrap_or(Reply::NOT_FOUND)
 }
 
-/// Adds or removes a favorite folder or file, or a pinned folder (the system's where it has them).
+/// Adds or removes a favorite folder, file or node, or a pinned folder (the system's where it has them).
 pub fn favorite(path: String, kind: u32, on: bool, cx: &mut App) -> Reply {
+    // A node is a favorite of its own kind (API 0.9).
+    if filemar_core::virtual_folder::vfs_level(std::path::Path::new(&path)).is_some() {
+        return crate::app::node_favorites::set_by_plugin(path, on, cx);
+    }
     let kind = match kind {
         FAVORITE_FOLDER => Kind::FavoriteFolders,
         FAVORITE_FILE => Kind::FavoriteFiles,

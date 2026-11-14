@@ -95,7 +95,13 @@ pub(super) unsafe extern "C" fn set_favorite(host: *mut c_void, path: FmStr, kin
     // SAFETY: as `open_with`.
     status(unsafe {
         (|| {
-            let path = super::args::real(required(path)?)?.to_owned();
+            // A node (API 0.9) is a favorite of its own, never a pinned folder.
+            let path = required(path)?;
+            let node = filemar_core::virtual_folder::vfs_level(std::path::Path::new(path)).is_some();
+            if node && kind == FAVORITE_PINNED {
+                return Err(FmStatus::UNSUPPORTED);
+            }
+            let path = path.to_owned();
             context(host).ask(Query::Favorite { path, kind, on: on == 1 }).map(drop)
         })()
     })

@@ -2,8 +2,8 @@
 //! the reads that lists share ([`jobs`]), what containers say about themselves ([`levels`]), their profiles
 //! ([`profiles`]), the plugins' node types ([`types`]), the types of the containers lists show ([`kinds`]), what
 //! nodes hold ([`stream`]), filemar's copies of fetched nodes ([`cache`]), the operations the user starts on
-//! nodes ([`ops`]), the nodes as filemar's copy and move see them ([`transfers`]) and the nodes opened in other
-//! programs ([`opened`]).
+//! nodes ([`ops`]), the nodes as filemar's copy and move see them ([`transfers`]), the nodes opened in other
+//! programs ([`opened`]) and what a level offers around it ([`offers`]).
 
 pub mod address;
 pub mod cache;
@@ -14,6 +14,7 @@ pub mod held;
 pub mod jobs;
 pub mod kinds;
 pub mod levels;
+pub mod offers;
 pub mod opened;
 pub mod ops;
 pub mod profiles;

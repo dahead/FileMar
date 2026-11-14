@@ -20,6 +20,10 @@ struct MenuBuilder<'a> {
     last_group: Option<u8>,
     /// For check marks that depend on the window (full screen).
     window: Option<&'a Window>,
+    /// What the level of a plugin's root offers while the list shows one: its commands only.
+    level: Option<crate::plugins::vfs::offers::Offered>,
+    /// The menu of selected nodes: commands their types do not allow are left out, not disabled.
+    nodes: bool,
 }
 
 impl MenuBuilder<'_> {
@@ -33,7 +37,7 @@ impl MenuBuilder<'_> {
     /// One command with its shortcut, enabled state and check mark (sort, view, favorite).
     fn command_entry(&self, command: &Command) -> MenuEntry {
         let (entity, cmd) = (self.entity.clone(), command.id);
-        let mut entry = MenuEntry::item(command.text(), move |window, cx| {
+        let mut entry = MenuEntry::item(self.root.command_text(cmd, self.cx), move |window, cx| {
             entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
         })
         .shortcut(command.shortcut_label_in(self.root.second.is_some()))
@@ -46,9 +50,17 @@ impl MenuBuilder<'_> {
         entry
     }
 
+    /// Whether `command` is in this menu: ready, offered where the list is, and for selected nodes allowed by
+    /// their types.
+    fn shows(&self, command: &Command) -> bool {
+        command.shown()
+            && self.level.as_ref().is_none_or(|o| self.root.offered_by(o, command.id, self.cx))
+            && (!self.nodes || self.root.command_enabled(command.id, self.cx))
+    }
+
     fn entry(&mut self, group: u8, cmd: Cmd) {
         let command = Command::get(cmd);
-        if !command.shown() {
+        if !self.shows(command) {
             return;
         }
         self.separator_for(group);
@@ -68,14 +80,18 @@ impl MenuBuilder<'_> {
 
     fn submenu_of(&mut self, group: u8, label: &'static str, filter: impl Fn(&Command) -> bool) {
         let entries: Vec<MenuEntry> =
-            COMMANDS.iter().filter(|c| c.shown() && filter(c)).map(|c| self.command_entry(c)).collect();
+            COMMANDS.iter().filter(|c| filter(c) && self.shows(c)).map(|c| self.command_entry(c)).collect();
         if !entries.is_empty() {
             self.push(group, MenuEntry::Submenu { label: t(label).into(), entries });
         }
     }
 
-    /// The custom commands meant for the context menu that apply to the selection (or the folder).
+    /// The custom commands meant for the context menu that apply to the selection (or the folder); none in a
+    /// plugin's level, whose nodes no program opens.
     fn custom_entries(&mut self, group: u8) {
+        if self.level.is_some() {
+            return;
+        }
         let commands = &Shared::get(self.cx).settings.custom_commands;
         for (i, command) in commands.iter().enumerate() {
             if command.in_context_menu && self.root.custom_applies(command, self.cx) {
@@ -98,14 +114,18 @@ impl MenuBuilder<'_> {
         let selected = if items { list.selected_items() } else { Vec::new() };
         let node_types = if items { list.selected_node_types() } else { Vec::new() };
         let nodes_of = filemar_core::virtual_folder::vfs_level(list.folder()).map(|level| level.plugin);
-        let target = match items {
-            false => MenuTarget::Background,
+        let level = self.level.as_ref();
+        let level_items = level.map(|o| (o.plugin.as_str(), &o.profile.offers.background_items[..]));
+        let target = match (items, level_items) {
+            // A level's background holds the entries its profile names.
+            (false, Some((plugin, items))) => MenuTarget::LevelBackground { plugin, items },
+            (false, None) => MenuTarget::Background,
             // Nodes are their plugin's: its entries for their node types.
-            true if nodes_of.is_some() => MenuTarget::Nodes { plugin: nodes_of.unwrap_or(""), types: &node_types },
-            true if filemar_core::virtual_folder::is_this_pc(list.folder()) => {
+            (true, _) if nodes_of.is_some() => MenuTarget::Nodes { plugin: nodes_of.unwrap_or(""), types: &node_types },
+            (true, _) if filemar_core::virtual_folder::is_this_pc(list.folder()) => {
                 MenuTarget::Drive(super::plugin_glue::drives_flag(&selected, self.cx))
             }
-            true => MenuTarget::Items(&selected),
+            (true, _) => MenuTarget::Items(&selected),
         };
         for entry in super::plugin_glue::menu_entries(&self.entity.downgrade(), target, None, self.cx) {
             self.push(group, entry);
@@ -131,7 +151,16 @@ impl Root {
         if has_selection {
             self.prefetch_open_with(cx);
         }
+        let entries = self.list_menu_entries(window, cx);
+        self.open_menu(entries, at, window, cx);
+    }
+
+    /// The entries of the list's context menu: the item menu with a selection, the folder menu without.
+    pub(super) fn list_menu_entries(&self, window: &Window, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let has_selection = self.active_list().is_some_and(|l| l.read(cx).has_selection());
         let open_with = if has_selection { self.open_with_submenu(cx) } else { None };
+        let level = self.level_offers(cx);
+        let nodes = has_selection && self.active_list().is_some_and(|l| l.read(cx).has_selected_nodes());
         let mut menu = MenuBuilder {
             root: self,
             entity: cx.entity(),
@@ -139,14 +168,15 @@ impl Root {
             entries: Vec::new(),
             last_group: None,
             window: Some(window),
+            level,
+            nodes,
         };
         if has_selection {
             menu.item_menu(open_with);
         } else {
             menu.background_menu();
         }
-        let entries = menu.entries;
-        self.open_menu(entries, at, window, cx);
+        menu.entries
     }
 
     /// The Menu key or Shift+F10 opens the list's context menu under the cursor row (near the top left of the list
@@ -224,7 +254,7 @@ impl MenuBuilder<'_> {
         let (folders, count, files, zips) =
             (list.selected_folders(), list.selected_count(), list.selected_files(), list.selected_archives());
         // The double click action, in bold (Explorer).
-        if Command::get(Cmd::Open).shown() {
+        if self.shows(Command::get(Cmd::Open)) {
             self.separator_for(0);
             let entry = self.command_entry(Command::get(Cmd::Open)).bold();
             self.entries.push(entry);
@@ -235,7 +265,7 @@ impl MenuBuilder<'_> {
             self.entry(0, Cmd::OpenInNewWindow);
         }
         match open_with {
-            Some(submenu) if Command::get(Cmd::OpenWith).shown() => self.push(0, submenu),
+            Some(submenu) if self.shows(Command::get(Cmd::OpenWith)) => self.push(0, submenu),
             _ => self.entry(0, Cmd::OpenWith),
         }
         self.entry(0, Cmd::QuickLook);
@@ -333,10 +363,13 @@ impl MenuBuilder<'_> {
         self.entry(1, Cmd::Paste);
         self.submenu(1, tr_mark!("Paste special"));
         if self.root.in_node_list(self.cx) {
-            // What can be created in a plugin's container are the node types its type lists.
+            // What can be created in a plugin's container are the node types its type lists, or what its plugin
+            // makes in the place of "New".
             let entries = self.root.new_node_entries(&self.entity, self.cx);
             if !entries.is_empty() {
                 self.push(1, MenuEntry::Submenu { label: t("New").into(), entries });
+            } else if self.root.takeover_key(Cmd::NewFolder, self.cx).is_some() {
+                self.entry(1, Cmd::NewFolder);
             }
         } else {
             self.submenu_of(1, tr_mark!("New"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));

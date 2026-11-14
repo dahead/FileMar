@@ -66,7 +66,14 @@ pub fn register(host: &Host) -> Result<(), Error> {
     host.register_field(&field("xfer-changed", "Changed", FieldKind::Changed))?;
     host.register_field(&field("xfer-created", "Created", FieldKind::Created))?;
     let fields = &["xfer-length", "xfer-changed", "xfer-created"];
-    host.register_profile(&Profile { id: "xfer-plain", fields, view: Some(View::Details), ..Profile::default() })?;
+    host.register_profile(&Profile {
+        id: "xfer-plain",
+        fields,
+        view: Some(View::Details),
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
+        ..Profile::default()
+    })?;
     let mut tree = lock(&TREE);
     tree.clear();
     tree.insert(chain(&["docs"]), Held { container: true, ..Held::default() });

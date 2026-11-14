@@ -155,8 +155,13 @@ impl Root {
     }
 
     /// The entries of "New" while the active list shows a plugin's container: one per node type the container's
-    /// type lists, named by the type's label; none elsewhere. `root` is this window.
+    /// type lists, named by the type's label; none elsewhere, and none where the level's profile does not offer
+    /// "New" or its plugin takes it over. `root` is this window.
     pub(super) fn new_node_entries(&self, root: &Entity<Root>, cx: &App) -> Vec<MenuEntry> {
+        // Only where the level offers "New" and its plugin did not take it over.
+        if !self.command_offered(Cmd::NewFolder, cx) || self.takeover_key(Cmd::NewFolder, cx).is_some() {
+            return Vec::new();
+        }
         let types = self.node_list(cx).map(|list| list.read(cx).creatable_nodes()).unwrap_or_default();
         let entry = |(node_type, label): (String, String)| {
             let root = root.clone();

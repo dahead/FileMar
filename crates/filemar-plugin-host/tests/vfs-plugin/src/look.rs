@@ -44,7 +44,14 @@ pub fn register(host: &Host) -> Result<(), Error> {
     host.register_node_type(&NodeType { can_write: true, can_seek: true, ..note })?;
     host.register_node_type(&NodeType { id: "sealed", label: "Sealed note", can_read: false, ..note })?;
     host.register_field(&Field { id: "look-words", title: "Words", kind: FieldKind::Number, ..Field::default() })?;
-    host.register_profile(&Profile { id: "notes", fields: &["look-words"], type_column: true, ..Profile::default() })?;
+    host.register_profile(&Profile {
+        id: "notes",
+        fields: &["look-words"],
+        type_column: true,
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
+        ..Profile::default()
+    })?;
     host.register_root(&Root {
         id: ROOT,
         title: "Look",

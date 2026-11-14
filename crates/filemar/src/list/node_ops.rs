@@ -8,6 +8,7 @@ use super::FileList;
 use crate::plugins::vfs::ops::NodeOp;
 use crate::plugins::vfs::types;
 use filemar_core::i18n::t;
+use filemar_core::places::FavoriteNode;
 use filemar_core::virtual_folder;
 use filemar_plugin_api::abi::{
     CAN_ACTIVATE, CAN_COPY, CAN_DELETE, CAN_MOVE, CAN_SEARCH, HAS_TRASH, NODE_TYPE_CONTAINER, ROLE_FILE,
@@ -98,6 +99,31 @@ impl FileList {
     pub fn selected_node_paths(&self) -> Vec<PathBuf> {
         let nodes = self.sel.in_order(&self.view).filter(|&i| self.is_virtual_entry(i as usize));
         nodes.filter_map(|i| self.entry_path(i as usize)).collect()
+    }
+
+    /// The selected nodes as favorites: their paths, labels and node types.
+    pub fn selected_node_favorites(&self) -> Vec<FavoriteNode> {
+        let entries = &self.level.entries;
+        let nodes = self.sel.in_order(&self.view).map(|i| i as usize);
+        nodes
+            .filter(|&i| i < entries.len() && self.is_virtual_entry(i))
+            .filter_map(|i| {
+                let path = self.entry_path(i)?.to_string_lossy().into_owned();
+                let (label, node_type) = (self.listing.name(i).to_owned(), entries.node_type(i).to_owned());
+                Some(FavoriteNode { path, label, node_type })
+            })
+            .collect()
+    }
+
+    /// The shown container of a plugin as a favorite: named as its tab is.
+    pub fn container_favorite(&self) -> Option<FavoriteNode> {
+        if !self.in_vfs_level() {
+            return None;
+        }
+        let path = self.folder.to_string_lossy().into_owned();
+        let described = crate::plugins::vfs::levels::get(&path).map(|d| d.title).filter(|t| !t.is_empty());
+        let label = described.unwrap_or_else(|| crate::tabs::folder_title(&self.folder).into_owned());
+        Some(FavoriteNode { path, label, node_type: self.level.head.container_type.clone() })
     }
 
     /// The label of the first selected item (what a confirmation names).

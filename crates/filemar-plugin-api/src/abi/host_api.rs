@@ -183,7 +183,9 @@ pub struct FmHostApi {
     /// Types `text` into the active terminal of the tab `list` names (a terminal tab, or the tab's terminal panel)
     /// as if the user typed it (`"\r"` runs a line). `NOT_FOUND` when it has none. Blocks.
     pub terminal_send: unsafe extern "C" fn(host: *mut c_void, list: *const FmListRef, text: FmStr) -> FmStatus,
-    /// Adds (`on` 1) or removes (`on` 0) `path` as a favorite of the kind `FAVORITE_*`. Blocks.
+    /// Adds (`on` 1) or removes (`on` 0) `path` as a favorite of the kind `FAVORITE_*`. Blocks. The path of a node
+    /// (API 0.9) adds it to the favorites with its label and type once its plugin said what it is (`kind`
+    /// `FAVORITE_FOLDER` or `FAVORITE_FILE`; `FAVORITE_PINNED` is `UNSUPPORTED`).
     pub set_favorite: unsafe extern "C" fn(host: *mut c_void, path: FmStr, kind: u32, on: u32) -> FmStatus,
     /// Shows the preview of the file `path`: `PREVIEW_*`.
     pub show_preview: unsafe extern "C" fn(host: *mut c_void, path: FmStr, place: u32) -> FmStatus,
@@ -450,6 +452,13 @@ pub struct FmHostApi {
     /// A section of the navigation pane that shows the children of one of the plugin's nodes; see
     /// [`FmNodeSection`].
     pub register_node_section: unsafe extern "C" fn(host: *mut c_void, section: *const FmNodeSection) -> FmStatus,
+    // ---- Menus and levels (API 0.9, [`level`]) ----
+    /// A menu of the plugin's own: a submenu or a button's drop-down; see [`FmMenu`]. Its parent must be registered
+    /// (`NOT_FOUND`); a parent that would make a loop or nest deeper than [`MENU_DEPTH_MAX`] is
+    /// `INVALID_ARGUMENT`.
+    pub register_menu: unsafe extern "C" fn(host: *mut c_void, menu: *const FmMenu) -> FmStatus,
+    /// An entry of the drop-down of a button: `parent` names the button's menu or one nested in it.
+    pub register_dropdown_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmMenuEntry) -> FmStatus,
 }
 
 /// A file operation of API 0.9 ([`ops`]): what it works on, the options every operation takes (null: the

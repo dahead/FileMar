@@ -106,6 +106,8 @@ grown!(
     FmPluginApi => children,
     FmIcon => dark,
     FmDocLine => image,
+    FmButton => menu,
+    FmMenuBarItem => parent,
 );
 
 growable!(
@@ -175,7 +177,6 @@ growable!(
     FmStatRequest,
     FmValue,
     FmWriteRequest,
-    FmButton,
     FmClipboard,
     FmColumn,
     FmCommand,
@@ -195,7 +196,7 @@ growable!(
     FmListInfo,
     FmListRef,
     FmMark,
-    FmMenuBarItem,
+    FmMenu,
     FmMenuItem,
     FmNavigate,
     FmProfile,
@@ -211,6 +212,7 @@ growable!(
     FmSidebarSection,
     FmStatusItem,
     FmTabAction,
+    FmTakeover,
     FmTabInfo,
     FmTheme,
     FmToolbar,

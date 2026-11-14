@@ -98,10 +98,13 @@ impl Strings {
                     *label = t(label);
                 }
             }
-            Contribution::MenuItem { .. }
-            | Contribution::MenuBarItem { .. }
-            | Contribution::Icon(_)
-            | Contribution::Profile(_) => {}
+            Contribution::Menu(m) => m.title = t(&m.title),
+            Contribution::Profile(p) => {
+                for takeover in &mut p.offers.takeovers {
+                    takeover.title = t(&takeover.title);
+                }
+            }
+            Contribution::MenuItem { .. } | Contribution::MenuBarItem { .. } | Contribution::Icon(_) => {}
         }
         c
     }

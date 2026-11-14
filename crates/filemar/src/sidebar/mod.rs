@@ -113,6 +113,17 @@ impl PluginRow {
         self.node_type.as_ref().map_or(0, |id| crate::plugins::vfs::types::capabilities(&self.plugin, id))
     }
 
+    /// The icon of the row's node type, for a node whose entry brings none (a favorite).
+    pub fn type_icon(&self, view: &crate::plugins::view::ViewContributions) -> Option<crate::icons::IconSet> {
+        let id = crate::plugins::vfs::types::get(&self.plugin, self.node_type.as_deref()?)?.icon.clone();
+        (!id.is_empty()).then(|| view.icon(&self.plugin, &id).cloned()).flatten()
+    }
+
+    /// A favorite node: opened like its plugin's `open`.
+    pub fn favorite(row: &Row) -> bool {
+        row.section == Section::Favorites && row.plugin.is_some()
+    }
+
     /// The entry's dot color in a light or dark theme.
     pub fn color(&self, dark: bool) -> Option<gpui::Rgba> {
         if dark { self.color_dark.or(self.color) } else { self.color }
@@ -383,7 +394,26 @@ fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
         Row { file: true, ..plain_row(Section::Favorites, name, path) }
     });
     let folders = settings.favorites.iter().filter(shown).map(|p| folder_row(Section::Favorites, PathBuf::from(p)));
-    folders.chain(files).collect()
+    folders.chain(files).chain(settings.favorite_nodes.iter().map(node_favorite_row)).collect()
+}
+
+/// A plugin's node among the favorites: its label, the icon of its type; a click opens it like the plugin's
+/// `open` (a container in the list, any other node activated).
+fn node_favorite_row(node: &filemar_core::places::FavoriteNode) -> Row {
+    let path = PathBuf::from(&node.path);
+    let plugin = filemar_core::virtual_folder::vfs_level(&path).map(|l| l.plugin.to_owned()).unwrap_or_default();
+    let entry = PluginRow {
+        section: 0,
+        plugin,
+        tooltip: SharedString::default(),
+        icon: None,
+        color: None,
+        color_dark: None,
+        node_type: Some(node.node_type.clone()),
+        container: true,
+        has_children: false,
+    };
+    Row { plugin: Some(std::sync::Arc::new(entry)), ..plain_row(Section::Favorites, node.label.clone().into(), path) }
 }
 
 /// The platform's locations of `group`.

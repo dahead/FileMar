@@ -72,14 +72,16 @@ impl Root {
         self.menu_bar.alt_down = window.modifiers().alt;
     }
 
-    /// The menus shown in the bar, in order.
-    fn bar_menus() -> impl Iterator<Item = Menu> {
-        Menu::ALL.into_iter().filter(|&menu| COMMANDS.iter().any(|c| c.shown() && c.menu == menu))
+    /// The menus shown in the bar, in order: those with a command shown here.
+    fn bar_menus(&self, cx: &App) -> Vec<Menu> {
+        let level = self.level_offers(cx);
+        let shown = |c: &Command| c.shown() && level.as_ref().is_none_or(|o| self.offered_by(o, c.id, cx));
+        Menu::ALL.into_iter().filter(|&menu| COMMANDS.iter().any(|c| c.menu == menu && shown(c))).collect()
     }
 
     /// The menu `step` places after (`+1`) or before (`-1`) `menu` in the bar, wrapping around.
-    fn bar_neighbor(menu: Menu, next: bool) -> Menu {
-        let menus: Vec<Menu> = Self::bar_menus().collect();
+    fn bar_neighbor(&self, menu: Menu, next: bool, cx: &App) -> Menu {
+        let menus = self.bar_menus(cx);
         let n = menus.len().max(1);
         let i = menus.iter().position(|&m| m == menu).unwrap_or(0);
         menus.get(if next { (i + 1) % n } else { (i + n - 1) % n }).copied().unwrap_or(menu)
@@ -92,7 +94,7 @@ impl Root {
             return;
         }
         self.menu_bar.open = true;
-        self.menu_bar.keyboard = Self::bar_menus().next();
+        self.menu_bar.keyboard = self.bar_menus(cx).first().copied();
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -122,7 +124,7 @@ impl Root {
         }
         match e.keystroke.key.as_str() {
             "left" | "right" => {
-                self.menu_bar.keyboard = Some(Self::bar_neighbor(menu, e.keystroke.key == "right"));
+                self.menu_bar.keyboard = Some(self.bar_neighbor(menu, e.keystroke.key == "right", cx));
                 cx.notify();
             }
             "down" | "up" | "enter" | "space" => self.open_bar_menu(menu, true, window, cx),
@@ -139,7 +141,7 @@ impl Root {
 
     pub(super) fn menu_bar(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut bar = div().flex().flex_none().items_center().h(px(m::MENU_BAR_HEIGHT)).px(px(4.0)).bg(p.layer);
-        for menu in Self::bar_menus() {
+        for menu in self.bar_menus(cx) {
             let open = self.menu_bar.menu.as_ref().filter(|(m, _, _)| *m == menu).map(|(_, e, _)| e.clone());
             let is_open = open.is_some() || self.menu_bar.keyboard == Some(menu);
             bar = bar.child(
@@ -197,7 +199,10 @@ impl Root {
             }
         });
         let sub = cx.subscribe_in(&popup, window, move |root, _, e: &MenuEvent, window, cx| match e {
-            MenuEvent::Neighbor(next) => root.open_bar_menu(Self::bar_neighbor(menu, *next), true, window, cx),
+            MenuEvent::Neighbor(next) => {
+                let neighbor = root.bar_neighbor(menu, *next, cx);
+                root.open_bar_menu(neighbor, true, window, cx);
+            }
             MenuEvent::Escape => {
                 root.menu_bar.menu = None;
                 root.menu_bar.open = true;
@@ -219,10 +224,12 @@ impl Root {
         cx.notify();
     }
 
-    /// The entries of `menu`: its commands in table order, separators between groups, submenus.
+    /// The entries of `menu`: its commands shown here in table order, separators between groups, submenus.
     pub fn menu_entries(&self, menu: Menu, window: &Window, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let level = self.level_offers(cx);
+        let shown = |c: &Command| c.shown() && level.as_ref().is_none_or(|o| self.offered_by(o, c.id, cx));
         let items: Vec<&Command> =
-            COMMANDS.iter().filter(|c| c.shown() && c.menu == menu && !self.entry_hidden(c.id)).collect();
+            COMMANDS.iter().filter(|c| c.menu == menu && shown(c) && !self.entry_hidden(c.id)).collect();
         let mut out = Vec::with_capacity(items.len() + 8);
         let mut last_group = None;
         let mut i = 0;
@@ -256,7 +263,7 @@ impl Root {
     pub fn command_entry(&self, cmd: Cmd, window: &Window, cx: &mut Context<Self>) -> MenuEntry {
         let entity = cx.entity();
         let command = Command::get(cmd);
-        let mut entry = MenuEntry::item(command.text(), move |window, cx| {
+        let mut entry = MenuEntry::item(self.command_text(cmd, cx), move |window, cx| {
             entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
         })
         .shortcut(command.shortcut_label_in(self.second.is_some()))

@@ -7,7 +7,7 @@
 
 use filemar_plugin_api::{
     Address, Command, Error, Event, Field, FieldKind, FileOperation, Host, Invocation, JobShow, ListColumn, ListRef,
-    Mark, MenuPlace, OperationOptions, SelectIn, SelectMode, Value,
+    Mark, MenuEntry, MenuPlace, OperationOptions, SelectIn, SelectMode, Value,
 };
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -29,7 +29,8 @@ pub fn register(host: &Host) -> Result<(), Error> {
     host.register_field(&Field { id: SIZE, title: "Recut size", kind: FieldKind::Size, ..Field::default() })?;
     host.register_field(&Field { id: STATE, title: "Recut state", ..Field::default() })?;
     host.register_mark(&Mark { id: MARK, column: STATE, text: "R", label: "Recut", ..Mark::default() })?;
-    host.register_menu_entry("recut-for-files", "recut-menu", MenuPlace::Nodes(&[filemar_plugin_api::files::FILE]))?;
+    let entry = MenuEntry { id: "recut-for-files", command: "recut-menu", ..MenuEntry::default() };
+    host.register_menu_entry(&entry, MenuPlace::Nodes(&[filemar_plugin_api::files::FILE]))?;
     host.register_node_section("recut-section", "VFS nodes", &Address::root(crate::fs::ROOT))
 }
 

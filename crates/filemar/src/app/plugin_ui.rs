@@ -36,15 +36,22 @@ impl Root {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let buttons: Vec<PluginButton> = Shared::get(cx).plugins.ui.command_bar().cloned().collect();
+        let buttons = self.command_bar_buttons(&Shared::get(cx).plugins.ui, cx);
         buttons.iter().map(|b| self.plugin_button(b, p, window, cx)).collect()
     }
 
+    /// A plugin's button: it runs its command, opens its drop-down (a button without a command), or both – the
+    /// drop-down then opens from an arrow next to it.
     fn plugin_button(&self, b: &PluginButton, p: &Palette, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let shared = Shared::get(cx);
         let plugins = &shared.plugins;
-        let command = plugins.contributions.command(&b.command);
-        let title = command.map_or_else(|| b.command.clone(), |c| c.title.clone());
+        let command = b.runs().and_then(|key| plugins.contributions.command(key));
+        let menu = (!b.menu.is_empty()).then(|| plugins.ui.menu(&b.plugin, &b.menu)).flatten();
+        let title = match (command, menu) {
+            (Some(c), _) => c.title.clone(),
+            (None, Some(m)) => m.title.clone(),
+            (None, None) => b.command.clone(),
+        };
         let mut tip = match command.and_then(|c| plugins.contributions.shortcut(c, &shared.settings.shortcuts)) {
             Some(keys) => format!("{title}  {}", crate::commands::keymap::label(keys)),
             None => title.clone(),
@@ -55,7 +62,7 @@ impl Root {
         let icon = (!b.icon.is_empty()).then(|| plugins.view.icon(&b.plugin, &b.icon)).flatten();
         let icon = icon.map(|set| set.at(m::ICON_SMALL, window.scale_factor(), p.dark));
         let mut item = Item::icon(SharedString::from(format!("plugin-{}-{}", b.plugin, b.id)), Glyph::New)
-            .enabled(command.is_some())
+            .enabled(command.is_some() || (b.runs().is_none() && menu.is_some()))
             .tooltip(tip);
         item.glyph = None;
         let size = (m::ICON_SMALL * window.scale_factor()).round();
@@ -64,18 +71,36 @@ impl Root {
         if !label.is_empty() {
             item.label = Some(label.into());
         }
+        let drop = menu.map(|_| {
+            let id = super::toolbar::plugin_menu_id(&b.plugin, &b.id);
+            (id, super::toolbar::DropDown::Plugin(b.plugin.clone(), b.menu.clone()))
+        });
         let (key, enabled) = (b.command.clone(), item.enabled);
-        toolbar::button(item, p)
-            .on_click(cx.listener(move |root, _, _, cx| {
-                if enabled {
-                    root.run_plugin_command(&key, None, cx);
-                }
-            }))
-            .into_any_element()
+        match drop {
+            // Only a drop-down: the whole button opens it.
+            Some((id, drop)) if b.runs().is_none() => {
+                self.drop_down(id, item.dropdown(), drop, p, cx).into_any_element()
+            }
+            drop => {
+                let run = toolbar::button(item, p).on_click(cx.listener(move |root, _, _, cx| {
+                    if enabled {
+                        root.run_plugin_command(&key, None, cx);
+                    }
+                }));
+                let Some((id, drop)) = drop else { return run.into_any_element() };
+                let mut arrow = Item::icon(SharedString::from(id), Glyph::Chevron).tooltip(t("More"));
+                (arrow.glyph, arrow.dropdown) = (None, true);
+                let arrow = self.drop_down(id, arrow, drop, p, cx).min_w(px(m::TOOL_CHEVRON + 8.0));
+                div().flex().items_center().child(run).child(arrow).into_any_element()
+            }
+        }
     }
 
     /// The row of the plugins' own toolbars below the command bar; `None` when none is shown.
     pub(super) fn plugin_toolbars(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.plugin_toolbars_shown(cx) {
+            return None;
+        }
         let shared = Shared::get(cx);
         let ui = &shared.plugins.ui;
         let hidden = &shared.settings.hidden_plugin_toolbars;
@@ -110,10 +135,10 @@ impl Root {
         Some(row.border_t_1().border_color(p.divider).into_any_element())
     }
 
-    /// The plugins' status bar items (right end of the status bar).
+    /// The plugins' status bar items (right end of the status bar): in a plugin's level those its profile names.
     pub(super) fn plugin_status_items(&self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let plugins = &Shared::get(cx).plugins;
-        let items = plugins.ui.status_items().to_vec();
+        let items = self.status_items_here(&plugins.ui, cx);
         items
             .into_iter()
             .map(|s| {

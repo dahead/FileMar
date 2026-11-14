@@ -67,7 +67,13 @@ pub fn register(host: &Host) -> Result<(), Error> {
     };
     host.register_node_type(&data)?;
     host.register_node_type(&NodeType { id: REEL_FILE, label: "Reel", can_read: true, ..NodeType::default() })?;
-    host.register_profile(&Profile { id: "sized", fields: &[SIZE], ..Profile::default() })
+    host.register_profile(&Profile {
+        id: "sized",
+        fields: &[SIZE],
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
+        ..Profile::default()
+    })
 }
 
 /// The profile of the containers of this file; `None` for the others.

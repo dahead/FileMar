@@ -18,11 +18,24 @@ const WIDTH: f32 = 600.0;
 const MAX_ROWS: usize = 12;
 
 enum Entry {
-    Command(&'static Command),
-    Tab { index: usize, title: String, path: String },
-    Folder { path: String, kind: &'static str },
-    File { path: String },
-    Custom { index: usize, name: String },
+    /// A command with its title here (a plugin's for a command it takes over in its level).
+    Command(&'static Command, String),
+    Tab {
+        index: usize,
+        title: String,
+        path: String,
+    },
+    Folder {
+        path: String,
+        kind: &'static str,
+    },
+    File {
+        path: String,
+    },
+    Custom {
+        index: usize,
+        name: String,
+    },
     Plugin(PluginEntry),
 }
 
@@ -65,6 +78,8 @@ pub struct JumpSources {
     /// Custom commands: (index, name).
     pub custom: Vec<(usize, String)>,
     pub plugins: Vec<PluginEntry>,
+    /// The commands shown here with their titles (in a plugin's level only those it offers).
+    pub commands: Vec<(&'static Command, String)>,
     /// The second list is shown: its commands take their keys (F5, F6).
     pub second: bool,
 }
@@ -146,17 +161,18 @@ impl CommandPalette {
         if self.mode == PaletteMode::Files {
             return;
         }
-        for c in COMMANDS.iter().filter(|c| c.shown()) {
+        for (c, title) in sources.commands {
             let text = format!(
-                "{} {} {} {} {}",
+                "{} {} {} {} {} {}",
                 c.menu.label(),
                 c.submenu_text().unwrap_or(""),
                 c.text(),
                 c.submenu.unwrap_or(""),
-                c.label
+                c.label,
+                title
             )
             .to_lowercase();
-            self.haystack.push((text, Entry::Command(c)));
+            self.haystack.push((text, Entry::Command(c, title)));
         }
     }
 
@@ -217,12 +233,12 @@ impl CommandPalette {
     /// Prefix (menu path, kind), label and right-aligned text of an entry.
     fn texts(entry: &Entry, second: bool) -> (String, String, Option<String>) {
         match entry {
-            Entry::Command(cmd) => {
+            Entry::Command(cmd, title) => {
                 let path = match cmd.submenu {
                     Some(_) => format!("{} › {} › ", cmd.menu.label(), cmd.submenu_text().unwrap_or("")),
                     None => format!("{} › ", cmd.menu.label()),
                 };
-                (path, cmd.text().to_owned(), cmd.shortcut_label_in(second))
+                (path, title.clone(), cmd.shortcut_label_in(second))
             }
             Entry::Tab { title, path, .. } => (format!("{} › ", t("Tab")), title.clone(), Some(path.clone())),
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
@@ -292,7 +308,7 @@ impl Render for CommandPalette {
 
 fn action(entry: &Entry) -> PaletteAction {
     match entry {
-        Entry::Command(c) => PaletteAction::Run(c.id),
+        Entry::Command(c, _) => PaletteAction::Run(c.id),
         Entry::Tab { index, .. } => PaletteAction::Tab(*index),
         Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
@@ -319,6 +335,10 @@ impl super::Root {
             PaletteMode::Jump => self.jump_sources(cx),
         };
         sources.second = self.second.is_some();
+        if mode != PaletteMode::Files {
+            let shown = COMMANDS.iter().filter(|c| self.command_shown(c.id, cx));
+            sources.commands = shown.map(|c| (c, self.command_text(c.id, cx).to_string())).collect();
+        }
         let palette = cx.new(|cx| CommandPalette::new(mode, sources, window, cx));
         let sub = cx.subscribe_in(&palette, window, |root, _, event: &PaletteEvent, window, cx| {
             root.close_palette(window, cx);

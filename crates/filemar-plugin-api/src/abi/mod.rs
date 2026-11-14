@@ -43,7 +43,7 @@
 //! - Never unwind (C++ exceptions, Rust panics) across these functions: the host process would abort.
 //! - Ids of contributions (commands, menu items, columns, marks, icons, buttons, toolbars, status items, providers,
 //!   settings, navigation pane sections, virtual folders, node types, fields, profiles, roots) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
-//!   bytes.
+//!   bytes. Menus ([`FmMenu`], API 0.9) share it too.
 //! - Texts a plugin registers (titles, labels, descriptions) are translated by the host when the plugin ships a
 //!   translation for filemar's language (`i18n/<language>.po` next to its library, a gettext catalog:
 //!   `msgid "English"` / `msgstr "Deutsch"`).
@@ -107,7 +107,13 @@
 //!   asked about nodes with contents too ([`file`]), Properties and the preview of a node
 //!   ([`FmHostApi::show_properties`], [`FmHostApi::show_preview`]); pictures in documents ([`LINE_IMAGE`]);
 //!   operations on nodes ([`node_ops`]), one function each, turned on by the capabilities of the node types:
-//!   activate, search, rename, delete, create ([`FmNodeType::creates`]) and copy / move inside one root.
+//!   activate, search, rename, delete, create ([`FmNodeType::creates`]) and copy / move inside one root;
+//!   copy and move between real folders and nodes through filemar's file operations ([`FIELD_LENGTH`],
+//!   [`FIELD_CHANGED`], [`FIELD_CREATED`]); node types with the role of a file or a folder ([`FmNodeType::role`]);
+//!   what filemar offers around a level ([`level`]): its commands, commands taken over by the plugin
+//!   ([`FmTakeover`]), the plugin's buttons, menu bar entries, background entries and status bar items for its
+//!   levels only, menus of the plugin's own as submenus and drop-downs ([`FmMenu`], `parent` of every menu entry,
+//!   [`FmButton::menu`]) and nodes as favorites.
 //!   The calls of 0.8 that these replace stay for the plugins of 0.8 until they are ported:
 //!   [`FmPluginApi::provide`] for providers and virtual folders ([`FmVirtualFolder`], [`DATA_ITEMS`],
 //!   [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
@@ -120,6 +126,7 @@ pub mod form;
 pub mod general;
 pub mod info;
 pub mod job;
+pub mod level;
 pub mod node;
 pub mod node_ops;
 pub mod ops;
@@ -148,6 +155,7 @@ pub use general::*;
 pub use host_api::{FmHostApi, FmOperationFn};
 pub use info::*;
 pub use job::*;
+pub use level::*;
 pub use node::*;
 pub use node_ops::*;
 pub use ops::*;

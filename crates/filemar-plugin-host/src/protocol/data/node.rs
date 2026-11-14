@@ -399,6 +399,34 @@ pub struct Profile {
     pub view: u32,
     /// `PROFILE_*`.
     pub flags: u32,
+    /// What filemar offers around the level: see [`Offers`].
+    pub offers: Offers,
+}
+
+/// What filemar offers around a level whose children a profile shows; see
+/// `filemar_plugin_api::abi::level`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Offers {
+    /// Ids of filemar's commands offered in the level.
+    pub commands: Vec<String>,
+    /// filemar's commands that run the plugin's commands there.
+    pub takeovers: Vec<Takeover>,
+    /// Ids of the plugin's buttons, menu bar entries, background entries and status bar items shown there.
+    pub buttons: Vec<String>,
+    pub menu_bar_items: Vec<String>,
+    pub background_items: Vec<String>,
+    pub status_items: Vec<String>,
+}
+
+/// One of filemar's commands run by one of the plugin's; see `filemar_plugin_api::abi::FmTakeover`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Takeover {
+    /// filemar's command id.
+    pub command: String,
+    /// The plugin's own id of its command.
+    pub run: String,
+    /// Its title in the level; empty: filemar's.
+    pub title: String,
 }
 
 /// How far a job is; see `filemar_plugin_api::abi::FmHostApi::job_progress`.

@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.10 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; next 26.11 (the plugin decides filemar's UI in its roots); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) and the plugin deciding filemar's UI in its roots (26.11: its commands, commands taken over, items for its levels only, submenus and drop-downs, nodes as favorites) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.11 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; next 26.12 (surfaces: panes and views of a plugin's own); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -351,22 +351,28 @@ Left:
 
 Decided by the user (2026-11-14): while a list shows a level of a plugin's root, the plugin decides everything
 filemar offers around it – toolbar, menu bar, context menus, views, panes, favorites, status bar. filemar's own
-offers appear there only when the plugin asks for them (e.g. an SQL plugin showing a database has no use for "New
-folder", filemar's context menu of items, thumbnails or icon views). All of it is fields of the level profile.
+offers appear there only when the plugin asks for them. All of it is fields of the level profile.
 
-- [ ] Commands of the profile: which of filemar's commands are offered in the level (toolbar buttons, menu bar,
-  context menus of nodes and of the background; shortcuts and the command palette follow). Commands it does not
-  name are hidden there, not shown disabled. A named command that needs a capability the node type lacks stays
-  hidden.
-- [ ] Taking over filemar's commands: New ("New share" on NFS, "New FTP folder"), Copy, Paste, Delete, Rename,
-  Refresh, Properties, Add to favorites, … keep their place, shortcut and icon (the title may be the plugin's) and
-  run one of the plugin's commands with the level and the selected nodes instead of the operation of 26.8.
-- [ ] The plugin's own toolbar buttons (also with a drop-down), menu bar entries and context menu items for its
-  roots only, a context menu item for the node types it names; other plugins' items do not appear there.
-- [ ] Submenus everywhere: a menu item names its parent (e.g. "Export ▸ CSV / JSON").
-- [ ] Favorites: when the profile allows it, nodes can be favorites (databases, tables), stored as their addresses
-  and opened like other favorites.
-- [ ] The status bar shows the plugin's items.
+Done in the ABI (`abi::level`), the SDK (`level.rs`), the host (IPC revision 26) and filemar
+(`commands/scope.rs`, `plugins/vfs/offers.rs`, `app/level_offers.rs`, `app/plugin_menus.rs`,
+`app/node_favorites.rs`), with unit tests and the self-test with the fixture's root `memui://`: the profile names
+filemar's commands offered in the level (`FmProfile::commands`; the SDK's `files::COMMANDS` are a file manager's);
+the others about the level are hidden in the menu bar, the command bar, the context menus and the palette, and
+their shortcuts do nothing; commands about the window, its tabs and filemar always stay. A named command that
+needs what the container lacks (New, search) stays hidden; one the selected nodes' types do not allow is left out
+of their menu and disabled elsewhere. Commands taken over (`FmTakeover`) keep place and shortcut, carry the
+plugin's title and run its command on the level and the selected nodes. The plugin's buttons (also only a
+drop-down, or a command with an arrow for its drop-down, `FmButton::menu`), menu bar entries, background entries
+and status bar items that a profile names show in its levels only; a level shows no other plugin items and no
+plugin toolbars or custom commands. Menus of the plugin's own (`FmMenu`, `register_menu`) are submenus wherever
+entries name them as `parent`, nested up to 8 deep, and the drop-downs of buttons (`register_dropdown_item`).
+Nodes and the shown container become favorites (`favorite_nodes` in the settings, with label and type; the
+navigation pane opens them like `open`; `set_favorite` takes a node's path). The status bar counts nodes only with
+`PROFILE_COUNTS`. Left:
+
+- [ ] A look at it on a real display: a drop-down-only button and a button with an arrow in the command bar, the
+  plugin's submenus in a context menu and the menu bar, a command bar without filemar's edit buttons, favorite
+  nodes in the navigation pane with the icons of their types.
 
 ### 26.12 – Surfaces: panes and views of a plugin's own
 
@@ -438,7 +444,9 @@ Planned (user, 2026-11-14); starts after 26.15.
     `register_column` with `FmColumn`, `register_sidebar_section` and `set_sidebar_entries` with
     `FmSidebarEntry`, `register_menu_item` with `FmMenuItem` and the `MENU_*` flags, `FmIcon::drive_kinds`,
     `register_provider` with `FmProvider`; in the SDK `Dialog`, `Setting`, `TabAction`, `Select`, `FolderData`,
-    `MenuItem`, `Provider`, `SidebarSection` / `SidebarEntry`, `Host::file_operation` and the progress calls.
+    `MenuItem`, `Provider`, `SidebarSection` / `SidebarEntry`, `Host::file_operation` and the progress calls;
+  - replaced by 26.11: the SDK's `Host::register_menu_bar_item` with `MenuBarItem` (`register_menu_entry` with
+    `MenuPlace::MenuBar` names a parent menu).
 - [ ] Decide "Connect to server" (phase 23): a plugin with a root of files, or the core.
 
 ## Decided, not done yet (user, 2026-11-13)

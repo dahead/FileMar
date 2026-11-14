@@ -19,6 +19,7 @@ impl Host {
             toolbar: FmStr::new(button.toolbar),
             icon: FmStr::new(button.icon),
             label: FmStr::new(button.label),
+            menu: FmStr::new(button.menu),
         };
         // SAFETY: valid table; `raw` and its strings live for the call.
         check(unsafe { (self.api.register_button)(self.api.host, &raw) })
@@ -32,13 +33,15 @@ impl Host {
         check(unsafe { (self.api.register_toolbar)(self.api.host, &raw) })
     }
 
-    /// Adds an entry that runs one of the plugin's commands to a menu of the menu bar.
+    /// Adds an entry that runs one of the plugin's commands to a menu of the menu bar; in a submenu of the plugin's:
+    /// [`Host::register_menu_entry`] with [`crate::MenuPlace::MenuBar`].
     pub fn register_menu_bar_item(&self, item: &MenuBarItem<'_>) -> Result<(), Error> {
         let raw = FmMenuBarItem {
             size: size_of::<FmMenuBarItem>(),
             id: FmStr::new(item.id),
             command: FmStr::new(item.command),
             menu: item.menu as u32,
+            parent: FmStr::EMPTY,
         };
         // SAFETY: as `register_button`.
         check(unsafe { (self.api.register_menu_bar_item)(self.api.host, &raw) })

@@ -109,6 +109,9 @@ impl Root {
 
     /// How many items are selected in the active list and how many of them are favorites.
     pub fn selected_favorites(&self, cx: &gpui::App) -> (usize, usize) {
+        if let Some(counts) = self.selected_node_favorites(cx) {
+            return counts;
+        }
         let Some(list) = self.active_list() else { return (0, 0) };
         let items = list.read(cx).selected_items();
         let shared = Shared::get(cx);
@@ -123,6 +126,9 @@ impl Root {
 
     /// Adds the selected files and folders to the favorites (`add`) or removes them (FileMan's item menu).
     pub(super) fn favorite_selection(&mut self, add: bool, cx: &mut Context<Self>) {
+        if self.favorite_selected_nodes(add, cx) {
+            return;
+        }
         let Some(list) = self.active_list() else { return };
         let items = list.read(cx).selected_items();
         cx.update_global::<Shared, _>(|s, _| {
@@ -177,7 +183,9 @@ impl Root {
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {
                 let (selected, favorites) = self.selected_favorites(cx);
-                if cmd == Cmd::AddToFavorites { selected > favorites && !ro } else { favorites > 0 }
+                // Nodes become favorites wherever their level offers it, read-only or not.
+                let writable = !ro || l.in_vfs_level();
+                if cmd == Cmd::AddToFavorites { selected > favorites && writable } else { favorites > 0 }
             }
             _ => return None,
         })

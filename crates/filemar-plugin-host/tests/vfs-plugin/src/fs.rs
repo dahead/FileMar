@@ -59,17 +59,37 @@ pub fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
         host.register_command(&Command { id, title, ..Command::default() })?;
     }
     let plain = [SIZE, MODIFIED, "kind"];
-    host.register_profile(&Profile { id: "plain", fields: &plain, view: Some(View::Details), ..Profile::default() })?;
-    host.register_profile(&Profile { id: "docs", fields: &[SIZE, MODIFIED, "kind", "target"], ..Profile::default() })?;
+    host.register_profile(&Profile {
+        id: "plain",
+        fields: &plain,
+        view: Some(View::Details),
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
+        ..Profile::default()
+    })?;
+    host.register_profile(&Profile {
+        id: "docs",
+        fields: &[SIZE, MODIFIED, "kind", "target"],
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
+        ..Profile::default()
+    })?;
     host.register_profile(&Profile {
         id: "flat",
         fields: &["kind"],
         sort: filemar_plugin_api::abi::SORT_BY_LABEL,
         descending: true,
         location_column: true,
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
         ..Profile::default()
     })?;
-    host.register_profile(&Profile { id: "watch", ..Profile::default() })?;
+    host.register_profile(&Profile {
+        id: "watch",
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
+        ..Profile::default()
+    })?;
     host.register_root(&Root {
         id: ROOT,
         title: "Memory",
@@ -107,7 +127,13 @@ pub fn invoke(host: &Host, invocation: &Invocation<'_>) -> bool {
         }
         "describe" => describe_watch(host),
         "reprofile" => {
-            let _ = host.register_profile(&Profile { id: "watch", fields: &[SIZE], ..Profile::default() });
+            let _ = host.register_profile(&Profile {
+                id: "watch",
+                fields: &[SIZE],
+                commands: filemar_plugin_api::files::COMMANDS,
+                counts: true,
+                ..Profile::default()
+            });
         }
         "where" => {
             let text = match invocation.focused().and_then(|path| host.node_address(path)) {

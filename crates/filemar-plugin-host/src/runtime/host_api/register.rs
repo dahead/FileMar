@@ -46,6 +46,7 @@ pub(super) unsafe extern "C" fn register_menu_item(host: *mut c_void, item: *con
                 extensions: texts(m.extensions)?,
                 drive_kinds: m.drive_kinds,
                 node_types: Vec::new(),
+                parent: String::new(),
             };
             ctx.contribute(&[command], contribution)
         })()

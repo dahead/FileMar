@@ -172,8 +172,19 @@ impl Root {
         if let Some(list) = self.tabs.active_list() {
             let list = list.read(cx);
             let text = list.status_text();
-            status = text.main;
+            // A plugin's level counts its nodes only where its profile asks for it.
+            let offered = list.in_vfs_level().then(|| crate::plugins::vfs::offers::Offered::of(list.folder()));
+            let counts =
+                offered.flatten().is_none_or(|o| o.profile.flags & filemar_plugin_api::abi::PROFILE_COUNTS != 0);
+            status = match (counts, list.is_loading()) {
+                (true, _) => text.main,
+                (false, true) => filemar_core::i18n::t("Loading …").to_owned(),
+                (false, false) => String::new(),
+            };
             list.plugin_statuses(&mut status, cx);
+            if let Some(rest) = status.strip_prefix("  ·  ") {
+                status = rest.to_owned();
+            }
             (message, link) = (text.message, text.link);
         }
         let width = self.chrome.status_width.clone();

@@ -180,15 +180,19 @@ pub const PROFILE_TYPE: u32 = 1 << 0;
 /// A column "Location" after the label shows where a node lies that has a chain: the chain joined by the root's
 /// separator.
 pub const PROFILE_LOCATION: u32 = 1 << 1;
+/// The status bar shows filemar's count of the nodes and of the selected ones ([`super::level`]); without it only
+/// the container's status text and the profile's status bar items.
+pub const PROFILE_COUNTS: u32 = 1 << 2;
 /// All profile flags this API version knows.
-pub const PROFILE_ALL: u32 = PROFILE_TYPE | PROFILE_LOCATION;
+pub const PROFILE_ALL: u32 = PROFILE_TYPE | PROFILE_LOCATION | PROFILE_COUNTS;
 
 /// [`FmProfile::sort`]: sort by the nodes' labels.
 pub const SORT_BY_LABEL: &str = "label";
 
-/// How the children of a container are shown ([`super::FmHostApi::register_profile`]). A container names its
-/// profile in its description ([`FmDescription::profile`]); without one its root's applies. Registering an id
-/// again replaces the profile: lists showing it follow. Later versions add fields.
+/// How the children of a container are shown and what filemar offers around them ([`super::level`],
+/// [`super::FmHostApi::register_profile`]). A container names its profile in its description
+/// ([`FmDescription::profile`]); without one its root's applies. Registering an id again replaces the profile:
+/// lists showing it follow. Later versions add fields.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmProfile {
@@ -208,6 +212,24 @@ pub struct FmProfile {
     pub view: u32,
     /// `PROFILE_*` flags.
     pub flags: u32,
+    /// Ids of filemar's commands offered in the level ([`super::FmCommandInfo::id`]: `"Copy"`, `"View(Details)"`);
+    /// the other commands about the level and its nodes are hidden there. At most
+    /// [`super::PROFILE_ITEMS_MAX`].
+    pub commands: FmStrList,
+    /// filemar's commands that run commands of the plugin in the level ([`super::FmTakeover`]); `takeover_count`
+    /// elements, at most [`super::TAKEOVERS_MAX`].
+    pub takeovers: *const super::FmTakeover,
+    pub takeover_count: usize,
+    /// Ids of the plugin's buttons ([`super::FmButton`] without a toolbar) shown in the command bar while the level
+    /// is shown, in this order; a button a profile names is shown in no other place.
+    pub buttons: FmStrList,
+    /// Ids of the plugin's menu bar entries ([`super::FmMenuBarItem`]) shown in the level, and only there.
+    pub menu_bar_items: FmStrList,
+    /// Ids of the plugin's entries of the background's context menu
+    /// ([`super::FmHostApi::register_background_menu_item`]) shown in the level, and only there.
+    pub background_items: FmStrList,
+    /// Ids of the plugin's status bar items ([`super::FmStatusItem`]) shown in the level, and only there.
+    pub status_items: FmStrList,
 }
 
 /// [`FmRoot::flags`]: filemar keeps the children a list visited and shows them again without asking the plugin

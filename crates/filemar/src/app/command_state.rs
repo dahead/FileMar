@@ -8,6 +8,13 @@ use gpui::{App, Window};
 
 impl Root {
     pub fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
+        // In a plugin's level: only what it offers; what its plugin took over, by the selection.
+        if !self.command_offered(cmd, cx) {
+            return false;
+        }
+        if let Some(on) = self.takeover_enabled(cmd, cx) {
+            return on;
+        }
         if let Some(on) = self
             .shell_command_enabled(cmd)
             .or_else(|| self.file_command_enabled(cmd, cx))
@@ -68,6 +75,7 @@ impl Root {
             Cmd::StatusBar => Some(s.show_status_bar),
             Cmd::CommandBar => Some(s.show_command_bar),
             Cmd::PreviewPane => Some(s.show_preview),
+            Cmd::ToggleFavorite if self.container_is_favorite(cx).is_some() => self.container_is_favorite(cx),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy();
                 let case = Shared::get(cx).platform.path_case();

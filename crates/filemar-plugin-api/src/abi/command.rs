@@ -3,8 +3,9 @@
 //! In API 0.9 a context menu entry is registered for one place, with what that place needs: files by extension
 //! ([`FmFileMenuItem`]), folders, the background of a folder and other navigation pane entries ([`FmMenuEntry`]),
 //! drives by kind ([`FmDriveMenuItem`]) and the plugin's own nodes by node type ([`FmNodeMenuItem`]). A command
-//! that belongs in several places gets an entry in each. A plugin built for API 0.8 registers one [`FmMenuItem`]
-//! with `MENU_*` flags.
+//! that belongs in several places gets an entry in each. An entry may name one of the plugin's menus as its parent
+//! ([`super::FmMenu`]): it is shown in that submenu ("Export ▸ CSV"). A plugin built for API 0.8 registers one
+//! [`FmMenuItem`] with `MENU_*` flags.
 
 use super::{FmStr, FmStrList};
 
@@ -48,6 +49,8 @@ pub struct FmMenuEntry {
     pub id: FmStr,
     /// Id of a command this plugin registered.
     pub command: FmStr,
+    /// Id of one of the plugin's menus ([`super::FmMenu`]) the entry is shown in; empty: the place itself.
+    pub parent: FmStr,
 }
 
 /// A context menu entry for selected files (`register_file_menu_item`, API 0.9).
@@ -60,6 +63,8 @@ pub struct FmFileMenuItem {
     /// Only when every selected file has one of these extensions (without the dot, compared
     /// case-insensitively); empty: all files.
     pub extensions: FmStrList,
+    /// Id of one of the plugin's menus ([`super::FmMenu`]) the entry is shown in; empty: the menu itself.
+    pub parent: FmStr,
 }
 
 /// A context menu entry for drives in the navigation pane and This PC (`register_drive_menu_item`, API 0.9).
@@ -71,6 +76,8 @@ pub struct FmDriveMenuItem {
     pub command: FmStr,
     /// Only for drives of these kinds (`DRIVE_*` flags); 0: every drive.
     pub drive_kinds: u32,
+    /// Id of one of the plugin's menus ([`super::FmMenu`]) the entry is shown in; empty: the menu itself.
+    pub parent: FmStr,
 }
 
 /// A context menu entry for the plugin's own nodes, in lists and in the navigation pane
@@ -84,6 +91,8 @@ pub struct FmNodeMenuItem {
     /// Only when every selected node is of one of these node types (ids of registered types); empty: every node
     /// of the plugin.
     pub node_types: FmStrList,
+    /// Id of one of the plugin's menus ([`super::FmMenu`]) the entry is shown in; empty: the menu itself.
+    pub parent: FmStr,
 }
 
 /// A context menu entry of a plugin built for API 0.8 that runs one of the plugin's commands (its title is the

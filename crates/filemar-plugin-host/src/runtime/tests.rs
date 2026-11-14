@@ -91,6 +91,7 @@ pub(super) fn test_loader() -> Loader {
                 .or_else(|| super::node_tests::linked(path))
                 .or_else(|| super::node_ops_tests::linked(path))
                 .or_else(|| super::job_tests::linked(path))
+                .or_else(|| super::level_tests::linked(path))
                 .or_else(|| super::recut_tests::linked(path))
                 .or_else(|| super::stream_tests::linked(path))
                 .ok_or_else(|| "no such library".into())
@@ -157,6 +158,7 @@ fn plugin_registers_runs_commands_and_unloads() {
         extensions: vec!["md".into()],
         drive_kinds: 0,
         node_types: Vec::new(),
+        parent: String::new(),
     };
     let expected_start = [
         FromHost::Contribute { plugin: 1, contribution: greet },

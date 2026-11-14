@@ -3,7 +3,7 @@
 //! shown reads its profile here ([`of_level`]): the one its description names, else its root's.
 
 use filemar_core::virtual_folder;
-use filemar_plugin_host::client::Profile;
+use filemar_plugin_host::client::{Offers, Profile};
 use std::path::Path;
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -42,6 +42,18 @@ pub fn clear() {
 pub fn get(plugin: &str, id: &str) -> Option<Arc<Profile>> {
     let table = TABLE.read().unwrap_or_else(PoisonError::into_inner);
     table.iter().find(|e| e.plugin == plugin && e.profile.id == id).map(|e| e.profile.clone())
+}
+
+/// Whether a profile of `plugin` names its item `id` in the list `kind` picks: such an item belongs to those
+/// levels only.
+pub fn names(plugin: &str, id: &str, kind: fn(&Offers) -> &[String]) -> bool {
+    let table = TABLE.read().unwrap_or_else(PoisonError::into_inner);
+    table.iter().any(|e| e.plugin == plugin && kind(&e.profile.offers).iter().any(|i| i == id))
+}
+
+/// Whether a profile of `plugin` names its background context menu entry `id`.
+pub fn names_background(plugin: &str, id: &str) -> bool {
+    names(plugin, id, |o| &o.background_items)
 }
 
 /// The profile of the level `path`: the one its description names (`named`; empty or not registered: none), else

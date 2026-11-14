@@ -14,6 +14,7 @@ mod general;
 mod info;
 mod job_start;
 mod jobs;
+mod level;
 mod node;
 mod node_list;
 mod operations;
@@ -320,6 +321,8 @@ impl HostContext {
             register_viewer_provider: per_place::register_viewer_provider,
             set_drive_icon: per_place::set_drive_icon,
             register_node_section: per_place::register_node_section,
+            register_menu: level::register_menu,
+            register_dropdown_item: level::register_dropdown_item,
         }
     }
 

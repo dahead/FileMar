@@ -31,6 +31,9 @@
 //!
 //! 26.9 ([`xfer`]): the root `memxfer://`, which takes copies of real files and of other roots' nodes and gives
 //! its own out, with their times, continued where a copy ended early.
+//!
+//! 26.11 ([`ui`]): the root `memui://`, whose profile decides filemar's commands, menus, buttons and status bar
+//! items around it.
 
 mod db;
 mod files;
@@ -41,6 +44,7 @@ mod ops;
 mod recut;
 mod secrets;
 mod stream;
+mod ui;
 mod xfer;
 
 use filemar_plugin_api::{
@@ -70,6 +74,7 @@ impl Plugin for Vfs {
         look::register(&host).map_err(e)?;
         ops::register(&host).map_err(e)?;
         xfer::register(&host).map_err(e)?;
+        ui::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -82,7 +87,8 @@ impl Plugin for Vfs {
             }
             _ if fs::invoke(&self.host, invocation)
                 || recut::invoke(&self.host, invocation)
-                || ops::invoke(&self.host, invocation) =>
+                || ops::invoke(&self.host, invocation)
+                || ui::invoke(&self.host, invocation) =>
             {
                 Ok(())
             }
@@ -107,6 +113,7 @@ impl Plugin for Vfs {
             look::ROOT => look::children(request),
             ops::ROOT => ops::children(request),
             xfer::ROOT => xfer::children(request),
+            ui::ROOT => ui::children(request),
             _ => fs::children(&self.host, request),
         }
     }
@@ -114,7 +121,7 @@ impl Plugin for Vfs {
     fn describe(&mut self, request: &DescribeRequest) -> Answer<Description> {
         match request.node.root.as_str() {
             db::ROOT => db::describe(request),
-            ops::ROOT | xfer::ROOT => Answer::Now(Description::default()),
+            ops::ROOT | xfer::ROOT | ui::ROOT => Answer::Now(Description::default()),
             _ => fs::describe(&self.host, request),
         }
     }

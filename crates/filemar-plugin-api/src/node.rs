@@ -1,15 +1,15 @@
-//! Nodes in the Rust SDK (API 0.9, [`crate::abi::node`]): node types, fields, values, nodes, profiles, roots,
-//! addresses and descriptions. Each type turns itself into its ABI struct.
+//! Nodes in the Rust SDK (API 0.9, [`crate::abi::node`]): node types, fields, values, nodes, roots, addresses and
+//! descriptions (profiles: [`crate::Profile`]). Each type turns itself into its ABI struct.
 
-use crate::abi::{self, FmAddress, FmDescription, FmField, FmNode, FmNodeType, FmProfile, FmRoot, FmStr, FmStrList};
+use crate::Align;
+use crate::abi::{self, FmAddress, FmDescription, FmField, FmNode, FmNodeType, FmRoot, FmStr, FmStrList};
 use crate::abi::{FmNodeChanges, FmValue};
-use crate::{Align, View};
 
-fn flag(on: bool, flag: u32) -> u32 {
+pub(crate) fn flag(on: bool, flag: u32) -> u32 {
     if on { flag } else { 0 }
 }
 
-fn strs<S: AsRef<str>>(items: &[S]) -> Vec<FmStr> {
+pub(crate) fn strs<S: AsRef<str>>(items: &[S]) -> Vec<FmStr> {
     items.iter().map(|s| FmStr::new(s.as_ref())).collect()
 }
 
@@ -315,43 +315,6 @@ impl<'a> AbiNodes<'a> {
     }
 }
 
-/// How the children of a container are shown ([`crate::Host::register_profile`]).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Profile<'a> {
-    pub id: &'a str,
-    /// Ids of the plugin's fields: the columns after the label, in this order. A node's values follow it.
-    pub fields: &'a [&'a str],
-    /// What a list sorts by on the first show: one of `fields` or [`crate::abi::SORT_BY_LABEL`]; empty: the
-    /// list's sort stays.
-    pub sort: &'a str,
-    pub descending: bool,
-    /// One of `fields` to group by on that first show; empty: the list's grouping stays.
-    pub group_by: &'a str,
-    /// The view on that first show; `None`: the list's.
-    pub view: Option<View>,
-    /// A column "Type" shows the label of each node's type.
-    pub type_column: bool,
-    /// A column "Location" shows where a node with a chain lies.
-    pub location_column: bool,
-}
-
-impl Profile<'_> {
-    /// Calls `f` with the profile as the ABI's struct.
-    pub(crate) fn with_abi<R>(&self, f: impl FnOnce(&FmProfile) -> R) -> R {
-        let fields = strs(self.fields);
-        f(&FmProfile {
-            size: size_of::<FmProfile>(),
-            id: FmStr::new(self.id),
-            fields: FmStrList::new(&fields),
-            sort: FmStr::new(self.sort),
-            sort_order: if self.descending { abi::SORT_DESCENDING } else { abi::SORT_ASCENDING },
-            group_by: FmStr::new(self.group_by),
-            view: self.view.map_or(abi::VIEW_DEFAULT, |v| v as u32),
-            flags: flag(self.type_column, abi::PROFILE_TYPE) | flag(self.location_column, abi::PROFILE_LOCATION),
-        })
-    }
-}
-
 /// Where a hierarchy of nodes starts ([`crate::Host::register_root`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Root<'a> {
@@ -552,7 +515,7 @@ mod tests {
     }
 
     #[test]
-    fn a_type_a_field_and_a_profile_carry_their_flags() {
+    fn a_type_and_a_field_carry_their_flags() {
         let node_type = NodeType { id: "t", container: true, can_read: true, can_seek: true, ..NodeType::default() };
         let seen = node_type.with_abi(|raw| (raw.flags, raw.capabilities, raw.creates.len));
         assert_eq!(seen, (abi::NODE_TYPE_CONTAINER, abi::CAN_READ | abi::CAN_SEEK, 0));
@@ -562,9 +525,5 @@ mod tests {
         let field = Field { id: "rows", kind: FieldKind::Number, sort: true, filter: true, ..Field::default() };
         let raw = field.to_abi();
         assert_eq!((raw.kind, raw.flags), (abi::FIELD_NUMBER, abi::FIELD_SORT | abi::FIELD_FILTER));
-        let profile =
-            Profile { id: "p", fields: &["rows"], descending: true, location_column: true, ..Profile::default() };
-        let seen = profile.with_abi(|raw| (raw.fields.len, raw.sort_order, raw.view, raw.flags));
-        assert_eq!(seen, (1, abi::SORT_DESCENDING, abi::VIEW_DEFAULT, abi::PROFILE_LOCATION));
     }
 }

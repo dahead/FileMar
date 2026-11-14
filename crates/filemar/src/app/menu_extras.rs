@@ -1,6 +1,7 @@
 //! Entries of the menus that are not in the command table because they are found at runtime: the detected shells
 //! (Shell menu, command bar's shell drop-down: open, open as tab, default shell), and at the end of the Tools menu
-//! the plugins' commands (Plugins ▸) and the custom commands (disabled where they do not apply to the selection).
+//! the plugins' commands (Plugins ▸) and the custom commands (disabled where they do not apply to the selection;
+//! not in a plugin's level), and the plugins' menu bar entries.
 
 use super::Root;
 use crate::commands::Menu;
@@ -12,6 +13,7 @@ use gpui::{BorrowAppContext as _, Context};
 impl Root {
     /// What follows the table's commands in `menu`.
     pub(super) fn menu_extras(&self, menu: Menu, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let level = self.level_offers(cx);
         let mut out = match menu {
             Menu::Shell => self.shell_lists(cx),
             Menu::File => {
@@ -22,13 +24,14 @@ impl Root {
                     false => vec![MenuEntry::Separator, MenuEntry::Submenu { label: t("New").into(), entries }],
                 }
             }
-            Menu::Tools => self.custom_entries(cx),
-            Menu::View => {
+            Menu::Tools => self.custom_entries(level.is_none(), cx),
+            // A level shows no plugin toolbars.
+            Menu::View if level.is_none() => {
                 super::plugin_ui::toolbars_menu(cx).map(|e| vec![MenuEntry::Separator, e]).unwrap_or_default()
             }
             _ => Vec::new(),
         };
-        let plugin_entries = super::plugin_glue::menu_bar_entries(&cx.weak_entity(), menu, cx);
+        let plugin_entries = super::plugin_glue::menu_bar_entries(&cx.weak_entity(), menu, level.as_ref(), cx);
         if !plugin_entries.is_empty() {
             out.push(MenuEntry::Separator);
             out.extend(plugin_entries);
@@ -74,10 +77,11 @@ impl Root {
         ]
     }
 
-    fn custom_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+    /// Tools ▸ Plugins and the custom commands (`custom`: not in a plugin's level, whose nodes no program opens).
+    fn custom_entries(&self, custom: bool, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let plugins = super::plugin_glue::tools_menu(&cx.weak_entity(), cx);
         let commands = Shared::get(cx).settings.custom_commands.clone();
-        if commands.iter().all(|c| c.program.trim().is_empty()) {
+        if !custom || commands.iter().all(|c| c.program.trim().is_empty()) {
             return plugins.map(|p| vec![MenuEntry::Separator, p]).unwrap_or_default();
         }
         let entity = cx.entity();

@@ -1,12 +1,12 @@
-//! [`Host`]'s registrations of API 0.9 that say one thing each: a context menu entry for one place, a provider of
-//! one kind, the drives an icon stands for, and a navigation pane section that shows the children of a node.
+//! [`Host`]'s registrations of API 0.9 that say one thing each: a menu entry for one place, a menu of the plugin's
+//! own, a provider of one kind, the drives an icon stands for, and a navigation pane section that shows the children of a node.
 
-use super::{DriveKinds, Error, Host, check, strs};
-use crate::Address;
+use super::{DriveKinds, Error, Host, MenuBarMenu, check, strs};
 use crate::abi::{
-    FmDriveMenuItem, FmFileMenuItem, FmFileTypes, FmMenuEntry, FmNodeMenuItem, FmNodeSection, FmPreviewProvider,
-    FmPropertiesProvider, FmStr, FmStrList,
+    FmDriveMenuItem, FmFileMenuItem, FmFileTypes, FmMenuBarItem, FmMenuEntry, FmNodeMenuItem, FmNodeSection,
+    FmPreviewProvider, FmPropertiesProvider, FmStr, FmStrList,
 };
+use crate::{Address, Menu, MenuEntry};
 
 /// Where a context menu entry of API 0.9 appears, with what that place needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +23,10 @@ pub enum MenuPlace<'a> {
     Sidebar,
     /// The plugin's own nodes of these node types, in lists and in the navigation pane; empty: every node.
     Nodes(&'a [&'a str]),
+    /// A menu of the menu bar.
+    MenuBar(MenuBarMenu),
+    /// The drop-down of a button: the entry's `parent` names the button's menu or one nested in it.
+    Dropdown,
 }
 
 /// The files a provider of API 0.9 answers for.
@@ -35,32 +39,46 @@ pub struct FileTypes<'a> {
 }
 
 impl Host {
-    /// Registers the context menu entry `id` that runs the plugin's command `command` in `place`.
-    pub fn register_menu_entry(&self, id: &str, command: &str, place: MenuPlace<'_>) -> Result<(), Error> {
-        let (api, id, command) = (&self.api, FmStr::new(id), FmStr::new(command));
-        let entry = FmMenuEntry { size: size_of::<FmMenuEntry>(), id, command };
+    /// Registers a menu entry that runs one of the plugin's commands in `place`, in the submenu its `parent` names.
+    pub fn register_menu_entry(&self, entry: &MenuEntry<'_>, place: MenuPlace<'_>) -> Result<(), Error> {
+        let (api, id, command) = (&self.api, FmStr::new(entry.id), FmStr::new(entry.command));
+        let parent = FmStr::new(entry.parent);
+        let entry = FmMenuEntry { size: size_of::<FmMenuEntry>(), id, command, parent };
         // SAFETY (all calls below): valid table; the struct, its lists and their strings live for the call.
         check(match place {
             MenuPlace::Files(extensions) => {
                 let extensions = strs(extensions);
                 let size = size_of::<FmFileMenuItem>();
-                let raw = FmFileMenuItem { size, id, command, extensions: FmStrList::new(&extensions) };
+                let raw = FmFileMenuItem { size, id, command, extensions: FmStrList::new(&extensions), parent };
                 unsafe { (api.register_file_menu_item)(api.host, &raw) }
             }
             MenuPlace::Folders => unsafe { (api.register_folder_menu_item)(api.host, &entry) },
             MenuPlace::Background => unsafe { (api.register_background_menu_item)(api.host, &entry) },
             MenuPlace::Sidebar => unsafe { (api.register_sidebar_menu_item)(api.host, &entry) },
             MenuPlace::Drives(kinds) => {
-                let raw = FmDriveMenuItem { size: size_of::<FmDriveMenuItem>(), id, command, drive_kinds: kinds.0 };
+                let size = size_of::<FmDriveMenuItem>();
+                let raw = FmDriveMenuItem { size, id, command, drive_kinds: kinds.0, parent };
                 unsafe { (api.register_drive_menu_item)(api.host, &raw) }
             }
             MenuPlace::Nodes(node_types) => {
                 let node_types = strs(node_types);
                 let size = size_of::<FmNodeMenuItem>();
-                let raw = FmNodeMenuItem { size, id, command, node_types: FmStrList::new(&node_types) };
+                let raw = FmNodeMenuItem { size, id, command, node_types: FmStrList::new(&node_types), parent };
                 unsafe { (api.register_node_menu_item)(api.host, &raw) }
             }
+            MenuPlace::MenuBar(menu) => {
+                let raw = FmMenuBarItem { size: size_of::<FmMenuBarItem>(), id, command, menu: menu as u32, parent };
+                unsafe { (api.register_menu_bar_item)(api.host, &raw) }
+            }
+            MenuPlace::Dropdown => unsafe { (api.register_dropdown_item)(api.host, &entry) },
         })
+    }
+
+    /// Registers a menu of the plugin's own: a submenu shown where entries name it as their parent, or a button's
+    /// drop-down. Its parent must be registered.
+    pub fn register_menu(&self, menu: &Menu<'_>) -> Result<(), Error> {
+        // SAFETY: valid table; the struct and its strings live for the call.
+        check(unsafe { (self.api.register_menu)(self.api.host, &menu.to_abi()) })
     }
 
     /// Registers a provider of the icons of file types ([`crate::Plugin::icon`]).

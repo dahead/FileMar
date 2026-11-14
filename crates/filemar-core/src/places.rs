@@ -5,6 +5,32 @@
 use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
 
+/// A plugin's node among the favorites (API 0.9): its path as filemar keeps nodes (`chain::path`), its label and
+/// the id of its node type, so the navigation pane shows it before its plugin is asked.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FavoriteNode {
+    pub path: String,
+    pub label: String,
+    pub node_type: String,
+}
+
+/// Adds `node` to `favorites` unless its path is there; true when it was added.
+pub fn add_node(favorites: &mut Vec<FavoriteNode>, node: FavoriteNode) -> bool {
+    if favorites.iter().any(|f| f.path == node.path) {
+        return false;
+    }
+    favorites.push(node);
+    true
+}
+
+/// Removes the node `path` from `favorites`; true when it was there.
+pub fn remove_node(favorites: &mut Vec<FavoriteNode>, path: &str) -> bool {
+    let before = favorites.len();
+    favorites.retain(|f| f.path != path);
+    favorites.len() != before
+}
+
 /// A list of the navigation pane the user manages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlaceList {

@@ -11,7 +11,7 @@ use filemar_plugin_api::abi::{
 };
 use std::ffi::c_void;
 
-/// What a menu entry has besides its id and command, by its place.
+/// What a menu entry has besides its id, command and parent menu, by its place.
 #[derive(Default)]
 struct Place {
     targets: u32,
@@ -20,13 +20,19 @@ struct Place {
     node_types: Vec<String>,
 }
 
-/// Registers the menu entry `item` of `command` for `place`.
+/// Registers the menu entry `item` of `command` for `place`, shown in the plugin's menu `parent` (empty: none).
 ///
 /// # Safety
 /// The strings must be valid for the call.
-unsafe fn menu_item(ctx: &HostContext, item: FmStr, command: FmStr, place: Place) -> Result<(), FmStatus> {
+unsafe fn menu_item(
+    ctx: &HostContext,
+    item: FmStr,
+    command: FmStr,
+    parent: FmStr,
+    place: Place,
+) -> Result<(), FmStatus> {
     // SAFETY: forwarded.
-    let (item, command) = unsafe { (id(item)?, id(command)?) };
+    let (item, command, parent) = unsafe { (id(item)?, id(command)?, super::level::parent(ctx, parent)?) };
     if !ctx.registry().is_command(command) {
         return Err(FmStatus::NOT_FOUND);
     }
@@ -38,8 +44,18 @@ unsafe fn menu_item(ctx: &HostContext, item: FmStr, command: FmStr, place: Place
         extensions,
         drive_kinds,
         node_types,
+        parent: parent.clone(),
     };
-    ctx.contribute(&[command], contribution)
+    ctx.contribute(&[command, &parent], contribution)
+}
+
+/// Registers the entry `e` that needs nothing but its command for the place `targets`.
+///
+/// # Safety
+/// The entry's strings must be valid for the call.
+pub(super) unsafe fn plain_entry(ctx: &HostContext, e: &FmMenuEntry, targets: u32) -> Result<(), FmStatus> {
+    // SAFETY: forwarded.
+    unsafe { menu_item(ctx, e.id, e.command, e.parent, Place { targets, ..Place::default() }) }
 }
 
 /// # Safety
@@ -49,7 +65,7 @@ unsafe fn plain(host: *mut c_void, entry: *const FmMenuEntry, targets: u32) -> F
     status(unsafe {
         (|| {
             let (ctx, e) = (context(host), read(entry)?);
-            menu_item(ctx, e.id, e.command, Place { targets, ..Place::default() })
+            plain_entry(ctx, &e, targets)
         })()
     })
 }
@@ -60,7 +76,7 @@ pub(super) unsafe extern "C" fn register_file_menu_item(host: *mut c_void, item:
         (|| {
             let (ctx, m) = (context(host), read(item)?);
             let place = Place { targets: MENU_FILES, extensions: texts(m.extensions)?, ..Place::default() };
-            menu_item(ctx, m.id, m.command, place)
+            menu_item(ctx, m.id, m.command, m.parent, place)
         })()
     })
 }
@@ -89,7 +105,7 @@ pub(super) unsafe extern "C" fn register_drive_menu_item(host: *mut c_void, item
                 return Err(FmStatus::UNSUPPORTED);
             }
             let place = Place { targets: MENU_DRIVES, drive_kinds: m.drive_kinds, ..Place::default() };
-            menu_item(ctx, m.id, m.command, place)
+            menu_item(ctx, m.id, m.command, m.parent, place)
         })()
     })
 }
@@ -104,7 +120,8 @@ pub(super) unsafe extern "C" fn register_node_menu_item(host: *mut c_void, item:
             if !node_types.iter().all(known) {
                 return Err(FmStatus::NOT_FOUND);
             }
-            menu_item(ctx, m.id, m.command, Place { targets: MENU_NODES, node_types, ..Place::default() })
+            let place = Place { targets: MENU_NODES, node_types, ..Place::default() };
+            menu_item(ctx, m.id, m.command, m.parent, place)
         })()
     })
 }

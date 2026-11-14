@@ -205,7 +205,7 @@ impl Root {
         let color = if row.file { None } else { Shared::get(cx).settings.folder_colors.get(&row.path) };
         // A plugin's icon for drives of this kind (e.g. a disc for optical drives), or of a plugin's entry.
         let plugin_icon = match &row.plugin {
-            Some(entry) => entry.icon.clone(),
+            Some(entry) => entry.icon.clone().or_else(|| entry.type_icon(&Shared::get(cx).plugins.view)),
             None => row.kind.filter(|_| !row.sub).and_then(|k| Shared::get(cx).plugins.view.drive_icon(k).cloned()),
         };
         let plugin_icon = plugin_icon.map(|set| set.at(m::ICON_SMALL, window.scale_factor(), p.dark));
@@ -261,7 +261,7 @@ impl Root {
         // A file drag over the entry drops into that folder (not into a virtual folder or an unreachable location).
         let drop_folder = (!row.unreachable && !row.file && !filemar_core::virtual_folder::is_virtual(&row.path))
             .then(|| row.path.clone());
-        let file = row.file;
+        let (file, favorite_node) = (row.file, crate::sidebar::PluginRow::favorite(row));
         // A node that is no container has nothing to show in the list: a click activates it where its type says
         // what that means (its plugin's activation, or contents filemar shows in a tab).
         let leaf = row.plugin.as_ref().filter(|e| e.inert()).map(|e| e.capabilities());
@@ -287,6 +287,9 @@ impl Root {
                 d.on_click(cx.listener(move |root, _, window, cx| {
                     if let Some(caps) = leaf {
                         return root.activate_node(go.clone(), caps, ACTIVATE_DEFAULT, cx);
+                    }
+                    if favorite_node {
+                        return root.open_node(go.clone(), window, cx);
                     }
                     let action = if file { SideAction::OpenFile(go.clone()) } else { SideAction::Go(go.clone()) };
                     root.side_action(action, window, cx)

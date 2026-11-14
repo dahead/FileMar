@@ -7,7 +7,7 @@ use crate::abi;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Button<'a> {
     pub id: &'a str,
-    /// Id of one of the plugin's commands.
+    /// Id of one of the plugin's commands; empty: the button only opens its drop-down (`menu`).
     pub command: &'a str,
     /// Id of one of the plugin's toolbars; empty: the command bar.
     pub toolbar: &'a str,
@@ -15,6 +15,8 @@ pub struct Button<'a> {
     pub icon: &'a str,
     /// Text on the button; empty: none (or the command's title without an icon).
     pub label: &'a str,
+    /// Id of one of the plugin's menus ([`crate::Host::register_menu`]): the button's drop-down; empty: none.
+    pub menu: &'a str,
 }
 
 /// A toolbar of the plugin's own; see [`crate::abi::FmToolbar`].

@@ -218,6 +218,8 @@ mod form_tests;
 #[cfg(test)]
 mod job_tests;
 #[cfg(test)]
+mod level_tests;
+#[cfg(test)]
 mod node_ops_tests;
 #[cfg(test)]
 mod node_tests;

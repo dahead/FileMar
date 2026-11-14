@@ -38,6 +38,7 @@ mod export;
 mod file;
 pub mod files;
 mod host;
+mod level;
 mod node;
 mod node_ops;
 mod provide;
@@ -59,7 +60,8 @@ pub use host::{
     TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId, TrashItem, View, VirtualFolder, WindowAction, WindowInfo,
     wipe,
 };
-pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Profile, Role, Root, Value};
+pub use level::{Menu, MenuEntry, Profile, Takeover};
+pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Role, Root, Value};
 pub use node_ops::{
     ActivateRequest, ActivateTarget, CreateRequest, DeleteRequest, RenameRequest, SearchRequest, TransferRequest,
 };

@@ -84,13 +84,14 @@ impl Recut {
             h.register_root(&root),
         ];
         let types = FileTypes { id: "", extensions: &[".MD"] };
+        let entry = |id| filemar_plugin_api::MenuEntry { id, command: "run", ..Default::default() };
         let taken = [
-            h.register_menu_entry("m-files", "run", MenuPlace::Files(&["md"])),
-            h.register_menu_entry("m-folders", "run", MenuPlace::Folders),
-            h.register_menu_entry("m-background", "run", MenuPlace::Background),
-            h.register_menu_entry("m-drives", "run", MenuPlace::Drives(DriveKinds::OPTICAL)),
-            h.register_menu_entry("m-sidebar", "run", MenuPlace::Sidebar),
-            h.register_menu_entry("m-nodes", "run", MenuPlace::Nodes(&["table"])),
+            h.register_menu_entry(&entry("m-files"), MenuPlace::Files(&["md"])),
+            h.register_menu_entry(&entry("m-folders"), MenuPlace::Folders),
+            h.register_menu_entry(&entry("m-background"), MenuPlace::Background),
+            h.register_menu_entry(&entry("m-drives"), MenuPlace::Drives(DriveKinds::OPTICAL)),
+            h.register_menu_entry(&entry("m-sidebar"), MenuPlace::Sidebar),
+            h.register_menu_entry(&entry("m-nodes"), MenuPlace::Nodes(&["table"])),
             h.register_icon_provider(&FileTypes { id: "p-icon", ..types }),
             h.register_thumbnail_provider(&FileTypes { id: "p-thumbnail", ..types }),
             h.register_viewer_provider(&FileTypes { id: "p-viewer", ..types }),
@@ -108,8 +109,11 @@ impl Recut {
             h.register_node_type(&NodeType { id: "dir", role: Role::Folder, container: true, ..NodeType::default() }),
         ];
         let refused = [
-            h.register_menu_entry("m-none", "nope", MenuPlace::Folders),
-            h.register_menu_entry("m-type", "run", MenuPlace::Nodes(&["nope"])),
+            h.register_menu_entry(
+                &filemar_plugin_api::MenuEntry { id: "m-none", command: "nope", parent: "" },
+                MenuPlace::Folders,
+            ),
+            h.register_menu_entry(&entry("m-type"), MenuPlace::Nodes(&["nope"])),
             h.set_drive_icon("nope", DriveKinds::OPTICAL),
             h.register_node_section("elsewhere", "E", &Address::root("nope")),
             h.register_node_type(&NodeType { id: "unmarked", overlay: "nope", ..NodeType::default() }),

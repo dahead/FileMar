@@ -48,7 +48,13 @@ pub fn register(host: &Host) -> Result<(), Error> {
     host.register_node_type(&NodeType { id: "card", label: "Card", ..edits })?;
     host.register_node_type(&NodeType { id: "tool", label: "Tool", can_activate: true, ..NodeType::default() })?;
     host.register_node_type(&NodeType { id: "fixed", label: "Fixed", ..NodeType::default() })?;
-    host.register_profile(&Profile { id: "ops-plain", type_column: true, ..Profile::default() })?;
+    host.register_profile(&Profile {
+        id: "ops-plain",
+        type_column: true,
+        commands: filemar_plugin_api::files::COMMANDS,
+        counts: true,
+        ..Profile::default()
+    })?;
     host.register_command(&Command { id: "opsopen", title: "VFS open node", ..Command::default() })?;
     let top = [("a", "shelf"), ("a/a1", "card"), ("a/match-a", "card"), ("b", "shelf")];
     let top = top.into_iter().chain([("c1", "card"), ("slow", "card"), ("run", "tool"), ("keep", "fixed")]);

@@ -4,7 +4,7 @@
 //! enabled and checked states are the same as in the menus.
 
 use super::Root;
-use crate::commands::{Cmd, Command, Menu};
+use crate::commands::{Cmd, Menu};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::toolbar::{self, Glyph, Item};
@@ -65,16 +65,54 @@ const TOGGLES: &[Option<(&str, Glyph, Cmd, &str)>] = &[
 pub type ToolMenu = Option<(&'static str, Entity<PopupMenu>, Subscription)>;
 
 /// Which drop-down a button opens.
-#[derive(Clone, Copy)]
-enum DropDown {
+#[derive(Clone)]
+pub(super) enum DropDown {
     Commands(&'static [Option<Cmd>]),
     Menu(Menu),
+    /// A plugin's button: its plugin and menu.
+    Plugin(String, String),
+}
+
+/// The id of a plugin button's drop-down in [`ToolMenu`]: one per button (leaked once, so it can be `'static`).
+pub(super) fn plugin_menu_id(plugin: &str, button: &str) -> &'static str {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, PoisonError};
+    static IDS: Mutex<Option<HashMap<String, &'static str>>> = Mutex::new(None);
+    let key = format!("plugin-menu-{plugin}-{button}");
+    let mut ids = IDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let ids = ids.get_or_insert_with(HashMap::new);
+    if let Some(id) = ids.get(&key) {
+        return id;
+    }
+    let id: &'static str = Box::leak(key.clone().into_boxed_str());
+    ids.insert(key, id);
+    id
 }
 
 impl Root {
     pub(super) fn command_bar(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let compact = window.viewport_size().width < px(m::COMMAND_BAR_COMPACT);
         let label = |text: &'static str| (!compact).then(|| t(text));
+        let level = self.level_offers(cx).is_some();
+        // What a plugin's level does not offer is left out (decided before `cx` is lent to the buttons).
+        let (edits, sorts, views, filters, toggles) = {
+            let app: &gpui::App = cx;
+            let shown = |cmd: Cmd| self.command_shown(cmd, app);
+            let any_shown = |cmds: &[Option<Cmd>]| cmds.iter().flatten().any(|&c| shown(c));
+            let edits: Vec<(&str, Glyph, Cmd)> = [
+                ("cut", Glyph::Cut, Cmd::Cut),
+                ("copy", Glyph::Copy, Cmd::Copy),
+                ("paste", Glyph::Paste, Cmd::Paste),
+                ("rename", Glyph::Rename, Cmd::Rename),
+                ("delete", Glyph::Delete, Cmd::Delete),
+            ]
+            .into_iter()
+            .filter(|(_, _, cmd)| shown(*cmd))
+            .collect();
+            let sorts = any_shown(SORT_MENU) || !super::plugin_order_menu::sort_entries(self, app).is_empty();
+            let toggles: Vec<bool> = TOGGLES.iter().map(|b| b.is_some_and(|(_, _, cmd, _)| shown(cmd))).collect();
+            (edits, sorts, any_shown(VIEW_MENU), shown(Cmd::Filter), toggles)
+        };
         let mut left = div().flex().flex_1().min_w_0().overflow_hidden().items_center().gap(px(2.0));
         let new = Item::icon("new", Glyph::New).dropdown().label(label(tr_mark!("New")));
         left = left.child(self.drop_down(
@@ -84,28 +122,32 @@ impl Root {
             p,
             cx,
         ));
-        left = left.child(toolbar::divider(p));
-        for (id, glyph, cmd) in [
-            ("cut", Glyph::Cut, Cmd::Cut),
-            ("copy", Glyph::Copy, Cmd::Copy),
-            ("paste", Glyph::Paste, Cmd::Paste),
-            ("rename", Glyph::Rename, Cmd::Rename),
-            ("delete", Glyph::Delete, Cmd::Delete),
-        ] {
+        if !edits.is_empty() {
+            left = left.child(toolbar::divider(p));
+        }
+        for (id, glyph, cmd) in edits {
             let item = Item::icon(id, glyph)
                 .enabled(self.command_enabled(cmd, cx))
-                .tooltip(toolbar::tooltip(Command::get(cmd).text(), Some(cmd)));
+                .tooltip(toolbar::tooltip(&self.command_text(cmd, cx), Some(cmd)));
             left = left.child(self.run_button(item, cmd, p, cx));
         }
-        left = left.child(toolbar::divider(p));
-        let sort = Item::icon("sort", Glyph::Sort).dropdown().label(label(tr_mark!("Sort"))).tooltip(t("Sort"));
-        left = left.child(self.drop_down("sort", sort, DropDown::Commands(SORT_MENU), p, cx));
-        let view = Item::icon("view", Glyph::View)
-            .dropdown()
-            .label(label(tr_mark!("View")))
-            .tooltip(t("View (Ctrl+mouse wheel)"));
-        left = left.child(self.drop_down("view", view, DropDown::Commands(VIEW_MENU), p, cx));
-        for (i, name, program, enabled) in self.custom_buttons(cx) {
+        if sorts || views {
+            left = left.child(toolbar::divider(p));
+        }
+        if sorts {
+            let sort = Item::icon("sort", Glyph::Sort).dropdown().label(label(tr_mark!("Sort"))).tooltip(t("Sort"));
+            left = left.child(self.drop_down("sort", sort, DropDown::Commands(SORT_MENU), p, cx));
+        }
+        if views {
+            let view = Item::icon("view", Glyph::View)
+                .dropdown()
+                .label(label(tr_mark!("View")))
+                .tooltip(t("View (Ctrl+mouse wheel)"));
+            left = left.child(self.drop_down("view", view, DropDown::Commands(VIEW_MENU), p, cx));
+        }
+        // The user's programs run on real paths: not in a plugin's level.
+        let custom = if level { Vec::new() } else { self.custom_buttons(cx) };
+        for (i, name, program, enabled) in custom {
             let mut item = Item::icon(("custom", i), Glyph::New).tooltip(name.clone()).enabled(enabled);
             item.glyph = None;
             // The program's icon; its name when there is none.
@@ -126,20 +168,30 @@ impl Root {
         left = left.children(self.plugin_command_buttons(p, window, cx));
 
         let mut right = div().flex().flex_none().items_center().gap(px(2.0));
-        let filtered = self.tabs.active_list().is_some_and(|l| !l.read(cx).find().quick.is_empty());
-        let quick = Item::icon("quick_filters", Glyph::Filter)
-            .dropdown()
-            .checked(self.find.bar_pinned || filtered)
-            .tooltip(t("Quick filters: size, date, type"));
-        right = right.child(toolbar::button(quick, p).on_click(cx.listener(|root, _, window, cx| {
-            root.toggle_quick_filters(window, cx);
-        })));
-        right = right.child(toolbar::divider(p));
-        for button in TOGGLES {
+        if filters {
+            let filtered = self.tabs.active_list().is_some_and(|l| !l.read(cx).find().quick.is_empty());
+            let quick = Item::icon("quick_filters", Glyph::Filter)
+                .dropdown()
+                .checked(self.find.bar_pinned || filtered)
+                .tooltip(t("Quick filters: size, date, type"));
+            right = right.child(toolbar::button(quick, p).on_click(cx.listener(|root, _, window, cx| {
+                root.toggle_quick_filters(window, cx);
+            })));
+            right = right.child(toolbar::divider(p));
+        }
+        // A divider only between two groups that show a button.
+        let mut divider = false;
+        for (button, shown) in TOGGLES.iter().zip(toggles) {
             let Some((id, glyph, cmd, tip)) = *button else {
-                right = right.child(toolbar::divider(p));
+                divider = true;
                 continue;
             };
+            if !shown {
+                continue;
+            }
+            if std::mem::take(&mut divider) {
+                right = right.child(toolbar::divider(p));
+            }
             let checked = self.command_checked(cmd, window, cx) == Some(true);
             let item = Item::icon(id, glyph)
                 .checked(checked)
@@ -203,7 +255,7 @@ impl Root {
     }
 
     /// A button with a drop-down menu shown right under it.
-    fn drop_down(
+    pub(super) fn drop_down(
         &self,
         id: &'static str,
         item: Item,
@@ -221,7 +273,7 @@ impl Root {
                     if root.tool_menu.as_ref().is_some_and(|(i, _, _)| *i == id) {
                         root.tool_menu = None;
                     } else {
-                        root.open_tool_menu(id, menu, window, cx);
+                        root.open_tool_menu(id, menu.clone(), window, cx);
                     }
                     cx.notify();
                 }),
@@ -238,14 +290,18 @@ impl Root {
     fn open_tool_menu(&mut self, id: &'static str, menu: DropDown, window: &mut Window, cx: &mut Context<Self>) {
         let mut entries: Vec<MenuEntry> = match menu {
             DropDown::Menu(menu) => self.menu_entries(menu, window, cx),
-            DropDown::Commands(cmds) => cmds
-                .iter()
-                .filter(|c| c.is_none_or(|c| Command::get(c).shown()))
-                .map(|c| match c {
-                    Some(cmd) => self.command_entry(*cmd, window, cx),
+            DropDown::Commands(cmds) => {
+                let shown: Vec<Option<Cmd>> =
+                    cmds.iter().copied().filter(|c| c.is_none_or(|c| self.command_shown(c, cx))).collect();
+                let entries = shown.into_iter().map(|c| match c {
+                    Some(cmd) => self.command_entry(cmd, window, cx),
                     None => MenuEntry::Separator,
-                })
-                .collect(),
+                });
+                tidy(entries.collect())
+            }
+            DropDown::Plugin(plugin, menu) => {
+                super::plugin_glue::dropdown_entries(&cx.weak_entity(), &plugin, &menu, cx)
+            }
         };
         // In a plugin's container "New" starts with the node types that can be created there.
         if id == "new" {
@@ -277,6 +333,22 @@ impl Root {
         });
         self.tool_menu = Some((id, popup, sub));
     }
+}
+
+/// `entries` without separators at the ends or next to each other (the commands between them are hidden).
+fn tidy(entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
+    let mut out: Vec<MenuEntry> = Vec::with_capacity(entries.len());
+    for e in entries {
+        let separator = matches!(e, MenuEntry::Separator);
+        if separator && out.last().is_none_or(|l| matches!(l, MenuEntry::Separator)) {
+            continue;
+        }
+        out.push(e);
+    }
+    if out.last().is_some_and(|l| matches!(l, MenuEntry::Separator)) {
+        out.pop();
+    }
+    out
 }
 
 /// The icon of a custom command's program from the icon cache (`Platform::program_icon`); `None` while it is being

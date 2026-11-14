@@ -190,3 +190,45 @@ impl Root {
         (self.menu.is_some(), bar, self.palette.is_some())
     }
 }
+
+/// Menu entries as the self-test compares them: labels, submenus as `Label[…]`, separators as `-`.
+pub fn bench_shape(entries: &[crate::widgets::menu::MenuEntry]) -> Vec<String> {
+    use crate::widgets::menu::MenuEntry;
+    entries
+        .iter()
+        .map(|e| match e {
+            MenuEntry::Item { label, .. } => label.to_string(),
+            MenuEntry::Submenu { label, entries } => format!("{label}[{}]", bench_shape(entries).join(",")),
+            MenuEntry::Separator => "-".into(),
+        })
+        .collect()
+}
+
+impl Root {
+    /// The list's context menu as [`bench_shape`] shows it.
+    pub fn bench_list_menu(&self, window: &Window, cx: &mut Context<Self>) -> Vec<String> {
+        bench_shape(&self.list_menu_entries(window, cx))
+    }
+
+    /// Menu `menu` of the menu bar as [`bench_shape`] shows it.
+    pub fn bench_bar_menu(&self, menu: crate::commands::Menu, window: &Window, cx: &mut Context<Self>) -> Vec<String> {
+        bench_shape(&self.menu_entries(menu, window, cx))
+    }
+
+    /// The plugins' buttons of the command bar here: `plugin/id`.
+    pub fn bench_plugin_buttons(&self, cx: &App) -> Vec<String> {
+        let ui = &crate::shared::Shared::get(cx).plugins.ui;
+        self.command_bar_buttons(ui, cx).iter().map(|b| format!("{}/{}", b.plugin, b.id)).collect()
+    }
+
+    /// The drop-down of `plugin`'s menu `menu` as [`bench_shape`] shows it.
+    pub fn bench_dropdown(&self, plugin: &str, menu: &str, cx: &mut Context<Self>) -> Vec<String> {
+        bench_shape(&super::plugin_glue::dropdown_entries(&cx.weak_entity(), plugin, menu, cx))
+    }
+
+    /// The plugins' status bar items here: `plugin/id`.
+    pub fn bench_status_items(&self, cx: &App) -> Vec<String> {
+        let ui = &crate::shared::Shared::get(cx).plugins.ui;
+        self.status_items_here(ui, cx).iter().map(|s| format!("{}/{}", s.plugin, s.id)).collect()
+    }
+}

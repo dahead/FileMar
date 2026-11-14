@@ -16,6 +16,12 @@ impl Root {
         if self.chrome.overlay.is_some() || !self.command_enabled(cmd, cx) {
             return;
         }
+        // In a plugin's level the plugin may carry out the command instead.
+        if let Some(key) = self.takeover_key(cmd, cx) {
+            self.run_plugin_command(&key, None, cx);
+            cx.notify();
+            return;
+        }
         if let Some(tab_cmd) = self.tab_command(cmd) {
             self.tab_cmd(tab_cmd, window, cx);
             cx.notify();
@@ -83,6 +89,7 @@ impl Root {
             Cmd::StatusBar => toggle(cx, |s| &mut s.show_status_bar),
             Cmd::CommandBar => toggle(cx, |s| &mut s.show_command_bar),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => self.favorite_selection(cmd == Cmd::AddToFavorites, cx),
+            Cmd::ToggleFavorite if self.toggle_container_favorite(cx) => {}
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy().into_owned();
                 cx.update_global::<Shared, _>(|s, _| {

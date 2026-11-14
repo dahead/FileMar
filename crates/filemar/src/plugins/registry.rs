@@ -4,7 +4,7 @@
 use crate::commands::key::KeyboardShortcut;
 use crate::commands::{alias_command, keymap};
 use filemar_plugin_api::abi::{MENU_BACKGROUND, MENU_DRIVES, MENU_FILES, MENU_FOLDERS, MENU_OWN_ENTRIES, MENU_SIDEBAR};
-use filemar_plugin_host::client::{Contribution, MENU_NODES};
+use filemar_plugin_host::client::{Contribution, MENU_DROPDOWN, MENU_NODES};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -41,6 +41,16 @@ struct PluginMenuItem {
     drive_kinds: u32,
     /// The ids of the plugin's node types an entry for nodes is for; empty: every one.
     node_types: Vec<String>,
+    /// The plugin's menu the entry is shown in; empty: the menu itself.
+    parent: String,
+}
+
+/// A context menu entry that belongs in a menu: its command, its plugin and the plugin's menu it is shown in.
+#[derive(Clone, Copy, Debug)]
+pub struct MenuHit<'a> {
+    pub command: &'a PluginCommand,
+    /// The plugin's menu the entry is shown in; empty: the menu itself.
+    pub parent: &'a str,
 }
 
 /// Where a context menu opened.
@@ -59,6 +69,10 @@ pub enum MenuTarget<'a> {
     /// Nodes of the plugin `plugin` (selected in a list, or one in the navigation pane) with the ids of their
     /// node types.
     Nodes { plugin: &'a str, types: &'a [&'a str] },
+    /// The free space of a level of `plugin`'s root: the entries its profile names (`items`), in that order.
+    LevelBackground { plugin: &'a str, items: &'a [String] },
+    /// The drop-downs of `plugin`'s buttons.
+    Dropdown(&'a str),
 }
 
 /// The commands and menu items of every running plugin.
@@ -88,11 +102,11 @@ impl Contributions {
                     default_shortcut: keymap::parse(&shortcut),
                 });
             }
-            Contribution::MenuItem { id, command, targets, extensions, drive_kinds, node_types } => {
+            Contribution::MenuItem { id, command, targets, extensions, drive_kinds, node_types, parent } => {
                 self.menu_items.retain(|m| !(m.plugin == plugin && m.id == id));
                 let extensions = extensions.iter().map(|e| e.trim_start_matches('.').to_lowercase()).collect();
                 let plugin = plugin.to_owned();
-                let item = PluginMenuItem { plugin, id, command, targets, extensions, drive_kinds, node_types };
+                let item = PluginMenuItem { plugin, id, command, targets, extensions, drive_kinds, node_types, parent };
                 self.menu_items.push(item);
             }
             // Kept by `super::view`, `super::ui`, `super::providers` and `super::settings`.
@@ -129,13 +143,26 @@ impl Contributions {
 
     /// The commands whose menu items belong in the context menu of `target`, each once.
     pub fn menu_commands(&self, target: MenuTarget<'_>) -> Vec<&PluginCommand> {
-        let mut out: Vec<&PluginCommand> = Vec::new();
-        for item in self.menu_items.iter().filter(|m| m.applies(target)) {
+        self.menu_hits(target).into_iter().map(|hit| hit.command).collect()
+    }
+
+    /// The entries that belong in the context menu of `target`, with the plugins' menus they are shown in; a
+    /// command once per menu. A level's background lists the entries in the order its profile names them.
+    pub fn menu_hits(&self, target: MenuTarget<'_>) -> Vec<MenuHit<'_>> {
+        let items: Vec<&PluginMenuItem> = match target {
+            MenuTarget::LevelBackground { plugin, items } => {
+                let named = |id: &String| self.menu_items.iter().find(|m| m.plugin == plugin && m.id == *id);
+                items.iter().filter_map(named).filter(|m| m.targets & MENU_BACKGROUND != 0).collect()
+            }
+            _ => self.menu_items.iter().filter(|m| m.applies(target)).collect(),
+        };
+        let mut out: Vec<MenuHit<'_>> = Vec::with_capacity(items.len());
+        for item in items {
             let command = self.commands.iter().find(|c| c.plugin == item.plugin && c.id == item.command);
             if let Some(command) = command
-                && !out.iter().any(|c| c.key == command.key)
+                && !out.iter().any(|h| h.command.key == command.key && h.parent == item.parent)
             {
-                out.push(command);
+                out.push(MenuHit { command, parent: &item.parent });
             }
         }
         out
@@ -168,7 +195,12 @@ impl PluginMenuItem {
     fn applies(&self, target: MenuTarget<'_>) -> bool {
         match target {
             MenuTarget::Items(items) => !items.is_empty() && items.iter().all(|(path, dir)| self.takes(path, *dir)),
-            MenuTarget::Background => self.targets & MENU_BACKGROUND != 0,
+            // An entry a level's profile names belongs to that level only.
+            MenuTarget::Background => {
+                self.targets & MENU_BACKGROUND != 0 && !super::vfs::profiles::names_background(&self.plugin, &self.id)
+            }
+            MenuTarget::LevelBackground { .. } => false,
+            MenuTarget::Dropdown(plugin) => self.targets & MENU_DROPDOWN != 0 && self.plugin == plugin,
             MenuTarget::Drive(kind) => {
                 self.targets & MENU_DRIVES != 0 && (self.drive_kinds == 0 || self.drive_kinds & kind != 0)
             }
@@ -195,125 +227,5 @@ impl PluginMenuItem {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn command(id: &str, shortcut: &str) -> Contribution {
-        Contribution::Command { id: id.into(), title: id.into(), description: String::new(), shortcut: shortcut.into() }
-    }
-
-    fn item(id: &str, command: &str, targets: u32, extensions: &[&str]) -> Contribution {
-        let extensions = extensions.iter().map(|e| e.to_string()).collect();
-        let node_types = Vec::new();
-        let (id, command) = (id.into(), command.into());
-        Contribution::MenuItem { id, command, targets, extensions, drive_kinds: 0, node_types }
-    }
-
-    fn sample() -> Contributions {
-        let mut c = Contributions::default();
-        c.add("tags", command("tag", "ctrl-alt-g"));
-        c.add("tags", item("tag-menu", "tag", MENU_FILES | MENU_FOLDERS, &[]));
-        c.add("md", command("render", ""));
-        c.add("md", item("render-menu", "render", MENU_FILES, &["MD", ".markdown"]));
-        c
-    }
-
-    fn titles(c: &Contributions, target: MenuTarget<'_>) -> Vec<String> {
-        c.menu_commands(target).into_iter().map(|c| c.title.clone()).collect()
-    }
-
-    #[test]
-    fn extension_filter_needs_every_file_to_match() {
-        let c = sample();
-        let notes = [(PathBuf::from("/a/notes.md"), false), (PathBuf::from("/a/b.Markdown"), false)];
-        assert_eq!(titles(&c, MenuTarget::Items(&notes)), ["tag", "render"]);
-        let mixed = [(PathBuf::from("/a/notes.md"), false), (PathBuf::from("/a/x.txt"), false)];
-        assert_eq!(titles(&c, MenuTarget::Items(&mixed)), ["tag"]);
-    }
-
-    #[test]
-    fn folders_need_the_folder_target() {
-        let c = sample();
-        let folder = [(PathBuf::from("/a/docs.md"), true)];
-        assert_eq!(titles(&c, MenuTarget::Items(&folder)), ["tag"]);
-        assert!(titles(&c, MenuTarget::Background).is_empty());
-    }
-
-    #[test]
-    fn node_entries_are_for_their_plugins_nodes_of_their_types() {
-        let mut c = sample();
-        c.add("db", command("drop", ""));
-        let entry = |id: &str, node_types: &[&str]| Contribution::MenuItem {
-            id: id.into(),
-            command: "drop".into(),
-            targets: MENU_NODES,
-            extensions: Vec::new(),
-            drive_kinds: 0,
-            node_types: node_types.iter().map(|t| t.to_string()).collect(),
-        };
-        c.add("db", entry("drop-table", &["table"]));
-        let nodes = |plugin, types| MenuTarget::Nodes { plugin, types };
-        assert_eq!(titles(&c, nodes("db", &["table", "table"])), ["drop"]);
-        assert!(titles(&c, nodes("db", &["table", "view"])).is_empty(), "a node of another type");
-        assert!(titles(&c, nodes("other", &["table"])).is_empty(), "another plugin's nodes");
-        assert!(titles(&c, nodes("db", &[])).is_empty(), "no node");
-        c.add("db", entry("drop-any", &[]));
-        assert_eq!(titles(&c, nodes("db", &["view"])), ["drop"]);
-    }
-
-    #[test]
-    fn drive_entries_can_ask_for_a_drive_kind() {
-        use filemar_plugin_api::abi::{DRIVE_FIXED, DRIVE_OPTICAL};
-        let mut c = sample();
-        c.add("bd", command("play", ""));
-        let play = Contribution::MenuItem {
-            id: "play-menu".into(),
-            command: "play".into(),
-            targets: MENU_DRIVES,
-            extensions: Vec::new(),
-            drive_kinds: DRIVE_OPTICAL,
-            node_types: Vec::new(),
-        };
-        c.add("bd", play);
-        assert_eq!(titles(&c, MenuTarget::Drive(DRIVE_OPTICAL)), ["play"]);
-        assert!(titles(&c, MenuTarget::Drive(DRIVE_FIXED)).is_empty());
-        assert!(titles(&c, MenuTarget::Drive(0)).is_empty(), "a drive of unknown kind");
-    }
-
-    #[test]
-    fn withdrawing_a_command_keeps_other_plugins() {
-        let mut c = sample();
-        c.withdraw("tags", &["tag".into(), "tag-menu".into()]);
-        assert_eq!(c.commands().len(), 1);
-        assert_eq!(c.command("plugin.md.render").map(|c| c.id.as_str()), Some("render"));
-    }
-
-    #[test]
-    fn re_registering_replaces_the_command() {
-        let mut c = sample();
-        c.add("tags", command("tag", ""));
-        assert_eq!(c.commands().iter().filter(|x| x.plugin == "tags").count(), 1);
-    }
-
-    #[test]
-    fn user_shortcut_wins_and_built_in_keys_stay_built_in() {
-        let mut c = sample();
-        let tag = c.command("plugin.tags.tag").unwrap().clone();
-        let none = BTreeMap::new();
-        assert_eq!(c.shortcut(&tag, &none), keymap::parse("ctrl-alt-g"));
-        let user = BTreeMap::from([("plugin.tags.tag".to_owned(), "ctrl-alt-j".to_owned())]);
-        assert_eq!(c.shortcut(&tag, &user), keymap::parse("ctrl-alt-j"));
-        // Ctrl+T is "New tab".
-        c.add("tags", command("tab", "ctrl-t"));
-        let tab = c.command("plugin.tags.tab").unwrap().clone();
-        assert_eq!(c.shortcut(&tab, &none), None);
-    }
-
-    #[test]
-    fn the_first_plugin_keeps_a_shared_default() {
-        let mut c = sample();
-        c.add("md", command("other", "ctrl-alt-g"));
-        let keys = keymap::parse("ctrl-alt-g").unwrap();
-        assert_eq!(c.command_for(keys, &BTreeMap::new()).map(|c| c.key.as_str()), Some("plugin.tags.tag"));
-    }
-}
+#[path = "registry_tests.rs"]
+mod tests;

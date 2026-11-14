@@ -128,7 +128,7 @@ fn register_ui(host: &Host) -> Result<(), Error> {
         ("tb-progress-bar", "progress-bar", "", "Status bar"),
         ("tb-query", "query", "", "Query"),
     ] {
-        host.register_button(&Button { id, command, toolbar: "tools", icon, label })?;
+        host.register_button(&Button { id, command, toolbar: "tools", icon, label, ..Button::default() })?;
     }
     host.register_button(&Button { id: "cb-ok", command: "ok", icon: "disc", label: "Fault", ..Button::default() })?;
     host.register_menu_bar_item(&MenuBarItem { id: "mb-ok", command: "ok", menu: MenuBarMenu::Go })?;
