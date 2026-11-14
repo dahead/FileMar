@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **planned**, sub-phases 26.1–26.11, one at a time |
+| 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **planned**, sub-phases 26.1–26.10, one at a time |
 
 ## Rules for all work
 
@@ -96,8 +96,8 @@ Rules for every sub-phase:
 - `API_MINOR` becomes 9 with the first sub-phase; later sub-phases add to 0.9 as long as no filemar release ships in
   between (once a release has shipped 0.9, the next addition is 0.10). Every change of the IPC messages bumps
   `PROTOCOL_REVISION`. Plugins of 0.8 and older run unchanged.
-- Order (user, 2026-11-14): the API with its core side in 26.1–26.9, then the documentation (26.10), then the plugin
-  skill (26.11), then plugins, if any. No plugin is developed before that.
+- Order (user, 2026-11-14): the API with its core side in 26.1–26.9, then the documentation (26.10), then plugins,
+  if any. No plugin is developed before that.
 - A test fixture (`tests/vfs-plugin`, an in-memory file system next to `tests/fault-plugin`, never shipped) grows
   with each sub-phase; the self-test group `plugins` checks each sub-phase with it.
 - Nothing in filemar touches the disk with the path of a virtual entry; local folders keep every performance target.
@@ -225,10 +225,6 @@ Rules for every sub-phase:
 - [ ] Check the whole of 0.9 on Linux (headless sway) and Windows (VM) with the test fixture.
 - [ ] `docs/plugins.md`: the version table row of 0.9, every new call in the reference, a chapter on file system
   plugins and plugin views with a small example of each.
-
-### 26.11 – Plugin skill
-
-- [ ] `.claude/skills/filemar-plugin` covers all of 0.9 (API version, new calls, file system plugins, views).
 
 ## Decided, not done yet (user, 2026-11-13)
 
