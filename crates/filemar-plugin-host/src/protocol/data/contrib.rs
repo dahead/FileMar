@@ -14,9 +14,12 @@ pub enum Contribution {
     MenuItem {
         id: String,
         command: String,
+        /// `MENU_*` flags of the ABI, or [`MENU_NODES`].
         targets: u32,
         extensions: Vec<String>,
         drive_kinds: u32,
+        /// [`MENU_NODES`]: the ids of the plugin's node types the entry is for; empty: every one.
+        node_types: Vec<String>,
     },
     Column(Column),
     Mark(Mark),
@@ -37,6 +40,8 @@ pub enum Contribution {
     SidebarSection {
         id: String,
         title: String,
+        /// The path of the node whose children the section shows (API 0.9); empty: the plugin sets its entries.
+        node: String,
     },
     VirtualFolder(VirtualFolder),
     /// API 0.9; one of a known id replaces it.
@@ -69,6 +74,10 @@ impl Contribution {
         }
     }
 }
+
+/// [`Contribution::MenuItem::targets`]: the context menu of the plugin's own nodes (API 0.9). The bit after the
+/// `MENU_*` flags of the ABI.
+pub const MENU_NODES: u32 = 1 << 6;
 
 /// See `filemar_plugin_api::abi::FmColumn`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -209,6 +218,8 @@ pub struct SidebarEntry {
     pub color: u32,
     /// `color` in a dark theme; alpha 0: `color`.
     pub color_dark: u32,
+    /// The entry is a node of this type of the plugin's (a section that shows a node's children); empty: no node.
+    pub node_type: String,
 }
 
 /// See `filemar_plugin_api::abi::FmFolderData`.

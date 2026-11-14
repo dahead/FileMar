@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 20;
+pub const PROTOCOL_REVISION: u32 = 21;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -393,6 +393,7 @@ mod tests {
                     targets: 5,
                     extensions: vec!["md".into()],
                     drive_kinds: 0,
+                    node_types: Vec::new(),
                 },
             },
             FromHost::Done { call: 9, ok: false },

@@ -119,8 +119,9 @@ pub struct FmIcon {
     pub height: u32,
     /// `width * height * 4` bytes, copied during the call.
     pub rgba: *const u8,
-    /// Drives shown with this icon in the navigation pane and This PC (`DRIVE_*` flags); 0: none. When several
-    /// icons name a kind, the first one registered wins.
+    /// From a plugin built for API 0.8: drives shown with this icon in the navigation pane and This PC (`DRIVE_*`
+    /// flags); 0: none. When several icons name a kind, the first one registered wins. API 0.9: 0 – which drives
+    /// an icon stands for is [`super::FmHostApi::set_drive_icon`]'s to say.
     pub drive_kinds: u32,
 }
 

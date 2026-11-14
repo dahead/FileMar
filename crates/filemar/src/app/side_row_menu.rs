@@ -80,7 +80,12 @@ impl Root {
                 folder: row.path.parent().map_or_else(|| row.path.clone(), Path::to_path_buf),
                 selection: vec![row.path.clone()],
             };
-            let target = crate::plugins::registry::MenuTarget::OwnEntry(&entry.plugin);
+            // A node of the plugin's: its entries for the node's type; else its entries for its own entries.
+            let types = [entry.node_type.as_deref().unwrap_or("")];
+            let target = match entry.node_type {
+                Some(_) => crate::plugins::registry::MenuTarget::Nodes { plugin: &entry.plugin, types: &types },
+                None => crate::plugins::registry::MenuTarget::OwnEntry(&entry.plugin),
+            };
             for entry in super::plugin_glue::menu_entries(&m.root, target, Some(on), cx) {
                 m.push(5, entry);
             }

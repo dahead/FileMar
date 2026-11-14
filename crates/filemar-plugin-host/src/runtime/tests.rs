@@ -155,6 +155,7 @@ fn plugin_registers_runs_commands_and_unloads() {
         targets: MENU_FILES,
         extensions: vec!["md".into()],
         drive_kinds: 0,
+        node_types: Vec::new(),
     };
     let expected_start = [
         FromHost::Contribute { plugin: 1, contribution: greet },

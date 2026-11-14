@@ -96,8 +96,12 @@ impl MenuBuilder<'_> {
         let Some(list) = self.root.active_list() else { return };
         let list = list.read(self.cx);
         let selected = if items { list.selected_items() } else { Vec::new() };
+        let node_types = if items { list.selected_node_types() } else { Vec::new() };
+        let nodes_of = filemar_core::virtual_folder::vfs_level(list.folder()).map(|level| level.plugin);
         let target = match items {
             false => MenuTarget::Background,
+            // Nodes are their plugin's: its entries for their node types.
+            true if nodes_of.is_some() => MenuTarget::Nodes { plugin: nodes_of.unwrap_or(""), types: &node_types },
             true if filemar_core::virtual_folder::is_this_pc(list.folder()) => {
                 MenuTarget::Drive(super::plugin_glue::drives_flag(&selected, self.cx))
             }

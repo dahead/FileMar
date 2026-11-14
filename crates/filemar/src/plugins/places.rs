@@ -20,6 +20,8 @@ pub struct PluginEntry {
     /// A dot before the label (no icon), in a light and a dark theme.
     pub color: Option<Rgba>,
     pub color_dark: Option<Rgba>,
+    /// The entry is a node of this type of the plugin's (a section that shows a node's children).
+    pub node_type: Option<String>,
 }
 
 /// A section of a running plugin.
@@ -32,6 +34,8 @@ pub struct PluginSection {
     /// `plugin.<plugin id>.<section id>`: the settings' key.
     pub key: String,
     pub title: SharedString,
+    /// The path of the node whose children are the entries (API 0.9); `None`: the plugin sets the entries.
+    pub node: Option<String>,
     pub entries: Arc<[PluginEntry]>,
 }
 
@@ -44,7 +48,7 @@ pub struct Places {
 }
 
 impl Places {
-    pub fn add_section(&mut self, plugin: &str, id: String, title: String) {
+    pub fn add_section(&mut self, plugin: &str, id: String, title: String, node: Option<String>) {
         let entries = self.section(plugin, &id).map_or_else(|| Arc::from(Vec::new()), |s| s.entries.clone());
         self.sections.retain(|s| !(s.plugin == plugin && s.id == id));
         self.next_serial += 1;
@@ -55,6 +59,7 @@ impl Places {
             id,
             key,
             title: title.into(),
+            node,
             entries,
         };
         self.sections.push(section);
@@ -73,6 +78,7 @@ impl Places {
                 label: e.label.into(),
                 path: PathBuf::from(e.path),
                 tooltip: e.tooltip.into(),
+                node_type: Some(e.node_type).filter(|t| !t.is_empty()),
             })
             .collect();
         section.entries = entries.into();
@@ -102,6 +108,12 @@ impl Places {
         if self.sections.len() != before {
             self.generation += 1;
         }
+    }
+
+    /// The sections of `plugin` that show the children of the node `path`: their ids.
+    pub fn showing(&self, plugin: &str, path: &str) -> Vec<String> {
+        let shows = |s: &&PluginSection| s.plugin == plugin && s.node.as_deref() == Some(path);
+        self.sections.iter().filter(shows).map(|s| s.id.clone()).collect()
     }
 
     /// Every section, in the order the plugins registered them.

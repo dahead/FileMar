@@ -24,8 +24,8 @@ pub(super) unsafe extern "C" fn register_sidebar_section(
     status(unsafe {
         (|| {
             let s = read(section)?;
-            let contribution =
-                Contribution::SidebarSection { id: id(s.id)?.to_owned(), title: text(s.title)?.to_owned() };
+            let (id, title) = (id(s.id)?.to_owned(), text(s.title)?.to_owned());
+            let contribution = Contribution::SidebarSection { id, title, node: String::new() };
             context(host).contribute(&[], contribution)
         })()
     })
@@ -41,8 +41,11 @@ pub(super) unsafe extern "C" fn set_sidebar_entries(
     status(unsafe {
         (|| {
             let (ctx, section) = (context(host), id(section)?);
-            if !matches!(ctx.registry().get(section), Some(Contribution::SidebarSection { .. })) {
-                return Err(FmStatus::NOT_FOUND);
+            // The entries of a section that shows a node's children are those children.
+            match ctx.registry().get(section) {
+                Some(Contribution::SidebarSection { node, .. }) if node.is_empty() => {}
+                Some(Contribution::SidebarSection { .. }) => return Err(FmStatus::UNSUPPORTED),
+                _ => return Err(FmStatus::NOT_FOUND),
             }
             if count > MAX_ENTRIES || (count > 0 && entries.is_null()) {
                 return Err(FmStatus::INVALID_ARGUMENT);
@@ -61,6 +64,7 @@ pub(super) unsafe extern "C" fn set_sidebar_entries(
                         icon: icon.to_owned(),
                         color: e.color,
                         color_dark: e.color_dark,
+                        node_type: String::new(),
                     })
                 })
                 .collect::<Result<Vec<_>, FmStatus>>()?;

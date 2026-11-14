@@ -66,6 +66,10 @@ impl Plugins {
             }
             HostEvent::CallDone { call, ok } => return self.call_done(call, ok),
             HostEvent::NodesChanged { plugin, path, added, changed, removed } => {
+                // The sections that show the node's children read them again.
+                for section in self.places.showing(&plugin, &path) {
+                    self.load_section(&plugin, section, Some(path.clone()));
+                }
                 return Some(Notice::EntriesChanged { plugin, path, added, changed, removed });
             }
             HostEvent::DescriptionChanged { plugin, path, description: level } => {
@@ -167,6 +171,14 @@ impl Plugins {
         self.images_changed |= providers::clear();
     }
 
+    /// Reads the children of `node` for `plugin`'s navigation pane section `section` (nothing for a section
+    /// whose entries the plugin sets).
+    fn load_section(&self, plugin: &str, section: String, node: Option<String>) {
+        if let (Some(node), Some(events)) = (node, self.events.clone()) {
+            super::sections::load(plugin.to_owned(), section, node, events);
+        }
+    }
+
     fn contribute(&mut self, plugin: &str, contribution: Contribution) -> Option<Notice> {
         if self.ui.add(plugin, &contribution) {
             return Some(Notice::Repaint);
@@ -177,7 +189,11 @@ impl Plugins {
             Contribution::Icon(i) => self.view.add_icon(plugin, i),
             Contribution::Provider(p) => self.images_changed |= providers::add(plugin, p),
             Contribution::Setting(s) => self.settings.add(plugin, s),
-            Contribution::SidebarSection { id, title } => self.places.add_section(plugin, id, title),
+            Contribution::SidebarSection { id, title, node } => {
+                let node = Some(node).filter(|n| !n.is_empty());
+                self.places.add_section(plugin, id.clone(), title, node.clone());
+                self.load_section(plugin, id, node);
+            }
             Contribution::NodeType(node_type) => {
                 super::vfs::types::set(plugin, node_type);
                 return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });

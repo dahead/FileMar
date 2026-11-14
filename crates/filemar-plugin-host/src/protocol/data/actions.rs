@@ -106,6 +106,11 @@ pub enum Action {
         text: String,
         tooltip: String,
     },
+    /// The drives of the kinds `drive_kinds` (`DRIVE_*`) are shown with the plugin's icon `icon`; 0: none.
+    DriveIcon {
+        icon: String,
+        drive_kinds: u32,
+    },
     SetSetting {
         id: String,
         value: String,

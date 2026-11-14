@@ -1,4 +1,10 @@
-//! Commands, the context menu entries that run them and what a command is run on (API 0.1).
+//! Commands, the context menu entries that run them and what a command is run on.
+//!
+//! In API 0.9 a context menu entry is registered for one place, with what that place needs: files by extension
+//! ([`FmFileMenuItem`]), folders, the background of a folder and other navigation pane entries ([`FmMenuEntry`]),
+//! drives by kind ([`FmDriveMenuItem`]) and the plugin's own nodes by node type ([`FmNodeMenuItem`]). A command
+//! that belongs in several places gets an entry in each. A plugin built for API 0.8 registers one [`FmMenuItem`]
+//! with `MENU_*` flags.
 
 use super::{FmStr, FmStrList};
 
@@ -31,7 +37,57 @@ pub struct FmCommand {
     pub shortcut: FmStr,
 }
 
-/// A context menu entry that runs one of the plugin's commands (its title is the command's title).
+/// A context menu entry of API 0.9 that needs nothing but its command: for selected folders
+/// (`register_folder_menu_item`), the background of a folder (`register_background_menu_item`) and navigation
+/// pane entries that are neither drives nor the plugin's nodes (`register_sidebar_menu_item`). Its title is the
+/// command's title.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmMenuEntry {
+    pub size: usize,
+    pub id: FmStr,
+    /// Id of a command this plugin registered.
+    pub command: FmStr,
+}
+
+/// A context menu entry for selected files (`register_file_menu_item`, API 0.9).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmFileMenuItem {
+    pub size: usize,
+    pub id: FmStr,
+    pub command: FmStr,
+    /// Only when every selected file has one of these extensions (without the dot, compared
+    /// case-insensitively); empty: all files.
+    pub extensions: FmStrList,
+}
+
+/// A context menu entry for drives in the navigation pane and This PC (`register_drive_menu_item`, API 0.9).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmDriveMenuItem {
+    pub size: usize,
+    pub id: FmStr,
+    pub command: FmStr,
+    /// Only for drives of these kinds (`DRIVE_*` flags); 0: every drive.
+    pub drive_kinds: u32,
+}
+
+/// A context menu entry for the plugin's own nodes, in lists and in the navigation pane
+/// (`register_node_menu_item`, API 0.9). The command is invoked with the nodes' paths as its selection.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmNodeMenuItem {
+    pub size: usize,
+    pub id: FmStr,
+    pub command: FmStr,
+    /// Only when every selected node is of one of these node types (ids of registered types); empty: every node
+    /// of the plugin.
+    pub node_types: FmStrList,
+}
+
+/// A context menu entry of a plugin built for API 0.8 that runs one of the plugin's commands (its title is the
+/// command's title).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmMenuItem {

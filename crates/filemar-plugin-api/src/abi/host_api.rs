@@ -412,6 +412,41 @@ pub struct FmHostApi {
         user: *mut c_void,
         sink: FmNodeListSink,
     ) -> FmStatus,
+    // ---- Context menu entries (API 0.9, [`command`]): one registration per place; the command must be
+    // registered (`NOT_FOUND`) ----
+    /// An entry in the context menu of selected files; see [`FmFileMenuItem`].
+    pub register_file_menu_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmFileMenuItem) -> FmStatus,
+    /// An entry in the context menu of selected folders.
+    pub register_folder_menu_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmMenuEntry) -> FmStatus,
+    /// An entry in the context menu of the folder background (nothing selected).
+    pub register_background_menu_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmMenuEntry) -> FmStatus,
+    /// An entry in the context menu of drives; see [`FmDriveMenuItem`].
+    pub register_drive_menu_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmDriveMenuItem) -> FmStatus,
+    /// An entry in the context menu of navigation pane entries that are neither drives nor the plugin's nodes.
+    pub register_sidebar_menu_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmMenuEntry) -> FmStatus,
+    /// An entry in the context menu of the plugin's own nodes; see [`FmNodeMenuItem`].
+    pub register_node_menu_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmNodeMenuItem) -> FmStatus,
+    // ---- Providers and icons (API 0.9, [`ui`], [`file`]): each kind of provider registers with what it needs ----
+    /// A provider of the icons of file types, asked with [`FmPluginApi::icon`].
+    pub register_icon_provider: unsafe extern "C" fn(host: *mut c_void, provider: *const FmFileTypes) -> FmStatus,
+    /// A provider of thumbnails, asked with [`FmPluginApi::thumbnail`].
+    pub register_thumbnail_provider: unsafe extern "C" fn(host: *mut c_void, provider: *const FmFileTypes) -> FmStatus,
+    /// A provider of previews, asked with [`FmPluginApi::preview`]; see [`FmPreviewProvider`].
+    pub register_preview_provider:
+        unsafe extern "C" fn(host: *mut c_void, provider: *const FmPreviewProvider) -> FmStatus,
+    /// A provider of a Properties section, asked with [`FmPluginApi::properties`]; see [`FmPropertiesProvider`].
+    pub register_properties_provider:
+        unsafe extern "C" fn(host: *mut c_void, provider: *const FmPropertiesProvider) -> FmStatus,
+    /// A provider of what a file's own tab shows, asked with [`FmPluginApi::viewer`] and [`FmPluginApi::save`].
+    pub register_viewer_provider: unsafe extern "C" fn(host: *mut c_void, provider: *const FmFileTypes) -> FmStatus,
+    /// The drives of the kinds `drive_kinds` (`DRIVE_*` flags) are shown with the registered icon `icon` in the
+    /// navigation pane and This PC; 0: the icon stands for no drives any more. When several icons name a kind, the
+    /// first one registered wins. `NOT_FOUND`: no such icon.
+    pub set_drive_icon: unsafe extern "C" fn(host: *mut c_void, icon: FmStr, drive_kinds: u32) -> FmStatus,
+    // ---- Navigation pane (API 0.9, [`places`]) ----
+    /// A section of the navigation pane that shows the children of one of the plugin's nodes; see
+    /// [`FmNodeSection`].
+    pub register_node_section: unsafe extern "C" fn(host: *mut c_void, section: *const FmNodeSection) -> FmStatus,
 }
 
 /// A file operation of API 0.9 ([`ops`]): what it works on, the options every operation takes (null: the

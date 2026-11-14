@@ -94,6 +94,8 @@ pub struct PluginRow {
     pub icon: Option<crate::icons::Icon>,
     pub color: Option<gpui::Rgba>,
     pub color_dark: Option<gpui::Rgba>,
+    /// The row is a node of this type of the plugin's.
+    pub node_type: Option<String>,
 }
 
 impl PluginRow {
@@ -238,6 +240,7 @@ impl Sidebar {
                     icon: e.icon.clone(),
                     color: e.color,
                     color_dark: e.color_dark,
+                    node_type: e.node_type.clone(),
                 };
                 let row = Row {
                     plugin: Some(std::sync::Arc::new(plugin)),

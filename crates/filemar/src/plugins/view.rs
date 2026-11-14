@@ -195,6 +195,14 @@ impl ViewContributions {
         self.generation += 1;
     }
 
+    /// The drives of the kinds `drive_kinds` (`DRIVE_*` flags) are shown with `plugin`'s icon `id` (API 0.9).
+    pub fn set_drive_icon(&mut self, plugin: &str, id: &str, drive_kinds: u32) {
+        if let Some(icon) = self.icons.iter_mut().find(|i| i.plugin == plugin && i.id == id) {
+            icon.drive_kinds = drive_kinds;
+            self.generation += 1;
+        }
+    }
+
     /// Takes an icon; a malformed one (wrong pixel count) is dropped.
     pub fn add_icon(&mut self, plugin: &str, i: IconData) {
         self.icons.retain(|x| !(x.plugin == plugin && x.id == i.id));

@@ -246,18 +246,20 @@ data of a folder in three calls that each replace their part (`set_item_marks`, 
 `set_folder_status`), items named by full path, with a field as a column where it has values (filemar's folder
 cache takes the parts); a list that shows nodes read as nodes (`get_node_list`: the nodes in the shown order with
 their types, values and chains, the fields the values follow and the plugin they are of), `get_list` answers
-lists of files only (IPC revision 20). Left:
+lists of files only; a context menu entry per place (`register_file_menu_item`, `_folder_`, `_background_`,
+`_drive_`, `_sidebar_`, `_node_menu_item` – nodes by node type, in lists and in the navigation pane); a provider
+per kind with its own fields (`register_icon_provider`, `_thumbnail_`, `_preview_`, `_properties_`,
+`_viewer_provider`) and the drives an icon stands for as a call (`set_drive_icon`); a navigation pane section
+that shows the children of a node (`register_node_section`: filemar reads them like a list does and again after
+`nodes_changed`; flat until 26.7 builds the tree). IPC revision 21. Left:
 
 - [ ] Values of a field for the items of a real folder (`set_item_values`): the cells show a number, a size or a
   time by the field's kind, but group headings and filter chips name such values in digits – format their labels
   by the kind too.
-- [ ] **Navigation pane**: `FmSidebarEntry` (label, path, tooltip, icon, two colors) is a second kind of item next to
-  nodes: a section names a node and shows its children (26.7 builds the tree on that).
-- [ ] **Menu items**: `FmMenuItem` has `extensions` for files and `drive_kinds` for drives beside `targets`: one
-  description per place (real files by extension, real folders, the background, drives by kind, nodes by node type).
-- [ ] **Icons and providers**: `FmIcon::drive_kinds` says where an image is used (an icon is an image; the icon of
-  drive kinds is a call of its own); `FmProvider::title` counts for Properties only (each kind registers with its
-  own fields).
+- [ ] Check in the headless sway with the fixture plugin (self-test group `plugins`): the fixture uses the calls
+  of 26.6 in place of those of 0.8 (jobs for its own work and a file operation, tab and list calls, the ways of
+  selecting, the parts of a folder's data with a field in a real folder, `get_node_list`, a menu entry for its
+  nodes, a node section) and the self-test checks what filemar shows for each.
 
 ### 26.7 – Look: icons, tree, previews, properties
 

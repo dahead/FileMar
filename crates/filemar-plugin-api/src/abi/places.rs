@@ -11,7 +11,8 @@ use super::FmStr;
 /// Start of the path of a plugin's virtual folder.
 pub const VIRTUAL_PREFIX: &str = "::Plugin:";
 
-/// A section of the navigation pane, shown after filemar's sections while it has entries
+/// A section of the navigation pane of a plugin built for API 0.8, shown after filemar's sections while it has
+/// entries
 /// ([`super::FmHostApi::set_sidebar_entries`]). The user can collapse and hide it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -22,7 +23,24 @@ pub struct FmSidebarSection {
     pub title: FmStr,
 }
 
-/// An entry of a plugin's navigation pane section: a click shows `path` (a folder, or a virtual folder of the
+/// A section of the navigation pane that shows the children of a node (API 0.9,
+/// [`super::FmHostApi::register_node_section`]): filemar asks the plugin for them ([`super::FmPluginApi::children`])
+/// and shows each with its label and the icon of its type; [`super::FmHostApi::nodes_changed`] for that node
+/// updates the section. A click shows a container in the list, a middle click in a new tab; the context menu holds
+/// the plugin's entries for nodes ([`super::FmNodeMenuItem`]). The section shows while the node has children; the
+/// user can collapse and hide it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmNodeSection {
+    pub size: usize,
+    pub id: FmStr,
+    /// The section's header, in filemar's language.
+    pub title: FmStr,
+    /// The node whose children the section shows: a root of the plugin, or a container below it.
+    pub node: super::FmAddress,
+}
+
+/// An entry of the navigation pane section of a plugin built for API 0.8: a click shows `path` (a folder, or a virtual folder of the
 /// plugin), a middle click shows it in a new tab. Its context menu holds the plugin's menu items for
 /// `MENU_OWN_ENTRIES` (invoked with `path` as the selection).
 #[repr(C)]

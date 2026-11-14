@@ -77,7 +77,7 @@ fn sections_entries_and_virtual_folders_reach_filemar() {
         align: 0,
         flags: COLUMN_SORT | COLUMN_FILTER,
     };
-    let section = Contribution::SidebarSection { id: "tag-list".into(), title: "Tags".into() };
+    let section = Contribution::SidebarSection { id: "tag-list".into(), title: "Tags".into(), node: String::new() };
     let folder = VirtualFolder {
         id: "tag".into(),
         title: "Tag".into(),
@@ -94,6 +94,7 @@ fn sections_entries_and_virtual_folders_reach_filemar() {
         icon: String::new(),
         color: 0xFFFF_0000,
         color_dark: 0xFF80_0000,
+        node_type: String::new(),
     };
     let entries = FromHost::SidebarEntries { plugin: 1, section: "tag-list".into(), entries: vec![entry] };
     assert_eq!(sent.iter().filter(|m| matches!(m, FromHost::SidebarEntries { .. })).count(), 1);

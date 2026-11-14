@@ -92,7 +92,47 @@ pub const PROVIDER_VIEWER: u32 = 6;
 /// [`FmProvider::flags`]: also for folders (previews, properties).
 pub const PROVIDE_FOLDERS: u32 = 1 << 0;
 
-/// Something filemar asks the plugin for when it shows items of some types; answered by
+/// The file types a provider of API 0.9 answers for: an icon provider (`register_icon_provider`), a thumbnail
+/// provider (`register_thumbnail_provider`) and a viewer provider (`register_viewer_provider`). The first provider
+/// registered for a type wins; filemar's own icons and thumbnails are used when the plugin hands over nothing.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmFileTypes {
+    pub size: usize,
+    /// The provider's id: the requests name it.
+    pub id: FmStr,
+    /// File extensions without the dot, compared case-insensitively; empty: every file.
+    pub extensions: FmStrList,
+}
+
+/// A preview provider of API 0.9 (`register_preview_provider`): the preview pane and quick look.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmPreviewProvider {
+    pub size: usize,
+    pub id: FmStr,
+    /// File extensions without the dot; empty: every file.
+    pub extensions: FmStrList,
+    /// 1: also for folders.
+    pub folders: u32,
+}
+
+/// A Properties provider of API 0.9 (`register_properties_provider`): a section of the Properties dialog.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FmPropertiesProvider {
+    pub size: usize,
+    pub id: FmStr,
+    /// The heading of the section, in filemar's language.
+    pub title: FmStr,
+    /// File extensions without the dot; empty: every file.
+    pub extensions: FmStrList,
+    /// 1: also for folders.
+    pub folders: u32,
+}
+
+/// A provider of a plugin built for API 0.8, of any kind in one struct: something filemar asks the plugin for
+/// when it shows items of some types; answered by
 /// [`super::FmPluginApi::provide`]. The first provider registered for a type wins (filemar's own icons,
 /// thumbnails and previews are used when the plugin hands over nothing).
 #[repr(C)]

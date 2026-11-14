@@ -63,6 +63,10 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
         Action::StatusItem { id, text, tooltip } => {
             cx.update_global::<Shared, _>(|s, _| s.plugins.ui.set_status(&plugin, &id, text, tooltip));
         }
+        Action::DriveIcon { icon, drive_kinds } => {
+            cx.update_global::<Shared, _>(|s, _| s.plugins.view.set_drive_icon(&plugin, &icon, drive_kinds));
+            cx.refresh_windows();
+        }
         Action::SetSetting { id, value } => cx.update_global::<Shared, _>(|s, _| {
             if super::settings::store(&mut s.settings, &plugin, &id, &value) {
                 s.save_settings();

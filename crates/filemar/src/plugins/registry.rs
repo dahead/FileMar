@@ -4,7 +4,7 @@
 use crate::commands::key::KeyboardShortcut;
 use crate::commands::{alias_command, keymap};
 use filemar_plugin_api::abi::{MENU_BACKGROUND, MENU_DRIVES, MENU_FILES, MENU_FOLDERS, MENU_OWN_ENTRIES, MENU_SIDEBAR};
-use filemar_plugin_host::client::Contribution;
+use filemar_plugin_host::client::{Contribution, MENU_NODES};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -39,6 +39,8 @@ struct PluginMenuItem {
     extensions: Vec<String>,
     /// `DRIVE_*` flags; 0: every drive.
     drive_kinds: u32,
+    /// The ids of the plugin's node types an entry for nodes is for; empty: every one.
+    node_types: Vec<String>,
 }
 
 /// Where a context menu opened.
@@ -54,6 +56,9 @@ pub enum MenuTarget<'a> {
     Sidebar,
     /// An entry of this plugin's own navigation pane section.
     OwnEntry(&'a str),
+    /// Nodes of the plugin `plugin` (selected in a list, or one in the navigation pane) with the ids of their
+    /// node types.
+    Nodes { plugin: &'a str, types: &'a [&'a str] },
 }
 
 /// The commands and menu items of every running plugin.
@@ -83,11 +88,12 @@ impl Contributions {
                     default_shortcut: keymap::parse(&shortcut),
                 });
             }
-            Contribution::MenuItem { id, command, targets, extensions, drive_kinds } => {
+            Contribution::MenuItem { id, command, targets, extensions, drive_kinds, node_types } => {
                 self.menu_items.retain(|m| !(m.plugin == plugin && m.id == id));
                 let extensions = extensions.iter().map(|e| e.trim_start_matches('.').to_lowercase()).collect();
                 let plugin = plugin.to_owned();
-                self.menu_items.push(PluginMenuItem { plugin, id, command, targets, extensions, drive_kinds });
+                let item = PluginMenuItem { plugin, id, command, targets, extensions, drive_kinds, node_types };
+                self.menu_items.push(item);
             }
             // Kept by `super::view`, `super::ui`, `super::providers` and `super::settings`.
             _ => {}
@@ -168,6 +174,10 @@ impl PluginMenuItem {
             }
             MenuTarget::Sidebar => self.targets & MENU_SIDEBAR != 0,
             MenuTarget::OwnEntry(plugin) => self.targets & MENU_OWN_ENTRIES != 0 && self.plugin == plugin,
+            MenuTarget::Nodes { plugin, types } => {
+                let takes = |t: &&str| self.node_types.is_empty() || self.node_types.iter().any(|x| x == t);
+                self.targets & MENU_NODES != 0 && self.plugin == plugin && !types.is_empty() && types.iter().all(takes)
+            }
         }
     }
 
@@ -194,7 +204,9 @@ mod tests {
 
     fn item(id: &str, command: &str, targets: u32, extensions: &[&str]) -> Contribution {
         let extensions = extensions.iter().map(|e| e.to_string()).collect();
-        Contribution::MenuItem { id: id.into(), command: command.into(), targets, extensions, drive_kinds: 0 }
+        let node_types = Vec::new();
+        let (id, command) = (id.into(), command.into());
+        Contribution::MenuItem { id, command, targets, extensions, drive_kinds: 0, node_types }
     }
 
     fn sample() -> Contributions {
@@ -228,6 +240,28 @@ mod tests {
     }
 
     #[test]
+    fn node_entries_are_for_their_plugins_nodes_of_their_types() {
+        let mut c = sample();
+        c.add("db", command("drop", ""));
+        let entry = |id: &str, node_types: &[&str]| Contribution::MenuItem {
+            id: id.into(),
+            command: "drop".into(),
+            targets: MENU_NODES,
+            extensions: Vec::new(),
+            drive_kinds: 0,
+            node_types: node_types.iter().map(|t| t.to_string()).collect(),
+        };
+        c.add("db", entry("drop-table", &["table"]));
+        let nodes = |plugin, types| MenuTarget::Nodes { plugin, types };
+        assert_eq!(titles(&c, nodes("db", &["table", "table"])), ["drop"]);
+        assert!(titles(&c, nodes("db", &["table", "view"])).is_empty(), "a node of another type");
+        assert!(titles(&c, nodes("other", &["table"])).is_empty(), "another plugin's nodes");
+        assert!(titles(&c, nodes("db", &[])).is_empty(), "no node");
+        c.add("db", entry("drop-any", &[]));
+        assert_eq!(titles(&c, nodes("db", &["view"])), ["drop"]);
+    }
+
+    #[test]
     fn drive_entries_can_ask_for_a_drive_kind() {
         use filemar_plugin_api::abi::{DRIVE_FIXED, DRIVE_OPTICAL};
         let mut c = sample();
@@ -238,6 +272,7 @@ mod tests {
             targets: MENU_DRIVES,
             extensions: Vec::new(),
             drive_kinds: DRIVE_OPTICAL,
+            node_types: Vec::new(),
         };
         c.add("bd", play);
         assert_eq!(titles(&c, MenuTarget::Drive(DRIVE_OPTICAL)), ["play"]);

@@ -62,10 +62,63 @@ impl Recut {
     }
 }
 
+impl Recut {
+    /// Registers one thing per call and says which calls were taken.
+    fn places(h: &Host) -> String {
+        use filemar_plugin_api::{Address, Command, DriveKinds, FileTypes, Icon, MenuPlace, NodeType, Profile, Root};
+        let table = NodeType { id: "table", label: "Table", container: true, ..NodeType::default() };
+        let root = Root {
+            id: "db",
+            title: "DB",
+            scheme: "recut",
+            separator: ".",
+            node_type: "table",
+            profile: "p",
+            ..Root::default()
+        };
+        let setup = [
+            h.register_command(&Command { id: "run", title: "Run", ..Command::default() }),
+            h.register_icon(&Icon { id: "disc", width: 1, height: 1, rgba: &[0; 4], ..Icon::default() }),
+            h.register_node_type(&table),
+            h.register_profile(&Profile { id: "p", ..Profile::default() }),
+            h.register_root(&root),
+        ];
+        let types = FileTypes { id: "", extensions: &[".MD"] };
+        let taken = [
+            h.register_menu_entry("m-files", "run", MenuPlace::Files(&["md"])),
+            h.register_menu_entry("m-folders", "run", MenuPlace::Folders),
+            h.register_menu_entry("m-background", "run", MenuPlace::Background),
+            h.register_menu_entry("m-drives", "run", MenuPlace::Drives(DriveKinds::OPTICAL)),
+            h.register_menu_entry("m-sidebar", "run", MenuPlace::Sidebar),
+            h.register_menu_entry("m-nodes", "run", MenuPlace::Nodes(&["table"])),
+            h.register_icon_provider(&FileTypes { id: "p-icon", ..types }),
+            h.register_thumbnail_provider(&FileTypes { id: "p-thumbnail", ..types }),
+            h.register_viewer_provider(&FileTypes { id: "p-viewer", ..types }),
+            h.register_preview_provider(&FileTypes { id: "p-preview", ..types }, true),
+            h.register_properties_provider(&FileTypes { id: "p-properties", ..types }, "Details", false),
+            h.set_drive_icon("disc", DriveKinds::OPTICAL),
+            h.register_node_section("tables", "Tables", &Address::root("db")),
+        ];
+        let refused = [
+            h.register_menu_entry("m-none", "nope", MenuPlace::Folders),
+            h.register_menu_entry("m-type", "run", MenuPlace::Nodes(&["nope"])),
+            h.set_drive_icon("nope", DriveKinds::OPTICAL),
+            h.register_node_section("elsewhere", "E", &Address::root("nope")),
+            // In API 0.9 an icon does not say which drives it stands for.
+            h.register_icon(&Icon { id: "d2", width: 1, height: 1, rgba: &[0; 4], drive_kinds: DriveKinds::FIXED }),
+            // The entries of a section that shows a node's children are those children.
+            h.set_sidebar_entries("tables", &[]),
+        ];
+        let count = |results: &[Result<(), filemar_plugin_api::Error>]| results.iter().filter(|r| r.is_ok()).count();
+        format!("places {} {} {}", count(&setup), count(&taken), count(&refused))
+    }
+}
+
 impl Plugin for Recut {
     fn load(host: Host) -> Result<Self, String> {
         let size = Field { id: "size", title: "Size", kind: FieldKind::Size, ..Field::default() };
         host.register_field(&size).map_err(|e| e.to_string())?;
+        host.info(&Recut::places(&host));
         Ok(Recut { host })
     }
 
@@ -93,11 +146,12 @@ pub(super) fn linked(path: &Path) -> Option<Module> {
     (path == Path::new("recut")).then(|| Module::linked(recut_init))
 }
 
-fn start(live: &Live, storage: &Path) {
+fn start(live: &Live, storage: &Path) -> Vec<FromHost> {
     let ToHost::Load(spec) = super::tests::load(1, "recut", storage) else { unreachable!() };
     live.send(&ToHost::Load(protocol::LoadSpec { api_minor: abi::API_MINOR, ..spec }));
     let loaded = live.until(|m| matches!(m, FromHost::Loaded { .. }));
     assert!(loaded.contains(&FromHost::Loaded { plugin: 1, result: Ok(()) }), "{loaded:?}");
+    loaded
 }
 
 #[test]
@@ -230,4 +284,62 @@ fn a_list_of_nodes_is_read_as_nodes() {
     // A list of nodes is no list of files: filemar says so, and the plugin hears it.
     let (_, seen) = run(&live, 3, "files", &answer);
     assert_eq!(logs(&seen), ["Err(Error(FmStatus(4)))"]);
+}
+
+#[test]
+fn menu_entries_providers_drive_icons_and_node_sections_register_one_thing_each() {
+    use crate::protocol::{Contribution, MENU_NODES};
+    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
+    let loaded = start(&live, storage.path());
+    assert_eq!(logs(&loaded), ["places 5 13 0"]);
+    let contributions: Vec<&Contribution> = loaded
+        .iter()
+        .filter_map(|m| match m {
+            FromHost::Contribute { contribution, .. } => Some(contribution),
+            _ => None,
+        })
+        .collect();
+    let menus: Vec<(&str, u32, usize, u32, usize)> = contributions
+        .iter()
+        .filter_map(|c| match c {
+            Contribution::MenuItem { id, targets, extensions, drive_kinds, node_types, .. } => {
+                Some((id.as_str(), *targets, extensions.len(), *drive_kinds, node_types.len()))
+            }
+            _ => None,
+        })
+        .collect();
+    let expected = [
+        ("m-files", abi::MENU_FILES, 1, 0, 0),
+        ("m-folders", abi::MENU_FOLDERS, 0, 0, 0),
+        ("m-background", abi::MENU_BACKGROUND, 0, 0, 0),
+        ("m-drives", abi::MENU_DRIVES, 0, abi::DRIVE_OPTICAL, 0),
+        ("m-sidebar", abi::MENU_SIDEBAR, 0, 0, 0),
+        ("m-nodes", MENU_NODES, 0, 0, 1),
+    ];
+    assert_eq!(menus, expected);
+    let providers: Vec<(&str, u32, &str, &str, u32)> = contributions
+        .iter()
+        .filter_map(|c| match c {
+            Contribution::Provider(p) => {
+                Some((p.id.as_str(), p.kind, p.title.as_str(), p.extensions[0].as_str(), p.flags))
+            }
+            _ => None,
+        })
+        .collect();
+    let expected = [
+        ("p-icon", abi::PROVIDER_ICON, "", "md", 0),
+        ("p-thumbnail", abi::PROVIDER_THUMBNAIL, "", "md", 0),
+        ("p-viewer", abi::PROVIDER_VIEWER, "", "md", 0),
+        ("p-preview", abi::PROVIDER_PREVIEW, "", "md", abi::PROVIDE_FOLDERS),
+        ("p-properties", abi::PROVIDER_PROPERTIES, "Details", "md", 0),
+    ];
+    assert_eq!(providers, expected);
+    let drive_icon = crate::protocol::Action::DriveIcon { icon: "disc".into(), drive_kinds: abi::DRIVE_OPTICAL };
+    assert!(super::api_tests::actions(&loaded).contains(&&drive_icon), "{loaded:?}");
+    let section = contributions.iter().find_map(|c| match c {
+        Contribution::SidebarSection { id, title, node } => Some((id.as_str(), title.as_str(), node.as_str())),
+        _ => None,
+    });
+    let node = filemar_core::chain::path::<&str>("recut", "db", &[]);
+    assert_eq!(section, Some(("tables", "Tables", node.as_str())));
 }

@@ -18,6 +18,7 @@ mod node;
 mod node_list;
 mod operations;
 mod ops;
+mod per_place;
 mod places;
 mod register;
 mod registry;
@@ -306,6 +307,19 @@ impl HostContext {
             set_item_values: folder_parts::set_item_values,
             set_folder_status: folder_parts::set_folder_status,
             get_node_list: node_list::get_node_list,
+            register_file_menu_item: per_place::register_file_menu_item,
+            register_folder_menu_item: per_place::register_folder_menu_item,
+            register_background_menu_item: per_place::register_background_menu_item,
+            register_drive_menu_item: per_place::register_drive_menu_item,
+            register_sidebar_menu_item: per_place::register_sidebar_menu_item,
+            register_node_menu_item: per_place::register_node_menu_item,
+            register_icon_provider: per_place::register_icon_provider,
+            register_thumbnail_provider: per_place::register_thumbnail_provider,
+            register_preview_provider: per_place::register_preview_provider,
+            register_properties_provider: per_place::register_properties_provider,
+            register_viewer_provider: per_place::register_viewer_provider,
+            set_drive_icon: per_place::set_drive_icon,
+            register_node_section: per_place::register_node_section,
         }
     }
 

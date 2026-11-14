@@ -209,6 +209,17 @@ impl FileList {
         (i < self.level.entries.len()).then(|| self.level.entries.value(i, index))
     }
 
+    /// The ids of the node types of the selected nodes, in view order; none unless the children of a plugin's
+    /// container are shown.
+    pub fn selected_node_types(&self) -> Vec<&str> {
+        if !self.in_vfs_level() {
+            return Vec::new();
+        }
+        let entries = &self.level.entries;
+        let selected = self.sel.in_order(&self.view).map(|i| i as usize);
+        selected.filter(|&i| i < entries.len()).map(|i| entries.node_type(i)).collect()
+    }
+
     /// The name of the type of node `i` (the Type column of a plugin's container).
     pub(super) fn node_type_label(&self, i: usize) -> Option<&str> {
         if !self.in_vfs_level() {

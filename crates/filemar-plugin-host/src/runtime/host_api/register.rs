@@ -45,6 +45,7 @@ pub(super) unsafe extern "C" fn register_menu_item(host: *mut c_void, item: *con
                 targets: m.targets,
                 extensions: texts(m.extensions)?,
                 drive_kinds: m.drive_kinds,
+                node_types: Vec::new(),
             };
             ctx.contribute(&[command], contribution)
         })()
@@ -83,7 +84,9 @@ pub(super) unsafe extern "C" fn register_mark(host: *mut c_void, mark: *const Fm
             let (column, icon, overlay) = (optional_id(m.column)?, optional_id(m.icon)?, optional_id(m.overlay)?);
             {
                 let registry = ctx.registry();
-                let column_ok = column.is_empty() || matches!(registry.get(column), Some(Contribution::Column(_)));
+                // A mark shows its text in a column, or in a field of API 0.9.
+                let shows = matches!(registry.get(column), Some(Contribution::Column(_) | Contribution::Field(_)));
+                let column_ok = column.is_empty() || shows;
                 let icon_ok = |i: &str| i.is_empty() || registry.is_icon(i);
                 if !column_ok || !icon_ok(icon) || !icon_ok(overlay) {
                     return Err(FmStatus::NOT_FOUND);
@@ -114,7 +117,8 @@ pub(super) unsafe extern "C" fn register_icon(host: *mut c_void, icon: *const Fm
             if !sizes.contains(&i.width) || !sizes.contains(&i.height) || i.rgba.is_null() {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
-            if i.drive_kinds & !DRIVE_ALL != 0 {
+            // A plugin of API 0.9 says which drives an icon stands for with `set_drive_icon`.
+            if i.drive_kinds & !DRIVE_ALL != 0 || (i.drive_kinds != 0 && context(host).api_minor() >= 9) {
                 return Err(FmStatus::UNSUPPORTED);
             }
             let len = i.width as usize * i.height as usize * 4;
