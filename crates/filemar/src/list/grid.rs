@@ -34,7 +34,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let x0 = icon.right() + m::ICON_GAP;
                 let name = list.display_name(item as usize);
                 let (line, short) = painter.name_line(name, text, rect.right() - m::CELL_PAD - x0);
-                if short && st.hovered {
+                if (short || list.is_virtual_entry(item as usize)) && st.hovered {
                     list.pointer.tip = Some((rect, item));
                 }
                 painter.line(&line, x0, cy, Size::Body);
@@ -49,7 +49,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let max = rect.right() - m::CELL_PAD - x0;
                 let name = list.display_name(item as usize);
                 let (line, short) = painter.name_line(name, text, max);
-                if short && st.hovered {
+                if (short || list.is_virtual_entry(item as usize)) && st.hovered {
                     list.pointer.tip = Some((rect, item));
                 }
                 let lh = painter.line_height(Size::Body);
@@ -84,7 +84,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 paint::icon(list, painter, ic, icon, item, icon_size, under);
                 let name = list.display_name(item as usize);
                 let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);
-                if elided && st.hovered {
+                if (elided || list.is_virtual_entry(item as usize)) && st.hovered {
                     list.pointer.tip = Some((rect, item));
                 }
             }

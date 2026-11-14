@@ -129,11 +129,7 @@ impl FileList {
     /// The focused item for previews.
     pub fn current_item(&self) -> Option<(PathBuf, bool)> {
         let item = self.focused_item()?;
-        // An entry of a virtual file system has nothing on the disk to preview (its plugin's previews come with
-        // the look of entries).
-        if self.is_virtual_entry(item as usize) {
-            return None;
-        }
+        // A plugin's node goes by its path: the preview asks its plugin what it is and reads what it holds.
         Some((self.item_path(item as usize), self.listing.item(item as usize).is_dir()))
     }
 

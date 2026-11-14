@@ -27,12 +27,39 @@ pub type Wake = Arc<dyn Fn() + Send + Sync>;
 pub type Live = Arc<Mutex<HashSet<u64>>>;
 
 pub enum Job {
-    Type { ext: String, dir: bool, px: u32 },
-    Item { path: PathBuf, px: u32 },
-    Program { program: String, px: u32 },
-    Thumb { path: PathBuf, px: u32 },
-    Folder { color: Rgb, px: u32 },
-    TypeName { ext: String, dir: bool },
+    Type {
+        ext: String,
+        dir: bool,
+        px: u32,
+    },
+    Item {
+        path: PathBuf,
+        px: u32,
+    },
+    Program {
+        program: String,
+        px: u32,
+    },
+    Thumb {
+        path: PathBuf,
+        px: u32,
+    },
+    /// The thumbnail of a plugin's node with contents (`ext`: of its label): a plugin's, else (`own`) filemar's
+    /// from what the node holds.
+    NodeThumb {
+        path: PathBuf,
+        ext: String,
+        px: u32,
+        own: bool,
+    },
+    Folder {
+        color: Rgb,
+        px: u32,
+    },
+    TypeName {
+        ext: String,
+        dir: bool,
+    },
 }
 
 pub struct Request {
@@ -99,9 +126,9 @@ pub fn spawn(
         let spawned = std::thread::Builder::new().name(format!("{name}-{n}")).spawn(move || {
             loop {
                 let request = queue.pop();
-                let stale = request.generation != 0
-                    && !live.lock().unwrap_or_else(|e| e.into_inner()).contains(&request.generation);
-                let out = if stale { Output::Skipped } else { run_guarded(platform, request.job) };
+                let generation = request.generation;
+                let left = || generation != 0 && !live.lock().unwrap_or_else(|e| e.into_inner()).contains(&generation);
+                let out = if left() { Output::Skipped } else { run_guarded(platform, request.job, &left) };
                 if tx.send(Done { key: request.key, generation: request.generation, out }).is_err() {
                     return;
                 }
@@ -115,27 +142,61 @@ pub fn spawn(
 }
 
 /// [`run`], turning a panic into "nothing found" so the thread survives it.
-fn run_guarded(platform: &dyn Platform, job: Job) -> Output {
+fn run_guarded(platform: &dyn Platform, job: Job, left: &dyn Fn() -> bool) -> Output {
     let name = matches!(job, Job::TypeName { .. });
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(platform, job))).unwrap_or(if name {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(platform, job, left))).unwrap_or(if name {
         Output::Name(None)
     } else {
         Output::Image(None)
     })
 }
 
-fn run(platform: &dyn Platform, job: Job) -> Output {
+/// The plugin asked has a request of the kind open: the image is asked for again when it is drawn next – after
+/// a moment, so that a painting list does not spin.
+fn busy() -> Output {
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    Output::Skipped
+}
+
+/// filemar's own thumbnail of a node that holds an image: decoded from filemar's copy of the node, which is read
+/// for it unless the node is larger than thumbnails are worth.
+fn node_thumbnail(path: &std::path::Path, ext: &str, px: u32, left: &dyn Fn() -> bool) -> Option<Image> {
+    use crate::plugins::vfs::contents;
+    if !filemar_platform::thumbnail::is_image_ext(ext) {
+        return None;
+    }
+    let copy = contents::local(path, contents::THUMBNAIL_MAX, left).ok().flatten()?;
+    filemar_platform::thumbnail::image_thumbnail_as(&copy.file(), ext, px)
+}
+
+/// `left`: the list that asked shows another folder (a wait for a plugin ends).
+fn run(platform: &dyn Platform, job: Job, left: &dyn Fn() -> bool) -> Output {
     use crate::plugins::providers;
     let image = match job {
         // A plugin's icon for the type comes first (asked once per type and size, like the system's).
         Job::Type { ext, dir, px } => {
-            (!dir).then(|| providers::icon(&ext, px)).flatten().or_else(|| platform.type_icon(&ext, dir, px))
+            let provided = if dir { Ok(None) } else { providers::icon(&ext, px) };
+            match provided {
+                Ok(provided) => provided.or_else(|| platform.type_icon(&ext, dir, px)),
+                Err(providers::Busy) => return busy(),
+            }
         }
         Job::Item { path, px } => platform.item_icon(&path, px),
         Job::Program { program, px } => platform.program_icon(&program, px),
         Job::Thumb { path, px } => {
             let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-            providers::thumbnail(&path, &ext, px).or_else(|| platform.thumbnail(&path, px))
+            match providers::thumbnail(&providers::About::file(&path, &ext, false), px, left) {
+                Ok(provided) => provided.or_else(|| platform.thumbnail(&path, px)),
+                Err(providers::Busy) => return busy(),
+            }
+        }
+        Job::NodeThumb { path, ext, px, own } => {
+            match providers::thumbnail(&providers::About::node(&path, &ext), px, left) {
+                Ok(Some(provided)) => Some(provided),
+                Ok(None) if own => node_thumbnail(&path, &ext, px, left),
+                Ok(None) => None,
+                Err(providers::Busy) => return busy(),
+            }
         }
         Job::Folder { color, px } => platform.type_icon("", true, px).map(|i| recolor(i, color)),
         Job::TypeName { ext, dir } => return Output::Name(platform.type_name(&ext, dir)),

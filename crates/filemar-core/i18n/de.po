@@ -119,6 +119,9 @@ msgstr "Zu Favoriten hinzufügen"
 msgid "Add to window"
 msgstr "Zum Fenster hinzufügen"
 
+msgid "Address"
+msgstr "Adresse"
+
 msgid "Advanced"
 msgstr "Erweitert"
 
@@ -1579,6 +1582,9 @@ msgstr "Keine Vorschau verfügbar"
 msgid "No preview for this file type"
 msgstr "Keine Vorschau für diesen Dateityp"
 
+msgid "No preview for this item"
+msgstr "Keine Vorschau für dieses Element"
+
 msgid "No program yet"
 msgstr "Noch kein Programm"
 
@@ -2016,6 +2022,9 @@ msgstr "Unterordner werden gelesen …"
 
 msgid "Reading the folder stopped unexpectedly"
 msgstr "Das Lesen des Ordners wurde unerwartet abgebrochen"
+
+msgid "Reads what the items hold, which may take long over a network."
+msgstr "Liest den Inhalt der Elemente, was über ein Netzwerk lange dauern kann."
 
 msgid "Recent"
 msgstr "Zuletzt besucht"
@@ -2817,6 +2826,18 @@ msgstr "Das ist keine Einstellungsdatei von filemar."
 msgid "This is the newest version."
 msgstr "Das ist die neueste Version."
 
+msgid "This item holds no text."
+msgstr "Dieses Element enthält keinen Text."
+
+msgid "This item holds nothing that can be shown."
+msgstr "Dieses Element enthält nichts, das angezeigt werden kann."
+
+msgid "This item is too large for a preview"
+msgstr "Dieses Element ist für eine Vorschau zu groß"
+
+msgid "This item is too large to be shown as text."
+msgstr "Dieses Element ist zu groß, um als Text angezeigt zu werden."
+
 msgid "This month"
 msgstr "Dieser Monat"
 
@@ -2840,6 +2861,9 @@ msgstr "Diese Woche"
 
 msgid "This year"
 msgstr "Dieses Jahr"
+
+msgid "Thumbnails for the items of plugins"
+msgstr "Miniaturansichten für die Elemente von Plugins"
 
 msgid "Tiles"
 msgstr "Kacheln"
@@ -3017,6 +3041,9 @@ msgstr "Wartet, bis die Dateivorgänge fertig sind."
 
 msgid "Waiting for your decision"
 msgstr "Wartet auf Ihre Entscheidung"
+
+msgid "Waiting for {} …"
+msgstr "Warten auf {} …"
 
 msgid "Web site"
 msgstr "Webseite"

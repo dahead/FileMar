@@ -19,7 +19,16 @@
 //! ends the job without an answer, and so does a function the plugin leaves null: filemar shows its own icon,
 //! thumbnail or preview, no section, and says that the plugin did not answer in a file's tab.
 //!
-//! A plugin built for API 0.8 is asked the same through [`super::FmPluginApi::provide`].
+//! What a request is about is named by its `path`: the full path of a real file or folder, or the path of a node
+//! with contents – of this plugin or another one – which is asked about by the same rule: the provider is found
+//! by the extension of the node's label. A provider reads either with [`super::FmHostApi::read`] (a node of the
+//! plugin's own it may read itself), so it need not tell them apart; [`super::FmHostApi::node_address`] does.
+//! Where no plugin answers for a node and its type allows reading ([`super::CAN_READ`]), filemar's own previews,
+//! thumbnails and text viewer work on what the node holds; the Properties of a node show what it has – its label,
+//! the label of its type, its address and its values under the titles of their fields – and below that the
+//! sections of the providers.
+//!
+//! A plugin built for API 0.8 is asked the same through [`super::FmPluginApi::provide`], about real files only.
 
 use super::{FmDocLine, FmStr, FmStrList};
 
@@ -44,7 +53,7 @@ pub struct FmThumbnailRequest {
     pub size: usize,
     pub job: u64,
     pub provider: FmStr,
-    /// Full path of the file.
+    /// Full path of the file, or the path of a node with contents.
     pub path: FmStr,
     /// The size filemar draws the thumbnail at, in pixels (hand over at least that, up to 4 times).
     pub pixels: u32,

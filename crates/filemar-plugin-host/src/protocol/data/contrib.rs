@@ -160,6 +160,9 @@ pub struct Provider {
     pub extensions: Vec<String>,
     /// `PROVIDE_*`.
     pub flags: u32,
+    /// The provider is asked about nodes with contents too (a plugin of API 0.9, which reads them with the host's
+    /// `read`); false: about real files only.
+    pub nodes: bool,
 }
 
 /// See `filemar_plugin_api::abi::FmSetting`.

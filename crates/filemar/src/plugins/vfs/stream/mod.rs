@@ -222,6 +222,11 @@ impl Stat {
         self.nodes.is_container(0)
     }
 
+    /// The node's shown name.
+    pub fn label(&self) -> &str {
+        self.nodes.label(0)
+    }
+
     /// The node's value for field `field` of its container's profile.
     pub fn value(&self, field: usize) -> Value<'_> {
         self.nodes.value(0, field)
@@ -251,6 +256,13 @@ pub fn stat(path: &Path, stop: &dyn Fn() -> bool) -> Result<Stat, StreamError> {
         return Err(StreamError::Unsupported { reading: true });
     }
     Ok(stat)
+}
+
+/// The node `path` as its plugin states it now and what its type allows (`CAN_*`) – also a node that holds
+/// nothing filemar may read or write.
+pub fn node(path: &Path, stop: &dyn Fn() -> bool) -> Result<(Stat, u32), StreamError> {
+    let (target, stat) = Target::stated(path, stop)?;
+    Ok((stat, target.capabilities))
 }
 
 /// [`range`] as the reply to a plugin's `read`: the bytes, or why there are none.

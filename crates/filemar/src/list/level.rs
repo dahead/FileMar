@@ -55,6 +55,8 @@ pub struct ShownType {
     pub label: String,
     pub icon: String,
     pub overlay: String,
+    /// filemar may read what a node of the type holds.
+    pub can_read: bool,
 }
 
 /// The nodes of the shown plugin folder.
@@ -107,6 +109,7 @@ impl Level {
                 label: t.label.clone(),
                 icon: t.icon.clone(),
                 overlay: t.overlay.clone(),
+                can_read: t.capabilities & filemar_plugin_api::abi::CAN_READ != 0,
             };
             registered.map(shown).unwrap_or_default()
         };
@@ -234,12 +237,59 @@ impl FileList {
         self.level.shown_type(i).map(|t| t.label.as_str())
     }
 
+    /// The tooltip of node `i`: its label, the label of its type, its address and its values under the titles of
+    /// their fields; `None` for anything but a plugin's node.
+    pub(super) fn node_tip(&self, i: usize) -> Option<String> {
+        use crate::plugins::vfs::{address, facts};
+        if !self.is_virtual_entry(i) {
+            return None;
+        }
+        let plugin = virtual_folder::vfs_level(&self.folder)?.plugin;
+        let entries = &self.level.entries;
+        let address = self.entry_path(i).and_then(|path| address::joined(&path)).unwrap_or_default();
+        let node = facts::Node {
+            plugin,
+            label: entries.label(i),
+            node_type: entries.node_type(i),
+            address: &address,
+            fields: &self.level.head.fields,
+        };
+        Some(facts::tooltip(&facts::rows(&node, |field| entries.value(i, field))))
+    }
+
     /// The id of the registered icon of the type of node `i`, if it has one.
     pub(super) fn entry_icon(&self, i: usize) -> Option<&str> {
         if i >= self.level.entries.len() || !self.in_vfs_level() {
             return None;
         }
         self.level.shown_type(i).map(|t| t.icon.as_str()).filter(|icon| !icon.is_empty())
+    }
+
+    /// The thumbnail of node `i` (`ext`: of its label; `stamp`: its time and size as the list has them), asked
+    /// for when it is not there yet: of a plugin that provides thumbnails for the type, else – where the node's
+    /// type allows reading – filemar's own. `None` also for a node nobody has a thumbnail for.
+    pub(super) fn node_thumbnail(
+        &self,
+        icons: &mut crate::icons::Icons,
+        i: usize,
+        ext: &str,
+        stamp: (i64, u64),
+        px: u32,
+    ) -> Option<crate::icons::Icon> {
+        use crate::plugins::providers::{self, About};
+        if !self.is_virtual_entry(i) {
+            return None;
+        }
+        let own = self.level.shown_type(i).is_some_and(|t| t.can_read);
+        let about = About::node(std::path::Path::new(""), ext);
+        if !own && !providers::has(filemar_plugin_api::abi::PROVIDER_THUMBNAIL, &about) {
+            return None;
+        }
+        let entries = &self.level.entries;
+        let key = (self.folder.as_path(), entries.id(i), entries.nodes[i].chain, stamp, px);
+        icons.node_thumbnail(key, self.icon_generation.0, || {
+            (self.entry_path(i).unwrap_or_default(), ext.to_owned(), px, own)
+        })
     }
 
     /// The id of the icon drawn over the icon of node `i` (one of its plugin's, or one of filemar's), if its type

@@ -119,6 +119,9 @@ msgstr ""
 msgid "Add to window"
 msgstr ""
 
+msgid "Address"
+msgstr ""
+
 msgid "Advanced"
 msgstr ""
 
@@ -1579,6 +1582,9 @@ msgstr ""
 msgid "No preview for this file type"
 msgstr ""
 
+msgid "No preview for this item"
+msgstr ""
+
 msgid "No program yet"
 msgstr ""
 
@@ -2015,6 +2021,9 @@ msgid "Reading subfolders …"
 msgstr ""
 
 msgid "Reading the folder stopped unexpectedly"
+msgstr ""
+
+msgid "Reads what the items hold, which may take long over a network."
 msgstr ""
 
 msgid "Recent"
@@ -2817,6 +2826,18 @@ msgstr ""
 msgid "This is the newest version."
 msgstr ""
 
+msgid "This item holds no text."
+msgstr ""
+
+msgid "This item holds nothing that can be shown."
+msgstr ""
+
+msgid "This item is too large for a preview"
+msgstr ""
+
+msgid "This item is too large to be shown as text."
+msgstr ""
+
 msgid "This month"
 msgstr ""
 
@@ -2839,6 +2860,9 @@ msgid "This week"
 msgstr ""
 
 msgid "This year"
+msgstr ""
+
+msgid "Thumbnails for the items of plugins"
 msgstr ""
 
 msgid "Tiles"
@@ -3016,6 +3040,9 @@ msgid "Waiting for the file operations to finish."
 msgstr ""
 
 msgid "Waiting for your decision"
+msgstr ""
+
+msgid "Waiting for {} …"
 msgstr ""
 
 msgid "Web site"

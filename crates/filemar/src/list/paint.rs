@@ -70,6 +70,8 @@ pub(super) struct IconCtx<'a> {
     pub icons: &'a mut Icons,
     pub scale: f32,
     pub thumbnails: bool,
+    /// Thumbnails also of plugins' nodes (a setting).
+    pub node_thumbnails: bool,
     pub palette: &'static Palette,
 }
 
@@ -125,6 +127,10 @@ pub(super) fn icon(
         if found.is_none() && list.platform.needs_item_icon(ext, it.attrs) {
             found = c.icons.item_icon(folder, name, px, generation);
         }
+    }
+    // A plugin's node with contents: a plugin's thumbnail of it, else filemar's own from what it holds.
+    if found.is_none() && on_disk.is_none() && c.thumbnails && c.node_thumbnails && !it.is_dir() {
+        found = list.node_thumbnail(c.icons, i, ext, (it.modified, it.size), px);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
     if found.is_none()

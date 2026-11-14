@@ -149,7 +149,7 @@ impl FileList {
             };
             let cell = |(value, field): (Option<Value<'_>>, &String)| {
                 let mut text = String::new();
-                super::details::value_text(value.unwrap_or_default(), kind(field), &mut text);
+                crate::plugins::vfs::facts::value_text(value.unwrap_or_default(), kind(field), &mut text);
                 text
             };
             BenchNode {

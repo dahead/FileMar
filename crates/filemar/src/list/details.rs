@@ -7,6 +7,7 @@ use super::paint::{self, IconCtx, ItemState};
 use super::text::{Align, Painter, Size, faded};
 use super::{FileList, format};
 use crate::icons::Icons;
+use crate::plugins::vfs::facts::value_text;
 use crate::plugins::view::CellAlign;
 use crate::theme::metrics as m;
 use filemar_core::settings::Column;
@@ -52,7 +53,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     let name = list.display_name(item as usize);
                     let color = list.plugin_name_color(item).unwrap_or(p.text);
                     let (line, short) = painter.name_line(name, faded(color, fade), max);
-                    if short && st.hovered {
+                    if (short || list.is_virtual_entry(item as usize)) && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
                         list.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
                     }
@@ -91,26 +92,6 @@ fn node_cell(list: &FileList, serial: u32, item: u32, out: &mut String) -> Optio
     let value = list.node_value(&column.plugin, &column.id, item as usize)?;
     value_text(value, column.kind, out);
     Some(column.align)
-}
-
-/// Formats a node's value by the kind of its field (`FIELD_TEXT` … `FIELD_PATH`): a size like a file's, a time
-/// like a file's date, a number with the digit grouping of the UI language; nothing for no value.
-pub(super) fn value_text(value: filemar_plugin_host::client::Value<'_>, kind: u32, out: &mut String) {
-    use filemar_plugin_api::abi::{FIELD_SIZE, FIELD_TIME};
-    use filemar_plugin_host::client::Value;
-    out.clear();
-    match (value, kind) {
-        (Value::None, _) => {}
-        (Value::Text(text), _) => out.push_str(text),
-        (Value::Number(bytes), FIELD_SIZE) => format::size_kb(u64::try_from(bytes).unwrap_or(0), out),
-        (Value::Number(seconds), FIELD_TIME) => format::date(seconds, out),
-        (Value::Number(number), _) => {
-            if number < 0 {
-                out.push('-');
-            }
-            format::thousands(number.unsigned_abs(), out);
-        }
-    }
 }
 
 thread_local! {

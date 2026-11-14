@@ -9,14 +9,14 @@ use filemar_plugin_api::abi::{
     SPAN_COMMENT, SPAN_KEYWORD, SPAN_NUMBER, SPAN_SECONDARY, SPAN_STRING,
 };
 use filemar_plugin_host::client::{Answer, DocLine};
-use std::path::Path;
 
-/// The plugin's preview of `path`, if a plugin provides one for its type and hands one over.
-pub fn load(path: &Path, ext: &str, is_dir: bool) -> Option<Loaded> {
-    if !providers::has(PROVIDER_PREVIEW, ext, is_dir) {
+/// The plugin's preview of the file, folder or node, if a plugin provides one for its type and hands one over;
+/// `stop`: the selection moved on.
+pub fn load(about: &providers::About, stop: &dyn Fn() -> bool) -> Option<Loaded> {
+    if !providers::has(PROVIDER_PREVIEW, about) {
         return None;
     }
-    match providers::preview(path, ext, is_dir)? {
+    match providers::preview(about, stop)? {
         Answer::Image { width, height, rgba } => {
             Some(image_loaded(filemar_platform::Image { width, height, rgba: rgba.0 }, None))
         }

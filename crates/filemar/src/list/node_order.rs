@@ -57,7 +57,7 @@ pub(super) fn rank<'a>(len: usize, items: impl Iterator<Item = (usize, Value<'a>
     let label_of: Vec<usize> = distinct
         .iter()
         .map(|&(value, count)| {
-            super::details::value_text(value, kind, &mut text);
+            crate::plugins::vfs::facts::value_text(value, kind, &mut text);
             let at = *by_label.entry(text.clone()).or_insert(merged.len());
             match merged.get_mut(at) {
                 Some(known) => known.2 += count,

@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// Longer side of a decoded preview image (px).
-const IMAGE_MAX: u32 = 2048;
+pub(super) const IMAGE_MAX: u32 = 2048;
 /// Text previews show at most this many lines.
 const MAX_LINES: usize = 3000;
 
@@ -95,9 +95,19 @@ const TEXT_EXTENSIONS: &[&str] = &[
     "srt",
 ];
 
+/// Whether files of the extension `ext` (lowercase; none counts too) are shown as text.
+pub(super) fn is_text_ext(ext: &str) -> bool {
+    TEXT_EXTENSIONS.contains(&ext) || ext.is_empty()
+}
+
 /// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
-/// images and known text types, like FileMan's quick look).
-pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) -> Loaded {
+/// images and known text types, like FileMan's quick look). `stop`: the selection moved on (a wait for a plugin
+/// ends).
+pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool, stop: &dyn Fn() -> bool) -> Loaded {
+    // A plugin's node has nothing on the disk.
+    if filemar_core::virtual_folder::vfs_level(path).is_some() {
+        return super::node::load(path, stop);
+    }
     if !is_dir {
         // A named pipe or a device would block every reader (plugins and thumbnailers too) until something writes.
         match std::fs::metadata(path) {
@@ -108,7 +118,8 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
     }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     // A plugin's preview for the type comes first.
-    if let Some(loaded) = super::plugin::load(path, &ext, is_dir) {
+    let about = crate::plugins::providers::About::file(path, &ext, is_dir);
+    if let Some(loaded) = super::plugin::load(&about, stop) {
         return loaded;
     }
     if is_dir {
@@ -120,7 +131,7 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
             return image_loaded(image, original);
         }
     }
-    let known_text = TEXT_EXTENSIONS.contains(&ext.as_str()) || ext.is_empty();
+    let known_text = is_text_ext(&ext);
     if native && !known_text && platform.has_preview_handler(path) {
         return Loaded::Native;
     }
@@ -183,7 +194,7 @@ fn read_text(path: &Path, max: usize) -> std::io::Result<Option<(String, bool)>>
     Ok(Some((text.trim_start_matches('\u{feff}').to_owned(), truncated)))
 }
 
-fn limit_lines(text: String) -> (String, bool) {
+pub(super) fn limit_lines(text: String) -> (String, bool) {
     match text.match_indices('\n').nth(MAX_LINES) {
         Some((pos, _)) => (text[..pos].to_owned(), true),
         None => (text, false),
@@ -247,7 +258,7 @@ mod tests {
         }
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let loaded = load(filemar_platform::current(), &fifo, false, false);
+            let loaded = load(filemar_platform::current(), &fifo, false, false, &|| false);
             let _ = tx.send(matches!(loaded, Loaded::Message(_)));
         });
         assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true), "the preview of a FIFO blocked");

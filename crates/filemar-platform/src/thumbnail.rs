@@ -32,11 +32,16 @@ static GATE: Gate = Gate::new(DECODE_BUDGET);
 /// Decodes an image file and scales it to at most `size` px on the longer side. The file is read once (the header
 /// first, then the pixels), not copied into memory.
 pub fn image_thumbnail(path: &Path, size: u32) -> Option<Image> {
-    decode_file(path, size, &GATE)
+    decode_file(path, path.extension()?.to_str()?, size, &GATE)
 }
 
-fn decode_file(path: &Path, size: u32, gate: &Gate) -> Option<Image> {
-    let ext = path.extension()?.to_str()?;
+/// [`image_thumbnail`] of a file whose name does not say what it is (a copy of something kept under another
+/// name): `ext` is the extension it goes by.
+pub fn image_thumbnail_as(path: &Path, ext: &str, size: u32) -> Option<Image> {
+    decode_file(path, ext, size, &GATE)
+}
+
+fn decode_file(path: &Path, ext: &str, size: u32, gate: &Gate) -> Option<Image> {
     if !is_image_ext(ext) {
         return None;
     }
@@ -156,8 +161,8 @@ mod tests {
         let file = dir.path().join("pic.png");
         image::RgbaImage::from_pixel(300, 150, image::Rgba([0, 0, 255, 255])).save(&file).unwrap();
         // 300 × 150 RGBA pixels are 180,000 bytes.
-        assert!(decode_file(&file, 64, &Gate::new(179_999)).is_none());
-        assert!(decode_file(&file, 64, &Gate::new(180_000)).is_some());
+        assert!(decode_file(&file, "png", 64, &Gate::new(179_999)).is_none());
+        assert!(decode_file(&file, "png", 64, &Gate::new(180_000)).is_some());
     }
 
     #[test]

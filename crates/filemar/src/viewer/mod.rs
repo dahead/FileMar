@@ -1,9 +1,11 @@
 //! A file's own tab (a plugin's viewer provider): opened when the path of a file that a plugin shows is
-//! entered in the address bar. The plugin reads and writes the file on its thread; filemar asks it on a worker of
+//! entered in the address bar. A plugin's node with contents has such a tab too ([`node`]): a plugin that shows
+//! its type fills it, else filemar's own text viewer does from what the node holds. The plugin reads and writes the file on its thread; filemar asks it on a worker of
 //! this tab (never on the UI thread) and hosts what it hands over: a text in the editor ([`TextArea`], read-only
 //! until the user switches on "Allow editing", then Ctrl+S saves through the plugin) or a read-only document
 //! ([`DocView`], e.g. rendered Markdown). The bar and the body are drawn in [`view`].
 
+mod node;
 mod view;
 
 use crate::preview::DocView;
@@ -63,6 +65,8 @@ pub struct FileView {
     /// The outcome of the last save or reload as the bar shows it (`true`: an error).
     note: Option<(SharedString, bool)>,
     focus: FocusHandle,
+    /// Gone with the tab: a worker that waits for a plugin's answer gives up.
+    alive: std::sync::Arc<()>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -91,6 +95,7 @@ impl FileView {
             busy: false,
             note: None,
             focus: cx.focus_handle(),
+            alive: std::sync::Arc::default(),
             _subscriptions: Vec::new(),
         };
         view.load(false, cx);
@@ -162,12 +167,18 @@ impl FileView {
     fn load(&mut self, refresh: bool, cx: &mut Context<Self>) {
         self.busy = true;
         let path = self.path.clone();
+        let alive = std::sync::Arc::downgrade(&self.alive);
         let answer = ask(move || {
+            let closed = || alive.strong_count() == 0;
+            if node::is_node(&path) {
+                return node::load(&path, refresh, &closed);
+            }
             let ext = crate::plugins::providers::ext_of(&path);
             if !crate::plugins::providers::has_viewer(&ext) {
                 return Answer::NoPlugin;
             }
-            match crate::plugins::providers::viewer(&path, refresh) {
+            let about = crate::plugins::providers::About::file(&path, &ext, false);
+            match crate::plugins::providers::viewer(&about, refresh, &closed) {
                 Some(answer) => Answer::Plugin(answer),
                 None => Answer::Nothing,
             }
@@ -240,9 +251,15 @@ impl FileView {
         self.busy = true;
         let (text, version) = (editor.read(cx).text().to_owned(), editor.read(cx).version());
         let path = self.path.clone();
-        let answer = ask(move || match crate::plugins::providers::save(&path, text) {
-            Some(answer) => Answer::Plugin(answer),
-            None => Answer::Nothing,
+        let answer = ask(move || {
+            if node::is_node(&path) {
+                return node::save(&path, text);
+            }
+            let ext = crate::plugins::providers::ext_of(&path);
+            match crate::plugins::providers::save(&crate::plugins::providers::About::file(&path, &ext, false), text) {
+                Some(answer) => Answer::Plugin(answer),
+                None => Answer::Nothing,
+            }
         });
         cx.spawn(async move |this, cx| {
             let answer = answer.await.unwrap_or(Answer::Nothing);

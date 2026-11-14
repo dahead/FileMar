@@ -121,6 +121,17 @@ pub enum LossCause {
     Hang,
 }
 
+/// How a wait of [`HostEvent::Waiting`] goes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum WaitState {
+    /// It took long enough to be shown.
+    Shown,
+    /// The plugin reported how far its job is.
+    Progress(JobProgress),
+    /// It ended: answered, failed or given up.
+    Over,
+}
+
 /// What happened in the host. `plugin` is the manifest id.
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostEvent {
@@ -182,6 +193,14 @@ pub enum HostEvent {
         plugin: String,
         section: String,
         entries: Vec<SidebarEntry>,
+    },
+    /// A request of filemar's to `plugin` waits longer than the user should wonder about (made by filemar, not
+    /// sent by the host): the status bars say so until it is over.
+    Waiting {
+        /// filemar's number of the wait.
+        id: u64,
+        plugin: String,
+        state: WaitState,
     },
     /// The children of the plugin's node `node` as the navigation pane shows them below it (made by filemar from
     /// the plugin's answer, not sent by the host).

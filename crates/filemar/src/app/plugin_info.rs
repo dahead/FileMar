@@ -62,14 +62,22 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A node: its plugin says whether it is a container (shown in a list) or holds contents (its own tab).
+        let node = filemar_core::virtual_folder::vfs_level(&path).is_some_and(|level| !level.argument.is_empty());
         let viewer = matches!(target, NAV_CURRENT | NAV_NEW_TAB)
-            && crate::plugins::providers::has_viewer(&crate::plugins::providers::ext_of(&path));
+            && (node || crate::plugins::providers::has_viewer(&crate::plugins::providers::ext_of(&path)));
         if viewer {
-            // Whether it is a file is found out on a worker (the path may be on a slow drive).
+            // Whether it is a file is found out on a worker (the path may be on a slow drive, the plugin slow).
             let (tx, rx) = futures::channel::oneshot::channel();
             let probe = path.clone();
             let _ = std::thread::Builder::new().name("plugin-navigate".into()).spawn(move || {
-                let _ = tx.send(crate::nav::file_target(&probe).is_some());
+                let file = match node {
+                    true => {
+                        crate::plugins::vfs::stream::node(&probe, &|| false).is_ok_and(|(stat, _)| !stat.is_container())
+                    }
+                    false => crate::nav::file_target(&probe).is_some(),
+                };
+                let _ = tx.send(file);
             });
             cx.spawn_in(window, async move |root, cx| {
                 let file = rx.await.unwrap_or(false);

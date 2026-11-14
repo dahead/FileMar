@@ -126,7 +126,13 @@ impl super::Plugins {
 
     /// The user pressed Cancel on a progress card.
     pub fn cancel_progress(&mut self, plugin: &str, id: u64) {
-        if self.notes.cancel(plugin, id) {
+        if !self.notes.cancel(plugin, id) {
+            return;
+        }
+        // A wait for a plugin's answer is filemar's own: the waiting worker gives it up.
+        if plugin == super::waits::KEY {
+            super::waits::cancel(id);
+        } else {
             self.send_event(plugin, Event::ProgressCancelled(id));
         }
     }

@@ -43,8 +43,9 @@ impl Render for FileList {
         let mut root = self.drag_and_drop(root, cx);
         let origin = self.area_origin();
         if let Some((rect, item)) = self.pointer.tip {
-            // The whole name of a shortened one.
-            let name = SharedString::from(self.display_name(item as usize).to_owned());
+            // The whole name of a shortened one; of a plugin's node what it has.
+            let name = self.node_tip(item as usize).unwrap_or_else(|| self.display_name(item as usize).to_owned());
+            let name = SharedString::from(name);
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
         }
         if let Some((rect, label)) = self.pointer.cell_tip.clone() {

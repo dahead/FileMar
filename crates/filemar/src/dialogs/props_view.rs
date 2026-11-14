@@ -3,7 +3,7 @@
 //! PgUp / PgDn page.
 
 use super::DialogEvent;
-use super::properties::{Hash, Properties};
+use super::properties::{Hash, Page, Properties};
 use crate::list::format;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -34,6 +34,9 @@ impl Render for Properties {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
         let title = match &self.page {
+            // A node is named by its label, once its plugin said it.
+            Some(Page { node: Some(Ok(rows)), .. }) if !rows.is_empty() => rows[0].1.clone(),
+            Some(page) if super::properties::is_node(&self.paths[page.index]) => String::new(),
             Some(page) => {
                 let path = &self.paths[page.index];
                 path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned()
@@ -100,8 +103,17 @@ impl Properties {
     /// Several items: their location, total size and contents.
     fn summary_facts(&self, p: &Palette, cx: &gpui::App) -> Div {
         let sel = |id: &'static str, text: String| selectable::label(&self.selection, id, text, p, cx);
-        let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
+        if super::properties::is_node(&self.paths[0]) {
+            // Nodes have no sizes to add up: where they lie, and how many they are.
+            let container = crate::plugins::vfs::facts::container(&self.paths[0]);
+            let location = container.and_then(|c| crate::plugins::vfs::address::display(&c)).unwrap_or_default();
+            grid = grid.child(row(t("Location"), sel("location", location), p));
+            let mut count = String::new();
+            crate::list::format::thousands(self.paths.len() as u64, &mut count);
+            return grid.child(row(t("Items"), sel("items", count), p));
+        }
+        let location = self.paths[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         grid = grid.child(row(t("Location"), sel("location", location), p));
         if self.volumes {
             return space_rows(grid, self.total_space, &self.selection, p, cx);
@@ -129,6 +141,20 @@ impl Properties {
         let sel = |id: &'static str, text: String| selectable::label(&self.selection, id, text, p, cx);
         let page = self.page.as_ref();
         let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
+        if super::properties::is_node(&self.paths[index]) {
+            // A plugin's node: what it has, each value under the title of its field.
+            return match page.and_then(|p| p.node.as_ref()) {
+                Some(Ok(rows)) => rows.iter().enumerate().skip(1).fold(grid, |grid, (i, (title, text))| {
+                    grid.child(row(
+                        title,
+                        selectable::label(&self.selection, format!("node-{i}"), text.clone(), p, cx),
+                        p,
+                    ))
+                }),
+                Some(Err(reason)) => grid.child(div().text_color(p.text_secondary).child(reason.clone())),
+                None => grid.child(row(t("Type"), "…", p)),
+            };
+        }
         if let Some(name) = page.and_then(|p| p.type_name.clone()) {
             grid = grid.child(row(t("Type"), sel("type", name), p));
         }

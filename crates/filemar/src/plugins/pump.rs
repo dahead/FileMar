@@ -33,6 +33,7 @@ impl EventSender {
 pub fn start(cx: &mut App) {
     let (tx, mut rx) = unbounded();
     let (folder, bundled) = cx.update_global::<Shared, _>(|s, _| {
+        super::waits::set_events(Some(EventSender(tx.clone())));
         s.plugins.events = Some(EventSender(tx));
         (s.plugins.folder.clone(), s.plugins.bundled_folder.clone())
     });

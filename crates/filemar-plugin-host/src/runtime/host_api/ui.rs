@@ -137,6 +137,7 @@ pub(super) unsafe extern "C" fn register_provider(host: *mut c_void, provider: *
                 title: text(p.title)?.to_owned(),
                 extensions,
                 flags: p.flags,
+                nodes: false,
             };
             context(host).contribute(&[], Contribution::Provider(provider))
         })()

@@ -5,6 +5,8 @@
 
 pub mod address;
 pub mod cache;
+pub mod contents;
+pub mod facts;
 pub mod held;
 pub mod jobs;
 pub mod levels;

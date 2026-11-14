@@ -64,9 +64,9 @@ impl FileList {
         self.sync_groups();
         self.sync_plugins(cx);
         self.sync_level(cx);
-        let (icon, thumbnails_on, sort_key) = {
+        let (icon, thumbnails_on, node_thumbnails, sort_key) = {
             let s = &Shared::get(cx).settings;
-            (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)
+            (s.icon_size(self.mode) as f32, s.show_thumbnails, s.plugin_thumbnails, self.sort.key)
         };
         let area = Rect::from_bounds(bounds);
         let layout = match self.mode {
@@ -132,7 +132,7 @@ impl FileList {
             let mut painter = Painter::new(window, cx);
             let thumbnails = thumbnails_on
                 && (!matches!(self.mode, ViewMode::Details | ViewMode::List) || icon >= details::THUMBNAIL_MIN);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.palette };
+            let mut ic = IconCtx { icons, scale, thumbnails, node_thumbnails, palette: self.palette };
             painter.clipped(area, |pt| {
                 pt.clipped(frame.clip, |pt| match self.mode {
                     ViewMode::Details => {

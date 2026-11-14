@@ -332,6 +332,22 @@ impl Icons {
         self.lookup(key, generation, || Job::Thumb { path: folder.join(name), px })
     }
 
+    /// The thumbnail of a plugin's node, known by `key` (its list's folder, its id and what tells its version);
+    /// `job`: its path, the extension of its label, the size in pixels and whether filemar makes the thumbnail
+    /// itself where no plugin does – built only when the thumbnail has to be asked for.
+    pub fn node_thumbnail(
+        &mut self,
+        key: impl Hash,
+        generation: u64,
+        job: impl FnOnce() -> (std::path::PathBuf, String, u32, bool),
+    ) -> Option<Icon> {
+        let key = hash_key(KIND_THUMB, |h| ("node", key).hash(h));
+        self.lookup(key, generation, || {
+            let (path, ext, px, own) = job();
+            Job::NodeThumb { path, ext, px, own }
+        })
+    }
+
     /// The folder icon painted in `color` (folder colors).
     pub fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
         let key = hash_key(KIND_FOLDER, |h| (color, px).hash(h));

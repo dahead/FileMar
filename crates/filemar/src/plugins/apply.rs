@@ -64,6 +64,18 @@ impl Plugins {
                 self.places.set_entries(&plugin, &section, entries, &self.view);
                 return Some(Notice::Repaint);
             }
+            HostEvent::Waiting { id, plugin, state } => {
+                use filemar_plugin_host::client::WaitState;
+                match state {
+                    WaitState::Shown => {
+                        let title = filemar_core::tf!("Waiting for {} …", self.name(&plugin));
+                        self.notes.start(super::waits::KEY, id, title, true, true);
+                    }
+                    WaitState::Progress(p) => self.notes.update(super::waits::KEY, id, p.fraction as f32, p.item),
+                    WaitState::Over => self.notes.end(super::waits::KEY, id),
+                }
+                return Some(Notice::Repaint);
+            }
             HostEvent::NodeChildren { plugin, node, entries } => {
                 self.places.set_children(&plugin, &node, entries, &self.view);
                 return Some(Notice::Repaint);
@@ -217,7 +229,7 @@ impl Plugins {
                 return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });
             }
             Contribution::Field(field) => {
-                super::vfs::types::set_field(plugin, &field.id, field.kind);
+                super::vfs::types::set_field(plugin, &field.id, field.kind, &field.title);
                 self.view.add_field(plugin, field);
                 return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });
             }

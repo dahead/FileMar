@@ -167,6 +167,8 @@ pub struct Settings {
     pub reduce_motion: ReduceMotion,
     pub show_hidden: bool,
     pub show_thumbnails: bool,
+    /// Thumbnails also for the items of plugins, whose contents are read for them (off: only real files).
+    pub plugin_thumbnails: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     /// How dates and times are shown.
@@ -288,6 +290,7 @@ impl Default for Settings {
             reduce_motion: ReduceMotion::Automatic,
             show_hidden: false,
             show_thumbnails: false,
+            plugin_thumbnails: false,
             hash_algorithm: Default::default(),
             dates: Default::default(),
             large_icon_size: 96,

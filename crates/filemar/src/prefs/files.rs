@@ -58,6 +58,12 @@ pub fn files(
         |s, v| s.show_thumbnails = v,
     );
     r.toggle(
+        t("Thumbnails for the items of plugins"),
+        t("Reads what the items hold, which may take long over a network."),
+        s.plugin_thumbnails,
+        |s, v| s.plugin_thumbnails = v,
+    );
+    r.toggle(
         t("Hide the card of a finished file operation by itself"),
         t("5 seconds after it ends; cards with failed items stay, and none goes while the pointer is on it."),
         s.ops_panel_auto_close,

@@ -134,6 +134,7 @@ unsafe fn provider(
             title: text(title)?.to_owned(),
             extensions,
             flags: if folders == 0 { 0 } else { PROVIDE_FOLDERS },
+            nodes: true,
         };
         context(host).contribute(&[], Contribution::Provider(provider))
     }

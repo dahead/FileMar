@@ -146,10 +146,11 @@ impl Root {
         let l = list.read(cx);
         let ro = l.is_read_only();
         let no_new = !l.accepts_new_items();
-        // Entries of a virtual file system without a real path: nothing on the disk to copy, show or follow.
+        // Entries of a virtual file system without a real path: nothing on the disk to copy, show or follow
+        // (Properties show what such a node has).
         let on_disk = l.selection_summary().virtual_entries == 0;
         Some(match cmd {
-            Cmd::Copy | Cmd::OpenLinkTarget | Cmd::OpenFileLocation | Cmd::Properties if !on_disk => false,
+            Cmd::Copy | Cmd::OpenLinkTarget | Cmd::OpenFileLocation if !on_disk => false,
             Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
             Cmd::RenameMultiple => l.selected_count() > 1 && !ro,
             Cmd::Paste

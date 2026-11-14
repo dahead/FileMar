@@ -44,6 +44,8 @@ pub(super) enum PageMsg {
     Mode(Result<u32, String>),
     /// The plugins' sections: (title, label / value rows).
     Plugins(Vec<(String, Vec<(String, String)>)>),
+    /// What a plugin's node has (title / text rows, its label first), or why its plugin did not say.
+    Node(Result<Vec<(String, String)>, String>),
 }
 
 pub(super) enum Hash {
@@ -69,6 +71,8 @@ pub(super) struct Page {
     pub compare: Option<(Entity<TextInput>, Subscription)>,
     /// The plugins' sections of the item (Properties providers).
     pub plugins: Vec<(String, Vec<(String, String)>)>,
+    /// A plugin's node: what it has (title / text rows, its label first), or why its plugin did not say.
+    pub node: Option<Result<Vec<(String, String)>, String>>,
     /// Cancels the page's workers when another page is shown.
     control: Control,
 }
@@ -184,6 +188,7 @@ impl Properties {
                     }
                     PageMsg::Mode(Err(e)) => page.mode_error = Some(e),
                     PageMsg::Plugins(sections) => page.plugins = sections,
+                    PageMsg::Node(node) => page.node = Some(node),
                 }
             }
         }
@@ -205,11 +210,17 @@ impl Properties {
                 (self.platform, self.tx.clone(), self.paths[index].clone(), control.clone());
             let (generation, volume, all) = (self.generation, self.volumes, self.paths.clone());
             spawn_worker("properties-item", move || {
+                if is_node(&path) {
+                    return read_node_page(&path, &all, generation, &worker_control, &tx);
+                }
                 read_page(platform, &path, volume, generation, &worker_control, &tx);
                 // The plugins' sections last: a plugin may take a moment.
                 let is_dir = path.is_dir();
                 if !worker_control.is_cancelled() && !volume {
-                    let sections = crate::plugins::providers::properties(&path, is_dir, &all);
+                    let ext = crate::plugins::providers::ext_of(&path);
+                    let about = crate::plugins::providers::About::file(&path, &ext, is_dir);
+                    let stop = || worker_control.is_cancelled();
+                    let sections = crate::plugins::providers::properties(&about, &all, &stop);
                     if !sections.is_empty() {
                         let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Plugins(sections)));
                     }
@@ -226,6 +237,7 @@ impl Properties {
                 hash: Hash::Idle,
                 compare: None,
                 plugins: Vec::new(),
+                node: None,
                 control,
             }
         });
@@ -379,6 +391,41 @@ fn read_all(
 }
 
 /// The worker of one page: type name, link target, details, then the folder's contents.
+/// Whether `path` names a node of a plugin (nothing on the disk).
+pub(super) fn is_node(path: &Path) -> bool {
+    filemar_core::virtual_folder::vfs_level(path).is_some()
+}
+
+/// The page of a plugin's node: what it has as its plugin states it now, then the plugins' sections for it (asked
+/// by the extension of its label). The dialog's close ends the waits.
+fn read_node_page(path: &Path, all: &[PathBuf], generation: u64, control: &Control, tx: &UnboundedSender<Msg>) {
+    use crate::plugins::vfs::{address, contents::Subject, facts};
+    let send = |msg| {
+        let _ = tx.unbounded_send(Msg::Page(generation, msg));
+    };
+    let stop = || control.is_cancelled();
+    let subject = match Subject::of(path, &stop) {
+        Ok(subject) => subject,
+        Err(e) => return send(PageMsg::Node(Err(e.text()))),
+    };
+    let Some(plugin) = filemar_core::virtual_folder::vfs_level(path).map(|level| level.plugin) else { return };
+    let described = address::describe(path, &stop).ok().flatten().map(|d| d.address).filter(|a| !a.is_empty());
+    let address = described.or_else(|| address::joined(path)).unwrap_or_default();
+    let stat = &subject.stat;
+    let fields = facts::fields_of(path);
+    let node =
+        facts::Node { plugin, label: stat.label(), node_type: stat.node_type(), address: &address, fields: &fields };
+    send(PageMsg::Node(Ok(facts::rows(&node, |field| stat.value(field)))));
+    if control.is_cancelled() {
+        return;
+    }
+    let about = crate::plugins::providers::About { path, ext: &subject.ext, dir: stat.is_container(), node: true };
+    let sections = crate::plugins::providers::properties(&about, all, &stop);
+    if !sections.is_empty() {
+        send(PageMsg::Plugins(sections));
+    }
+}
+
 fn read_page(
     platform: &'static dyn Platform,
     path: &Path,

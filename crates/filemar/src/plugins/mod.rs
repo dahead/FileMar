@@ -39,6 +39,7 @@ pub mod updates;
 pub mod vfs;
 pub mod view;
 pub mod virtual_folders;
+pub mod waits;
 
 use bundled::Source;
 use filemar_core::settings::{PluginOff, Settings};

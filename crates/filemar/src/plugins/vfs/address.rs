@@ -9,8 +9,9 @@ use filemar_core::{chain, virtual_folder};
 use filemar_plugin_host::client::{Address, Answer, Ask, AskWhat, Description};
 use std::path::{Path, PathBuf};
 
-/// The scheme, `://` and the segments of `path` joined by its folder's separator.
-fn joined(path: &Path) -> Option<String> {
+/// The scheme, `://` and the segments of `path` joined by its folder's separator: the address of a node whose
+/// plugin gives it none of its own.
+pub fn joined(path: &Path) -> Option<String> {
     let level = virtual_folder::vfs_level(path)?;
     let info = super::super::virtual_folders::info(path)?;
     let mut out = format!("{}://", info.scheme);

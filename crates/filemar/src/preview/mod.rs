@@ -11,6 +11,7 @@ mod folder;
 mod image_view;
 mod load;
 mod native;
+mod node;
 pub mod pane;
 mod plugin;
 pub mod quick_look;
@@ -68,6 +69,8 @@ pub struct Preview {
     requests: Option<Sender<Request>>,
     results: Option<Receiver<(u64, Loaded)>>,
     request_id: u64,
+    /// The newest request's number, for the worker: a load of an older one gives up waiting for a plugin.
+    latest: Arc<std::sync::atomic::AtomicU64>,
     /// Types with a system preview handler are left to it (quick look; the pane when the setting says so).
     native: bool,
     /// The state of the native preview, drawn below it (spinner, failure message).
@@ -103,6 +106,7 @@ impl Preview {
             requests: None,
             results: None,
             request_id: 0,
+            latest: Arc::default(),
             native,
             native_state: HostState::Hidden,
             native_area: Rc::default(),
@@ -140,6 +144,7 @@ impl Preview {
         }
         self.target = target;
         self.request_id += 1;
+        self.latest.store(self.request_id, std::sync::atomic::Ordering::Relaxed);
         let Some((path, is_dir)) = self.target.clone() else {
             self.set_content(Content::Nothing);
             return true;
@@ -164,14 +169,16 @@ impl Preview {
     fn spawn_worker(&mut self) {
         let (req_tx, req_rx) = channel::<Request>();
         let (res_tx, res_rx) = channel();
-        let (platform, wake) = (self.platform, self.wake.clone());
+        let (platform, wake, latest) = (self.platform, self.wake.clone(), self.latest.clone());
         let spawned = std::thread::Builder::new().name("preview".into()).spawn(move || {
             while let Ok(mut request) = req_rx.recv() {
                 // Only the newest request matters.
                 while let Ok(newer) = req_rx.try_recv() {
                     request = newer;
                 }
-                let loaded = load::load(platform, &request.path, request.is_dir, request.native);
+                // The selection moved on: a wait for a plugin's answer ends.
+                let stop = || latest.load(std::sync::atomic::Ordering::Relaxed) != request.id;
+                let loaded = load::load(platform, &request.path, request.is_dir, request.native, &stop);
                 if res_tx.send((request.id, loaded)).is_err() {
                     return;
                 }
