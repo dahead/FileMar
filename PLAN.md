@@ -18,6 +18,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
 | 26 – Plugin API 0.9: forms, virtual file systems, views drawn by plugins | **in progress**: forms and stored secrets (26.1) and listing virtual file systems (26.2) done; next 26.3 (foundation: entry addresses, jobs, level profiles); sub-phases up to 26.13, one at a time |
+| 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.13 |
 
 ## Rules for all work
 
@@ -93,11 +94,19 @@ starts it.
 
 Rules for every sub-phase:
 
-- `API_MINOR` becomes 9 with the first sub-phase; later sub-phases add to 0.9 as long as no filemar release ships in
-  between (once a release has shipped 0.9, the next addition is 0.10). Every change of the IPC messages bumps
-  `PROTOCOL_REVISION`. Plugins of 0.8 and older run unchanged.
-- Order (user, 2026-11-14): the API with its core side in 26.1–26.12, then the documentation (26.13), then plugins,
-  if any. No plugin is developed before that.
+- The goal is API 0.9 alone (user, 2026-11-14): the plugins that exist today play no role for its design. They are
+  ported once 0.9 is done (phase 27); until then the calls they use stay in place, but nothing new builds on a call
+  that 0.9 replaces.
+- One call per purpose (user, 2026-11-14): no two functions, events or requests that do the same; one logic for real
+  and virtual entries wherever a call names an entry. What 0.9 replaces is listed in 26.3 and removed in phase 27.
+- One topic per answer (user, 2026-11-14): an answer holds only what its request asked for – entries are entries, the
+  description of a level is a request of its own, a profile is registered once and never sent with data. No field
+  rides along "in case filemar needs it".
+- `API_MINOR` becomes 9 with the first sub-phase; later sub-phases add to and change 0.9 as long as no filemar release
+  ships in between (once a release has shipped 0.9, the next addition is 0.10). Every change of the IPC messages bumps
+  `PROTOCOL_REVISION`.
+- Order (user, 2026-11-14): the API with its core side in 26.1–26.12, then the documentation (26.13), then plugins
+  (phase 27). No plugin is developed or changed before that.
 - A test fixture (`tests/vfs-plugin`, an in-memory file system next to `tests/fault-plugin`, never shipped) grows
   with each sub-phase; the self-test group `plugins` checks each sub-phase with it.
 - Nothing in filemar touches the disk with the path of a virtual entry; local folders keep every performance target.
@@ -134,14 +143,14 @@ What the old order would have built twice, and where it is now:
 
 The API of 0.9 is complete with 26.11; 26.12 changes no call of it (only `process` in `plugin.toml`).
 
-Proposed changes to what 26.2 built – allowed because no release has shipped 0.9; the user decides them before 26.3
-starts:
+Decided by the user (2026-11-14); they change what 26.2 built, which no release has shipped:
 
-- `set_entries` and `resolved` become one `job_answer(job, answer, done)`; `EVENT_FOLDER_CANCELLED` becomes
+- One answer call for every job: `set_entries` and `resolved` become `job_answer`; `EVENT_FOLDER_CANCELLED` becomes
   `EVENT_JOB_CANCELLED`.
-- The columns of a level move from the answer (`FmProvided::columns`) into the level profile the answer names.
-- Other plugins' providers (Markdown, code preview, media columns) are not asked for virtual entries in 0.9: they
-  read files by path. A `host.read` for them on top of the streams is an addition for a later version.
+- The answer to "the entries of this level" holds entries only. Its status text, address, title, columns and
+  selection leave it: columns go into the level profile, the rest into the description of a level (26.3).
+- Reading contents is one call for every plugin and every entry, real or virtual (`host.read`, 26.4); providers are
+  asked for virtual entries by the same rule as for real ones.
 
 ### 26.3 – Foundation: entry addresses, jobs, level profiles
 
@@ -156,9 +165,19 @@ starts:
   from any thread; `job_progress(job, fraction, done, total, item)`; filemar ends a job with `EVENT_JOB_CANCELLED`
   (and `EVENT_JOB_PAUSED` / `EVENT_JOB_RESUMED` where a card offers Pause). A pending job has no call timeout; the
   plugin's crash or unload ends all its jobs with an error.
-- [ ] Level profile: `register_profile(Profile { id, columns, … })`; an answer names its profile by id (empty: the
-  folder's default profile from its registration). Later sub-phases add fields to it; filemar's single gate "what is
-  offered in this level" (`command_state`, menus, toolbar, views) reads only the profile.
+- [ ] One request per topic, each with exactly one kind of answer: the entries of a level (entries, in batches;
+  nothing else), the description of a level (`PROVIDE_LEVEL`: title, address bar text, status text, the id of its
+  profile, ids to select – asked once per visit, changed later with `level_changed`), an address (`PROVIDE_RESOLVE`:
+  the chain), later `stat`, contents, operations.
+- [ ] An entry carries what the list shows and sorts by: id, label, kind, flags, size, times, icon, real path and the
+  cells of the profile's columns. Its tooltip and type text leave `FmEntry`; filemar asks `stat` when it needs them.
+- [ ] Level profile: `register_profile(Profile { id, columns, … })`; the description of a level names its profile by
+  id (empty: the folder's default profile from its registration). Later sub-phases add fields to it; filemar's single
+  gate "what is offered in this level" (`command_state`, menus, toolbar, views) reads only the profile.
+- [ ] The list of what 0.9 replaces, fixed here and checked against the whole ABI: `DATA_ITEMS` (paths) by entries,
+  `virtual_path` by `entries_path`, `VIRTUAL_EDITABLE` and `VIRTUAL_FOLDER_COLUMN` by the profile, and every call
+  that takes a path (`navigate`, `select`, `open`, `show_properties`, `show_preview`, `set_favorite`,
+  `file_operation`, …) takes an entry address the same way.
 - [ ] `tests/vfs-plugin` and the self-test group `plugins` move to these calls.
 
 ### 26.4 – Contents of entries: streams
@@ -166,6 +185,8 @@ starts:
 - [ ] Requests to the plugin, each a job: `stat` (one entry's metadata without listing its level), `read(entry,
   offset, length)` and `write(entry, offset, bytes, flags)` with create, truncate and finish (the plugin commits or
   discards a partly written entry); whole small entries in one call. The same calls whatever carries the bytes.
+- [ ] `host.read(address, offset, length)` for every plugin: the same call reads a real file and a virtual entry
+  (filemar asks the owning plugin), so a provider needs no second code path.
 - [ ] Capabilities in the profile: `CAN_READ`, `CAN_WRITE`, `CAN_SEEK` (without it filemar reads and writes only
   from the start to the end).
 - [ ] filemar's side: a reader / writer over the IPC with read-ahead, bounded memory, cancel; a private cache of
@@ -177,10 +198,11 @@ starts:
 - [ ] `register_icon` with several sizes (16 / 32 / 48 / 256 px) and a dark variant.
 - [ ] Navigation pane: entries with `ENTRY_HAS_CHILDREN`, their children asked from the plugin when expanded (e.g.
   server ▸ database ▸ table), through the reads, jobs and held locations.
-- [ ] The owning plugin's Thumbnail, Preview, Properties and Viewer providers (incl. Save) are asked for its entries,
-  as jobs. Where it has none and the profile allows reading, filemar's own previews, thumbnails and text viewer work
-  on the stream (size limits as for network folders; thumbnails stay off by default).
-- [ ] Properties: the General page comes from the entry's metadata (`stat`).
+- [ ] Thumbnail, Preview, Properties and Viewer providers (incl. Save) are asked for virtual entries by the rule for
+  real files (extension, order), as jobs; a provider that reads contents does it with `host.read`. Where none
+  answers and the profile allows reading, filemar's own previews, thumbnails and text viewer work on the stream (size
+  limits as for network folders; thumbnails stay off by default).
+- [ ] Properties: the General page comes from the entry's metadata (`stat`), which also answers tooltips.
 - [ ] `Document` gets tables (header and rows, e.g. SQL rows) and images – the one table model that the panels of
   26.10 show too.
 
@@ -296,6 +318,15 @@ Changes no call of the API.
 - [ ] `docs/plugins.md`: the version table row of 0.9, every new call in the reference, a chapter on file system
   plugins and plugin views with a small example of each; that entry ids must stay stable across restarts (sessions
   and history store the chains).
+
+## Phase 27 – filemar's plugins on API 0.9
+
+Planned (user, 2026-11-14); starts after 26.13.
+
+- [ ] Port filemar's own plugins (`plugins/`) and the test plugins to 0.9.
+- [ ] Remove every call, event and flag that 0.9 replaced (the list of 26.3) from the ABI, the SDK, the host and
+  filemar; `API_MINOR_MIN` becomes 9.
+- [ ] Decide "Connect to server" (phase 23): a file system plugin or the core.
 
 ## Decided, not done yet (user, 2026-11-13)
 
