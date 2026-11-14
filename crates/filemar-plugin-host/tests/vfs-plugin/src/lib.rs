@@ -34,6 +34,9 @@
 //!
 //! 26.11 ([`ui`]): the root `memui://`, whose profile decides filemar's commands, menus, buttons and status bar
 //! items around it.
+//!
+//! 26.12 ([`surface`]): the root `memsurf://` and the plugin's surfaces – a view of nodes and one of controls with
+//! an editor and a button, a tree in the navigation pane and a page of the preview pane.
 
 mod db;
 mod files;
@@ -44,6 +47,7 @@ mod ops;
 mod recut;
 mod secrets;
 mod stream;
+mod surface;
 mod ui;
 mod xfer;
 
@@ -75,6 +79,7 @@ impl Plugin for Vfs {
         ops::register(&host).map_err(e)?;
         xfer::register(&host).map_err(e)?;
         ui::register(&host).map_err(e)?;
+        surface::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -102,7 +107,10 @@ impl Plugin for Vfs {
                 form::answered(&self.host, *id, *button, values, &mut self.work);
             }
             Event::DialogChanged { id, field, value } => form::changed(&self.host, *id, field, value),
-            other if recut::event(&self.host, other) || ops::event(&self.host, other) => {}
+            other
+                if recut::event(&self.host, other)
+                    || ops::event(&self.host, other)
+                    || surface::event(&self.host, other) => {}
             other => fs::event(&self.host, other),
         }
     }
@@ -114,6 +122,7 @@ impl Plugin for Vfs {
             ops::ROOT => ops::children(request),
             xfer::ROOT => xfer::children(request),
             ui::ROOT => ui::children(request),
+            surface::ROOT => surface::children(request),
             _ => fs::children(&self.host, request),
         }
     }
@@ -122,6 +131,7 @@ impl Plugin for Vfs {
         match request.node.root.as_str() {
             db::ROOT => db::describe(request),
             ops::ROOT | xfer::ROOT | ui::ROOT => Answer::Now(Description::default()),
+            surface::ROOT => surface::describe(request),
             _ => fs::describe(&self.host, request),
         }
     }
@@ -130,6 +140,7 @@ impl Plugin for Vfs {
         match request.base.root.as_str() {
             fs::ROOT => fs::resolve(request),
             ops::ROOT => ops::resolve(request),
+            surface::ROOT => surface::resolve(request),
             _ => Answer::Refused,
         }
     }

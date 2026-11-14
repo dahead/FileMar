@@ -108,6 +108,12 @@ pub enum ControlKind<'a> {
     /// An expander titled with the label (empty: "Advanced"): every control after it shows only while it is open,
     /// and filemar remembers whether it is open. No value; at most one per dialog.
     Advanced,
+    /// A text editor in a monospace font that takes the height left (an SQL query); the value is its text. Only in
+    /// a surface ([`crate::SurfaceContent::Widgets`]).
+    Editor,
+    /// A button titled with the label: [`crate::Event::SurfaceButton`] brings the values of every control. No
+    /// value. Only in a surface.
+    Button,
 }
 
 /// A control of a dialog ([`Form::controls`]) or a setting ([`Host::define_setting`]); see
@@ -158,15 +164,16 @@ enum RawDetails {
     Choices { _values: Vec<FmStr>, _labels: Vec<FmStr>, raw: FmControlChoices },
 }
 
-/// The raw controls of a dialog and the details they point to; keep it alive while the raw controls are used.
-struct RawControls {
+/// The raw controls of a dialog or a surface and the details they point to; keep it alive while the raw controls
+/// are used.
+pub(crate) struct RawControls {
     /// The pointers in `controls` go into this vector's buffer, which stays where it is when this moves.
     _details: Vec<RawDetails>,
-    controls: Vec<FmControl>,
+    pub(crate) controls: Vec<FmControl>,
 }
 
 impl RawControls {
-    fn new(controls: &[Control<'_>]) -> RawControls {
+    pub(crate) fn new(controls: &[Control<'_>]) -> RawControls {
         let details: Vec<RawDetails> = controls
             .iter()
             .map(|c| {
@@ -205,6 +212,8 @@ impl RawControls {
                     ControlKind::Note => abi::CONTROL_NOTE,
                     ControlKind::Heading => abi::CONTROL_HEADING,
                     ControlKind::Advanced => abi::CONTROL_ADVANCED,
+                    ControlKind::Editor => abi::CONTROL_EDITOR,
+                    ControlKind::Button => abi::CONTROL_BUTTON,
                 };
                 let flags = if c.required { abi::CONTROL_REQUIRED } else { 0 }
                     | if c.enabled { 0 } else { abi::CONTROL_DISABLED }

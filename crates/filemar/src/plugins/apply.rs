@@ -27,6 +27,7 @@ impl Plugins {
                 virtual_folders::remove(&plugin, Some(&ids));
                 super::vfs::profiles::remove(&plugin, Some(&ids));
                 super::vfs::types::remove(&plugin, Some(&ids));
+                super::surfaces::remove(&plugin, Some(&ids));
                 self.images_changed |= providers::remove(&plugin, Some(&ids));
                 return Some(Notice::Repaint);
             }
@@ -91,6 +92,8 @@ impl Plugins {
                 if self.places.shows_children(std::path::Path::new(&path)) {
                     self.load_section(&plugin, None, Some(path.clone()));
                 }
+                // So do the surfaces that show them.
+                super::surfaces::nodes::changed(&plugin, &path);
                 return Some(Notice::EntriesChanged { plugin, path, added, changed, removed });
             }
             HostEvent::DescriptionChanged { plugin, path, description: level } => {
@@ -170,6 +173,7 @@ impl Plugins {
         virtual_folders::remove(plugin, None);
         super::vfs::profiles::remove(plugin, None);
         super::vfs::types::remove(plugin, None);
+        super::surfaces::remove(plugin, None);
         super::vfs::levels::forget(plugin);
         super::vfs::kinds::forget(plugin);
         self.notes.remove_plugin(plugin);
@@ -189,6 +193,7 @@ impl Plugins {
         virtual_folders::clear();
         super::vfs::profiles::clear();
         super::vfs::types::clear();
+        super::surfaces::clear();
         self.notes.progress.clear();
         self.images_changed |= providers::clear();
     }
@@ -235,6 +240,7 @@ impl Plugins {
                 self.view.add_field(plugin, field);
                 return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });
             }
+            Contribution::Surface(surface) => super::surfaces::set(plugin, surface),
             Contribution::Profile(profile) => {
                 super::vfs::profiles::set(plugin, profile);
                 return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });

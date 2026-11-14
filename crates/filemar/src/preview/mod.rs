@@ -18,7 +18,7 @@ pub mod quick_look;
 mod render;
 
 pub use doc_view::DocView;
-pub use pane::PreviewPane;
+pub use pane::{Pages, PreviewPane};
 pub use quick_look::{QuickLook, QuickLookEvent};
 pub use render::{message, spinner};
 

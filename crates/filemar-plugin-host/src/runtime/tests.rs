@@ -94,6 +94,7 @@ pub(super) fn test_loader() -> Loader {
                 .or_else(|| super::level_tests::linked(path))
                 .or_else(|| super::recut_tests::linked(path))
                 .or_else(|| super::stream_tests::linked(path))
+                .or_else(|| super::surface_tests::linked(path))
                 .ok_or_else(|| "no such library".into())
         }
     })

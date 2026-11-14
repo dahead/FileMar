@@ -115,6 +115,7 @@ fn menus_nest_and_profiles_carry_what_a_level_offers() {
         menu_bar_items: vec!["e2".into()],
         background_items: vec!["e1".into()],
         status_items: vec!["s1".into()],
+        surfaces: Vec::new(),
     };
     let flags = filemar_plugin_api::abi::PROFILE_COUNTS;
     assert!(contributed(&|c| matches!(c, Contribution::Profile(p) if p.offers == offers && p.flags == flags)));

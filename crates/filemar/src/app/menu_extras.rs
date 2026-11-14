@@ -1,7 +1,7 @@
 //! Entries of the menus that are not in the command table because they are found at runtime: the detected shells
 //! (Shell menu, command bar's shell drop-down: open, open as tab, default shell), and at the end of the Tools menu
 //! the plugins' commands (Plugins ▸) and the custom commands (disabled where they do not apply to the selection;
-//! not in a plugin's level), and the plugins' menu bar entries.
+//! not in a plugin's level), the plugins' views in the View menu, and the plugins' menu bar entries.
 
 use super::Root;
 use crate::commands::Menu;
@@ -25,9 +25,18 @@ impl Root {
                 }
             }
             Menu::Tools => self.custom_entries(level.is_none(), cx),
-            // A level shows no plugin toolbars.
-            Menu::View if level.is_none() => {
-                super::plugin_ui::toolbars_menu(cx).map(|e| vec![MenuEntry::Separator, e]).unwrap_or_default()
+            // The plugins' views that go with the list, after filemar's; in a level no plugin toolbars.
+            Menu::View => {
+                let mut out = self.view_surface_entries(cx);
+                if !out.is_empty() {
+                    out.insert(0, MenuEntry::Separator);
+                }
+                if level.is_none() {
+                    out.extend(
+                        super::plugin_ui::toolbars_menu(cx).map(|e| [MenuEntry::Separator, e]).into_iter().flatten(),
+                    );
+                }
+                out
             }
             _ => Vec::new(),
         };

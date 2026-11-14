@@ -10,6 +10,7 @@ mod info;
 mod node;
 mod provide;
 mod query;
+mod surface;
 
 pub use actions::*;
 pub use ask::*;
@@ -20,3 +21,4 @@ pub use info::*;
 pub use node::*;
 pub use provide::*;
 pub use query::*;
+pub use surface::*;

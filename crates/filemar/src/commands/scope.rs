@@ -165,6 +165,27 @@ pub fn about_selection(cmd: Cmd) -> bool {
     )
 }
 
+/// Whether `cmd` acts on the list's items – the selected ones, all of them or new ones –, so its shortcut does not
+/// reach the list while a plugin's surface has the keyboard (API 0.9).
+pub fn about_items(cmd: Cmd) -> bool {
+    about_selection(cmd)
+        || matches!(
+            cmd,
+            Cmd::NewFolder
+                | Cmd::NewTextDocument
+                | Cmd::Paste
+                | Cmd::PasteAsLink
+                | Cmd::PasteAsHardLink
+                | Cmd::SelectAll
+                | Cmd::InvertSelection
+                | Cmd::SelectByPattern
+                | Cmd::DeselectByPattern
+                | Cmd::CopyPath
+                | Cmd::CopyPathAs(_)
+                | Cmd::Properties
+        )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,5 +204,7 @@ mod tests {
     fn commands_about_the_selection_are_about_the_level() {
         assert!(COMMANDS.iter().filter(|c| about_selection(c.id)).all(|c| about_level(c.id)));
         assert!(!about_level(Cmd::NewTab) && about_level(Cmd::NewFolder) && !about_selection(Cmd::NewFolder));
+        assert!(COMMANDS.iter().filter(|c| about_items(c.id)).all(|c| about_level(c.id)));
+        assert!(about_items(Cmd::Delete) && about_items(Cmd::SelectAll) && !about_items(Cmd::PreviewPane));
     }
 }

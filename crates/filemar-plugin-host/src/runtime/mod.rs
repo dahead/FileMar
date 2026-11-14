@@ -9,6 +9,7 @@ mod nodes;
 mod pace;
 mod provide;
 mod pulse;
+mod surface_events;
 mod worker;
 
 pub use loader::{Loader, Module, library_loader};
@@ -229,6 +230,8 @@ mod places_tests;
 mod recut_tests;
 #[cfg(test)]
 mod stream_tests;
+#[cfg(test)]
+mod surface_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -61,8 +61,14 @@ impl Root {
     }
 
     /// Commands acting on the file list of the active tab (and list settings shared by all lists).
-    pub(super) fn run_list_command(&mut self, cmd: Cmd, _window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn run_list_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         match cmd {
+            // One of filemar's views ends a plugin's view of the tab.
+            Cmd::View(_) if self.active_view_surface(cx).is_some() => {
+                self.pick_view_surface(None, window, cx);
+                let Some(list) = self.active_list() else { return };
+                list.update(cx, |l, cx| list_command(l, cmd, cx));
+            }
             Cmd::HiddenItems => toggle(cx, |s| &mut s.show_hidden),
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
             Cmd::SortBy(_) | Cmd::SortDescending(_) => {
@@ -203,7 +209,10 @@ impl Root {
                 Some(!plugin && self.active_sort(cx).key == key)
             }
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
-            Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
+            Cmd::View(mode) => {
+                let surface = self.active_view_surface(cx).is_some();
+                self.active_list().map(|l| !surface && l.read(cx).mode() == mode)
+            }
             Cmd::SecondList => Some(self.second.is_some()),
             _ => None,
         }

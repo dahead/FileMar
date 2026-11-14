@@ -2,27 +2,45 @@
 //! left edge is dragged to resize it; the width is saved in the settings (`preview_width`). With the setting
 //! `pane_system_previews` the system's preview handlers show the types they handle (Windows: PDF, Office, mail) in
 //! a native window over the pane; that window hides while something of filemar's covers the pane (quick look,
-//! dialogs, menus, the command palette), since a native window would stay on top of it.
+//! dialogs, menus, the command palette), since a native window would stay on top of it. Plugins' surfaces (API
+//! 0.9) are further pages of the pane: a row of pages above it picks filemar's preview or one of them.
 
 use super::native::NativeSlot;
 use super::{HasPreview, Preview};
 use crate::shared::Shared;
-use crate::theme::{self, metrics as m};
+use crate::theme::{self, Palette, metrics as m, mix};
 use crate::widgets::drag;
 use filemar_core::i18n::t;
 use gpui::{
-    BorrowAppContext as _, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, Pixels, Point, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, AnyView, App, BorrowAppContext as _, Context, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _, Window,
+    div, prelude::FluentBuilder as _, px,
 };
 use std::path::PathBuf;
+use std::rc::Rc;
 
 /// Widest the pane gets (also never more than the window minus the list's minimum).
 const MAX_WIDTH: f32 = 900.0;
 /// The list keeps at least this much room.
 const LIST_MIN: f32 = 240.0;
 
+/// The pages of the pane besides filemar's preview, set by the window.
+pub struct Pages {
+    /// Their titles, filemar's preview first.
+    pub titles: Vec<String>,
+    /// The page shown (0: filemar's preview) and the view of a plugin's page.
+    pub picked: usize,
+    pub view: Option<AnyView>,
+    /// What a click on page `index` does.
+    pub pick: PickPage,
+}
+
+/// What a click on a page of the preview pane does, with the page's index.
+pub type PickPage = Rc<dyn Fn(usize, &mut App)>;
+
 pub struct PreviewPane {
     preview: Preview,
+    pages: Option<Pages>,
     /// Width while dragging (saved when the drag ends); else the settings' width.
     drag: Option<(f32, Pixels, f32)>,
     width: f32,
@@ -45,6 +63,7 @@ impl PreviewPane {
         let native = shared.settings.pane_system_previews;
         PreviewPane {
             preview: Preview::new(shared.platform, native, cx),
+            pages: None,
             drag: None,
             width,
             native: None,
@@ -76,6 +95,15 @@ impl PreviewPane {
         if self.preview.set_target(target) {
             cx.notify();
         }
+    }
+
+    /// The pages besides filemar's preview (`None`: none, no row of pages).
+    pub fn set_pages(&mut self, pages: Option<Pages>, cx: &mut Context<Self>) {
+        let key = |p: &Pages| (p.titles.clone(), p.picked, p.view.as_ref().map(AnyView::entity_id));
+        if self.pages.as_ref().map(key) != pages.as_ref().map(key) {
+            cx.notify();
+        }
+        self.pages = pages;
     }
 
     /// Frees the shown preview (the pane is being hidden).
@@ -126,9 +154,17 @@ impl Render for PreviewPane {
             .map(|path| path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned());
         let caption = self.preview.caption();
         let body = self.preview.body(t("Select a file to preview it."), p, window, cx);
+        // A plugin's page takes the place of filemar's preview.
+        let page = self.pages.as_ref().and_then(|pages| pages.view.clone().filter(|_| pages.picked > 0));
         if let Some(native) = self.native.as_mut() {
-            native.place(&mut self.preview, !self.covered, window);
+            native.place(&mut self.preview, !self.covered && page.is_none(), window);
         }
+        let strip = self.pages.as_ref().map(|pages| page_strip(pages, p));
+        let (name, caption) = if page.is_some() { (None, None) } else { (name, caption) };
+        let body = match page {
+            Some(view) => view.into_any_element(),
+            None => body.into_any_element(),
+        };
         let dragging = self.drag.is_some();
         let edge = div()
             .id("preview_edge")
@@ -159,6 +195,7 @@ impl Render for PreviewPane {
             .flex_col()
             .bg(p.content)
             .text_color(p.text)
+            .children(strip)
             .child(
                 div()
                     .flex()
@@ -184,4 +221,40 @@ impl Render for PreviewPane {
             .child(edge)
             .when(dragging, |d| d.child(drag::tracker(cx, Self::drag_move, Self::drag_end)))
     }
+}
+
+/// The row of pages: filemar's preview and the plugins' pages; a click picks one.
+fn page_strip(pages: &Pages, p: &Palette) -> AnyElement {
+    let mut row = div()
+        .id("preview_pages")
+        .flex()
+        .flex_none()
+        .items_end()
+        .gap(px(2.0))
+        .h(px(m::SURFACE_PAGES_HEIGHT))
+        .px(px(8.0))
+        .border_b_1()
+        .border_color(p.divider)
+        .overflow_x_scroll()
+        .text_size(px(m::FONT_SMALL));
+    for (index, title) in pages.titles.iter().enumerate() {
+        let picked = index == pages.picked;
+        let pick = pages.pick.clone();
+        row = row.child(
+            div()
+                .id(("preview_page", index))
+                .flex_none()
+                .px(px(10.0))
+                .py(px(5.0))
+                .rounded_t(px(m::RADIUS_CONTROL as f32))
+                .whitespace_nowrap()
+                .cursor_pointer()
+                .text_color(if picked { p.text } else { p.text_secondary })
+                .when(picked, |d| d.bg(mix(p.content, p.accent, 0.12)).border_b_2().border_color(p.accent))
+                .when(!picked, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.06))))
+                .child(title.clone())
+                .on_click(move |_, _, cx| pick(index, cx)),
+        );
+    }
+    row.into_any_element()
 }

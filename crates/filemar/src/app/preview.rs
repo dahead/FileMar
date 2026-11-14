@@ -82,9 +82,19 @@ impl Root {
         if let Some(pane) = self.previews.pane.clone() {
             let target = pinned(false, self).or(target);
             let covered = self.covers_pane(quick_look_open);
+            let root = cx.weak_entity();
+            let pages = self.preview_surface_pages(window, cx).map(|(titles, picked, view)| crate::preview::Pages {
+                titles,
+                picked,
+                view,
+                pick: std::rc::Rc::new(move |index, cx| {
+                    let _ = root.update(cx, |root, cx| root.pick_preview_page(index, cx));
+                }),
+            });
             pane.update(cx, |pane, cx| {
                 pane.set_target(target, cx);
                 pane.set_covered(covered, cx);
+                pane.set_pages(pages, cx);
             });
         }
         self.previews.quick_look.update(cx, |q, cx| q.set_target(look_target, cx));

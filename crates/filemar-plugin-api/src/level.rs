@@ -41,6 +41,10 @@ pub struct Profile<'a> {
     pub background_items: &'a [&'a str],
     /// Ids of the plugin's status bar items shown in the level, and only there.
     pub status_items: &'a [&'a str],
+    /// Ids of the plugin's surfaces shown in the level ([`crate::Surface`] with `targets.roots`): its views,
+    /// pages of the preview pane and panes of the navigation pane. A level whose `commands` name none of filemar's
+    /// views (`"View(Details)"`, …) shows the first view named here.
+    pub surfaces: &'a [&'a str],
 }
 
 /// One of filemar's commands that runs one of the plugin's commands in the levels of a profile; see
@@ -60,7 +64,7 @@ impl Profile<'_> {
     pub(crate) fn with_abi<R>(&self, f: impl FnOnce(&FmProfile) -> R) -> R {
         let (fields, commands, buttons) = (strs(self.fields), strs(self.commands), strs(self.buttons));
         let (menu_bar_items, background_items) = (strs(self.menu_bar_items), strs(self.background_items));
-        let status_items = strs(self.status_items);
+        let (status_items, surfaces) = (strs(self.status_items), strs(self.surfaces));
         let takeovers: Vec<FmTakeover> = self
             .takeovers
             .iter()
@@ -90,6 +94,7 @@ impl Profile<'_> {
             menu_bar_items: FmStrList::new(&menu_bar_items),
             background_items: FmStrList::new(&background_items),
             status_items: FmStrList::new(&status_items),
+            surfaces: FmStrList::new(&surfaces),
         })
     }
 }

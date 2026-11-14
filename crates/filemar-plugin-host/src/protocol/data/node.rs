@@ -416,6 +416,8 @@ pub struct Offers {
     pub menu_bar_items: Vec<String>,
     pub background_items: Vec<String>,
     pub status_items: Vec<String>,
+    /// Ids of the plugin's surfaces shown there: its views and panes.
+    pub surfaces: Vec<String>,
 }
 
 /// One of filemar's commands run by one of the plugin's; see `filemar_plugin_api::abi::FmTakeover`.

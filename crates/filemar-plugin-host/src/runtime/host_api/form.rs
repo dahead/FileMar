@@ -5,10 +5,11 @@ use super::{context, id, optional_id, read, status, text, texts, write_out};
 use crate::protocol::{Action, Contribution, DIALOG_FORM, Dialog, FormField, Setting};
 use filemar_core::secret::Secret;
 use filemar_plugin_api::abi::{
-    self, CONTROL_ADVANCED, CONTROL_ALL, CONTROL_CHECK, CONTROL_CHOICE, CONTROL_DISABLED, CONTROL_HEADING,
-    CONTROL_LIVE, CONTROL_NOTE, CONTROL_NUMBER, CONTROL_REQUIRED, CONTROL_TEXT, DIALOG_BUSY, DIALOG_CLOSE,
-    DIALOG_MESSAGE, DIALOG_QUESTION, FORM_ALL, FORM_KEEP_OPEN, FmControl, FmControlChoices, FmControlRange, FmForm,
-    FmStatus, FmStr, LOG_ERROR, LOG_WARN, SETTING_BOOL, SETTING_CHOICE, SETTING_NUMBER, SETTING_TEXT,
+    self, CONTROL_ADVANCED, CONTROL_ALL, CONTROL_BUTTON, CONTROL_CHECK, CONTROL_CHOICE, CONTROL_DISABLED,
+    CONTROL_HEADING, CONTROL_LIVE, CONTROL_NOTE, CONTROL_NUMBER, CONTROL_REQUIRED, CONTROL_TEXT, DIALOG_BUSY,
+    DIALOG_CLOSE, DIALOG_MESSAGE, DIALOG_QUESTION, FORM_ALL, FORM_KEEP_OPEN, FmControl, FmControlChoices,
+    FmControlRange, FmForm, FmStatus, FmStr, LOG_ERROR, LOG_WARN, SETTING_BOOL, SETTING_CHOICE, SETTING_NUMBER,
+    SETTING_TEXT,
 };
 use std::collections::HashSet;
 use std::ffi::c_void;
@@ -16,18 +17,20 @@ use std::ffi::c_void;
 /// Most controls of one dialog.
 const MAX_CONTROLS: usize = 200;
 
-/// Whether a control of `kind` has a value (and so needs an id).
+/// Whether a control of `kind` has a value (and so needs an id; a button needs one too).
 pub(crate) fn has_value(kind: u32) -> bool {
-    !matches!(kind, CONTROL_NOTE | CONTROL_HEADING | CONTROL_ADVANCED)
+    !matches!(kind, CONTROL_NOTE | CONTROL_HEADING | CONTROL_ADVANCED | CONTROL_BUTTON)
 }
 
-/// Reads one control: a kind and flags this version knows, a choice with choices (its value one of them), a check
-/// box whose value is `"true"` or `"false"`, a number with a range that is one.
+/// Reads one control: a kind and flags this version knows (the editor and the button only in a surface), a choice
+/// with choices (its value one of them), a check box whose value is `"true"` or `"false"`, a number with a range
+/// that is one. In a surface every control with a value is live.
 ///
 /// # Safety
 /// The control's strings and its details must be valid for the call.
-unsafe fn read_control(c: &FmControl) -> Result<FormField, FmStatus> {
-    if !(CONTROL_TEXT..=CONTROL_ADVANCED).contains(&c.kind) || c.flags & !CONTROL_ALL != 0 {
+unsafe fn read_control(c: &FmControl, surface: bool) -> Result<FormField, FmStatus> {
+    let last = if surface { CONTROL_BUTTON } else { CONTROL_ADVANCED };
+    if !(CONTROL_TEXT..=last).contains(&c.kind) || c.flags & !CONTROL_ALL != 0 {
         return Err(FmStatus::UNSUPPORTED);
     }
     let valued = has_value(c.kind);
@@ -38,7 +41,7 @@ unsafe fn read_control(c: &FmControl) -> Result<FormField, FmStatus> {
             kind: c.kind,
             required: c.flags & CONTROL_REQUIRED != 0 && valued,
             enabled: c.flags & CONTROL_DISABLED == 0,
-            live: c.flags & CONTROL_LIVE != 0 && valued,
+            live: (surface || c.flags & CONTROL_LIVE != 0) && valued,
             label: text(c.label)?.to_owned(),
             value: Secret::from(text(c.value)?),
             placeholder: text(c.placeholder)?.to_owned(),
@@ -48,7 +51,7 @@ unsafe fn read_control(c: &FmControl) -> Result<FormField, FmStatus> {
             max: 0.0,
         }
     };
-    if valued && control.id.is_empty() {
+    if (valued || c.kind == CONTROL_BUTTON) && control.id.is_empty() {
         return Err(FmStatus::INVALID_ARGUMENT);
     }
     match c.kind {
@@ -82,13 +85,17 @@ unsafe fn read_control(c: &FmControl) -> Result<FormField, FmStatus> {
     Ok(control)
 }
 
-/// Reads the controls of a dialog: every control with a value has an id of its own, and there is at most one
-/// expander.
+/// Reads the controls of a dialog or (`surface`) a widget surface: every control with a value has an id of its
+/// own, and there is at most one expander.
 ///
 /// # Safety
 /// `ptr` must be null or point to `count` controls that start with their `size`, with strings and details valid
 /// for the call.
-unsafe fn read_controls(ptr: *const FmControl, count: usize) -> Result<Vec<FormField>, FmStatus> {
+pub(super) unsafe fn read_controls(
+    ptr: *const FmControl,
+    count: usize,
+    surface: bool,
+) -> Result<Vec<FormField>, FmStatus> {
     if count > MAX_CONTROLS {
         return Err(FmStatus::INVALID_ARGUMENT);
     }
@@ -97,7 +104,7 @@ unsafe fn read_controls(ptr: *const FmControl, count: usize) -> Result<Vec<FormF
     let (mut ids, mut expanders, mut controls) = (HashSet::new(), 0, Vec::with_capacity(count));
     for c in raw {
         // SAFETY: forwarded.
-        let control = unsafe { read_control(&c) }?;
+        let control = unsafe { read_control(&c, surface) }?;
         expanders += usize::from(c.kind == CONTROL_ADVANCED);
         if expanders > 1 || (!control.id.is_empty() && !ids.insert(control.id.clone())) {
             return Err(FmStatus::INVALID_ARGUMENT);
@@ -116,7 +123,7 @@ pub(super) unsafe extern "C" fn show_form(host: *mut c_void, form: *const FmForm
             if ctx.api_minor < 9 || f.flags & !FORM_ALL != 0 {
                 return Err(FmStatus::UNSUPPORTED);
             }
-            let (fields, buttons) = (read_controls(f.controls, f.control_count)?, texts(f.buttons)?);
+            let (fields, buttons) = (read_controls(f.controls, f.control_count, false)?, texts(f.buttons)?);
             // filemar draws a dialog without controls as a message, or as a question when it has a cancel button.
             let kind = match (fields.is_empty(), buttons.len()) {
                 (false, _) => DIALOG_FORM,
@@ -157,7 +164,7 @@ pub(super) unsafe extern "C" fn define_setting(host: *mut c_void, setting: *cons
             if c.flags != 0 {
                 return Err(FmStatus::UNSUPPORTED);
             }
-            let control = read_control(&c)?;
+            let control = read_control(&c, false)?;
             let setting = Setting {
                 id: id(c.id)?.to_owned(),
                 kind,

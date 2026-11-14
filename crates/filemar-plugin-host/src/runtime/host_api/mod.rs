@@ -27,6 +27,7 @@ mod secrets;
 mod select;
 mod stream;
 mod strings;
+mod surface;
 mod tab_calls;
 mod tabs;
 mod ui;
@@ -323,6 +324,10 @@ impl HostContext {
             register_node_section: per_place::register_node_section,
             register_menu: level::register_menu,
             register_dropdown_item: level::register_dropdown_item,
+            register_surface: surface::register_surface,
+            surface_set_value: surface::surface_set_value,
+            surface_set_enabled: surface::surface_set_enabled,
+            surface_set_error: surface::surface_set_error,
         }
     }
 

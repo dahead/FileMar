@@ -80,6 +80,8 @@ pub struct State {
     pub vfs_look: super::plugins_vfs_stream::Report,
     /// What the worker of the throughput of copies found ([`super::plugins_vfs_xfer`]).
     pub vfs_xfer: super::plugins_vfs_stream::Report,
+    /// Whether the preview pane was shown before the surface checks showed it ([`super::plugins_vfs_surface`]).
+    pub surface_preview: bool,
 }
 
 impl State {

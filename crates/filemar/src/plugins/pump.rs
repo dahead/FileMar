@@ -33,6 +33,7 @@ impl EventSender {
 pub fn start(cx: &mut App) {
     let (tx, mut rx) = unbounded();
     super::vfs::opened::ui::start(cx);
+    super::surfaces::nodes::set_waker(crate::shared::repaint_waker(cx));
     let (folder, bundled) = cx.update_global::<Shared, _>(|s, _| {
         super::waits::set_events(Some(EventSender(tx.clone())));
         s.plugins.events = Some(EventSender(tx));

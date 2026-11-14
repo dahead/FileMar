@@ -28,6 +28,7 @@ mod plugins_vfs_open;
 mod plugins_vfs_ops;
 mod plugins_vfs_recut;
 mod plugins_vfs_stream;
+mod plugins_vfs_surface;
 mod plugins_vfs_xfer;
 mod plugins_viewer;
 mod reload;

@@ -76,6 +76,37 @@ pub enum Event {
     NodeReleased {
         path: String,
     },
+    /// A surface of the plugin shows in `window` next to the list that shows `folder` (API 0.9).
+    SurfaceShown {
+        surface: String,
+        window: String,
+        folder: String,
+    },
+    /// No window shows the surface any more.
+    SurfaceHidden {
+        surface: String,
+    },
+    /// The user changed a control of a widget surface in `window`; `value` may be a password.
+    SurfaceChanged {
+        surface: String,
+        window: String,
+        control: String,
+        value: Secret,
+    },
+    /// The user pressed a button of a widget surface; `values`: every control's `(id, value)`.
+    SurfaceButton {
+        surface: String,
+        window: String,
+        button: String,
+        values: Vec<(String, Secret)>,
+    },
+    /// The selection of a node surface changed: the selected nodes' paths and the focused one (empty: none).
+    SurfaceSelection {
+        surface: String,
+        window: String,
+        paths: Vec<String>,
+        focused: String,
+    },
 }
 
 impl Event {
@@ -99,6 +130,11 @@ impl Event {
             Event::JobPaused(_) => EVENT_JOB_PAUSED,
             Event::JobResumed(_) => EVENT_JOB_RESUMED,
             Event::NodeReleased { .. } => EVENT_NODE_RELEASED,
+            Event::SurfaceShown { .. } => EVENT_SURFACE_SHOWN,
+            Event::SurfaceHidden { .. } => EVENT_SURFACE_HIDDEN,
+            Event::SurfaceChanged { .. } => EVENT_SURFACE_CHANGED,
+            Event::SurfaceButton { .. } => EVENT_SURFACE_BUTTON,
+            Event::SurfaceSelection { .. } => EVENT_SURFACE_SELECTION,
         }
     }
 

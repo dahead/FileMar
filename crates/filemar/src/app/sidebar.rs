@@ -137,6 +137,7 @@ impl Root {
             .border_color(p.divider)
             .text_size(px(m::FONT_BODY))
             .child(list)
+            .children(self.sidebar_surface_panes(p, window, cx))
             .child(splitter)
             .into_any_element()
     }

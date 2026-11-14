@@ -104,6 +104,17 @@ impl Strings {
                     takeover.title = t(&takeover.title);
                 }
             }
+            Contribution::Surface(surface) => {
+                surface.title = t(&surface.title);
+                if let crate::protocol::SurfaceContent::Widgets(controls) = &mut surface.content {
+                    for c in controls {
+                        (c.label, c.placeholder, c.hint) = (t(&c.label), t(&c.placeholder), t(&c.hint));
+                        for (_, label) in &mut c.choices {
+                            *label = t(label);
+                        }
+                    }
+                }
+            }
             Contribution::MenuItem { .. } | Contribution::MenuBarItem { .. } | Contribution::Icon(_) => {}
         }
         c

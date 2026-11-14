@@ -38,14 +38,18 @@ impl Render for Root {
             self.show_message(message, true, cx);
         }
         self.follow_drives(cx);
-        let content: AnyElement = match (self.active_file().cloned(), self.tabs.active_list().cloned()) {
-            (Some(file), _) => {
+        let surface = self.surface_view_element(window, cx);
+        let content: AnyElement = match (self.active_file().cloned(), self.tabs.active_list().cloned(), surface) {
+            (Some(file), _, _) => {
                 file.update(cx, |f, cx| f.provider_came(cx));
                 file.into_any_element()
             }
-            (None, Some(list)) => list.into_any_element(),
-            (None, None) => div().into_any_element(),
+            // A plugin's view the tab shows in place of its list (API 0.9).
+            (None, _, Some(surface)) => surface,
+            (None, Some(list), None) => list.into_any_element(),
+            (None, None, None) => div().into_any_element(),
         };
+        self.sync_surfaces(cx);
         self.sync_previews(window, cx);
         let content = self.tab_area(content, p, window, cx);
         let mut root = div()

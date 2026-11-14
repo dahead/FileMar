@@ -24,8 +24,8 @@ pub use crate::protocol::{
     FormField, IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo, ListRef, LogLevel, MENU_DROPDOWN,
     MENU_NODES, Mark, Menu, NodeList, NodeListInfo, NodeParts, NodeRec, NodeType, Offers, OwnedValue, Profile,
     ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry,
-    Span, StatusItem, TabAction, TabInfo, Takeover, Text, Theme, TrashItem, VIRTUAL_CACHE, Value, VirtualFolder,
-    WindowInfo,
+    Span, StatusItem, Surface, SurfaceContent, TabAction, TabInfo, Takeover, Text, Theme, TrashItem, VIRTUAL_CACHE,
+    Value, VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;

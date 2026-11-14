@@ -42,7 +42,7 @@
 //!   list of the window the user works in.
 //! - Never unwind (C++ exceptions, Rust panics) across these functions: the host process would abort.
 //! - Ids of contributions (commands, menu items, columns, marks, icons, buttons, toolbars, status items, providers,
-//!   settings, navigation pane sections, virtual folders, node types, fields, profiles, roots) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
+//!   settings, navigation pane sections, virtual folders, node types, fields, profiles, roots, surfaces) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
 //!   bytes. Menus ([`FmMenu`], API 0.9) share it too.
 //! - Texts a plugin registers (titles, labels, descriptions) are translated by the host when the plugin ships a
 //!   translation for filemar's language (`i18n/<language>.po` next to its library, a gettext catalog:
@@ -113,7 +113,11 @@
 //!   what filemar offers around a level ([`level`]): its commands, commands taken over by the plugin
 //!   ([`FmTakeover`]), the plugin's buttons, menu bar entries, background entries and status bar items for its
 //!   levels only, menus of the plugin's own as submenus and drop-downs ([`FmMenu`], `parent` of every menu entry,
-//!   [`FmButton::menu`]) and nodes as favorites.
+//!   [`FmButton::menu`]) and nodes as favorites; surfaces ([`surface`], [`FmSurface`]): views of the list area,
+//!   pages of the preview pane and panes of the navigation pane that show the plugin's nodes ([`PLACE_PANE`]) or
+//!   docked controls with a text editor and buttons ([`CONTROL_EDITOR`], [`CONTROL_BUTTON`]), live in both
+//!   directions, offered around real folders and in the levels whose profile names them
+//!   ([`FmProfile::surfaces`]).
 //!   The calls of 0.8 that these replace stay for the plugins of 0.8 until they are ported:
 //!   [`FmPluginApi::provide`] for providers and virtual folders ([`FmVirtualFolder`], [`DATA_ITEMS`],
 //!   [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
@@ -134,6 +138,7 @@ pub mod places;
 pub mod provide;
 pub mod request;
 pub mod select;
+pub mod surface;
 pub mod tabs;
 pub mod target;
 pub mod ui;
@@ -164,6 +169,7 @@ pub use plugin_api::FmPluginApi;
 pub use provide::*;
 pub use request::*;
 pub use select::*;
+pub use surface::*;
 pub use tabs::*;
 pub use target::*;
 pub use ui::*;

@@ -319,6 +319,17 @@ impl Root {
                 entries.splice(at..at, std::iter::once(MenuEntry::Separator).chain(plugins));
             }
         }
+        // The plugins' views that go with the list follow filemar's (API 0.9).
+        if id == "view" {
+            let views = self.view_surface_entries(cx);
+            // filemar's views the list offers come first (in a plugin's level maybe none).
+            let at = VIEW_MENU.iter().take(5).flatten().filter(|&&c| self.command_shown(c, cx)).count();
+            if !views.is_empty() {
+                let lead = (at > 0).then_some(MenuEntry::Separator);
+                let tail = (at == 0 && !entries.is_empty()).then_some(MenuEntry::Separator);
+                entries.splice(at..at, lead.into_iter().chain(views).chain(tail));
+            }
+        }
         // The plugins' toolbars sit below the command bar: View ▾ shows and hides them too.
         if id == "view"
             && let Some(toolbars) = super::plugin_ui::toolbars_menu(cx)

@@ -54,11 +54,11 @@ pub use host::{
     Align, ArchiveFormat, Attributes, Button, Clipboard, Color, Column, Command, CommandInfo, Conflict, Control,
     ControlKind, Dialog, DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, FileOperation, FileTypes,
     FolderData, Form, Host, Icon, Item, JobShow, Level, ListColumn, ListInfo, ListRef, LogLevel, Mark, MenuBarItem,
-    MenuBarMenu, MenuItem, MenuPlace, MenuTargets, NavTarget, NodeListInfo, OperationId, OperationOptions, Pane,
-    PreviewPlace, ProgressFlags, ProgressId, Provider, ProviderKind, Search, SearchScope, Select, SelectIn,
-    SelectItems, SelectMode, SelectionInfo, Setting, SettingKind, SidebarEntry, SidebarSection, StatusItem, TabAction,
-    TabInfo, TabKind, TerminalPlace, Theme, Toolbar, TrashId, TrashItem, View, VirtualFolder, WindowAction, WindowInfo,
-    wipe,
+    MenuBarMenu, MenuItem, MenuPlace, MenuTargets, NavTarget, NodeLayout, NodeListInfo, NodeSurface, OperationId,
+    OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId, Provider, ProviderKind, Search, SearchScope,
+    Select, SelectIn, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind, SidebarEntry, SidebarSection,
+    StatusItem, Surface, SurfaceContent, SurfacePlace, SurfaceTargets, TabAction, TabInfo, TabKind, TerminalPlace,
+    Theme, Toolbar, TrashId, TrashItem, View, VirtualFolder, WindowAction, WindowInfo, wipe,
 };
 pub use level::{Menu, MenuEntry, Profile, Takeover};
 pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Role, Root, Value};

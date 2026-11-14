@@ -170,6 +170,11 @@ fn deliver_struct(running: &Running, event: &Event) -> bool {
             abi::EVENT_NODE_RELEASED,
             FmNodeReleasedEvent { size: size_of::<FmNodeReleasedEvent>(), path: FmStr::new(path) }
         ),
+        Event::SurfaceShown { .. }
+        | Event::SurfaceHidden { .. }
+        | Event::SurfaceChanged { .. }
+        | Event::SurfaceButton { .. }
+        | Event::SurfaceSelection { .. } => super::surface_events::deliver(event, &send).unwrap_or(false),
     }
 }
 
@@ -233,6 +238,12 @@ fn deliver_all_in_one(running: &Running, event: &Event) -> bool {
         }
         Event::JobCancelled(job) | Event::JobPaused(job) | Event::JobResumed(job) => raw.id = *job,
         Event::NodeReleased { path } => raw.folder = FmStr::new(path),
+        // Surfaces are of API 0.9: a plugin of 0.8 has none.
+        Event::SurfaceShown { .. }
+        | Event::SurfaceHidden { .. }
+        | Event::SurfaceChanged { .. }
+        | Event::SurfaceButton { .. }
+        | Event::SurfaceSelection { .. } => return false,
     }
     // SAFETY: a live plugin table; `raw` and every string it points to live for the call; calls are serialized
     // because only this thread calls the plugin.

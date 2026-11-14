@@ -129,6 +129,24 @@ pub enum Action {
         path: String,
         place: u32,
     },
+    /// The value of a control of the widget surface `surface` (API 0.9).
+    SurfaceValue {
+        surface: String,
+        control: String,
+        value: Secret,
+    },
+    /// A control of a widget surface turned on or off.
+    SurfaceEnabled {
+        surface: String,
+        control: String,
+        enabled: bool,
+    },
+    /// The plugin's error for a control of a widget surface (empty: none).
+    SurfaceError {
+        surface: String,
+        control: String,
+        text: String,
+    },
 }
 
 /// See `filemar_plugin_api::abi::FmFileOperation`; `id` is the plugin's handle for its events.

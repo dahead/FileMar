@@ -97,6 +97,7 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
     super::plugins_vfs_xfer::steps(v);
     super::plugins_vfs_open::steps(v);
     super::plugins_vfs_level::steps(v);
+    super::plugins_vfs_surface::steps(v);
 }
 
 /// Stored secrets: the fixture stores, reads back and removes one through the real credential store. A session

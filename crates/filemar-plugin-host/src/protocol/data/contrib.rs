@@ -56,6 +56,8 @@ pub enum Contribution {
     Field(super::Field),
     /// How the children of containers are shown (API 0.9); one of a known id replaces it.
     Profile(super::Profile),
+    /// What the plugin shows itself (API 0.9); one of a known id replaces it.
+    Surface(super::Surface),
 }
 
 impl Contribution {
@@ -78,6 +80,7 @@ impl Contribution {
             Contribution::NodeType(t) => &t.id,
             Contribution::Field(f) => &f.id,
             Contribution::Profile(p) => &p.id,
+            Contribution::Surface(s) => &s.id,
         }
     }
 }

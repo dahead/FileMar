@@ -36,6 +36,7 @@ mod preview;
 mod runner;
 mod shared;
 mod sidebar;
+mod surface;
 mod tabs;
 mod tasks;
 mod terminal;

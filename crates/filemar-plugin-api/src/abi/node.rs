@@ -230,6 +230,9 @@ pub struct FmProfile {
     pub background_items: FmStrList,
     /// Ids of the plugin's status bar items ([`super::FmStatusItem`]) shown in the level, and only there.
     pub status_items: FmStrList,
+    /// Ids of the plugin's surfaces ([`super::FmSurface`] with [`super::SURFACE_ROOTS`]) shown in the level: its
+    /// views, pages of the preview pane and panes of the navigation pane ([`super::surface`]).
+    pub surfaces: FmStrList,
 }
 
 /// [`FmRoot::flags`]: filemar keeps the children a list visited and shows them again without asking the plugin

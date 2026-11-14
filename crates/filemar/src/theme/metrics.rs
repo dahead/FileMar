@@ -226,6 +226,13 @@ pub const PLUGIN_FORM_AREA_HEIGHT: f32 = 96.0;
 pub const PLUGIN_FORM_LIVE_PAUSE_MS: u64 = 300;
 /// The busy indicator next to the buttons of a plugin's form kept open.
 pub const PLUGIN_FORM_BUSY_WIDTH: f32 = 48.0;
+/// A plugin's surface (API 0.9): the width of a column of a node view, the height of a pane of the navigation pane
+/// at most, and of the row of pages in the preview pane.
+pub const SURFACE_COLUMN_WIDTH: f32 = 160.0;
+pub const SURFACE_PANE_MAX_HEIGHT: f32 = 280.0;
+pub const SURFACE_PAGES_HEIGHT: f32 = 32.0;
+/// The least height of a widget surface's text editor.
+pub const SURFACE_EDITOR_MIN_HEIGHT: f32 = 120.0;
 
 // ---- Settings window (phase 11)
 pub const SETTINGS_WIDTH: f32 = 940.0;

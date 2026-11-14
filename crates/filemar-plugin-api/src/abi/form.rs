@@ -90,6 +90,12 @@ pub const CONTROL_HEADING: u32 = 10;
 /// while it is open. filemar remembers whether it is open, per plugin and dialog title. No value; at most one per
 /// dialog.
 pub const CONTROL_ADVANCED: u32 = 11;
+/// A text editor in a monospace font that takes the height the surface leaves (an SQL query, a script); the
+/// value is its text. Only in a widget surface ([`super::FmWidgetContent`]).
+pub const CONTROL_EDITOR: u32 = 12;
+/// A button titled with the label: pressing it sends [`super::EVENT_SURFACE_BUTTON`] with the values of every
+/// control; off while a control is wrong. No value. Only in a widget surface ([`super::FmWidgetContent`]).
+pub const CONTROL_BUTTON: u32 = 13;
 
 /// [`FmControl::flags`]: the control must not be empty (filemar checks it).
 pub const CONTROL_REQUIRED: u32 = 1 << 0;
@@ -111,7 +117,7 @@ pub struct FmControl {
     /// Unique in the dialog (among the plugin's contributions for a setting; the id rules of contributions); the
     /// answer names the control's value with it. May be empty for a kind without a value.
     pub id: FmStr,
-    /// `CONTROL_TEXT` … `CONTROL_ADVANCED`.
+    /// `CONTROL_TEXT` … `CONTROL_ADVANCED`; in a surface also `CONTROL_EDITOR` and `CONTROL_BUTTON`.
     pub kind: u32,
     /// `CONTROL_*` flags.
     pub flags: u32,

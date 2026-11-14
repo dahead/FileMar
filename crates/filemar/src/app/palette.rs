@@ -3,6 +3,7 @@
 //! Esc or a click outside closes. A typed path that exists as text ("~/x", "C:\x") can be opened directly.
 
 use crate::commands::{COMMANDS, Cmd, Command};
+use crate::plugins::surfaces::Key;
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::{InputEvent, TextInput, text_field};
@@ -37,6 +38,8 @@ enum Entry {
         name: String,
     },
     Plugin(PluginEntry),
+    /// A plugin's view (API 0.9) and its title.
+    View(Key, String),
 }
 
 /// A plugin command in the palette.
@@ -58,6 +61,8 @@ pub enum PaletteAction {
     Custom(usize),
     /// Run a plugin command (`plugin.<id>.<command>`).
     Plugin(String),
+    /// Show a plugin's view in the active tab.
+    View(Key),
 }
 
 /// What the palette tells the window: run something, or it closed.
@@ -78,6 +83,8 @@ pub struct JumpSources {
     /// Custom commands: (index, name).
     pub custom: Vec<(usize, String)>,
     pub plugins: Vec<PluginEntry>,
+    /// The plugins' views that go with the active list: (surface, title).
+    pub views: Vec<(Key, String)>,
     /// The commands shown here with their titles (in a plugin's level only those it offers).
     pub commands: Vec<(&'static Command, String)>,
     /// The second list is shown: its commands take their keys (F5, F6).
@@ -160,6 +167,11 @@ impl CommandPalette {
         }
         if self.mode == PaletteMode::Files {
             return;
+        }
+        let menu = crate::commands::Menu::View.label();
+        for (key, title) in sources.views {
+            let text = format!("view {menu} {title}").to_lowercase();
+            self.haystack.push((text, Entry::View(key, title)));
         }
         for (c, title) in sources.commands {
             let text = format!(
@@ -244,6 +256,7 @@ impl CommandPalette {
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
             Entry::Custom { name, .. } => (format!("{} › ", t("Custom command")), name.clone(), None),
             Entry::Plugin(p) => (format!("{} › ", p.plugin), p.title.clone(), p.shortcut.clone()),
+            Entry::View(_, title) => (format!("{} › ", crate::commands::Menu::View.label()), title.clone(), None),
             Entry::File { path } => {
                 let (folder, name) = match path.rfind(['/', '\\']) {
                     Some(i) => (&path[..i], &path[i + 1..]),
@@ -314,6 +327,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { index, .. } => PaletteAction::Custom(*index),
         Entry::Plugin(p) => PaletteAction::Plugin(p.key.clone()),
+        Entry::View(key, _) => PaletteAction::View(key.clone()),
     }
 }
 
@@ -336,6 +350,8 @@ impl super::Root {
         };
         sources.second = self.second.is_some();
         if mode != PaletteMode::Files {
+            let views = self.view_surface_choices(cx).into_iter();
+            sources.views = views.map(|(key, title, _)| (key, title)).collect();
             let shown = COMMANDS.iter().filter(|c| self.command_shown(c.id, cx));
             sources.commands = shown.map(|c| (c, self.command_text(c.id, cx).to_string())).collect();
         }
@@ -401,6 +417,7 @@ impl super::Root {
             }
             PaletteAction::Custom(index) => self.run_custom_command(*index, cx),
             PaletteAction::Plugin(key) => self.run_plugin_command(key, None, cx),
+            PaletteAction::View(key) => self.pick_view_surface(Some(key.clone()), window, cx),
         }
     }
 }

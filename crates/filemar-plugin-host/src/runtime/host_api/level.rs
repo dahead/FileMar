@@ -6,7 +6,7 @@ use crate::protocol::{Contribution, MENU_DROPDOWN, Menu, Offers, Takeover};
 use crate::runtime::nodes;
 use filemar_plugin_api::abi::{
     self, FmMenu, FmMenuEntry, FmProfile, FmStatus, FmStr, FmStrList, MENU_BACKGROUND, MENU_DEPTH_MAX,
-    PROFILE_ITEMS_MAX, TAKEOVERS_MAX,
+    PROFILE_ITEMS_MAX, SURFACE_ROOTS, TAKEOVERS_MAX,
 };
 use std::ffi::c_void;
 
@@ -77,7 +77,7 @@ pub(super) unsafe extern "C" fn register_dropdown_item(host: *mut c_void, item: 
 }
 
 /// What the profile `p` offers around its levels; `NOT_FOUND` when one of its takeovers runs no command of the
-/// plugin or one of its items is not registered as an item of its kind.
+/// plugin or one of its items is not registered as an item of its kind (a surface: one for the plugin's roots).
 ///
 /// # Safety
 /// The lists and the takeovers must be valid for the call.
@@ -88,7 +88,7 @@ pub(super) unsafe fn offers(ctx: &HostContext, p: &FmProfile) -> Result<Offers, 
     };
     let (commands, buttons) = (list(p.commands)?, list(p.buttons)?);
     let (menu_bar_items, background_items) = (list(p.menu_bar_items)?, list(p.background_items)?);
-    let status_items = list(p.status_items)?;
+    let (status_items, surfaces) = (list(p.status_items)?, list(p.surfaces)?);
     if p.takeover_count > TAKEOVERS_MAX {
         return Err(FmStatus::INVALID_ARGUMENT);
     }
@@ -115,10 +115,11 @@ pub(super) unsafe fn offers(ctx: &HostContext, p: &FmProfile) -> Result<Offers, 
                 &background_items,
                 |c| matches!(c, Contribution::MenuItem { targets, .. } if *targets == MENU_BACKGROUND),
             )
-            && all(&status_items, |c| matches!(c, Contribution::StatusItem(_)));
+            && all(&status_items, |c| matches!(c, Contribution::StatusItem(_)))
+            && all(&surfaces, |c| matches!(c, Contribution::Surface(s) if s.targets & SURFACE_ROOTS != 0));
         if !ok {
             return Err(FmStatus::NOT_FOUND);
         }
     }
-    Ok(Offers { commands, takeovers, buttons, menu_bar_items, background_items, status_items })
+    Ok(Offers { commands, takeovers, buttons, menu_bar_items, background_items, status_items, surfaces })
 }

@@ -57,6 +57,9 @@ pub const PLACE_LIST: u32 = 0;
 /// The navigation pane shows them: under a section ([`super::FmNodeSection`]) or under a node the user expanded
 /// there ([`super::NODE_HAS_CHILDREN`]).
 pub const PLACE_NAVIGATION: u32 = 1;
+/// A surface of the plugin shows them ([`super::FmNodeContent`]): its node's children, or those of a node
+/// expanded in its tree.
+pub const PLACE_PANE: u32 = 2;
 
 /// The children of `node`: of a container for a list, of any node that says it has children for the navigation
 /// pane. A plugin may answer each place differently – every table for the list, the pinned ones for the pane. A

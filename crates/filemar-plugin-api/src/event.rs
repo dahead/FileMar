@@ -76,6 +76,19 @@ pub enum Event<'a> {
     /// No list shows or holds the children of the container `path` any more (API 0.9): it needs no
     /// [`crate::Host::nodes_changed`] and [`crate::Host::description_changed`] now.
     NodeReleased { path: &'a str },
+    /// A surface of the plugin starts showing in the window `window`, next to the list that shows `folder`; sent
+    /// again when that list shows another folder (API 0.9).
+    SurfaceShown { surface: &'a str, window: &'a str, folder: &'a str },
+    /// No window shows the surface any more (API 0.9).
+    SurfaceHidden { surface: &'a str },
+    /// The user changed the control `control` of a widget surface in `window` (API 0.9): answer with
+    /// [`crate::Host::surface_set_error`] where it is wrong.
+    SurfaceChanged { surface: &'a str, window: &'a str, control: &'a str, value: &'a str },
+    /// The user pressed the button `button` of a widget surface in `window` (API 0.9), with the values of the
+    /// surface's controls as `(control id, value)`; read one with [`Event::value`].
+    SurfaceButton { surface: &'a str, window: &'a str, button: &'a str, values: Vec<(&'a str, &'a str)> },
+    /// The selection of a node surface changed (API 0.9): the paths of the selected nodes and the focused one.
+    SurfaceSelection { surface: &'a str, window: &'a str, paths: Vec<&'a str>, focused: Option<&'a str> },
 }
 
 /// Why a [`Event::Folder`] came.
@@ -126,6 +139,51 @@ unsafe fn of<T: Growable>(raw: *const c_void) -> Option<T> {
 unsafe fn strs<'a>(list: FmStrList) -> Vec<&'a str> {
     // SAFETY: forwarded.
     unsafe { list.as_slice().iter().filter_map(|&s| s.as_str().ok()).collect() }
+}
+
+/// A surface's event of API 0.9 ([`crate::abi::surface`]); `None` for a kind that is none.
+///
+/// # Safety
+/// As [`Event::from_kind`].
+unsafe fn surface_event<'a>(kind: u32, raw: *const c_void) -> Option<Event<'a>> {
+    // SAFETY: forwarded; every string is borrowed for `'a`.
+    unsafe {
+        let s = |s: FmStr| s.as_str().ok();
+        Some(match kind {
+            abi::EVENT_SURFACE_SHOWN => {
+                let e = of::<abi::FmSurfaceShownEvent>(raw)?;
+                Event::SurfaceShown { surface: s(e.surface)?, window: s(e.window)?, folder: s(e.folder)? }
+            }
+            abi::EVENT_SURFACE_HIDDEN => {
+                Event::SurfaceHidden { surface: s(of::<abi::FmSurfaceHiddenEvent>(raw)?.surface)? }
+            }
+            abi::EVENT_SURFACE_CHANGED => {
+                let e = of::<abi::FmSurfaceChangedEvent>(raw)?;
+                let (surface, window) = (s(e.surface)?, s(e.window)?);
+                Event::SurfaceChanged { surface, window, control: s(e.control)?, value: s(e.value)? }
+            }
+            abi::EVENT_SURFACE_BUTTON => {
+                let e = of::<abi::FmSurfaceButtonEvent>(raw)?;
+                let values = e.ids.as_slice().iter().zip(e.values.as_slice());
+                Event::SurfaceButton {
+                    surface: s(e.surface)?,
+                    window: s(e.window)?,
+                    button: s(e.button)?,
+                    values: values.filter_map(|(&c, &v)| Some((s(c)?, s(v)?))).collect(),
+                }
+            }
+            abi::EVENT_SURFACE_SELECTION => {
+                let e = of::<abi::FmSurfaceSelectionEvent>(raw)?;
+                Event::SurfaceSelection {
+                    surface: s(e.surface)?,
+                    window: s(e.window)?,
+                    paths: strs(e.paths),
+                    focused: s(e.focused).filter(|f| !f.is_empty()),
+                }
+            }
+            _ => return None,
+        })
+    }
 }
 
 impl<'a> Event<'a> {
@@ -211,16 +269,19 @@ impl<'a> Event<'a> {
                     Event::JobEnded { job: e.job, result, errors: strs(e.errors) }
                 }
                 abi::EVENT_NODE_RELEASED => Event::NodeReleased { path: s(of::<abi::FmNodeReleasedEvent>(raw)?.path)? },
+                abi::EVENT_SURFACE_SHOWN..=abi::EVENT_SURFACE_SELECTION => return surface_event(kind, raw),
                 _ => return None,
             })
         }
     }
 
-    /// The value of the control `id` of a dialog's answer ([`Event::Dialog`]); `None` for other events and
-    /// controls.
+    /// The value of the control `id` of a dialog's answer ([`Event::Dialog`]) or a surface's button
+    /// ([`Event::SurfaceButton`]); `None` for other events and controls.
     pub fn value(&self, id: &str) -> Option<&'a str> {
         match self {
-            Event::Dialog { values, .. } => values.iter().find(|(f, _)| *f == id).map(|&(_, v)| v),
+            Event::Dialog { values, .. } | Event::SurfaceButton { values, .. } => {
+                values.iter().find(|(f, _)| *f == id).map(|&(_, v)| v)
+            }
             _ => None,
         }
     }

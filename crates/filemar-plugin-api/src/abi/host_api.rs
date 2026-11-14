@@ -459,6 +459,24 @@ pub struct FmHostApi {
     pub register_menu: unsafe extern "C" fn(host: *mut c_void, menu: *const FmMenu) -> FmStatus,
     /// An entry of the drop-down of a button: `parent` names the button's menu or one nested in it.
     pub register_dropdown_item: unsafe extern "C" fn(host: *mut c_void, item: *const FmMenuEntry) -> FmStatus,
+    // ---- Surfaces (API 0.9, [`surface`]): `surface` and `control` are ids of the plugin's; `NOT_FOUND`: no such
+    // surface or control ----
+    /// Something the plugin shows itself: a view, a page of the preview pane or a pane of the navigation pane; see
+    /// [`FmSurface`]. Registering an id again replaces it. `NOT_FOUND`: its icon, node's root or profile is not
+    /// registered; `INVALID_ARGUMENT`: a place, content, target or control this version does not know.
+    pub register_surface: unsafe extern "C" fn(host: *mut c_void, surface: *const FmSurface) -> FmStatus,
+    /// Sets the value of a control of a widget surface in every window that shows it (no
+    /// [`EVENT_SURFACE_CHANGED`] follows). `INVALID_ARGUMENT`: a value the control cannot take (a drop-down's
+    /// value it does not offer).
+    pub surface_set_value:
+        unsafe extern "C" fn(host: *mut c_void, surface: FmStr, control: FmStr, value: FmStr) -> FmStatus,
+    /// Turns a control of a widget surface on (`enabled` 1) or off (0): shown but not changeable.
+    pub surface_set_enabled:
+        unsafe extern "C" fn(host: *mut c_void, surface: FmStr, control: FmStr, enabled: u32) -> FmStatus,
+    /// Shows `text` below a control of a widget surface as its error (empty: clears it); the buttons are off while
+    /// a control has an error.
+    pub surface_set_error:
+        unsafe extern "C" fn(host: *mut c_void, surface: FmStr, control: FmStr, text: FmStr) -> FmStatus,
 }
 
 /// A file operation of API 0.9 ([`ops`]): what it works on, the options every operation takes (null: the

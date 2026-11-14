@@ -1984,6 +1984,9 @@ msgstr "Plugins sind aus: {}"
 msgid "Press keys …"
 msgstr "Tasten drücken …"
 
+msgid "Preview"
+msgstr "Vorschau"
+
 msgid "Preview pane"
 msgstr "Vorschaufenster"
 
@@ -2864,6 +2867,9 @@ msgstr "Dieser Ordner existiert nicht (mehr)."
 
 msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
+
+msgid "This is empty."
+msgstr "Hier ist nichts."
 
 msgid "This is not a filemar plugin: it has no plugin.toml."
 msgstr "Das ist kein filemar-Plugin: Es hat keine plugin.toml."

@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) and the plugin deciding filemar's UI in its roots (26.11: its commands, commands taken over, items for its levels only, submenus and drop-downs, nodes as favorites) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.11 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; next 26.12 (surfaces: panes and views of a plugin's own); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) and the plugin deciding filemar's UI in its roots (26.11: its commands, commands taken over, items for its levels only, submenus and drop-downs, nodes as favorites) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.11 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; surfaces (26.12: views of the list area, pages of the preview pane and panes of the navigation pane holding nodes or docked controls with an editor and buttons) done, checked on Linux (headless sway), a look at it on a real display and Windows left; next 26.13 (canvas: views drawn by plugins); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -129,7 +129,7 @@ every later sub-phase only uses them:
 | **Node model**: node types and fields the plugin defines, nodes that carry an id, a label, a type and values | 26.5 | everything that shows or names a node: list, navigation pane, panes, profiles, Properties, menus, operations |
 | **Entry address** (the address of a node from 26.5 on): one path names an entry everywhere (the level's chain plus the entry's id) | 26.3 | providers, open, search, edits, transfers, favorites, drags, hit areas of views |
 | **Job**: every request to a file system plugin has a job id, may answer later, reports progress, is cancelled one way | 26.3 | reads, addresses, previews, thumbnails, edits, transfers, streams, search |
-| **Level profile**: one registered description of how a level is shown (fields as columns, commands, views, panes; what can be done with a node is its type's matter from 26.5 on) | 26.3, grows by fields | 26.5 (fields), 26.7 (look), 26.11 (commands, menus), 26.12 / 26.13 (views, panes) |
+| **Level profile**: one registered description of how a level is shown (fields as columns, commands, views, panes; what can be done with a node is its type's matter from 26.5 on) | 26.3, grows by fields | 26.5 (fields), 26.7 (look), 26.11 (commands, menus), 26.12 (views, panes: `surfaces`) |
 | **Stream**: reading and writing the contents of an entry in chunks at offsets | 26.4 | previews, thumbnails, the text viewer, copy and move, other programs, drag out, image elements |
 
 What the old order would have built twice, and where it is now:
@@ -376,18 +376,28 @@ navigation pane opens them like `open`; `set_favorite` takes a node's path). The
 
 ### 26.12 – Surfaces: panes and views of a plugin's own
 
-- [ ] One registration for everything a plugin shows itself: `register_surface(Surface { id, title, icon, place,
-  content, targets })` – place: a view of the list area, the preview pane, the details pane or a pane of the
-  sidebar; content: nodes, widgets (both this sub-phase) or a canvas (26.13); targets: real folders, the plugin's
-  own roots or all. Tabs, address bar and navigation pane stay around a view.
-- [ ] Node content: the children of a node the plugin names, asked for that pane and shown as a list or a tree
-  with the fields of its profile; selection, activation, context menu and changes work as in the list.
-- [ ] Widget content: the form fields of 26.1 docked instead of in a dialog, live in both directions (the plugin
-  sets values, states and errors; changes come as events), plus a text editor and buttons – e.g. an SQL editor
-  with Run; its result is a level of nodes in the list.
-- [ ] Views in the View menu, the command palette and per tab. In the plugin's own roots the profile names the
-  views offered there: only the plugin's unless it asks for filemar's built-in ones (Details, List, Tiles, icons,
-  thumbnails; per level, which of them). In real folders a plugin's views come in addition to filemar's.
+Decided by the user (2026-11-15): a surface has three places – a view of the list area, a page of the preview pane,
+a pane of the navigation pane; filemar has no details pane, so that place is gone.
+
+Done in the ABI (`abi::surface`), the SDK (`host/surface.rs`), the host (IPC revision 27) and filemar
+(`plugins/surfaces`, `surface/`, `app/surfaces.rs`), with unit tests and the self-test with the fixture's root
+`memsurf://`: one registration (`register_surface`: id, title, icon, place, content with its details, targets).
+Node content (`FmNodeContent`): the children of a node asked with `PLACE_PANE`, as a list or a tree, with the
+profile's fields as columns in the list area; selection (told as `EVENT_SURFACE_SELECTION` once it rests), double
+click and Enter open, middle click a new tab, the context menu (Open, the plugin's node entries, Properties) and
+`nodes_changed`. Widget content (`FmWidgetContent`): the controls of 26.1 plus `CONTROL_EDITOR` and `CONTROL_BUTTON`,
+one state per surface for every window, the plugin's `surface_set_value` / `_enabled` / `_error`, the user's changes
+as `EVENT_SURFACE_CHANGED`, a button as `EVENT_SURFACE_BUTTON` with every value (off while a control is wrong).
+Targets: real folders (`SURFACE_FOLDERS`) and the levels whose profile names the surface (`SURFACE_ROOTS`,
+`FmProfile::surfaces`); a level whose profile names no view of filemar's shows its first view. Views in the View
+menu, the command palette and per tab; while a surface has the keyboard, filemar's commands about the list do not
+run. `EVENT_SURFACE_SHOWN` / `EVENT_SURFACE_HIDDEN` say where surfaces show. Left:
+
+- [ ] A look at it on a real display: a node view with columns, a tree in the navigation pane, the editor filling a
+  view, the row of pages in the preview pane.
+- [ ] Check it on Windows (VM) with the self-test group `plugins`.
+- [ ] 26.13 needs more event kinds than the `EVENT_*` flags have bits left (one, `1 << 31`): the canvas's input
+  events get kinds of their own beyond the flags (only always-delivered events need no flag).
 
 ### 26.13 – Canvas: views drawn by plugins
 

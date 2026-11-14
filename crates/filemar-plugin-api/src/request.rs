@@ -41,6 +41,9 @@ pub enum Place {
     List,
     /// The navigation pane: under a section that shows a node's children, or under a node expanded there.
     Navigation,
+    /// A surface of the plugin ([`crate::NodeSurface`]): its node's children, or those of a node expanded in its
+    /// tree.
+    Pane,
     /// A place this version of the SDK does not know: show nothing there.
     Other(u32),
 }
@@ -50,6 +53,7 @@ impl Place {
         match place {
             abi::PLACE_LIST => Place::List,
             abi::PLACE_NAVIGATION => Place::Navigation,
+            abi::PLACE_PANE => Place::Pane,
             other => Place::Other(other),
         }
     }

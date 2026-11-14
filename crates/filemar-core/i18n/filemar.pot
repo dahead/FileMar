@@ -1984,6 +1984,9 @@ msgstr ""
 msgid "Press keys …"
 msgstr ""
 
+msgid "Preview"
+msgstr ""
+
 msgid "Preview pane"
 msgstr ""
 
@@ -2863,6 +2866,9 @@ msgid "This folder does not exist (any more)."
 msgstr ""
 
 msgid "This folder is empty."
+msgstr ""
+
+msgid "This is empty."
 msgstr ""
 
 msgid "This is not a filemar plugin: it has no plugin.toml."

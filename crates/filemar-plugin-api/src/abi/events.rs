@@ -19,6 +19,11 @@
 //! | [`EVENT_JOB_CANCELLED`], [`EVENT_JOB_PAUSED`], [`EVENT_JOB_RESUMED`] | [`FmJobEvent`] |
 //! | [`EVENT_JOB_ENDED`] | [`FmJobEndedEvent`] |
 //! | [`EVENT_NODE_RELEASED`] | [`FmNodeReleasedEvent`] |
+//! | [`EVENT_SURFACE_SHOWN`] | [`super::FmSurfaceShownEvent`] |
+//! | [`EVENT_SURFACE_HIDDEN`] | [`super::FmSurfaceHiddenEvent`] |
+//! | [`EVENT_SURFACE_CHANGED`] | [`super::FmSurfaceChangedEvent`] |
+//! | [`EVENT_SURFACE_BUTTON`] | [`super::FmSurfaceButtonEvent`] |
+//! | [`EVENT_SURFACE_SELECTION`] | [`super::FmSurfaceSelectionEvent`] |
 //!
 //! A plugin built for API 0.8 gets every event as one [`FmEvent`] through [`super::FmPluginApi::event`], and
 //! [`EVENT_OPERATION`], [`EVENT_OPERATION_PROGRESS`] and [`EVENT_PROGRESS`] instead of the job events.
@@ -89,6 +94,19 @@ pub const EVENT_JOB_RESUMED: u32 = 1 << 24;
 /// A job the plugin asked filemar for – a file operation ([`super::ops`]) – ended (API 0.9, [`FmJobEndedEvent`]).
 /// Always delivered.
 pub const EVENT_JOB_ENDED: u32 = 1 << 25;
+/// A surface of the plugin ([`super::surface`]) starts showing in a window, or the list it accompanies there shows
+/// another folder (API 0.9, [`super::FmSurfaceShownEvent`]). Always delivered.
+pub const EVENT_SURFACE_SHOWN: u32 = 1 << 26;
+/// No window shows a surface of the plugin any more (API 0.9, [`super::FmSurfaceHiddenEvent`]). Always delivered.
+pub const EVENT_SURFACE_HIDDEN: u32 = 1 << 27;
+/// The user changed a control of a widget surface (API 0.9, [`super::FmSurfaceChangedEvent`]), after a pause in
+/// typing; a check box or a drop-down at once. Always delivered.
+pub const EVENT_SURFACE_CHANGED: u32 = 1 << 28;
+/// The user pressed a button of a widget surface (API 0.9, [`super::FmSurfaceButtonEvent`]). Always delivered.
+pub const EVENT_SURFACE_BUTTON: u32 = 1 << 29;
+/// The selection of a node surface changed (API 0.9, [`super::FmSurfaceSelectionEvent`]), once it rests. Always
+/// delivered.
+pub const EVENT_SURFACE_SELECTION: u32 = 1 << 30;
 
 /// [`FmEvent::reason`] of [`EVENT_FOLDER`]: a list started showing the folder.
 pub const FOLDER_SHOWN: u32 = 1;

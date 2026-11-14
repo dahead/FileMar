@@ -58,6 +58,7 @@ mod second;
 mod side_row_menu;
 mod sidebar;
 mod sidebar_menu;
+mod surfaces;
 mod tab_actions;
 mod tab_bar;
 mod tab_drag;
@@ -121,6 +122,8 @@ pub struct Root {
     /// What the plugins last heard about this window (`plugin_ui.rs`).
     plugin_seen: plugin_ui::PluginSeen,
     plugin_selections: plugin_selection::SeenSelections,
+    /// The plugins' surfaces in this window (API 0.9).
+    surfaces: surfaces::SurfacesUi,
     /// The bars as cached views, made at the first render (`parts.rs`).
     parts: Option<parts::Parts>,
 }
@@ -152,6 +155,7 @@ impl Root {
             second_focused: false,
             plugin_seen: Default::default(),
             plugin_selections: Default::default(),
+            surfaces: Default::default(),
             parts: None,
         };
         root.init_file_ops(window, cx);
@@ -247,6 +251,9 @@ impl Root {
         }
         if let Some(file) = self.active_file() {
             let focus = gpui::Focusable::focus_handle(file.read(cx), cx);
+            window.focus(&focus, cx);
+        } else if let Some(focus) = self.view_surface_focus(cx) {
+            // A plugin's view in place of the list (API 0.9).
             window.focus(&focus, cx);
         } else if let Some(list) = self.active_list() {
             let focus = list.read(cx).focus_handle().clone();

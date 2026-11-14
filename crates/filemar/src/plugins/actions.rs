@@ -85,7 +85,20 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
         Action::ShowPreview { path, place } => {
             on_window(cx, move |root, _, cx| root.plugin_show_preview(PathBuf::from(path), place, cx));
         }
+        Action::SurfaceValue { surface, control, value } => {
+            super::surfaces::widgets::set_value(&surface_key(plugin, surface), &control, value);
+        }
+        Action::SurfaceEnabled { surface, control, enabled } => {
+            super::surfaces::widgets::set_enabled(&surface_key(plugin, surface), &control, enabled);
+        }
+        Action::SurfaceError { surface, control, text } => {
+            super::surfaces::widgets::set_error(&surface_key(plugin, surface), &control, text);
+        }
     }
+}
+
+fn surface_key(plugin: String, id: String) -> super::surfaces::Key {
+    super::surfaces::Key { plugin, id }
 }
 
 /// Runs `f` on the window the user works in.

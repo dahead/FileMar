@@ -86,6 +86,11 @@ impl Root {
         if text_input && !pane {
             return;
         }
+        // A plugin's surface has the keyboard: commands on the list's items would act on a list the user does not
+        // look at.
+        if in_surface(window) && crate::commands::scope::about_items(command.id) {
+            return;
+        }
         cx.stop_propagation();
         self.run_command(command.id, window, cx);
     }
@@ -119,6 +124,11 @@ fn field_key(shortcut: KeyboardShortcut, types_character: bool) -> bool {
     let editing = !m.shift && (arrow || matches!(shortcut.key, Key::A | Key::C | Key::X | Key::V | Key::Z | Key::Y));
     let redo = shortcut.key == Key::Z && m.ctrl && m.shift && !m.alt;
     types_character || plain || editing || redo
+}
+
+/// A plugin's surface has the keyboard focus (API 0.9).
+fn in_surface(window: &Window) -> bool {
+    window.context_stack().iter().any(|c| c.contains("Surface"))
 }
 
 /// A text field has the keyboard focus (its key context is on the focus path).

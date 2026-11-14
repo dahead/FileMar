@@ -160,6 +160,10 @@ pub fn activated(id: &str, cx: &mut App) {
 
 /// Window `id` closed.
 pub fn forget(id: &str, cx: &mut App) {
+    let plugins = &crate::shared::Shared::get(cx).plugins;
+    for (plugin, event) in crate::plugins::surfaces::shown::window_closed(id) {
+        plugins.send_event(&plugin, event);
+    }
     cx.update_global::<Windows, _>(|w, _| {
         w.list.retain(|x| x.id != id);
         w.focus_order.retain(|x| x != id);
