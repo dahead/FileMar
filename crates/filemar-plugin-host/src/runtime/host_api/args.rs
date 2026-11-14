@@ -88,6 +88,15 @@ pub(super) unsafe fn required<'a>(s: FmStr) -> Result<&'a str, FmStatus> {
     if s.is_empty() { Err(FmStatus::INVALID_ARGUMENT) } else { Ok(s) }
 }
 
+/// `UNSUPPORTED` for a level or an entry of a virtual file system: the call acts on real files only until the
+/// part of API 0.9 that carries it to virtual entries is there.
+pub(super) fn real(path: &str) -> Result<&str, FmStatus> {
+    match filemar_core::virtual_folder::vfs_level(std::path::Path::new(path)) {
+        Some(_) => Err(FmStatus::UNSUPPORTED),
+        None => Ok(path),
+    }
+}
+
 /// Strings of which none may be empty.
 ///
 /// # Safety

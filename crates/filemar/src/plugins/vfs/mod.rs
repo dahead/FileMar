@@ -1,9 +1,10 @@
-//! filemar's side of the plugins' virtual file systems (API 0.9): the levels lists hold ([`held`]), reads that lists
-//! share ([`reads`]) and the names of levels ([`titles`]).
+//! filemar's side of the plugins' virtual file systems (API 0.9): the levels lists hold ([`held`]), jobs and the
+//! reads that lists share ([`jobs`]), the descriptions of levels ([`levels`]) and their profiles ([`profiles`]).
 
 pub mod address;
 pub mod held;
-pub mod reads;
-pub mod titles;
+pub mod jobs;
+pub mod levels;
+pub mod profiles;
 
 pub use held::{Hold, held};

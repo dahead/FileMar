@@ -55,11 +55,16 @@ pub enum Event<'a> {
     /// The user changed a live field of an open form (API 0.9, [`crate::Field::live`]): answer with
     /// [`crate::Host::dialog_field_error`].
     DialogChanged { id: DialogId, field: &'a str, value: &'a str },
-    /// No list waits for the pending read `job` of the level `path` any more (API 0.9): stop it; later batches are
+    /// filemar no longer waits for the answer of the job `job` (API 0.9): stop working on it; later answers are
     /// dropped.
-    FolderCancelled { job: u64, path: &'a str },
+    JobCancelled { job: u64 },
+    /// The user paused the job `job` (API 0.9): stop working on it until [`Event::JobResumed`]. No job offers Pause
+    /// yet.
+    JobPaused { job: u64 },
+    /// The user resumed the paused job `job` (API 0.9).
+    JobResumed { job: u64 },
     /// No list shows or caches the level `path` any more (API 0.9): it needs no
-    /// [`crate::Host::entries_changed`] now.
+    /// [`crate::Host::entries_changed`] and [`crate::Host::level_changed`] now.
     FolderReleased { path: &'a str },
 }
 
@@ -164,7 +169,9 @@ impl<'a> Event<'a> {
                 abi::EVENT_DIALOG_CHANGED => {
                     Event::DialogChanged { id: DialogId(e.id), field: s(e.name)?, value: s(e.text)? }
                 }
-                abi::EVENT_FOLDER_CANCELLED => Event::FolderCancelled { job: e.id, path: s(e.folder)? },
+                abi::EVENT_JOB_CANCELLED => Event::JobCancelled { job: e.id },
+                abi::EVENT_JOB_PAUSED => Event::JobPaused { job: e.id },
+                abi::EVENT_JOB_RESUMED => Event::JobResumed { job: e.id },
                 abi::EVENT_FOLDER_RELEASED => Event::FolderReleased { path: s(e.folder)? },
                 _ => return None,
             })

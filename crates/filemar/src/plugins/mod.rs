@@ -128,6 +128,10 @@ pub enum Notice {
         changed: filemar_plugin_host::client::EntryList,
         removed: Vec<String>,
     },
+    /// The plugin described its level `path` anew (`level_changed`) or, with `None`, registered a profile again:
+    /// lists showing its levels follow and select the entries with the addresses `selected` (none: their selection
+    /// stays).
+    LevelChanged { plugin: String, path: Option<String>, selected: Vec<String> },
     /// The plugin asks something ([`queries`]).
     Query { plugin: String, query: QueryId, request: Query },
     /// The plugin asks filemar to do something ([`actions`]).

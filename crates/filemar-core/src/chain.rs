@@ -44,6 +44,17 @@ pub fn push(path: &mut String, segment: &str) {
     }
 }
 
+/// Whether `segment` is written into a path as it is.
+pub fn is_plain(segment: &str) -> bool {
+    !matches!(segment, "" | "." | "..") && !segment.contains(['%', '/', '\\'])
+}
+
+/// What follows the level `level` in the path `address` of an entry in or below it: the entry's escaped segments
+/// joined by `/`. `None` when `address` is no entry of the level.
+pub fn rest<'a>(level: &str, address: &'a str) -> Option<&'a str> {
+    address.strip_prefix(level)?.strip_prefix('/').filter(|rest| !rest.is_empty())
+}
+
 /// The path of the entry `segment` in the level `path`.
 pub fn child(path: &str, segment: &str) -> String {
     let mut out = String::with_capacity(path.len() + segment.len() + 1);
@@ -117,6 +128,16 @@ mod tests {
         assert_eq!((parts.plugin, parts.folder), ("sftp", "remote"));
         assert_eq!(segment_list(parts.argument), chain);
         assert_eq!(last(parts.argument).as_deref(), Some(" "));
+    }
+
+    #[test]
+    fn an_entry_is_named_by_what_follows_its_level() {
+        let level = path("sftp", "remote", &["a"]);
+        let entry = path("sftp", "remote", &["a", "deep", "x.txt"]);
+        assert_eq!(rest(&level, &entry), Some("deep/x.txt"));
+        assert_eq!(rest(&level, &child(&level, "")), Some("%"));
+        assert_eq!((rest(&level, &level), rest(&level, "/real/file")), (None, None));
+        assert!(is_plain("x.txt") && !is_plain("") && !is_plain("..") && !is_plain("a/b") && !is_plain("100%"));
     }
 
     #[test]

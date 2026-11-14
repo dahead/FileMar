@@ -1,7 +1,7 @@
 //! The supervisor thread: keeps the host running with the wanted plugins, enforces timeouts, recovers from crashes.
 
 use super::blame::{Blame, RestartBudget};
-use super::reads::{ReadMsg, Reads};
+use super::jobs::{JobControl, JobMsg, Jobs};
 use super::session::Session;
 use super::{Event, HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
 use crate::protocol::{
@@ -33,17 +33,17 @@ pub enum Input {
         request: ProvideRequest,
         reply: SyncSender<Option<Provided>>,
     },
-    /// A read of a virtual file system: the answer and later batches go to `reply`.
-    Read {
+    /// A job: the answer, later answers and progress go to `reply`.
+    Job {
         call: CallId,
         plugin: String,
         request: ProvideRequest,
-        reply: Sender<ReadMsg>,
+        reply: Sender<JobMsg>,
     },
-    /// No list waits for the read `call` of the level `path` any more: the plugin hears it.
-    CancelRead {
+    /// The plugin of the job `call` hears that it is cancelled, paused or resumed.
+    JobControl {
         call: CallId,
-        path: String,
+        control: JobControl,
     },
     /// filemar's answer to a plugin's query.
     Reply(QueryId, Reply),
@@ -129,7 +129,7 @@ pub struct Supervisor<F> {
     halted: bool,
     /// Provider calls waiting for their answer.
     waiting: HashMap<CallId, SyncSender<Option<Provided>>>,
-    reads: Reads,
+    jobs: Jobs,
     next_call: CallId,
 }
 
@@ -147,7 +147,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             generation: 0,
             halted: false,
             waiting: HashMap::new(),
-            reads: Reads::default(),
+            jobs: Jobs::default(),
             // Far from the ids `PluginHost` hands out.
             next_call: 1 << 62,
         }
@@ -192,18 +192,22 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                         self.waiting.insert(call, reply);
                     }
                 }
-                Input::Read { call, plugin, request, reply } => {
+                Input::Job { call, plugin, request, reply } => {
                     if self.call(call, &plugin, Request::Provide(request)) {
                         let key = self.live.as_ref().and_then(|l| l.key_of(&plugin)).unwrap_or_default();
-                        self.reads.start(call, key, reply);
+                        self.jobs.start(call, key, reply);
                     } else {
-                        let _ = reply.send(ReadMsg::Answer(None));
+                        let _ = reply.send(JobMsg::Answer(None));
                     }
                 }
-                Input::CancelRead { call, path } => {
-                    let plugin = self.reads.cancel(call).and_then(|key| self.live.as_ref()?.id_of(key));
-                    if let Some(plugin) = plugin {
-                        let event = Event::FolderCancelled { job: call, path };
+                Input::JobControl { call, control } => {
+                    let key = self.jobs.plugin(call, control == JobControl::Cancel);
+                    if let Some(plugin) = key.and_then(|key| self.live.as_ref()?.id_of(key)) {
+                        let event = match control {
+                            JobControl::Cancel => Event::JobCancelled(call),
+                            JobControl::Pause => Event::JobPaused(call),
+                            JobControl::Resume => Event::JobResumed(call),
+                        };
                         let call = self.new_call();
                         self.call(call, &plugin, Request::Event(event));
                     }
@@ -411,7 +415,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 live.pending.remove(&Pending::Unload(plugin));
                 if live.plugins.get(&plugin).is_some_and(|s| s.state != State::Failed) {
                     let id = live.plugins.remove(&plugin).map(|s| s.id).unwrap_or_default();
-                    self.reads.drop_plugin(plugin);
+                    self.jobs.drop_plugin(plugin);
                     self.emit(HostEvent::Unloaded { plugin: id });
                     self.reconcile();
                 }
@@ -465,11 +469,16 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 if let Some(reply) = self.waiting.remove(&call) {
                     let _ = reply.try_send(data);
                 } else {
-                    self.reads.answer(call, data);
+                    self.jobs.answer(call, data);
                 }
             }
-            FromHost::Entries { plugin, job, data, done } => self.reads.batch(plugin, job, data, done),
-            FromHost::Resolved { plugin, job, data } => self.reads.batch(plugin, job, data, true),
+            FromHost::JobAnswer { plugin, job, data, done } => self.jobs.later(plugin, job, data, done),
+            FromHost::JobProgress { plugin, job, progress } => self.jobs.progress(plugin, job, progress),
+            FromHost::LevelChanged { plugin, path, level } => {
+                if let Some(plugin) = live.id_of(plugin) {
+                    self.emit(HostEvent::LevelChanged { plugin, path, level });
+                }
+            }
             FromHost::EntriesChanged { plugin, path, added, changed, removed } => {
                 if let Some(plugin) = live.id_of(plugin) {
                     self.emit(HostEvent::EntriesChanged { plugin, path, added, changed, removed });
@@ -509,9 +518,9 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         let calls: Vec<CallId> =
             live.pending.keys().filter_map(|p| if let Pending::Call(c) = p { Some(*c) } else { None }).collect();
         live.session.kill();
-        // Provider calls and reads end with no answer.
+        // Provider calls and jobs end with no answer.
         self.waiting.clear();
-        self.reads.clear();
+        self.jobs.clear();
         for call in calls {
             self.emit(HostEvent::CallDone { call, ok: false });
         }

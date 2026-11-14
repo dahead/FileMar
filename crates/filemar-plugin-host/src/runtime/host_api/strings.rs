@@ -96,7 +96,10 @@ impl Strings {
                     *label = t(label);
                 }
             }
-            Contribution::MenuItem { .. } | Contribution::MenuBarItem { .. } | Contribution::Icon(_) => {}
+            Contribution::MenuItem { .. }
+            | Contribution::MenuBarItem { .. }
+            | Contribution::Icon(_)
+            | Contribution::Profile(_) => {}
         }
         c
     }

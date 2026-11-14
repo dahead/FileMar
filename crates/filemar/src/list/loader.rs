@@ -32,6 +32,8 @@ pub enum Msg {
     Trash(Vec<filemar_platform::TrashEntry>),
     /// A plugin's virtual folder: the entries of the listing message that follows, and the level's head.
     Level(super::level::LevelBatch),
+    /// How far the plugin is with reading a level of its virtual file system.
+    Progress(filemar_plugin_host::client::JobProgress),
     /// The read finished; `Err` holds a message for the user.
     Done(Result<(), String>),
 }

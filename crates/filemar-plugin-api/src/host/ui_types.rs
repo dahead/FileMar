@@ -175,11 +175,13 @@ pub struct VirtualFolder<'a> {
     pub title: &'a str,
     /// Id of one of the plugin's icons; empty: a folder icon.
     pub icon: &'a str,
-    /// Show the "Folder" column (each item's folder).
+    /// Show the "Folder" column (each item's folder). API 0.4–0.8; a folder with a scheme lists the column
+    /// `"folder"` in its profile.
     pub folder_column: bool,
     /// The items can be deleted, cut, copied and renamed in the folder (API 0.5, [`crate::abi::VIRTUAL_EDITABLE`]).
     pub editable: bool,
     /// The sort when a list shows the folder for the first time (`(column, descending)`); `None`: the list's.
+    /// `sort`, `group_by` and `view` are for API 0.4–0.8; a folder with a scheme leaves them to its profile.
     pub sort: Option<(crate::ListColumn<'a>, bool)>,
     /// The id of one of the plugin's columns to group by when a list shows the folder for the first time; empty:
     /// the list's grouping.
@@ -193,4 +195,7 @@ pub struct VirtualFolder<'a> {
     pub separator: &'a str,
     /// API 0.9: filemar keeps visited levels and shows them again without asking ([`crate::abi::VIRTUAL_CACHE`]).
     pub cache: bool,
+    /// API 0.9, required: the id of the profile ([`crate::Profile`], registered before) of the levels that name
+    /// none.
+    pub profile: &'a str,
 }

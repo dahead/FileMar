@@ -70,14 +70,9 @@ fn wire_size(p: &Provided) -> usize {
         Provided::Text { text, caption, .. } => text.len() + caption.len() + 15,
         Provided::Saved | Provided::Pending => 5,
         Provided::Error(reason) => reason.len() + 10,
-        Provided::Entries(e) => {
-            e.list.wire_size()
-                + strings(&e.selected)
-                + strings(&e.columns)
-                + e.status.len()
-                + e.address.len()
-                + e.title.len()
-                + 30
+        Provided::Entries(e) => e.wire_size() + 10,
+        Provided::Level(l) => {
+            strings(&l.selected) + l.title.len() + l.address.len() + l.status.len() + l.profile.len() + 30
         }
         Provided::Path(segments) => strings(segments) + 10,
         Provided::Message { text, command } => text.len() + command.len() + 15,

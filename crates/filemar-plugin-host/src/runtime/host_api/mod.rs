@@ -10,6 +10,7 @@ mod folders;
 mod form;
 mod general;
 mod info;
+mod jobs;
 mod ops;
 mod places;
 mod register;
@@ -21,6 +22,7 @@ mod tabs;
 mod ui;
 mod vfs;
 
+pub use jobs::JobTopic;
 pub use registry::Registry;
 
 pub(super) use args::read;
@@ -90,8 +92,8 @@ pub struct HostContext {
     /// Minor API version the plugin was built for.
     api_minor: u16,
     shared: std::sync::Arc<HostShared>,
-    /// Reads and addresses of its virtual file systems whose answer is still to come (by job).
-    jobs: Mutex<HashSet<u64>>,
+    /// The jobs whose answer is still to come, with their topics.
+    jobs: Mutex<HashMap<u64, jobs::JobTopic>>,
 }
 
 /// What [`HostContext::new`] needs.
@@ -207,10 +209,13 @@ impl HostContext {
             secret_get: secrets::secret_get,
             secret_delete: secrets::secret_delete,
             entries_path: vfs::entries_path,
-            set_entries: vfs::set_entries,
-            resolved: vfs::resolved,
+            job_answer: jobs::job_answer,
+            job_progress: jobs::job_progress,
             entries_changed: vfs::entries_changed,
             get_held_folders: vfs::get_held_folders,
+            register_profile: vfs::register_profile,
+            level_changed: vfs::level_changed,
+            entries_address: vfs::entries_address,
         }
     }
 
@@ -241,20 +246,6 @@ impl HostContext {
     /// The user cancelled progress card `id`.
     pub fn cancel_progress(&self, id: u64) {
         self.shared.cancel(id);
-    }
-
-    /// A read of a virtual file system may answer later: its batches are taken until it is done or cancelled.
-    pub fn open_job(&self, job: u64) {
-        lock(&self.jobs).insert(job);
-    }
-
-    /// The read `job` is done or nobody waits for it any more.
-    pub fn close_job(&self, job: u64) {
-        lock(&self.jobs).remove(&job);
-    }
-
-    fn job_is_open(&self, job: u64) -> bool {
-        lock(&self.jobs).contains(&job)
     }
 
     /// The user changed setting `id`.

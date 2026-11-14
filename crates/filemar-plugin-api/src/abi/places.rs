@@ -84,4 +84,8 @@ pub struct FmVirtualFolder {
     /// API 0.9: what joins the segments of the folder's addresses (`/` for SFTP, `\` for a registry, `.` for SQL);
     /// not empty, at most 8 bytes.
     pub separator: FmStr,
+    /// API 0.9, required from 0.9 on: the id of a registered profile ([`super::FmProfile`]) for the levels that
+    /// name none. `sort`, `sort_order`, `group_by`, `view` and the flags [`VIRTUAL_FOLDER_COLUMN`] and
+    /// [`VIRTUAL_EDITABLE`] are the profile's matter then and must be empty / zero here.
+    pub profile: FmStr,
 }

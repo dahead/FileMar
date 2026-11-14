@@ -61,8 +61,10 @@ pub enum Provided {
     Saved,
     /// The request failed: why, in filemar's language.
     Error(String),
-    /// The entries of a level (API 0.9); boxed, so the other answers stay small.
-    Entries(Box<super::Entries>),
+    /// Entries of a level (API 0.9); boxed, so the other answers stay small.
+    Entries(Box<super::EntryList>),
+    /// The description of a chain (API 0.9).
+    Level(Box<super::Level>),
     /// The answer comes later, tied to the call's number (API 0.9).
     Pending,
     /// The chain of segments an address names (API 0.9).
@@ -86,7 +88,8 @@ impl std::fmt::Debug for Provided {
             Provided::Text { text, editable, .. } => write!(f, "Text({} bytes, editable: {editable})", text.len()),
             Provided::Saved => write!(f, "Saved"),
             Provided::Error(reason) => write!(f, "Error({reason:?})"),
-            Provided::Entries(e) => write!(f, "Entries({} entries)", e.list.len()),
+            Provided::Entries(e) => write!(f, "Entries({} entries)", e.len()),
+            Provided::Level(l) => write!(f, "Level({:?}, profile {:?})", l.title, l.profile),
             Provided::Pending => write!(f, "Pending"),
             Provided::Path(segments) => write!(f, "Path({segments:?})"),
             Provided::Message { text, command } => write!(f, "Message({text:?}, {command:?})"),

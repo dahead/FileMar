@@ -31,6 +31,7 @@ pub fn load(path: &Path, ext: &str, is_dir: bool) -> Option<Loaded> {
         | Provided::Saved
         | Provided::Error(_)
         | Provided::Entries(_)
+        | Provided::Level(_)
         | Provided::Pending
         | Provided::Path(_)
         | Provided::Message { .. } => None,

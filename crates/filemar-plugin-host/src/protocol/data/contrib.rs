@@ -5,19 +5,42 @@ use serde::{Deserialize, Serialize};
 /// Something a plugin adds to filemar. Ids are the plugin's own (filemar adds its prefix). Texts are translated.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Contribution {
-    Command { id: String, title: String, description: String, shortcut: String },
-    MenuItem { id: String, command: String, targets: u32, extensions: Vec<String>, drive_kinds: u32 },
+    Command {
+        id: String,
+        title: String,
+        description: String,
+        shortcut: String,
+    },
+    MenuItem {
+        id: String,
+        command: String,
+        targets: u32,
+        extensions: Vec<String>,
+        drive_kinds: u32,
+    },
     Column(Column),
     Mark(Mark),
     Icon(Icon),
     Button(Button),
-    Toolbar { id: String, title: String },
-    MenuBarItem { id: String, command: String, menu: u32 },
+    Toolbar {
+        id: String,
+        title: String,
+    },
+    MenuBarItem {
+        id: String,
+        command: String,
+        menu: u32,
+    },
     StatusItem(StatusItem),
     Provider(Provider),
     Setting(Setting),
-    SidebarSection { id: String, title: String },
+    SidebarSection {
+        id: String,
+        title: String,
+    },
     VirtualFolder(VirtualFolder),
+    /// What levels of the plugin's virtual file systems offer (API 0.9); one of a known id replaces it.
+    Profile(super::Profile),
 }
 
 impl Contribution {
@@ -36,6 +59,7 @@ impl Contribution {
             Contribution::Provider(p) => &p.id,
             Contribution::Setting(s) => &s.id,
             Contribution::VirtualFolder(v) => &v.id,
+            Contribution::Profile(p) => &p.id,
         }
     }
 }
@@ -156,6 +180,8 @@ pub struct VirtualFolder {
     pub scheme: String,
     /// API 0.9: what joins the segments of its addresses.
     pub separator: String,
+    /// API 0.9: the id of the profile of its levels that name none.
+    pub profile: String,
 }
 
 /// See `filemar_plugin_api::abi::FmSidebarEntry`.

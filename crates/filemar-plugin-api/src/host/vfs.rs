@@ -1,15 +1,15 @@
-//! [`Host`]'s virtual file systems (API 0.9, [`crate::abi::vfs`]): naming levels, answers that come later, changed
-//! entries and the levels filemar holds.
+//! [`Host`]'s virtual file systems (API 0.9, [`crate::abi::vfs`]): naming levels and entries, profiles, answers
+//! and progress of jobs, changed entries and descriptions, and the levels filemar holds.
 
 use super::{Error, Host, check, string_sink, strs};
-use crate::abi::{FmStatus, FmStr, FmStrList};
-use crate::{Entry, Provided};
+use crate::abi::{self, FmAddress, FmProfile, FmStatus, FmStr, FmStrList};
+use crate::{Address, Entry, LevelInfo, Profile, Provided};
 use std::ffi::c_void;
 
 impl Host {
-    /// The path of the level `segments` of the plugin's virtual folder `folder` (its id; the folder needs a
-    /// scheme): for [`Host::navigate`], navigation pane entries, [`Host::refresh`] and
-    /// [`Host::entries_changed`]. Never parse it; the chain comes back in [`crate::ProvideRequest::segments`].
+    /// The path of the chain `segments` of the plugin's virtual folder `folder` (its id; the folder needs a
+    /// scheme): a level, or the address of an entry (its level's segments, its chain and its id). Every call that
+    /// takes a path takes it. Never parse it: [`Host::address`] reads it.
     pub fn entries_path(&self, folder: &str, segments: &[&str]) -> Result<String, Error> {
         let list = strs(segments);
         let mut out: Option<String> = None;
@@ -27,29 +27,71 @@ impl Host {
         out.ok_or(Error(FmStatus::FAILED))
     }
 
-    /// Hands over a batch of the entries of the read `job` that answered [`Provided::Pending`]: an
-    /// [`Provided::Entries`] (the first batch's status, address, title, columns and selection count; later ones add
-    /// entries), or a [`Provided::Message`] / [`Provided::Error`] that ends the read. `done`: the last batch.
-    /// Callable from any thread. [`FmStatus::NOT_FOUND`]: no list waits for the read any more.
-    pub fn set_entries(&self, job: u64, batch: &Provided, done: bool) -> Result<(), Error> {
-        let status = crate::provide::with_raw(batch, |raw| {
-            // SAFETY: valid table; `raw` and what it points to live for the call.
-            unsafe { (self.api.set_entries)(self.api.host, job, raw, u32::from(done)) }
-        });
-        check(status.unwrap_or(FmStatus::INVALID_ARGUMENT))
+    /// What `path` – a level or an entry, as selections, invocations and events name them – stands for; `None`
+    /// when it is no path of the plugin's virtual file systems (e.g. a real file). Does not block.
+    pub fn address(&self, path: &str) -> Option<Address> {
+        let mut out: Option<Address> = None;
+        // SAFETY: valid table; `out` outlives the call and is what `address_sink` writes to.
+        let status =
+            unsafe { (self.api.entries_address)(self.api.host, FmStr::new(path), (&raw mut out).cast(), address_sink) };
+        out.filter(|_| status == FmStatus::OK)
     }
 
-    /// Answers the [`crate::ProvideReason::Resolve`] request `job` that answered [`Provided::Pending`]:
-    /// [`Provided::Path`] or [`Provided::Error`]. Callable from any thread.
-    pub fn resolved(&self, job: u64, answer: &Provided) -> Result<(), Error> {
+    /// Registers a profile – what the levels naming it offer –, replacing one of the same id. Callable from any
+    /// thread at any time.
+    pub fn register_profile(&self, profile: &Profile<'_>) -> Result<(), Error> {
+        let columns = strs(profile.columns);
+        let raw = FmProfile {
+            size: size_of::<FmProfile>(),
+            id: FmStr::new(profile.id),
+            columns: FmStrList::new(&columns),
+            sort: FmStr::new(profile.sort),
+            sort_order: if profile.descending { abi::SORT_DESCENDING } else { abi::SORT_ASCENDING },
+            group_by: FmStr::new(profile.group_by),
+            view: profile.view.map_or(abi::VIEW_DEFAULT, |v| v as u32),
+        };
+        // SAFETY: valid table; `raw`, `columns` and the strings live for the call.
+        check(unsafe { (self.api.register_profile)(self.api.host, &raw) })
+    }
+
+    /// An answer to the job `job` whose request answered [`Provided::Pending`]; `done`: nothing follows. Entries
+    /// come in any number of [`Provided::Entries`] batches; a description ([`Provided::Level`]) and an address
+    /// ([`Provided::Path`]) are one answer with `done`; [`Provided::Message`] and [`Provided::Error`] end every
+    /// job. Callable from any thread. [`FmStatus::NOT_FOUND`]: the job ended or was cancelled.
+    pub fn job_answer(&self, job: u64, answer: &Provided, done: bool) -> Result<(), Error> {
         let status = crate::provide::with_raw(answer, |raw| {
-            // SAFETY: as `set_entries`.
-            unsafe { (self.api.resolved)(self.api.host, job, raw) }
+            // SAFETY: valid table; `raw` and what it points to live for the call.
+            unsafe { (self.api.job_answer)(self.api.host, job, raw, u32::from(done)) }
         });
         check(status.unwrap_or(FmStatus::INVALID_ARGUMENT))
     }
 
-    /// Entries of the level `path` ([`Host::entries_path`]) were added, changed (matched by id) or removed (by id):
+    /// How far the pending job `job` is: `fraction` 0..=1 (`None`: unknown), `done` of `total` units of the job's
+    /// own (0: not counted) and the item it works on. Callable from any thread, as often as you like.
+    pub fn job_progress(
+        &self,
+        job: u64,
+        fraction: Option<f64>,
+        done: u64,
+        total: u64,
+        item: &str,
+    ) -> Result<(), Error> {
+        // SAFETY: valid table; `item` lives for the call.
+        check(unsafe {
+            (self.api.job_progress)(self.api.host, job, fraction.unwrap_or(-1.0), done, total, FmStr::new(item))
+        })
+    }
+
+    /// The description of the level `path` ([`Host::entries_path`]) changed: lists showing it, tabs and the
+    /// address bar follow. Replaces the whole description. Callable from any thread.
+    pub fn level_changed(&self, path: &str, level: &LevelInfo) -> Result<(), Error> {
+        let raw = crate::vfs::raw_level(level);
+        // SAFETY: valid table; `raw` and what it points to live for the call.
+        check(unsafe { (self.api.level_changed)(self.api.host, FmStr::new(path), &raw const raw.level) })
+    }
+
+    /// Entries of the level `path` ([`Host::entries_path`]) were added, changed (matched by chain and id) or
+    /// removed (`removed`: their addresses):
     /// lists showing it and levels filemar caches change in place. Callable from any thread.
     pub fn entries_changed(
         &self,
@@ -90,5 +132,16 @@ unsafe extern "C" fn list_sink(user: *mut c_void, paths: FmStrList) {
     unsafe {
         let out = &mut *user.cast::<Vec<String>>();
         out.extend(paths.as_slice().iter().map(|p| p.as_str().unwrap_or_default().to_owned()));
+    }
+}
+
+/// Copies the address into `*user` (an `Option<Address>`).
+unsafe extern "C" fn address_sink(user: *mut c_void, address: *const FmAddress) {
+    // SAFETY: `user` is the caller's `Option<Address>`; the address is valid and borrowed for the call.
+    unsafe {
+        let Some(a) = address.as_ref().filter(|a| a.size >= size_of::<FmAddress>()) else { return };
+        let text = |s: &FmStr| s.as_str().unwrap_or_default().to_owned();
+        *user.cast::<Option<Address>>() =
+            Some(Address { folder: text(&a.folder), segments: a.segments.as_slice().iter().map(text).collect() });
     }
 }

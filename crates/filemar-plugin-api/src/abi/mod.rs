@@ -40,7 +40,7 @@
 //!   list of the window the user works in.
 //! - Never unwind (C++ exceptions, Rust panics) across these functions: the host process would abort.
 //! - Ids of contributions (commands, menu items, columns, marks, icons, buttons, toolbars, status items, providers,
-//!   settings, navigation pane sections, virtual folders) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
+//!   settings, navigation pane sections, virtual folders, profiles) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
 //!   bytes.
 //! - Texts a plugin registers (titles, labels, descriptions) are translated by the host when the plugin ships a
 //!   translation for filemar's language (`i18n/<language>.po` next to its library, a gettext catalog:
@@ -90,11 +90,19 @@
 //!   the plugin works with the answer ([`DIALOG_KEEP_OPEN`], [`FmHostApi::dialog_state`]); stored secrets
 //!   ([`FmHostApi::secret_set`], [`FmHostApi::secret_get`], [`FmHostApi::secret_delete`]); virtual file systems
 //!   ([`vfs`]): folders with a scheme and a separator ([`FmVirtualFolder::scheme`]) listing entries
-//!   ([`FmEntry`], [`DATA_ENTRIES`]) on levels named by chains of segments ([`FmProvideRequest::segments`],
-//!   [`FmHostApi::entries_path`]), answers that come later ([`DATA_PENDING`], [`FmHostApi::set_entries`],
-//!   [`FmHostApi::resolved`], [`EVENT_FOLDER_CANCELLED`]), addresses typed by the user ([`PROVIDE_RESOLVE`],
-//!   [`DATA_PATH`]), messages ([`DATA_MESSAGE`]), held levels ([`VIRTUAL_CACHE`], [`FmHostApi::entries_changed`],
-//!   [`FmHostApi::get_held_folders`], [`EVENT_FOLDER_RELEASED`]).
+//!   ([`FmEntry`], [`DATA_ENTRIES`]) on levels named by chains of segments ([`FmProvideRequest::segments`]);
+//!   entry addresses ([`FmHostApi::entries_path`], [`FmHostApi::entries_address`]) in every call, selection and
+//!   event that names an entry; jobs ([`FmProvideRequest::job`], [`DATA_PENDING`], [`FmHostApi::job_answer`],
+//!   [`FmHostApi::job_progress`], [`EVENT_JOB_CANCELLED`], [`EVENT_JOB_PAUSED`], [`EVENT_JOB_RESUMED`]); one
+//!   request per topic: entries, the description of a level ([`PROVIDE_LEVEL`], [`FmLevel`],
+//!   [`FmHostApi::level_changed`]), addresses typed by the user ([`PROVIDE_RESOLVE`], [`DATA_PATH`]); messages
+//!   ([`DATA_MESSAGE`]); level profiles ([`FmProfile`], [`FmHostApi::register_profile`],
+//!   [`FmVirtualFolder::profile`]); held levels ([`VIRTUAL_CACHE`], [`FmHostApi::entries_changed`],
+//!   [`FmHostApi::get_held_folders`], [`EVENT_FOLDER_RELEASED`]). What 0.9 replaces, kept for plugins of 0.8 until
+//!   they are ported: [`DATA_ITEMS`] (entries), [`VIRTUAL_PREFIX`] paths and [`FmProvideRequest::argument`]
+//!   ([`FmHostApi::entries_path`], segments), [`VIRTUAL_EDITABLE`], [`VIRTUAL_FOLDER_COLUMN`] and the folder's
+//!   `sort`, `sort_order`, `group_by` and `view` (the profile), a name in [`FmNavigate::select`] and names in
+//!   [`FmFolderData::names`] of a level (entry addresses).
 
 pub mod actions;
 pub mod events;
@@ -442,17 +450,26 @@ pub struct FmHostApi {
         user: *mut c_void,
         sink: FmStrSink,
     ) -> FmStatus,
-    /// API 0.9, from any thread: a batch of the entries of the read `job` that answered `DATA_PENDING`. `batch` is
-    /// `DATA_ENTRIES` (the first batch's `caption`, `address`, `title`, `columns` and `selected` count, later ones
-    /// only add entries and may change `caption`), `DATA_MESSAGE` or `DATA_ERROR` (both end the read); `done`: 1 for
-    /// the last batch. `NOT_FOUND` when no list waits for the read any more (`EVENT_FOLDER_CANCELLED`).
-    pub set_entries: unsafe extern "C" fn(host: *mut c_void, job: u64, batch: *const FmProvided, done: u32) -> FmStatus,
-    /// API 0.9, from any thread: the answer to the `PROVIDE_RESOLVE` request `job` that answered `DATA_PENDING`:
-    /// `DATA_PATH` or `DATA_ERROR`.
-    pub resolved: unsafe extern "C" fn(host: *mut c_void, job: u64, answer: *const FmProvided) -> FmStatus,
+    /// API 0.9, from any thread: an answer to the job `job` whose request answered `DATA_PENDING`, of the kinds its
+    /// topic allows. `done`: 1 when nothing follows. Entries come in any number of `DATA_ENTRIES` batches; a
+    /// description (`DATA_LEVEL`, `DATA_NONE`) and an address (`DATA_PATH`) are one answer with `done` 1;
+    /// `DATA_MESSAGE` and `DATA_ERROR` end every job. `NOT_FOUND`: the job ended or was cancelled
+    /// (`EVENT_JOB_CANCELLED`).
+    pub job_answer: unsafe extern "C" fn(host: *mut c_void, job: u64, answer: *const FmProvided, done: u32) -> FmStatus,
+    /// API 0.9, from any thread: how far the pending job `job` is: `fraction` 0..=1 (below 0: unknown), `done` of
+    /// `total` units of the job's own (entries, bytes; 0: not counted) and the item it works on (may be empty).
+    /// Call it as often as you like: filemar gets at most ten a second per job, the newest last.
+    pub job_progress: unsafe extern "C" fn(
+        host: *mut c_void,
+        job: u64,
+        fraction: f64,
+        done: u64,
+        total: u64,
+        item: FmStr,
+    ) -> FmStatus,
     /// API 0.9, from any thread: entries of the level `path` (from `entries_path`) were added, changed (matched by
-    /// id) or removed (by id). Lists showing the level and levels filemar caches are updated in place, keeping the
-    /// selection and the scroll position. The cells follow the columns of the level's last answer.
+    /// chain and id) or removed (`removed`: their addresses). Lists showing the level and levels filemar caches are updated in place, keeping the
+    /// selection and the scroll position. The cells follow the columns of the level's profile.
     pub entries_changed: unsafe extern "C" fn(
         host: *mut c_void,
         path: FmStr,
@@ -465,6 +482,17 @@ pub struct FmHostApi {
     /// API 0.9: the paths of every level of the plugin's virtual folders that a list shows or filemar caches.
     /// Blocks like `get_list`.
     pub get_held_folders: unsafe extern "C" fn(host: *mut c_void, user: *mut c_void, sink: FmStrListSink) -> FmStatus,
+    /// API 0.9: registers a profile ([`FmProfile`]), at any time from any thread. Registering an id that names a
+    /// profile already replaces it: lists showing levels with it follow.
+    pub register_profile: unsafe extern "C" fn(host: *mut c_void, profile: *const FmProfile) -> FmStatus,
+    /// API 0.9, from any thread: the description of the level `path` (from `entries_path`) changed: lists showing
+    /// it, tabs and the address bar follow. Replaces the whole description.
+    pub level_changed: unsafe extern "C" fn(host: *mut c_void, path: FmStr, level: *const FmLevel) -> FmStatus,
+    /// API 0.9: what `path` – a level or an entry of the plugin's virtual file systems, as selections, invocations
+    /// and events name them – stands for, handed to `sink`: the folder and the chain. `NOT_FOUND`: not a path of
+    /// the plugin's virtual file systems (e.g. a real file). Does not block.
+    pub entries_address:
+        unsafe extern "C" fn(host: *mut c_void, path: FmStr, user: *mut c_void, sink: FmAddressSink) -> FmStatus,
 }
 
 /// What a plugin offers the host; returned by `init`, valid until `shutdown` returns.

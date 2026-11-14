@@ -181,6 +181,7 @@ fn vfs_column(name: &str) -> Option<Column> {
         "modified" => Column::Modified,
         "created" => Column::Created,
         "type" => Column::Type,
+        "folder" => Column::Folder,
         _ => return None,
     })
 }

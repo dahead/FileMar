@@ -258,6 +258,13 @@ impl FileList {
     /// Text of the "Folder" column: the searched folder's name plus the relative folder.
     pub(super) fn result_folder(&self, i: usize, out: &mut String) {
         out.clear();
+        // An entry of a virtual file system that lies deeper than the level: its chain.
+        if self.in_vfs_level() {
+            let separator = crate::plugins::virtual_folders::info(&self.folder).map(|i| i.separator);
+            if self.entry_folder(i, separator.as_deref().unwrap_or("/"), out) {
+                return;
+            }
+        }
         if let Some(parent) = self.trash_entry(i).and_then(|e| e.original.parent()) {
             out.push_str(&parent.to_string_lossy());
             return;

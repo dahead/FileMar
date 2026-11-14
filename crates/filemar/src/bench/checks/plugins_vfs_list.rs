@@ -4,7 +4,8 @@
 //! batches (the first shown at once), its read cancelled by leaving; a message with its button; an id named twice
 //! refused; segments no path could hold; typed addresses with the scheme and relative ones; Copy path as the
 //! address, Copy off for entries; entries changed in place keeping the selection; the held levels; a released
-//! level; 100,000 entries with the time they took.
+//! level; 100,000 entries with the time they took. With 26.3 the level's title, status text and preselection come
+//! from its description, also a late one.
 
 use super::super::check::{Env, StepFn, act, frames, wait_until};
 use super::plugins::State;
@@ -16,19 +17,19 @@ use std::time::{Duration, Instant};
 
 const EVENTS: &str = "events.txt";
 
-fn at(segments: &[&str]) -> PathBuf {
+pub(super) fn at(segments: &[&str]) -> PathBuf {
     PathBuf::from(chain::path("vfs", "mem", segments))
 }
 
-fn level(e: &Env) -> BenchLevel {
+pub(super) fn level(e: &Env) -> BenchLevel {
     e.read(|r, cx| r.active_list().map(|l| l.read(cx).bench_level()).unwrap_or_default())
 }
 
-fn names(e: &Env) -> Vec<String> {
+pub(super) fn names(e: &Env) -> Vec<String> {
     e.list_names().0
 }
 
-fn events(s: &State) -> String {
+pub(super) fn events(s: &State) -> String {
     std::fs::read_to_string(s.vfs_storage.join(EVENTS)).unwrap_or_default()
 }
 
@@ -38,7 +39,7 @@ fn asked(s: &State, segments: &[&str]) -> usize {
     events(s).lines().filter(|l| *l == line).count()
 }
 
-fn vfs(mut f: impl FnMut(&mut State, &mut Env) + 'static) -> StepFn<State> {
+pub(super) fn vfs(mut f: impl FnMut(&mut State, &mut Env) + 'static) -> StepFn<State> {
     act(move |s: &mut State, e: &mut Env| {
         if !s.vfs_off {
             f(s, e);
@@ -46,12 +47,12 @@ fn vfs(mut f: impl FnMut(&mut State, &mut Env) + 'static) -> StepFn<State> {
     })
 }
 
-fn until(limit: Duration, mut done: impl FnMut(&mut State, &mut Env) -> bool + 'static) -> StepFn<State> {
+pub(super) fn until(limit: Duration, mut done: impl FnMut(&mut State, &mut Env) -> bool + 'static) -> StepFn<State> {
     wait_until(limit, move |s: &mut State, e: &mut Env| s.vfs_off || done(s, e))
 }
 
 /// Shows `path` in the active tab and waits until it is read.
-fn go(v: &mut Vec<StepFn<State>>, path: PathBuf) {
+pub(super) fn go(v: &mut Vec<StepFn<State>>, path: PathBuf) {
     let wanted = path.clone();
     v.push(vfs(move |_, e| {
         let path = path.clone();
@@ -71,6 +72,7 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
     messages(v);
     addresses(v);
     changes(v);
+    super::plugins_vfs_base::steps(v);
     big(v);
 }
 
@@ -94,7 +96,14 @@ fn top_level(v: &mut Vec<StepFn<State>>) {
         let ok = e.active_path() == at(&["docs"]) && names.iter().any(|n| n == "a.txt");
         e.check("Entering a folder entry shows its level", ok, names.join(", "));
         let title = crate::plugins::virtual_folders::name(&at(&["docs"])).unwrap_or_default();
-        e.check("A level is named by the title its plugin gave it", title == "Documents", title);
+        e.check("A level is named by the title of its description", title == "Documents", title);
+        let (status, selected) = (level(e).status, e.list_names().2);
+        let ok = status == "3 documents" && selected == ["b.md"];
+        e.check(
+            "A description gives the status text and selects entries by address",
+            ok,
+            format!("{status} {selected:?}"),
+        );
         let address = crate::plugins::vfs::address::display(&at(&["docs"])).unwrap_or_default();
         e.check("The address bar shows the scheme and the segments", address == "memfs://docs", address);
         e.run(Cmd::ParentFolder);
@@ -152,14 +161,15 @@ fn late_batches(v: &mut Vec<StepFn<State>>) {
     v.push(vfs(|_, e| {
         let n = names(e).len();
         e.check("The last batch completes the level", n == 5, n.to_string());
+        let title = crate::plugins::virtual_folders::name(&at(&["slow"])).unwrap_or_default();
+        e.check("A description that comes later names the level", title == "Slow", title);
         e.run(Cmd::Refresh);
         e.root(|r, _, cx| r.go(at(&[]), cx));
     }));
     v.push(until(Duration::from_secs(5), |s, _| events(s).contains("cancelled")));
     v.push(vfs(|s, e| {
-        let ok =
-            events(s).lines().any(|l| l.starts_with("cancelled") && l.ends_with(&*at(&["slow"]).to_string_lossy()));
-        e.check("Leaving a level that is read cancels its read", ok, "");
+        let ok = events(s).lines().any(|l| l == "cancelled slow");
+        e.check("Leaving a level that is read cancels its job", ok, "");
     }));
 }
 
@@ -198,10 +208,8 @@ fn addresses(v: &mut Vec<StepFn<State>>) {
     v.push(vfs(|_, e| {
         e.check("Relative input goes to the shown level's plugin", e.active_path() == at(&[]), "");
         e.select(&["readme.txt"]);
-        let copied = e.read(|r, cx| {
-            r.active_list().map(|l| l.read(cx).selected_paths_as(filemar_core::copy_path::PathFormat::Full))
-        });
-        let copied = copied.unwrap_or_default();
+        // What Copy path asks on a worker; the self-test may wait for it here.
+        let copied = crate::plugins::vfs::address::entry_text(&at(&["readme.txt"])).unwrap_or_default();
         e.check("Copy path of an entry is its address", copied == "memfs://readme.txt", copied);
         let (copy, open) = e.read(|r, cx| (r.command_enabled(Cmd::Copy, cx), r.command_enabled(Cmd::Open, cx)));
         e.check("Copy is off for entries without a real path, Open stays", !copy && open, format!("{copy} {open}"));

@@ -1,8 +1,9 @@
 //! A plugin's virtual folder in the list (API 0.5 additions): whether it is editable (`VIRTUAL_EDITABLE`: Delete,
 //! Cut, Rename and dragging out act on the items' real paths), which reason the plugin is asked with
 //! (`PROVIDE_FIRST` the first time this list shows the folder, else `PROVIDE_REFRESH`), the folder's sort, grouping
-//! and view for its first show, the plugin's preselection, keeping the user's selection by real path over a
-//! refresh, and reading the folder again after file operations that touched its items' real paths.
+//! and view for its first show (API 0.9: its level's profile), the plugin's preselection, keeping the user's
+//! selection by path over a refresh, and reading the folder again after file operations that touched its items'
+//! real paths.
 
 use super::FileList;
 use super::level::LevelBatch;
@@ -23,8 +24,12 @@ pub(super) struct PluginFolderState {
     /// What the running read listed, until its listing arrives.
     pub next: Option<LevelBatch>,
     /// Items to select once the running read is done – the plugin's preselection, else the selection before a
-    /// refresh –: real paths, in a virtual file system's level entry ids.
+    /// refresh –: full paths (an entry of a virtual file system by its address).
     pub reselect: Option<Vec<String>>,
+    /// How far the plugin is with the running read of a level (`job_progress`).
+    pub progress: Option<filemar_plugin_host::client::JobProgress>,
+    /// The level's sort, grouping and view of its first show wait for its description (its profile).
+    defaults_due: bool,
     /// The shown folder is editable (read when its loading starts).
     editable: bool,
     /// The plugin folders this list showed.
@@ -83,6 +88,22 @@ impl FileList {
         if !self.in_plugin_folder() || self.vfolder.seen.contains(&self.folder) {
             return;
         }
+        // A level never described may name a profile of its own: its defaults follow its description.
+        let described = || self.folder.to_str().and_then(crate::plugins::vfs::levels::get).is_some();
+        self.vfolder.defaults_due = self.in_vfs_level() && !described();
+        if !self.vfolder.defaults_due {
+            self.apply_defaults_now(cx);
+        }
+    }
+
+    /// The read of a level shown for the first time is done: the defaults of its profile apply now.
+    pub(super) fn apply_level_defaults(&mut self, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.vfolder.defaults_due) && self.in_vfs_level() {
+            self.apply_defaults_now(cx);
+        }
+    }
+
+    fn apply_defaults_now(&mut self, cx: &mut Context<Self>) {
         let Some(info) = virtual_folders::info(&self.folder) else { return };
         if let Some(view) = crate::plugins::act_tabs::view_mode(info.view) {
             self.mode = Shared::get(cx).settings.view_for(&self.folder, self.platform.path_case(), Some(view));
@@ -102,17 +123,17 @@ impl FileList {
         }
     }
 
-    /// A refresh starts: the selection is kept by the items' real paths, in a virtual file system by their ids
-    /// (names are ambiguous in virtual folders). False when the shown folder is no plugin folder.
+    /// A refresh starts: the selection is kept by the items' full paths, in a virtual file system by their
+    /// addresses (names are ambiguous in virtual folders). False when the shown folder is no plugin folder.
     pub(super) fn keep_plugin_selection(&mut self) -> bool {
         if !self.in_plugin_folder() {
             return false;
         }
-        let keys = self.sel.in_order(&self.view).map(|i| match self.entry_id(i as usize) {
-            Some(id) => id.to_owned(),
+        let key = |i: u32| match self.entry_path(i as usize) {
+            Some(address) => address.to_string_lossy().into_owned(),
             None => self.item_path(i as usize).to_string_lossy().into_owned(),
-        });
-        self.vfolder.reselect = Some(keys.collect());
+        };
+        self.vfolder.reselect = Some(self.sel.in_order(&self.view).map(key).collect());
         self.reselect = None;
         true
     }
@@ -153,22 +174,34 @@ impl FileList {
         if !self.in_plugin_folder() {
             return;
         }
-        let items: Vec<u32> = if self.in_vfs_level() {
-            let wanted: std::collections::HashSet<&str> = keys.iter().map(String::as_str).collect();
-            self.view
-                .iter()
-                .copied()
-                .filter(|&i| self.entry_id(i as usize).is_some_and(|id| wanted.contains(id)))
-                .collect()
-        } else {
-            self.items_at(&keys)
-        };
+        let items: Vec<u32> = if self.in_vfs_level() { self.entries_at(&keys) } else { self.items_at(&keys) };
         self.sel.clear();
         for &item in &items {
             self.sel.set(item, true);
         }
         let first = items.first().copied();
         (self.sel.cursor, self.sel.anchor, self.scroll.to_item) = (first, first, first);
+    }
+
+    /// The shown entries of a virtual file system's level with these addresses, in view order. An address is the
+    /// level's path, the entry's chain and its id: compared by segments, without building a path per entry.
+    pub(super) fn entries_at(&self, addresses: &[String]) -> Vec<u32> {
+        let Some(level) = self.folder.to_str() else { return Vec::new() };
+        // Id → the chains of the wanted entries with that id.
+        let mut wanted: std::collections::HashMap<String, Vec<Vec<String>>> = std::collections::HashMap::new();
+        for address in addresses {
+            let Some(rest) = address.strip_prefix(level).and_then(|r| r.strip_prefix('/')) else { continue };
+            let mut chain = filemar_core::chain::segment_list(rest);
+            if let Some(id) = chain.pop() {
+                wanted.entry(id).or_default().push(chain);
+            }
+        }
+        let entries = &self.level.entries;
+        let is_wanted = |i: usize| {
+            let chains = self.entry_id(i).and_then(|id| wanted.get(id))?;
+            chains.iter().any(|c| c.iter().map(String::as_str).eq(entries.chain(i))).then_some(())
+        };
+        self.view.iter().copied().filter(|&i| is_wanted(i as usize).is_some()).collect()
     }
 
     /// File operations ended that changed `folders`: a shown plugin folder with items there is read again (the

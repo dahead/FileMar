@@ -59,6 +59,13 @@ impl Registry {
         self.order.push(id);
     }
 
+    /// Puts `contribution` in the place of the one registered under its id (the caller checked that there is one).
+    pub fn replace(&mut self, contribution: Contribution) {
+        if let Some(entry) = self.entries.get_mut(contribution.id()) {
+            entry.original = Some(contribution);
+        }
+    }
+
     /// Removes `id` and what depends on it; returns the removed ids (empty: no such id).
     pub fn remove(&mut self, id: &str) -> Vec<String> {
         if self.entries.remove(id).is_none() {

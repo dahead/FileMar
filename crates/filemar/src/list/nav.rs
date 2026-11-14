@@ -119,6 +119,8 @@ impl FileList {
                 // A read of the folder shown before must not reach the kept one.
                 (self.loader, self.reloading, self.error, self.message) = (None, false, None, None);
                 self.vfolder.next = None;
+                // Its description or profile may have changed while it was kept.
+                self.level_described(None, &[], cx);
             } else {
                 self.refresh(cx);
             }

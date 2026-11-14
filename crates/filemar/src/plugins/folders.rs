@@ -148,7 +148,20 @@ impl FolderCache {
 
     /// Takes `plugin`'s data of a folder, replacing its previous data there. Marks the plugin did not register are
     /// left out.
-    pub fn set(&mut self, plugin: &str, data: FolderData, view: &ViewContributions) {
+    pub fn set(&mut self, plugin: &str, mut data: FolderData, view: &ViewContributions) {
+        // In a level of a virtual file system entries are named by their addresses: kept as what follows the level
+        // (what lists look items up by); names that are no entries of the level name nothing.
+        if filemar_core::virtual_folder::vfs_level(Path::new(&data.folder)).is_some() {
+            let rest = |name: &mut String| match filemar_core::chain::rest(&data.folder, name) {
+                Some(rest) => {
+                    *name = rest.to_owned();
+                    true
+                }
+                None => false,
+            };
+            data.marks.retain_mut(|(name, _)| rest(name));
+            data.cells.retain_mut(|cell| rest(&mut cell.name));
+        }
         let mut items: HashMap<String, Marks> = HashMap::with_capacity(data.marks.len());
         for (name, mark) in data.marks {
             let Some(mark) = view.mark(plugin, &mark).cloned() else { continue };
@@ -286,6 +299,23 @@ mod tests {
         assert!(marks.marks("git", "other", "a.rs").next().is_none(), "another column");
         assert_eq!(marks.name_color("b.rs", false), Some(gpui::rgb(0xFF0000)));
         assert_eq!(marks.statuses().collect::<Vec<_>>(), ["Git: main"]);
+    }
+
+    #[test]
+    fn entries_of_a_level_are_named_by_their_addresses() {
+        let (view, mut cache) = (view(), FolderCache::default());
+        let level = filemar_core::chain::path("tags", "fs", &["a"]);
+        let entry = |segments: &[&str]| filemar_core::chain::path("tags", "fs", segments);
+        let (plain, deep, odd) = (entry(&["a", "x.txt"]), entry(&["a", "deep", "y"]), entry(&["a", ".."]));
+        let elsewhere = entry(&["b", "x.txt"]);
+        let named = [(plain.as_str(), "red"), (deep.as_str(), "red"), (odd.as_str(), "red")];
+        let other = [(elsewhere.as_str(), "red"), ("x.txt", "red")];
+        cache.set("tags", data(&level, &[named.as_slice(), other.as_slice()].concat(), ""), &view);
+        let marks = cache.get(Path::new(&level)).unwrap();
+        let marked = |key: &str| marks.marks("tags", "c", key).next().is_some();
+        // What a list looks an entry up by: what follows the level in its address.
+        assert!(marked("x.txt") && marked("deep/y") && marked("%2E%2E"));
+        assert_eq!(marks.entries(), 3, "a bare id and an entry of another level name nothing");
     }
 
     #[test]

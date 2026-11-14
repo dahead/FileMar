@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 12;
+pub const PROTOCOL_REVISION: u32 = 13;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -165,19 +165,24 @@ pub enum FromHost {
         plugin: PluginKey,
         action: Action,
     },
-    /// A batch of the pending read `job` (API 0.9): [`Provided::Entries`], or a [`Provided::Message`] /
-    /// [`Provided::Error`] that ends it; `done`: the last one.
-    Entries {
+    /// An answer to the pending job `job` (API 0.9), of the kinds its topic allows; `done`: the last one.
+    JobAnswer {
         plugin: PluginKey,
         job: CallId,
-        data: Provided,
+        data: Option<Provided>,
         done: bool,
     },
-    /// The answer to the pending address `job` (API 0.9): [`Provided::Path`] or [`Provided::Error`].
-    Resolved {
+    /// How far the pending job `job` is (API 0.9); paced by the host.
+    JobProgress {
         plugin: PluginKey,
         job: CallId,
-        data: Provided,
+        progress: JobProgress,
+    },
+    /// The description of the level `path` changed (API 0.9).
+    LevelChanged {
+        plugin: PluginKey,
+        path: String,
+        level: Level,
     },
     /// Entries of the level `path` changed (API 0.9).
     EntriesChanged {
@@ -206,8 +211,9 @@ impl FromHost {
             | FromHost::SidebarEntries { plugin, .. }
             | FromHost::Query { plugin, .. }
             | FromHost::Act { plugin, .. }
-            | FromHost::Entries { plugin, .. }
-            | FromHost::Resolved { plugin, .. }
+            | FromHost::JobAnswer { plugin, .. }
+            | FromHost::JobProgress { plugin, .. }
+            | FromHost::LevelChanged { plugin, .. }
             | FromHost::EntriesChanged { plugin, .. } => Some(*plugin),
         }
     }

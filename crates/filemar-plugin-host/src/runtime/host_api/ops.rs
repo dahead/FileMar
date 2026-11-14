@@ -36,6 +36,9 @@ pub(super) unsafe extern "C" fn file_operation(host: *mut c_void, operation: *co
                 },
             };
             check(&op)?;
+            for path in op.sources.iter().chain(&op.targets).chain([&op.target]) {
+                super::args::real(path)?;
+            }
             op.id = ctx.shared.new_id();
             let id = op.id;
             ctx.act(Action::FileOperation(op));

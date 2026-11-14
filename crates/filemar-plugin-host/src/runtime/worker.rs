@@ -75,13 +75,14 @@ fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<
                 let _ = out.send(FromHost::Done { call, ok });
             }
             Job::Provide(call, request) => {
-                // A plugin may hand over batches from its own thread before it answers `Pending`.
-                let folder = request.kind == filemar_plugin_api::abi::PROVIDER_FOLDER;
-                if let (Some(r), true) = (&running, folder) {
-                    r.context.open_job(call);
+                // A request about a virtual file system is a job: the plugin may answer it from its own thread,
+                // even before this call returns `Pending`.
+                let job = running.as_ref().filter(|_| is_job(&request));
+                if let Some(r) = job {
+                    r.context.open_job(call, super::host_api::JobTopic::of(&request));
                 }
                 let data = running.as_ref().and_then(|r| provide::ask(r, call, &request));
-                if let (Some(r), true) = (&running, folder && data != Some(crate::protocol::Provided::Pending)) {
+                if let (Some(r), true) = (job, data != Some(crate::protocol::Provided::Pending)) {
                     r.context.close_job(call);
                 }
                 let _ = out.send(FromHost::Provided { call, data });
@@ -95,6 +96,11 @@ fn run(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, jobs: &Receiver<
         running.context.close();
     }
     let _ = out.send(FromHost::Unloaded { plugin });
+}
+
+/// Whether `request` is about a virtual file system (its level, or an entry a provider is asked about).
+fn is_job(request: &ProvideRequest) -> bool {
+    filemar_core::virtual_folder::vfs_level(std::path::Path::new(&request.path)).is_some()
 }
 
 fn start(spec: LoadSpec, loader: &Loader, out: &Sender<FromHost>, shared: Arc<HostShared>) -> Result<Running, String> {
@@ -157,7 +163,7 @@ fn deliver(running: &Running, event: &Event) -> bool {
         Event::Language(language) => ctx.set_language(language),
         Event::Setting { id, value } => ctx.set_setting_value(id.clone(), value.clone()),
         Event::ProgressCancelled(id) => ctx.cancel_progress(*id),
-        Event::FolderCancelled { job, .. } => ctx.close_job(*job),
+        Event::JobCancelled(job) => ctx.close_job(*job),
         _ => {}
     }
     let Some(handler) = running.api.event else { return false };
@@ -225,7 +231,7 @@ fn deliver(running: &Running, event: &Event) -> bool {
         Event::DialogChanged { id, field, value } => {
             (raw.id, raw.name, raw.text) = (*id, FmStr::new(field), FmStr::new(value));
         }
-        Event::FolderCancelled { job, path } => (raw.id, raw.folder) = (*job, FmStr::new(path)),
+        Event::JobCancelled(job) | Event::JobPaused(job) | Event::JobResumed(job) => raw.id = *job,
         Event::FolderReleased { path } => raw.folder = FmStr::new(path),
     }
     // SAFETY: as `invoke`.

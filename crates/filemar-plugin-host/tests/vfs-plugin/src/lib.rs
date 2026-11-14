@@ -9,6 +9,10 @@
 //!
 //! 26.2 ([`fs`]): an in-memory file system `memfs://` with levels, late batches, a message, a duplicate id, 100,000
 //! entries, ids no path could hold, typed addresses and entries changed in place.
+//!
+//! 26.3 ([`fs`]): descriptions of levels and entries (also later, also none), profiles per level and one registered
+//! again, entries that lie deeper than their level, progress of a job, a description changed in place, a
+//! preselection by address and reading what a path names.
 
 mod form;
 mod fs;
@@ -37,7 +41,7 @@ impl Plugin for Vfs {
                 secrets::run(&self.host, &mut self.work);
                 Ok(())
             }
-            other if fs::invoke(&self.host, other) => Ok(()),
+            _ if fs::invoke(&self.host, invocation) => Ok(()),
             other => Err(format!("unknown command {other}")),
         }
     }

@@ -34,8 +34,9 @@ pub struct FmProvideRequest {
     /// `PROVIDER_FOLDER` of a folder with a scheme (API 0.9): the level's chain of segments (`argument` is empty);
     /// for `PROVIDE_RESOLVE` the level the typed text is relative to.
     pub segments: FmStrList,
-    /// `PROVIDER_FOLDER` (API 0.9): the number that ties a later answer to this request
-    /// ([`super::DATA_PENDING`], [`super::FmHostApi::set_entries`], [`super::FmHostApi::resolved`]).
+    /// API 0.9: the request's job, never 0: the number that ties a later answer ([`super::DATA_PENDING`],
+    /// [`super::FmHostApi::job_answer`]), progress ([`super::FmHostApi::job_progress`]) and
+    /// [`super::EVENT_JOB_CANCELLED`] to this request. A request about a virtual file system may answer later.
     pub job: u64,
 }
 
@@ -163,15 +164,11 @@ pub struct FmProvided {
     pub text: FmStr,
     /// `DATA_TEXT`: `TEXT_*` flags (API 0.7).
     pub flags: u32,
-    /// `DATA_ENTRIES` (API 0.9): the entries ([`super::FmEntry`]); `selected` holds entry ids then.
+    /// `DATA_ENTRIES` (API 0.9): the entries ([`super::FmEntry`]).
     pub entries: *const super::FmEntry,
     pub entry_count: usize,
-    /// `DATA_ENTRIES`: the address bar's text and the level's name; may be empty (API 0.9).
-    pub address: FmStr,
-    pub title: FmStr,
-    /// `DATA_ENTRIES`: the shown columns in their order ([`super::ENTRY_COLUMNS`] and `plugin:<id>`); empty: none
-    /// (API 0.9).
-    pub columns: FmStrList,
+    /// `DATA_LEVEL` (API 0.9): the description.
+    pub level: *const super::FmLevel,
     /// `DATA_PATH`: the chain of segments (API 0.9).
     pub segments: FmStrList,
     /// `DATA_MESSAGE`: the id of a command of the plugin, shown as a button; empty: none (API 0.9).

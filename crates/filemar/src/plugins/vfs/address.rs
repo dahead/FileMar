@@ -1,21 +1,18 @@
-//! Addresses of levels of virtual file systems: what the address bar shows (the plugin's `address`, else the scheme,
-//! `://` and the segments joined by the folder's separator) and where typed text goes. filemar checks it in this
+//! Addresses of levels and entries of virtual file systems: what the address bar shows and "Copy path" copies (the
+//! plugin's `address` of the chain, else the scheme, `://` and the segments joined by the folder's separator) and
+//! where typed text goes. filemar checks it in this
 //! order: its own names ("This PC", the trash, `::` paths), absolute local paths, registered schemes (the owning
 //! plugin resolves the address), and while a level is shown everything else goes unchanged to its plugin with the
 //! shown chain as the base (`..`, `.` and `a/b` are the plugin's to read).
 
 use filemar_core::{chain, virtual_folder};
-use filemar_plugin_api::abi::{PROVIDE_RESOLVE, PROVIDER_FOLDER};
-use filemar_plugin_host::client::{ProvideRequest, Provided, ReadMsg};
+use filemar_plugin_api::abi::{PROVIDE_LEVEL, PROVIDE_RESOLVE, PROVIDER_FOLDER};
+use filemar_plugin_host::client::{Level, ProvideRequest, Provided};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-/// The text the address bar shows for the level `path`; `None` when it is no level or its plugin does not run.
-pub fn display(path: &Path) -> Option<String> {
+/// The scheme, `://` and the segments of `path` joined by its folder's separator.
+fn joined(path: &Path) -> Option<String> {
     let level = virtual_folder::vfs_level(path)?;
-    if let Some(names) = super::titles::get(path.to_str()?).filter(|n| !n.address.is_empty()) {
-        return Some(names.address);
-    }
     let info = super::super::virtual_folders::info(path)?;
     let mut out = format!("{}://", info.scheme);
     for (i, segment) in chain::segments(level.argument).enumerate() {
@@ -27,15 +24,46 @@ pub fn display(path: &Path) -> Option<String> {
     Some(out)
 }
 
-/// What "Copy path" copies for the entry `id` of the level `level`: its address, the separator and the id.
-pub fn entry_address(level: &Path, id: &str) -> Option<String> {
-    let mut out = display(level)?;
-    let info = super::super::virtual_folders::info(level)?;
-    if !out.ends_with(&info.separator) {
-        out.push_str(&info.separator);
+/// The text the address bar shows for the level `path`; `None` when it is no level or its plugin does not run.
+pub fn display(path: &Path) -> Option<String> {
+    virtual_folder::vfs_level(path)?;
+    let described = super::levels::get(path.to_str()?).map(|d| d.address).filter(|a| !a.is_empty());
+    described.or_else(|| joined(path))
+}
+
+/// Asks the plugin for the description of the chain `path` names (a level or an entry). `Ok(None)`: the plugin
+/// answered nothing (every field at its default); `Err`: why it failed, for the user (empty: `stop` became true).
+/// Blocks until the plugin answered: call it from a worker.
+pub fn describe(path: &Path, stop: &dyn Fn() -> bool) -> Result<Option<Level>, String> {
+    let (Some(level), Some(text)) = (virtual_folder::vfs_level(path), path.to_str()) else {
+        return Err(String::new());
+    };
+    let not_running =
+        || filemar_core::tf!("This folder belongs to the plugin “{}”, which is not running.", level.plugin);
+    let client = super::super::providers::client().ok_or_else(not_running)?;
+    let request = ProvideRequest {
+        provider: level.folder.to_owned(),
+        kind: PROVIDER_FOLDER,
+        path: text.to_owned(),
+        segments: chain::segment_list(level.argument),
+        reason: PROVIDE_LEVEL,
+        ..ProvideRequest::default()
+    };
+    match super::jobs::ask(&client, level.plugin, request, stop) {
+        Ok(Some(Provided::Level(described))) => Ok(Some(*described)),
+        Ok(None) => Ok(None),
+        Ok(Some(Provided::Error(text))) => Err(text),
+        Ok(Some(_)) => Err(filemar_core::tf!("The plugin “{}” did not describe this folder.", level.plugin)),
+        Err(()) if stop() => Err(String::new()),
+        Err(()) => Err(not_running()),
     }
-    out.push_str(id);
-    Some(out)
+}
+
+/// What "Copy path" copies for the entry `path`: the address its plugin gives its chain, else the scheme, `://`
+/// and its segments joined by the separator. Blocks like [`describe`]: call it from a worker.
+pub fn entry_text(path: &Path) -> Option<String> {
+    let described = describe(path, &|| false).ok().flatten().map(|l| l.address).filter(|a| !a.is_empty());
+    described.or_else(|| joined(path))
 }
 
 /// A typed address that a plugin resolves.
@@ -88,17 +116,9 @@ pub fn resolve(typed: &ToPlugin) -> Result<PathBuf, String> {
         text: typed.text.clone(),
         ..ProvideRequest::default()
     };
-    let (_, answers) = client.read(&typed.plugin, request);
-    loop {
-        let data = match answers.recv_timeout(Duration::from_secs(600)) {
-            Ok(ReadMsg::Answer(Some(Provided::Pending))) => continue,
-            Ok(ReadMsg::Answer(Some(data)) | ReadMsg::Batch { data, .. }) => data,
-            Ok(ReadMsg::Answer(None)) | Err(_) => return Err(failed()),
-        };
-        return match data {
-            Provided::Path(segments) => Ok(PathBuf::from(chain::path(&typed.plugin, &typed.folder, &segments))),
-            Provided::Error(text) => Err(text),
-            _ => Err(failed()),
-        };
+    match super::jobs::ask(&client, &typed.plugin, request, &|| false) {
+        Ok(Some(Provided::Path(segments))) => Ok(PathBuf::from(chain::path(&typed.plugin, &typed.folder, &segments))),
+        Ok(Some(Provided::Error(text))) => Err(text),
+        _ => Err(failed()),
     }
 }

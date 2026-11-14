@@ -1,5 +1,6 @@
 //! Reading a plugin's virtual folder on the loader's worker thread. A level of a virtual file system (API 0.9) is
-//! read through a shared read ([`crate::plugins::vfs::reads`]): its batches stream into the list as they come. The
+//! described once per visit (`PROVIDE_LEVEL`: title, address, status, profile, entries to select) and read through
+//! a shared job ([`crate::plugins::vfs::jobs`]): its batches stream into the list as they come. The
 //! path lists of API 0.4–0.8 become entries with real paths, their metadata read here. An entry with a real path
 //! and no size or times from the plugin gets them from the disk.
 
@@ -13,9 +14,9 @@ use filemar_core::virtual_folder;
 use filemar_plugin_api::abi::{
     ENTRY_FOLDER, ENTRY_HAS_CREATED, ENTRY_HAS_MODIFIED, ENTRY_HAS_SIZE, ENTRY_HIDDEN, ENTRY_LINK, PROVIDER_FOLDER,
 };
-use filemar_plugin_host::client::{EntryList, EntryParts, ProvideRequest, Provided, ReadMsg};
+use filemar_plugin_host::client::{EntryList, EntryParts, JobMsg, ProvideRequest, Provided};
 use std::collections::HashSet;
-use std::hash::{BuildHasher, RandomState};
+use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender};
@@ -148,7 +149,8 @@ fn read_paths(folder: &Path, reason: u32, sorted: Option<SortOrder>, tx: &Sender
     let _ = tx.send(Msg::Done(Ok(())));
 }
 
-/// Ids seen in one read, to refuse an answer that names an id twice (two independent 64-bit hashes of each).
+/// Entries seen in one read, to refuse an answer that names one twice (two independent 64-bit hashes of each
+/// chain and id).
 struct Ids(HashSet<(u64, u64)>, RandomState, RandomState);
 
 impl Ids {
@@ -156,14 +158,48 @@ impl Ids {
         Ids(HashSet::new(), RandomState::new(), RandomState::new())
     }
 
-    /// The first id of `list` seen before.
+    /// The id of the first entry of `list` seen before.
     fn twice<'a>(&mut self, list: &'a EntryList) -> Option<&'a str> {
         self.0.reserve(list.len());
-        (0..list.len()).map(|i| list.id(i)).find(|id| !self.0.insert((self.1.hash_one(id), self.2.hash_one(id))))
+        let key = |i: usize, state: &RandomState| {
+            let mut h = state.build_hasher();
+            for segment in list.chain(i) {
+                segment.hash(&mut h);
+            }
+            list.id(i).hash(&mut h);
+            h.finish()
+        };
+        (0..list.len()).find(|&i| !self.0.insert((key(i, &self.1), key(i, &self.2)))).map(|i| list.id(i))
     }
 }
 
-/// API 0.9: reads a level, streaming its batches; a reload collects them and sends them sorted.
+/// The head of the level `folder`: its description – asked from the plugin on a visit (`first`) or when none is
+/// known, else as last answered – and the columns of its profile. `Err`: the message for the user (empty: the list
+/// left).
+fn head_of(folder: &Path, path: &str, first: bool, stop: &AtomicBool) -> Result<LevelHead, String> {
+    use crate::plugins::vfs::{address, levels, profiles};
+    let mut selected = Vec::new();
+    let known = if first { None } else { levels::get(path) };
+    let described = match known {
+        Some(described) => described,
+        None => {
+            let level = address::describe(folder, &|| stop.load(Ordering::Relaxed))?.unwrap_or_default();
+            selected = level.selected;
+            let described = levels::Described {
+                title: level.title,
+                address: level.address,
+                status: level.status,
+                profile: level.profile,
+            };
+            levels::set(path, described.clone());
+            described
+        }
+    };
+    let columns = profiles::of_level_named(folder, &described.profile).map(|p| p.columns.clone()).unwrap_or_default();
+    Ok(LevelHead { status: described.status, selected, columns, message: None })
+}
+
+/// API 0.9: describes and reads a level, streaming its batches; a reload collects them and sends them sorted.
 fn read_level(
     folder: &Path,
     reason: u32,
@@ -189,8 +225,15 @@ fn read_level(
         reason,
         ..ProvideRequest::default()
     };
-    let read = crate::plugins::vfs::reads::read(&client, parts.plugin, path, request);
-    let (mut ids, mut first) = (Ids::new(), true);
+    // Both requests go out at once; the description is short and comes first.
+    let read = crate::plugins::vfs::jobs::read(&client, parts.plugin, path, request);
+    let mut head = match head_of(folder, path, reason == filemar_plugin_api::abi::PROVIDE_FIRST, stop) {
+        Ok(head) => Some(head),
+        Err(text) if text.is_empty() => return,
+        Err(text) => return fail(text),
+    };
+    let described = head.clone().map(|h| LevelHead { selected: Vec::new(), ..h }).unwrap_or_default();
+    let mut ids = Ids::new();
     // A reload sends everything at once, sorted.
     let mut whole = sorted.map(|_| (EntryList::default(), None::<LevelHead>));
     loop {
@@ -203,49 +246,44 @@ fn read_level(
             Err(RecvTimeoutError::Disconnected) => return fail(not_listed()),
         };
         let (data, done) = match &*msg {
-            ReadMsg::Answer(Some(Provided::Pending)) => continue,
-            ReadMsg::Answer(Some(data)) => (data, true),
-            ReadMsg::Answer(None) => return fail(not_listed()),
-            ReadMsg::Batch { data, done } => (data, *done),
+            JobMsg::Answer(Some(Provided::Pending)) => continue,
+            JobMsg::Progress(progress) => {
+                let _ = tx.send(Msg::Progress(progress.clone()));
+                wake();
+                continue;
+            }
+            JobMsg::Answer(Some(data)) => (data, true),
+            JobMsg::Later { data: Some(data), done } => (data, *done),
+            JobMsg::Answer(None) | JobMsg::Later { data: None, .. } => return fail(not_listed()),
         };
         match data {
-            Provided::Entries(e) => {
-                if let Some(id) = ids.twice(&e.list) {
+            Provided::Entries(list) => {
+                if let Some(id) = ids.twice(list) {
                     return fail(filemar_core::tf!("The plugin “{}” listed the entry “{}” twice.", parts.plugin, id));
                 }
-                let head = first.then(|| LevelHead {
-                    status: e.status.clone(),
-                    selected: e.selected.clone(),
-                    address: e.address.clone(),
-                    title: e.title.clone(),
-                    columns: e.columns.clone(),
-                    message: None,
-                });
-                if let Some(head) = &head {
-                    crate::plugins::vfs::titles::set(path, &head.title, &head.address);
-                }
-                first = false;
                 match &mut whole {
-                    Some((list, kept)) => {
-                        list.append(e.list.clone());
+                    Some((all, kept)) => {
+                        all.append((**list).clone());
                         if head.is_some() {
-                            *kept = head;
+                            *kept = head.take();
                         }
                     }
                     None => {
-                        let Some(listing) = listing_of(&e.list, stop) else { return };
-                        let _ = tx.send(Msg::Level(LevelBatch { entries: e.list.clone(), head }));
+                        let Some(listing) = listing_of(list, stop) else { return };
+                        let _ = tx.send(Msg::Level(LevelBatch { entries: (**list).clone(), head: head.take() }));
                         let _ = tx.send(Msg::Batch(listing));
                         wake();
                     }
                 }
             }
             Provided::Message { text, command } => {
-                let head = LevelHead { message: Some((text.clone(), command.clone())), ..LevelHead::default() };
+                // The message joins what the level's description said.
+                let mut said = head.take().unwrap_or_else(|| described.clone());
+                said.message = Some((text.clone(), command.clone()));
                 match &mut whole {
-                    Some((list, kept)) => (*list, *kept) = (EntryList::default(), Some(head)),
+                    Some((all, kept)) => (*all, *kept) = (EntryList::default(), Some(said)),
                     None => {
-                        let _ = tx.send(Msg::Level(LevelBatch { entries: EntryList::default(), head: Some(head) }));
+                        let _ = tx.send(Msg::Level(LevelBatch { entries: EntryList::default(), head: Some(said) }));
                         let _ = tx.send(Msg::Batch(Listing::default()));
                         wake();
                     }
@@ -258,10 +296,18 @@ fn read_level(
             break;
         }
     }
-    if let Some((list, head)) = whole {
-        let Some(listing) = listing_of(&list, stop) else { return };
-        let _ = tx.send(Msg::Level(LevelBatch { entries: list, head }));
-        send_listing(listing, sorted, tx);
+    match whole {
+        Some((list, kept)) => {
+            let Some(listing) = listing_of(&list, stop) else { return };
+            let _ = tx.send(Msg::Level(LevelBatch { entries: list, head: kept.or(head) }));
+            send_listing(listing, sorted, tx);
+        }
+        // A level without entries still shows what its description says.
+        None if head.is_some() => {
+            let _ = tx.send(Msg::Level(LevelBatch { entries: EntryList::default(), head }));
+            let _ = tx.send(Msg::Batch(Listing::default()));
+        }
+        None => {}
     }
     let _ = tx.send(Msg::Done(Ok(())));
 }

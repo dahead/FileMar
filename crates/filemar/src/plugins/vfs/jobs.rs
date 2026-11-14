@@ -1,9 +1,10 @@
 //! Reads of levels of virtual file systems, shared by the lists that ask for the same level while it is read: the
-//! first list starts the read ([`ProviderClient::read`]), later ones join it and get every batch delivered so far,
-//! then the rest. A read is known by its level only while it runs. When the last list waiting for it leaves, the
-//! plugin hears `EVENT_FOLDER_CANCELLED`.
+//! first list starts the job ([`ProviderClient::job`]), later ones join it and get every answer delivered so far,
+//! then the rest (progress only as it comes). A read is known by its level only while it runs. When the last list
+//! waiting for it leaves, the plugin hears `EVENT_JOB_CANCELLED`. [`ask`] runs a job with one answer (the
+//! description of a level, an address).
 
-use filemar_plugin_host::client::{CallId, ProvideRequest, ProviderClient, ReadMsg};
+use filemar_plugin_host::client::{CallId, JobControl, JobMsg, ProvideRequest, Provided, ProviderClient};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -13,8 +14,8 @@ use std::time::Duration;
 struct Job {
     call: CallId,
     /// Everything delivered so far, for lists that join.
-    seen: Vec<Arc<ReadMsg>>,
-    waiting: Vec<(u64, Sender<Arc<ReadMsg>>)>,
+    seen: Vec<Arc<JobMsg>>,
+    waiting: Vec<(u64, Sender<Arc<JobMsg>>)>,
 }
 
 /// Running reads by level path.
@@ -27,7 +28,7 @@ fn with<R>(f: impl FnOnce(&mut HashMap<String, Job>) -> R) -> R {
 
 /// A list waiting for a read; dropping it leaves the read.
 pub struct Subscription {
-    rx: Receiver<Arc<ReadMsg>>,
+    rx: Receiver<Arc<JobMsg>>,
     path: String,
     id: u64,
     client: ProviderClient,
@@ -36,7 +37,7 @@ pub struct Subscription {
 impl Subscription {
     /// The next message; `Err(Timeout)` when none came within `wait`, `Err(Disconnected)` when the read ended
     /// without its last message (the plugin stopped).
-    pub fn next(&self, wait: Duration) -> Result<Arc<ReadMsg>, RecvTimeoutError> {
+    pub fn next(&self, wait: Duration) -> Result<Arc<JobMsg>, RecvTimeoutError> {
         self.rx.recv_timeout(wait)
     }
 }
@@ -52,7 +53,7 @@ impl Drop for Subscription {
             jobs.remove(&self.path).map(|job| job.call)
         });
         if let Some(call) = cancel {
-            self.client.cancel_read(call, std::mem::take(&mut self.path));
+            self.client.control_job(call, JobControl::Cancel);
         }
     }
 }
@@ -73,7 +74,7 @@ pub fn read(client: &ProviderClient, plugin: &str, path: &str, request: ProvideR
     if joined.is_some() {
         return subscription;
     }
-    let (call, answers) = client.read(plugin, request);
+    let (call, answers) = client.job(plugin, request);
     with(|jobs| jobs.insert(path.to_owned(), Job { call, seen: Vec::new(), waiting: vec![(id, tx)] }));
     let path = path.to_owned();
     let spawned = std::thread::Builder::new().name("vfs-read".into()).spawn(move || forward(&path, call, &answers));
@@ -84,17 +85,21 @@ pub fn read(client: &ProviderClient, plugin: &str, path: &str, request: ProvideR
 }
 
 /// Hands the read's messages to every list waiting for it until its last one.
-fn forward(path: &str, call: CallId, answers: &Receiver<ReadMsg>) {
+fn forward(path: &str, call: CallId, answers: &Receiver<JobMsg>) {
     for msg in answers {
         let last = match &msg {
-            ReadMsg::Answer(answer) => !matches!(answer, Some(filemar_plugin_host::client::Provided::Pending)),
-            ReadMsg::Batch { done, .. } => *done,
+            JobMsg::Answer(answer) => !matches!(answer, Some(Provided::Pending)),
+            JobMsg::Later { done, .. } => *done,
+            JobMsg::Progress(_) => false,
         };
+        let progress = matches!(msg, JobMsg::Progress(_));
         let msg = Arc::new(msg);
         let gone = with(|jobs| {
             let Some(job) = jobs.get_mut(path).filter(|j| j.call == call) else { return true };
             job.waiting.retain(|(_, tx)| tx.send(msg.clone()).is_ok());
-            job.seen.push(msg);
+            if !progress {
+                job.seen.push(msg);
+            }
             if last {
                 jobs.remove(path);
             }
@@ -110,4 +115,31 @@ fn forward(path: &str, call: CallId, answers: &Receiver<ReadMsg>) {
             jobs.remove(path);
         }
     });
+}
+
+/// How often a waiting [`ask`] looks whether its caller left.
+const POLL: Duration = Duration::from_millis(50);
+
+/// Runs a job of `plugin` that has one answer and waits for it – as long as the plugin needs (it may show a
+/// password form first): call it from a worker. `Ok(None)`: the plugin answered nothing; `Err`: it does not run,
+/// stopped, or `stop` became true (the plugin hears `EVENT_JOB_CANCELLED`).
+pub fn ask(
+    client: &ProviderClient,
+    plugin: &str,
+    request: ProvideRequest,
+    stop: &dyn Fn() -> bool,
+) -> Result<Option<Provided>, ()> {
+    let (call, answers) = client.job(plugin, request);
+    loop {
+        if stop() {
+            client.control_job(call, JobControl::Cancel);
+            return Err(());
+        }
+        match answers.recv_timeout(POLL) {
+            Ok(JobMsg::Answer(Some(Provided::Pending)) | JobMsg::Progress(_)) => {}
+            Ok(JobMsg::Answer(data) | JobMsg::Later { data, .. }) => return Ok(data),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return Err(()),
+        }
+    }
 }

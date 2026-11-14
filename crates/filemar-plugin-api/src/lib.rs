@@ -50,7 +50,7 @@ pub use host::{
     VirtualFolder, WindowAction, WindowInfo, wipe,
 };
 pub use provide::{DocLine, Document, LineStyle, ProvideReason, ProvideRequest, Provided, SpanStyle};
-pub use vfs::{Entries, Entry, EntryKind};
+pub use vfs::{Address, Entry, EntryKind, LevelInfo, Profile};
 
 /// Implementation details of [`export_plugin!`]; not part of the API.
 #[doc(hidden)]

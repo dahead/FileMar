@@ -23,7 +23,8 @@ pub struct FmNavigate {
     pub path: FmStr,
     /// `NAV_*`.
     pub target: u32,
-    /// Name of an item to select once the folder is shown; may be empty.
+    /// The item to select once the folder is shown; may be empty. From a plugin of API 0.9 its full path or entry
+    /// address ([`super::FmHostApi::entries_path`]); from an older one its name.
     pub select: FmStr,
 }
 

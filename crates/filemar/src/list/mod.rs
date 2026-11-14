@@ -21,7 +21,7 @@ mod grid;
 mod groups;
 mod keys;
 mod layout;
-mod level;
+pub mod level;
 mod links;
 mod loader;
 mod loader_vfs;
@@ -428,9 +428,19 @@ impl FileList {
 
     /// Selects these names once the running reload is done (new items from extract or compress).
     pub fn reselect_names(&mut self, names: Vec<String>) {
-        if !names.is_empty() {
-            self.reselect = Some(names);
+        if names.is_empty() {
+            return;
         }
+        // Entries of a virtual file system are named by their addresses (names are ambiguous there).
+        let is_address = |n: &String| filemar_core::virtual_folder::vfs_level(std::path::Path::new(n)).is_some();
+        if self.in_vfs_level() && names.iter().all(is_address) {
+            self.vfolder.reselect = Some(names);
+            if self.loader.is_none() {
+                self.apply_plugin_reselect();
+            }
+            return;
+        }
+        self.reselect = Some(names);
     }
 
     fn apply_reselect(&mut self, cx: &mut Context<Self>) {

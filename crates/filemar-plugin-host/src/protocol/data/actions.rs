@@ -51,7 +51,7 @@ pub struct FormField {
 /// with events).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Action {
-    /// `target`: `NAV_*`; `select`: an item name, may be empty.
+    /// `target`: `NAV_*`; `select`: an item's name, in a virtual file system its address; may be empty.
     Navigate {
         path: String,
         target: u32,

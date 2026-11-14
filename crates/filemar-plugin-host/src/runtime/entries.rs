@@ -1,16 +1,11 @@
 //! Copying the answers of virtual file systems (API 0.9) out of the plugin's memory: entries into the compact
-//! [`EntryList`], chains, messages and the columns of a level, checked against the ABI's limits.
+//! [`EntryList`], chains, messages and descriptions of levels, checked against the ABI's limits.
 
-use crate::protocol::{Entries, EntryList, EntryParts, Provided};
+use crate::protocol::{EntryList, EntryParts, Level, Provided};
 use filemar_plugin_api::abi::{
-    self, COLUMN_PLUGIN_PREFIX, ENTRIES_MAX, ENTRY_ALL, ENTRY_COLUMNS, ENTRY_OTHER, FmEntry, FmProvided, FmStr,
-    FmStrList,
+    self, CHAIN_MAX, ENTRIES_MAX, ENTRY_ALL, ENTRY_OTHER, FmEntry, FmLevel, FmProvided, FmStr, FmStrList,
+    PROFILE_COLUMNS_MAX,
 };
-
-/// Most segments of a chain.
-const MAX_SEGMENTS: usize = 4096;
-/// Most columns of a level.
-const MAX_COLUMNS: usize = 64;
 
 /// # Safety
 /// `s` must be valid for the call.
@@ -47,8 +42,10 @@ pub(crate) unsafe fn copy_entries(ptr: *const FmEntry, count: usize) -> Result<E
         }
         // SAFETY: forwarded.
         let cells = unsafe { e.cells.as_slice() };
-        if cells.len() > MAX_COLUMNS {
-            return Err(format!("an entry with more than {MAX_COLUMNS} cells"));
+        // SAFETY: forwarded.
+        let chain = unsafe { e.chain.as_slice() };
+        if cells.len() > PROFILE_COLUMNS_MAX || chain.len() > CHAIN_MAX {
+            return Err(format!("an entry with {} cells and a chain of {} segments", cells.len(), chain.len()));
         }
         // SAFETY: forwarded.
         let parts = unsafe {
@@ -57,8 +54,6 @@ pub(crate) unsafe fn copy_entries(ptr: *const FmEntry, count: usize) -> Result<E
                 label: text(e.label)?,
                 real_path: text(e.real_path)?,
                 icon: text(e.icon)?,
-                type_name: text(e.type_name)?,
-                tooltip: text(e.tooltip)?,
                 kind: e.kind as u8,
                 flags: e.flags as u8,
                 bytes: e.bytes,
@@ -68,20 +63,38 @@ pub(crate) unsafe fn copy_entries(ptr: *const FmEntry, count: usize) -> Result<E
         };
         // SAFETY: forwarded.
         let cells = cells.iter().map(|&c| unsafe { text(c) }).collect::<Result<Vec<_>, _>>()?;
-        list.push(parts, cells);
+        // SAFETY: forwarded.
+        let chain = chain.iter().map(|&c| unsafe { text(c) }).collect::<Result<Vec<_>, _>>()?;
+        list.push_deep(parts, cells, chain.into_iter());
     }
     Ok(list)
 }
 
-/// A column an answer may list: a built-in one or `plugin:` and an id (filemar checks that the column exists).
-fn valid_column(column: &str) -> bool {
-    match column.strip_prefix(COLUMN_PLUGIN_PREFIX) {
-        Some(id) => crate::valid_id(id),
-        None => ENTRY_COLUMNS.contains(&column),
+/// Copies the description of a chain.
+///
+/// # Safety
+/// `ptr` must be null or point to a description readable for the call, everything it points to as well.
+pub(crate) unsafe fn copy_level(ptr: *const FmLevel) -> Result<Level, String> {
+    // SAFETY: forwarded; `read_struct` checks the size.
+    let l = unsafe { abi::read_struct(ptr) }.ok_or("malformed level")?;
+    // SAFETY: forwarded.
+    unsafe {
+        let profile = text(l.profile)?;
+        if !profile.is_empty() && !crate::valid_id(profile) {
+            return Err(format!("malformed profile id {profile:?}"));
+        }
+        Ok(Level {
+            title: text(l.title)?.to_owned(),
+            address: text(l.address)?.to_owned(),
+            status: text(l.status)?.to_owned(),
+            profile: profile.to_owned(),
+            selected: texts(l.selected, ENTRIES_MAX)?,
+        })
     }
 }
 
-/// The answers of API 0.9 (`DATA_ENTRIES`, `DATA_PENDING`, `DATA_PATH`, `DATA_MESSAGE`); `None` for other kinds.
+/// The answers of API 0.9 (`DATA_ENTRIES`, `DATA_LEVEL`, `DATA_PENDING`, `DATA_PATH`, `DATA_MESSAGE`); `None` for
+/// other kinds.
 ///
 /// # Safety
 /// Everything `d` points to must be readable for the call.
@@ -89,22 +102,10 @@ pub(crate) unsafe fn copy(d: &FmProvided) -> Option<Result<Provided, String>> {
     // SAFETY: forwarded.
     let copied = unsafe {
         match d.kind {
-            abi::DATA_ENTRIES => (|| {
-                let columns = texts(d.columns, MAX_COLUMNS)?;
-                if let Some(bad) = columns.iter().find(|c| !valid_column(c)) {
-                    return Err(format!("unknown column {bad:?}"));
-                }
-                Ok(Provided::Entries(Box::new(Entries {
-                    list: copy_entries(d.entries, d.entry_count)?,
-                    status: text(d.caption)?.to_owned(),
-                    selected: texts(d.selected, ENTRIES_MAX)?,
-                    address: text(d.address)?.to_owned(),
-                    title: text(d.title)?.to_owned(),
-                    columns,
-                })))
-            })(),
+            abi::DATA_ENTRIES => copy_entries(d.entries, d.entry_count).map(|list| Provided::Entries(Box::new(list))),
+            abi::DATA_LEVEL => copy_level(d.level).map(|level| Provided::Level(Box::new(level))),
             abi::DATA_PENDING => Ok(Provided::Pending),
-            abi::DATA_PATH => texts(d.segments, MAX_SEGMENTS).map(Provided::Path),
+            abi::DATA_PATH => texts(d.segments, CHAIN_MAX).map(Provided::Path),
             abi::DATA_MESSAGE => (|| {
                 let command = text(d.command)?;
                 if !command.is_empty() && !crate::valid_id(command) {
@@ -123,29 +124,50 @@ mod tests {
     use super::*;
 
     #[test]
-    fn entries_are_copied_with_their_cells_and_bad_ones_refused() {
-        let cells = [FmStr::new("c")];
+    fn entries_are_copied_with_their_cells_and_chain_and_bad_ones_refused() {
+        let (cells, chain) = ([FmStr::new("c")], [FmStr::new("deep"), FmStr::new("")]);
         let entry = FmEntry {
             size: size_of::<FmEntry>(),
             id: FmStr::new("x"),
             label: FmStr::EMPTY,
             kind: abi::ENTRY_FOLDER,
-            flags: abi::ENTRY_HAS_SIZE,
+            flags: abi::ENTRY_HAS_SIZE | abi::ENTRY_HAS_CHILDREN,
             bytes: 7,
             modified: 0,
             created: 0,
             real_path: FmStr::EMPTY,
             icon: FmStr::EMPTY,
-            type_name: FmStr::new("Table"),
-            tooltip: FmStr::EMPTY,
             cells: FmStrList::new(&cells),
+            chain: FmStrList::new(&chain),
         };
         // SAFETY: `entry` and its strings live for the test.
         let list = unsafe { copy_entries(&entry, 1) }.unwrap();
         assert_eq!((list.id(0), list.label(0), list.cell(0, 0), list.meta(0).0), ("x", "x", "c", 7));
+        assert_eq!(list.chain(0).collect::<Vec<_>>(), ["deep", ""]);
+        assert_eq!(u32::from(list.flags(0)), abi::ENTRY_HAS_SIZE | abi::ENTRY_HAS_CHILDREN);
         let bad = FmEntry { kind: 9, ..entry };
         // SAFETY: as above.
         assert!(unsafe { copy_entries(&bad, 1) }.is_err());
-        assert!(valid_column("plugin:rows") && valid_column("size") && !valid_column("accessed"));
+    }
+
+    #[test]
+    fn a_level_is_copied_and_a_malformed_profile_id_refused() {
+        let selected = [FmStr::new("::Vfs:p/f/a")];
+        let level = FmLevel {
+            size: size_of::<FmLevel>(),
+            title: FmStr::new("T"),
+            address: FmStr::EMPTY,
+            status: FmStr::new("3 rows"),
+            profile: FmStr::new("table"),
+            selected: FmStrList::new(&selected),
+        };
+        // SAFETY: `level` and its strings live for the test.
+        let copied = unsafe { copy_level(&level) }.unwrap();
+        assert_eq!((copied.title.as_str(), copied.profile.as_str(), copied.selected.len()), ("T", "table", 1));
+        let bad = FmLevel { profile: FmStr::new("no spaces"), ..level };
+        // SAFETY: as above.
+        assert!(unsafe { copy_level(&bad) }.is_err());
+        // SAFETY: a null pointer.
+        assert!(unsafe { copy_level(std::ptr::null()) }.is_err());
     }
 }

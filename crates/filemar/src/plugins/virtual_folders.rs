@@ -2,7 +2,9 @@
 //! called (tabs, address bar, window title) and listing them – the list's loader asks the plugin for the items'
 //! paths on its worker thread (`PROVIDER_FOLDER`), never on the UI thread. The table is process-wide like the
 //! providers', so workers and title code read it without the UI. Since API 0.5 a folder can be editable
-//! (`VIRTUAL_EDITABLE`), preselect items and name a sort, grouping and view for its first show.
+//! (`VIRTUAL_EDITABLE`), preselect items and name a sort, grouping and view for its first show. A virtual file
+//! system (API 0.9, a folder with a scheme) leaves all that to the profiles of its levels
+//! ([`super::vfs::profiles`]).
 
 use filemar_core::virtual_folder::{self, PluginFolder};
 use filemar_plugin_api::abi::{PROVIDER_FOLDER, VIRTUAL_CACHE, VIRTUAL_EDITABLE, VIRTUAL_FOLDER_COLUMN};
@@ -98,7 +100,7 @@ fn find<'a>(t: &'a [Entry], parts: &PluginFolder<'_>) -> Option<&'a Entry> {
 /// The virtual folder `path` names, if its plugin registered it.
 pub fn info(path: &Path) -> Option<Info> {
     let parts = virtual_folder::plugin_folder(path)?;
-    read(|t| {
+    let mut info = read(|t| {
         let e = find(t, &parts)?;
         Some(Info {
             plugin: e.plugin.clone(),
@@ -115,7 +117,20 @@ pub fn info(path: &Path) -> Option<Info> {
             separator: e.folder.separator.clone(),
             cache: e.folder.flags & VIRTUAL_CACHE != 0,
         })
-    })
+    })?;
+    // A level's sort, grouping and view of its first show come from its profile.
+    if let Some(profile) = super::vfs::profiles::of_level(path) {
+        info.sort.clone_from(&profile.sort);
+        info.group_by.clone_from(&profile.group_by);
+        (info.sort_order, info.view) = (profile.sort_order, profile.view);
+    }
+    Some(info)
+}
+
+/// The id of the profile that virtual file system `path` gives the levels that name none.
+pub fn profile_id(path: &Path) -> Option<String> {
+    let parts = virtual_folder::plugin_folder(path)?;
+    read(|t| find(t, &parts).map(|e| e.folder.profile.clone()))
 }
 
 /// What a plugin lists in its virtual folder.
@@ -141,7 +156,7 @@ pub fn name(path: &Path) -> Option<String> {
     let parts = virtual_folder::plugin_folder(path)?;
     if parts.chain {
         // A level: the title its plugin gave it, else its last segment, else the folder's title.
-        let titled = super::vfs::titles::get(path.to_str()?).map(|n| n.title).filter(|t| !t.is_empty());
+        let titled = super::vfs::levels::title(path.to_str()?);
         let last = || filemar_core::chain::last(parts.argument).map(std::borrow::Cow::into_owned);
         let top = || info(path).map_or_else(|| parts.folder.to_owned(), |i| i.title);
         return Some(titled.or_else(last).unwrap_or_else(top));

@@ -2670,6 +2670,9 @@ msgstr "Das Plugin „{}“ konnte nicht gestartet werden: {}"
 msgid "The plugin “{}” could not open this address."
 msgstr "Das Plugin „{}“ konnte diese Adresse nicht öffnen."
 
+msgid "The plugin “{}” did not describe this folder."
+msgstr "Das Plugin „{}“ hat diesen Ordner nicht beschrieben."
+
 msgid "The plugin “{}” did not list this folder."
 msgstr "Das Plugin „{}“ hat diesen Ordner nicht aufgelistet."
 

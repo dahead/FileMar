@@ -112,6 +112,21 @@ impl FileList {
             text.push_str("  ·  ");
             text.push_str(self.virtual_status());
         }
+        // How far the plugin is with reading the shown level.
+        if let Some(progress) = self.vfolder.progress.as_ref().filter(|_| self.loader.is_some()) {
+            text.push_str("  ·  ");
+            if progress.fraction >= 0.0 {
+                text.push_str(&format!("{} %", (progress.fraction * 100.0).floor() as u32));
+            } else if progress.total > 0 {
+                text.push_str(&filemar_core::tf!("{} of {}", progress.done, progress.total));
+            } else {
+                text.push_str(filemar_core::i18n::t("Loading …"));
+            }
+            if !progress.item.is_empty() {
+                text.push_str("  ");
+                text.push_str(&progress.item);
+            }
+        }
         let Some(marks) = Shared::get(cx).plugins.folders.get(&self.folder) else { return };
         for status in marks.statuses() {
             text.push_str("  ·  ");

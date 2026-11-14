@@ -116,11 +116,21 @@ impl FileList {
         self.body.contains(at).then(|| at.to_point())
     }
 
-    /// The focused item for previews: the cursor if it is selected, else the first selected item.
+    /// The cursor if it is selected, else the first selected item.
+    fn focused_item(&self) -> Option<u32> {
+        self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next())
+    }
+
+    /// The path of the focused item as plugins are told it: an entry of a virtual file system by its address.
+    pub fn focused_path(&self) -> Option<PathBuf> {
+        self.focused_item().map(|item| self.item_path(item as usize))
+    }
+
+    /// The focused item for previews.
     pub fn current_item(&self) -> Option<(PathBuf, bool)> {
-        let item =
-            self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next())?;
-        // An entry of a virtual file system has nothing on the disk to preview (its plugin's previews: 26.3).
+        let item = self.focused_item()?;
+        // An entry of a virtual file system has nothing on the disk to preview (its plugin's previews come with
+        // the look of entries).
         if self.is_virtual_entry(item as usize) {
             return None;
         }
@@ -208,11 +218,11 @@ impl FileList {
     /// Shows the parent folder with the folder we came from selected.
     pub fn go_up(&mut self, cx: &mut Context<Self>) {
         let Some(parent) = filemar_core::virtual_folder::parent(&self.folder, true) else { return };
-        if let Some(level) = filemar_core::virtual_folder::vfs_level(&self.folder) {
-            // The level we came from is an entry of its parent: selected there by its id.
-            let id = filemar_core::chain::last(level.argument).map(std::borrow::Cow::into_owned);
+        if filemar_core::virtual_folder::vfs_level(&self.folder).is_some() {
+            // The level we came from is an entry of its parent: selected there by its address, the level's path.
+            let came_from = self.folder.to_str().map(str::to_owned);
             self.navigate(parent, cx);
-            self.vfolder.reselect = id.map(|id| vec![id]);
+            self.vfolder.reselect = came_from.map(|address| vec![address]);
             if self.loader.is_none() {
                 self.apply_plugin_reselect();
             }
@@ -267,29 +277,50 @@ impl FileList {
         cx.notify();
     }
 
-    /// The selected items' paths (or the folder itself if nothing is selected) as text in `format`.
-    pub fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
-        // An entry of a virtual file system is copied as its address (the level's, its separator, its id).
-        let address = |i: usize| {
-            let id = self.entry_id(i).filter(|_| self.real_path(i).is_none())?;
-            crate::plugins::vfs::address::entry_address(&self.folder, id)
-        };
-        let mut paths: Vec<String> = self
-            .sel
-            .in_order(&self.view)
-            .map(|i| address(i as usize).unwrap_or_else(|| self.item_path(i as usize).to_string_lossy().into_owned()))
-            .collect();
+    /// The selected items' paths (or the folder itself if nothing is selected), and for each entry of a virtual
+    /// file system among them its index in that list with its address: its text is its plugin's to say.
+    fn selected_path_texts(&self) -> (Vec<String>, Vec<(usize, PathBuf)>) {
+        let mut entries = Vec::new();
+        let mut paths: Vec<String> = Vec::new();
+        for i in self.sel.in_order(&self.view) {
+            let path = self.item_path(i as usize);
+            if self.is_virtual_entry(i as usize) {
+                entries.push((paths.len(), path.clone()));
+            }
+            paths.push(path.to_string_lossy().into_owned());
+        }
         if paths.is_empty() {
             let shown = crate::plugins::vfs::address::display(&self.folder);
             paths.push(shown.unwrap_or_else(|| self.folder.to_string_lossy().into_owned()));
         }
-        let style = filemar_core::copy_path::PathStyle::native();
-        filemar_core::copy_path::format_paths(paths.iter().map(String::as_str), format, style)
+        (paths, entries)
     }
 
-    /// Copies the selected paths in `format` to the clipboard.
+    /// Copies the selected paths in `format` to the clipboard. An entry of a virtual file system is copied as the
+    /// address its plugin gives it (asked on a worker), else its scheme, `://` and its segments.
     pub fn copy_paths(&self, format: filemar_core::copy_path::PathFormat, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(self.selected_paths_as(format)));
+        let (mut paths, entries) = self.selected_path_texts();
+        let write = move |paths: &[String], cx: &mut gpui::App| {
+            let style = filemar_core::copy_path::PathStyle::native();
+            let text = filemar_core::copy_path::format_paths(paths.iter().map(String::as_str), format, style);
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        };
+        if entries.is_empty() {
+            return write(&paths, cx);
+        }
+        let asked = cx.background_executor().spawn(async move {
+            let text = |(at, path): (usize, PathBuf)| (at, crate::plugins::vfs::address::entry_text(&path));
+            entries.into_iter().map(text).collect::<Vec<_>>()
+        });
+        cx.spawn(async move |_, cx| {
+            for (at, text) in asked.await {
+                if let Some(text) = text {
+                    paths[at] = text;
+                }
+            }
+            cx.update(|cx| write(&paths, cx));
+        })
+        .detach();
     }
 
     /// Switches the view and remembers it for this folder (saved in the settings).

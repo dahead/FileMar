@@ -25,6 +25,7 @@ impl Plugins {
                 self.settings.withdraw(&plugin, &ids);
                 self.places.withdraw(&plugin, &ids);
                 virtual_folders::remove(&plugin, Some(&ids));
+                super::vfs::profiles::remove(&plugin, Some(&ids));
                 self.images_changed |= providers::remove(&plugin, Some(&ids));
                 return Some(Notice::Repaint);
             }
@@ -61,6 +62,16 @@ impl Plugins {
             HostEvent::CallDone { call, ok } => return self.call_done(call, ok),
             HostEvent::EntriesChanged { plugin, path, added, changed, removed } => {
                 return Some(Notice::EntriesChanged { plugin, path, added, changed, removed });
+            }
+            HostEvent::LevelChanged { plugin, path, level } => {
+                let described = super::vfs::levels::Described {
+                    title: level.title,
+                    address: level.address,
+                    status: level.status,
+                    profile: level.profile,
+                };
+                super::vfs::levels::set(&path, described);
+                return Some(Notice::LevelChanged { plugin, path: Some(path), selected: level.selected });
             }
             HostEvent::Query { plugin, query, request } => return Some(Notice::Query { plugin, query, request }),
             HostEvent::Action { plugin, action } => return Some(Notice::Action { plugin, action }),
@@ -102,6 +113,8 @@ impl Plugins {
         self.folders.remove_plugin(plugin);
         self.places.remove_plugin(plugin);
         virtual_folders::remove(plugin, None);
+        super::vfs::profiles::remove(plugin, None);
+        super::vfs::levels::forget(plugin);
         self.notes.remove_plugin(plugin);
         self.images_changed |= providers::remove(plugin, None);
     }
@@ -115,6 +128,7 @@ impl Plugins {
         self.folders.clear_all();
         self.places.clear();
         virtual_folders::clear();
+        super::vfs::profiles::clear();
         self.notes.progress.clear();
         self.images_changed |= providers::clear();
     }
@@ -130,6 +144,10 @@ impl Plugins {
             Contribution::Provider(p) => self.images_changed |= providers::add(plugin, p),
             Contribution::Setting(s) => self.settings.add(plugin, s),
             Contribution::SidebarSection { id, title } => self.places.add_section(plugin, id, title),
+            Contribution::Profile(profile) => {
+                super::vfs::profiles::set(plugin, profile);
+                return Some(Notice::LevelChanged { plugin: plugin.to_owned(), path: None, selected: Vec::new() });
+            }
             Contribution::VirtualFolder(v) => {
                 let scheme = v.scheme.clone();
                 if let Err(owner) = virtual_folders::add(plugin, v) {

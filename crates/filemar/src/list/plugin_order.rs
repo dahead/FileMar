@@ -48,13 +48,25 @@ pub(super) fn key_of<'a>(
     item: u32,
 ) -> Cow<'a, str> {
     let i = item as usize;
-    match in_plugin_folder && i < level.entries.len() {
-        // In a virtual folder an item is named by its real path, else (a virtual file system) by its id.
-        true => {
-            Cow::Borrowed(Some(level.entries.real_path(i)).filter(|p| !p.is_empty()).unwrap_or(level.entries.id(i)))
-        }
-        false => Cow::Borrowed(listing.name(i)),
+    if !in_plugin_folder || i >= level.entries.len() {
+        return Cow::Borrowed(listing.name(i));
     }
+    // In a virtual folder an item is named by its real path. An entry of a virtual file system without one is
+    // named by its address, kept as what follows its level there: for most entries that is their id as it is.
+    let (entries, real) = (&level.entries, level.entries.real_path(i));
+    if !real.is_empty() {
+        return Cow::Borrowed(real);
+    }
+    let id = entries.id(i);
+    if !entries.has_chain(i) && filemar_core::chain::is_plain(id) {
+        return Cow::Borrowed(id);
+    }
+    let mut rest = String::new();
+    for segment in entries.chain(i).chain([id]) {
+        filemar_core::chain::push(&mut rest, segment);
+    }
+    rest.remove(0);
+    Cow::Owned(rest)
 }
 
 impl FileList {

@@ -30,7 +30,15 @@ pub(super) unsafe extern "C" fn navigate(host: *mut c_void, navigate: *const FmN
             if path.is_empty() || n.target > NAV_SECOND {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
-            ctx.act(Action::Navigate { path: path.to_owned(), target: n.target, select: text(n.select)?.to_owned() });
+            // filemar selects by name in a real folder and by address in a virtual file system: a plugin of API
+            // 0.9 names the item by its full path or its address, an older one by its name.
+            let select = text(n.select)?;
+            let is_address = filemar_core::virtual_folder::vfs_level(std::path::Path::new(select)).is_some();
+            let select = match std::path::Path::new(select).file_name().and_then(|name| name.to_str()) {
+                Some(name) if ctx.api_minor >= 9 && !is_address => name,
+                _ => select,
+            };
+            ctx.act(Action::Navigate { path: path.to_owned(), target: n.target, select: select.to_owned() });
             Ok(())
         })()
     })
@@ -55,7 +63,7 @@ pub(super) unsafe extern "C" fn open(host: *mut c_void, path: FmStr) -> FmStatus
             if path.is_empty() {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
-            ctx.act(Action::Open(path.to_owned()));
+            ctx.act(Action::Open(super::args::real(path)?.to_owned()));
             Ok(())
         })()
     })

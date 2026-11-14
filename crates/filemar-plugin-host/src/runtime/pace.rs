@@ -1,5 +1,5 @@
 //! Paces the messages a plugin may send as fast as it likes but that only show its newest state: progress updates
-//! (per progress card) and status bar item texts (per item). The first goes out at once; those that follow within
+//! (per progress card), the progress of jobs (per job) and status bar item texts (per item). The first goes out at once; those that follow within
 //! [`INTERVAL`] are merged, and the newest goes out when the interval ends – so filemar redraws for them at most
 //! ten times a second, and the last state always arrives. Runs in the host's writer thread ([`super::spawn_writer`]).
 
@@ -14,6 +14,7 @@ pub const INTERVAL: Duration = Duration::from_millis(100);
 enum Key {
     Progress(PluginKey, u64),
     Status(PluginKey, String),
+    Job(PluginKey, u64),
 }
 
 /// A key's state: when its last message went out, and the newest one waiting for the end of the interval.
@@ -31,6 +32,7 @@ fn key_of(message: &FromHost) -> Option<Key> {
     match message {
         FromHost::Act { plugin, action: Action::ProgressUpdate { id, .. } } => Some(Key::Progress(*plugin, *id)),
         FromHost::Act { plugin, action: Action::StatusItem { id, .. } } => Some(Key::Status(*plugin, id.clone())),
+        FromHost::JobProgress { plugin, job, .. } => Some(Key::Job(*plugin, *job)),
         _ => None,
     }
 }
@@ -71,10 +73,20 @@ impl Pacer {
             FromHost::Act { plugin, action: Action::ProgressEnd(id) } => {
                 self.slots.remove(&Key::Progress(*plugin, *id));
             }
+            // The job's answer overtakes no progress, and progress of an ended job is not shown any more.
+            FromHost::JobAnswer { plugin, job, done, .. } => {
+                let key = Key::Job(*plugin, *job);
+                if *done {
+                    self.slots.remove(&key);
+                } else if let Some(slot) = self.slots.get_mut(&key) {
+                    out.extend(slot.waiting.take());
+                }
+            }
             // Its items may be withdrawn or registered again: what waits goes out first, in its place.
             FromHost::Contribute { plugin, .. } | FromHost::Withdraw { plugin, .. } | FromHost::Unloaded { plugin } => {
                 let plugin = *plugin;
-                let mine = |k: &Key| matches!(k, Key::Progress(p, _) | Key::Status(p, _) if *p == plugin);
+                let mine =
+                    |k: &Key| matches!(k, Key::Progress(p, _) | Key::Status(p, _) | Key::Job(p, _) if *p == plugin);
                 self.slots.retain(|k, slot| {
                     if mine(k) {
                         out.extend(slot.waiting.take());

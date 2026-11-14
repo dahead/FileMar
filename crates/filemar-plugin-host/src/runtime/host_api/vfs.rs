@@ -1,10 +1,13 @@
-//! API 0.9: virtual file systems – naming levels, batches and addresses that come later, changed entries, the
+//! API 0.9: virtual file systems – naming levels and entries, profiles, changed entries and descriptions, the
 //! levels filemar holds.
 
-use super::{context, id, status, text};
-use crate::protocol::{Contribution, EntryList, FromHost, Provided, Query, Reply};
+use super::{context, id, optional_id, read, status, text};
+use crate::protocol::{Contribution, EntryList, FromHost, LogLevel, Profile, Query, Reply};
 use filemar_core::virtual_folder;
-use filemar_plugin_api::abi::{FmEntry, FmProvided, FmStatus, FmStr, FmStrList, FmStrListSink, FmStrSink};
+use filemar_plugin_api::abi::{
+    self, FmAddress, FmAddressSink, FmEntry, FmLevel, FmProfile, FmStatus, FmStr, FmStrList, FmStrListSink, FmStrSink,
+    PROFILE_COLUMNS_MAX, SORT_DESCENDING, VIEW_LARGE_ICONS,
+};
 use std::ffi::c_void;
 
 /// Whether `scheme` may name a virtual file system: a lowercase ASCII letter, then letters, digits, `+`, `-` and
@@ -42,63 +45,94 @@ pub(super) unsafe extern "C" fn entries_path(
     })
 }
 
-/// Copies an answer of a plugin (`DATA_ENTRIES`, `DATA_MESSAGE`, `DATA_PATH`, `DATA_ERROR`), logging what is wrong.
-///
-/// # Safety
-/// `data` must be null or valid for the call.
-unsafe fn answer(ctx: &super::HostContext, data: *const FmProvided) -> Result<Provided, FmStatus> {
-    // SAFETY: forwarded.
-    match unsafe { crate::runtime::provide::copy(data) } {
-        Ok(Some(provided)) => Ok(provided),
-        Ok(None) => Err(FmStatus::INVALID_ARGUMENT),
-        Err(e) => {
-            ctx.log(crate::protocol::LogLevel::Error, format!("answer of a virtual file system: {e}"));
-            Err(FmStatus::INVALID_ARGUMENT)
-        }
-    }
+/// Whether `path` is a level or an entry of one of `ctx`'s virtual file systems.
+fn own(ctx: &super::HostContext, path: &str) -> bool {
+    virtual_folder::vfs_level(std::path::Path::new(path)).is_some_and(|p| p.plugin == ctx.id)
 }
 
-pub(super) unsafe extern "C" fn set_entries(
+pub(super) unsafe extern "C" fn entries_address(
     host: *mut c_void,
-    job: u64,
-    batch: *const FmProvided,
-    done: u32,
+    path: FmStr,
+    user: *mut c_void,
+    sink: FmAddressSink,
 ) -> FmStatus {
-    // SAFETY: our pointer and an answer valid for the call (ABI contract).
+    // SAFETY: our pointer, a borrowed string and the plugin's sink (ABI contract).
     status(unsafe {
         (|| {
-            let ctx = context(host);
-            let data = answer(ctx, batch)?;
-            if !matches!(data, Provided::Entries(_) | Provided::Message { .. } | Provided::Error(_)) {
-                return Err(FmStatus::INVALID_ARGUMENT);
-            }
-            let done = done != 0 || !matches!(data, Provided::Entries(_));
-            if !ctx.job_is_open(job) {
-                return Err(FmStatus::NOT_FOUND);
-            }
-            if done {
-                ctx.close_job(job);
-            }
-            ctx.send(FromHost::Entries { plugin: ctx.plugin, job, data, done });
+            let (ctx, path) = (context(host), text(path)?);
+            let level = virtual_folder::vfs_level(std::path::Path::new(path)).filter(|p| p.plugin == ctx.id);
+            let level = level.ok_or(FmStatus::NOT_FOUND)?;
+            let segments: Vec<_> = filemar_core::chain::segments(level.argument).collect();
+            let list: Vec<FmStr> = segments.iter().map(|s| FmStr::new(s)).collect();
+            let address = FmAddress {
+                size: size_of::<FmAddress>(),
+                folder: FmStr::new(level.folder),
+                segments: FmStrList::new(&list),
+            };
+            sink(user, &address);
             Ok(())
         })()
     })
 }
 
-pub(super) unsafe extern "C" fn resolved(host: *mut c_void, job: u64, data: *const FmProvided) -> FmStatus {
-    // SAFETY: as `set_entries`.
+pub(super) unsafe extern "C" fn register_profile(host: *mut c_void, profile: *const FmProfile) -> FmStatus {
+    // SAFETY: our pointer and a profile valid for the call (ABI contract); `size` is checked by `read`.
     status(unsafe {
         (|| {
-            let ctx = context(host);
-            let data = answer(ctx, data)?;
-            if !matches!(data, Provided::Path(_) | Provided::Error(_)) {
+            let (ctx, p) = (context(host), read(profile)?);
+            let columns = p.columns.as_slice();
+            if columns.len() > PROFILE_COLUMNS_MAX || p.sort_order > SORT_DESCENDING || p.view > VIEW_LARGE_ICONS {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
-            if !ctx.job_is_open(job) {
+            let columns = columns.iter().map(|&c| text(c).map(str::to_owned)).collect::<Result<Vec<_>, _>>()?;
+            let (sort, group_by) = (text(p.sort)?, optional_id(p.group_by)?);
+            let mut registry = ctx.registry();
+            let own_column = |id: &str| matches!(registry.get(id), Some(Contribution::Column(_)));
+            let known = |column: &String| match column.strip_prefix(abi::COLUMN_PLUGIN_PREFIX) {
+                Some(id) => own_column(id),
+                None => abi::ENTRY_COLUMNS.contains(&column.as_str()),
+            };
+            if !columns.iter().all(known) || (!group_by.is_empty() && !own_column(group_by)) {
                 return Err(FmStatus::NOT_FOUND);
             }
-            ctx.close_job(job);
-            ctx.send(FromHost::Resolved { plugin: ctx.plugin, job, data });
+            if !sort.is_empty() && !columns.iter().any(|c| c == sort) {
+                return Err(FmStatus::INVALID_ARGUMENT);
+            }
+            let profile = Profile {
+                id: id(p.id)?.to_owned(),
+                columns,
+                sort: sort.to_owned(),
+                sort_order: p.sort_order,
+                group_by: group_by.to_owned(),
+                view: p.view,
+            };
+            // A profile of this id is replaced; anything else under the id keeps it.
+            let contribution = Contribution::Profile(profile);
+            match registry.get(contribution.id()) {
+                Some(Contribution::Profile(_)) => registry.replace(contribution.clone()),
+                None if !registry.contains(contribution.id()) => registry.add(&[], contribution.clone()),
+                _ => return Err(FmStatus::DUPLICATE_ID),
+            }
+            // Sent while holding the lock, so a racing `unregister` cannot overtake it.
+            ctx.send(FromHost::Contribute { plugin: ctx.plugin, contribution });
+            Ok(())
+        })()
+    })
+}
+
+pub(super) unsafe extern "C" fn level_changed(host: *mut c_void, path: FmStr, level: *const FmLevel) -> FmStatus {
+    // SAFETY: our pointer, a borrowed string and a description valid for the call (ABI contract).
+    status(unsafe {
+        (|| {
+            let (ctx, path) = (context(host), text(path)?);
+            if !own(ctx, path) {
+                return Err(FmStatus::NOT_FOUND);
+            }
+            let level = crate::runtime::entries::copy_level(level).map_err(|e| {
+                ctx.log(LogLevel::Error, format!("level_changed: {e}"));
+                FmStatus::INVALID_ARGUMENT
+            })?;
+            ctx.send(FromHost::LevelChanged { plugin: ctx.plugin, path: path.to_owned(), level });
             Ok(())
         })()
     })
@@ -117,13 +151,12 @@ pub(super) unsafe extern "C" fn entries_changed(
     status(unsafe {
         (|| {
             let (ctx, path) = (context(host), text(path)?);
-            let own = virtual_folder::plugin_folder(std::path::Path::new(path)).is_some_and(|p| p.plugin == ctx.id);
-            if !own {
+            if !own(ctx, path) {
                 return Err(FmStatus::NOT_FOUND);
             }
             let copy = |ptr, count| -> Result<EntryList, FmStatus> {
                 crate::runtime::entries::copy_entries(ptr, count).map_err(|e| {
-                    ctx.log(crate::protocol::LogLevel::Error, format!("entries_changed: {e}"));
+                    ctx.log(LogLevel::Error, format!("entries_changed: {e}"));
                     FmStatus::INVALID_ARGUMENT
                 })
             };

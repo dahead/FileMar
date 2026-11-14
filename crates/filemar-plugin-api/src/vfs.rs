@@ -1,7 +1,8 @@
-//! Virtual file systems in the Rust SDK (API 0.9, [`crate::abi::vfs`]): the entries of a level ([`Entry`],
-//! [`Entries`]) and turning them into the ABI's structs.
+//! Virtual file systems in the Rust SDK (API 0.9, [`crate::abi::vfs`]): the entries of a level ([`Entry`]), its
+//! description ([`LevelInfo`]), profiles ([`Profile`]), addresses ([`Address`]) and turning them into the ABI's
+//! structs.
 
-use crate::abi::{self, FmEntry, FmStr, FmStrList};
+use crate::abi::{self, FmEntry, FmLevel, FmStr, FmStrList};
 
 /// What an entry is ([`crate::abi::FmEntry::kind`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,7 +19,7 @@ pub enum EntryKind {
 /// One entry of a level; see [`crate::abi::FmEntry`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entry {
-    /// Unique in its level and stable across restarts; any string.
+    /// Unique in its level together with `chain` and stable across restarts; any string.
     pub id: String,
     /// The shown name; empty: the id.
     pub label: String,
@@ -33,11 +34,13 @@ pub struct Entry {
     pub real_path: String,
     /// Id of one of the plugin's icons; empty: by the extension, a folder icon for folders.
     pub icon: String,
-    /// The Type column's text; empty: filemar's.
-    pub type_name: String,
-    pub tooltip: String,
-    /// Texts of the plugin's own columns the answer lists, in their order.
+    /// Texts of the plugin's own columns the level's profile lists, in their order.
     pub cells: Vec<String>,
+    /// The segments between the asked level and the entry when it lies deeper (a search match); empty: in the
+    /// level. Its address is the level, this chain and its id.
+    pub chain: Vec<String>,
+    /// The entry has children the navigation pane's tree can show.
+    pub has_children: bool,
 }
 
 impl Entry {
@@ -52,36 +55,84 @@ impl Entry {
     }
 }
 
-/// The entries of a level ([`crate::Provided::Entries`]) or a batch of them ([`crate::Host::set_entries`]).
+/// The description of a chain ([`crate::Provided::Level`], [`crate::Host::level_changed`]); see
+/// [`crate::abi::FmLevel`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Entries {
-    pub entries: Vec<Entry>,
-    /// The status bar text; may be empty.
-    pub status: String,
-    /// Ids of entries to select once shown (usually only for [`crate::ProvideReason::First`]).
-    pub selected: Vec<String>,
+pub struct LevelInfo {
+    /// Its name (tab, window title, breadcrumb); empty: its last segment, else the folder's title.
+    pub title: String,
     /// The address bar's text; empty: the scheme, `://` and the segments joined by the folder's separator.
     pub address: String,
-    /// The level's name (tab, window title, breadcrumb); empty: its last segment, else the folder's title.
-    pub title: String,
-    /// The shown columns in their order: `"name"`, `"size"`, `"modified"`, `"created"`, `"type"` and
-    /// `"plugin:<id>"` for the plugin's own; empty: none.
-    pub columns: Vec<String>,
+    /// The status bar text; may be empty.
+    pub status: String,
+    /// Id of one of the plugin's profiles; empty: the folder's.
+    pub profile: String,
+    /// Addresses of entries ([`crate::Host::entries_path`]) to select; empty: the selection stays.
+    pub selected: Vec<String>,
+}
+
+/// What a level offers ([`crate::Host::register_profile`]); see [`crate::abi::FmProfile`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Profile<'a> {
+    pub id: &'a str,
+    /// The shown columns in their order: `"name"`, `"size"`, `"modified"`, `"created"`, `"type"`, `"folder"` and
+    /// `"plugin:<id>"` for the plugin's own.
+    pub columns: &'a [&'a str],
+    /// The sort column on the first show of a level with this profile (one of `columns`); empty: the list's.
+    pub sort: &'a str,
+    pub descending: bool,
+    /// The id of one of the plugin's columns to group by on that first show; empty: the list's grouping.
+    pub group_by: &'a str,
+    /// The view on that first show; `None`: the list's.
+    pub view: Option<crate::View>,
+}
+
+/// What a path of the plugin's virtual file systems names ([`crate::Host::address`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Address {
+    /// The id of the virtual folder.
+    pub folder: String,
+    /// A level's segments, or an entry's with its id last.
+    pub segments: Vec<String>,
+}
+
+/// The ABI form of a description; holds the borrowed list, so it must outlive the [`FmLevel`].
+pub(crate) struct RawLevel {
+    _selected: Vec<FmStr>,
+    pub level: FmLevel,
+}
+
+/// Borrows `level` as an [`FmLevel`].
+pub(crate) fn raw_level(level: &LevelInfo) -> RawLevel {
+    let selected: Vec<FmStr> = level.selected.iter().map(|s| FmStr::new(s)).collect();
+    let raw = FmLevel {
+        size: size_of::<FmLevel>(),
+        title: FmStr::new(&level.title),
+        address: FmStr::new(&level.address),
+        status: FmStr::new(&level.status),
+        profile: FmStr::new(&level.profile),
+        // The vector moves into `RawLevel` unchanged, so its buffer stays where it is.
+        selected: FmStrList::new(&selected),
+    };
+    RawLevel { _selected: selected, level: raw }
 }
 
 /// The ABI form of entries; holds the borrowed lists of cells, so it must outlive the [`FmEntry`]s.
 pub(crate) struct RawEntries {
     _cells: Vec<Vec<FmStr>>,
+    _chains: Vec<Vec<FmStr>>,
     pub entries: Vec<FmEntry>,
 }
 
 /// Borrows `entries` as [`FmEntry`]s.
 pub(crate) fn raw_entries(entries: &[Entry]) -> RawEntries {
-    let cells: Vec<Vec<FmStr>> = entries.iter().map(|e| e.cells.iter().map(|c| FmStr::new(c)).collect()).collect();
+    let strs = |list: &[String]| -> Vec<FmStr> { list.iter().map(|c| FmStr::new(c)).collect() };
+    let cells: Vec<Vec<FmStr>> = entries.iter().map(|e| strs(&e.cells)).collect();
+    let chains: Vec<Vec<FmStr>> = entries.iter().map(|e| strs(&e.chain)).collect();
     let raw = entries
         .iter()
-        .zip(&cells)
-        .map(|(e, cells)| {
+        .zip(cells.iter().zip(&chains))
+        .map(|(e, (cells, chain))| {
             let has = |on: bool, flag: u32| if on { flag } else { 0 };
             FmEntry {
                 size: size_of::<FmEntry>(),
@@ -91,20 +142,20 @@ pub(crate) fn raw_entries(entries: &[Entry]) -> RawEntries {
                 flags: has(e.hidden, abi::ENTRY_HIDDEN)
                     | has(e.size.is_some(), abi::ENTRY_HAS_SIZE)
                     | has(e.modified.is_some(), abi::ENTRY_HAS_MODIFIED)
-                    | has(e.created.is_some(), abi::ENTRY_HAS_CREATED),
+                    | has(e.created.is_some(), abi::ENTRY_HAS_CREATED)
+                    | has(e.has_children, abi::ENTRY_HAS_CHILDREN),
                 bytes: e.size.unwrap_or(0),
                 modified: e.modified.unwrap_or(0),
                 created: e.created.unwrap_or(0),
                 real_path: FmStr::new(&e.real_path),
                 icon: FmStr::new(&e.icon),
-                type_name: FmStr::new(&e.type_name),
-                tooltip: FmStr::new(&e.tooltip),
-                // The vector of cells moves into `RawEntries` unchanged, so its buffer stays where it is.
+                // The vectors of cells and chains move into `RawEntries` unchanged, so their buffers stay.
                 cells: FmStrList::new(cells),
+                chain: FmStrList::new(chain),
             }
         })
         .collect();
-    RawEntries { _cells: cells, entries: raw }
+    RawEntries { _cells: cells, _chains: chains, entries: raw }
 }
 
 #[cfg(test)]
@@ -152,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn entries_reach_the_abi_with_their_flags_and_cells() {
+    fn entries_reach_the_abi_with_their_flags_cells_and_chain() {
         let entry = Entry {
             id: "id/1".into(),
             label: "One".into(),
@@ -160,27 +211,24 @@ mod tests {
             size: Some(5),
             created: Some(-3),
             cells: vec!["x".into(), "y".into()],
+            chain: vec!["deep".into(), "er".into()],
+            has_children: true,
             ..Entry::default()
         };
-        let entries = Entries {
-            entries: vec![entry, Entry::file("two")],
-            columns: vec!["name".into(), "plugin:c".into()],
-            title: "Level".into(),
-            ..Entries::default()
-        };
-        let seen = with_raw(&Provided::Entries(entries), |raw: &FmProvided| {
+        let seen = with_raw(&Provided::Entries(vec![entry, Entry::file("two")]), |raw: &FmProvided| {
             // SAFETY: `raw` and what it points to live for this closure.
             unsafe {
                 let list: Vec<FmEntry> = abi::elements(raw.entries, raw.entry_count).unwrap().collect();
                 let first = list[0];
                 assert_eq!((text(first.id), text(first.label), first.kind), ("id/1".into(), "One".into(), 1));
-                assert_eq!(first.flags, abi::ENTRY_HAS_SIZE | abi::ENTRY_HAS_CREATED);
+                assert_eq!(first.flags, abi::ENTRY_HAS_SIZE | abi::ENTRY_HAS_CREATED | abi::ENTRY_HAS_CHILDREN);
                 assert_eq!((first.bytes, first.created, texts(first.cells)), (5, -3, vec!["x".into(), "y".into()]));
-                assert_eq!(list[1].flags, 0);
-                (raw.kind, texts(raw.columns), text(raw.title))
+                assert_eq!(texts(first.chain), ["deep", "er"]);
+                assert_eq!((list[1].flags, list[1].chain.len), (0, 0));
+                raw.kind
             }
         });
-        assert_eq!(seen, Some((abi::DATA_ENTRIES, vec!["name".into(), "plugin:c".into()], "Level".into())));
+        assert_eq!(seen, Some(abi::DATA_ENTRIES));
         let path = with_raw(&Provided::Path(vec!["a".into(), String::new()]), |raw| {
             // SAFETY: as above.
             (raw.kind, unsafe { texts(raw.segments) })
@@ -190,5 +238,32 @@ mod tests {
         // SAFETY: as above.
         let message = with_raw(&message, |raw| unsafe { (raw.kind, text(raw.caption), text(raw.command)) });
         assert_eq!(message, Some((abi::DATA_MESSAGE, "Not connected".into(), "connect".into())));
+    }
+
+    #[test]
+    fn a_description_reaches_the_abi_as_a_level() {
+        let level = LevelInfo {
+            title: "Level".into(),
+            status: "3 rows".into(),
+            profile: "table".into(),
+            selected: vec!["::Vfs:p/f/a".into()],
+            ..LevelInfo::default()
+        };
+        let seen = with_raw(&Provided::Level(level), |raw: &FmProvided| {
+            // SAFETY: `raw` and what it points to live for this closure.
+            unsafe {
+                let l = *raw.level;
+                (raw.kind, text(l.title), text(l.address), text(l.status), text(l.profile), texts(l.selected))
+            }
+        });
+        let expected = (
+            abi::DATA_LEVEL,
+            "Level".into(),
+            String::new(),
+            "3 rows".into(),
+            "table".into(),
+            vec!["::Vfs:p/f/a".into()],
+        );
+        assert_eq!(seen, Some(expected));
     }
 }

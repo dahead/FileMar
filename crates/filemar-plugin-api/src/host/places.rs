@@ -69,6 +69,7 @@ impl Host {
             view: folder.view.map_or(abi::VIEW_DEFAULT, |v: View| v as u32),
             scheme: FmStr::new(folder.scheme),
             separator: FmStr::new(folder.separator),
+            profile: FmStr::new(folder.profile),
         };
         // SAFETY: valid table; `raw` and its strings live for the call.
         check(unsafe { (self.api.register_virtual_folder)(self.api.host, &raw) })

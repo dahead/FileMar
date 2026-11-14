@@ -108,6 +108,12 @@ pub struct BenchLevel {
     pub button: Option<String>,
     /// The size of every shown item by name.
     pub sizes: Vec<(String, u64)>,
+    /// The plugin's status bar text of the level.
+    pub status: String,
+    /// The progress of the running read: its fraction in percent and its item.
+    pub progress: Option<(u32, String)>,
+    /// The text of the "Folder" column of every shown item by name.
+    pub folders: Vec<(String, String)>,
 }
 
 impl FileList {
@@ -123,6 +129,17 @@ impl FileList {
             message: self.plugin_message().map(str::to_owned),
             button: self.vfolder.button.clone(),
             sizes: self.view.iter().map(|&i| (name(i), self.listing.item(i as usize).size)).collect(),
+            status: self.virtual_status().to_owned(),
+            progress: self.vfolder.progress.as_ref().map(|p| ((p.fraction * 100.0).round() as u32, p.item.clone())),
+            folders: self
+                .view
+                .iter()
+                .map(|&i| {
+                    let mut folder = String::new();
+                    self.result_folder(i as usize, &mut folder);
+                    (name(i), folder)
+                })
+                .collect(),
         }
     }
 

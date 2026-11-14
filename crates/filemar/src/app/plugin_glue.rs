@@ -46,7 +46,7 @@ impl Root {
             command: String::new(),
             folder: lossy(list.folder()),
             selection: list.selected_paths().iter().map(|p| lossy(p)).collect(),
-            focused: list.current_item().map(|(p, _)| lossy(&p)),
+            focused: list.focused_path().map(|p| lossy(&p)),
         }
     }
 

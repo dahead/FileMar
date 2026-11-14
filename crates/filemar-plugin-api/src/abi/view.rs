@@ -122,7 +122,8 @@ pub struct FmFolderData {
     pub size: usize,
     /// Full path of the folder, as in [`super::FmEvent::folder`].
     pub folder: FmStr,
-    /// Names of items in the folder (not paths; in a virtual folder of the plugin the items' full paths). An item
+    /// Names of items in the folder (not paths; in a virtual folder of the plugin the items' full paths; in a level
+    /// of a virtual file system, API 0.9, the entries' addresses or the real paths of entries that have one). An item
     /// missing here has no mark; a name listed several times gets every mark listed for it, in that order (the
     /// column shows their texts, the first mark with a color, icon or overlay gives it).
     pub names: FmStrList,

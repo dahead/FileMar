@@ -52,7 +52,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     let name = list.display_name(item as usize);
                     let color = list.plugin_name_color(item).unwrap_or(p.text);
                     let (line, short) = painter.name_line(name, faded(color, fade), max);
-                    if (short || list.entry_tooltip(item as usize).is_some()) && st.hovered {
+                    if short && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
                         list.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
                     }
@@ -168,15 +168,6 @@ fn cell_text(
     if key.is_some_and(|k| it.lacks(k)) {
         list.buf.clear();
         return c == Column::Size;
-    }
-    if c == Column::Type {
-        let mut buf = std::mem::take(&mut list.buf);
-        buf.clear();
-        let named = list.entry_type_name(item as usize).map(|name| buf.push_str(name)).is_some();
-        list.buf = buf;
-        if named {
-            return false;
-        }
     }
     let buf = &mut list.buf;
     match c {

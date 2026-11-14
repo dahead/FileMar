@@ -148,7 +148,18 @@ impl FileList {
                 Msg::Labels(labels) => self.labels = labels,
                 Msg::Trash(entries) => self.trash = entries,
                 // Applied together with the listing it belongs to (a reload keeps the old items until then).
-                Msg::Level(batch) => self.queue_level(batch),
+                Msg::Level(batch) => {
+                    // The level is described now: the defaults of its profile apply before its entries show.
+                    let described = batch.head.is_some();
+                    self.queue_level(batch);
+                    if described {
+                        self.apply_level_defaults(cx);
+                    }
+                }
+                Msg::Progress(progress) => {
+                    self.vfolder.progress = Some(progress);
+                    changed = true;
+                }
                 Msg::Done(result) => {
                     done = Some(result);
                     break;
@@ -158,6 +169,8 @@ impl FileList {
         if let Some(result) = done {
             self.take_plugin_listed(false);
             self.loader = None;
+            self.vfolder.progress = None;
+            self.apply_level_defaults(cx);
             super::budget::check(cx);
             match result {
                 // A read that fails while items are shown keeps them; its error goes to the status bar.

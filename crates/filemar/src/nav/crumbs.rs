@@ -47,8 +47,7 @@ impl Crumbs {
             self.list.push(Crumb { path: PathBuf::from(&path), label: title, width });
             for segment in filemar_core::chain::segments(parts.argument) {
                 filemar_core::chain::push(&mut path, &segment);
-                let titled = crate::plugins::vfs::titles::get(&path).map(|n| n.title).filter(|t| !t.is_empty());
-                let label = titled.unwrap_or_else(|| segment.into_owned());
+                let label = crate::plugins::vfs::levels::title(&path).unwrap_or_else(|| segment.into_owned());
                 let width = measure(&label);
                 self.list.push(Crumb { path: PathBuf::from(&path), label, width });
             }

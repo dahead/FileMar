@@ -12,7 +12,7 @@ pub struct Span {
 }
 
 /// One entry; see `filemar_plugin_api::abi::FmEntry`. Its texts are [`Span`]s of its list; what most entries of a
-/// path list lack (a real path other than the id, icon, type name, tooltip, size and times) is in
+/// path list lack (a real path other than the id, icon, chain, size and times) is in
 /// [`EntryList::extras`], so an entry without it takes 28 bytes.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EntryRec {
@@ -40,11 +40,19 @@ pub const REAL_IS_ID: u8 = 0x80;
 pub struct EntryExtra {
     pub real_path: Span,
     pub icon: Span,
-    pub type_name: Span,
-    pub tooltip: Span,
+    /// The entry's chain: its index in [`EntryList::chains`] plus one; 0: it lies in the level.
+    pub chain: u32,
     pub bytes: u64,
     pub modified: i64,
     pub created: i64,
+}
+
+/// A chain of segments between a level and entries that lie deeper: `count` spans from `first` in
+/// [`EntryList::segments`]. Entries that follow each other with the same chain share one.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ChainRec {
+    pub first: u32,
+    pub count: u32,
 }
 
 /// Entries with their texts in one string.
@@ -54,6 +62,8 @@ pub struct EntryList {
     pub entries: Vec<EntryRec>,
     pub extras: Vec<EntryExtra>,
     pub cells: Vec<Span>,
+    pub chains: Vec<ChainRec>,
+    pub segments: Vec<Span>,
 }
 
 /// What one entry is made of, borrowed (building an [`EntryList`]).
@@ -63,8 +73,6 @@ pub struct EntryParts<'a> {
     pub label: &'a str,
     pub real_path: &'a str,
     pub icon: &'a str,
-    pub type_name: &'a str,
-    pub tooltip: &'a str,
     pub kind: u8,
     pub flags: u8,
     pub bytes: u64,
@@ -115,9 +123,41 @@ impl EntryList {
         self.extra(i).map_or("", |x| self.str(x.real_path))
     }
 
-    /// One of the texts of entry `i`'s extras (`field` picks it); empty: none.
-    pub fn extra_text(&self, i: usize, field: impl Fn(&EntryExtra) -> Span) -> &str {
-        self.extra(i).map_or("", |x| self.str(field(x)))
+    /// The id of the registered icon of entry `i`; empty: none.
+    pub fn icon(&self, i: usize) -> &str {
+        self.extra(i).map_or("", |x| self.str(x.icon))
+    }
+
+    /// The segments between the level and entry `i`; none for an entry that lies in the level.
+    pub fn chain(&self, i: usize) -> impl ExactSizeIterator<Item = &str> + Clone {
+        let rec = self.extra(i).and_then(|x| self.chains.get((x.chain as usize).wrapping_sub(1)));
+        let (first, count) = rec.map_or((0, 0), |c| (c.first as usize, c.count as usize));
+        self.segments.get(first..first + count).unwrap_or_default().iter().map(|&s| self.str(s))
+    }
+
+    /// Whether entry `i` lies deeper than the level.
+    pub fn has_chain(&self, i: usize) -> bool {
+        self.extra(i).is_some_and(|x| x.chain != 0)
+    }
+
+    /// The chain's number for `chain` (0: none), reusing the chain pushed last when it is the same.
+    fn push_chain<'c>(&mut self, chain: impl ExactSizeIterator<Item = &'c str> + Clone) -> u32 {
+        if chain.len() == 0 {
+            return 0;
+        }
+        if let Some(last) = self.chains.last() {
+            let spans = &self.segments[last.first as usize..][..last.count as usize];
+            if spans.len() == chain.len() && spans.iter().zip(chain.clone()).all(|(&s, c)| self.str(s) == c) {
+                return self.chains.len() as u32;
+            }
+        }
+        let first = self.segments.len() as u32;
+        for segment in chain {
+            let span = self.push_str(segment);
+            self.segments.push(span);
+        }
+        self.chains.push(ChainRec { first, count: self.segments.len() as u32 - first });
+        self.chains.len() as u32
     }
 
     /// Size, modified and created time of entry `i` (zero without extras).
@@ -143,9 +183,19 @@ impl EntryList {
         Span { start, len: s.len() as u32 }
     }
 
-    /// Appends an entry and its cells (at most `u16::MAX`). The text grows beyond 4 GB only with absurd lists,
-    /// which the limits on entries and frames rule out first.
+    /// Appends an entry that lies in the level, and its cells.
     pub fn push<'c>(&mut self, parts: EntryParts<'_>, cells: impl IntoIterator<Item = &'c str>) {
+        self.push_deep(parts, cells, [].into_iter());
+    }
+
+    /// Appends an entry, its cells (at most `u16::MAX`) and the chain between the level and it. The text grows
+    /// beyond 4 GB only with absurd lists, which the limits on entries and frames rule out first.
+    pub fn push_deep<'c>(
+        &mut self,
+        parts: EntryParts<'_>,
+        cells: impl IntoIterator<Item = &'c str>,
+        chain: impl ExactSizeIterator<Item = &'c str> + Clone,
+    ) {
         let first_cell = self.cells.len() as u32;
         for cell in cells.into_iter().take(usize::from(u16::MAX)) {
             let span = self.push_str(cell);
@@ -164,11 +214,12 @@ impl EntryList {
         use filemar_plugin_api::abi::{ENTRY_HAS_CREATED, ENTRY_HAS_MODIFIED, ENTRY_HAS_SIZE};
         let has = (ENTRY_HAS_SIZE | ENTRY_HAS_MODIFIED | ENTRY_HAS_CREATED) as u8;
         let has_meta = parts.flags & has != 0 || parts.bytes != 0 || parts.modified != 0 || parts.created != 0;
-        let texts = [real_path, parts.icon, parts.type_name, parts.tooltip];
-        let extra = if has_meta || texts.iter().any(|t| !t.is_empty()) {
-            let [real_path, icon, type_name, tooltip] = texts.map(|t| self.push_str(t));
+        let chain = self.push_chain(chain);
+        let texts = [real_path, parts.icon];
+        let extra = if has_meta || chain != 0 || texts.iter().any(|t| !t.is_empty()) {
+            let [real_path, icon] = texts.map(|t| self.push_str(t));
             let (bytes, modified, created) = (parts.bytes, parts.modified, parts.created);
-            self.extras.push(EntryExtra { real_path, icon, type_name, tooltip, bytes, modified, created });
+            self.extras.push(EntryExtra { real_path, icon, chain, bytes, modified, created });
             self.extras.len() as u32 - 1
         } else {
             NO_EXTRA
@@ -187,8 +238,6 @@ impl EntryList {
             label: self.str(e.label),
             real_path: self.real_path(i),
             icon: self.str(x.icon),
-            type_name: self.str(x.type_name),
-            tooltip: self.str(x.tooltip),
             kind: e.kind,
             flags: e.flags & !REAL_IS_ID,
             bytes: x.bytes,
@@ -201,7 +250,7 @@ impl EntryList {
     /// Appends a copy of entry `i` of `other`.
     pub fn push_from(&mut self, other: &EntryList, i: usize) {
         let (parts, cells) = other.parts(i);
-        self.push(parts, cells);
+        self.push_deep(parts, cells, other.chain(i));
     }
 
     /// Replaces entry `at` with a copy of entry `i` of `other` (its texts are appended; the old ones stay in the
@@ -225,6 +274,8 @@ impl EntryList {
         self.entries.shrink_to_fit();
         self.extras.shrink_to_fit();
         self.cells.shrink_to_fit();
+        self.chains.shrink_to_fit();
+        self.segments.shrink_to_fit();
     }
 
     /// Moves the entries of `other` to the end of this list.
@@ -234,16 +285,18 @@ impl EntryList {
             return;
         }
         let (text, cells, extras) = (self.text.len() as u32, self.cells.len() as u32, self.extras.len() as u32);
+        let (chains, segments) = (self.chains.len() as u32, self.segments.len() as u32);
         let shift = |s: Span| if s.len == 0 { s } else { Span { start: s.start + text, len: s.len } };
         self.text.push_str(&other.text);
         self.cells.extend(other.cells.into_iter().map(shift));
         self.extras.extend(other.extras.into_iter().map(|x| EntryExtra {
             real_path: shift(x.real_path),
             icon: shift(x.icon),
-            type_name: shift(x.type_name),
-            tooltip: shift(x.tooltip),
+            chain: if x.chain == 0 { 0 } else { x.chain + chains },
             ..x
         }));
+        self.segments.extend(other.segments.into_iter().map(shift));
+        self.chains.extend(other.chains.into_iter().map(|c| ChainRec { first: c.first + segments, ..c }));
         self.entries.extend(other.entries.into_iter().map(|e| EntryRec {
             id: shift(e.id),
             label: shift(e.label),
@@ -255,7 +308,11 @@ impl EntryList {
 
     /// Bytes a message takes for the list, a little more rather than less.
     pub fn wire_size(&self) -> usize {
-        self.text.len() + 15 + self.entries.len() * 40 + self.extras.len() * 70 + self.cells.len() * 10
+        self.text.len()
+            + 25
+            + self.entries.len() * 40
+            + self.extras.len() * 60
+            + (self.cells.len() + self.segments.len() + self.chains.len()) * 10
     }
 
     /// Heap bytes the list keeps.
@@ -263,22 +320,49 @@ impl EntryList {
         self.text.capacity()
             + self.entries.capacity() * size_of::<EntryRec>()
             + self.extras.capacity() * size_of::<EntryExtra>()
-            + self.cells.capacity() * size_of::<Span>()
+            + (self.cells.capacity() + self.segments.capacity()) * size_of::<Span>()
+            + self.chains.capacity() * size_of::<ChainRec>()
     }
 }
 
-/// The entries of a level or a batch of them; see `filemar_plugin_api::abi::DATA_ENTRIES`.
+/// The description of a chain; see `filemar_plugin_api::abi::FmLevel`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Entries {
-    pub list: EntryList,
+pub struct Level {
+    pub title: String,
+    pub address: String,
     /// Status bar text.
     pub status: String,
-    /// Ids to select once shown.
+    /// Id of a profile of the plugin; empty: the folder's.
+    pub profile: String,
+    /// Paths of entries to select; empty: the selection stays.
     pub selected: Vec<String>,
-    pub address: String,
-    pub title: String,
+}
+
+/// What a level offers; see `filemar_plugin_api::abi::FmProfile`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Profile {
+    pub id: String,
     /// Shown columns: built-in names and `plugin:<id>`.
     pub columns: Vec<String>,
+    /// Sort column on the first show of a level; empty: unchanged.
+    pub sort: String,
+    /// `SORT_*`.
+    pub sort_order: u32,
+    /// Id of one of the plugin's columns to group by on that first show; empty: unchanged.
+    pub group_by: String,
+    /// `VIEW_*`; `VIEW_DEFAULT`: unchanged.
+    pub view: u32,
+}
+
+/// How far a job is; see `filemar_plugin_api::abi::FmHostApi::job_progress`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct JobProgress {
+    /// 0..=1; below 0: unknown.
+    pub fraction: f64,
+    pub done: u64,
+    pub total: u64,
+    /// What the job works on; may be empty.
+    pub item: String,
 }
 
 #[cfg(test)]
@@ -317,5 +401,26 @@ mod tests {
         let encoded = postcard::to_allocvec(&a).unwrap();
         assert!(a.wire_size() >= encoded.len());
         assert_eq!(postcard::from_bytes::<EntryList>(&encoded).unwrap(), a);
+    }
+
+    #[test]
+    fn entries_that_follow_each_other_share_their_chain() {
+        let mut l = list(&["top"]);
+        let part = |id| EntryParts { id, ..EntryParts::default() };
+        for id in ["a", "b"] {
+            l.push_deep(part(id), [], ["x", ""].into_iter());
+        }
+        l.push_deep(part("c"), [], ["y"].into_iter());
+        assert_eq!((l.chains.len(), l.has_chain(0), l.has_chain(2)), (2, false, true));
+        assert_eq!(l.chain(2).collect::<Vec<_>>(), ["x", ""]);
+        let mut all = list(&["first"]);
+        all.push_deep(part("z"), [], ["x", ""].into_iter());
+        all.append(l);
+        let chains: Vec<Vec<&str>> = (0..all.len()).map(|i| all.chain(i).collect()).collect();
+        assert_eq!(chains, [vec![], vec!["x", ""], vec![], vec!["x", ""], vec!["x", ""], vec!["y"]]);
+        all.push_from(&all.clone(), 5);
+        assert_eq!((all.chain(6).collect::<Vec<_>>(), all.chains.len()), (vec!["y"], 3));
+        let encoded = postcard::to_allocvec(&all).unwrap();
+        assert!(all.wire_size() >= encoded.len());
     }
 }

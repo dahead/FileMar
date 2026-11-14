@@ -48,6 +48,9 @@ pub(super) unsafe extern "C" fn show_properties(host: *mut c_void, paths: FmStrL
             if paths.is_empty() {
                 return Err(FmStatus::INVALID_ARGUMENT);
             }
+            for path in &paths {
+                super::args::real(path)?;
+            }
             context(host).act(Action::ShowProperties(paths));
             Ok(())
         })()
@@ -58,7 +61,7 @@ pub(super) unsafe extern "C" fn open_with(host: *mut c_void, path: FmStr) -> FmS
     // SAFETY: our pointer and a borrowed string (ABI contract).
     status(unsafe {
         (|| {
-            context(host).act(Action::OpenWith(required(path)?.to_owned()));
+            context(host).act(Action::OpenWith(super::args::real(required(path)?)?.to_owned()));
             Ok(())
         })()
     })
@@ -93,7 +96,10 @@ pub(super) unsafe extern "C" fn set_favorite(host: *mut c_void, path: FmStr, kin
     }
     // SAFETY: as `open_with`.
     status(unsafe {
-        (|| context(host).ask(Query::Favorite { path: required(path)?.to_owned(), kind, on: on == 1 }).map(drop))()
+        (|| {
+            let path = super::args::real(required(path)?)?.to_owned();
+            context(host).ask(Query::Favorite { path, kind, on: on == 1 }).map(drop)
+        })()
     })
 }
 
@@ -104,7 +110,8 @@ pub(super) unsafe extern "C" fn show_preview(host: *mut c_void, path: FmStr, pla
     // SAFETY: as `open_with`.
     status(unsafe {
         (|| {
-            context(host).act(Action::ShowPreview { path: required(path)?.to_owned(), place });
+            let path = super::args::real(required(path)?)?.to_owned();
+            context(host).act(Action::ShowPreview { path, place });
             Ok(())
         })()
     })

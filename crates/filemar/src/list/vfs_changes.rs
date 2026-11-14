@@ -1,6 +1,7 @@
 //! Entries a plugin changed in a level of its virtual file system (`entries_changed`, API 0.9): lists showing the
-//! level take them in place – removed entries leave, changed ones are updated (a new label is a new item), added
-//! ones join – keeping the selection and the scroll position. Levels a list caches change the same way.
+//! level take them in place – removed entries (named by their addresses) leave, changed ones (matched by chain
+//! and id) are updated (a new label is a new item), added ones join – keeping the selection and the scroll
+//! position. Levels a list caches change the same way.
 
 use super::FileList;
 use super::level::Level;
@@ -8,6 +9,19 @@ use filemar_core::listing::Listing;
 use filemar_plugin_host::client::EntryList;
 use gpui::{App, Context};
 use std::collections::HashMap;
+
+/// The shown entries by id; an id names several only when they lie in different chains.
+type ById<'a> = HashMap<&'a str, Vec<usize>>;
+
+/// The entry of `entries` with the id `id` in the chain `chain`.
+fn find<'c>(
+    by_id: &ById<'_>,
+    entries: &EntryList,
+    id: &str,
+    chain: impl Iterator<Item = &'c str> + Clone,
+) -> Option<usize> {
+    by_id.get(id)?.iter().copied().find(|&i| entries.chain(i).eq(chain.clone()))
+}
 
 /// Hands the changes of the level `path` to every list showing or caching it.
 pub fn apply(path: &str, added: &EntryList, changed: &EntryList, removed: &[String], cx: &mut App) {
@@ -24,6 +38,7 @@ pub fn apply(path: &str, added: &EntryList, changed: &EntryList, removed: &[Stri
 /// Applies the changes to one level's listing and entries; returns the item indices removed and whether anything
 /// changed.
 fn change(
+    path: &str,
     listing: &mut Listing,
     level: &mut Level,
     added: &EntryList,
@@ -31,17 +46,23 @@ fn change(
     removed: &[String],
 ) -> (Vec<u32>, bool) {
     let entries = &level.entries;
-    let by_id: HashMap<&str, usize> = (0..entries.len().min(listing.len()))
-        .filter(|&i| !listing.item(i).is_removed())
-        .map(|i| (entries.id(i), i))
-        .collect();
-    let mut gone: Vec<u32> = removed.iter().filter_map(|id| by_id.get(id.as_str())).map(|&i| i as u32).collect();
+    let mut by_id = ById::new();
+    for i in (0..entries.len().min(listing.len())).filter(|&i| !listing.item(i).is_removed()) {
+        by_id.entry(entries.id(i)).or_default().push(i);
+    }
+    // A removed entry is named by its address: the level's path, its chain and its id.
+    let removed_item = |address: &String| {
+        let mut chain = filemar_core::chain::segment_list(filemar_core::chain::rest(path, address)?);
+        let id = chain.pop()?;
+        find(&by_id, entries, &id, chain.iter().map(String::as_str))
+    };
+    let mut gone: Vec<u32> = removed.iter().filter_map(removed_item).map(|i| i as u32).collect();
     let mut updates = Vec::new();
     let mut fresh: Vec<usize> = (0..added.len()).collect();
     for j in 0..changed.len() {
-        match by_id.get(changed.id(j)) {
-            Some(&i) if listing.name(i) == changed.label(j) => updates.push((i, j)),
-            Some(&i) => {
+        match find(&by_id, entries, changed.id(j), changed.chain(j)) {
+            Some(i) if listing.name(i) == changed.label(j) => updates.push((i, j)),
+            Some(i) => {
                 // A new label is a new name in the arena: the old item leaves, a new one takes its place.
                 gone.push(i as u32);
                 fresh.push(added.len() + j);
@@ -76,7 +97,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         for snapshot in self.cache.iter_mut().filter(|s| s.folder_is(path)) {
-            snapshot.take_changes(added, changed, removed);
+            snapshot.take_changes(path, added, changed, removed);
         }
         if self.folder.to_str() != Some(path) || self.loader.is_some() || self.search.is_some() {
             if self.folder.to_str() == Some(path) && self.loader.is_some() {
@@ -85,7 +106,7 @@ impl FileList {
             }
             return;
         }
-        let (gone, any) = change(&mut self.listing, &mut self.level, added, changed, removed);
+        let (gone, any) = change(path, &mut self.listing, &mut self.level, added, changed, removed);
         if !any {
             return;
         }
@@ -106,8 +127,8 @@ impl FileList {
 
 impl super::nav::Snapshot {
     /// Takes changes of the cached level (its order is sorted again when it is shown).
-    fn take_changes(&mut self, added: &EntryList, changed: &EntryList, removed: &[String]) {
-        let (_, any) = change(&mut self.listing, &mut self.level, added, changed, removed);
+    fn take_changes(&mut self, path: &str, added: &EntryList, changed: &EntryList, removed: &[String]) {
+        let (_, any) = change(path, &mut self.listing, &mut self.level, added, changed, removed);
         if any {
             self.order =
                 (0..self.listing.len() as u32).filter(|&i| !self.listing.item(i as usize).is_removed()).collect();
