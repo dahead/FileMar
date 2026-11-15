@@ -22,6 +22,13 @@ pub(super) struct SplitUi {
     row: Rc<std::cell::Cell<f32>>,
 }
 
+impl SplitUi {
+    /// Width of the row both halves share, as measured while drawing (0 before the first split view was drawn).
+    pub(super) fn row_width(&self) -> f32 {
+        self.row.get()
+    }
+}
+
 impl Root {
     /// The lists on screen: the active tab's and its other half's.
     pub fn shown_lists(&self) -> impl Iterator<Item = &Entity<FileList>> {

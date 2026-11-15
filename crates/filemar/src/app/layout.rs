@@ -161,7 +161,7 @@ impl Root {
     ) -> gpui::Stateful<gpui::Div> {
         let hover = p.text;
         div()
-            .id("status_compare")
+            .id(("status_compare", list.entity_id().as_u64()))
             .flex_none()
             .cursor_pointer()
             .hover(move |s| s.text_color(hover).underline())
@@ -174,15 +174,35 @@ impl Root {
             .child(text)
     }
 
+    /// What the status bar shows of tab `index`'s list: items, selection, free space, compare totals and its message.
+    fn status_section(&self, index: usize, p: &Palette, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+        let Some(list) = self.tabs.tabs[index].list.clone() else { return Vec::new() };
+        let text = list.read(cx).status_text();
+        let compare = text.compare.map(|text| self.status_compare(text, list.clone(), p, cx));
+        let mut parts = vec![div().flex_none().child(text.main).into_any_element()];
+        parts.extend(compare.map(IntoElement::into_any_element));
+        parts.extend(text.message.map(|(text, error)| {
+            div().min_w_0().truncate().when(error, |d| d.text_color(crate::list::ERROR)).child(text).into_any_element()
+        }));
+        parts
+    }
+
     pub(super) fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut status = String::new();
-        let (mut message, mut compare) = (None, None);
-        if let Some(list) = self.tabs.active_list() {
-            let text = list.read(cx).status_text();
-            status = text.main;
-            message = text.message;
-            compare = text.compare.map(|text| self.status_compare(text, list.clone(), p, cx));
-        }
+        // A split view splits the bar where its halves meet: each half's status under it.
+        let halves = self.tabs.pair_of(self.tabs.active);
+        let (first, second) = match halves {
+            Some((left, right)) => (left, Some(right)),
+            None => (self.tabs.active, None),
+        };
+        let left = self.status_section(first, p, cx);
+        let right = second.map(|i| self.status_section(i, p, cx));
+        let split_x = right.as_ref().map(|_| {
+            let settings = &Shared::get(cx).settings;
+            let sidebar = if settings.show_sidebar { self.chrome.sidebar_width } else { 0.0 };
+            let row = self.split.row_width();
+            let row = if row > 0.0 { row } else { f32::from(window.viewport_size().width) - sidebar };
+            sidebar + row * self.tabs.split_ratio(first)
+        });
         let width = self.chrome.status_width.clone();
         let bar = div()
             .id("status_bar")
@@ -202,11 +222,24 @@ impl Root {
             .text_size(px(m::FONT_SMALL))
             .text_color(p.text_secondary)
             .on_mouse_down(MouseButton::Right, cx.listener(|_, _, _, _| {}))
-            .child(div().flex_none().child(status))
-            .children(compare)
-            .children(message.map(|(text, error)| {
-                div().min_w_0().truncate().when(error, |d| d.text_color(crate::list::ERROR)).child(text)
-            }))
+            .map(|bar| match (split_x, right) {
+                (Some(x), Some(right)) => bar
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(px(16.0))
+                            .w(px((x - 12.0).max(0.0)))
+                            .h_full()
+                            .overflow_hidden()
+                            .border_r_1()
+                            .border_color(p.divider)
+                            .children(left),
+                    )
+                    .child(div().flex().items_center().gap(px(16.0)).min_w_0().overflow_hidden().children(right)),
+                _ => bar.children(left),
+            })
             .children(self.ops_message(p))
             .child(div().flex_1())
             .children(self.ops_status(p, cx))
