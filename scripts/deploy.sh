@@ -7,8 +7,8 @@
 # Publishing (Codeberg release or a share) is scripts/publish.py.
 #
 # Options:
-#   --build        run scripts/build.sh --dist first (bumps the minor version unless --patch / --no-bump)
-#   --patch        with --build: bump the patch version only
+#   --build        run scripts/build.sh --dist first (bumps the patch version unless --minor / --no-bump)
+#   --minor        with --build: bump the minor version instead
 #   --no-bump      with --build: do not bump the version
 #   --notes TEXT   short text about the version, shown in the app's update notification
 #   --appimage     the AppImage is required (fail if appimagetool is missing)
@@ -24,7 +24,7 @@ deb=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --build) build=1 ;;
-        --patch | --no-bump) build_args+=("$1") ;;
+        --minor | --no-bump) build_args+=("$1") ;;
         --notes)
             [[ $# -ge 2 ]] || { echo "--notes needs a text" >&2; exit 2; }
             notes="$2"

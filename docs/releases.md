@@ -9,13 +9,13 @@ carry SHA-256 checksums for the package and for the program file inside it.
 Windows and Linux are built on their own machines; both publish into the same Codeberg release `v<version>`.
 
 1. **Build** with a version bump on one machine and commit the bumped `Cargo.toml` (the user pushes):
-   `.\scripts\build.ps1` or `./scripts/build.sh` (`-Patch`/`--patch`, `-NoBump`/`--no-bump`).
+   `.\scripts\build.ps1` or `./scripts/build.sh` (patch bump; `-Minor`/`--minor`, `-NoBump`/`--no-bump`).
 2. **Package** on each OS from the same commit (the other machine builds with `-NoBump`/`--no-bump`, or
    `deploy` builds without a bump itself when `publish/` is empty). Packages are made only from a build with the
    profile `dist` (fat LTO; `build -Dist` / `--dist`, which `deploy -Build` / `--build` runs); a plain `build` uses
    the faster-to-build profile `release` (thin LTO) for our own tests:
-   - Windows (PowerShell): `.\scripts\deploy.ps1 [-Build [-Patch|-NoBump]] -Notes "What is new"`
-   - Linux: `./scripts/deploy.sh [--build [--patch|--no-bump]] --notes "What is new" [--appimage] [--deb]`
+   - Windows (PowerShell): `.\scripts\deploy.ps1 [-Build [-Minor|-NoBump]] -Notes "What is new"`
+   - Linux: `./scripts/deploy.sh [--build [--minor|--no-bump]] --notes "What is new" [--appimage] [--deb]`
 3. **Publish** each machine's `dist/`:
    - `python scripts/publish.py --codeberg` – signs the manifest (see "Signing"), creates the release `v<version>`
      if needed (body = notes) and uploads the packages, then the signature and the manifest. Needs `CODEBERG_TOKEN` (a Codeberg access token with `write:repository`).

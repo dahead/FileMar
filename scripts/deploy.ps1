@@ -4,10 +4,10 @@
     SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
     Publishing (Codeberg release or a share) is scripts\publish.py; the format is in docs\releases.md.
 .PARAMETER Build
-    Run scripts\build.ps1 -Dist first (bumps the minor version unless -Patch or -NoBump). Without -Build, a build
+    Run scripts\build.ps1 -Dist first (bumps the patch version unless -Minor or -NoBump). Without -Build, a build
     runs only when .\publish\filemar.exe is missing (without a version bump). Only a -Dist build is packed.
-.PARAMETER Patch
-    With -Build: bump the patch version only.
+.PARAMETER Minor
+    With -Build: bump the minor version instead.
 .PARAMETER NoBump
     With -Build: do not bump the version.
 .PARAMETER Notes
@@ -17,7 +17,7 @@
 #>
 param(
     [switch]$Build,
-    [switch]$Patch,
+    [switch]$Minor,
     [switch]$NoBump,
     [string]$Notes = ''
 )
@@ -26,7 +26,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $exe = Join-Path $root 'publish\filemar.exe'
 
 if ($Build) {
-    & (Join-Path $PSScriptRoot 'build.ps1') -Dist -Patch:$Patch -NoBump:$NoBump
+    & (Join-Path $PSScriptRoot 'build.ps1') -Dist -Minor:$Minor -NoBump:$NoBump
 } elseif (-not (Test-Path $exe)) {
     & (Join-Path $PSScriptRoot 'build.ps1') -Dist -NoBump
 }

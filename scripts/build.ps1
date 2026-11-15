@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Builds filemar (release) into .\publish and bumps the minor version (0.1.0 -> 0.2.0).
+    Builds filemar (release) into .\publish and bumps the patch version (0.1.0 -> 0.1.1).
     Runs the line-limit check and all tests first; any failure stops the build.
 .PARAMETER NoBump
     Do not bump the version.
-.PARAMETER Patch
-    Small change: bump the patch version only (0.1.0 -> 0.1.1).
+.PARAMETER Minor
+    Bump the minor version instead (0.1.3 -> 0.2.0).
 .PARAMETER SkipTests
     Run only the line-limit check, not the full test suite.
 .PARAMETER Dist
@@ -16,7 +16,7 @@
 #>
 param(
     [switch]$NoBump,
-    [switch]$Patch,
+    [switch]$Minor,
     [switch]$SkipTests,
     [switch]$Dist
 )
@@ -39,7 +39,7 @@ $major = [int]$match.Groups[2].Value
 $minor = [int]$match.Groups[3].Value
 $patchNo = [int]$match.Groups[4].Value
 if (-not $NoBump) {
-    if ($Patch) { $patchNo++ } else { $minor++; $patchNo = 0 }
+    if ($Minor) { $minor++; $patchNo = 0 } else { $patchNo++ }
 }
 $version = "$major.$minor.$patchNo"
 

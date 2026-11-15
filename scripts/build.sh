@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds filemar (release) into ./publish and bumps the minor version (0.1.0 -> 0.2.0).
+# Builds filemar (release) into ./publish and bumps the patch version (0.1.0 -> 0.1.1).
 # Runs the line-limit check and all tests first; any failure stops the build.
 #
 # Options:
 #   --no-bump     do not bump the version
-#   --patch       bump the patch version only (0.1.0 -> 0.1.1)
+#   --minor       bump the minor version instead (0.1.3 -> 0.2.0)
 #   --skip-tests  run only the line-limit check, not the full test suite
 #   --dist        build with the profile `dist` (fat LTO, one core, much slower) for a public release; deploy.sh
 #                 packs only such a build. Without it: the profile `release` (thin LTO) for our own builds.
@@ -12,13 +12,13 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 manifest="$root/Cargo.toml"
-bump=minor
+bump=patch
 run_tests=1
 profile=release
 for arg in "$@"; do
     case "$arg" in
         --no-bump) bump=none ;;
-        --patch) bump=patch ;;
+        --minor) bump=minor ;;
         --skip-tests) run_tests=0 ;;
         --dist) profile=dist ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
