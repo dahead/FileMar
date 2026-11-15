@@ -6,17 +6,21 @@
 #   --no-bump     do not bump the version
 #   --patch       bump the patch version only (0.1.0 -> 0.1.1)
 #   --skip-tests  run only the line-limit check, not the full test suite
+#   --dist        build with the profile `dist` (fat LTO, one core, much slower) for a public release; deploy.sh
+#                 packs only such a build. Without it: the profile `release` (thin LTO) for our own builds.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 manifest="$root/Cargo.toml"
 bump=minor
 run_tests=1
+profile=release
 for arg in "$@"; do
     case "$arg" in
         --no-bump) bump=none ;;
         --patch) bump=patch ;;
         --skip-tests) run_tests=0 ;;
+        --dist) profile=dist ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -53,12 +57,14 @@ if [[ "$bump" != none ]]; then
     mv "$manifest.tmp" "$manifest"
 fi
 echo "Building filemar $version ..."
-cargo build --release -p filemar
+cargo build --profile "$profile" -p filemar
 
 out="$root/publish"
 rm -rf "$out"
 mkdir -p "$out"
-cp "$root/target/release/filemar" "$out/"
+cp "$root/target/$profile/filemar" "$out/"
+# The profile of this build: deploy.sh packs only a `dist` build. Not packed itself.
+echo "$profile" > "$out/.profile"
 cp "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$out/"
 [[ -f "$root/README.md" ]] && cp "$root/README.md" "$out/"
-echo "Done: publish/filemar ($(du -h "$out/filemar" | cut -f1)), version $version"
+echo "Done: publish/filemar ($(du -h "$out/filemar" | cut -f1)), version $version, profile $profile"

@@ -8,17 +8,22 @@
     Small change: bump the patch version only (0.1.0 -> 0.1.1).
 .PARAMETER SkipTests
     Run only the line-limit check, not the full test suite.
+.PARAMETER Dist
+    Build with the profile dist (fat LTO, one core, much slower) for a public release; deploy.ps1 packs only such a
+    build. Without it: the profile release (thin LTO) for our own builds.
 .NOTES
     Run from PowerShell, not Git Bash: Git Bash's /usr/bin/link shadows the MSVC linker.
 #>
 param(
     [switch]$NoBump,
     [switch]$Patch,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$Dist
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $manifest = Join-Path $root 'Cargo.toml'
+$buildProfile = if ($Dist) { 'dist' } else { 'release' }
 
 function Invoke-Cargo {
     & cargo @args
@@ -52,16 +57,18 @@ try {
         [IO.File]::WriteAllText($manifest, $updated, (New-Object Text.UTF8Encoding $false))
     }
     Write-Host "Building filemar $version ..." -ForegroundColor Cyan
-    Invoke-Cargo build --release -p filemar
+    Invoke-Cargo build --profile $buildProfile -p filemar
 
     $out = Join-Path $root 'publish'
     if (Test-Path $out) { Remove-Item $out -Recurse -Force }
     New-Item -ItemType Directory $out | Out-Null
-    Copy-Item (Join-Path $root 'target\release\filemar.exe') $out
+    Copy-Item (Join-Path $root "target\$buildProfile\filemar.exe") $out
+    # The profile of this build: deploy.ps1 packs only a dist build. Not packed itself.
+    [IO.File]::WriteAllText((Join-Path $out '.profile'), $buildProfile)
     $readme = Join-Path $root 'README.md'
     if (Test-Path $readme) { Copy-Item $readme $out }
     $size = (Get-Item (Join-Path $out 'filemar.exe')).Length / 1MB
-    Write-Host ("Done: publish\filemar.exe ({0:N1} MB), version {1}" -f $size, $version) -ForegroundColor Green
+    Write-Host ("Done: publish\filemar.exe ({0:N1} MB), version {1}, profile {2}" -f $size, $version, $buildProfile) -ForegroundColor Green
 }
 finally {
     Pop-Location

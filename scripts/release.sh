@@ -75,8 +75,11 @@ if [[ "$run_tests" == 1 ]]; then
     (cd "$stage/src" && cargo test -q --workspace --locked)
 fi
 echo "Building ..."
-(cd "$stage/src" && cargo build --release --locked -p filemar)
-exe="$CARGO_TARGET_DIR/release/filemar"
+# Public ZIPs use the fat-LTO profile `dist`; commits from before it existed have only `release`.
+profile=release
+grep -q '^\[profile\.dist\]' "$stage/src/Cargo.toml" && profile=dist
+(cd "$stage/src" && cargo build --profile "$profile" --locked -p filemar)
+exe="$CARGO_TARGET_DIR/$profile/filemar"
 
 arch="$(uname -m)"
 case "$arch" in

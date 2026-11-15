@@ -150,7 +150,7 @@ network shares) is measured and reported separately; it must never block the UI.
   index (binary search), no full reload.
 - **Folders, folder sizes, search.** Recursive walks (folder sizes, subfolder search, full-text search) use the same
   fast enumeration, parallelized per subtree with `rayon`, cancellable at any time.
-- **Allocator and build.** `mimalloc` as global allocator; release profile with `lto = "fat"`, `codegen-units = 1`,
+- **Allocator and build.** `mimalloc` as global allocator; public releases with the profile `dist` (`lto = "fat"`, `codegen-units = 1`,
   `opt-level = 3`, `panic = "abort"`; optional PGO for release builds.
 
 **Measuring:**
@@ -311,7 +311,7 @@ needs it.
 - [x] `c6bb2eb` Freed memory goes back to the OS 300 ms after the last frame.
 - [x] `50aa9e0` UI texts in built-in gettext catalogs (`de.po`) with plurals, dates and number marks per language.
 - [x] `1e37cd3` Self-test: progress while creating the 100k folder, results per group.
-- [ ] `d29a8bc` Release builds with thin LTO; fat LTO only in a `dist` profile for public releases.
+- [x] `d29a8bc` Release builds with thin LTO; fat LTO only in a `dist` profile for public releases.
 - [x] `6b32a8e` + `fd1206a` README for users.
 
 ### Backlog (ideas without a phase yet)

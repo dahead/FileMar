@@ -38,18 +38,20 @@ over again (instructions in the file header). Before implementing a feature, che
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
   cargo run -p filemar-i18n -- update              # new UI texts into filemar.pot and every <code>.po
   cargo run --release                              # release build (no console window)
-  .\scripts\build.ps1 [-Patch|-NoBump]             # tests, minor version bump, release build into publish\
+  .\scripts\build.ps1 [-Patch|-NoBump] [-Dist]     # tests, minor version bump, release build into publish\
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   .\scripts\deploy.ps1 [-Build] -Notes "..."         # dist\: ZIP + update manifest; then python scripts\publish.py
   $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
-  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline|--add-new]`,
+  Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump] [--dist]`, `scripts/bench.sh [--save-baseline|--add-new]`,
   `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
   Claude may run `publish.py --dry-run` but never publishes. Updates are signed with the release key
   (`scripts/signing.py`, public half in `assets/update-key.pub`); Claude never creates, reads or uses the private key.
   Linux builds need a C toolchain plus X11/Wayland dev headers (Debian/Ubuntu:
   `build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev`).
+  Profile `release` is thin LTO (our builds and tests); `dist` (fat LTO, one codegen unit, one core) is only for
+  public releases: `build --dist` / `-Dist`, which `deploy` uses and requires, and `release.sh`.
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
 - The workspace uses `members = ["crates/*"]`: any folder under `crates/` without a `Cargo.toml` makes every cargo
   command fail ("failed to load manifest for workspace member").

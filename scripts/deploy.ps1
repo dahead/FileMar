@@ -4,8 +4,8 @@
     SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
     Publishing (Codeberg release or a share) is scripts\publish.py; the format is in docs\releases.md.
 .PARAMETER Build
-    Run scripts\build.ps1 first (bumps the minor version unless -Patch or -NoBump). Without -Build, a build
-    runs only when .\publish\filemar.exe is missing (without a version bump).
+    Run scripts\build.ps1 -Dist first (bumps the minor version unless -Patch or -NoBump). Without -Build, a build
+    runs only when .\publish\filemar.exe is missing (without a version bump). Only a -Dist build is packed.
 .PARAMETER Patch
     With -Build: bump the patch version only.
 .PARAMETER NoBump
@@ -26,11 +26,16 @@ $root = Split-Path $PSScriptRoot -Parent
 $exe = Join-Path $root 'publish\filemar.exe'
 
 if ($Build) {
-    & (Join-Path $PSScriptRoot 'build.ps1') -Patch:$Patch -NoBump:$NoBump
+    & (Join-Path $PSScriptRoot 'build.ps1') -Dist -Patch:$Patch -NoBump:$NoBump
 } elseif (-not (Test-Path $exe)) {
-    & (Join-Path $PSScriptRoot 'build.ps1') -NoBump
+    & (Join-Path $PSScriptRoot 'build.ps1') -Dist -NoBump
 }
 if (-not (Test-Path $exe)) { throw "No program at $exe." }
+# Public packages are the fat-LTO build only (build.ps1 writes the profile it used into publish\.profile).
+$builtWith = Join-Path $root 'publish\.profile'
+if (-not (Test-Path $builtWith) -or ([IO.File]::ReadAllText($builtWith).Trim() -ne 'dist')) {
+    throw 'publish\ is not a public build: run scripts\build.ps1 -Dist (or deploy.ps1 -Build) first.'
+}
 
 $content = [IO.File]::ReadAllText((Join-Path $root 'Cargo.toml'))
 $match = [regex]::Match($content, '(?ms)^\[workspace\.package\][ \t]*$(?:(?!^\[).)*?^version\s*=\s*"(\d+\.\d+\.\d+)"')

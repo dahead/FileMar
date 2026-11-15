@@ -7,7 +7,7 @@
 # Publishing (Codeberg release or a share) is scripts/publish.py.
 #
 # Options:
-#   --build        run scripts/build.sh first (bumps the minor version unless --patch / --no-bump)
+#   --build        run scripts/build.sh --dist first (bumps the minor version unless --patch / --no-bump)
 #   --patch        with --build: bump the patch version only
 #   --no-bump      with --build: do not bump the version
 #   --notes TEXT   short text about the version, shown in the app's update notification
@@ -39,11 +39,14 @@ done
 
 exe="$root/publish/filemar"
 if [[ "$build" == 1 ]]; then
-    "$root/scripts/build.sh" "${build_args[@]}"
+    "$root/scripts/build.sh" --dist "${build_args[@]}"
 elif [[ ! -x "$exe" ]]; then
-    "$root/scripts/build.sh" --no-bump
+    "$root/scripts/build.sh" --dist --no-bump
 fi
 [[ -x "$exe" ]] || { echo "no program at $exe" >&2; exit 1; }
+# Public packages are the fat-LTO build only (build.sh writes the profile it used into publish/.profile).
+[[ "$(cat "$root/publish/.profile" 2> /dev/null)" == dist ]] ||
+    { echo "publish/ is not a public build: run scripts/build.sh --dist (or deploy.sh --build) first" >&2; exit 1; }
 
 version="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}' "$root/Cargo.toml")"
 [[ -n "$version" ]] || { echo "no version found in [workspace.package] of Cargo.toml" >&2; exit 1; }
@@ -105,7 +108,7 @@ fi
 # ---- .deb -------------------------------------------------------------------------------------------------
 if [[ "$deb" == 1 ]]; then
     command -v cargo-deb > /dev/null || { echo "cargo-deb not found (cargo install cargo-deb)" >&2; exit 1; }
-    debfile="$(cd "$root" && cargo deb -p filemar --no-build --no-strip | tail -n 1)"
+    debfile="$(cd "$root" && cargo deb -p filemar --profile dist --no-build --no-strip | tail -n 1)"
     cp "$debfile" "$dist/"
     echo "Package:  dist/$(basename "$debfile")"
 fi
