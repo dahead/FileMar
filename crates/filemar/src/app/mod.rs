@@ -51,6 +51,7 @@ pub mod tab_sessions;
 mod terminal;
 mod terminal_actions;
 mod title_bar;
+mod tool_cycle;
 mod toolbar;
 mod transfer_to;
 mod trash;
@@ -86,6 +87,8 @@ pub struct Root {
     menu_bar: menu_bar::MenuBarState,
     /// The drop-down open under a command bar button.
     tool_menu: toolbar::ToolMenu,
+    /// Wheel movement over the Sort / View button not yet turned into a step (touchpads scroll in pixels).
+    tool_wheel: f32,
     /// The open command palette / quick jump.
     palette: Option<(Entity<palette::CommandPalette>, Subscription)>,
     /// Subscriptions to the tabs' lists, by tab id.
@@ -126,6 +129,7 @@ impl Root {
             palette: None,
             menu_bar: Default::default(),
             tool_menu: None,
+            tool_wheel: 0.0,
             fops: file_ops::FileOpsState::new(cx),
             previews: preview::Previews::new(window, cx),
             dialogs: Default::default(),

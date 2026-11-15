@@ -2995,8 +2995,11 @@ msgstr "Shell ein- oder ausblenden"
 msgid "toolbar.sort"
 msgstr "Sortieren"
 
-msgid "toolbar.view_ctrl_mouse_wheel"
-msgstr "Ansicht (Strg+Mausrad)"
+msgid "toolbar.sort_wheel_next"
+msgstr "Sortieren (Mausrad oder Strg+Klick: nächste Sortierung)"
+
+msgid "toolbar.view_wheel_next"
+msgstr "Ansicht (Mausrad oder Strg+Klick: nächste Ansicht; Strg+Mausrad über der Liste zoomt)"
 
 msgid "update.download_failed"
 msgstr "Der Download ist fehlgeschlagen: {}"

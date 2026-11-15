@@ -4,6 +4,7 @@
 //! enabled and checked states are the same as in the menus.
 
 use super::Root;
+use super::tool_cycle::Cycle;
 use crate::commands::{Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -14,13 +15,14 @@ use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 use gpui::{
-    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div, px,
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
+    ScrollWheelEvent, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div,
+    prelude::FluentBuilder as _, px,
 };
 
 const NEW_MENU: &[Option<Cmd>] =
     &[Some(Cmd::NewFolder), Some(Cmd::NewTextDocument), None, Some(Cmd::NewTab), Some(Cmd::NewWindow)];
-const SORT_MENU: &[Option<Cmd>] = &[
+pub(super) const SORT_MENU: &[Option<Cmd>] = &[
     Some(Cmd::SortBy(SortKey::Name)),
     Some(Cmd::SortBy(SortKey::Modified)),
     Some(Cmd::SortBy(SortKey::Type)),
@@ -34,7 +36,7 @@ const SORT_MENU: &[Option<Cmd>] = &[
 ];
 /// The View button: exactly the start of the menu bar's View menu (test below), whose further entries only the menu
 /// has.
-const VIEW_MENU: &[Option<Cmd>] = &[
+pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::View(ViewMode::Details)),
     Some(Cmd::View(ViewMode::List)),
     Some(Cmd::View(ViewMode::Tiles)),
@@ -85,6 +87,7 @@ impl Root {
             "new",
             new.tooltip(t("toolbar.new_folder_text_document")),
             DropDown::Commands(NEW_MENU),
+            None,
             p,
             cx,
         ));
@@ -105,13 +108,13 @@ impl Root {
         let sort = Item::icon("sort", Glyph::Sort)
             .dropdown()
             .label(label(tr_mark!("toolbar.sort")))
-            .tooltip(t("toolbar.sort"));
-        left = left.child(self.drop_down("sort", sort, DropDown::Commands(SORT_MENU), p, cx));
+            .tooltip(t("toolbar.sort_wheel_next"));
+        left = left.child(self.drop_down("sort", sort, DropDown::Commands(SORT_MENU), Some(Cycle::Sort), p, cx));
         let view = Item::icon("view", Glyph::View)
             .dropdown()
             .label(label(tr_mark!("common.view")))
-            .tooltip(t("toolbar.view_ctrl_mouse_wheel"));
-        left = left.child(self.drop_down("view", view, DropDown::Commands(VIEW_MENU), p, cx));
+            .tooltip(t("toolbar.view_wheel_next"));
+        left = left.child(self.drop_down("view", view, DropDown::Commands(VIEW_MENU), Some(Cycle::View), p, cx));
         for (i, name, program, enabled) in self.custom_buttons(cx) {
             let mut item = Item::icon(("custom", i), Glyph::New).tooltip(name.clone()).enabled(enabled);
             item.glyph = None;
@@ -164,7 +167,7 @@ impl Root {
         shell_menu.glyph = None;
         shell_menu.dropdown = true;
         right = right.child(
-            self.drop_down("shell_menu", shell_menu, DropDown::Menu(Menu::Shell), p, cx)
+            self.drop_down("shell_menu", shell_menu, DropDown::Menu(Menu::Shell), None, p, cx)
                 .min_w(px(m::TOOL_CHEVRON + 8.0)),
         );
         let gear =
@@ -208,12 +211,14 @@ impl Root {
             .into_any_element()
     }
 
-    /// A button with a drop-down menu shown right under it.
+    /// A button with a drop-down menu shown right under it; with `cycle` the mouse wheel and Ctrl+click step through
+    /// the menu's choices instead (`tool_cycle.rs`).
     fn drop_down(
         &self,
         id: &'static str,
         item: Item,
         menu: DropDown,
+        cycle: Option<Cycle>,
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
@@ -222,9 +227,12 @@ impl Root {
             .relative()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |root, _, window, cx| {
+                cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
-                    if root.tool_menu.as_ref().is_some_and(|(i, _, _)| *i == id) {
+                    if let Some(what) = cycle.filter(|_| e.modifiers.control) {
+                        root.tool_menu = None;
+                        root.cycle(what, !e.modifiers.shift, window, cx);
+                    } else if root.tool_menu.as_ref().is_some_and(|(i, _, _)| *i == id) {
                         root.tool_menu = None;
                     } else {
                         root.open_tool_menu(id, menu, window, cx);
@@ -232,6 +240,12 @@ impl Root {
                     cx.notify();
                 }),
             )
+            .when_some(cycle, |d, what| {
+                d.on_scroll_wheel(cx.listener(move |root, e: &ScrollWheelEvent, window, cx| {
+                    cx.stop_propagation();
+                    root.cycle_wheel(what, e, window, cx);
+                }))
+            })
             .children(open.map(|entity| {
                 div()
                     .absolute()

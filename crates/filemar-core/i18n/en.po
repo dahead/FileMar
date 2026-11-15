@@ -2995,8 +2995,11 @@ msgstr "Show or hide the shell"
 msgid "toolbar.sort"
 msgstr "Sort"
 
-msgid "toolbar.view_ctrl_mouse_wheel"
-msgstr "View (Ctrl+mouse wheel)"
+msgid "toolbar.sort_wheel_next"
+msgstr "Sort (mouse wheel or Ctrl+click: next sort order)"
+
+msgid "toolbar.view_wheel_next"
+msgstr "View (mouse wheel or Ctrl+click: next view; Ctrl+mouse wheel over the list zooms)"
 
 msgid "update.download_failed"
 msgstr "The download failed: {}"

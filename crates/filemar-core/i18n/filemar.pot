@@ -2995,7 +2995,10 @@ msgstr ""
 msgid "toolbar.sort"
 msgstr ""
 
-msgid "toolbar.view_ctrl_mouse_wheel"
+msgid "toolbar.sort_wheel_next"
+msgstr ""
+
+msgid "toolbar.view_wheel_next"
 msgstr ""
 
 msgid "update.download_failed"
