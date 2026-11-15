@@ -27,6 +27,13 @@ pub enum OpsDialog {
         Entity<crate::widgets::TextInput>,
         #[expect(dead_code, reason = "held to keep the subscription alive")] gpui::Subscription,
     ),
+    /// "Copy to" / "Move to" (`transfer_to.rs`): the operation, the target folder field and the subscription to its
+    /// Enter / Esc.
+    TransferTo(
+        OpKind,
+        Entity<crate::widgets::TextInput>,
+        #[expect(dead_code, reason = "held to keep the subscription alive")] gpui::Subscription,
+    ),
 }
 
 pub struct FileOpsState {
@@ -43,6 +50,8 @@ pub struct FileOpsState {
     pub dialog_focus: FocusHandle,
     pub undo: UndoStack,
     pub(super) undo_running: bool,
+    /// The folder "Copy to" / "Move to" used last in this window.
+    pub(super) last_target: Option<PathBuf>,
     /// A paste is reading the clipboard (a second Ctrl+V meanwhile does nothing).
     pub(super) clip_reading: bool,
     /// Status bar message (text, error) and its number (a newer one replaces it).
@@ -68,6 +77,7 @@ impl FileOpsState {
             dialog_focus: cx.focus_handle(),
             undo: UndoStack::default(),
             undo_running: false,
+            last_target: None,
             clip_reading: false,
             message: None,
             message_seq: 0,
@@ -215,7 +225,9 @@ impl Root {
 
     fn focus_ops_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.fops.dialog {
-            Some(OpsDialog::ExtractTo(_, input, _)) => crate::widgets::TextInput::focus(input, window, cx),
+            Some(OpsDialog::ExtractTo(_, input, _) | OpsDialog::TransferTo(_, input, _)) => {
+                crate::widgets::TextInput::focus(input, window, cx)
+            }
             Some(OpsDialog::ConfirmDelete(_)) => window.focus(&self.fops.dialog_focus, cx),
             None => {}
         }

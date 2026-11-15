@@ -131,6 +131,8 @@ impl Root {
             | Cmd::OpenInTerminal
             | Cmd::CopyToSecondList
             | Cmd::MoveToSecondList
+            | Cmd::CopyTo
+            | Cmd::MoveTo
             | Cmd::FolderColor(_) => self.run_ops_command(cmd, window, cx),
             Cmd::QuickLook | Cmd::PreviewPane => {
                 self.run_preview_command(cmd, cx);

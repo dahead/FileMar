@@ -212,6 +212,9 @@ msgstr ""
 msgid "Both {}"
 msgstr ""
 
+msgid "Browse …"
+msgstr ""
+
 msgid "Calculate"
 msgstr ""
 
@@ -354,6 +357,9 @@ msgid "Check now"
 msgstr ""
 
 msgid "Checking …"
+msgstr ""
+
+msgid "Choose folder"
 msgstr ""
 
 msgid "Clear"
@@ -521,10 +527,16 @@ msgstr ""
 msgid "Copy the selection, without one: interrupt the program"
 msgstr ""
 
+msgid "Copy to"
+msgstr ""
+
 msgid "Copy to second list"
 msgstr ""
 
 msgid "Copy to {}"
+msgstr ""
+
+msgid "Copy to …"
 msgstr ""
 
 msgid "Copying {} to “{}”"
@@ -1258,6 +1270,9 @@ msgstr ""
 msgid "Mount"
 msgstr ""
 
+msgid "Move"
+msgstr ""
+
 msgid "Move between the panes; in dialogs between their fields and buttons"
 msgstr ""
 
@@ -1285,6 +1300,9 @@ msgstr ""
 msgid "Move tab to window"
 msgstr ""
 
+msgid "Move to"
+msgstr ""
+
 msgid "Move to second list"
 msgstr ""
 
@@ -1292,6 +1310,9 @@ msgid "Move to window"
 msgstr ""
 
 msgid "Move to {}"
+msgstr ""
+
+msgid "Move to …"
 msgstr ""
 
 msgid "Move up"
@@ -2341,6 +2362,9 @@ msgid "Target folder (created if needed; existing files are kept):"
 msgstr ""
 
 msgid "Target folder not found"
+msgstr ""
+
+msgid "Target folder:"
 msgstr ""
 
 msgid "Teal"

@@ -173,6 +173,8 @@ impl Root {
             Cmd::Copy | Cmd::Open => list.has_selection(),
             Cmd::CopyToSecondList => self.second_list_folder(cx).is_some() && list.has_selection(),
             Cmd::MoveToSecondList => self.second_list_folder(cx).is_some() && list.has_selection() && !read_only,
+            Cmd::CopyTo => list.has_selection(),
+            Cmd::MoveTo => list.has_selection() && !read_only,
             Cmd::PasteIntoFolder => self.selected_single_folder(cx).is_some(),
             Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => list.selected_folders() > 0,
             Cmd::FolderColor(_) => list.selected_folders() > 0,
@@ -231,6 +233,8 @@ impl MenuBuilder<'_> {
             self.entry(2, Cmd::CopyToSecondList);
             self.entry(2, Cmd::MoveToSecondList);
         }
+        self.entry(2, Cmd::CopyTo);
+        self.entry(2, Cmd::MoveTo);
         // Like FileMan: one favorite item offers its removal, anything else is added.
         let (selected, favorites) = self.root.selected_favorites(self.cx);
         if selected == 1 && favorites == 1 {

@@ -1,5 +1,5 @@
 //! What the file operations draw in the window: the status bar entry (summary and overall progress, a click shows
-//! the cards; short messages) and the modal dialogs above the content (permanent delete, extract to). The cards
+//! the cards; short messages) and the modal dialogs above the content (permanent delete, extract to, copy / move to). The cards
 //! themselves are `op_cards.rs`.
 
 use super::Root;
@@ -8,6 +8,7 @@ use crate::ops::{Operations, look, progress};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, button, primary_button, text_field};
+use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::settings::ReduceMotion;
 use filemar_core::tf;
@@ -107,6 +108,25 @@ impl Root {
                     .child(text_field(input, p, window, cx));
                 (t("Extract to"), body.into_any_element(), t("Extract"), t("Cancel"))
             }
+            OpsDialog::TransferTo(kind, input, _) => {
+                let browse = {
+                    let input = input.clone();
+                    button("ops-dialog-browse", t("Browse …"), p)
+                        .on_click(cx.listener(move |_, _, window, cx| Root::browse_folder(input.clone(), window, cx)))
+                };
+                let field = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(div().flex_1().min_w_0().child(text_field(input, p, window, cx)))
+                    .child(browse);
+                let body = div().flex().flex_col().gap(px(8.0)).child(t("Target folder:")).child(field);
+                let (title, action) = match kind {
+                    OpKind::Move => (t("Move to"), t("Move")),
+                    _ => (t("Copy to"), t("Copy")),
+                };
+                (title, body.into_any_element(), action, t("Cancel"))
+            }
         };
         let primary = primary_button("ops-dialog-ok", primary, p)
             .on_click(cx.listener(|root, _, window, cx| root.ops_dialog_accept(window, cx)));
@@ -115,7 +135,10 @@ impl Root {
         let card = div()
             .id("ops-dialog")
             .occlude()
-            .w(px(if matches!(dialog, OpsDialog::ExtractTo(..)) { m::DIALOG_WIDTH + 120.0 } else { m::DIALOG_WIDTH }))
+            .w(px(match dialog {
+                OpsDialog::ExtractTo(..) | OpsDialog::TransferTo(..) => m::DIALOG_WIDTH + 120.0,
+                OpsDialog::ConfirmDelete(_) => m::DIALOG_WIDTH,
+            }))
             .flex()
             .flex_col()
             .gap(px(16.0))
@@ -145,14 +168,17 @@ impl Root {
             .into_any_element()
     }
 
-    /// Keys of the modal dialog: Enter runs the default button, Esc cancels; no key reaches anything behind it.
+    /// Keys of the modal dialog: Enter runs the default button, Esc cancels; no shortcut reaches anything behind it.
+    /// Plain keys in the target field stay unhandled, so they become text.
     fn ops_dialog_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = e.keystroke.modifiers;
+        let plain = !m.control && !m.alt && !m.platform;
         match e.keystroke.key.as_str() {
             // Enter on a focused button clicks that button.
             "enter" if !crate::widgets::focus::on_button(window) => self.ops_dialog_accept(window, cx),
             "escape" => self.close_ops_dialog(window, cx),
-            "tab" if !m.control && !m.alt && !m.platform => crate::widgets::focus::cycle(m.shift, window, cx),
+            "tab" if plain => crate::widgets::focus::cycle(m.shift, window, cx),
+            _ if plain && super::keyboard::typing(window) => return,
             _ => {}
         }
         cx.stop_propagation();
@@ -172,6 +198,10 @@ impl Root {
                 let target = crate::nav::expand(&target, &base);
                 self.close_ops_dialog(window, cx);
                 self.extract_to(archives, target, cx);
+            }
+            Some(OpsDialog::TransferTo(kind, input, _)) => {
+                let (kind, input) = (*kind, input.clone());
+                self.accept_transfer_to(kind, &input, window, cx);
             }
             None => {}
         }

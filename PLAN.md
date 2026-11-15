@@ -224,8 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **e. Copy to … / Move to …** with a folder picker (preselected: the second list's folder when it is open, otherwise
-  the last target), in the Edit menu, the context menu and the palette.
 - **f. Shell menu in order** (nothing removed): "New shell", "Open shell ▸" and "Open shell as tab ▸" become "New shell
   ▸" and "New shell tab ▸" (first entry: the default shell). Items that need a shell (Restart, Clear scrollback,
   Move to new tab / folder tab, Close) are grayed out without one. Shells beside the list (below or right), shell

@@ -50,6 +50,7 @@ mod terminal;
 mod terminal_actions;
 mod title_bar;
 mod toolbar;
+mod transfer_to;
 mod trash;
 mod undo;
 mod update_host;

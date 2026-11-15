@@ -58,6 +58,9 @@ pub enum Cmd {
     PasteIntoFolder,
     CopyToSecondList,
     MoveToSecondList,
+    /// The selection to a folder chosen in a dialog.
+    CopyTo,
+    MoveTo,
     Rename,
     RenameMultiple,
     Delete,

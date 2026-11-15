@@ -47,6 +47,8 @@ impl Root {
                     self.transfer_selection_to(kind, target, cx);
                 }
             }
+            Cmd::CopyTo => self.open_transfer_to(OpKind::Copy, window, cx),
+            Cmd::MoveTo => self.open_transfer_to(OpKind::Move, window, cx),
             Cmd::FolderColor(index) => self.set_folder_color(index, cx),
             _ => {}
         }

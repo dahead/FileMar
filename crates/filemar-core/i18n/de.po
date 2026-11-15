@@ -212,6 +212,9 @@ msgstr "Lesezeichen"
 msgid "Both {}"
 msgstr "Beide {}"
 
+msgid "Browse …"
+msgstr "Durchsuchen …"
+
 msgid "Calculate"
 msgstr "Berechnen"
 
@@ -355,6 +358,9 @@ msgstr "Jetzt suchen"
 
 msgid "Checking …"
 msgstr "Wird geprüft …"
+
+msgid "Choose folder"
+msgstr "Ordner auswählen"
 
 msgid "Clear"
 msgstr "Löschen"
@@ -521,11 +527,17 @@ msgstr "Den Hashwert kopieren"
 msgid "Copy the selection, without one: interrupt the program"
 msgstr "Auswahl kopieren, ohne Auswahl: Programm unterbrechen"
 
+msgid "Copy to"
+msgstr "Kopieren nach"
+
 msgid "Copy to second list"
 msgstr "In die zweite Liste kopieren"
 
 msgid "Copy to {}"
 msgstr "Nach {} kopieren"
+
+msgid "Copy to …"
+msgstr "Kopieren nach …"
 
 msgid "Copying {} to “{}”"
 msgstr "{} wird nach „{}“ kopiert"
@@ -1258,6 +1270,9 @@ msgstr "Bewegung und Darstellung"
 msgid "Mount"
 msgstr "Einhängen"
 
+msgid "Move"
+msgstr "Verschieben"
+
 msgid "Move between the panes; in dialogs between their fields and buttons"
 msgstr "Zwischen den Bereichen wechseln; in Dialogen zwischen ihren Feldern und Schaltflächen"
 
@@ -1285,6 +1300,9 @@ msgstr "Tab in neues Fenster verschieben"
 msgid "Move tab to window"
 msgstr "Tab in Fenster verschieben"
 
+msgid "Move to"
+msgstr "Verschieben nach"
+
 msgid "Move to second list"
 msgstr "In die zweite Liste verschieben"
 
@@ -1293,6 +1311,9 @@ msgstr "In Fenster verschieben"
 
 msgid "Move to {}"
 msgstr "Nach {} verschieben"
+
+msgid "Move to …"
+msgstr "Verschieben nach …"
 
 msgid "Move up"
 msgstr "Nach oben"
@@ -2342,6 +2363,9 @@ msgstr "Zielordner (wird bei Bedarf erstellt; vorhandene Dateien bleiben erhalte
 
 msgid "Target folder not found"
 msgstr "Zielordner nicht gefunden"
+
+msgid "Target folder:"
+msgstr "Zielordner:"
 
 msgid "Teal"
 msgstr "Türkis"
