@@ -1,6 +1,7 @@
 //! The menus part of `FILEMAR_BENCH_ONLY=keyboard`: F10 gives the menu bar the keyboard, Left / Right move along
-//! the titles and between open menus, Down opens one; Right opens a submenu and Left closes only that; Alt with a
-//! click does not toggle the bar; a menu taller than the window scrolls with its highlight.
+//! the titles and between open menus, Down opens one; Right opens a submenu and Left closes only that; Esc closes
+//! the menu and keeps its title highlighted, a second Esc leaves the bar; Alt with a click does not toggle the bar;
+//! a menu taller than the window scrolls with its highlight.
 
 use super::super::check::{Env, Flow, StepFn, act, frames, step};
 use super::keyboard::State;
@@ -101,17 +102,25 @@ pub fn steps() -> Vec<StepFn<State>> {
             e.press("left");
         }),
         frames(2),
-        act(|_, e| {
+        act(|s: &mut State, e| {
             let menu = bar(e).2.map(|(_, menu)| menu);
             let sub = menu.as_ref().and_then(|m| m.read(e.cx).bench_state().1);
             let detail = format!("menu open: {}, submenu open: {}", menu.is_some(), sub.is_some());
             e.check("Left closes only the submenu", menu.is_some() && sub.is_none(), detail);
+            s.titles.extend(open_menu(e));
+            e.press("escape");
+        }),
+        frames(2),
+        act(|s: &mut State, e| {
+            let (_, keyboard, open) = bar(e);
+            let kept = open.is_none() && keyboard.is_some() && keyboard == s.titles.last().copied();
+            e.check("Esc closes the bar's menu and keeps its title highlighted", kept, format!("{keyboard:?}"));
             e.press("escape");
         }),
         frames(2),
         act(|s: &mut State, e| {
             let (shown, keyboard, open) = bar(e);
-            e.check("Esc closes the bar's menu", open.is_none() && keyboard.is_none(), "");
+            e.check("A second Esc leaves the menu bar", open.is_none() && keyboard.is_none(), "");
             // Alt held during a click: not "Alt alone".
             s.bar_shown = shown;
             let (w, h) = e.viewport();
