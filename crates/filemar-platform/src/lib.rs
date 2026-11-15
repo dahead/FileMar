@@ -200,10 +200,34 @@ pub trait Platform: Send + Sync {
     /// `None` = the system's default. Nothing where the system draws no such border.
     fn set_window_border_color(&self, _window: NativeWindow, _rgb: Option<[u8; 3]>) {}
 
+    /// Maximizes `window`, or restores it when it is maximized. Returns `false` where the UI toolkit's own call
+    /// already toggles (X11, Wayland), so the caller uses that.
+    fn toggle_maximized(&self, _window: NativeWindow) -> bool {
+        false
+    }
+
     /// Lets a UI toolkit's own drop target take virtual files (Outlook attachments, remote desktop files) as if
     /// they were files: they are written to a temporary folder on the drop (Windows). Call once per window on its
     /// UI thread after the toolkit registered its drop target; returns whether it worked.
     fn accept_virtual_files(&self, _window: NativeWindow) -> bool {
+        false
+    }
+
+    /// Whether the system snaps windows (Windows: "Snap windows" in the multitasking settings; Win+Left / Win+Right
+    /// and dragging against a screen edge do nothing without it). `None` where there is no such setting.
+    fn window_snapping(&self) -> Option<bool> {
+        None
+    }
+
+    /// Real input through the system, for the self-test: presses the keys (shortcut names: "win", "left", "f4")
+    /// in order and lets them go, sent to the foreground window. `false` where the platform offers no such input.
+    fn send_chord(&self, _keys: &[&str]) -> bool {
+        false
+    }
+
+    /// Real input through the system, for the self-test: brings `window` to the front and clicks `count` times at
+    /// `at` (physical pixels in its client area). `false` where the platform offers no such input.
+    fn send_click(&self, _window: NativeWindow, _at: (i32, i32), _count: u32) -> bool {
         false
     }
 

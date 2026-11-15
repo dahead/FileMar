@@ -12,6 +12,7 @@ mod rename;
 mod sessions;
 mod shell;
 mod show;
+mod snap;
 mod typeahead;
 mod windows;
 mod zip;

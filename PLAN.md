@@ -228,7 +228,7 @@ needs it.
 
 **Windows**
 - [x] `ad7d81b` Drop filemar's own manifest: GPUI embeds one, two `RT_MANIFEST` resources fail the link (CVT1100).
-- [ ] `8583ff2` + `f9bdd47` Maximize / restore toggles with one click (filemar toggles itself, GPUI's `zoom_window`
+- [x] `8583ff2` + `f9bdd47` Maximize / restore toggles with one click (filemar toggles itself, GPUI's `zoom_window`
   only maximizes on Windows); status bar double click; self-test with real input (`windows/input.rs`, `checks/snap.rs`).
 - [ ] `2a62b93` Windows errors as their text instead of an HRESULT ("os error -2147024891"): every conversion goes
   through `win32_error`.

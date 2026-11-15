@@ -57,6 +57,7 @@ impl Platform for LinuxPlatform {
             network_dialogs: false,
             shell_links: false,
             system_border: false,
+            system_caption: false,
             mount_volumes: true,
             connect_server: true,
             system_pins: false,

@@ -44,7 +44,7 @@ checks) and `bench/checks/`.
 | `shell` | every detected shell below the list and as a tab: time on the UI thread, prompt, a command's output, longest frame, closing |
 | `memory` | the memory budget for listings not on screen (`list/budget.rs`): the 100k folder in six new tabs – the oldest drops its listing in the background, the most recent keeps it; shown again, it is read again with its selection |
 | `show` | screenshots: item and background context menu (Shift+F10), menu bar, command palette, every settings page |
-| `windows` | new window, a tab moved to a new window, a window closed and reopened, the session; as the last test: closing every window exits filemar |
+| `windows` | maximize and restore (twice, back to the state before); new window, a tab moved to a new window, a window closed and reopened, the session; as the last test: closing every window exits filemar |
 | `exit` | uses filemar (large icons with thumbnails, quick look, shells with `FILEMAR_BENCH_SHELLS=1`), then quits; passes when the exit finishes within 8 s (as the last test) |
 
 ```sh

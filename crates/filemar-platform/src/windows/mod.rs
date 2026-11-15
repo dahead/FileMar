@@ -14,6 +14,7 @@ mod explorer_args;
 mod fonts;
 mod gdi;
 mod icons;
+mod input;
 mod links;
 mod locations;
 mod memory;
@@ -62,6 +63,7 @@ impl Platform for WindowsPlatform {
             network_dialogs: true,
             shell_links: true,
             system_border: true,
+            system_caption: true,
             mount_volumes: false,
             connect_server: false,
             system_pins: true,
@@ -329,8 +331,24 @@ impl Platform for WindowsPlatform {
         border::set_window_border_color(window, rgb);
     }
 
+    fn toggle_maximized(&self, window: NativeWindow) -> bool {
+        border::toggle_maximized(window)
+    }
+
     fn accept_virtual_files(&self, window: NativeWindow) -> bool {
         dnd::accept_virtual_files(window)
+    }
+
+    fn window_snapping(&self) -> Option<bool> {
+        input::window_snapping()
+    }
+
+    fn send_chord(&self, keys: &[&str]) -> bool {
+        input::send_chord(keys)
+    }
+
+    fn send_click(&self, window: NativeWindow, at: (i32, i32), count: u32) -> bool {
+        input::send_click(window, at, count)
     }
 
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {

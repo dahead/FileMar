@@ -24,6 +24,15 @@ impl Root {
         self.activate_tab(self.tabs.active, window, cx);
     }
 
+    /// Whether a press in the title bar armed a window move (the next mouse move starts it); `disarm` clears it.
+    pub fn bench_title_move(&mut self, disarm: bool) -> bool {
+        let armed = self.chrome.title_move;
+        if disarm {
+            self.chrome.title_move = false;
+        }
+        armed
+    }
+
     pub fn bench_run(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         self.run_command(cmd, window, cx);
     }

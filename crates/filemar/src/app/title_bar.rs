@@ -3,6 +3,7 @@
 //! marked areas itself (moving, snap layouts on the maximize button); elsewhere the window asks the compositor.
 
 use super::Root;
+use super::frame::{system_caption, toggle_maximized};
 use crate::glyphs::{self, Glyph};
 use crate::tabs::bar::Strip;
 use crate::theme::{Palette, metrics as m, mix};
@@ -38,6 +39,7 @@ impl Root {
         };
         let tabs = self.tab_bar(area, p, window, cx);
         let maximized = window.is_maximized();
+        let system_caption = system_caption(cx);
         let mut bar = div()
             .id("title_bar")
             .relative()
@@ -55,9 +57,10 @@ impl Root {
                     window.start_window_move();
                 }
             }))
-            .on_click(|e: &ClickEvent, window, _| {
-                if e.click_count() == 2 {
-                    window.zoom_window();
+            .on_click(move |e: &ClickEvent, window, cx| {
+                // Where the system handles the title bar, its double click already toggled the window.
+                if e.click_count() == 2 && !system_caption {
+                    toggle_maximized(window, cx);
                 }
             })
             .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position))
@@ -112,10 +115,15 @@ impl Root {
                     cx.notify();
                 }
             }))
+            // The app handles every caption button itself: a press it takes never reaches the system (minimize goes
+            // to the tray, close is the app's own closing) nor the title bar behind (whose window move swallowed
+            // the click). On Windows GPUI also consumes the release of a button with a click handler, so the system
+            // never toggled on its own: only a double click maximized. `WindowControlArea::Max` stays for the
+            // system's hit test, which shows the snap layouts on hover.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| match caption {
                 Caption::Minimize => root.minimize(window, cx),
-                Caption::Maximize => window.zoom_window(),
+                Caption::Maximize => toggle_maximized(window, cx),
                 Caption::Close => root.close_window(window, cx),
             }))
             .child(glyphs::glyph(glyph, 12.0, glyph_color))

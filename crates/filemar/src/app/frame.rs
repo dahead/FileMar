@@ -8,7 +8,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
 use gpui::{
-    AnyElement, ClickEvent, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
+    AnyElement, App, ClickEvent, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, ResizeEdge, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
@@ -98,11 +98,16 @@ impl Root {
                     window.start_window_move();
                 }
             }))
-            .on_click(|e: &ClickEvent, window, _| {
+            .on_click(|e: &ClickEvent, window, cx| {
                 if e.click_count() == 2 {
-                    window.zoom_window();
+                    toggle_maximized(window, cx);
                 }
             })
+    }
+
+    /// Maximize / restore as the status bar's double click does it (also for the self-test).
+    pub(crate) fn toggle_maximized(&self, window: &mut Window, cx: &App) {
+        toggle_maximized(window, cx);
     }
 
     /// The resize grip at the right end of the status bar (only for a framed window).
@@ -131,8 +136,23 @@ fn corner(d: Stateful<gpui::Div>) -> Stateful<gpui::Div> {
     d.size(px(m::RESIZE_BORDER * 2.0))
 }
 
+/// Whether the system itself maximizes and restores on the caption button and the title bar's double click.
+pub(super) fn system_caption(cx: &App) -> bool {
+    Shared::get(cx).platform.capabilities().system_caption
+}
+
+/// Maximizes the window, or restores it when it is maximized. For places the system does not handle itself (the
+/// status bar; title bar and caption button where `system_caption` is off): GPUI's `zoom_window` toggles on X11
+/// and Wayland but only ever maximizes on Windows, so the platform gets the first say.
+pub(super) fn toggle_maximized(window: &mut Window, cx: &App) {
+    let done = native_window(window).is_some_and(|native| Shared::get(cx).platform.toggle_maximized(native));
+    if !done {
+        window.zoom_window();
+    }
+}
+
 /// The native handles of `window` for platform calls that need them (border color, drop target).
-pub(super) fn native_window(window: &Window) -> Option<filemar_platform::NativeWindow> {
+pub(crate) fn native_window(window: &Window) -> Option<filemar_platform::NativeWindow> {
     use raw_window_handle::HasDisplayHandle as _;
     let handle = raw_window_handle::HasWindowHandle::window_handle(window).ok()?.as_raw();
     let display = window.display_handle().ok()?.as_raw();
