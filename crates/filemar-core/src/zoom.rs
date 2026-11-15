@@ -1,6 +1,6 @@
 //! Zoom (Ctrl+mouse wheel, Ctrl+Plus / Ctrl+Minus): makes the current view larger or smaller in steps of its own
 //! icon size (rows and cells grow with the icon). The view itself never changes. The landscape has no icons: zoom
-//! moves its camera instead.
+//! moves its camera instead. The navigation pane and the preview pane zoom by a factor of their own.
 
 use crate::settings::ViewMode;
 
@@ -51,10 +51,59 @@ pub fn clamp(view: ViewMode, size: u32) -> u32 {
     size.clamp(steps[0], steps[steps.len() - 1])
 }
 
+/// Zoom factors of the navigation pane and the preview pane (Ctrl+mouse wheel over them), one step apart.
+pub const PANE_ZOOMS: [f32; 9] = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5];
+
+/// One zoom step of a pane from factor `zoom`: the new factor, or `None` at the end of the range.
+pub fn pane_step(zoom: f32, larger: bool) -> Option<f32> {
+    const EPS: f32 = 0.001;
+    let last = PANE_ZOOMS.len() - 1;
+    // The step at or above the current factor (an edited setting may lie between two steps).
+    let i = PANE_ZOOMS.iter().position(|&z| z >= zoom - EPS).unwrap_or(last);
+    if larger {
+        let next = if PANE_ZOOMS[i] > zoom + EPS { i } else { i + 1 };
+        PANE_ZOOMS.get(next).copied()
+    } else {
+        let prev = if PANE_ZOOMS[i] < zoom - EPS { i } else { i.checked_sub(1)? };
+        PANE_ZOOMS.get(prev).copied()
+    }
+}
+
+/// `zoom` limited to the pane range (1 for a value that is no number).
+pub fn pane_clamp(zoom: f32) -> f32 {
+    if zoom.is_nan() { 1.0 } else { zoom.clamp(PANE_ZOOMS[0], PANE_ZOOMS[PANE_ZOOMS.len() - 1]) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ViewMode::*;
+
+    #[test]
+    fn pane_zoom_steps_up_and_down_from_the_default() {
+        assert_eq!(pane_step(1.0, true), Some(1.1));
+        assert_eq!(pane_step(1.0, false), Some(0.9));
+    }
+
+    #[test]
+    fn pane_zoom_stops_at_both_ends() {
+        assert_eq!(pane_step(2.5, true), None);
+        assert_eq!(pane_step(0.8, false), None);
+    }
+
+    #[test]
+    fn pane_zoom_between_steps_moves_to_the_neighbors() {
+        assert_eq!(pane_step(1.2, true), Some(1.25));
+        assert_eq!(pane_step(1.2, false), Some(1.1));
+        assert_eq!(pane_step(9.0, false), Some(2.5));
+    }
+
+    #[test]
+    fn pane_clamp_keeps_the_range() {
+        assert_eq!(pane_clamp(f32::NAN), 1.0);
+        assert_eq!(pane_clamp(0.1), 0.8);
+        assert_eq!(pane_clamp(1.3), 1.3);
+    }
 
     #[test]
     fn zoom_keeps_the_view_and_grows_its_icons() {

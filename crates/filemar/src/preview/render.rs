@@ -42,8 +42,8 @@ fn color(tok: Tok, p: &Palette) -> Rgba {
     }
 }
 
-/// One line of a text preview.
-fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font) -> AnyElement {
+/// One line of a text preview, its sizes times `zoom`.
+fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font, zoom: f32) -> AnyElement {
     let base = if line.style == LineStyle::Mono { mono } else { body };
     let runs: Vec<TextRun> = line
         .spans
@@ -85,14 +85,18 @@ fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font) -> AnyEle
     };
     let line_height = if line.style == LineStyle::Mono { 1.25 } else { 1.4 };
     div()
-        .pl(px(indent))
-        .text_size(px(size))
+        .pl(px(indent * zoom))
+        .text_size(px(size * zoom))
         .line_height(relative(line_height))
         .child(StyledText::new(text).with_runs(runs))
         .into_any_element()
 }
 
-fn text_view(view: &TextView, p: &'static Palette, window: &Window) -> AnyElement {
+fn text_view(view: &mut TextView, zoom: f32, p: &'static Palette, window: &Window) -> AnyElement {
+    if view.zoom != zoom {
+        view.zoom = zoom;
+        view.list.remeasure();
+    }
     let doc: Rc<TextDoc> = view.doc.clone();
     let body = window.text_style().font();
     let mono = mono_font(window);
@@ -102,13 +106,13 @@ fn text_view(view: &TextView, p: &'static Palette, window: &Window) -> AnyElemen
         if i >= lines {
             return div()
                 .pt(px(8.0))
-                .text_size(px(m::FONT_SMALL))
+                .text_size(px(m::FONT_SMALL * zoom))
                 .text_color(p.text_tertiary)
                 .child(t("preview.only_beginning_file_shown"))
                 .into_any_element();
         }
         let _ = window;
-        let el = line_element(&doc.lines[i], p, &body, &mono);
+        let el = line_element(&doc.lines[i], p, &body, &mono, zoom);
         if wrap { el } else { div().whitespace_nowrap().child(el).into_any_element() }
     })
     .size_full();
@@ -118,8 +122,8 @@ fn text_view(view: &TextView, p: &'static Palette, window: &Window) -> AnyElemen
     // Columns stay aligned: as wide as the longest line, scrolling sideways.
     let advance = window
         .text_system()
-        .advance(window.text_system().resolve_font(&mono_font(window)), px(m::FONT_MONO), 'M')
-        .map_or(px(m::FONT_MONO * 0.6), |s| s.width);
+        .advance(window.text_system().resolve_font(&mono_font(window)), px(m::FONT_MONO * zoom), 'M')
+        .map_or(px(m::FONT_MONO * zoom * 0.6), |s| s.width);
     let width = advance * (view.doc.max_chars as f32 + 2.0);
     div()
         .id("preview_hscroll")
@@ -173,12 +177,13 @@ impl Preview {
         cx: &mut Context<V>,
     ) -> AnyElement {
         self.free_retired(window);
-        match &self.content {
+        let zoom = self.zoom;
+        match &mut self.content {
             Content::Nothing => message(empty.to_owned(), p),
             Content::Loading => spinner(p),
             Content::Message(text) => message(text.clone(), p),
             Content::Image(view) => div().size_full().p(px(8.0)).child(view.element(cx)).into_any_element(),
-            Content::Text(view) => text_view(view, p, window),
+            Content::Text(view) => text_view(view, zoom, p, window),
             Content::Native => {
                 let area = self.native_area.clone();
                 let below = match self.native_state {

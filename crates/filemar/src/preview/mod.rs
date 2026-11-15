@@ -34,6 +34,8 @@ pub(crate) struct TextView {
     doc: Rc<doc::TextDoc>,
     caption: Option<String>,
     list: ListState,
+    /// The zoom its lines were measured at (another zoom measures them again).
+    zoom: f32,
 }
 
 pub(crate) enum Content {
@@ -73,6 +75,8 @@ pub struct Preview {
     native_area: Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
     /// Images no longer shown: freed from GPUI's texture atlas at the next draw (that needs the window).
     retired: Vec<Arc<RenderImage>>,
+    /// Zoom factor of the text (the pane's Ctrl+mouse wheel; 1 in quick look).
+    pub zoom: f32,
     wake: Wake,
     _pump: Task<()>,
 }
@@ -104,6 +108,7 @@ impl Preview {
             native_state: HostState::Hidden,
             native_area: Rc::default(),
             retired: Vec::new(),
+            zoom: 1.0,
             wake,
             _pump: pump,
         }
@@ -195,7 +200,7 @@ impl Preview {
             Loaded::Text { doc, truncated, caption } => {
                 let rows = doc.lines.len() + usize::from(truncated);
                 let list = ListState::new(rows, ListAlignment::Top, px(400.0));
-                Content::Text(TextView { doc: Rc::new(doc), caption, list })
+                Content::Text(TextView { doc: Rc::new(doc), caption, list, zoom: self.zoom })
             }
             Loaded::Image { image, size, original } => {
                 Content::Image(image_view::ImageView::new(image, size, original))

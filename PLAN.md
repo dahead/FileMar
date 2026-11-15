@@ -232,7 +232,6 @@ one commit.
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
-- **ad. Zoom the side panes**: Ctrl+mouse wheel zooms the navigation pane's tree and the preview pane.
 - **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
   time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
   done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.

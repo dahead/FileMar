@@ -27,6 +27,8 @@ impl Root {
         }
         let list = self.active_list();
         match cmd {
+            // Zoom acts on the pane with the keyboard: the navigation pane, or the list.
+            Cmd::Zoom(larger) if self.chrome.sidebar_focus.is_focused(window) => self.zoom_sidebar(larger, cx),
             Cmd::Back | Cmd::Forward | Cmd::ParentFolder if self.second_has_focus() => {
                 let action = match cmd {
                     Cmd::Back => NavAction::Back,

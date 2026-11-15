@@ -5,7 +5,7 @@
 //! dialogs, menus, the command palette), since a native window would stay on top of it.
 
 use super::native::NativeSlot;
-use super::{HasPreview, Preview};
+use super::{Content, HasPreview, Preview};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
 use crate::widgets::drag;
@@ -101,6 +101,17 @@ impl PreviewPane {
         }
     }
 
+    /// One zoom step of the text (Ctrl+mouse wheel over the pane); saved in the settings.
+    fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
+        cx.update_global::<Shared, _>(|s, _| {
+            if let Some(zoom) = filemar_core::zoom::pane_step(s.settings.preview_zoom, larger) {
+                s.settings.preview_zoom = zoom;
+                s.save_settings();
+            }
+        });
+        cx.notify();
+    }
+
     fn drag_end(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         if self.drag.take().is_none() {
             return;
@@ -120,6 +131,10 @@ impl Render for PreviewPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_native(window, cx);
         let p = theme::palette(Shared::get(cx).settings.theme, window);
+        let zoom = Shared::get(cx).settings.preview_zoom;
+        self.preview.zoom = zoom;
+        // Images zoom themselves (Ctrl+wheel over the image); a system preview draws itself.
+        let zoomable = !matches!(self.preview.content, Content::Image(_) | Content::Native);
         let name = self
             .preview
             .target()
@@ -170,17 +185,24 @@ impl Render for PreviewPane {
                     .when_some(name, |d, name| {
                         d.child(
                             div()
-                                .text_size(px(m::FONT_BODY + 2.0))
+                                .text_size(px((m::FONT_BODY + 2.0) * zoom))
                                 .whitespace_nowrap()
                                 .text_ellipsis_middle()
                                 .child(name),
                         )
                     })
-                    .when_some(caption, |d, caption| {
-                        d.child(div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(caption))
+                    .when_some(caption, |d, caption_text| {
+                        let caption = div().text_size(px(m::FONT_SMALL * zoom)).text_color(p.text_secondary);
+                        d.child(caption.child(caption_text))
                     })
                     .child(div().flex_1().min_h_0().mt(px(6.0)).child(body)),
             )
+            .when(zoomable, |d| {
+                let pane = cx.weak_entity();
+                d.child(crate::widgets::wheel_zoom::ctrl_wheel(move |larger, _, cx| {
+                    let _ = pane.update(cx, |pane, cx| pane.zoom(larger, cx));
+                }))
+            })
             .child(edge)
             .when(dragging, |d| d.child(drag::tracker(cx, Self::drag_move, Self::drag_end)))
     }

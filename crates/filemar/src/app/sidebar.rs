@@ -43,6 +43,8 @@ impl Root {
         self.read_tree_folders(cx);
         let current = self.tabs.active_tab().path.to_string_lossy().into_owned();
         let focused = self.chrome.sidebar_focus.is_focused(window);
+        let zoom = Shared::get(cx).settings.sidebar_zoom;
+        let root = cx.weak_entity();
         let mut list = div()
             .id("sidebar_rows")
             .track_scroll(&self.chrome.sidebar_scroll)
@@ -59,7 +61,7 @@ impl Root {
         for (index, entry) in self.chrome.sidebar.entries.iter().enumerate() {
             match entry {
                 Entry::Header(section) => {
-                    list = list.child(self.section_header(*section, index, p, cx));
+                    list = list.child(self.section_header(*section, index, zoom, p, cx));
                     child += 1;
                 }
                 Entry::Row(row) if !self.chrome.sidebar.collapsed.contains(&row.section) => {
@@ -69,7 +71,8 @@ impl Root {
                         reveal = Some(child);
                     }
                     let row = row.clone();
-                    list = list.child(self.side_row(&row, index, is_current, focused && highlighted, p, window, cx));
+                    let highlighted = focused && highlighted;
+                    list = list.child(self.side_row(&row, index, is_current, highlighted, zoom, p, window, cx));
                     visible += 1;
                     child += 1;
                 }
@@ -111,13 +114,23 @@ impl Root {
             .bg(p.content)
             .border_r_1()
             .border_color(p.divider)
-            .text_size(px(m::FONT_BODY))
+            .text_size(px(m::FONT_BODY * zoom))
             .child(list)
+            .child(crate::widgets::wheel_zoom::ctrl_wheel(move |larger, _, cx| {
+                let _ = root.update(cx, |root, cx| root.zoom_sidebar(larger, cx));
+            }))
             .child(splitter)
             .into_any_element()
     }
 
-    fn section_header(&self, section: Section, index: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+    fn section_header(
+        &self,
+        section: Section,
+        index: usize,
+        zoom: f32,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let collapsed = self.chrome.sidebar.collapsed.contains(&section);
         div()
             .id(("side_header", index))
@@ -125,17 +138,17 @@ impl Root {
             .flex_none()
             .items_center()
             .gap(px(6.0))
-            .h(px(m::SIDEBAR_ROW_HEIGHT - 4.0))
+            .h(px((m::SIDEBAR_ROW_HEIGHT - 4.0) * zoom))
             .pl(px(8.0))
-            .mt(px(if index == 0 { 0.0 } else { 6.0 }))
-            .text_size(px(m::FONT_SMALL))
+            .mt(px(if index == 0 { 0.0 } else { 6.0 * zoom }))
+            .text_size(px(m::FONT_SMALL * zoom))
             .text_color(p.text_secondary)
             .hover(|s| s.text_color(p.text))
             .on_click(cx.listener(move |root, _, _, cx| {
                 root.chrome.sidebar.toggle(section);
                 cx.notify();
             }))
-            .child(glyphs::glyph(if collapsed { Glyph::Right } else { Glyph::Down }, 10.0, p.text_secondary))
+            .child(glyphs::glyph(if collapsed { Glyph::Right } else { Glyph::Down }, 10.0 * zoom, p.text_secondary))
             .child(t(section.title()))
             .on_mouse_down(
                 MouseButton::Right,
@@ -155,15 +168,20 @@ impl Root {
         index: usize,
         current: bool,
         focused: bool,
+        zoom: f32,
         p: &'static Palette,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let icon_size = m::ICON_SMALL * zoom;
         // Like the list and the tabs: a subfolder shows the color of its nearest colored ancestor.
         let colors = &Shared::get(cx).settings.folder_colors;
         let color = if row.file || colors.is_empty() { None } else { colors.inherited(&row.path) };
-        let cached =
-            if row.file { cached_file_icon(&row.path, window, cx) } else { cached_folder_icon(color, window, cx) };
+        let cached = if row.file {
+            cached_file_icon(&row.path, icon_size, window, cx)
+        } else {
+            cached_folder_icon(color, icon_size, window, cx)
+        };
         let folder = color.map(crate::tabs::menu::rgb);
         let mut icon_color = folder.unwrap_or_else(glyphs::folder_color);
         if row.dim {
@@ -174,17 +192,17 @@ impl Root {
         let icon = match cached {
             _ if trash => crate::toolbar::glyphs::icon(crate::toolbar::glyphs::Glyph::Delete, p.text_secondary, false)
                 .into_any_element(),
-            Some(icon) => gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element(),
-            None if row.file => div().size(px(m::ICON_SMALL)).into_any_element(),
-            None => glyphs::folder(m::ICON_SMALL, icon_color).into_any_element(),
+            Some(icon) => gpui::img(icon.image).size(px(icon_size)).opacity(opacity).into_any_element(),
+            None if row.file => div().size(px(icon_size)).into_any_element(),
+            None => glyphs::folder(icon_size, icon_color).into_any_element(),
         };
         let icon = div()
             .relative()
             .flex_none()
-            .size(px(m::ICON_SMALL))
+            .size(px(icon_size))
             .child(icon)
             .when(row.unreachable, |d| d.child(unreachable_mark()));
-        let expander = self.expander(row, index, p, cx);
+        let expander = self.expander(row, index, zoom, p, cx);
         // Virtual folders have no path worth showing: their name says it.
         let mut tip = if filemar_core::virtual_folder::is_virtual(&row.path) {
             row.name.to_string()
@@ -213,11 +231,11 @@ impl Root {
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(m::ICON_GAP))
-            .h(px(m::SIDEBAR_ROW_HEIGHT - 2.0))
+            .gap(px(m::ICON_GAP * zoom))
+            .h(px((m::SIDEBAR_ROW_HEIGHT - 2.0) * zoom))
             .mx(px(4.0))
             .my(px(1.0))
-            .pl(px(2.0 + row.indent as f32 * m::SIDEBAR_INDENT))
+            .pl(px(2.0 + row.indent as f32 * m::SIDEBAR_INDENT * zoom))
             .pr(px(6.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .when_some(fill, |d, f| d.bg(f))
@@ -271,8 +289,9 @@ impl Root {
     }
 
     /// The chevron in front of a folder row that expands or collapses its subfolders.
-    fn expander(&self, row: &Row, index: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let slot = div().id(("side_expand", index)).flex().flex_none().items_center().justify_center().size(px(12.0));
+    fn expander(&self, row: &Row, index: usize, zoom: f32, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let slot =
+            div().id(("side_expand", index)).flex().flex_none().items_center().justify_center().size(px(12.0 * zoom));
         if !self.expandable(row) {
             return slot.into_any_element();
         }
@@ -280,7 +299,7 @@ impl Root {
         let (section, path) = (row.section, row.path.clone());
         slot.rounded(px(3.0))
             .hover(|s| s.bg(mix(p.content, p.text, 0.12)))
-            .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0, p.text_secondary))
+            .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0 * zoom, p.text_secondary))
             .on_click(cx.listener(move |root, _, _, cx| {
                 cx.stop_propagation();
                 root.chrome.sidebar.tree.toggle(section, &path);
@@ -334,6 +353,18 @@ impl Root {
     }
 
     /// Gives the keyboard to the pane, starting at its first row (F6).
+    /// One zoom step of the navigation pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the
+    /// keyboard); saved in the settings.
+    pub(super) fn zoom_sidebar(&mut self, larger: bool, cx: &mut Context<Self>) {
+        gpui::BorrowAppContext::update_global::<Shared, _>(cx, |s, _| {
+            if let Some(zoom) = filemar_core::zoom::pane_step(s.settings.sidebar_zoom, larger) {
+                s.settings.sidebar_zoom = zoom;
+                s.save_settings();
+            }
+        });
+        cx.notify();
+    }
+
     pub fn focus_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !Shared::get(cx).settings.show_sidebar || self.chrome.tab_only {
             return;
@@ -381,15 +412,16 @@ impl Root {
     }
 }
 
-/// The system's folder icon (painted in `color`) from the icon cache at the window's scale; `None` while it is
-/// being made (the window is drawn again when it is ready) or when the system has none.
+/// The system's folder icon (painted in `color`) from the icon cache, `size` points at the window's scale; `None`
+/// while it is being made (the window is drawn again when it is ready) or when the system has none.
 pub(super) fn cached_folder_icon(
     color: Option<filemar_core::folder_colors::Rgb>,
+    size: f32,
     window: &Window,
     cx: &mut Context<Root>,
 ) -> Option<crate::icons::Icon> {
     crate::icons::Icons::ensure(cx);
-    let px = (m::ICON_SMALL * window.scale_factor()).round() as u32;
+    let px = (size * window.scale_factor()).round() as u32;
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = match color {
@@ -404,9 +436,14 @@ pub(super) fn cached_folder_icon(
 }
 
 /// The icon of a favorite file (its type's icon) from the icon cache; `None` while it is being made.
-fn cached_file_icon(path: &std::path::Path, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
+fn cached_file_icon(
+    path: &std::path::Path,
+    size: f32,
+    window: &Window,
+    cx: &mut Context<Root>,
+) -> Option<crate::icons::Icon> {
     crate::icons::Icons::ensure(cx);
-    let px = (m::ICON_SMALL * window.scale_factor()).round() as u32;
+    let px = (size * window.scale_factor()).round() as u32;
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {

@@ -223,12 +223,17 @@ pub struct Settings {
     /// Preview pane right of the list, and its width (0 = default).
     pub show_preview: bool,
     pub preview_width: f32,
+    /// Zoom factor of the preview pane's text (Ctrl+mouse wheel over it; `zoom::PANE_ZOOMS`).
+    pub preview_zoom: f32,
     /// The preview pane lets the system's preview handlers show the types they handle (Windows: PDF, Office, mail);
     /// off by default because they start a program per file. Quick look always uses them.
     pub pane_system_previews: bool,
 
     // Sidebar
     pub show_sidebar: bool,
+    /// Zoom factor of the navigation pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the
+    /// keyboard; `zoom::PANE_ZOOMS`).
+    pub sidebar_zoom: f32,
     pub show_status_bar: bool,
     pub show_command_bar: bool,
     /// The favorite folders and files, in the navigation pane's order.
@@ -307,8 +312,10 @@ impl Default for Settings {
             search_new_tab: false,
             show_preview: false,
             preview_width: 0.0,
+            preview_zoom: 1.0,
             pane_system_previews: false,
             show_sidebar: true,
+            sidebar_zoom: 1.0,
             show_status_bar: true,
             show_command_bar: true,
             favorites: Vec::new(),
@@ -415,6 +422,8 @@ impl Settings {
         self.folder_colors.set_case(case);
         self.large_icon_size = crate::zoom::clamp(ViewMode::LargeIcons, self.large_icon_size);
         self.scroll_lines = self.scroll_lines.clamp(1, 10);
+        self.sidebar_zoom = crate::zoom::pane_clamp(self.sidebar_zoom);
+        self.preview_zoom = crate::zoom::pane_clamp(self.preview_zoom);
         for view in [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons] {
             self.set_icon_size(view, self.icon_size(view));
         }

@@ -17,6 +17,7 @@ pub mod slider;
 pub mod text_element;
 pub mod text_history;
 pub mod text_input;
+pub mod wheel_zoom;
 
 pub use focus::{Control, Kind};
 pub use text_input::{InputEvent, TextInput};
