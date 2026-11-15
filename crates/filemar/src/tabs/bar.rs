@@ -32,6 +32,8 @@ pub enum Kind {
     Chip(usize),
     /// Tab index.
     Tab(usize),
+    /// The handle of a split view (index of its left half).
+    Pair(usize),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -111,6 +113,18 @@ pub fn chip_key(group_id: &str) -> u64 {
     h.finish() | 1 << 63
 }
 
+/// Key of a split view's handle (by its left half's id; tab ids never reach bit 62).
+pub fn pair_key(left_id: u64) -> u64 {
+    left_id | 1 << 62
+}
+
+/// The dragged tabs are one split view (dragged by its handle).
+pub fn drags_pair(tabs: &Tabs, drag: &Drag) -> bool {
+    drag.group.is_none()
+        && drag.ids.len() == 2
+        && tabs.position_of(drag.ids[0]).is_some_and(|i| tabs.tabs[i].split == Some(drag.ids[1]))
+}
+
 /// Computes the target position of every chip and tab (with a gap where dragged tabs would land) and animates
 /// towards it. `chip_width` measures a group's chip (with its margins) for its member count.
 pub fn layout(
@@ -135,7 +149,8 @@ pub fn layout(
     let collapsed = |i: usize| tabs.group_of(i).is_some_and(|g| g.collapsed);
     let pinned = tabs.pinned_count();
     let visible = (pinned..tabs.tabs.len()).filter(|&i| !collapsed(i)).count().max(1);
-    let chips: f32 = chip_widths.iter().sum();
+    let pairs = (0..tabs.tabs.len()).filter(|&i| !collapsed(i) && tabs.pair_of(i).is_some_and(|(l, _)| l == i));
+    let chips: f32 = chip_widths.iter().sum::<f32>() + pairs.count() as f32 * m::PAIR_HANDLE_WIDTH;
     let avail = strip.width() - chips - m::NEW_TAB_BUTTON - 8.0 - pinned as f32 * m::TAB_PINNED_WIDTH;
     let natural = (avail / visible as f32).clamp(m::TAB_MIN_WIDTH, m::TAB_MAX_WIDTH);
     let tab_w = tabs.bar.frozen_width.filter(|f| f * visible as f32 <= avail).unwrap_or(natural);
@@ -169,7 +184,20 @@ pub fn layout(
             tab_w
         };
         let joins_chip_unit = gi.is_some() && (is_collapsed || group_drag);
-        if joins_chip_unit {
+        // A split view: its handle stands before the left half; handle and halves are one unit (nothing lands
+        // between the halves). A pair with a dragged half is two plain tabs.
+        let pair = tabs.pair_of(i).filter(|&(l, r)| !dragged(tabs.tabs[l].id) && !dragged(tabs.tabs[r].id));
+        if let Some((left, _)) = pair.filter(|&(l, _)| l == i) {
+            let hw = if is_collapsed { 0.0 } else { m::PAIR_HANDLE_WIDTH };
+            match units.last_mut() {
+                Some(u) if joins_chip_unit => u.x1 = x + hw,
+                _ => units.push(Unit { first_tab: rest, group: gi, chip: false, x0: x, x1: x + hw }),
+            }
+            let key = pair_key(tab.id);
+            items.push(Item { kind: Kind::Pair(left), key, unit: units.len() - 1, x, w: hw });
+            x += hw;
+        }
+        if joins_chip_unit || pair.is_some() {
             if let Some(u) = units.last_mut() {
                 u.x1 = x + w;
             }
@@ -210,7 +238,7 @@ pub fn layout(
         item.w = slot.w.get(now, dur);
         moving |= slot.x.is_moving(now, dur) || slot.w.is_moving(now, dur);
     }
-    let keep = |key: &u64| drag.is_some_and(|d| d.ids.contains(key));
+    let keep = |key: &u64| drag.is_some_and(|d| d.ids.iter().any(|&id| id == *key || pair_key(id) == *key));
     tabs.bar.slots.retain(|key, s| s.frame == frame || keep(key));
     tabs.bar.animating = moving;
     tabs.bar.items = items;
@@ -273,6 +301,16 @@ fn ghost(tabs: &mut Tabs, strip: Strip) {
         };
         let tab_w = tabs.bar.tab_width;
         let mut tabs_follow = true;
+        if drags_pair(tabs, drag)
+            && let Some(left) = tabs.position_of(drag.ids[0])
+        {
+            let w = m::PAIR_HANDLE_WIDTH;
+            ghost.push(GhostItem { kind: Kind::Pair(left), x, y, w });
+            if let Some(slot) = tabs.bar.slots.get_mut(&pair_key(drag.ids[0])) {
+                slot.x.snap(x);
+            }
+            x += w;
+        }
         if let Some(gid) = &drag.group
             && let Some(g) = tabs.groups.iter().position(|x| &x.id == gid)
         {
@@ -304,5 +342,6 @@ fn ghost(tabs: &mut Tabs, strip: Strip) {
 pub fn ghost_target_group(tabs: &Tabs) -> Option<Option<&super::Group>> {
     let drag = tabs.bar.drag.as_ref().filter(|d| d.group.is_none() && !d.detached)?;
     let k = drag::insertion(&tabs.bar.units, drag.probe(tabs.bar.strip));
-    Some(drag::target_group(tabs, drag.ids[0], &tabs.bar.units, k).and_then(|g| tabs.group(g)))
+    let group = drag::target_group(tabs, drag.ids[0], drag.ids.len(), &tabs.bar.units, k);
+    Some(group.and_then(|g| tabs.group(g)))
 }

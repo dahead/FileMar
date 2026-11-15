@@ -92,14 +92,24 @@ impl Root {
                 }
             }));
         let items = std::mem::take(&mut self.tabs.bar.items);
+        // The shared containers of split views lie behind their handles and halves.
+        for (x0, x1) in pair_spans(&items) {
+            let w = x1 - x0;
+            let container = paint::pair_container(w, height - m::TAB_TOP_GAP, p);
+            clip = clip.child(div().absolute().left(px(x0 - strip.left)).top(px(m::TAB_TOP_GAP)).child(container));
+        }
         for (n, item) in items.iter().enumerate() {
             if item.w < 1.0 {
                 continue;
             }
-            let next_plain = items.get(n + 1).is_some_and(|x| matches!(x.kind, Kind::Tab(j) if j != self.tabs.active));
+            // No separator inside a split view's container, nor at its edge.
+            let next_plain = items.get(n + 1).is_some_and(
+                |x| matches!(x.kind, Kind::Tab(j) if j != self.tabs.active && self.tabs.tabs[j].split.is_none()),
+            ) && matches!(item.kind, Kind::Tab(i) if self.tabs.tabs[i].split.is_none());
             let el = match item.kind {
                 Kind::Chip(g) => self.chip_element(item, g, height, cx),
                 Kind::Tab(i) => self.tab_element(item, i, next_plain, height, p, window, cx),
+                Kind::Pair(left) => self.pair_element(item, left, height, p, cx),
             };
             clip = clip.child(div().absolute().left(px(item.x - strip.left)).top(px(m::TAB_TOP_GAP)).child(el));
         }
@@ -139,6 +149,66 @@ impl Root {
             .on_click(cx.listener(|root, _, window, cx| root.open_tab_list(window, cx)))
             .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
         div().absolute().inset_0().child(clip).child(new_tab).child(list).into_any_element()
+    }
+
+    /// The handle of the split view whose left half is tab `left`: a click shows the pair, a drag moves it (also
+    /// into or out of a group and to another window), right click opens the menu of its focused half.
+    fn pair_element(
+        &self,
+        item: &Item,
+        left: usize,
+        height: f32,
+        p: &'static Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some((_, right)) = self.tabs.pair_of(left) else { return div().into_any_element() };
+        let (left_id, right_id) = (self.tabs.tabs[left].id, self.tabs.tabs[right].id);
+        let key = item.key;
+        let dragging = self.tabs.bar.drag.is_some();
+        let hovered = !dragging && self.tabs.bar.hovered == Some(key);
+        let shown = [left, right].contains(&self.tabs.active).then_some(self.tabs.active == right);
+        let grab_x = item.x;
+        let width = m::PAIR_HANDLE_WIDTH + 2.0 * self.tabs.bar.tab_width;
+        let tip = crate::commands::Command::get(crate::commands::Cmd::SplitView).text();
+        let handle = paint::pair_handle(item.w, height - m::TAB_TOP_GAP, shown, hovered, p)
+            .id(("pair", key))
+            .when(!dragging && self.menu.is_none(), |d| d.tooltip(Tooltip::text(tip)))
+            .on_hover(cx.listener(move |root, over: &bool, _, cx| {
+                let now = if *over { Some(key) } else { root.tabs.bar.hovered.filter(|h| *h != key) };
+                if root.tabs.bar.hovered != now {
+                    root.tabs.bar.hovered = now;
+                    cx.notify();
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    let origin = point(f32::from(e.position.x), f32::from(e.position.y));
+                    let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
+                    let ids = vec![left_id, right_id];
+                    root.tabs.bar.pending = Some(Pending { ids, group: None, origin, grab, width });
+                    // Shows the pair; a half that was focused keeps the focus.
+                    let active = root.tabs.active_tab().id;
+                    if active != left_id && active != right_id {
+                        root.tab_cmd(TabCmd::Activate(left_id), window, cx);
+                    }
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    let active = root.tabs.active_tab().id;
+                    let id = if active == right_id { right_id } else { left_id };
+                    let Some(i) = root.tabs.position_of(id) else { return };
+                    let others = Windows::others_with_peers(&root.id, cx);
+                    let send = root.tab_sender(cx);
+                    let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send);
+                    root.open_menu(entries, e.position, window, cx);
+                }),
+            );
+        super::tab_drag_out::system_drag(handle, cx).into_any_element()
     }
 
     /// Opens the "List all tabs" menu under its button.
@@ -380,7 +450,7 @@ impl Root {
             let mut x1 = items[i].x + items[i].w - m::GROUP_CHIP_MARGIN;
             i += 1;
             while i < items.len()
-                && matches!(items[i].kind, Kind::Tab(t) if self.tabs.tabs[t].group.as_deref() == Some(gid))
+                && matches!(items[i].kind, Kind::Tab(t) | Kind::Pair(t) if self.tabs.tabs[t].group.as_deref() == Some(gid))
             {
                 x1 = x1.max(items[i].x + items[i].w);
                 i += 1;
@@ -398,4 +468,16 @@ impl Root {
         let end = bar.units.last().map_or(bar.strip.left, |u| u.x1);
         Some(bar.units.get(k).map_or(end, |u| u.x0))
     }
+}
+
+/// Where the containers of split views stand: (x0, x1) from each handle to the end of its right half, window points.
+fn pair_spans(items: &[Item]) -> Vec<(f32, f32)> {
+    let mut spans = Vec::new();
+    for (n, item) in items.iter().enumerate() {
+        if matches!(item.kind, Kind::Pair(_)) && item.w >= 1.0 {
+            let end = items[n + 1..].iter().take(2).map(|t| t.x + t.w).fold(item.x + item.w, f32::max);
+            spans.push((item.x, end));
+        }
+    }
+    spans
 }

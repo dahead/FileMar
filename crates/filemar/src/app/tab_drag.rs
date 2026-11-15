@@ -140,8 +140,21 @@ impl Root {
         let left = bar.ghost.first().map_or(0.0, |g| g.x);
         let mut right = left;
         let mut line = None;
+        // A dragged split view keeps its container.
+        if let Some(first) = bar.ghost.first().filter(|g| matches!(g.kind, Kind::Pair(_))) {
+            let end = bar.ghost.iter().map(|g| g.x + g.w).fold(first.x, f32::max);
+            let container = paint::pair_container(end - first.x, height, p);
+            layer = layer.child(div().absolute().left(px(first.x)).top(px(first.y)).child(container));
+        }
         for g in &bar.ghost {
             let el = match g.kind {
+                Kind::Pair(left) => {
+                    let shown = self
+                        .tabs
+                        .pair_of(left)
+                        .and_then(|(l, r)| [l, r].contains(&self.tabs.active).then_some(self.tabs.active == r));
+                    paint::pair_handle(g.w, height, shown, true, p)
+                }
                 Kind::Chip(i) => {
                     line = Some(rgb(self.tabs.groups[i].color));
                     paint::chip(&self.tabs.groups[i], drag.ids.len(), true, g.w, height)

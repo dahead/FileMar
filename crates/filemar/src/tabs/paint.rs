@@ -115,6 +115,34 @@ pub fn close_button(p: &Palette) -> Div {
         .child(glyphs::glyph(Glyph::Close, 10.0, p.text_secondary))
 }
 
+/// The shared rounded container behind a split view's handle and halves, `w` wide and `h` high.
+pub fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
+    div()
+        .absolute()
+        .top(px(2.0))
+        .h(px((h - 4.0).max(0.0)))
+        .w(px(w))
+        .rounded(px(m::TAB_RADIUS as f32 + 1.0))
+        .bg(mix(p.window, p.text, 0.045))
+        .border_1()
+        .border_color(p.divider)
+}
+
+/// The handle of a split view in a slot `w` wide and `h` high: two panes side by side, the focused one filled when
+/// the pair is shown (`focused_right`).
+pub fn pair_handle(w: f32, h: f32, focused_right: Option<bool>, hovered: bool, p: &Palette) -> Div {
+    let color = if hovered { p.text } else { p.text_secondary };
+    let fill = focused_right.map(|right| if right { 1.0 } else { -1.0 });
+    let icon = crate::widgets::pen::icon(m::ICON_SMALL, color, move |pen| {
+        pen.rect(0.0, 0.0, 14.0, 11.0);
+        pen.line((0.0, -5.5), (0.0, 5.5));
+        if let Some(side) = fill {
+            pen.fill_rect(side * 3.5, 0.0, 7.0, 11.0);
+        }
+    });
+    div().flex().flex_none().items_center().justify_center().w(px(w)).h(px(h)).overflow_hidden().child(icon)
+}
+
 /// The label of a group chip: the name, the member count while collapsed, nothing for an unnamed open group.
 pub fn chip_label(group: &Group, count: usize) -> String {
     match (group.name.is_empty(), group.collapsed) {

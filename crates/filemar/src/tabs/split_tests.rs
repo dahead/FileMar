@@ -93,3 +93,55 @@ fn a_half_moved_alone_to_another_window_is_a_plain_tab_there() {
     let other = Tabs::from_bundle(bundle);
     assert!(other.tabs.iter().all(|t| t.split.is_none()) && tabs.tabs.iter().all(|t| t.split.is_none()));
 }
+
+/// Drags `ids` in a 2000-point bar and releases them at window x `x`.
+fn drag_to(tabs: &mut Tabs, ids: Vec<u64>, x: f32) {
+    use super::bar::{Strip, layout};
+    use super::drag::Drag;
+    let strip = Strip { left: 0.0, right: 2000.0, top: 0.0, bottom: 40.0 };
+    let pointer = gpui::Point { x, y: 20.0 };
+    let grab = gpui::Point { x: 0.0, y: 0.0 };
+    tabs.bar.drag = Some(Drag { ids, group: None, grab, pointer, detached: false, width: 240.0 });
+    layout(tabs, strip, 0.0, 0.0, &mut |_, _| 30.0);
+    tabs.release_drag();
+}
+
+#[test]
+fn dragging_the_handle_moves_the_whole_split_view() {
+    let mut tabs = sample();
+    tabs.split(0, PathBuf::from("/x"));
+    let ids = vec![tabs.tabs[0].id, tabs.tabs[1].id];
+    drag_to(&mut tabs, ids, 1900.0);
+    assert_eq!(
+        (paths(&tabs), tabs.pair_of(2)),
+        (vec!["/b".into(), "/c".into(), "/a".into(), "/x".into()], Some((2, 3)))
+    );
+}
+
+#[test]
+fn dragging_a_half_away_ends_its_split_view() {
+    let mut tabs = sample();
+    tabs.split(0, PathBuf::from("/x"));
+    let id = tabs.tabs[1].id;
+    drag_to(&mut tabs, vec![id], 1900.0);
+    assert!(tabs.tabs.iter().all(|t| t.split.is_none()));
+}
+
+#[test]
+fn a_half_dropped_back_in_place_stays_in_its_split_view() {
+    let mut tabs = sample();
+    tabs.split(0, PathBuf::from("/x"));
+    let id = tabs.tabs[1].id;
+    drag_to(&mut tabs, vec![id], 250.0);
+    assert_eq!(tabs.pair_of(0), Some((0, 1)));
+}
+
+#[test]
+fn a_split_view_dragged_into_a_group_joins_it_with_both_halves() {
+    let mut tabs = sample();
+    tabs.split(0, PathBuf::from("/x"));
+    let ids = vec![tabs.tabs[0].id, tabs.tabs[1].id];
+    drag_to(&mut tabs, ids, 40.0);
+    let groups: Vec<_> = tabs.tabs.iter().map(|t| t.group.as_deref()).collect();
+    assert_eq!((groups, tabs.pair_of(0)), (vec![Some("g"), Some("g"), Some("g"), None], Some((0, 1))));
+}

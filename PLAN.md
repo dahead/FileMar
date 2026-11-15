@@ -230,9 +230,6 @@ one commit.
   two tabs shown side by side (`tabs/split.rs`, `app/split.rs`); the active tab is the focused half, the bars stay
   single and follow it. Ctrl+Shift+D splits or separates, Tab switches the halves, F7 / F8 and comparing work on the
   pair.
-  - p3. Tab bar: the two tabs of a pair sit side by side in one shared rounded container; the focused half has the
-    lighter fill. A pair can be in a tab group (both halves in the same group). Dragging the container moves the
-    pair; dragging a half out of it ends the pair. A click on a half shows the pair with that half focused.
   - p4. A small ◧◨ symbol in the navigation bar shows the focused half and switches it. The other half shows its
     selection in the inactive (gray) color.
   - p5. A slim header line per half: its folder and state badges (an active filter with ×); a click focuses it.
