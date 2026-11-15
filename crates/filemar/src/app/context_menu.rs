@@ -1,6 +1,7 @@
-//! Context menu of the file list, lean like FileMan's: Open – Clipboard – Edit – Organize – Details for items,
-//! View – Clipboard/New – Organize for free space. Entries come from the command registry (label, shortcut,
-//! enabled state); commands that are not ready yet are left out. Where the system has its own menu (Windows),
+//! Context menu of the file list, a classic menu in fixed groups: open – clipboard – organize – archive – marks –
+//! custom commands – properties for items, view – open – clipboard – organize – marks – custom commands – properties
+//! for free space. Entries come from the command registry (label, shortcut, enabled state); what cannot run is
+//! grayed out, commands this platform does not have are left out. Where the system has its own menu (Windows),
 //! "Show more options" and Shift+right click open it.
 
 use super::Root;
@@ -77,17 +78,24 @@ impl MenuBuilder<'_> {
         }
     }
 
-    /// The custom commands meant for the context menu that apply to the selection (or the folder).
-    fn custom_entries(&mut self, group: u8) {
+    /// "Custom commands ▸": the custom commands meant for the context menu, grayed out where they do not apply to
+    /// the selection (or the folder); left out while there is none.
+    fn custom_submenu(&mut self, group: u8) {
         let commands = &Shared::get(self.cx).settings.custom_commands;
-        for (i, command) in commands.iter().enumerate() {
-            if command.in_context_menu && self.root.custom_applies(command, self.cx) {
+        let entries: Vec<MenuEntry> = commands
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.in_context_menu && !c.program.trim().is_empty())
+            .map(|(i, command)| {
                 let entity = self.entity.clone();
-                let entry = MenuEntry::item(command.name.clone(), move |_, cx| {
+                MenuEntry::item(command.name.clone(), move |_, cx| {
                     entity.update(cx, |root, cx| root.run_custom_command(i, cx));
-                });
-                self.push(group, entry);
-            }
+                })
+                .enabled(self.root.custom_applies(command, self.cx))
+            })
+            .collect();
+        if !entries.is_empty() {
+            self.push(group, MenuEntry::Submenu { label: t("Custom commands").into(), entries });
         }
     }
 }
@@ -184,6 +192,9 @@ impl Root {
 }
 
 impl MenuBuilder<'_> {
+    /// The menu of the selection, always in the same groups and order, so every entry keeps its place: open,
+    /// clipboard, organize, archive, marks, custom commands, properties. What cannot run on this selection is grayed
+    /// out, not left out.
     fn item_menu(&mut self, open_with: Option<MenuEntry>) {
         let Some(list) = self.root.active_list() else { return };
         let list = list.read(self.cx);
@@ -195,62 +206,54 @@ impl MenuBuilder<'_> {
             self.entry(2, Cmd::Properties);
             return;
         }
-        let (folders, count, zips) = (list.selected_folders(), list.selected_count(), list.selected_archives());
-        // The double click action, in bold (Explorer).
+        // Open. The double click action is in bold (Explorer).
         if Command::get(Cmd::Open).shown() {
             self.separator_for(0);
             let entry = self.command_entry(Command::get(Cmd::Open)).bold();
             self.entries.push(entry);
         }
-        if folders > 0 {
-            self.entry(0, Cmd::OpenInNewWindow);
-            self.tabs_submenu(0);
-        }
+        self.entry(0, Cmd::OpenInNewWindow);
+        self.tabs_submenu(0);
         match open_with {
             Some(submenu) if Command::get(Cmd::OpenWith).shown() => self.push(0, submenu),
             _ => self.entry(0, Cmd::OpenWith),
         }
         self.entry(0, Cmd::QuickLook);
-        if list.selected_link() {
-            self.entry(0, Cmd::OpenLinkTarget);
-        }
+        self.entry(0, Cmd::OpenLinkTarget);
+        self.entry(0, Cmd::RunAsAdmin);
+        self.entry(0, Cmd::OpenInTerminal);
+        // Clipboard.
         self.entry(1, Cmd::Cut);
         self.entry(1, Cmd::Copy);
-        if self.root.selected_single_folder(self.cx).is_some() {
-            self.entry(1, Cmd::PasteIntoFolder);
-        }
+        self.entry(1, Cmd::PasteIntoFolder);
         self.entry(1, Cmd::CopyPath);
         self.entry(1, Cmd::CopyName);
+        // Organize.
         self.entry(2, Cmd::Rename);
         self.entry(2, Cmd::Delete);
-        if zips > 0 {
-            self.entry(2, Cmd::ExtractHere);
-            self.entry(2, Cmd::ExtractTo);
-        }
-        self.entry(2, Cmd::CompressToZip);
-        self.entry(2, Cmd::CreateShortcut);
-        if self.root.second_list_folder(self.cx).is_some() {
-            self.entry(2, Cmd::CopyToSecondList);
-            self.entry(2, Cmd::MoveToSecondList);
-        }
         self.entry(2, Cmd::CopyTo);
         self.entry(2, Cmd::MoveTo);
-        // Like FileMan: one favorite item offers its removal, anything else is added.
+        self.entry(2, Cmd::CopyToSecondList);
+        self.entry(2, Cmd::MoveToSecondList);
+        self.entry(2, Cmd::CreateShortcut);
+        // Archive.
+        self.entry(3, Cmd::ExtractHere);
+        self.entry(3, Cmd::ExtractTo);
+        self.entry(3, Cmd::CompressToZip);
+        // Marks. Like FileMan: one favorite item offers its removal, anything else is added.
         let (selected, favorites) = self.root.selected_favorites(self.cx);
         if selected == 1 && favorites == 1 {
-            self.entry(3, Cmd::RemoveFromFavorites);
+            self.entry(4, Cmd::RemoveFromFavorites);
         } else {
-            self.entry(3, Cmd::AddToFavorites);
+            self.entry(4, Cmd::AddToFavorites);
         }
-        if folders > 0 && folders == count {
-            self.submenu(3, tr_mark!("Folder color"));
-        }
-        self.custom_entries(4);
-        self.network_entry(4);
+        self.submenu(4, tr_mark!("Folder color"));
+        self.custom_submenu(5);
+        self.network_entry(6);
         if Shared::get(self.cx).platform.capabilities().native_menu {
-            self.entry(5, Cmd::ShowMoreOptions);
+            self.entry(6, Cmd::ShowMoreOptions);
         }
-        self.entry(5, Cmd::Properties);
+        self.entry(6, Cmd::Properties);
     }
 
     /// A network drive or mount selected in This PC: Disconnect, or Reconnect for a remembered drive (like the
@@ -299,25 +302,27 @@ impl MenuBuilder<'_> {
         self.push(group, entry);
     }
 
+    /// The menu of the shown folder (a click on free space), in fixed groups like the item menu: view, open,
+    /// clipboard, organize, marks, custom commands, properties.
     fn background_menu(&mut self) {
-        if self.root.active_list().is_some_and(|l| l.read(self.cx).in_trash()) {
-            self.submenu_of(0, tr_mark!("View"), |c| matches!(c.id, Cmd::View(_)));
-            self.submenu(0, tr_mark!("Sort by"));
-            self.entry(0, Cmd::Refresh);
+        let in_trash = self.root.active_list().is_some_and(|l| l.read(self.cx).in_trash());
+        self.submenu_of(0, tr_mark!("View"), |c| matches!(c.id, Cmd::View(_)));
+        self.submenu(0, tr_mark!("Sort by"));
+        self.submenu(0, tr_mark!("Group by"));
+        self.entry(0, Cmd::Refresh);
+        if in_trash {
             self.entry(1, Cmd::EmptyTrash);
             return;
         }
-        self.submenu_of(0, tr_mark!("View"), |c| matches!(c.id, Cmd::View(_)));
-        self.submenu(0, tr_mark!("Sort by"));
-        self.entry(0, Cmd::Refresh);
-        self.entry(1, Cmd::Paste);
-        self.submenu_of(1, tr_mark!("New"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
-        self.entry(1, Cmd::CopyPath);
-        self.entry(1, Cmd::CopyName);
-        self.entry(2, Cmd::ToggleFavorite);
-        self.entry(2, Cmd::OpenInSystemFileManager);
-        self.entry(2, Cmd::OpenInTerminal);
-        self.custom_entries(3);
-        self.entry(4, Cmd::Properties);
+        self.entry(1, Cmd::OpenInTerminal);
+        self.entry(1, Cmd::OpenInSystemFileManager);
+        self.entry(2, Cmd::Paste);
+        self.entry(2, Cmd::CopyPath);
+        self.entry(2, Cmd::CopyName);
+        self.submenu_of(3, tr_mark!("New"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        self.entry(3, Cmd::SelectAll);
+        self.entry(4, Cmd::ToggleFavorite);
+        self.custom_submenu(5);
+        self.entry(6, Cmd::Properties);
     }
 }

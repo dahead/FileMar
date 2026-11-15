@@ -148,6 +148,8 @@ impl Root {
             Cmd::Open | Cmd::Copy => l.has_selection(),
             Cmd::SelectDifferences => l.is_comparing(),
             Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => l.selected_folders() > 0,
+            // The selected folders, or the shown one while nothing is selected.
+            Cmd::OpenInNewWindow => !l.has_selection() || l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {

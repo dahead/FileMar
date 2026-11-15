@@ -383,7 +383,9 @@ pub fn folder_tabs_menu(
         .map(|g| {
             let cmd = TabCmd::OpenInGroup(paths.to_vec(), Some(g.id.clone()));
             let send = send.clone();
-            MenuEntry::item(group_label(&g.name), move |window, cx| send(cmd.clone(), window, cx)).dot(rgb(g.color))
+            MenuEntry::item(group_label(&g.name), move |window, cx| send(cmd.clone(), window, cx))
+                .dot(rgb(g.color))
+                .enabled(!paths.is_empty())
         })
         .collect();
     if !groups.is_empty() {
