@@ -2,9 +2,13 @@
 //! resizes, dragging a header reorders (the others show the insertion point), right-click shows/hides columns
 //! ([`ListEvent::ColumnMenu`] with [`FileList::column_menu_entries`]).
 
+mod widths;
+
+pub(super) use widths::{Shown, arrange};
+
 use super::geom::{Rect, V2, v2};
 use super::text::{Align, Painter, Size};
-use super::{FileList, ListEvent, Scope};
+use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
@@ -24,10 +28,12 @@ pub(super) struct HeaderState {
     press: Option<(Column, f32, f32)>,
     /// Column being dragged to a new position, with the pointer offset inside it.
     drag: Option<(Column, f32)>,
-    /// Column whose right border is dragged (pointer x and width at the start).
-    resize: Option<(Column, f32, f32)>,
-    /// The width of the resized column while its border is dragged; it reaches the settings on release.
-    live_width: Option<f32>,
+    /// Column whose right border is dragged, with the pointer x at the press.
+    resize: Option<(Column, f32)>,
+    /// The shown widths when the border was pressed.
+    start: Vec<(Column, f32)>,
+    /// The shown widths while a border is dragged (empty otherwise); they reach the settings on release.
+    live: Vec<(Column, f32)>,
     /// The header bar in window coordinates and the x of the content's left edge (last paint).
     pub bar: Rect,
     left: f32,
@@ -47,10 +53,10 @@ impl HeaderState {
         self.press.is_some() || self.drag.is_some() || self.resize.is_some()
     }
 
-    fn grip_at(&self, p: V2) -> Option<(Column, f32)> {
+    fn grip_at(&self, p: V2) -> Option<Column> {
         self.cols.iter().rev().find_map(|&(c, x, w)| {
             let edge = self.left + x + w;
-            ((p.x - edge).abs() <= m::COLUMN_GRIP).then_some((c, w))
+            ((p.x - edge).abs() <= m::COLUMN_GRIP).then_some(c)
         })
     }
 
@@ -61,112 +67,6 @@ impl HeaderState {
     /// Whether the pointer at `p` is on a border grip (resize cursor).
     pub fn on_grip(&self, p: V2) -> bool {
         self.resize.is_some() || (self.bar.contains(p) && self.grip_at(p).is_some())
-    }
-}
-
-/// What decides which columns are shown besides the settings.
-pub(super) struct Shown {
-    pub cloud: bool,
-    pub search: Option<Scope>,
-    pub trash: bool,
-}
-
-/// Lays out the visible columns into `avail` points (the status column only in cloud folders; search
-/// results get "Folder" and, for a full-text search, "Match" right after the name; the trash
-/// gets the original location).
-pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, avail: f32) {
-    let Shown { cloud, search, trash } = shown;
-    h.cols.clear();
-    h.trash = trash;
-    h.avail = avail;
-    let mut x = 0.0;
-    let mut push = |c: Column, h: &mut HeaderState| {
-        let live = h.resize.filter(|r| r.0 == c).and(h.live_width);
-        let saved = || settings.column_widths.get(c.id()).copied();
-        let w = live.or_else(saved).unwrap_or_else(|| default_width(c));
-        h.cols.push((c, x, w));
-        x += w;
-    };
-    for &c in &settings.columns {
-        match c {
-            Column::Status if !cloud => continue,
-            Column::Folder | Column::Match => continue,
-            _ => push(c, h),
-        }
-        if c == Column::Name && trash {
-            push(Column::Folder, h);
-        }
-        if c == Column::Name && search.is_some() {
-            if search == Some(Scope::Contents) {
-                push(Column::Match, h);
-            }
-            push(Column::Folder, h);
-        }
-    }
-    fit(h);
-}
-
-/// Width the fitting first shrinks a column to (names stay readable longest).
-fn comfortable_width(c: Column) -> f32 {
-    match c {
-        Column::Name => 160.0,
-        Column::Modified | Column::Created | Column::Accessed | Column::Changed => 110.0,
-        Column::Folder | Column::Match => 120.0,
-        Column::Type | Column::Dimensions => 80.0,
-        Column::Size | Column::Attributes | Column::Duration => 60.0,
-        Column::Status => 44.0,
-    }
-}
-
-/// Shrinks the shown columns until they fit the width, so none lies hidden past the right edge: first the name
-/// down to its comfortable width, then every column towards its comfortable width, then towards the smallest one
-/// (only a window narrower than that scrolls). The column being resized keeps the pointer's width. The saved widths
-/// stay as they are: a wider window shows them again.
-fn fit(h: &mut HeaderState) {
-    let fixed = h.resize.map(|r| r.0);
-    let mut over = h.total_width() - h.avail;
-    let stages: [fn(Column) -> Option<f32>; 3] = [
-        |c| (c == Column::Name).then(|| comfortable_width(c)),
-        |c| Some(comfortable_width(c)),
-        |_| Some(m::COLUMN_MIN_WIDTH),
-    ];
-    for floor in stages {
-        if over <= 0.0 {
-            break;
-        }
-        let spare = |&(c, _, w): &(Column, f32, f32)| match floor(c) {
-            Some(f) if Some(c) != fixed => (w - f).max(0.0),
-            _ => 0.0,
-        };
-        let room: f32 = h.cols.iter().map(spare).sum();
-        if room <= 0.0 {
-            continue;
-        }
-        let share = (over / room).min(1.0);
-        for e in &mut h.cols {
-            e.2 -= spare(e) * share;
-        }
-        over -= room * share;
-    }
-    let mut x = 0.0;
-    for e in &mut h.cols {
-        e.1 = x;
-        x += e.2;
-    }
-}
-
-fn default_width(c: Column) -> f32 {
-    match c {
-        Column::Name => 320.0,
-        Column::Modified | Column::Created | Column::Accessed | Column::Changed => 150.0,
-        Column::Type => 160.0,
-        Column::Size => 100.0,
-        Column::Attributes => 90.0,
-        Column::Status => 64.0,
-        Column::Folder => 260.0,
-        Column::Match => 360.0,
-        Column::Dimensions => 110.0,
-        Column::Duration => 80.0,
     }
 }
 
@@ -289,9 +189,11 @@ impl FileList {
         if !h.bar.contains(p) {
             return false;
         }
-        if let Some((c, w)) = h.grip_at(p) {
-            h.resize = Some((c, p.x, w));
-            h.live_width = None;
+        if let Some(c) = h.grip_at(p) {
+            h.resize = Some((c, p.x));
+            h.start.clear();
+            h.start.extend(h.cols.iter().map(|&(c, _, w)| (c, w)));
+            h.live.clear();
         } else if let Some((c, x)) = h.column_at(p) {
             h.press = Some((c, p.x, p.x - (h.left + x)));
         }
@@ -311,13 +213,12 @@ impl FileList {
     /// Pointer moved with the primary button down; returns whether the header has the pointer.
     pub(super) fn header_drag(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
         let h = &mut self.header;
-        if let Some((c, x0, w0)) = h.resize {
-            // The other columns still fit beside it at their smallest width.
-            let others = h.cols.iter().filter(|e| e.0 != c).count() as f32 * m::COLUMN_MIN_WIDTH;
-            let width = (w0 + p.x - x0).min(h.avail - others).max(m::COLUMN_MIN_WIDTH);
+        if let Some((c, x0)) = h.resize {
+            let width = |live: &[(Column, f32)]| live.iter().find(|e| e.0 == c).map(|e| e.1);
+            let before = width(&h.live);
+            widths::resize(&h.start, c, p.x - x0, h.avail, &mut h.live);
             // This list follows the pointer; the settings (and with them every other list) change on release.
-            if h.live_width != Some(width) {
-                h.live_width = Some(width);
+            if width(&h.live) != before {
                 cx.notify();
             }
             return true;
@@ -335,16 +236,22 @@ impl FileList {
         false
     }
 
-    /// Primary release: a click sorts, a moved column lands in its new place, a resize is saved.
+    /// Primary release: a click sorts, a moved column lands in its new place, a resize saves every shown width.
     pub(super) fn header_up(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
         let h = &mut self.header;
-        if let Some((c, ..)) = h.resize.take() {
-            if let Some(width) = h.live_width.take() {
-                let key = c.id().to_owned();
+        if h.resize.take().is_some() {
+            if !h.live.is_empty() {
+                let live = &h.live;
                 cx.update_global::<Shared, _>(|s, _| {
-                    s.settings.column_widths.insert(key, width);
+                    for &(c, w) in live {
+                        match s.settings.column_widths.get_mut(c.id()) {
+                            Some(saved) => *saved = w,
+                            None => _ = s.settings.column_widths.insert(c.id().to_owned(), w),
+                        }
+                    }
                     s.save_settings();
                 });
+                h.live.clear();
             }
             return true;
         }
@@ -411,43 +318,5 @@ fn move_column(settings: &mut Settings, shown: &[(Column, f32, f32)], c: Column,
     match before.and_then(|b| settings.columns.iter().position(|&x| x == b)) {
         Some(pos) => settings.columns.insert(pos, c),
         None => settings.columns.push(c),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Column, HeaderState, comfortable_width, fit};
-
-    fn header(widths: &[(Column, f32)], avail: f32) -> HeaderState {
-        let mut x = 0.0;
-        let cols = widths
-            .iter()
-            .map(|&(c, w)| {
-                x += w;
-                (c, x - w, w)
-            })
-            .collect();
-        HeaderState { cols, avail, ..Default::default() }
-    }
-
-    #[test]
-    fn wide_columns_shrink_until_the_last_one_is_visible() {
-        let mut h = header(&[(Column::Name, 750.0), (Column::Modified, 390.0), (Column::Size, 100.0)], 600.0);
-        h.cols.push((Column::Status, 1240.0, 44.0));
-        fit(&mut h);
-        assert!((h.total_width() - 600.0).abs() < 0.01, "{}", h.total_width());
-        assert_eq!(h.cols[3].2, 44.0, "Status is already at its comfortable width");
-        assert!(h.cols[0].2 >= comfortable_width(Column::Name) - 0.01);
-    }
-
-    #[test]
-    fn the_name_gives_way_first_and_fitting_columns_stay() {
-        let mut h = header(&[(Column::Name, 700.0), (Column::Size, 100.0)], 600.0);
-        fit(&mut h);
-        assert_eq!((h.cols[0].2, h.cols[1].2), (500.0, 100.0));
-        assert_eq!(h.cols[1].1, 500.0);
-        let mut roomy = header(&[(Column::Name, 300.0), (Column::Size, 100.0)], 600.0);
-        fit(&mut roomy);
-        assert_eq!(roomy.total_width(), 400.0);
     }
 }

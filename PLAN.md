@@ -223,9 +223,6 @@ menu (where it concerns the item or folder), shortcut and command palette. Unava
 out; only a submenu that would be empty is hidden. Steps are named a, b, c, … (sub-steps a1, a2, …); each step is
 one commit.
 
-- **a. Column widths**: widening a column takes the room from the columns to its right (down to their minimum width)
-  instead of `fit` shrinking the name first; on release every shown width is saved; a window resize only fits the
-  columns and saves nothing.
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
 - **c. Remove / replace** (approved): "Paste special" (paste as link / hard link; "Create shortcut" stays), "Copy path
   as ▸" (replaced by "Copy path" and a new "Copy name"), the "Copy hash" command (the hash stays in Properties),
