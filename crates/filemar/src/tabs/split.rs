@@ -70,6 +70,36 @@ impl Tabs {
         Some(at)
     }
 
+    /// Pairs tab `a` with tab `b`: `b` moves beside `a` (right of it, or left with `b_left`) into `a`'s group, and the
+    /// two become a split view showing `a`. Split views either was in end first; both are unpinned. Returns `a`'s
+    /// new index (`None`: the same tab or a tab that is gone).
+    pub fn pair_with(&mut self, a: usize, b: usize, b_left: bool) -> Option<usize> {
+        if a == b || a >= self.tabs.len() || b >= self.tabs.len() {
+            return None;
+        }
+        let (a_id, b_id) = (self.tabs[a].id, self.tabs[b].id);
+        for id in [a_id, b_id] {
+            let i = self.position_of(id)?;
+            self.separate(i);
+            self.set_pinned(i, false);
+        }
+        let mut moved = self.tabs.remove(self.position_of(b_id)?);
+        let at = self.position_of(a_id)?;
+        moved.group = self.tabs[at].group.clone();
+        moved.split = Some(a_id);
+        self.tabs[at].split = Some(b_id);
+        let (left, at_b) = if b_left { (b_id, at) } else { (a_id, at + 1) };
+        self.tabs.insert(at_b, moved);
+        if let Some(l) = self.position_of(left) {
+            self.tabs[l].split_ratio = SPLIT_RATIO;
+        }
+        self.normalize();
+        let a = self.position_of(a_id)?;
+        self.activate(a);
+        self.changed = true;
+        Some(a)
+    }
+
     /// Ends tab `index`'s split view: both tabs stay, side by side.
     pub fn separate(&mut self, index: usize) {
         let Some((left, right)) = self.pair_of(index) else { return };

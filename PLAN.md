@@ -226,12 +226,6 @@ menu (where it concerns the item or folder), shortcut and command palette. Unava
 out; only a submenu that would be empty is hidden. Steps are named a, b, c, … (sub-steps a1, a2, …); each step is
 one commit.
 
-- **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). A split view is
-  two tabs shown side by side (`tabs/split.rs`, `app/split.rs`); the active tab is the focused half, the bars stay
-  single and follow it. Ctrl+Shift+D splits or separates, Tab and View → Focus other half switch the halves (the other
-  half's selection is gray), F7 / F8 and comparing work on the pair.
-  - p7. Making and ending pairs, every way: tab context menu "Split with tab ▸" and "Separate split view"; dragging a
-    tab onto the left or right edge of the list area pairs it (the drop preview shows the half it fills).
 - **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
   time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
   done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.

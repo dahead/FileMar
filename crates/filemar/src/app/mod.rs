@@ -47,6 +47,7 @@ mod side_row_menu;
 mod sidebar;
 mod sidebar_menu;
 mod split;
+mod split_drop;
 mod tab_actions;
 mod tab_bar;
 mod tab_drag;

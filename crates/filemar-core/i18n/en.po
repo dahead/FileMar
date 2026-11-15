@@ -3067,6 +3067,12 @@ msgstr "Remove from group"
 msgid "tabs.rename_group"
 msgstr "Rename group"
 
+msgid "tabs.separate_split"
+msgstr "Separate split view"
+
+msgid "tabs.split_with_tab"
+msgstr "Split with tab"
+
 msgid "tabs.unnamed_group"
 msgstr "Unnamed group"
 

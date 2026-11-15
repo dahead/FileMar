@@ -50,6 +50,12 @@ pub enum TabCmd {
     NewGroup,
     /// Move group `String` past its right (`true`) or left neighbor.
     MoveGroup(String, bool),
+    /// Split tab `TabId`: a new half in its folder opens right of it.
+    Split(TabId),
+    /// Pair tab `0` with tab `1` (it moves right of tab `0`).
+    SplitWith(TabId, TabId),
+    /// End the split view of tab `TabId` (both tabs stay).
+    Separate(TabId),
     /// Folder color of tab `TabId`'s folder (`None` removes it).
     FolderColor(TabId, Option<Rgb>),
     /// Open these folders as new tabs in the background in group `Some(id)`, or in a new group whose name is asked
@@ -160,6 +166,22 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
                 tabs.remove_from_group(i);
             }
         }
+        TabCmd::Split(id) => {
+            if let Some(i) = at(tabs, id) {
+                let path = tabs.tabs[i].path.clone();
+                tabs.split(i, path);
+            }
+        }
+        TabCmd::SplitWith(id, other) => {
+            if let (Some(a), Some(b)) = (at(tabs, id), at(tabs, other)) {
+                tabs.pair_with(a, b, false);
+            }
+        }
+        TabCmd::Separate(id) => {
+            if let Some(i) = at(tabs, id) {
+                tabs.separate(i);
+            }
+        }
         TabCmd::ToggleGroup(g) => tabs.toggle_collapsed(&g),
         TabCmd::StartRename(g) => out.push(BarAction::NameGroup { group: g, new: false }),
         TabCmd::MoveGroup(g, right) => tabs.move_group(&g, right),
@@ -267,8 +289,10 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Ve
         ),
         folder_color_menu(id, send),
         MenuEntry::Separator,
-        item(send, tr_mark!("common.add_tab_new_group"), None, true, TabCmd::AddToNewGroup(id)),
     ];
+    split_entries(&mut entries, tabs, i, send);
+    entries.push(MenuEntry::Separator);
+    entries.push(item(send, tr_mark!("common.add_tab_new_group"), None, true, TabCmd::AddToNewGroup(id)));
     let own = tabs.tabs[i].group.clone();
     let others_groups: Vec<MenuEntry> = tabs
         .groups
@@ -312,6 +336,28 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Ve
         ),
     ]);
     entries
+}
+
+/// The split view entries of tab `i`'s menu: "Separate split view" for a half; else "Split view" (a new half in its
+/// folder) and "Split with tab ▸" listing the other tabs (only when there are any).
+fn split_entries(entries: &mut Vec<MenuEntry>, tabs: &Tabs, i: usize, send: &Send) {
+    let id = tabs.tabs[i].id;
+    if tabs.partner(i).is_some() {
+        entries.push(item(send, tr_mark!("tabs.separate_split"), Some(Cmd::SplitView), true, TabCmd::Separate(id)));
+        return;
+    }
+    entries.push(item(send, tr_mark!("cmd.split_view"), Some(Cmd::SplitView), true, TabCmd::Split(id)));
+    let others: Vec<MenuEntry> = (tabs.tabs.iter().enumerate())
+        .filter(|&(j, _)| j != i)
+        .map(|(_, tab)| {
+            let (send, other) = (send.clone(), tab.id);
+            let label = tab.folder_title().into_owned();
+            MenuEntry::item(label, move |window, cx| send(TabCmd::SplitWith(id, other), window, cx))
+        })
+        .collect();
+    if !others.is_empty() {
+        entries.push(MenuEntry::Submenu { label: t("tabs.split_with_tab").into(), entries: others });
+    }
 }
 
 /// The other windows as items of a "Move … to window" menu, after a separator.

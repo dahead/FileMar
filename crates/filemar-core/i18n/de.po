@@ -3067,6 +3067,12 @@ msgstr "Aus Gruppe entfernen"
 msgid "tabs.rename_group"
 msgstr "Gruppe umbenennen"
 
+msgid "tabs.separate_split"
+msgstr "Geteilte Ansicht trennen"
+
+msgid "tabs.split_with_tab"
+msgstr "Teilen mit Tab"
+
 msgid "tabs.unnamed_group"
 msgstr "Gruppe ohne Namen"
 

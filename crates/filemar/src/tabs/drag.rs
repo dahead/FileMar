@@ -20,6 +20,9 @@ pub struct Pending {
     /// Pointer position relative to the pressed item's left/top edge.
     pub grab: Point<f32>,
     pub width: f32,
+    /// The tab shown before the press activated the pressed one (dropped on an edge of the list area, the dragged
+    /// tab pairs with it).
+    pub shown_before: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -34,11 +37,14 @@ pub struct Drag {
     pub detached: bool,
     /// Width of the dragged tabs (and chip) in the bar.
     pub width: f32,
+    /// [`Pending::shown_before`].
+    pub shown_before: Option<u64>,
 }
 
 impl Drag {
     pub fn start(p: Pending, pointer: Point<f32>) -> Self {
-        Drag { ids: p.ids, group: p.group, grab: p.grab, pointer, detached: false, width: p.width }
+        let (ids, group, grab, width, shown_before) = (p.ids, p.group, p.grab, p.width, p.shown_before);
+        Drag { ids, group, grab, pointer, detached: false, width, shown_before }
     }
 
     /// Where the drop lands: the pointer (in the bar). The pointer, not the middle of the dragged tabs, so a wide

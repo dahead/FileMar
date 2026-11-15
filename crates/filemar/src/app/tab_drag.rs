@@ -79,6 +79,7 @@ impl Root {
         if let Some(drag) = &mut self.tabs.bar.drag {
             drag.moved(pos, strip, (f32::from(size.width), f32::from(size.height)));
             self.detached_hover(window, cx);
+            self.edge_drop_moved(cx);
             cx.notify();
         }
     }
@@ -87,6 +88,12 @@ impl Root {
         self.tabs.bar.pending = None;
         if std::mem::take(&mut self.chrome.sidebar.resizing) {
             windows_dirty(cx);
+            cx.notify();
+            return;
+        }
+        if self.edge_drop_release(window, cx) {
+            self.tabs.bar.suppress_click = true;
+            self.clear_hover_target(cx);
             cx.notify();
             return;
         }
@@ -104,6 +111,7 @@ impl Root {
     /// Esc during a drag: the tabs stay where they were.
     pub(super) fn cancel_drag(&mut self, cx: &mut Context<Self>) -> bool {
         self.tabs.bar.pending = None;
+        self.split.edge = None;
         if self.tabs.bar.drag.take().is_none() {
             return false;
         }

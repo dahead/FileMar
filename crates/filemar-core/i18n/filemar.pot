@@ -3067,6 +3067,12 @@ msgstr ""
 msgid "tabs.rename_group"
 msgstr ""
 
+msgid "tabs.separate_split"
+msgstr ""
+
+msgid "tabs.split_with_tab"
+msgstr ""
+
 msgid "tabs.unnamed_group"
 msgstr ""
 

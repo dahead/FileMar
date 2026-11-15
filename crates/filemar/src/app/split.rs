@@ -20,6 +20,10 @@ pub(super) struct SplitUi {
     drag: Option<(f32, f32)>,
     /// Width of the row both halves share (measured while drawing).
     row: Rc<std::cell::Cell<f32>>,
+    /// Bounds of the list area in window points (measured while drawing; `split_drop.rs`).
+    pub area: Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
+    /// A dragged tab is over an edge of the list area: `Some(true)` the right one (`split_drop.rs`).
+    pub edge: Option<bool>,
 }
 
 impl SplitUi {

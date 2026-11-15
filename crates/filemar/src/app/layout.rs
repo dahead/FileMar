@@ -105,6 +105,11 @@ impl Render for Root {
             .h_full()
             .bg(p.content)
             .child(content)
+            .children(self.edge_drop_preview(p))
+            .child({
+                let area = self.split.area.clone();
+                canvas(move |b, _, _| area.set(b), |_, _, _, _| {}).absolute().inset_0()
+            })
             .children(self.card_stack(p, window, cx));
         row = row.child(main);
         if bars {

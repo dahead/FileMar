@@ -187,7 +187,7 @@ impl Root {
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
                     let ids = vec![left_id, right_id];
-                    root.tabs.bar.pending = Some(Pending { ids, group: None, origin, grab, width });
+                    root.tabs.bar.pending = Some(Pending { ids, group: None, origin, grab, width, shown_before: None });
                     // Shows the pair; a half that was focused keeps the focus.
                     let active = root.tabs.active_tab().id;
                     if active != left_id && active != right_id {
@@ -294,7 +294,9 @@ impl Root {
                     }
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
-                    root.tabs.bar.pending = Some(Pending { ids: vec![id], group: None, origin, grab, width });
+                    let shown_before = Some(root.tabs.active_tab().id);
+                    let ids = vec![id];
+                    root.tabs.bar.pending = Some(Pending { ids, group: None, origin, grab, width, shown_before });
                     root.tab_cmd(TabCmd::Activate(id), window, cx);
                 }),
             )
@@ -375,7 +377,8 @@ impl Root {
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
                     let ids = root.tabs.group_tab_ids(&drag_id);
-                    root.tabs.bar.pending = Some(Pending { ids, group: Some(drag_id.clone()), origin, grab, width });
+                    let group = Some(drag_id.clone());
+                    root.tabs.bar.pending = Some(Pending { ids, group, origin, grab, width, shown_before: None });
                 }),
             )
             .on_click(cx.listener(move |root, _, window, cx| {

@@ -101,7 +101,7 @@ fn drag_to(tabs: &mut Tabs, ids: Vec<u64>, x: f32) {
     let strip = Strip { left: 0.0, right: 2000.0, top: 0.0, bottom: 40.0 };
     let pointer = gpui::Point { x, y: 20.0 };
     let grab = gpui::Point { x: 0.0, y: 0.0 };
-    tabs.bar.drag = Some(Drag { ids, group: None, grab, pointer, detached: false, width: 240.0 });
+    tabs.bar.drag = Some(Drag { ids, group: None, grab, pointer, detached: false, width: 240.0, shown_before: None });
     layout(tabs, strip, 0.0, 0.0, &mut |_, _| 30.0);
     tabs.release_drag();
 }
@@ -144,4 +144,27 @@ fn a_split_view_dragged_into_a_group_joins_it_with_both_halves() {
     drag_to(&mut tabs, ids, 40.0);
     let groups: Vec<_> = tabs.tabs.iter().map(|t| t.group.as_deref()).collect();
     assert_eq!((groups, tabs.pair_of(0)), (vec![Some("g"), Some("g"), Some("g"), None], Some((0, 1))));
+}
+
+#[test]
+fn pairing_moves_the_other_tab_beside_the_tab_into_its_group() {
+    let mut tabs = sample();
+    let a = tabs.pair_with(1, 2, false);
+    assert_eq!((a, tabs.pair_of(1), tabs.tabs[2].group.as_deref()), (Some(1), Some((1, 2)), Some("g")));
+}
+
+#[test]
+fn pairing_on_the_left_puts_the_other_tab_first() {
+    let mut tabs = sample();
+    tabs.pair_with(0, 2, true);
+    assert_eq!(paths(&tabs)[..2], ["/c".to_owned(), "/a".to_owned()]);
+}
+
+#[test]
+fn pairing_a_half_ends_its_old_split_view() {
+    let mut tabs = sample();
+    tabs.split(0, PathBuf::from("/x"));
+    tabs.pair_with(3, 0, false);
+    let paired: Vec<_> = tabs.tabs.iter().filter(|t| t.split.is_some()).map(|t| t.path.clone()).collect();
+    assert_eq!(paired, [PathBuf::from("/c"), PathBuf::from("/a")]);
 }
