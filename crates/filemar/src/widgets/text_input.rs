@@ -4,7 +4,7 @@
 //! [`super::text_element`].
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
+    App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Modifiers, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Window,
 };
 use std::ops::Range;
@@ -34,11 +34,18 @@ pub struct TextInput {
     pub(super) marked: Option<Range<usize>>,
     pub(super) last_layout: Option<ShapedLine>,
     pub(super) last_bounds: Option<Bounds<Pixels>>,
+    /// How far the line is moved to the left so the caret stays inside the field (set while painting).
+    pub(super) scroll_x: Pixels,
     selecting: bool,
     /// Report Up/Down/Tab instead of ignoring them.
     pub forward_keys: bool,
     /// A password: shown as stars, never copied.
     pub masked: bool,
+}
+
+/// Ctrl for select all / copy / cut / paste: not together with Alt, which is AltGr on Windows.
+fn ctrl_only(m: Modifiers) -> bool {
+    m.control && !m.alt
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -62,6 +69,7 @@ impl TextInput {
             marked: None,
             last_layout: None,
             last_bounds: None,
+            scroll_x: Pixels::ZERO,
             selecting: false,
             forward_keys: false,
             masked: false,
@@ -191,8 +199,14 @@ impl TextInput {
     }
 
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        // A key that types a character with its modifiers (AltGr, a dead key): the text comes through the input
+        // handler. AltGr arrives as Ctrl+Alt on Windows – AltGr+A / C / X / V are letters on several layouts.
+        if e.prefer_character_input {
+            return;
+        }
         let m = e.keystroke.modifiers;
         let word = m.control || m.alt;
+        let ctrl = ctrl_only(m);
         let c = self.cursor();
         match e.keystroke.key.as_str() {
             "left" => {
@@ -218,13 +232,13 @@ impl TextInput {
             }
             "backspace" => self.delete_to(if word { self.word_start(c) } else { self.previous_boundary(c) }, cx),
             "delete" => self.delete_to(if word { self.word_end(c) } else { self.next_boundary(c) }, cx),
-            "a" if m.control => self.select_all(cx),
-            "c" | "insert" if m.control => self.copy(cx),
-            "x" if m.control => {
+            "a" if ctrl => self.select_all(cx),
+            "c" | "insert" if ctrl => self.copy(cx),
+            "x" if ctrl => {
                 self.copy(cx);
                 self.delete_to(c, cx);
             }
-            "v" if m.control => self.paste(cx),
+            "v" if ctrl => self.paste(cx),
             "insert" if m.shift => self.paste(cx),
             "enter" => cx.emit(InputEvent::Submit),
             "escape" => cx.emit(InputEvent::Cancel),
@@ -264,7 +278,7 @@ impl TextInput {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        line.closest_index_for_x(position.x - bounds.left())
+        line.closest_index_for_x(position.x - bounds.left() + self.scroll_x)
     }
 
     pub(super) fn mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -313,5 +327,20 @@ impl TextInput {
 
     pub(super) fn range_from_utf16(&self, r: &Range<usize>) -> Range<usize> {
         self.offset_from_utf16(r.start)..self.offset_from_utf16(r.end)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ctrl_only;
+    use gpui::Modifiers;
+
+    #[test]
+    fn altgr_is_not_ctrl() {
+        assert!(ctrl_only(Modifiers { control: true, ..Default::default() }));
+        assert!(ctrl_only(Modifiers { control: true, shift: true, ..Default::default() }));
+        // AltGr on Windows.
+        assert!(!ctrl_only(Modifiers { control: true, alt: true, ..Default::default() }));
+        assert!(!ctrl_only(Modifiers { alt: true, ..Default::default() }));
     }
 }

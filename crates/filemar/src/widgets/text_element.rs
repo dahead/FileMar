@@ -4,10 +4,10 @@
 use super::text_input::TextInput;
 use crate::theme::Palette;
 use gpui::{
-    App, Bounds, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity, EntityInputHandler,
-    GlobalElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton, PaintQuad, ParentElement as _,
-    Pixels, Render, ShapedLine, Style, Styled as _, TextRun, UTF16Selection, UnderlineStyle, Window, div, fill, point,
-    px, relative, size,
+    App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity,
+    EntityInputHandler, GlobalElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton, PaintQuad,
+    ParentElement as _, Pixels, Render, ShapedLine, Style, Styled as _, TextRun, UTF16Selection, UnderlineStyle,
+    Window, div, fill, point, px, relative, size,
 };
 use std::ops::Range;
 
@@ -77,9 +77,10 @@ impl EntityInputHandler for TextInput {
     ) -> Option<Bounds<Pixels>> {
         let layout = self.last_layout.as_ref()?;
         let range = self.range_from_utf16(&range);
+        let left = bounds.left() - self.scroll_x;
         Some(Bounds::from_corners(
-            point(bounds.left() + layout.x_for_index(range.start), bounds.top()),
-            point(bounds.left() + layout.x_for_index(range.end), bounds.bottom()),
+            point(left + layout.x_for_index(range.start), bounds.top()),
+            point(left + layout.x_for_index(range.end), bounds.bottom()),
         ))
     }
 
@@ -90,7 +91,7 @@ impl EntityInputHandler for TextInput {
         _: &mut Context<Self>,
     ) -> Option<usize> {
         let local = self.last_bounds?.localize(&p)?;
-        let index = self.last_layout.as_ref()?.index_for_x(local.x)?;
+        let index = self.last_layout.as_ref()?.index_for_x(local.x + self.scroll_x)?;
         Some(self.offset_to_utf16(index))
     }
 }
@@ -101,7 +102,20 @@ pub struct TextElement {
     palette: &'static Palette,
 }
 
+/// Width of the caret.
+const CARET: f32 = 1.5;
+
+/// How far a line of `line` width is moved to the left in a field of `field` width, so the caret at `caret` (from
+/// the line's start) is inside the field: the smallest move away from `scroll`, the move before. A line that fits
+/// is not moved, and no room is left empty after the line's end (but for the caret).
+fn scroll_for(scroll: f32, caret: f32, line: f32, field: f32) -> f32 {
+    let scroll = scroll.min(caret).max(caret + CARET - field);
+    scroll.min(line + CARET - field).max(0.0)
+}
+
 pub struct Prepainted {
+    /// Where the line starts: the field's left edge, moved by the scroll offset.
+    origin: gpui::Point<Pixels>,
     line: Option<ShapedLine>,
     cursor: Option<PaintQuad>,
     selection: Option<PaintQuad>,
@@ -185,20 +199,31 @@ impl Element for TextElement {
         };
         let font_size = style.font_size.to_pixels(window.rem_size());
         let line = window.text_system().shape_line(text, font_size, &runs, None);
-        let (selection, cursor) = if input.content.is_empty() || input.selected.is_empty() {
-            let x = if input.content.is_empty() { px(0.) } else { line.x_for_index(input.cursor()) };
-            let caret = Bounds::new(point(bounds.left() + x, bounds.top()), size(px(1.5), bounds.size.height));
+        let empty = input.content.is_empty();
+        let caret_x = if empty { px(0.) } else { line.x_for_index(input.cursor()) };
+        // A long text is moved so the caret stays in view; a field without the focus shows its start.
+        let scroll = if empty || !input.focus.is_focused(window) {
+            px(0.)
+        } else {
+            let field = f32::from(bounds.size.width);
+            px(scroll_for(f32::from(input.scroll_x), f32::from(caret_x), f32::from(line.width), field))
+        };
+        let left = bounds.left() - scroll;
+        let (selection, cursor) = if empty || input.selected.is_empty() {
+            let caret = Bounds::new(point(left + caret_x, bounds.top()), size(px(CARET), bounds.size.height));
             (None, Some(fill(caret, p.text)))
         } else {
             let a = line.x_for_index(input.selected.start);
             let b = line.x_for_index(input.selected.end);
             let mut tint = p.accent;
             tint.a = 0.35;
-            let rect =
-                Bounds::from_corners(point(bounds.left() + a, bounds.top()), point(bounds.left() + b, bounds.bottom()));
+            let rect = Bounds::from_corners(point(left + a, bounds.top()), point(left + b, bounds.bottom()));
             (Some(fill(rect, tint)), None)
         };
-        Prepainted { line: Some(line), cursor, selection }
+        if input.scroll_x != scroll {
+            self.input.update(cx, |input, _| input.scroll_x = scroll);
+        }
+        Prepainted { origin: point(left, bounds.top()), line: Some(line), cursor, selection }
     }
 
     fn paint(
@@ -213,16 +238,19 @@ impl Element for TextElement {
     ) {
         let focus = self.input.read(cx).focus.clone();
         window.handle_input(&focus, ElementInputHandler::new(bounds, self.input.clone()), cx);
-        if let Some(selection) = pre.selection.take() {
-            window.paint_quad(selection);
-        }
         let Some(line) = pre.line.take() else { return };
-        let _ = line.paint(bounds.origin, window.line_height(), gpui::TextAlign::Left, None, window, cx);
-        if focus.is_focused(window)
-            && let Some(cursor) = pre.cursor.take()
-        {
-            window.paint_quad(cursor);
-        }
+        // The moved line is cut off at the field's edges.
+        window.with_content_mask(Some(ContentMask { bounds }), |window| {
+            if let Some(selection) = pre.selection.take() {
+                window.paint_quad(selection);
+            }
+            let _ = line.paint(pre.origin, window.line_height(), gpui::TextAlign::Left, None, window, cx);
+            if focus.is_focused(window)
+                && let Some(cursor) = pre.cursor.take()
+            {
+                window.paint_quad(cursor);
+            }
+        });
         self.input.update(cx, |input, _| {
             input.last_layout = Some(line);
             input.last_bounds = Some(bounds);
@@ -249,5 +277,25 @@ impl Render for TextInput {
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .child(TextElement { input: cx.entity(), palette })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CARET, scroll_for};
+
+    #[test]
+    fn the_line_scrolls_to_keep_the_caret_in_view() {
+        // A line that fits never moves.
+        assert_eq!(scroll_for(0.0, 80.0, 80.0, 100.0), 0.0);
+        assert_eq!(scroll_for(30.0, 10.0, 80.0, 100.0), 0.0);
+        // The caret at the end of a long line: the end is at the field's right edge.
+        assert_eq!(scroll_for(0.0, 300.0, 300.0, 100.0), 200.0 + CARET);
+        // Moving left inside the visible part does not scroll; past the left edge it does.
+        assert_eq!(scroll_for(200.0, 250.0, 300.0, 100.0), 200.0);
+        assert_eq!(scroll_for(200.0, 150.0, 300.0, 100.0), 150.0);
+        assert_eq!(scroll_for(200.0, 0.0, 300.0, 100.0), 0.0);
+        // Text deleted at the end: no empty room stays after the line.
+        assert_eq!(scroll_for(200.0, 120.0, 120.0, 100.0), 20.0 + CARET);
     }
 }
