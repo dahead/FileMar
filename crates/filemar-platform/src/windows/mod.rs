@@ -9,6 +9,7 @@ mod default_fm;
 mod details;
 mod dir_reader;
 mod dnd;
+mod drive_watch;
 mod drives;
 mod eject;
 mod explorer_args;
@@ -223,7 +224,7 @@ impl Platform for WindowsPlatform {
     }
 
     fn watch_volumes(&self, changed: Box<dyn Fn() + Send>) {
-        drives::watch(changed);
+        drive_watch::watch(changed);
     }
 
     fn create_symlink(&self, target: &Path, link: &Path) -> io::Result<()> {

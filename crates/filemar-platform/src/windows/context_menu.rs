@@ -1,17 +1,20 @@
-//! Explorer's context menu for files of one folder (`IContextMenu` from the folder's `IShellFolder`), shown on its
-//! own STA thread so the UI keeps rendering while the menu is open.
+//! Explorer's context menu for the selected files (`IContextMenu` from their folder's `IShellFolder`, or the
+//! shell's default menu for items of several folders), shown on its own STA thread so the UI keeps rendering
+//! while the menu is open.
 //!
 //! The thread owns a hidden window as the menu's owner: owner-drawn and lazily filled submenus ("Send to",
 //! "Open with", ...) send their messages to it, and its window procedure forwards them to the handler's
 //! `IContextMenu3::HandleMenuMsg2` / `IContextMenu2::HandleMenuMsg`.
 
 use super::pidl::FolderItems;
-use super::util::{Ole, wide_path};
+use super::util::{Ole, wide_shell};
 use crate::ParentWindow;
 use std::cell::RefCell;
 use std::io;
 use std::path::PathBuf;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::DataExchange::GetClipboardOwner;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -20,14 +23,17 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_SHIFT};
 use windows::Win32::UI::Shell::{
     CMF_EXTENDEDVERBS, CMF_NORMAL, CMIC_MASK_CONTROL_DOWN, CMIC_MASK_PTINVOKE, CMIC_MASK_SHIFT_DOWN,
-    CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, IContextMenu, IContextMenu2, IContextMenu3,
+    CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, IContextMenu, IContextMenu2, IContextMenu3, SHCreateThreadRef,
+    SHSetThreadRef,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, GetWindowThreadProcessId, HMENU,
-    PostMessageW, RegisterClassW, SW_SHOWNORMAL, SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
-    WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR, WM_NULL, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
+    CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, DispatchMessageW,
+    GetWindowThreadProcessId, HMENU, MSG, MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW, PostMessageW,
+    QS_ALLINPUT, RegisterClassW, SW_SHOWNORMAL, SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
+    TranslateMessage, WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR, WM_NULL, WNDCLASSW, WS_EX_TOOLWINDOW,
+    WS_POPUP,
 };
-use windows::core::{Interface, PCSTR, PCWSTR, w};
+use windows::core::{IUnknown, Interface, PCSTR, PCWSTR, w};
 
 const CLASS_NAME: PCWSTR = w!("filemar-menu-owner");
 /// Command ids handed to the handler: `FIRST_ID + verb offset`; 0 means "nothing chosen".
@@ -128,7 +134,7 @@ fn run(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32), keys: Keys) -> i
     let _ole = Ole::init()?;
     let items = FolderItems::new(paths)?;
     let owner = Owner::new(at)?;
-    let menu: IContextMenu = items.ui_object(owner.0)?;
+    let menu: IContextMenu = items.context_menu(owner.0)?;
     // SAFETY: plain menu creation; owned by `Popup`.
     let popup = Popup(unsafe { CreatePopupMenu() }?);
     let flags = CMF_NORMAL | if keys.shift { CMF_EXTENDEDVERBS } else { 0 };
@@ -149,10 +155,74 @@ fn run(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32), keys: Keys) -> i
     };
     MENU.set(None);
     if chosen >= FIRST_ID {
-        invoke(&menu, chosen - FIRST_ID, paths, parent, at, keys)?;
+        let thread_ref = ThreadRef::new();
+        let invoked = invoke(&menu, chosen - FIRST_ID, paths, parent, at, keys);
+        drop(menu);
+        if let Some(thread_ref) = thread_ref {
+            thread_ref.wait();
+        }
+        invoked?;
     }
     flush_clipboard();
     Ok(())
+}
+
+/// The longest the menu thread waits for verbs that are still working on it.
+const VERB_TIME: Duration = Duration::from_secs(3600);
+
+/// Keeps the menu thread – and its OLE apartment – alive while a verb still works on it: verbs that finish later
+/// (packing a ZIP folder, a window of their own on this thread) take a reference through `SHGetThreadRef`, as they
+/// do in Explorer; the thread hands out its reference, then waits for the verbs' ones, handling messages. Before,
+/// the thread ended right after the command and `OleUninitialize` could cut such a verb off.
+struct ThreadRef {
+    /// The reference count `SHCreateThreadRef` keeps; it must outlive the reference object.
+    count: *mut AtomicI32,
+    object: Option<IUnknown>,
+}
+
+impl ThreadRef {
+    fn new() -> Option<Self> {
+        let count = Box::into_raw(Box::new(AtomicI32::new(0)));
+        let mut object = None;
+        // SAFETY: `count` stays valid while the object lives (freed in `wait` only once the count is zero); the
+        // object is set as this thread's reference and taken back in `wait`.
+        let made = unsafe {
+            SHCreateThreadRef(AtomicI32::as_ptr(&*count), &mut object).and_then(|()| SHSetThreadRef(object.as_ref()))
+        };
+        if made.is_err() || object.is_none() {
+            drop(object);
+            // SAFETY: no object refers to the count any more (the creation failed or the object is gone).
+            drop(unsafe { Box::from_raw(count) });
+            return None;
+        }
+        Some(Self { count, object })
+    }
+
+    /// Gives the thread's own reference back and waits until no verb holds one (at most [`VERB_TIME`]).
+    fn wait(mut self) {
+        // SAFETY: clearing this thread's reference, set in `new` on this thread.
+        let _ = unsafe { SHSetThreadRef(None) };
+        self.object = None;
+        // SAFETY: `count` is valid until freed below.
+        let count = unsafe { &*self.count };
+        let start = Instant::now();
+        while count.load(Ordering::Acquire) > 0 && start.elapsed() < VERB_TIME {
+            // SAFETY: waiting for and dispatching messages of this thread.
+            unsafe {
+                let _ = MsgWaitForMultipleObjects(None, false, 100, QS_ALLINPUT);
+                let mut msg = MSG::default();
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+        }
+        if count.load(Ordering::Acquire) == 0 {
+            // SAFETY: the reference object is gone, nothing else uses the count.
+            drop(unsafe { Box::from_raw(self.count) });
+        }
+        // Otherwise a verb still holds the object after an hour: its count is left allocated for it.
+    }
 }
 
 fn invoke(
@@ -163,7 +233,7 @@ fn invoke(
     at: (i32, i32),
     keys: Keys,
 ) -> io::Result<()> {
-    let directory = paths[0].parent().map(wide_path);
+    let directory = paths[0].parent().map(wide_shell);
     let mut mask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
     if keys.ctrl {
         mask |= CMIC_MASK_CONTROL_DOWN;

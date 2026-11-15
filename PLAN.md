@@ -241,7 +241,7 @@ needs it.
 - [ ] `3adc827` The status bar spans the window again.
 - [ ] `c75173e` An open This PC reads the drives again when a drive letter comes or goes (subst).
 - [ ] `99ccf8f` Tray options move to General → Startup and background; Start minimized only with the autostart.
-- [ ] `6719f94` Long path prefix for file calls, multi-folder drags and opens, virtual drops on a worker, previews
+- [x] `6719f94` Long path prefix for file calls, multi-folder drags and opens, virtual drops on a worker, previews
   out of process, drives noticed by `WM_DEVICECHANGE` (review 6.1).
 - [ ] `0245236` Windows previews in the preview pane (setting, off by default; hidden while something covers the pane).
 - [x] `e2db685` Own memory on Windows from mimalloc's committed memory, not the process commit charge.

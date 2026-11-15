@@ -84,6 +84,29 @@ impl NameRules {
         None
     }
 
+    /// A name these rules accept, made from one that comes from elsewhere (another program's virtual files):
+    /// invalid and control characters become `_`, (Windows) trailing dots and spaces go and a reserved device name
+    /// gets a `_` in front; an empty result is `_`. A valid name stays as it is.
+    pub fn make_valid(&self, name: &str) -> String {
+        let mut out: String = name
+            .chars()
+            .map(|c| {
+                let control = self.windows_rules && (c as u32) < 32;
+                if c == '\0' || control || self.invalid_chars.contains(&c) { '_' } else { c }
+            })
+            .collect();
+        if self.windows_rules {
+            out.truncate(out.trim_end_matches(['.', ' ']).len());
+            if self.problem(&out) == Some(NameProblem::Reserved) {
+                out.insert(0, '_');
+            }
+        }
+        if matches!(out.as_str(), "" | "." | "..") {
+            return "_".to_owned();
+        }
+        out
+    }
+
     /// Cleans a typed name like FileMan does: trims spaces and (on Windows) trailing dots.
     pub fn clean<'a>(&self, name: &'a str) -> &'a str {
         let trimmed = name.trim();
@@ -111,6 +134,22 @@ impl NameProblem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One invalid name in another program's virtual files aborted the whole drop.
+    #[test]
+    fn names_from_elsewhere_are_made_valid() {
+        let w = NameRules::WINDOWS;
+        assert_eq!(w.make_valid("Report: Q3?.pdf"), "Report_ Q3_.pdf");
+        assert_eq!(w.make_valid("notes. "), "notes");
+        assert_eq!(w.make_valid("CON.txt"), "_CON.txt");
+        assert_eq!(w.make_valid("tab\there"), "tab_here");
+        assert_eq!(w.make_valid("..."), "_");
+        assert_eq!(w.make_valid("fine name.txt"), "fine name.txt");
+        for name in ["Report: Q3?.pdf", "notes. ", "CON.txt", "...", "a|b"] {
+            assert_eq!(w.problem(&w.make_valid(name)), None, "{name}");
+        }
+        assert_eq!(NameRules::POSIX.make_valid("a:b."), "a:b.");
+    }
 
     #[test]
     fn split() {

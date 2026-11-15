@@ -3,7 +3,7 @@
 //! language-independent verb `unpinfromhome` in its context menu, an unpinned folder `pintohome`. Where no item
 //! offers the verb (older systems, other verb names), all its folders are returned.
 
-use super::util::{ensure_com, wide_path};
+use super::util::{ensure_com, wide_shell};
 use std::io;
 use std::path::{Path, PathBuf};
 use windows::Win32::System::Com::CoTaskMemFree;
@@ -64,7 +64,7 @@ unsafe fn is_pinned(item: &IShellItem) -> bool {
 pub fn set_pinned(path: &Path, pin: bool) -> io::Result<()> {
     ensure_com();
     let verb = if pin { "pintohome" } else { "unpinfromhome" };
-    let wide = wide_path(path);
+    let wide = wide_shell(path);
     // SAFETY: the shell item is created from a NUL-terminated path; the menu and its command are used while alive.
     unsafe {
         let item = SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(wide.as_ptr()), None)?;
