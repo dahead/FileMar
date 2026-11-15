@@ -11,10 +11,10 @@ use gpui::{BorrowAppContext as _, Context, Pixels, Point, Window, point, px};
 impl Root {
     /// The window is asked to close (caption button, Alt+F4, the window manager): returns whether it may close now.
     /// The last window quits the app (asking first while file operations run) – or goes into the tray when filemar
-    /// keeps running there.
+    /// keeps running in the background.
     pub(super) fn close_requested(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if Windows::get(cx).list.len() <= 1 {
-            if crate::runner::keeps_running_in_tray(cx) {
+            if crate::runner::runs_in_background(cx) {
                 self.hide_to_tray(window, cx);
             } else {
                 self.request_exit(window, cx);

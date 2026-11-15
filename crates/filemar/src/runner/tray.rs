@@ -79,16 +79,11 @@ pub(super) fn show_hidden(cx: &mut App) {
     }
 }
 
-/// Whether minimizing a window hides it in the tray (a tray icon exists and the setting is on).
-pub fn minimize_to_tray(cx: &App) -> bool {
+/// Whether closing the last window leaves filemar running in the background (a tray icon exists and the setting is
+/// on).
+pub fn runs_in_background(cx: &App) -> bool {
     let tray = Runner::try_get(cx).is_some_and(|r| r.tray.is_some());
-    tray && Shared::get(cx).settings.minimize_to_tray
-}
-
-/// Whether closing the last window leaves filemar running in the tray.
-pub fn keeps_running_in_tray(cx: &App) -> bool {
-    let tray = Runner::try_get(cx).is_some_and(|r| r.tray.is_some());
-    tray && Shared::get(cx).settings.keep_running_in_tray
+    tray && Shared::get(cx).settings.run_in_background
 }
 
 /// Window `id` goes into the tray with its state `session` (shells parked); the caller removes the window.

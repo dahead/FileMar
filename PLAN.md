@@ -224,8 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **g. Tray**: the three switches (keep running, minimize to tray, start minimized) become one: "Keep running in the
-  background".
 - **h. Context menu**: a classic menu (never the Windows 11 style) in fixed groups with separators and submenus:
   open, clipboard, organize, archive, marks, "Custom commands ▸" (only when some are configured), properties.
   "Open with ▸" also for folders: the apps offered for folders (other file managers, terminals, editors) are chosen

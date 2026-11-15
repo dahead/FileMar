@@ -422,6 +422,9 @@ msgstr ""
 msgid "Closes this window's tabs; they can be reopened"
 msgstr ""
 
+msgid "Closing the last window leaves filemar running with its icon in the notification area; started at sign-in, it waits there. Folders opened from outside then appear at once."
+msgstr ""
+
 msgid "Cloud"
 msgstr ""
 
@@ -1093,9 +1096,6 @@ msgstr ""
 msgid "Items in an archive: copy them or use Extract."
 msgstr ""
 
-msgid "Its icon stays in the notification area; folders opened from outside then appear at once."
-msgstr ""
-
 msgid "January"
 msgstr ""
 
@@ -1112,6 +1112,9 @@ msgid "Keep both"
 msgstr ""
 
 msgid "Keep filemar open"
+msgstr ""
+
+msgid "Keep running in the background"
 msgstr ""
 
 msgid "Keep the existing file and save the new one with a number added, like “name (2).ext”"
@@ -1238,9 +1241,6 @@ msgid "Midnight (dark)"
 msgstr ""
 
 msgid "Minimize"
-msgstr ""
-
-msgid "Minimize to the notification area instead of the taskbar"
 msgstr ""
 
 msgid "Modified"
@@ -1556,9 +1556,6 @@ msgid "On skips animations such as tabs sliding aside and groups collapsing. Aut
 msgstr ""
 
 msgid "Only the beginning of the file is shown."
-msgstr ""
-
-msgid "Only when filemar starts at sign-in: its windows wait in the notification area."
 msgstr ""
 
 msgid "Open"
@@ -2271,9 +2268,6 @@ msgstr ""
 msgid "Start filemar when you sign in"
 msgstr ""
 
-msgid "Start minimized"
-msgstr ""
-
 msgid "Start once per selected item"
 msgstr ""
 
@@ -2676,9 +2670,6 @@ msgstr ""
 msgid "Waiting for your decision"
 msgstr ""
 
-msgid "When the last window is closed, keep filemar running in the background"
-msgstr ""
-
 msgid "When the tab changes folders, its shells change along (cd), unless a full-screen program runs."
 msgstr ""
 
@@ -2826,7 +2817,7 @@ msgstr ""
 msgid "this window"
 msgstr ""
 
-msgid "tray icon notification area background close"
+msgid "tray icon notification area background close minimized"
 msgstr ""
 
 msgid "{}  ·  {} item"

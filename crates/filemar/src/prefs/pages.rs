@@ -35,7 +35,7 @@ pub fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Cont
     r.toggle(t("Restore open windows and tabs"), "", s.restore_tabs, |s, v| s.restore_tabs = v);
     let label = t("Start filemar when you sign in");
     os_switch(r, &d.autostart, label, "", t("Could not change the autostart entry: {}"), |d| &mut d.autostart, cx);
-    background(r, s, d.autostart.enabled == Some(true));
+    background(r, s);
     let label = t("Open folders with filemar");
     let help = t("Folders and drives open in filemar instead of the system's file manager. Can be undone at any time.");
     os_switch(
@@ -131,32 +131,16 @@ fn os_switch(
 }
 
 /// Running without a window, next to the autostart like in Teams, Slack or Spotify. There is no switch for the tray
-/// icon: it is there while one of these options needs it (`Settings::tray_icon`).
-fn background(r: &mut Rows, s: &Settings, autostart: bool) {
-    let words = t("tray icon notification area background close");
+/// icon: it is there while filemar runs in the background (`Settings::tray_icon`).
+fn background(r: &mut Rows, s: &Settings) {
     r.toggle_found_by(
-        t("Start minimized"),
-        t("Only when filemar starts at sign-in: its windows wait in the notification area."),
-        words,
-        s.start_minimized,
-        autostart,
-        |s, v| s.start_minimized = v,
-    );
-    r.toggle_found_by(
-        t("When the last window is closed, keep filemar running in the background"),
-        t("Its icon stays in the notification area; folders opened from outside then appear at once."),
-        words,
-        s.keep_running_in_tray,
+        t("Keep running in the background"),
+        t("Closing the last window leaves filemar running with its icon in the notification area; started at sign-in, \
+           it waits there. Folders opened from outside then appear at once."),
+        t("tray icon notification area background close minimized"),
+        s.run_in_background,
         true,
-        |s, v| s.keep_running_in_tray = v,
-    );
-    r.toggle_found_by(
-        t("Minimize to the notification area instead of the taskbar"),
-        "",
-        words,
-        s.minimize_to_tray,
-        true,
-        |s, v| s.minimize_to_tray = v,
+        |s, v| s.run_in_background = v,
     );
 }
 

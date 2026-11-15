@@ -11,7 +11,7 @@ mod tray;
 pub use exit::{ask_exit, exiting, install_update, restart_elevated};
 pub use peer_answers::{drop_on_peer, give_to_peer, hover_peer, peer_at};
 pub use peers::PeerWindow;
-pub use tray::{hide_window, keeps_running_in_tray, minimize_to_tray};
+pub use tray::{hide_window, runs_in_background};
 
 use filemar_core::launch::Target;
 use filemar_core::session::WindowSession;

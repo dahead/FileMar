@@ -117,13 +117,14 @@ impl Root {
                 }
             }))
             // The app handles every caption button itself: a press it takes never reaches the system (minimize goes
-            // to the tray, close is the app's own closing) nor the title bar behind (whose window move swallowed
+            // to the taskbar, close is the app's own closing) nor the title bar behind (whose window move swallowed
             // the click). On Windows GPUI also consumes the release of a button with a click handler, so the system
             // never toggled on its own: only a double click maximized. `WindowControlArea::Max` stays for the
             // system's hit test, which shows the snap layouts on hover.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| match caption {
-                Caption::Minimize => root.minimize(window, cx),
+                // Into the taskbar, also while filemar runs in the background (like Teams or Slack).
+                Caption::Minimize => window.minimize_window(),
                 Caption::Maximize => toggle_maximized(window, cx),
                 Caption::Close => root.close_window(window, cx),
             }))

@@ -45,15 +45,6 @@ impl Root {
         crate::runner::ask_exit(self, running, window, cx);
     }
 
-    /// Minimize: into the tray when the setting says so, else the usual minimize.
-    pub(super) fn minimize(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if crate::runner::minimize_to_tray(cx) {
-            self.hide_to_tray(window, cx);
-        } else {
-            window.minimize_window();
-        }
-    }
-
     /// The window goes into the tray: it closes with its state kept (shells parked) and opens again from there.
     pub(super) fn hide_to_tray(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let session = self.moving_session(cx);

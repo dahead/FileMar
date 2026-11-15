@@ -204,12 +204,9 @@ pub struct Settings {
     // Startup and windows
     pub restore_tabs: bool,
     pub single_instance: bool,
-    /// Minimizing a window hides it in the notification area instead of the taskbar.
-    pub minimize_to_tray: bool,
-    /// Started at sign-in, the windows wait in the notification area.
-    pub start_minimized: bool,
-    /// Closing the last window leaves filemar running in the background (its icon in the notification area).
-    pub keep_running_in_tray: bool,
+    /// filemar keeps running in the background with its icon in the notification area: closing the last window
+    /// leaves it running, and started at sign-in its windows wait there.
+    pub run_in_background: bool,
     /// Ask before closing three or more tabs at once (close other tabs, tabs to the right, close group).
     pub confirm_close_tabs: bool,
     /// Where new tabs open.
@@ -276,9 +273,7 @@ impl Default for Settings {
             sidebar_sections: Default::default(),
             restore_tabs: true,
             single_instance: true,
-            minimize_to_tray: false,
-            start_minimized: false,
-            keep_running_in_tray: false,
+            run_in_background: false,
             confirm_close_tabs: false,
             new_tab_position: NewTabPosition::NextToCurrent,
             tab_title_full_path: false,
@@ -312,10 +307,10 @@ impl Default for IconSizes {
 }
 
 impl Settings {
-    /// Whether the tray icon is shown: a window may wait in the notification area (minimized there, or filemar kept
-    /// running without one). There is no setting of its own, like in Teams, Slack or Discord.
+    /// Whether the tray icon is shown: while filemar keeps running in the background. There is no setting of its
+    /// own, like in Teams, Slack or Discord.
     pub fn tray_icon(&self) -> bool {
-        self.minimize_to_tray || self.keep_running_in_tray
+        self.run_in_background
     }
 
     /// Icon size of `view` in points (its zoom).
@@ -420,14 +415,10 @@ mod tests {
     use crate::listing::sort::SortKey;
 
     #[test]
-    fn the_tray_icon_follows_the_options_that_need_it() {
+    fn the_tray_icon_follows_running_in_the_background() {
         let mut s = Settings::default();
         assert!(!s.tray_icon(), "off by default");
-        s.start_minimized = true;
-        assert!(!s.tray_icon(), "starting minimized brings the icon only for that start");
-        s.keep_running_in_tray = true;
-        assert!(s.tray_icon());
-        s = Settings { minimize_to_tray: true, ..Default::default() };
+        s.run_in_background = true;
         assert!(s.tray_icon());
     }
 

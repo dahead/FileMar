@@ -422,6 +422,9 @@ msgstr "Schließt auch ihre Tabs"
 msgid "Closes this window's tabs; they can be reopened"
 msgstr "Schließt die Tabs dieses Fensters; sie lassen sich wieder öffnen"
 
+msgid "Closing the last window leaves filemar running with its icon in the notification area; started at sign-in, it waits there. Folders opened from outside then appear at once."
+msgstr "Wenn das letzte Fenster geschlossen wird, läuft filemar mit seinem Symbol im Infobereich weiter; beim Start mit der Anmeldung wartet es dort. Von außen geöffnete Ordner erscheinen dann sofort."
+
 msgid "Cloud"
 msgstr "Cloud"
 
@@ -1093,9 +1096,6 @@ msgstr "Elemente in einem Archiv: kopieren ({}) oder Entpacken verwenden."
 msgid "Items in an archive: copy them or use Extract."
 msgstr "Elemente in einem Archiv: kopieren oder Entpacken verwenden."
 
-msgid "Its icon stays in the notification area; folders opened from outside then appear at once."
-msgstr "Das Symbol bleibt im Infobereich; von außen geöffnete Ordner erscheinen dann sofort."
-
 msgid "January"
 msgstr "Januar"
 
@@ -1113,6 +1113,9 @@ msgstr "Beide behalten"
 
 msgid "Keep filemar open"
 msgstr "filemar offen lassen"
+
+msgid "Keep running in the background"
+msgstr "Im Hintergrund weiterlaufen"
 
 msgid "Keep the existing file and save the new one with a number added, like “name (2).ext”"
 msgstr "Die vorhandene Datei behalten und die neue mit angehängter Nummer speichern, z. B. „Name (2).ext“"
@@ -1239,9 +1242,6 @@ msgstr "Mitternacht (dunkel)"
 
 msgid "Minimize"
 msgstr "Minimieren"
-
-msgid "Minimize to the notification area instead of the taskbar"
-msgstr "In den Infobereich statt in die Taskleiste minimieren"
 
 msgid "Modified"
 msgstr "Geändert"
@@ -1557,9 +1557,6 @@ msgstr "An überspringt Animationen wie beiseitegleitende Tabs und sich einklapp
 
 msgid "Only the beginning of the file is shown."
 msgstr "Nur der Anfang der Datei wird angezeigt."
-
-msgid "Only when filemar starts at sign-in: its windows wait in the notification area."
-msgstr "Nur beim Start mit der Anmeldung: die Fenster warten im Infobereich."
 
 msgid "Open"
 msgstr "Öffnen"
@@ -2271,9 +2268,6 @@ msgstr "Spezialdatei (Pipe, Socket oder Gerät) – übersprungen"
 msgid "Start filemar when you sign in"
 msgstr "filemar bei der Anmeldung starten"
 
-msgid "Start minimized"
-msgstr "Minimiert starten"
-
 msgid "Start once per selected item"
 msgstr "Für jedes ausgewählte Element einzeln starten"
 
@@ -2676,9 +2670,6 @@ msgstr "Wartet, bis die Dateivorgänge fertig sind."
 msgid "Waiting for your decision"
 msgstr "Wartet auf Ihre Entscheidung"
 
-msgid "When the last window is closed, keep filemar running in the background"
-msgstr "Nach dem Schließen des letzten Fensters im Hintergrund weiterlaufen"
-
 msgid "When the tab changes folders, its shells change along (cd), unless a full-screen program runs."
 msgstr "Wechselt der Tab den Ordner, wechseln seine Shells mit (cd), außer ein Vollbildprogramm läuft."
 
@@ -2826,8 +2817,8 @@ msgstr "das Öffnen durch das System endete mit Fehler {}"
 msgid "this window"
 msgstr "dieses Fenster"
 
-msgid "tray icon notification area background close"
-msgstr "Tray Symbol Infobereich Hintergrund schließen"
+msgid "tray icon notification area background close minimized"
+msgstr "Tray Symbol Infobereich Hintergrund schließen minimiert"
 
 msgid "{}  ·  {} item"
 msgid_plural "{}  ·  {} items"

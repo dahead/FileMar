@@ -129,7 +129,7 @@ fn window_steps() -> Vec<StepFn<State>> {
             for name in ["Alpha", "Beta"] {
                 let _ = std::fs::create_dir_all(s.root.join(name));
             }
-            e.shared_mut(|s| s.settings.keep_running_in_tray = false); // never written in this mode
+            e.shared_mut(|s| s.settings.run_in_background = false); // never written in this mode
             replace_tabs(e, &s.root, &["Alpha", "Beta"]);
             s.closed = e.shared().session.closed_windows.len();
         }),
