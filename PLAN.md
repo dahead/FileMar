@@ -224,8 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **l. Large icons and thumbnails**: thumbnails stay small at large icon sizes (bug) – they get the resolution of the
-  icon size up to the 512 px maximum.
 - **m. List all tabs and the tab bar**: the menu shows each group as a header (group color and name) with its tabs
   indented below, all texts aligned, no tab twice; the active tab gets an accent bar and bold text instead of a
   check mark. In the tab bar every member tab carries a continuous line in its group color, and the active tab is

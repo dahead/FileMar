@@ -17,13 +17,13 @@ pub fn cache_name(path: &Path) -> String {
     format!("{hex}.png")
 }
 
-/// Cached thumbnail files for `path`, best fitting size first (the smallest one that is big enough, then the
-/// bigger and smaller ones).
-fn candidates(root: &Path, path: &Path, size: u32) -> Vec<PathBuf> {
+/// Cached thumbnail files for `path`. `big_enough`: the size folders that hold `size` px, the best fitting first;
+/// otherwise the smaller ones, the biggest first.
+fn candidates(root: &Path, path: &Path, size: u32, big_enough: bool) -> Vec<PathBuf> {
     let name = cache_name(path);
     let first = SIZES.iter().position(|(_, px)| *px >= size).unwrap_or(SIZES.len() - 1);
-    let order = (first..SIZES.len()).chain((0..first).rev());
-    order.map(|i| root.join(SIZES[i].0).join(&name)).collect()
+    let folders: Vec<usize> = if big_enough { (first..SIZES.len()).collect() } else { (0..first).rev().collect() };
+    folders.into_iter().map(|i| root.join(SIZES[i].0).join(&name)).collect()
 }
 
 /// The file's modification time in whole seconds, as `Thumb::MTime` stores it.
@@ -47,18 +47,20 @@ pub fn stored_mtime(png: &[u8]) -> Option<u64> {
 
 /// The first cached thumbnail made for the file as it is now: its `Thumb::MTime` equals the file's time (a file
 /// replaced by an older one – `cp -p`, a restore, an extraction – is not newer than the thumbnail, but differs).
-/// Returns the thumbnail's bytes (the file's time is read once).
-fn find_cached(root: &Path, path: &Path, size: u32) -> Option<Vec<u8>> {
+/// Returns the thumbnail's bytes (the file's time is read once). `big_enough`: see [`candidates`].
+fn find_cached(root: &Path, path: &Path, size: u32, big_enough: bool) -> Option<Vec<u8>> {
     let file_time = mtime_secs(path)?;
-    candidates(root, path, size)
+    candidates(root, path, size, big_enough)
         .into_iter()
         .filter_map(|t| std::fs::read(t).ok())
         .find(|data| stored_mtime(data) == Some(file_time))
 }
 
+/// The thumbnail of `path` at up to `size` px. A cached one of a smaller size folder is taken only when no big
+/// one can be made: other programs fill the 128 px folder, and large icons would show it small.
 pub fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     let root = xdg::cache_home().join("thumbnails");
-    if let Some(img) = find_cached(&root, path, size).and_then(|data| decode(&data, size)) {
+    if let Some(img) = find_cached(&root, path, size, true).and_then(|data| decode(&data, size)) {
         return Some(img);
     }
     if let Some(thumb) = super::thumbnailers::create(&root, path, size)
@@ -67,6 +69,7 @@ pub fn thumbnail(path: &Path, size: u32) -> Option<Image> {
         return Some(img);
     }
     crate::thumbnail::image_thumbnail(path, size)
+        .or_else(|| find_cached(&root, path, size, false).and_then(|data| decode(&data, size)))
 }
 
 #[cfg(test)]
@@ -81,9 +84,14 @@ mod tests {
 
     #[test]
     fn candidate_order() {
-        let c = candidates(Path::new("/t"), Path::new("/a.png"), 200);
-        let dirs: Vec<_> = c.iter().map(|p| p.parent().unwrap().file_name().unwrap().to_str().unwrap()).collect();
-        assert_eq!(dirs, ["large", "x-large", "xx-large", "normal"]);
+        let dirs = |big_enough| -> Vec<String> {
+            candidates(Path::new("/t"), Path::new("/a.png"), 300, big_enough)
+                .iter()
+                .map(|p| p.parent().unwrap().file_name().unwrap().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(dirs(true), ["x-large", "xx-large"]);
+        assert_eq!(dirs(false), ["large", "normal"]);
     }
 
     /// A PNG thumbnail with the standard's `Thumb::MTime` tag (none with `None`).
@@ -117,7 +125,20 @@ mod tests {
         set_mtime(&file, 1_700_000_000);
         let root = dir.path().join("cache");
         cache_with(&file, &root, Some(1_700_000_000));
-        assert!(find_cached(&root, &file, 128).is_some());
+        assert!(find_cached(&root, &file, 128, true).is_some());
+    }
+
+    /// Large icons showed the 128 px thumbnail other programs had cached, small in the middle of a big cell.
+    #[test]
+    fn a_small_cached_thumbnail_is_not_taken_for_a_large_icon() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("photo.jpg");
+        std::fs::write(&file, "x").unwrap();
+        set_mtime(&file, 1_700_000_000);
+        let root = dir.path().join("cache");
+        cache_with(&file, &root, Some(1_700_000_000));
+        assert!(find_cached(&root, &file, 512, true).is_none());
+        assert!(find_cached(&root, &file, 512, false).is_some());
     }
 
     /// The thumbnail counted as valid when it was not older than the file: a file replaced by an older one kept
@@ -130,7 +151,7 @@ mod tests {
         set_mtime(&file, 1_600_000_000);
         let root = dir.path().join("cache");
         cache_with(&file, &root, Some(1_700_000_000));
-        assert!(find_cached(&root, &file, 128).is_none());
+        assert!(find_cached(&root, &file, 128, true).is_none());
     }
 
     #[test]
@@ -140,6 +161,6 @@ mod tests {
         std::fs::write(&file, "x").unwrap();
         let root = dir.path().join("cache");
         cache_with(&file, &root, None);
-        assert!(find_cached(&root, &file, 128).is_none());
+        assert!(find_cached(&root, &file, 128, true).is_none());
     }
 }
