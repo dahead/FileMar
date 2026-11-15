@@ -4,7 +4,7 @@
 
 mod revert;
 
-pub use revert::{Reverted, undo};
+pub use revert::{Reverted, Stores, undo};
 
 use crate::file_ops::attrs::AttrChange;
 use crate::file_ops::{OpKind, OpOutcome};
@@ -26,6 +26,8 @@ pub enum UndoEntry {
     Batch(Vec<UndoEntry>),
     /// Changed attributes: per item, the change that restores its previous state.
     Attributes { previous: Vec<(PathBuf, AttrChange)> },
+    /// Changed tags: per item, its stored tags before (`None`: none).
+    Tags { previous: Vec<(PathBuf, Option<String>)> },
 }
 
 impl UndoEntry {
@@ -48,6 +50,7 @@ impl UndoEntry {
             UndoEntry::Created { paths } | UndoEntry::Trashed { paths } => paths.is_empty(),
             UndoEntry::Batch(entries) => entries.iter().all(UndoEntry::is_empty),
             UndoEntry::Attributes { previous } => previous.is_empty(),
+            UndoEntry::Tags { previous } => previous.is_empty(),
         }
     }
 
@@ -60,6 +63,7 @@ impl UndoEntry {
             UndoEntry::Trashed { .. } => crate::i18n::t("ops.undo_delete"),
             UndoEntry::Batch(entries) => entries.first().map_or(crate::i18n::t("ops.undo_rename"), UndoEntry::label),
             UndoEntry::Attributes { .. } => crate::i18n::t("ops.undo_attribute_change"),
+            UndoEntry::Tags { .. } => crate::i18n::t("ops.undo_tags"),
         }
     }
 
@@ -72,6 +76,7 @@ impl UndoEntry {
             UndoEntry::Created { paths } | UndoEntry::Trashed { paths } => paths.iter().filter_map(parent).collect(),
             UndoEntry::Batch(entries) => entries.iter().flat_map(UndoEntry::folders).collect(),
             UndoEntry::Attributes { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),
+            UndoEntry::Tags { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),
         }
     }
 }

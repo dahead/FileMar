@@ -375,6 +375,9 @@ msgstr "Neue Shell"
 msgid "cmd.new_shell_tab"
 msgstr "Neuer Shell-Tab"
 
+msgid "cmd.new_tag"
+msgstr "Neuer Tag…"
+
 msgid "cmd.new_text_document"
 msgstr "Neues Textdokument"
 
@@ -542,6 +545,33 @@ msgstr "Tab 8"
 
 msgid "cmd.tab_sessions"
 msgstr "Tab-Sitzungen …"
+
+msgid "cmd.tag_1"
+msgstr "Tag 1"
+
+msgid "cmd.tag_2"
+msgstr "Tag 2"
+
+msgid "cmd.tag_3"
+msgstr "Tag 3"
+
+msgid "cmd.tag_4"
+msgstr "Tag 4"
+
+msgid "cmd.tag_5"
+msgstr "Tag 5"
+
+msgid "cmd.tag_6"
+msgstr "Tag 6"
+
+msgid "cmd.tag_7"
+msgstr "Tag 7"
+
+msgid "cmd.tag_8"
+msgstr "Tag 8"
+
+msgid "cmd.tag_9"
+msgstr "Tag 9"
 
 msgid "cmd.tiles"
 msgstr "Kacheln"
@@ -1688,6 +1718,9 @@ msgstr "Verschieben"
 msgid "ops.kind_rename"
 msgstr "Umbenennen"
 
+msgid "ops.kind_tags"
+msgstr "Taggen"
+
 msgid "ops.larger"
 msgstr "größer"
 
@@ -1837,6 +1870,9 @@ msgstr "Diesen Vorgang rückgängig machen"
 
 msgid "ops.undo_rename"
 msgstr "Umbenennen rückgängig machen"
+
+msgid "ops.undo_tags"
+msgstr "Taggen rückgängig machen"
 
 msgid "ops.undone"
 msgstr "Rückgängig gemacht: {}"
@@ -3085,6 +3121,21 @@ msgstr "Gruppe ohne Namen"
 msgid "tabs.unpin_tab"
 msgstr "Tab lösen"
 
+msgid "tags.could_not_tag"
+msgstr "„{}“ konnte nicht getaggt werden: {}"
+
+msgid "tags.could_not_tag_items"
+msgstr "{} Elemente konnten nicht getaggt werden: {}"
+
+msgid "tags.create_tag"
+msgstr "Tag erstellen"
+
+msgid "tags.e_g_project"
+msgstr "z. B. Projekt"
+
+msgid "tags.edit_tag"
+msgstr "Tag bearbeiten"
+
 msgid "tags.index_cannot_saved"
 msgstr "Die Liste der Elemente mit Tags kann nicht gespeichert werden: {}"
 
@@ -3096,6 +3147,12 @@ msgstr "Geben Sie einen Namen für den Tag ein."
 
 msgid "tags.name_long"
 msgstr "Der Tag-Name ist zu lang."
+
+msgid "tags.name_taken"
+msgstr "Ein Tag mit diesem Namen gibt es schon."
+
+msgid "tags.new_tag"
+msgstr "Neuer Tag"
 
 msgid "tags.not_supported"
 msgstr "Dieses Laufwerk kann keine Tags speichern."

@@ -70,7 +70,7 @@ impl PopupMenu {
                    check: Option<bool>,
                    enabled: bool,
                    dot: Option<Rgba>,
-                   (bold, indent, current): (bool, bool, bool)| {
+                   (bold, indent, current, partial): (bool, bool, bool, bool)| {
             div()
                 .id(i)
                 .relative()
@@ -89,7 +89,12 @@ impl PopupMenu {
                 .when(hovered && enabled, |d| d.bg(mix(p.popup, p.text, 0.08)))
                 .when(!enabled, |d| d.text_color(p.text_tertiary))
                 .when(checks, |d| {
-                    d.child(div().flex_none().w(px(14.0)).child(if check == Some(true) { "✓" } else { "" }))
+                    let mark = match check {
+                        Some(true) => "✓",
+                        _ if partial => "–",
+                        _ => "",
+                    };
+                    d.child(div().flex_none().w(px(14.0)).child(mark))
                 })
                 .when(dots, |d| d.child(div().flex_none().size(px(10.0)).rounded_full().when_some(dot, |d, c| d.bg(c))))
                 .child(
@@ -106,10 +111,22 @@ impl PopupMenu {
             MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
             MenuEntry::Header { label, color } => header(label.clone(), *color, i > 0, p),
             MenuEntry::Item {
-                label, shortcut, checked, enabled, dot, middle, bold, tooltip, indent, current, ..
+                label,
+                shortcut,
+                checked,
+                partial,
+                enabled,
+                dot,
+                middle,
+                bold,
+                tooltip,
+                indent,
+                current,
+                ..
             } => {
                 let (middle, tooltip) = (middle.clone(), tooltip.clone());
-                row(label.clone(), shortcut.clone(), *checked, *enabled, *dot, (*bold, *indent, *current))
+                let flags = (*bold, *indent, *current, *partial);
+                row(label.clone(), shortcut.clone(), *checked, *enabled, *dot, flags)
                     .on_hover(cx.listener(move |this, over: &bool, window, cx| {
                         if *over {
                             this.hover(i, window, cx);
@@ -130,7 +147,7 @@ impl PopupMenu {
             }
             MenuEntry::Submenu { label, .. } => {
                 let sub = self.sub.as_ref().filter(|(s, _)| *s == i).map(|(_, menu)| menu.clone());
-                row(label.clone(), Some("›".into()), None, true, None, (false, false, false))
+                row(label.clone(), Some("›".into()), None, true, None, (false, false, false, false))
                     .relative()
                     .on_hover(cx.listener(move |this, over: &bool, window, cx| {
                         if *over {

@@ -233,6 +233,12 @@ impl Root {
             last_group = Some(item.group);
             if let Some(submenu) = item.submenu {
                 let end = i + items[i..].iter().take_while(|c| c.submenu == Some(submenu)).count();
+                // The tags are the user's: their submenu is built from the tag list.
+                if submenu == filemar_core::tr_mark!("common.tags") {
+                    out.push(super::tagging::tags_menu(self, &cx.entity(), cx));
+                    i = end;
+                    continue;
+                }
                 let entries = items[i..end].iter().map(|c| self.command_entry(c.id, window, cx)).collect();
                 out.push(MenuEntry::Submenu { label: filemar_core::i18n::t(submenu).into(), entries });
                 i = end;

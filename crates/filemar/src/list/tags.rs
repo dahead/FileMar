@@ -269,6 +269,39 @@ impl FileList {
         self.tags.values.get(&item).map_or(0, |t| t.mask)
     }
 
+    /// How many items are selected and, per tag list position, how many of them carry that tag (as read so far).
+    pub fn selection_tag_counts(&self) -> (usize, Vec<usize>) {
+        let mut counts = vec![0; self.tags.colors.len()];
+        let mut total = 0;
+        for i in self.sel.in_order(&self.view) {
+            total += 1;
+            let mut rest = self.tag_mask(i);
+            while rest != 0 {
+                if let Some(c) = counts.get_mut(rest.trailing_zeros() as usize) {
+                    *c += 1;
+                }
+                rest &= rest - 1;
+            }
+        }
+        (total, counts)
+    }
+
+    /// filemar wrote the tags of `paths`: the items among them shown here are read again.
+    pub fn tags_written(&mut self, paths: &[PathBuf]) {
+        let case = self.platform.path_case();
+        let folder = case.path_key(&self.folder);
+        let mut items = Vec::new();
+        for path in paths {
+            let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { continue };
+            if case.path_key(parent) == folder
+                && let Some(i) = self.names.lookup(&self.listing, name)
+            {
+                items.push(i as u32);
+            }
+        }
+        self.read_item_tags(items);
+    }
+
     /// Name of the tag at list position `pos`.
     pub(super) fn tag_name(&self, pos: usize) -> &str {
         self.tags.names.get(pos).map_or("", String::as_str)

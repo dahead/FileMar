@@ -104,6 +104,8 @@ impl Root {
                 s.settings.theme = theme;
                 s.save_settings();
             }),
+            Cmd::ToggleTag(n) => self.toggle_tag_at(n, cx),
+            Cmd::NewTag => self.open_tag_edit(None, window, cx),
             Cmd::CommandPalette => self.toggle_palette(super::palette::PaletteMode::Commands, window, cx),
             Cmd::QuickJump => self.toggle_palette(super::palette::PaletteMode::Jump, window, cx),
             Cmd::RecentFiles => self.toggle_palette(super::palette::PaletteMode::Files, window, cx),

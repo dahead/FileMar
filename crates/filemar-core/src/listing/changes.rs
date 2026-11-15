@@ -43,6 +43,14 @@ impl NameIndex {
         self.built_for = l.len();
     }
 
+    /// The live item named `name` (builds the index on first use).
+    pub fn lookup(&mut self, l: &Listing, name: &OsStr) -> Option<usize> {
+        if self.built_for != l.len() {
+            self.build(l);
+        }
+        self.find(l, name)
+    }
+
     fn find(&self, l: &Listing, name: &OsStr) -> Option<usize> {
         let hit = self.map.get(&name_hash(name)).map(|&i| i as usize);
         match hit {

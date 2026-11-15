@@ -18,7 +18,6 @@ pub enum Msg {
     /// All items of a folder were read: the tagged ones (name, stored value).
     SyncFolder(PathBuf, Vec<(String, String)>),
     /// An item's stored value (`None`: no tags any more).
-    #[expect(dead_code, reason = "sent by tagging (phase 25 step c)")]
     Set(PathBuf, Option<String>),
     /// An item or folder was moved or renamed.
     Move(PathBuf, PathBuf),

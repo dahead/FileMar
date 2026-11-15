@@ -7,6 +7,7 @@ use crate::file_ops::attrs::Attributes;
 use crate::file_ops::{self, Files, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;
+use crate::tags::TagStore;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,8 +26,15 @@ struct Env<'a> {
     trash: &'a Arc<dyn Trash>,
     files: &'a Arc<dyn Files>,
     attrs: &'a dyn Attributes,
+    tags: &'a dyn TagStore,
     colors: Option<&'a mut FolderColors>,
     errors: Vec<(PathBuf, String)>,
+}
+
+/// The stores an undo step may change besides moving files: attributes and tags.
+pub struct Stores<'a> {
+    pub attrs: &'a dyn Attributes,
+    pub tags: &'a dyn TagStore,
 }
 
 /// Reverts `entry`. Folder colors (if given) follow renamed and moved folders.
@@ -35,10 +43,10 @@ pub fn undo(
     case: PathCase,
     trash: &Arc<dyn Trash>,
     files: &Arc<dyn Files>,
-    attrs: &dyn Attributes,
+    stores: Stores<'_>,
     colors: Option<&mut FolderColors>,
 ) -> Reverted {
-    let mut env = Env { case, trash, files, attrs, colors, errors: Vec::new() };
+    let mut env = Env { case, trash, files, attrs: stores.attrs, tags: stores.tags, colors, errors: Vec::new() };
     let redo = env.revert(entry).filter(|e| !e.is_empty());
     Reverted { errors: env.errors, redo }
 }
@@ -83,6 +91,18 @@ impl Env<'_> {
                     }
                 }
                 Some(UndoEntry::Attributes { previous: inverse })
+            }
+            UndoEntry::Tags { previous } => {
+                let mut inverse = Vec::new();
+                for (path, value) in previous {
+                    let written =
+                        self.tags.read(path).and_then(|now| self.tags.write(path, value.as_deref()).map(|()| now));
+                    match written {
+                        Ok(now) => inverse.push((path.clone(), now)),
+                        Err(e) => self.errors.push((path.clone(), e.to_string())),
+                    }
+                }
+                Some(UndoEntry::Tags { previous: inverse })
             }
         }
     }

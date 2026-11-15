@@ -17,6 +17,7 @@ mod props_details;
 mod props_view;
 mod rename_view;
 pub mod tab_sessions;
+pub mod tag_edit;
 mod treemap;
 
 pub use properties::Properties;

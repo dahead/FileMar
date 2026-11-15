@@ -333,6 +333,32 @@ impl Root {
         );
     }
 
+    /// "New tag…" (`old = None`) or "Edit tag…" of the tag `old`: name and color.
+    pub(super) fn open_tag_edit(&mut self, old: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::dialogs::tag_edit::{TagEdit, TagEditEvent};
+        let defs = Shared::get(cx).settings.tags.clone().unwrap_or_default();
+        let current = old.as_deref().and_then(|o| defs.iter().find(|d| d.name == o));
+        let (name, color) = match current {
+            Some(d) => (d.name.clone(), d.color),
+            None => (String::new(), super::tagging::unused_color(&defs)),
+        };
+        let dialog = cx.new(|cx| TagEdit::new(old, &name, color, window, cx));
+        self.show_dialog(
+            dialog,
+            Kind::Other,
+            false,
+            |_| Some(TagEditEvent::Cancel),
+            |root, e: &TagEditEvent, window, cx| {
+                root.close_dialog(window, cx);
+                if let TagEditEvent::Done { old, name, color } = e {
+                    root.tag_edited(old.as_deref(), name, *color, cx);
+                }
+            },
+            window,
+            cx,
+        );
+    }
+
     /// Tools → Connect to server (Linux): the share is shown once it is connected.
     pub(super) fn open_connect_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let last = self.dialogs.server.clone();

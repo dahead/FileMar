@@ -2,7 +2,7 @@
 //! Commands only (Ctrl+Shift+P): the ready commands with their menu path and shortcut. Arrow keys move, Enter runs,
 //! Esc or a click outside closes. A typed path that exists as text ("~/x", "C:\x") can be opened directly.
 
-use crate::commands::{COMMANDS, Cmd, Command};
+use crate::commands::{COMMANDS, Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::{InputEvent, TextInput, text_field};
@@ -19,10 +19,26 @@ const MAX_ROWS: usize = 12;
 
 enum Entry {
     Command(&'static Command),
-    Tab { index: usize, title: String, path: String },
-    Folder { path: String, kind: &'static str },
-    File { path: String },
-    Custom { index: usize, name: String },
+    Tab {
+        index: usize,
+        title: String,
+        path: String,
+    },
+    Folder {
+        path: String,
+        kind: &'static str,
+    },
+    File {
+        path: String,
+    },
+    Custom {
+        index: usize,
+        name: String,
+    },
+    /// A tag of the tag list: toggles it on the selection.
+    Tag {
+        name: String,
+    },
 }
 
 pub enum PaletteAction {
@@ -33,6 +49,8 @@ pub enum PaletteAction {
     File(PathBuf),
     /// Run custom command `usize`.
     Custom(usize),
+    /// Toggle the tag with this name on the selection.
+    Tag(String),
 }
 
 /// What the palette tells the window: run something, or it closed.
@@ -52,6 +70,8 @@ pub struct JumpSources {
     pub files: Vec<String>,
     /// Custom commands: (index, name).
     pub custom: Vec<(usize, String)>,
+    /// Names of the tags.
+    pub tags: Vec<String>,
 }
 
 /// Which list the palette shows.
@@ -114,10 +134,16 @@ impl CommandPalette {
             let text = format!("tools custom command {kind} {name}").to_lowercase();
             self.haystack.push((text, Entry::Custom { index, name }));
         }
+        let kind = t("common.tags");
+        for name in sources.tags {
+            let text = format!("edit tags tag {kind} {name}").to_lowercase();
+            self.haystack.push((text, Entry::Tag { name }));
+        }
         if self.mode == PaletteMode::Files {
             return;
         }
-        for c in COMMANDS.iter().filter(|c| c.shown()) {
+        // The tag entries above name the tags; "Tag 1" … "Tag 9" would only repeat them.
+        for c in COMMANDS.iter().filter(|c| c.shown() && !matches!(c.id, Cmd::ToggleTag(_))) {
             let text = format!(
                 "{} {} {} {} {}",
                 c.menu.label(),
@@ -198,6 +224,7 @@ impl CommandPalette {
             Entry::Tab { title, path, .. } => (format!("{} › ", t("palette.tab")), title.clone(), Some(path.clone())),
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
             Entry::Custom { name, .. } => (format!("{} › ", t("palette.custom_command")), name.clone(), None),
+            Entry::Tag { name } => (format!("{} › {} › ", Menu::Edit.label(), t("common.tags")), name.clone(), None),
             Entry::File { path } => {
                 let (folder, name) = match path.rfind(['/', '\\']) {
                     Some(i) => (&path[..i], &path[i + 1..]),
@@ -267,6 +294,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { index, .. } => PaletteAction::Custom(*index),
+        Entry::Tag { name } => PaletteAction::Tag(name.clone()),
     }
 }
 
@@ -278,7 +306,9 @@ impl super::Root {
             return;
         }
         let sources = match mode {
-            PaletteMode::Commands => JumpSources { custom: custom_names(cx), ..Default::default() },
+            PaletteMode::Commands => {
+                JumpSources { custom: custom_names(cx), tags: tag_names(cx), ..Default::default() }
+            }
             PaletteMode::Files => {
                 let files = Shared::get(cx).session.recent_files.0.iter().take(30).cloned().collect();
                 JumpSources { files, ..Default::default() }
@@ -319,6 +349,7 @@ impl super::Root {
         );
         sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
         sources.custom = custom_names(cx);
+        sources.tags = tag_names(cx);
         sources
     }
 
@@ -341,6 +372,7 @@ impl super::Root {
                 });
             }
             PaletteAction::Custom(index) => self.run_custom_command(*index, cx),
+            PaletteAction::Tag(name) => self.toggle_tag(name, cx),
         }
     }
 }
@@ -354,6 +386,11 @@ fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
         .filter(|(_, c)| !c.program.trim().is_empty())
         .map(|(i, c)| (i, c.name.clone()))
         .collect()
+}
+
+/// Names of the tags, in tag list order.
+fn tag_names(cx: &gpui::App) -> Vec<String> {
+    Shared::get(cx).settings.tags.iter().flatten().map(|d| d.name.clone()).collect()
 }
 
 /// Shows the palette centered below the title bar.

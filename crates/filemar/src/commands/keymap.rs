@@ -238,6 +238,7 @@ mod tests {
                 }))
                 .chain(colors.map(Cmd::FolderColor))
                 .chain((1..=9).map(Cmd::SwitchTab))
+                .chain((1..=9).map(Cmd::ToggleTag))
                 .collect();
         for cmd in all {
             assert!(index(cmd).is_some(), "{cmd:?} is not in the command table");

@@ -178,7 +178,8 @@ impl Root {
             UndoEntry::Rename { .. }
             | UndoEntry::Trashed { .. }
             | UndoEntry::Batch(_)
-            | UndoEntry::Attributes { .. } => return None,
+            | UndoEntry::Attributes { .. }
+            | UndoEntry::Tags { .. } => return None,
         };
         self.reload_selecting(&targets, cx)
     }

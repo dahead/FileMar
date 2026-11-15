@@ -12,6 +12,8 @@ pub enum MenuEntry {
         shortcut: Option<SharedString>,
         /// `Some` shows a check mark column (toggles, radio choices).
         checked: Option<bool>,
+        /// Neither on nor off: true for some of the selected items only (a dash instead of the check mark).
+        partial: bool,
         enabled: bool,
         action: MenuAction,
         /// A colored dot before the label (group and folder colors).
@@ -46,6 +48,7 @@ impl MenuEntry {
             label: label.into(),
             shortcut: None,
             checked: None,
+            partial: false,
             enabled: true,
             action,
             dot: None,
@@ -119,6 +122,15 @@ impl MenuEntry {
         self
     }
 
+    /// Shows a dash in the check mark column: on for some of the items it concerns only.
+    pub fn partly_checked(mut self) -> Self {
+        if let MenuEntry::Item { checked, partial, .. } = &mut self {
+            *checked = Some(false);
+            *partial = true;
+        }
+        self
+    }
+
     pub fn enabled(mut self, on: bool) -> Self {
         if let MenuEntry::Item { enabled, .. } = &mut self {
             *enabled = on;
@@ -147,21 +159,33 @@ impl MenuEntry {
 /// A copy of an entry that shares its action.
 pub(super) fn shallow_copy(e: &MenuEntry) -> MenuEntry {
     match e {
-        MenuEntry::Item { label, shortcut, checked, enabled, action, dot, middle, bold, tooltip, indent, current } => {
-            MenuEntry::Item {
-                label: label.clone(),
-                shortcut: shortcut.clone(),
-                checked: *checked,
-                enabled: *enabled,
-                action: action.clone(),
-                dot: *dot,
-                middle: middle.clone(),
-                bold: *bold,
-                tooltip: tooltip.clone(),
-                indent: *indent,
-                current: *current,
-            }
-        }
+        MenuEntry::Item {
+            label,
+            shortcut,
+            checked,
+            partial,
+            enabled,
+            action,
+            dot,
+            middle,
+            bold,
+            tooltip,
+            indent,
+            current,
+        } => MenuEntry::Item {
+            label: label.clone(),
+            shortcut: shortcut.clone(),
+            checked: *checked,
+            partial: *partial,
+            enabled: *enabled,
+            action: action.clone(),
+            dot: *dot,
+            middle: middle.clone(),
+            bold: *bold,
+            tooltip: tooltip.clone(),
+            indent: *indent,
+            current: *current,
+        },
         MenuEntry::Header { label, color } => MenuEntry::Header { label: label.clone(), color: *color },
         MenuEntry::Submenu { label, entries } => {
             MenuEntry::Submenu { label: label.clone(), entries: entries.iter().map(shallow_copy).collect() }

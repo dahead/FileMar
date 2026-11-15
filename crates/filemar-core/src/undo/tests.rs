@@ -4,6 +4,7 @@ use crate::file_ops::attrs::{AttrState, Attributes, HIDDEN, NoAttributes, READON
 use crate::file_ops::{Files, NoTrash, PortableFiles, Trash};
 use crate::folder_colors::{FolderColors, Rgb};
 use crate::paths::PathCase;
+use crate::tags::{MemoryTags, NoTags, TagStore};
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -12,6 +13,10 @@ use std::sync::{Arc, Mutex};
 
 fn no_trash() -> Arc<dyn Trash> {
     Arc::new(NoTrash)
+}
+
+fn stores() -> Stores<'static> {
+    Stores { attrs: &NoAttributes, tags: &NoTags }
 }
 
 fn files() -> Arc<dyn Files> {
@@ -65,7 +70,7 @@ impl Trash for DirTrash {
 }
 
 fn revert(entry: &UndoEntry, trash: &Arc<dyn Trash>, attrs: &dyn Attributes) -> Reverted {
-    undo(entry, PathCase::Sensitive, trash, &files(), attrs, None)
+    undo(entry, PathCase::Sensitive, trash, &files(), Stores { attrs, tags: &NoTags }, None)
 }
 
 /// Undo, then redo: the redo step brings back the state after the operation, and gives the undo step again.
@@ -99,9 +104,7 @@ fn undo_rename_moves_colors_back() {
     let mut colors = FolderColors::new(PathCase::Sensitive);
     colors.set(&d.join("new"), Some(Rgb(1, 2, 3)));
     let entry = UndoEntry::Rename { folder: d.to_path_buf(), pairs: vec![("old".into(), "new".into())] };
-    assert!(
-        undo(&entry, PathCase::Sensitive, &no_trash(), &files(), &NoAttributes, Some(&mut colors)).errors.is_empty()
-    );
+    assert!(undo(&entry, PathCase::Sensitive, &no_trash(), &files(), stores(), Some(&mut colors)).errors.is_empty());
     assert!(d.join("old").is_dir());
     assert_eq!(colors.get(&d.join("old")), Some(Rgb(1, 2, 3)));
 }
@@ -238,4 +241,22 @@ fn entries_from_outcomes() {
     assert_eq!(UndoEntry::from_outcome(OpKind::Copy, &outcome), Some(UndoEntry::Created { paths: vec!["x".into()] }));
     assert_eq!(UndoEntry::from_outcome(OpKind::Delete, &outcome), None);
     assert_eq!(UndoEntry::from_outcome(OpKind::Move, &outcome), None, "nothing moved");
+}
+
+#[test]
+fn tags_go_back_and_the_inverse_tags_again() {
+    let tags = MemoryTags::default();
+    let (a, b) = (Path::new("/a"), Path::new("/b"));
+    tags.write(a, Some("Red,Work")).unwrap();
+    tags.write(b, Some("Red")).unwrap();
+    let entry = UndoEntry::Tags { previous: vec![(a.into(), Some("Work".into())), (b.into(), None)] };
+    let stores = Stores { attrs: &NoAttributes, tags: &tags };
+    let r = undo(&entry, PathCase::Sensitive, &no_trash(), &files(), stores, None);
+    assert!(r.errors.is_empty());
+    assert_eq!(tags.read(a).unwrap().as_deref(), Some("Work"));
+    assert_eq!(tags.read(b).unwrap(), None);
+    let redo = r.redo.unwrap();
+    undo(&redo, PathCase::Sensitive, &no_trash(), &files(), Stores { attrs: &NoAttributes, tags: &tags }, None);
+    assert_eq!(tags.read(a).unwrap().as_deref(), Some("Red,Work"));
+    assert_eq!(tags.read(b).unwrap().as_deref(), Some("Red"));
 }

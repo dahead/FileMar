@@ -2,7 +2,7 @@
 //! produce separators. Shortcuts follow Explorer and the browsers (`filemar-ui` §6).
 
 use super::key::{Key, KeyboardShortcut, Modifiers};
-use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_shift, key, shift};
+use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
 use filemar_core::compare::CompareMode;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::SortKey;
@@ -103,6 +103,16 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::FolderColor(7), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.pink"), true),
     sub(Cmd::FolderColor(8), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.gray"), true),
     sub(Cmd::FolderColor(NO_FOLDER_COLOR), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.no_color"), true),
+    sub_key(Cmd::ToggleTag(1), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_1"), ctrl_alt(Key::Num1)),
+    sub_key(Cmd::ToggleTag(2), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_2"), ctrl_alt(Key::Num2)),
+    sub_key(Cmd::ToggleTag(3), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_3"), ctrl_alt(Key::Num3)),
+    sub_key(Cmd::ToggleTag(4), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_4"), ctrl_alt(Key::Num4)),
+    sub_key(Cmd::ToggleTag(5), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_5"), ctrl_alt(Key::Num5)),
+    sub_key(Cmd::ToggleTag(6), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_6"), ctrl_alt(Key::Num6)),
+    sub_key(Cmd::ToggleTag(7), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_7"), ctrl_alt(Key::Num7)),
+    sub_key(Cmd::ToggleTag(8), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_8"), ctrl_alt(Key::Num8)),
+    sub_key(Cmd::ToggleTag(9), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_9"), ctrl_alt(Key::Num9)),
+    sub(Cmd::NewTag, Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.new_tag"), true),
     c(Cmd::ShowFileOperations, Edit, 6, tr_mark!("cmd.show_file_operations"), None, true),
     // ---- View: first exactly the command bar's View button (views, content, panes), then what only the menu has
     // (zoom, sort and group, menu bar, theme, full screen, refresh).

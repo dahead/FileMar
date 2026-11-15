@@ -85,6 +85,11 @@ pub enum Cmd {
     CopyName,
     /// Color of the selected folders: index into `folder_colors::PALETTE`, [`NO_FOLDER_COLOR`] removes it.
     FolderColor(u8),
+    /// Adds the tag at this position of the tag list (1–9) to the selection, or removes it when every selected item
+    /// carries it.
+    ToggleTag(u8),
+    /// A new tag (name and color), given to the selection.
+    NewTag,
     // View
     View(ViewMode),
     /// One zoom step (`true` = larger): the icon size of the current view (FileMan cycles the views, PLAN.md §1.2).
@@ -375,6 +380,9 @@ pub(crate) const fn ctrl(k: Key) -> Option<KeyboardShortcut> {
 }
 pub(crate) const fn ctrl_shift(k: Key) -> Option<KeyboardShortcut> {
     Some(KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::SHIFT), k))
+}
+pub(crate) const fn ctrl_alt(k: Key) -> Option<KeyboardShortcut> {
+    Some(KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::ALT), k))
 }
 pub(crate) const fn alt(k: Key) -> Option<KeyboardShortcut> {
     Some(KeyboardShortcut::new(Modifiers::ALT, k))

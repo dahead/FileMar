@@ -375,6 +375,9 @@ msgstr ""
 msgid "cmd.new_shell_tab"
 msgstr ""
 
+msgid "cmd.new_tag"
+msgstr ""
+
 msgid "cmd.new_text_document"
 msgstr ""
 
@@ -541,6 +544,33 @@ msgid "cmd.tab_8"
 msgstr ""
 
 msgid "cmd.tab_sessions"
+msgstr ""
+
+msgid "cmd.tag_1"
+msgstr ""
+
+msgid "cmd.tag_2"
+msgstr ""
+
+msgid "cmd.tag_3"
+msgstr ""
+
+msgid "cmd.tag_4"
+msgstr ""
+
+msgid "cmd.tag_5"
+msgstr ""
+
+msgid "cmd.tag_6"
+msgstr ""
+
+msgid "cmd.tag_7"
+msgstr ""
+
+msgid "cmd.tag_8"
+msgstr ""
+
+msgid "cmd.tag_9"
 msgstr ""
 
 msgid "cmd.tiles"
@@ -1688,6 +1718,9 @@ msgstr ""
 msgid "ops.kind_rename"
 msgstr ""
 
+msgid "ops.kind_tags"
+msgstr ""
+
 msgid "ops.larger"
 msgstr ""
 
@@ -1836,6 +1869,9 @@ msgid "ops.undo_operation"
 msgstr ""
 
 msgid "ops.undo_rename"
+msgstr ""
+
+msgid "ops.undo_tags"
 msgstr ""
 
 msgid "ops.undone"
@@ -3085,6 +3121,21 @@ msgstr ""
 msgid "tabs.unpin_tab"
 msgstr ""
 
+msgid "tags.could_not_tag"
+msgstr ""
+
+msgid "tags.could_not_tag_items"
+msgstr ""
+
+msgid "tags.create_tag"
+msgstr ""
+
+msgid "tags.e_g_project"
+msgstr ""
+
+msgid "tags.edit_tag"
+msgstr ""
+
 msgid "tags.index_cannot_saved"
 msgstr ""
 
@@ -3095,6 +3146,12 @@ msgid "tags.name_empty"
 msgstr ""
 
 msgid "tags.name_long"
+msgstr ""
+
+msgid "tags.name_taken"
+msgstr ""
+
+msgid "tags.new_tag"
 msgstr ""
 
 msgid "tags.not_supported"

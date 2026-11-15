@@ -53,6 +53,7 @@ mod tab_bar;
 mod tab_drag;
 mod tab_drag_out;
 pub mod tab_sessions;
+mod tagging;
 mod terminal;
 mod terminal_actions;
 mod title_bar;

@@ -48,9 +48,9 @@ impl Root {
         let (tx, rx) = futures::channel::oneshot::channel();
         let name = if redo { "redo" } else { "undo" };
         let _ = std::thread::Builder::new().name(name.into()).spawn(move || {
-            let attrs = platform.attributes();
-            let reverted =
-                undo::undo(&entry, platform.path_case(), &platform.trash(), &platform.files(), &*attrs, None);
+            let (attrs, tags) = (platform.attributes(), platform.tags());
+            let stores = undo::Stores { attrs: &*attrs, tags: &*tags };
+            let reverted = undo::undo(&entry, platform.path_case(), &platform.trash(), &platform.files(), stores, None);
             let _ = tx.send((entry, reverted));
         });
         cx.spawn_in(window, async move |root, cx| {
@@ -83,6 +83,12 @@ impl Root {
                 shared.save_settings();
             }
         });
+        if let UndoEntry::Tags { previous } = &entry {
+            let index = &Shared::get(cx).tag_index;
+            for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|(e, _)| e == p)) {
+                index.send(crate::tag_index::Msg::Set(path.clone(), value.clone()));
+            }
+        }
         self.refresh_folders(&entry.folders(), cx);
         let text = match (redo, &errors[..]) {
             (false, []) => tf!("ops.undone", undo_what(&entry)),
@@ -122,7 +128,10 @@ fn colors_back(
                 moved |= colors_back(colors, e, errors);
             }
         }
-        UndoEntry::Created { .. } | UndoEntry::Trashed { .. } | UndoEntry::Attributes { .. } => {}
+        UndoEntry::Created { .. }
+        | UndoEntry::Trashed { .. }
+        | UndoEntry::Attributes { .. }
+        | UndoEntry::Tags { .. } => {}
     }
     moved
 }
@@ -136,6 +145,7 @@ fn undo_what(entry: &UndoEntry) -> &'static str {
         UndoEntry::Trashed { .. } => t("ops.kind_delete"),
         UndoEntry::Batch(entries) => entries.first().map_or(t("ops.kind_rename"), undo_what),
         UndoEntry::Attributes { .. } => t("ops.kind_attribute_change"),
+        UndoEntry::Tags { .. } => t("ops.kind_tags"),
     }
 }
 
