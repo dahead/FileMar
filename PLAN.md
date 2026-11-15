@@ -80,7 +80,7 @@ text):
 |---|---|---|
 | Zoom (Ctrl+wheel, Ctrl+Plus/Minus) cycles the views List – Details – Tiles – medium – large icons | Zoom changes the icon size of the current view (details/list 16–96 px, tiles up to 256, medium up to 128, large up to 512 px); the view is chosen in View | the user's decision (2026-11-07): zooming should not switch the layout |
 | Settings page "System" | its contents are on the other pages (Replace Explorer and autostart under General, export/import under About filemar) | fewer pages, each setting where it is looked for |
-| Git, compare two lists, paste as link / hard link, copy hash, shells as other user | not in filemar | the user's decision (2026-11-15): core features only, no featureitis |
+| Git, compare two lists, paste as link / hard link | not in filemar | the user's decision (2026-11-15): core features only, no featureitis |
 | Sidebar sections Pinned, Favorites, Quick access, OneDrive, This PC | the same, plus Bookmarks (GTK bookmarks, Linux) and Network (mounts and network drives) | Linux has both kinds of locations |
 
 ### 1.3 Crates
@@ -214,42 +214,52 @@ Codeberg (`ssh://git@codeberg.org/dahead/FileMar.git`); the Linux system clones 
 (`git pull && cargo build --release && cargo test`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for
 automatic Linux builds and the line-limit test.
 
-### Phase 23: slim down and clean up the UI
+### Phase 23: order in the UI
 
-Goal (user, 2026-11-15): filemar is the fastest and best file manager – fast, easy to use, every important function
-in the core, no featureitis. Decided by the user on 2026-11-15; each step is one commit.
+Goal (user, 2026-11-15): filemar is the fastest and best file manager for experts, admins and programmers – fast,
+easy to use, every important function in the core, no featureitis. **Features are not removed but put in order**
+(only the cuts the user approved below). Every function is reachable consistently over all ways: menu bar, context
+menu (where it concerns the item or folder), shortcut and command palette. Unavailable items stay visible and grayed
+out; only a submenu that would be empty is hidden. Each step is one commit.
 
-1. **Column widths**: widening a column takes the room from the columns to its right (down to their minimum width)
+1. **Consistency audit** (first, read-only): a table of every command and where it is reachable (menu bar, context
+   menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
+   a suggestion. Shown to the user before steps 9–10 change menus.
+2. **Column widths**: widening a column takes the room from the columns to its right (down to their minimum width)
    instead of `fit` shrinking the name first; on release every shown width is saved; a window resize only fits the
    columns and saves nothing.
-2. **Remove** "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-3. **Remove** "Paste special" (paste as link / hard link; "Create shortcut" stays), "Copy path as ▸" (replaced by
-   "Copy path" and a new "Copy name"), the "Copy hash" command (the hash stays in Properties), "Deselect by pattern"
-   (the "Select by pattern" dialog chooses select or deselect). **Add** "Select none".
-4. **Shortcuts**: F5 is always Refresh and F6 always Next pane; "Copy/Move to second list" lose F5/F6.
-5. **Copy to … / Move to …** with a folder picker (preselected: the second list's folder when it is open, otherwise
-   the last target), in the Edit menu and the context menu.
-6. **Shell**: remove "Open shell as other user", "Restart filemar as administrator", "Move shell to folder tab" and
-   shells right of the list (shells are always below the list). "New shell", "Open shell ▸" and "Open shell as tab ▸"
-   become "New shell ▸" and "New shell tab ▸" (first entry: the default shell). Without a shell in the tab the menu
-   shows only Show shell, New shell ▸, New shell tab ▸ and Default shell ▸; Restart, Clear scrollback, Move to new
-   tab, Shell follows folder and Close only with a shell.
-7. **Tray**: the three switches (keep running, minimize to tray, start minimized) become one: "Keep running in the
+3. **Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
+4. **Remove / replace** (approved): "Paste special" (paste as link / hard link; "Create shortcut" stays), "Copy path
+   as ▸" (replaced by "Copy path" and a new "Copy name"), the "Copy hash" command (the hash stays in Properties),
+   "Deselect by pattern" (the "Select by pattern" dialog chooses select or deselect). **Add** "Select none".
+5. **Shortcuts**: F5 is always Refresh and F6 always Next pane; "Copy to second list" / "Move to second list" get
+   F7 / F8 (they keep a shortcut).
+6. **Copy to … / Move to …** with a folder picker (preselected: the second list's folder when it is open, otherwise
+   the last target), in the Edit menu, the context menu and the palette.
+7. **Shell menu in order** (nothing removed): "New shell", "Open shell ▸" and "Open shell as tab ▸" become "New shell
+   ▸" and "New shell tab ▸" (first entry: the default shell). Items that need a shell (Restart, Clear scrollback,
+   Move to new tab / folder tab, Close) are grayed out without one. Shells beside the list (below or right), shell
+   tabs, shells as other user and restart as administrator stay; "Restart filemar as administrator" moves to the
+   File menu, next to "Run as administrator".
+8. **Tray**: the three switches (keep running, minimize to tray, start minimized) become one: "Keep running in the
    background".
-8. **One Favorites list**: Pinned, Favorites (folders and files) and GTK Bookmarks become one "Favorites" list with
-   one navigation pane section and one settings page (bookmarks can still be imported). No migration code: old pinned
-   entries and favorite files are not carried over.
-9. **Settings window**: page list with icons, rows in Fluent style (title and help on the left, control on the right,
-   one spacing scale), sections as cards. Pages stay separate (General, Shell, Windows and tabs, …); only the three
-   places pages merge into Favorites.
-10. **Context menu**: a classic menu (never the Windows 11 style), ordered in fixed groups with separators and
-    submenus: open, clipboard, organize, archive, marks, custom commands, properties. Items that do not apply now
-    stay grayed out; "Open with …" is left out for folders.
-11. **List all tabs and the tab bar**: the menu shows each group as a header (group color and name) with its tabs
+9. **Context menu**: a classic menu (never the Windows 11 style) in fixed groups with separators and submenus:
+   open, clipboard, organize, archive, marks, "Custom commands ▸" (only when some are configured), properties.
+   "Open with ▸" also for folders (other file managers, terminals, editors that open folders).
+10. **Shell menu, View/Edit menus**: the same grouping rules and the audit's gaps closed.
+11. **One Favorites list**: Pinned, Favorites (folders and files) and GTK Bookmarks become one "Favorites" list with
+    one navigation pane section and one settings page (bookmarks can still be imported).
+12. **Settings window**: page list with icons, rows in Fluent style (title and help on the left, control on the
+    right, one spacing scale), sections as cards. Pages stay separate (General, Shell, Windows and tabs, …); only the
+    three places pages merge into Favorites. The hash algorithm moves from the settings into the Properties dialog
+    (chosen next to the hash, remembered). All other settings stay.
+13. **Large icons and thumbnails**: thumbnails stay small at large icon sizes (bug) – they get the resolution of the
+    icon size up to the 512 px maximum.
+14. **List all tabs and the tab bar**: the menu shows each group as a header (group color and name) with its tabs
     indented below, all texts aligned, no tab twice; the active tab gets an accent bar and bold text instead of a
     check mark. In the tab bar every member tab carries a continuous line in its group color, and the active tab is
     clearly highlighted.
-12. **Implement the dead settings**: `fullscreen_show_tabs` (tab bar in full screen), `search_recursive` (default
+15. **Implement the dead settings**: `fullscreen_show_tabs` (tab bar in full screen), `search_recursive` (default
     scope of the search box), `renderer` (GPU or software adapter, as far as GPUI allows choosing it; otherwise
     report back).
 
