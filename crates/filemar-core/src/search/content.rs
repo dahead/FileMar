@@ -174,6 +174,11 @@ pub fn find_in_file(path: &Path, term_lower: &str) -> io::Result<Option<(usize, 
     let finder = memchr::memmem::Finder::new(term_lower.as_bytes());
     let mut line = Vec::with_capacity(256);
     let mut lower = Vec::with_capacity(256);
+    let mut lower_text = String::with_capacity(256);
+    // Non-ASCII terms compare character by character; a final sigma counts as a sigma on both sides (the
+    // lowercasing of whole strings turns a word's last Σ into ς, character by character it stays σ).
+    let fold = |c: char| char::to_lowercase(c).map(|c| if c == 'ς' { 'σ' } else { c });
+    let term_folded: String = if ascii_term { String::new() } else { term_lower.chars().flat_map(fold).collect() };
     let mut number = 0;
     loop {
         line.clear();
@@ -186,7 +191,10 @@ pub fn find_in_file(path: &Path, term_lower: &str) -> io::Result<Option<(usize, 
             lower.extend(line.iter().map(u8::to_ascii_lowercase));
             finder.find(&lower).is_some()
         } else {
-            String::from_utf8_lossy(&line).to_lowercase().contains(term_lower)
+            // Lowercased into a buffer kept across lines: no allocation per line.
+            lower_text.clear();
+            lower_text.extend(String::from_utf8_lossy(&line).chars().flat_map(fold));
+            lower_text.contains(&term_folded)
         };
         if found {
             let text = String::from_utf8_lossy(&line);

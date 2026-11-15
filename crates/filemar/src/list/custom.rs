@@ -27,7 +27,7 @@ impl Drop for Finish {
 impl FileList {
     /// Number of selected files (not folders) – the ones "Copy hash" hashes.
     pub fn selected_files(&self) -> usize {
-        self.sel.in_order(&self.view).filter(|&i| !self.listing.item(i as usize).is_dir()).count()
+        self.selection_summary().files
     }
 
     /// Computes the hashes of the selected files on a worker and copies them (one file: the hash alone; several:

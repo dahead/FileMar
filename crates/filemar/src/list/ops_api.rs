@@ -19,6 +19,11 @@ impl FileList {
             .collect()
     }
 
+    /// Names of the selected items (whether each is a folder), in view order, without building paths.
+    pub fn selected_names(&self) -> impl Iterator<Item = (&str, bool)> {
+        self.sel.in_order(&self.view).map(|i| (self.listing.name(i as usize), self.listing.item(i as usize).is_dir()))
+    }
+
     /// Reads the folder again and puts the cursor on `select` once it is read (pasted, extracted items).
     pub fn refresh_selecting(&mut self, select: Option<OsString>, cx: &mut Context<Self>) {
         self.refresh(cx);

@@ -116,9 +116,11 @@ impl Root {
         // The folder watcher brings the changes into the lists; search results check on a worker which hits are
         // gone (results are not watched).
         if finished != self.fops.finished_seen {
-            self.fops.finished_seen = finished;
+            let seen = std::mem::replace(&mut self.fops.finished_seen, finished);
+            let changed: Vec<PathBuf> =
+                Operations::get(cx).changed.iter().filter(|(seq, _)| *seq > seen).map(|(_, f)| f.clone()).collect();
             for list in self.all_lists() {
-                list.update(cx, |l, _| l.recheck_results());
+                list.update(cx, |l, _| l.recheck_results(&changed));
             }
         }
         if has_undo {

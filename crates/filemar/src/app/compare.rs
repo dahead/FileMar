@@ -49,6 +49,15 @@ impl Root {
         }
         let (Some(a), Some(second)) = (self.tabs.active_list().cloned(), self.second.as_ref()) else { return };
         let b = second.list.clone();
+        // A folder still streaming in would be compared again for every batch: wait until both are read. Marks of
+        // the items before stay off meanwhile (they are indexed by the old listing).
+        if a.read(cx).is_loading() || b.read(cx).is_loading() {
+            if self.compare.key.take().is_some() {
+                a.update(cx, |l, cx| l.set_compare(None, cx));
+                b.update(cx, |l, cx| l.set_compare(None, cx));
+            }
+            return;
+        }
         let key = (tab_id, a.read(cx).listing_version(), b.read(cx).listing_version());
         if self.compare.key == Some(key) {
             return;

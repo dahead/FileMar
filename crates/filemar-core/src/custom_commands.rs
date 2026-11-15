@@ -83,7 +83,11 @@ impl CustomCommand {
         let check = |&(path, dir): &Target| match (dir, self.target) {
             (true, CommandTarget::Files) | (false, CommandTarget::Folders) => false,
             (true, _) => true,
-            (false, _) => exts.is_empty() || exts.iter().any(|e| *e == extension(path, style).to_lowercase()),
+            (false, _) => {
+                // Compared lowercased character by character: no string per item.
+                let ext = extension(path, style);
+                exts.is_empty() || exts.iter().any(|e| ext.chars().flat_map(char::to_lowercase).eq(e.chars()))
+            }
         };
         if items.is_empty() {
             return self.target != CommandTarget::Files;

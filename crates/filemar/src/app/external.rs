@@ -225,11 +225,16 @@ impl Root {
         (targets, list.folder().to_string_lossy().into_owned(), list.is_read_only())
     }
 
-    /// Whether `command` can run on the selection (or the shown folder).
+    /// Whether `command` can run on the selection (or the shown folder). Asked for every custom button whenever
+    /// the command bar is built: the names say all it needs (folder or file, extension), no paths are made.
     pub(super) fn custom_applies(&self, command: &CustomCommand, cx: &gpui::App) -> bool {
-        let (targets, _, read_only) = self.custom_targets(cx);
-        let items: Vec<(&str, bool)> = targets.iter().map(|(p, d)| (p.as_str(), *d)).collect();
-        !read_only && command.applies_to(&items, PathStyle::native())
+        let Some(list) = self.active_list() else { return false };
+        let list = list.read(cx);
+        if list.is_read_only() {
+            return false;
+        }
+        let items: Vec<(&str, bool)> = list.selected_names().collect();
+        command.applies_to(&items, PathStyle::native())
     }
 
     /// Runs custom command `index` on the selection; errors show in the status bar.

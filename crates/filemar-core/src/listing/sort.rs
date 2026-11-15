@@ -386,6 +386,35 @@ mod tests {
         assert_eq!(expected, sorted_indices(&l, order));
     }
 
+    /// Search hits arrive in batches: each batch is sorted alone and merged in. That must give the full sort for
+    /// every key and direction, also when a later batch brings new extensions (the type ranks change).
+    #[test]
+    fn merging_sorted_batches_matches_full_sort() {
+        let keys = [SortKey::Name, SortKey::Size, SortKey::Modified, SortKey::Type];
+        for key in keys {
+            for descending in [false, true] {
+                let order = SortOrder { key, descending };
+                let mut l = Listing::default();
+                let mut idx: Vec<u32> = Vec::new();
+                let batches: [&[(&str, u64, i64)]; 3] = [
+                    &[("m.txt", 5, 9), ("b.rs", 7, 1), ("k10.txt", 1, 4)],
+                    &[("a.zip", 3, 3), ("k2.txt", 9, 2)],
+                    &[("c.md", 5, 5), ("Z.rs", 2, 7), ("a.txt", 4, 6), ("b.txt", 4, 6)],
+                ];
+                for batch in batches {
+                    let start = l.len() as u32;
+                    for &(name, size, modified) in batch {
+                        l.push_str(name, ItemMeta { size, modified, ..Default::default() });
+                    }
+                    let mut new: Vec<u32> = (start..l.len() as u32).collect();
+                    sort_indices(&l, &mut new, order);
+                    merge_sorted(&l, &mut idx, &new, order);
+                }
+                assert_eq!(names(&l, &idx), names(&l, &sorted_indices(&l, order)), "{order:?}");
+            }
+        }
+    }
+
     #[test]
     fn header_clicks() {
         let o = SortOrder::default().clicked(SortKey::Size);
