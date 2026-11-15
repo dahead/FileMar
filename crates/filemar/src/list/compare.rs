@@ -148,6 +148,29 @@ impl FileList {
         self.marks()?.get(item as usize).copied()
     }
 
+    /// Selects the next (`forward`) or previous shown item that differs from the other list, counted from the cursor
+    /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
+    pub fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
+        let Some(marks) = self.marks() else { return };
+        let differs = |r: &usize| marks.get(self.view[*r] as usize).is_some_and(|&k| k != CompareMark::Same);
+        let at = self.sel.cursor.and_then(|item| super::selection::row_of(&self.view, item));
+        let found = if forward {
+            (at.map_or(0, |r| r + 1)..self.view.len()).find(differs)
+        } else {
+            (0..at.unwrap_or(self.view.len())).rev().find(differs)
+        };
+        match found {
+            Some(row) => {
+                let item = self.view[row];
+                self.sel.select_only(item);
+                self.scroll.to_item = Some(item);
+                self.keyboard_focus = true;
+                cx.notify();
+            }
+            None => self.show_message(filemar_core::i18n::t("list.no_more_differences").to_owned(), false, cx),
+        }
+    }
+
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
     pub fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };

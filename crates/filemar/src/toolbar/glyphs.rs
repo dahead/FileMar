@@ -28,6 +28,9 @@ pub enum Glyph {
     CommandBar,
     /// The small arrow of a drop-down button.
     Chevron,
+    /// Arrows up and down (previous / next difference).
+    ArrowUp,
+    ArrowDown,
 }
 
 /// The glyph as a 16 × 16 element (`filled`: the "on" state of star and eye).
@@ -146,5 +149,13 @@ pub fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
             }
         }
         Glyph::Chevron => p.polyline(&[(-3.0, -1.5), (0.0, 1.5), (3.0, -1.5)]),
+        Glyph::ArrowUp => {
+            p.line((0.0, -6.0), (0.0, 6.0));
+            p.polyline(&[(-4.5, -1.5), (0.0, -6.0), (4.5, -1.5)]);
+        }
+        Glyph::ArrowDown => {
+            p.line((0.0, -6.0), (0.0, 6.0));
+            p.polyline(&[(-4.5, 1.5), (0.0, 6.0), (4.5, 1.5)]);
+        }
     }
 }

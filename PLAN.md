@@ -229,8 +229,6 @@ one commit.
 - **b. Improve comparing the two lists** (user, 2026-11-15: kept and improved, not removed; core `compare`,
   `app/compare.rs`, `list/compare.rs`).
   - b3. A sortable "Compare" column in the details view, so the differences can be sorted to the top.
-  - b4. Next / previous difference (registry command: shortcut, menu, palette, and buttons in the compare bar),
-    like a diff tool.
   - b5. The compare text in the status bar is clickable and selects the differences.
   - b6. "Compare with the other list" in the context menu of the list's free space.
   - b7. Copy the differences to the other side (→ / ←) as a normal file operation (progress, conflicts, undo);

@@ -366,6 +366,9 @@ msgstr "Neuer Shell-Tab"
 msgid "cmd.new_text_document"
 msgstr "Neues Textdokument"
 
+msgid "cmd.next_difference"
+msgstr "Nächster Unterschied"
+
 msgid "cmd.next_pane"
 msgstr "Nächster Bereich"
 
@@ -407,6 +410,9 @@ msgstr "Übergeordneter Ordner"
 
 msgid "cmd.paste_into_folder"
 msgstr "In Ordner einfügen"
+
+msgid "cmd.previous_difference"
+msgstr "Voriger Unterschied"
 
 msgid "cmd.previous_pane"
 msgstr "Vorheriger Bereich"
@@ -1320,6 +1326,9 @@ msgstr "{} neuer"
 
 msgid "list.no_items_match_filter"
 msgstr "Keine Elemente entsprechen dem Filter."
+
+msgid "list.no_more_differences"
+msgstr "Keine weiteren Unterschiede in dieser Richtung"
 
 msgid "list.no_results_try_shorter"
 msgstr "Keine Ergebnisse. Versuchen Sie einen kürzeren Text oder einen anderen Suchbereich."

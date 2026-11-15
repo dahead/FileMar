@@ -366,6 +366,9 @@ msgstr "New shell tab"
 msgid "cmd.new_text_document"
 msgstr "New text document"
 
+msgid "cmd.next_difference"
+msgstr "Next difference"
+
 msgid "cmd.next_pane"
 msgstr "Next pane"
 
@@ -407,6 +410,9 @@ msgstr "Parent folder"
 
 msgid "cmd.paste_into_folder"
 msgstr "Paste into folder"
+
+msgid "cmd.previous_difference"
+msgstr "Previous difference"
 
 msgid "cmd.previous_pane"
 msgstr "Previous pane"
@@ -1320,6 +1326,9 @@ msgstr "{} newer"
 
 msgid "list.no_items_match_filter"
 msgstr "No items match the filter."
+
+msgid "list.no_more_differences"
+msgstr "No more differences in this direction"
 
 msgid "list.no_results_try_shorter"
 msgstr "No results. Try a shorter text or another scope."

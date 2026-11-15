@@ -1,13 +1,14 @@
 //! The compare bar: while the two lists are compared it slides open below the command bar with one chip per mark
 //! (its color, symbol and count; a click shows only those items in the focused list), a chip that hides the same
-//! items, the compare mode (View → Compare by ▸), while files are compared byte by byte how far it is with an × that
+//! items, buttons to the previous / next difference, the compare mode (View → Compare by ▸), while files are compared byte by byte how far it is with an × that
 //! stops it, and an × that ends comparing.
 
 use super::Root;
-use crate::commands::Cmd;
+use crate::commands::{Cmd, Command};
 use crate::list::{CompareShow, FILTER_MARKS};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
+use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
 use filemar_core::compare::{CompareCounts, CompareMark, CompareMode};
 use filemar_core::i18n::t;
@@ -74,6 +75,13 @@ impl Root {
                 .on_click(move |_, _, cx| target.update(cx, |l, cx| l.set_compare_show(hide, cx)))
                 .child(filemar_core::tf!("list.compare_hide_same", c.same)),
         );
+        for (id, glyph, next) in [("compare_prev", Glyph::ArrowUp, false), ("compare_next", Glyph::ArrowDown, true)] {
+            let cmd = Cmd::GoToDifference(next);
+            let item = Item::icon(id, glyph)
+                .enabled(self.command_enabled(cmd, cx))
+                .tooltip(toolbar::tooltip(Command::get(cmd).text(), Some(cmd)));
+            row = row.child(self.run_button(item, cmd, p, cx));
+        }
         row = row.child(div().flex_1());
         if let Some((done, total)) = progress {
             row = row.child(self.compare_progress_chip(done, total, p, cx));

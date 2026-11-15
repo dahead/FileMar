@@ -204,7 +204,7 @@ impl Root {
             .collect()
     }
 
-    fn run_button(&self, item: Item, cmd: Cmd, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn run_button(&self, item: Item, cmd: Cmd, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let enabled = item.enabled;
         toolbar::button(item, p)
             .on_click(cx.listener(move |root, _, window, cx| {

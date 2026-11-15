@@ -229,7 +229,9 @@ mod tests {
             .chain(keys.into_iter().map(Cmd::SortBy))
             .chain(groups.into_iter().map(Cmd::GroupBy))
             .chain([CompareMode::Fast, CompareMode::Content, CompareMode::Size].map(Cmd::CompareMode))
-            .chain([true, false].into_iter().flat_map(|b| [Cmd::Zoom(b), Cmd::SortDescending(b)]))
+            .chain(
+                [true, false].into_iter().flat_map(|b| [Cmd::Zoom(b), Cmd::SortDescending(b), Cmd::GoToDifference(b)]),
+            )
             .chain(colors.map(Cmd::FolderColor))
             .chain((1..=9).map(Cmd::SwitchTab))
             .collect();

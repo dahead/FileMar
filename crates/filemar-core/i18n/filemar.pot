@@ -366,6 +366,9 @@ msgstr ""
 msgid "cmd.new_text_document"
 msgstr ""
 
+msgid "cmd.next_difference"
+msgstr ""
+
 msgid "cmd.next_pane"
 msgstr ""
 
@@ -406,6 +409,9 @@ msgid "cmd.parent_folder"
 msgstr ""
 
 msgid "cmd.paste_into_folder"
+msgstr ""
+
+msgid "cmd.previous_difference"
 msgstr ""
 
 msgid "cmd.previous_pane"
@@ -1319,6 +1325,9 @@ msgid "list.newer"
 msgstr ""
 
 msgid "list.no_items_match_filter"
+msgstr ""
+
+msgid "list.no_more_differences"
 msgstr ""
 
 msgid "list.no_results_try_shorter"

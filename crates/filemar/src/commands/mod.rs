@@ -76,6 +76,8 @@ pub enum Cmd {
     SelectByPattern,
     /// Select what differs from the other list (while comparing).
     SelectDifferences,
+    /// The next / previous item that differs from the other list (`true` = next).
+    GoToDifference(bool),
     CopyPath,
     /// The names of the selected items (or of the shown folder) to the clipboard.
     CopyName,
