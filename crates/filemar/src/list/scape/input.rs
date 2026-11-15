@@ -1,0 +1,284 @@
+//! Mouse and keys of the landscape: a press on an item selects it (Ctrl toggles, Shift extends) and dragging it
+//! drags the selection out, a double click opens it; dragging anywhere else turns the view; holding the right
+//! button turns the view and lets W/A/S/D (Q/E down and up, Shift faster) walk, a right click without moving opens
+//! the context menu; the wheel moves forward and back; Home flies to the overview. Other keys are the list's.
+
+use super::super::geom::V2;
+use super::super::{FileList, ListEvent};
+use crate::theme::scape as sm;
+use filemar_core::scape::camera::Camera;
+use filemar_core::scape::math::{Vec3, vec3};
+use filemar_core::scape::scene::Owner;
+use gpui::{
+    Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
+    ScrollWheelEvent, WeakEntity, Window,
+};
+
+/// GPUI reports a wheel notch as 3 lines.
+const LINES_PER_NOTCH: f32 = 3.0;
+
+/// Walking keys held down (bits: forward, back, left, right, down, up).
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub struct KeysHeld(u8);
+
+impl KeysHeld {
+    fn bit(key: &str) -> Option<u8> {
+        let bit = match key {
+            k if k.eq_ignore_ascii_case("w") => 0,
+            k if k.eq_ignore_ascii_case("s") => 1,
+            k if k.eq_ignore_ascii_case("a") => 2,
+            k if k.eq_ignore_ascii_case("d") => 3,
+            k if k.eq_ignore_ascii_case("q") => 4,
+            k if k.eq_ignore_ascii_case("e") => 5,
+            _ => return None,
+        };
+        Some(1 << bit)
+    }
+
+    fn axis(self, pos: u8, neg: u8) -> f32 {
+        f32::from(self.0 >> pos & 1) - f32::from(self.0 >> neg & 1)
+    }
+}
+
+/// A button held down on the landscape.
+#[derive(Clone, Copy)]
+struct Press {
+    button: MouseButton,
+    last: V2,
+    /// Pointer travel since the press (pixels).
+    moved: f32,
+    owner: Option<Owner>,
+    /// Ctrl (or Cmd) was held.
+    command: bool,
+    /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
+    pending_single: Option<u32>,
+}
+
+#[derive(Default)]
+pub(super) struct InputState {
+    keys: KeysHeld,
+    press: Option<Press>,
+}
+
+impl InputState {
+    /// The walking direction (not normalized) from the keys held, only while the right button is down.
+    pub fn walk_direction(&self, camera: &Camera) -> Vec3 {
+        if !self.press.is_some_and(|p| p.button == MouseButton::Right) || self.keys == KeysHeld::default() {
+            return Vec3::ZERO;
+        }
+        let k = self.keys;
+        camera.flat_forward() * k.axis(0, 1) + camera.right() * k.axis(3, 2) + vec3(0.0, k.axis(5, 4), 0.0)
+    }
+}
+
+impl FileList {
+    /// A key went down in the landscape; returns whether it was taken (walking keys while the right button is held,
+    /// Home).
+    pub(in crate::list) fn scape_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
+        let m = ks.modifiers;
+        if ks.key == "home" && !(m.control || m.platform || m.alt || m.shift) {
+            self.scape_overview(cx);
+            return true;
+        }
+        let walking = self.scape.input.press.is_some_and(|p| p.button == MouseButton::Right);
+        match KeysHeld::bit(&ks.key) {
+            Some(bit) if walking && !(m.control || m.platform || m.alt) => {
+                self.scape.input.keys.0 |= bit;
+                cx.notify();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    pub(in crate::list) fn scape_key_up(&mut self, ks: &Keystroke) {
+        if let Some(bit) = KeysHeld::bit(&ks.key) {
+            self.scape.input.keys.0 &= !bit;
+        }
+    }
+
+    fn scape_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        let p = V2::from_point(e.position);
+        self.pointer.pos = p;
+        if self.rename.is_some() {
+            if self.rename_rect(cx).is_some_and(|r| r.contains(p)) {
+                return;
+            }
+            self.finish_rename(true, window, cx);
+        }
+        self.keyboard_focus = false;
+        self.type_ahead.reset();
+        let mods = e.modifiers;
+        let command = mods.control || mods.platform;
+        let owner = self.scape_pick(p).map(|b| self.scape.scene.blocks[b as usize].owner);
+        let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, pending_single: None };
+        match e.button {
+            MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
+                self.scape.input.press = None;
+                match owner {
+                    Some(Owner::Row(row)) => {
+                        self.sel.select_only(self.view[row as usize]);
+                        self.open_selected(cx);
+                    }
+                    Some(Owner::Node(node)) => self.scape_open_node(node, cx),
+                    _ => {}
+                }
+                return cx.notify();
+            }
+            MouseButton::Left => {
+                if let Some(Owner::Row(row)) = owner {
+                    let item = self.view[row as usize];
+                    self.pointer.drag_armed = true;
+                    if mods.shift {
+                        self.sel.select_range(&self.view, row as usize, command);
+                    } else if command {
+                        self.sel.toggle(item);
+                    } else if self.sel.is_selected(item) {
+                        press.pending_single = Some(item);
+                        (self.sel.cursor, self.sel.anchor) = (Some(item), Some(item));
+                    } else {
+                        self.sel.select_only(item);
+                    }
+                    // The camera does not chase an item the user just clicked.
+                    self.scape.followed = self.sel.cursor;
+                }
+            }
+            MouseButton::Middle => {
+                if let Some(Owner::Row(row)) = owner {
+                    let item = self.view[row as usize] as usize;
+                    if self.listing.item(item).is_dir() {
+                        cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
+                    }
+                }
+                return;
+            }
+            _ => {}
+        }
+        self.scape.input.press = Some(press);
+        cx.notify();
+    }
+
+    fn scape_mouse_move(&mut self, p: V2, pressed: Option<MouseButton>, over: bool, cx: &mut Context<Self>) {
+        self.pointer.pos = p;
+        let s = &mut self.scape;
+        if let Some(press) = s.input.press.as_mut() {
+            if pressed == Some(press.button) {
+                let d = p - press.last;
+                press.last = p;
+                press.moved += d.x.abs() + d.y.abs();
+                // A press on an item drags the items (GPUI's drag); everywhere else it turns the view.
+                let dragging_items = press.button == MouseButton::Left && matches!(press.owner, Some(Owner::Row(_)));
+                if press.moved >= sm::DRAG_THRESHOLD && !dragging_items {
+                    s.flight = None;
+                    s.moved = true;
+                    s.camera.turn(d.x * sm::LOOK_PER_PIXEL, -d.y * sm::LOOK_PER_PIXEL);
+                    cx.notify();
+                }
+                return;
+            }
+            // The release happened elsewhere.
+            s.input.press = None;
+            s.input.keys = KeysHeld::default();
+        }
+        let hovered = if over { self.scape_pick(p) } else { None };
+        if hovered != self.scape.hovered {
+            self.scape.hovered = hovered;
+            cx.notify();
+        }
+    }
+
+    fn scape_mouse_up(&mut self, button: MouseButton, p: V2, cx: &mut Context<Self>) {
+        self.pointer.drag_armed = false;
+        let Some(press) = self.scape.input.press.filter(|pr| pr.button == button) else { return };
+        self.scape.input.press = None;
+        let click = press.moved < sm::DRAG_THRESHOLD;
+        match button {
+            MouseButton::Left if click => match press.owner {
+                Some(Owner::Row(_)) => {
+                    if let Some(item) = press.pending_single {
+                        self.sel.select_only(item);
+                    }
+                }
+                Some(Owner::Root) | None if !press.command => self.sel.clear(),
+                _ => {}
+            },
+            MouseButton::Right => {
+                self.scape.input.keys = KeysHeld::default();
+                if click {
+                    match press.owner {
+                        Some(Owner::Row(row)) => {
+                            let item = self.view[row as usize];
+                            if self.sel.is_selected(item) {
+                                self.sel.cursor = Some(item);
+                            } else {
+                                self.sel.select_only(item);
+                            }
+                            self.scape.followed = self.sel.cursor;
+                        }
+                        _ if !press.command => self.sel.clear(),
+                        _ => {}
+                    }
+                    cx.emit(ListEvent::ContextMenu(p.to_point()));
+                }
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// Double click on an item found by the subfolder scan: shows its folder (a folder itself, a file's folder
+    /// with the file selected).
+    fn scape_open_node(&mut self, node: u32, cx: &mut Context<Self>) {
+        let Some(tree) = self.scape.tree.clone() else { return };
+        let path = tree.path(&self.folder, node);
+        if tree.nodes[node as usize].is_folder() {
+            self.navigate(path, cx);
+        } else if let Some(parent) = path.parent() {
+            let name = tree.name(node).to_owned();
+            self.navigate(parent.to_path_buf(), cx);
+            self.reselect_names(vec![name]);
+        }
+    }
+}
+
+/// The window-level mouse listeners of a landscape frame.
+pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window: &mut Window) {
+    let (list, hb) = (this.clone(), hitbox.clone());
+    window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
+            return;
+        }
+        let _ = list.update(cx, |l, cx| l.scape_mouse_down(e, window, cx));
+        if matches!(e.button, MouseButton::Left | MouseButton::Right) {
+            window.capture_pointer(hb.id);
+        }
+    });
+    let (list, hb) = (this.clone(), hitbox.clone());
+    window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble {
+            return;
+        }
+        let over = hb.is_hovered(window);
+        let p = V2::from_point(e.position);
+        let _ = list.update(cx, |l, cx| l.scape_mouse_move(p, e.pressed_button, over, cx));
+    });
+    let list = this.clone();
+    window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
+        if phase == DispatchPhase::Bubble {
+            let p = V2::from_point(e.position);
+            let _ = list.update(cx, |l, cx| l.scape_mouse_up(e.button, p, cx));
+        }
+    });
+    window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
+            return;
+        }
+        let notches = match e.delta {
+            ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,
+            ScrollDelta::Pixels(p) => f32::from(p.y) / 50.0,
+        };
+        let _ = this.update(cx, |l, cx| l.scape_dolly(notches, cx));
+        cx.stop_propagation();
+    });
+}

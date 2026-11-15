@@ -62,6 +62,9 @@ impl FileList {
         self.sync_cut(cx);
         self.sync_unreachable(cx);
         self.sync_groups();
+        if self.mode == ViewMode::Landscape {
+            return self.paint_landscape(bounds, hitbox, window, cx);
+        }
         let (icon, thumbnails_on, sort_key) = {
             let s = &Shared::get(cx).settings;
             (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)
@@ -77,7 +80,9 @@ impl FileList {
             }
             ViewMode::List => Layout::list(area.size(), icon),
             ViewMode::Tiles => Layout::tiles(area.size(), icon),
-            ViewMode::MediumIcons | ViewMode::LargeIcons => Layout::grid(icon_cell(icon), area.size()),
+            ViewMode::MediumIcons | ViewMode::LargeIcons | ViewMode::Landscape => {
+                Layout::grid(icon_cell(icon), area.size())
+            }
         };
         self.layout = layout.clone();
         let details_view = self.mode == ViewMode::Details;

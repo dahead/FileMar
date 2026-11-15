@@ -175,6 +175,9 @@ impl FileList {
     pub(super) fn rename_rect(&self, cx: &gpui::App) -> Option<Rect> {
         let r = self.rename.as_ref()?;
         let row = row_of(&self.view, r.item)?;
+        if self.mode == ViewMode::Landscape {
+            return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0);
+        }
         let item = self.layout.item_rect(row).translate(self.origin);
         let icon = Shared::get(cx).settings.icon_size(self.mode) as f32;
         let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
@@ -194,7 +197,7 @@ impl FileList {
                 let top = (cy - h * 1.5).max(item.top() + 4.0);
                 Rect::from_min_max(v2(left, top), v2(item.right() - 4.0, top + h))
             }
-            ViewMode::MediumIcons | ViewMode::LargeIcons => {
+            ViewMode::MediumIcons | ViewMode::LargeIcons | ViewMode::Landscape => {
                 let top = item.top() + 6.0 + icon + 2.0;
                 Rect::from_min_max(v2(item.left() + 2.0, top), v2(item.right() - 2.0, top + h))
             }

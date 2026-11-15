@@ -306,6 +306,9 @@ msgstr "Einfg"
 msgid "cmd.invert_selection"
 msgstr "Auswahl umkehren"
 
+msgid "cmd.landscape"
+msgstr "3D-Landschaft"
+
 msgid "cmd.large_icons"
 msgstr "Große Symbole"
 
@@ -2757,6 +2760,17 @@ msgstr "GROSSBUCHSTABEN"
 
 msgid "rename.will_renamed"
 msgstr "{} von {} werden umbenannt"
+
+msgid "scape.hint"
+msgstr "Rechte Taste halten + W A S D: gehen  ·  Ziehen: umsehen  ·  Mausrad: vor/zurück  ·  Pos1: Übersicht"
+
+msgid "scape.more_not_shown"
+msgid_plural "scape.more_not_shown"
+msgstr[0] "{} weiterer Eintrag nicht gezeigt"
+msgstr[1] "{} weitere Einträge nicht gezeigt"
+
+msgid "scape.not_read"
+msgstr "Nicht gelesen – Doppelklick öffnet"
 
 msgid "select.deselect"
 msgstr "Abwählen"

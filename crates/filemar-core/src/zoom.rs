@@ -1,5 +1,6 @@
 //! Zoom (Ctrl+mouse wheel, Ctrl+Plus / Ctrl+Minus): makes the current view larger or smaller in steps of its own
-//! icon size (rows and cells grow with the icon). The view itself never changes.
+//! icon size (rows and cells grow with the icon). The view itself never changes. The landscape has no icons: zoom
+//! moves its camera instead.
 
 use crate::settings::ViewMode;
 
@@ -19,12 +20,16 @@ pub fn sizes(view: ViewMode) -> &'static [u32] {
         ViewMode::Tiles => &TILE_SIZES,
         ViewMode::MediumIcons => &MEDIUM_SIZES,
         ViewMode::LargeIcons => &LARGE_SIZES,
+        ViewMode::Landscape => &[],
     }
 }
 
 /// One zoom step of `view` from icon size `size`: the new size, or `None` at the end of the range.
 pub fn step(view: ViewMode, size: u32, larger: bool) -> Option<u32> {
     let steps = sizes(view);
+    if steps.is_empty() {
+        return None;
+    }
     // The step at or above the current size (an older setting may lie between two steps).
     let i = steps.iter().position(|&s| s >= size).unwrap_or(steps.len() - 1);
     if larger {
@@ -40,6 +45,9 @@ pub fn step(view: ViewMode, size: u32, larger: bool) -> Option<u32> {
 /// `size` limited to the range of `view`.
 pub fn clamp(view: ViewMode, size: u32) -> u32 {
     let steps = sizes(view);
+    if steps.is_empty() {
+        return size;
+    }
     size.clamp(steps[0], steps[steps.len() - 1])
 }
 

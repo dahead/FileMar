@@ -74,8 +74,15 @@ pub fn files(
     );
 
     r.section(t("common.view"));
-    let views = [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons, ViewMode::LargeIcons]
-        .map(|v| (v, Command::get(Cmd::View(v)).text()));
+    let views = [
+        ViewMode::Details,
+        ViewMode::List,
+        ViewMode::Tiles,
+        ViewMode::MediumIcons,
+        ViewMode::LargeIcons,
+        ViewMode::Landscape,
+    ]
+    .map(|v| (v, Command::get(Cmd::View(v)).text()));
     r.choice(
         t("prefs.default_view"),
         t("prefs.folders_keep_view_chose"),

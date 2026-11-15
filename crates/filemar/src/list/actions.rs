@@ -295,8 +295,12 @@ impl FileList {
         cx.notify();
     }
 
-    /// One zoom step of the current view (`true` = larger icons and rows); saved in the settings.
+    /// One zoom step of the current view (`true` = larger icons and rows); saved in the settings. In the landscape
+    /// the camera moves forward or back instead.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
+        if self.is_landscape() {
+            return self.scape_zoom(larger, cx);
+        }
         let mode = self.mode;
         let size = Shared::get(cx).settings.icon_size(mode);
         let Some(size) = filemar_core::zoom::step(mode, size, larger) else { return };

@@ -194,7 +194,14 @@ mod tests {
     fn every_parametrized_command_is_in_the_table() {
         use filemar_core::listing::{group::GroupBy, sort::SortKey};
         use filemar_core::settings::{Theme, ViewMode};
-        let views = [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons, ViewMode::LargeIcons];
+        let views = [
+            ViewMode::Details,
+            ViewMode::List,
+            ViewMode::Tiles,
+            ViewMode::MediumIcons,
+            ViewMode::LargeIcons,
+            ViewMode::Landscape,
+        ];
         let keys = [
             SortKey::Name,
             SortKey::Modified,

@@ -306,6 +306,9 @@ msgstr "Ins"
 msgid "cmd.invert_selection"
 msgstr "Invert selection"
 
+msgid "cmd.landscape"
+msgstr "3D landscape"
+
 msgid "cmd.large_icons"
 msgstr "Large icons"
 
@@ -2757,6 +2760,17 @@ msgstr "UPPERCASE"
 
 msgid "rename.will_renamed"
 msgstr "{} of {} will be renamed"
+
+msgid "scape.hint"
+msgstr "Hold right button + W A S D: walk  ·  Drag: look around  ·  Wheel: forward/back  ·  Home: overview"
+
+msgid "scape.more_not_shown"
+msgid_plural "scape.more_not_shown"
+msgstr[0] "{} more entry not shown"
+msgstr[1] "{} more entries not shown"
+
+msgid "scape.not_read"
+msgstr "Not read – double-click to open"
 
 msgid "select.deselect"
 msgstr "Deselect"

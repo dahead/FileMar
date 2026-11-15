@@ -1,0 +1,217 @@
+//! The 3D landscape view of the list (`ViewMode::Landscape`, geometry in core `scape`): the shown items stand on
+//! one platform, subfolders behind it. The scene is rebuilt only when the shown items or the subfolder scan
+//! change; a frame projects the visible blocks ([`paint`]). Root items are the list's own items, so selection,
+//! commands, context menu and drags work as in every view; the camera follows the selection ([`input`] for the
+//! mouse and the walking keys).
+
+mod input;
+mod paint;
+
+use super::FileList;
+use super::geom::{Rect, V2, v2};
+use super::layout::Layout;
+use crate::shared::Shared;
+use crate::theme::scape as sm;
+use filemar_core::scape::camera::{Camera, Flight};
+use filemar_core::scape::project::Projector;
+use filemar_core::scape::scan::Tree;
+use filemar_core::scape::scene::{Owner, RootEntry, Scene};
+use filemar_core::scape::view;
+use filemar_core::settings::ViewMode;
+use gpui::Context;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+#[derive(Default)]
+pub(super) struct Scape {
+    scene: Scene,
+    /// (view version, load generation, scan version) the scene was built for.
+    built: Option<(u64, u64, u64)>,
+    camera: Camera,
+    flight: Option<Flight>,
+    /// The folder the camera was placed for, and whether the user moved it since (until then it follows the
+    /// overview while items stream in).
+    placed_for: PathBuf,
+    moved: bool,
+    /// The subfolder scan of the shown folder and a counter of its changes.
+    tree: Option<Arc<Tree>>,
+    tree_version: u64,
+    /// The cursor item the camera last followed.
+    followed: Option<u32>,
+    /// Painting buffers, kept across frames.
+    visible: Vec<(u32, f32)>,
+    labels: Vec<(u32, f32)>,
+    /// Block under the pointer.
+    hovered: Option<u32>,
+    /// The view's area in the last paint (window coordinates).
+    area: Rect,
+    input: input::InputState,
+    /// Time of the last walking step.
+    last_step: Option<f64>,
+}
+
+impl Scape {
+    fn projector(&self) -> Projector {
+        let a = self.area;
+        Projector::new(&self.camera, [a.min.x, a.min.y], [a.width(), a.height()])
+    }
+
+    /// Starts a flight of the camera to `to`.
+    fn fly(&mut self, to: Camera, cx: &gpui::App) {
+        let duration = crate::anim::duration(sm::FLIGHT, &Shared::get(cx).settings);
+        self.flight = Some(Flight::new(self.camera, to, crate::anim::now(), duration));
+        self.moved = true;
+    }
+
+    /// Whether block `b` is well inside the view and not far away.
+    fn shows(&self, b: u32) -> bool {
+        let block = &self.scene.blocks[b as usize];
+        let center = block.aabb.center();
+        if center.distance(self.camera.pos) > 60.0 {
+            return false;
+        }
+        let a = self.area;
+        let inner = Rect::from_center_size(a.center(), v2(a.width() * 0.8, a.height() * 0.8));
+        self.projector().point(center).is_some_and(|p| inner.contains(v2(p[0], p[1])))
+    }
+
+    /// Columns of the shown folder's file field (the arrow keys move through it).
+    fn root_cols(&self) -> usize {
+        let files = self.scene.blocks.iter().filter(|b| matches!(b.owner, Owner::Row(_)) && !b.is_platform());
+        (files.count() as f32).sqrt().ceil().max(1.0) as usize
+    }
+}
+
+impl FileList {
+    /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
+    /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
+    fn scape_sync(&mut self, cx: &mut Context<Self>) {
+        let key = (self.view_version, self.load_generation, self.scape.tree_version);
+        if self.scape.built != Some(key) {
+            self.scape.built = Some(key);
+            let entries: Vec<RootEntry> = self
+                .view
+                .iter()
+                .map(|&i| {
+                    let it = self.listing.item(i as usize);
+                    RootEntry { name: self.listing.name(i as usize), size: it.size, folder: it.is_dir() }
+                })
+                .collect();
+            self.scape.scene = Scene::build(&entries, self.scape.tree.as_deref());
+            self.scape.hovered = None;
+            if !self.scape.moved {
+                self.scape.camera = view::overview(&self.scape.scene);
+            }
+        }
+        if self.scape.placed_for != self.folder {
+            self.scape.placed_for = self.folder.clone();
+            self.scape.camera = view::overview(&self.scape.scene);
+            (self.scape.flight, self.scape.moved) = (None, false);
+            self.scape.followed = self.sel.cursor;
+        }
+        if self.sel.cursor != self.scape.followed {
+            self.scape.followed = self.sel.cursor;
+            if let Some(b) = self.sel.cursor.and_then(|item| self.scape_block_of_item(item))
+                && !self.scape.shows(b)
+            {
+                let to = view::focus(&self.scape.scene, b);
+                self.scape.fly(to, cx);
+            }
+        }
+        self.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.scape.root_cols() };
+        self.scroll.to_item = None;
+    }
+
+    /// Moves the camera along flights and walking; returns whether it keeps moving (another frame is needed).
+    fn scape_tick(&mut self, shift: bool) -> bool {
+        let now = crate::anim::now();
+        let s = &mut self.scape;
+        if let Some(f) = s.flight {
+            let (camera, done) = f.at(now);
+            s.camera = camera;
+            if done {
+                s.flight = None;
+            }
+        }
+        let dir = s.input.walk_direction(&s.camera);
+        let walking = dir != filemar_core::scape::math::Vec3::ZERO;
+        if walking {
+            let dt = s.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
+            let speed = sm::WALK_SPEED * if shift { sm::SPRINT_FACTOR } else { 1.0 };
+            s.flight = None;
+            s.moved = true;
+            s.camera.translate(dir * (speed * dt));
+            s.last_step = Some(now);
+        } else {
+            s.last_step = None;
+        }
+        s.flight.is_some() || walking
+    }
+
+    /// The block of the shown item `item`.
+    fn scape_block_of_item(&self, item: u32) -> Option<u32> {
+        let row = super::selection::row_of(&self.view, item)?;
+        self.scape.scene.block_of(Owner::Row(row as u32))
+    }
+
+    /// The row of the shown item whose block is under the window point `p` (drop targets, middle click).
+    pub(super) fn scape_row_at(&self, p: V2) -> Option<usize> {
+        if !self.scape.area.contains(p) {
+            return None;
+        }
+        let b = self.scape_pick(p)?;
+        match self.scape.scene.blocks[b as usize].owner {
+            Owner::Row(row) => Some(row as usize),
+            _ => None,
+        }
+    }
+
+    fn scape_pick(&self, p: V2) -> Option<u32> {
+        let ray = self.scape.projector().ray([p.x, p.y]);
+        self.scape.scene.pick(self.scape.camera.pos, ray)
+    }
+
+    /// The name shown for `owner`.
+    fn scape_name(&self, owner: Owner) -> &str {
+        match owner {
+            Owner::Root => {
+                self.folder.file_name().and_then(|n| n.to_str()).unwrap_or_else(|| self.folder.to_str().unwrap_or(""))
+            }
+            Owner::Row(row) => self.display_name(self.view[row as usize] as usize),
+            Owner::Node(n) => self.scape.tree.as_ref().map_or("", |t| t.name(n)),
+        }
+    }
+
+    /// Where the rename field goes in the landscape: over the label of the renamed item.
+    pub(super) fn scape_rename_rect(&self, item: u32, height: f32) -> Option<Rect> {
+        let b = self.scape_block_of_item(item)?;
+        let anchor = self.scape.scene.blocks[b as usize].label_anchor();
+        let p = self.scape.projector().point(anchor)?;
+        let r = Rect::from_center_size(v2(p[0], p[1] - height / 2.0), v2(sm::RENAME_WIDTH, height));
+        self.scape.area.contains(r.center()).then_some(r)
+    }
+
+    /// Zoom in the landscape: the camera moves forward (`true`) or back one step.
+    pub(super) fn scape_zoom(&mut self, forward: bool, cx: &mut Context<Self>) {
+        self.scape_dolly(if forward { 1.0 } else { -1.0 }, cx);
+    }
+
+    fn scape_dolly(&mut self, notches: f32, cx: &mut Context<Self>) {
+        let s = &mut self.scape;
+        s.flight = None;
+        s.moved = true;
+        s.camera.translate(s.camera.forward() * (notches * sm::WHEEL_STEP));
+        cx.notify();
+    }
+
+    /// Flies back to the overview of the shown folder (Home).
+    pub(super) fn scape_overview(&mut self, cx: &mut Context<Self>) {
+        let to = view::overview(&self.scape.scene);
+        self.scape.fly(to, cx);
+        cx.notify();
+    }
+
+    pub(super) fn is_landscape(&self) -> bool {
+        self.mode == ViewMode::Landscape
+    }
+}

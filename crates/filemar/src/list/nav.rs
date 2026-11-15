@@ -61,7 +61,10 @@ impl FileList {
         self.scroll.after_load = None;
         self.stash();
         let case = self.platform.path_case();
-        self.mode = Shared::get(cx).settings.view_for(&folder, case, None);
+        // Walking through the landscape stays in it; the other views follow the folder's own view.
+        if self.mode != filemar_core::settings::ViewMode::Landscape {
+            self.mode = Shared::get(cx).settings.view_for(&folder, case, None);
+        }
         self.reselect = None;
         self.cloud = None;
         self.stale = false;

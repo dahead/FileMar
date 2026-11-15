@@ -38,6 +38,7 @@ const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::View(ViewMode::Tiles)),
     Some(Cmd::View(ViewMode::MediumIcons)),
     Some(Cmd::View(ViewMode::LargeIcons)),
+    Some(Cmd::View(ViewMode::Landscape)),
     None,
     Some(Cmd::HiddenItems),
     Some(Cmd::ShowThumbnails),

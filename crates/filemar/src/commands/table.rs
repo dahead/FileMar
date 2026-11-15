@@ -105,6 +105,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::View(ViewMode::Tiles), View, 0, tr_mark!("cmd.tiles"), None, true),
     c(Cmd::View(ViewMode::MediumIcons), View, 0, tr_mark!("cmd.medium_icons"), None, true),
     c(Cmd::View(ViewMode::LargeIcons), View, 0, tr_mark!("cmd.large_icons"), None, true),
+    c(Cmd::View(ViewMode::Landscape), View, 0, tr_mark!("cmd.landscape"), None, true),
     c(Cmd::Zoom(true), View, 1, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true),
     c(Cmd::Zoom(false), View, 1, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true),
     sub(Cmd::SortBy(SortKey::Name), View, 2, tr_mark!("common.sort_by"), tr_mark!("common.name"), true),

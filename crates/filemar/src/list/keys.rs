@@ -28,6 +28,10 @@ impl FileList {
             return;
         }
         let ks = &event.keystroke;
+        if self.is_landscape() && self.scape_key_down(ks, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let mods = ks.modifiers;
         let command = mods.control || mods.platform;
         let nav = match ks.key.as_str() {
@@ -73,6 +77,12 @@ impl FileList {
         if !mods.alt {
             cx.stop_propagation();
             self.navigate_key(nav, mods, cx);
+        }
+    }
+
+    pub(super) fn key_up(&mut self, event: &gpui::KeyUpEvent, _window: &mut Window, _cx: &mut Context<Self>) {
+        if self.is_landscape() {
+            self.scape_key_up(&event.keystroke);
         }
     }
 

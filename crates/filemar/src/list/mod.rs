@@ -1,5 +1,5 @@
 //! The file list of one tab: loading (streamed from a worker), sorting and hiding on index vectors, selection,
-//! and the five views (details, list, tiles, medium and large icons), all virtualized – only visible items are
+//! and the six views (details, list, tiles, medium and large icons, the 3D landscape), all virtualized – only visible items are
 //! painted. The list paints itself on one canvas ([`canvas`]), so every view, the sticky
 //! column header, the rubber band and the hover/press/focus states share one geometry ([`layout`]).
 //! Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with the
@@ -30,6 +30,7 @@ pub use paint::ERROR;
 mod pointer;
 mod receive;
 mod rename;
+mod scape;
 mod scroll;
 pub mod search;
 mod search_live;
@@ -182,6 +183,8 @@ pub struct FileList {
     header: columns::HeaderState,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
+    /// The 3D landscape view's scene and camera.
+    scape: scape::Scape,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
@@ -300,6 +303,7 @@ impl FileList {
             header: Default::default(),
             type_ahead: Default::default(),
             rename: None,
+            scape: Default::default(),
             async_tx,
             async_rx,
             load_generation: 0,

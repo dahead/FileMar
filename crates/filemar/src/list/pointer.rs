@@ -65,6 +65,9 @@ impl FileList {
     }
 
     fn row_at(&self, p: V2) -> Option<usize> {
+        if self.is_landscape() {
+            return self.scape_row_at(p);
+        }
         if !self.body.contains(p) || self.scroll.on_bar(p) {
             return None;
         }

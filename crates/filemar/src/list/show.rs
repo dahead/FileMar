@@ -31,6 +31,7 @@ impl Render for FileList {
             .key_context("FileList")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
+            .on_key_up(cx.listener(Self::key_up))
             .relative()
             .size_full()
             .overflow_hidden()

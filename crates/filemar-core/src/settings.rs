@@ -19,6 +19,8 @@ pub enum ViewMode {
     Tiles,
     MediumIcons,
     LargeIcons,
+    /// The 3D landscape (core `scape`).
+    Landscape,
 }
 
 /// A column of the details view.
@@ -324,6 +326,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles,
             ViewMode::MediumIcons => self.icon_sizes.medium,
             ViewMode::LargeIcons => self.large_icon_size,
+            ViewMode::Landscape => 0,
         }
     }
 
@@ -336,6 +339,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles = size,
             ViewMode::MediumIcons => self.icon_sizes.medium = size,
             ViewMode::LargeIcons => self.large_icon_size = size,
+            ViewMode::Landscape => {}
         }
     }
 
