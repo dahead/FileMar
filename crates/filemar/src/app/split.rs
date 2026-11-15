@@ -128,27 +128,32 @@ impl Root {
             .into_any_element()
     }
 
-    /// Tab `index` as one half: its list with its shells; a press in it focuses it, the focused half of a split
-    /// view has the accent line at its top.
+    /// Tab `index` as one half: in a split view its header line, then its list with its shells; a press in it
+    /// focuses it, the focused half has the accent line at its top.
     fn half(&mut self, index: usize, p: &'static Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let tab = &self.tabs.tabs[index];
-        let (id, split) = (tab.id, tab.split.is_some());
+        let id = tab.id;
+        let split = self.tabs.partner(index).is_some();
         let list: AnyElement = match tab.list.clone() {
             Some(list) => list.into_any_element(),
             None => div().into_any_element(),
         };
         let marked = split && index == self.tabs.active;
         let content = self.tab_area(index, list, p, window, cx);
+        let header = split.then(|| self.half_header(index, marked, p, cx));
         div()
             .id(("half", id))
             .relative()
             .size_full()
+            .flex()
+            .flex_col()
             .capture_any_mouse_down(cx.listener(move |root, _, window, cx| {
                 if let Some(i) = root.tabs.position_of(id) {
                     root.focus_half(i, window, cx);
                 }
             }))
-            .child(content)
+            .children(header)
+            .child(div().flex_1().min_h_0().child(content))
             .when(marked, |d| d.child(accent_line(p)))
             .into_any_element()
     }

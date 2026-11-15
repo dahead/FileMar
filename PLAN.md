@@ -230,7 +230,6 @@ one commit.
   two tabs shown side by side (`tabs/split.rs`, `app/split.rs`); the active tab is the focused half, the bars stay
   single and follow it. Ctrl+Shift+D splits or separates, Tab and View → Focus other half switch the halves (the other
   half's selection is gray), F7 / F8 and comparing work on the pair.
-  - p5. A slim header line per half: its folder and state badges (an active filter with ×); a click focuses it.
   - p6. The status bar splits into two halves, one per half (items, selection, free space, compare totals).
   - p7. Making and ending pairs, every way: tab context menu "Split with tab ▸" and "Separate split view"; dragging a
     tab onto the left or right edge of the list area pairs it (the drop preview shows the half it fills).

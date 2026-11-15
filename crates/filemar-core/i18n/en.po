@@ -3005,6 +3005,18 @@ msgstr "Quick access"
 msgid "sidebar.sections"
 msgstr "Sections"
 
+msgid "split.clear_filter"
+msgstr "Clear filter"
+
+msgid "split.filter"
+msgstr "Filter: {}"
+
+msgid "split.quick_filters"
+msgstr "Quick filters"
+
+msgid "split.search"
+msgstr "Search: {}"
+
 msgid "tabs.add_tab_group"
 msgstr "Add tab to group"
 

@@ -185,6 +185,8 @@ pub const FILTER_CHIPS_MAX_WIDTH: f32 = 560.0;
 pub const CHIP_HEIGHT: f32 = 26.0;
 /// The accent line over the focused half of a split view.
 pub const FOCUS_LINE: f32 = 2.0;
+/// The header line above each half of a split view (folder, filter badge).
+pub const HALF_HEADER_HEIGHT: f32 = 26.0;
 /// Narrowest width of either half of a split view.
 pub const SPLIT_MIN_WIDTH: f32 = 240.0;
 /// Preview pane on the right of the list.
