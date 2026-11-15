@@ -3,7 +3,7 @@
 //! copy into the same folder and into itself; pause, cancel, unreadable files, move and merge, delete and trash
 //! ([`super::fileops_more`]), the copy engine's rules ([`super::fileops_engine`]). Test data in `<temp>/filemar-optest`, removed at the end.
 
-use super::super::check::{Env, Flow, act, step};
+use super::super::check::{Env, Flow, act, frames, step};
 use super::fs_util::{self, Rng, digest};
 use crate::ops::{Compare, Operations, Task};
 use filemar_core::file_ops::{OpKind, Phase, Resolution};
@@ -294,14 +294,22 @@ pub fn steps() -> Vec<super::super::check::StepFn<State>> {
             let file = s.dst.join("file 3 - Copy.bin").exists();
             let folder = digest(&s.dst.join("source - Copy")) == s.src_digest;
             e.check("Same folder: \"file 3 - Copy.bin\" and \"source - Copy\"", file && folder, "");
-            // 6. A folder into itself.
+            // 6. A folder into itself: refused before anything starts, the reason in the status bar.
             let (src, inner) = (s.src.clone(), s.src.join("Folder 0"));
+            s.task = 0;
+            let before = Operations::get(e.cx).tasks.len();
             start(s, e, OpKind::Copy, vec![src], Some(&inner));
+            let started = Operations::get(e.cx).tasks.len() != before;
+            e.check("Copy a folder into itself: no operation starts", !started, "");
         }),
-        finished(),
+        frames(3),
         act(|s: &mut State, e| {
-            let (count, text) = errors(e, s.task);
-            e.check("Copy a folder into itself: an error instead of an endless loop", count == 1, text);
+            let message = e.read(|r, cx| r.bench_message(cx)).unwrap_or_default();
+            let copied = s.src.join("Folder 0").join("source").exists();
+            // In the language of the window, like the status bar shows it.
+            let expected = filemar_core::tf!("“{}” cannot be copied or moved into itself", "source");
+            let ok = message == expected && !copied;
+            e.check("Copy a folder into itself: refused with a message, nothing copied", ok, message);
         }),
     ];
     steps.extend(super::fileops_engine::steps());
