@@ -233,8 +233,6 @@ one commit.
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
 - **ad. Zoom the side panes**: Ctrl+mouse wheel zooms the navigation pane's tree and the preview pane.
-- **af. Empty Tabs submenu (bug)**: right-clicking a file shows a Tabs submenu in which nothing can be clicked; hide it
-  (a submenu that would be empty is hidden).
 - **ag. Closing the copy / move dialog**: clicking its "X" closes it at once and shows a short notice that the
   operation goes on in the background and can be cancelled from the status bar.
 - **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same

@@ -60,7 +60,11 @@ impl MenuBuilder<'_> {
         self.entries.push(entry);
     }
 
+    /// Adds `entry`; a submenu in which nothing can be clicked (all grayed out) is left out like an empty one.
     fn push(&mut self, group: u8, entry: MenuEntry) {
+        if matches!(entry, MenuEntry::Submenu { .. }) && !entry.clickable() {
+            return;
+        }
         self.separator_for(group);
         self.entries.push(entry);
     }
