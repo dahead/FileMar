@@ -884,6 +884,9 @@ msgstr "Subfolders"
 msgid "common.tabs"
 msgstr "Tabs"
 
+msgid "common.tags"
+msgstr "Tags"
+
 msgid "common.teal"
 msgstr "Teal"
 
@@ -1362,6 +1365,9 @@ msgstr "No more differences in this direction"
 
 msgid "list.no_results_try_shorter"
 msgstr "No results. Try a shorter text or another scope."
+
+msgid "list.no_tags"
+msgstr "No tags"
 
 msgid "list.older"
 msgstr "{} older"
@@ -3078,6 +3084,9 @@ msgstr "Unnamed group"
 
 msgid "tabs.unpin_tab"
 msgstr "Unpin tab"
+
+msgid "tags.index_cannot_saved"
+msgstr "The list of tagged items cannot be saved: {}"
 
 msgid "tags.name_comma"
 msgstr "A tag name cannot contain a comma or a line break."

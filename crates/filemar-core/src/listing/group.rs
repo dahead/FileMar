@@ -18,6 +18,8 @@ pub enum GroupBy {
     Created,
     Accessed,
     Changed,
+    /// By the item's first tag in tag list order (`crate::tags`), items without tags last.
+    Tags,
 }
 
 /// One group of the view: its first row and what its header says.
@@ -34,6 +36,8 @@ pub enum GroupLabel {
     Text(&'static str),
     /// The interned extension id of the group's files.
     Extension(u16),
+    /// The tag at this position of the tag list.
+    Tag(u8),
 }
 
 /// Date group names, newest first.
@@ -84,6 +88,11 @@ fn date_starts(today: NaiveDate) -> [i64; 7] {
 /// Reorders `view` into groups (stable) and returns the groups in display order. `view` holds item indices of
 /// `l`; nothing happens for [`GroupBy::None`].
 pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Vec<GroupHead> {
+    group_tagged(l, view, by, today, &[])
+}
+
+/// [`group`] with the items' tag masks (bits by tag list position, by item index) for [`GroupBy::Tags`].
+pub fn group_tagged(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate, tags: &[u64]) -> Vec<GroupHead> {
     let starts = date_starts(today);
     let ranks = if by == GroupBy::Type { l.extensions().ranks() } else { Vec::new() };
     // The rank of the group of item `i` (smaller first) and its label.
@@ -104,6 +113,10 @@ pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Ve
                 (g as u32, GroupLabel::Text(DATE_GROUPS[g]))
             }
             GroupBy::Size if it.is_dir() => (SIZE_GROUPS.len() as u32, GroupLabel::Text(tr_mark!("common.folders"))),
+            GroupBy::Tags => match tags.get(i as usize).copied().unwrap_or(0) {
+                0 => (u64::BITS, GroupLabel::Text(tr_mark!("list.no_tags"))),
+                mask => (mask.trailing_zeros(), GroupLabel::Tag(mask.trailing_zeros() as u8)),
+            },
             GroupBy::Size => {
                 let g = SIZE_GROUPS.iter().position(|&(max, _)| it.size <= max).unwrap_or(SIZE_GROUPS.len() - 1);
                 (g as u32, GroupLabel::Text(SIZE_GROUPS[g].1))
@@ -178,6 +191,19 @@ mod tests {
         let mut view = vec![0];
         let heads = group(&l, &mut view, GroupBy::Modified, today());
         assert_eq!(heads[0].label, GroupLabel::Text(tr_mark!("list.long_time_ago")));
+    }
+
+    #[test]
+    fn tag_groups_go_by_the_first_tag_with_untagged_items_last() {
+        let l = sample();
+        let mut view = vec![0, 1, 2, 3];
+        let heads = group_tagged(&l, &mut view, GroupBy::Tags, today(), &[0, 0b100, 0b110, 0b1]);
+        assert_eq!(view, [3, 2, 1, 0]);
+        let labels: Vec<GroupLabel> = heads.iter().map(|h| h.label).collect();
+        assert_eq!(
+            labels,
+            [GroupLabel::Tag(0), GroupLabel::Tag(1), GroupLabel::Tag(2), GroupLabel::Text("list.no_tags")]
+        );
     }
 
     #[test]

@@ -884,6 +884,9 @@ msgstr ""
 msgid "common.tabs"
 msgstr ""
 
+msgid "common.tags"
+msgstr ""
+
 msgid "common.teal"
 msgstr ""
 
@@ -1361,6 +1364,9 @@ msgid "list.no_more_differences"
 msgstr ""
 
 msgid "list.no_results_try_shorter"
+msgstr ""
+
+msgid "list.no_tags"
 msgstr ""
 
 msgid "list.older"
@@ -3077,6 +3083,9 @@ msgid "tabs.unnamed_group"
 msgstr ""
 
 msgid "tabs.unpin_tab"
+msgstr ""
+
+msgid "tags.index_cannot_saved"
 msgstr ""
 
 msgid "tags.name_comma"

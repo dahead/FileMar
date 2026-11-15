@@ -126,6 +126,7 @@ pub fn files(
         SortKey::Created,
         SortKey::Accessed,
         SortKey::Changed,
+        SortKey::Tags,
     ]
     .map(|k| (k, Command::get(Cmd::SortBy(k)).text()));
     r.choice(t("common.sort_by"), "", s.sort.key, &keys, |s, v| s.sort.key = v, cx);
@@ -201,6 +202,7 @@ fn column_label(c: Column) -> &'static str {
         Column::Dimensions => tr_mark!("list.dimensions"),
         Column::Duration => tr_mark!("list.duration"),
         Column::Compare => tr_mark!("list.compare_column"),
+        Column::Tags => tr_mark!("common.tags"),
     })
 }
 

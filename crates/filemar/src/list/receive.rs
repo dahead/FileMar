@@ -38,6 +38,8 @@ pub(super) enum Async {
     FolderSize(u64, u32, u64),
     /// The landscape's subfolder scan (load generation, tree).
     Scape(u64, std::sync::Arc<filemar_core::scape::scan::Tree>),
+    /// Tags read for items.
+    Tags(super::tags::TagRead),
 }
 
 impl FileList {
@@ -99,6 +101,7 @@ impl FileList {
             Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),
             Async::Media(generation, read) => self.set_media(generation, read),
             Async::Scape(generation, tree) => self.set_scape_tree(generation, tree),
+            Async::Tags(read) => self.receive_tags(read, cx),
         }
     }
 
@@ -150,6 +153,9 @@ impl FileList {
                 self.resort();
             }
             self.update_colors(cx);
+            if self.error.is_none() {
+                self.read_all_tags(cx);
+            }
             if let Some(to) = self.scroll.after_load.take() {
                 self.scroll.reset_to = Some(to);
             }

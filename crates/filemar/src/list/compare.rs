@@ -71,11 +71,11 @@ impl FileList {
     }
 
     /// Sort ranks of the marks by item index while sorted by them (else empty: sorting by them is by name).
-    pub(super) fn compare_ranks(&self) -> Vec<u8> {
+    pub(super) fn compare_ranks(&self) -> Vec<u64> {
         if self.sort.key != filemar_core::listing::sort::SortKey::Compare {
             return Vec::new();
         }
-        self.marks().map(|marks| marks.iter().map(|m| m.rank()).collect()).unwrap_or_default()
+        self.marks().map(|marks| marks.iter().map(|m| u64::from(m.rank())).collect()).unwrap_or_default()
     }
 
     pub fn compare_show(&self) -> CompareShow {

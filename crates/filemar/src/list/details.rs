@@ -4,7 +4,7 @@ use super::canvas::Frame;
 use super::geom::{Rect, v2};
 use super::paint::{self, IconCtx, ItemState};
 use super::text::{Align, Painter, Size, faded};
-use super::{FileList, format};
+use super::{FileList, format, tags};
 use crate::icons::Icons;
 use crate::theme::metrics as m;
 use filemar_core::settings::Column;
@@ -41,13 +41,34 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     painter.clipped(clip, |pt| paint::icon(list, pt, ic, icon, item, icon_size, under));
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
+                    let mask = list.tag_mask(item);
+                    let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
                     let name = list.display_name(item as usize);
-                    let (line, short) = painter.name_line(name, faded(p.text, fade), max);
+                    let (line, short) = painter.name_line(name, faded(p.text, fade), (max - dots).max(0.0));
                     if short && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
                         list.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
                     }
                     painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
+                    if mask != 0 {
+                        let left = x0 + f32::from(line.width()) + m::TAG_GAP;
+                        let colors = list.tag_colors();
+                        painter.clipped(clip, |pt| tags::paint_dots(pt, left, cy, mask, colors, under));
+                    }
+                }
+                Column::Tags => {
+                    let mask = list.tag_mask(item);
+                    if mask != 0 {
+                        let left = cell.left() + m::CELL_PAD;
+                        let colors = list.tag_colors();
+                        let w = painter.clipped(clip, |pt| tags::paint_dots(pt, left, cy, mask, colors, under));
+                        list.tag_names_into_buf(mask);
+                        let text = std::mem::take(&mut list.buf);
+                        let color = faded(p.text_secondary, fade);
+                        let pos = v2(left + w + m::TAG_GAP, cy);
+                        painter.clipped(clip, |pt| pt.text(pos, Align::Left, &text, Size::Body, color));
+                        list.buf = text;
+                    }
                 }
                 Column::Status => {
                     if cloud {
@@ -139,7 +160,7 @@ fn cell_text(
             list.buf.clear();
             list.buf.extend(text);
         }
-        Column::Name | Column::Status => buf.clear(),
+        Column::Name | Column::Status | Column::Tags => buf.clear(),
     }
     false
 }

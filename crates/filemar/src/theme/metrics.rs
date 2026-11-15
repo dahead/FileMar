@@ -67,6 +67,10 @@ pub const ICON_SMALL: f32 = 16.0;
 pub const CELL_PAD: f32 = 8.0;
 /// Space between icon and name.
 pub const ICON_GAP: f32 = 8.0;
+/// Diameter of a tag's color dot, the step between overlapping dots, and the gap between a name and its dots.
+pub const TAG_DOT: f32 = 9.0;
+pub const TAG_DOT_STEP: f32 = 5.0;
+pub const TAG_GAP: f32 = 6.0;
 /// Narrowest a details column can get by resizing.
 pub const COLUMN_MIN_WIDTH: f32 = 40.0;
 /// Pointer distance from a column border that grabs it for resizing.

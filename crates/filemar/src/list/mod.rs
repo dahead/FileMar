@@ -39,6 +39,7 @@ mod selection;
 mod show;
 mod stamp;
 mod summary;
+mod tags;
 mod text;
 mod trash;
 mod unreachable;
@@ -154,6 +155,8 @@ pub struct FileList {
     cloud: Option<bool>,
     /// Marks of "Compare the two lists" (`compare.rs`).
     compare: compare::Marks,
+    /// Tags of the shown items (`tags.rs`).
+    tags: tags::ItemTags,
     /// Bumped whenever the shown items change (sorting, filtering, new items).
     view_version: u64,
     /// Totals of the selection and the compare marks, counted once per change.
@@ -292,6 +295,7 @@ impl FileList {
             locations: Shared::get(cx).locations.clone(),
             cloud: None,
             compare: compare::Marks::default(),
+            tags: tags::ItemTags::default(),
             view_version: 0,
             summaries: Default::default(),
             disk: None,
@@ -373,6 +377,7 @@ impl FileList {
         if s.folder_colors.version() != self.colors.version {
             self.update_colors(cx);
         }
+        self.sync_tag_list(cx);
     }
 
     /// The list's sort order.
@@ -390,7 +395,10 @@ impl FileList {
     }
 
     pub(super) fn resort(&mut self) {
-        let ranks = self.compare_ranks();
+        let ranks = match self.sort.key {
+            filemar_core::listing::sort::SortKey::Tags => self.tag_ranks(),
+            _ => self.compare_ranks(),
+        };
         filemar_core::listing::sort::sort_indices_ranked(&self.listing, &mut self.order, self.sort, &ranks);
         self.rebuild_view();
     }

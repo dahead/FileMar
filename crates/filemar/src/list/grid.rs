@@ -4,7 +4,7 @@ use super::canvas::Frame;
 use super::geom::{Rect, v2};
 use super::paint::{self, IconCtx, ItemState};
 use super::text::{Align, Painter, Size, faded};
-use super::{FileList, details, format};
+use super::{FileList, details, format, tags};
 use crate::theme::metrics as m;
 use filemar_core::settings::ViewMode;
 use gpui::{Rgba, px};
@@ -33,12 +33,19 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 );
                 paint::icon(list, painter, ic, icon, item, icon_size, under);
                 let x0 = icon.right() + m::ICON_GAP;
+                let mask = list.tag_mask(item);
+                let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
                 let name = list.display_name(item as usize);
-                let (line, short) = painter.name_line(name, text, rect.right() - m::CELL_PAD - x0);
+                let max = (rect.right() - m::CELL_PAD - x0 - dots).max(0.0);
+                let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
                     list.pointer.tip = Some((rect, item));
                 }
                 painter.line(&line, x0, cy, Size::Body);
+                if mask != 0 {
+                    let left = x0 + f32::from(line.width()) + m::TAG_GAP;
+                    tags::paint_dots(painter, left, cy, mask, list.tag_colors(), under);
+                }
             }
             ViewMode::Tiles => {
                 let icon = Rect::from_center_size(
@@ -47,7 +54,9 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 );
                 paint::icon(list, painter, ic, icon, item, icon_size, under);
                 let x0 = icon.right() + m::ICON_GAP + 2.0;
-                let max = rect.right() - m::CELL_PAD - x0;
+                let mask = list.tag_mask(item);
+                let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
+                let max = (rect.right() - m::CELL_PAD - x0 - dots).max(0.0);
                 let name = list.display_name(item as usize);
                 let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
@@ -57,6 +66,10 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let small = painter.line_height(Size::Small);
                 let mut y = cy - lh * 1.5 + 2.0 + lh / 2.0;
                 painter.line(&line, x0, y, Size::Body);
+                if mask != 0 {
+                    let left = x0 + f32::from(line.width()) + m::TAG_GAP;
+                    tags::paint_dots(painter, left, y, mask, list.tag_colors(), under);
+                }
                 y += lh / 2.0 + small / 2.0 + 2.0;
                 list.buf.clear();
                 let ext = list.listing.ext(item as usize);
@@ -83,6 +96,14 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     v2(icon_size, icon_size),
                 );
                 paint::icon(list, painter, ic, icon, item, icon_size, under);
+                let mask = list.tag_mask(item);
+                if mask != 0 {
+                    // Like a badge at the icon's top right corner: the names below keep their place.
+                    let w = tags::dots_width(mask);
+                    let left = (icon.right() - w + m::TAG_DOT / 2.0).min(rect.right() - w - 2.0);
+                    let top = icon.top() + m::TAG_DOT / 2.0;
+                    tags::paint_dots(painter, left, top, mask, list.tag_colors(), under);
+                }
                 let name = list.display_name(item as usize);
                 let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);
                 if elided && st.hovered {

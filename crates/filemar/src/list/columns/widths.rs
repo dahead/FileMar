@@ -100,6 +100,7 @@ fn comfortable_width(c: Column) -> f32 {
         Column::Size | Column::Attributes | Column::Duration => 60.0,
         Column::Status => 44.0,
         Column::Compare => 90.0,
+        Column::Tags => 90.0,
     }
 }
 
@@ -158,6 +159,7 @@ fn default_width(c: Column) -> f32 {
         Column::Dimensions => 110.0,
         Column::Duration => 80.0,
         Column::Compare => 120.0,
+        Column::Tags => 140.0,
     }
 }
 

@@ -41,6 +41,8 @@ pub struct Shared {
     pub update: crate::update::Updater,
     /// Network drives and mounts: reachability, reconnecting.
     pub network: crate::network::NetworkMonitor,
+    /// Which items carry tags (on its own thread).
+    pub tag_index: crate::tag_index::TagIndexService,
 }
 
 impl Global for Shared {}
@@ -82,9 +84,10 @@ impl Shared {
             isolated: false,
             tray: false,
             system_language,
-            config_dir,
+            config_dir: config_dir.clone(),
             update,
             network: crate::network::NetworkMonitor::start(platform, repaint),
+            tag_index: crate::tag_index::TagIndexService::start(config_dir, platform.path_case()),
         }
     }
 
@@ -105,6 +108,7 @@ impl Shared {
         self.isolated = true;
         self.settings_saver.disable();
         self.session_saver.disable();
+        self.tag_index.disable();
     }
 
     /// Another filemar process owns the session (single instance off): this one neither restores nor saves it.
@@ -123,6 +127,7 @@ impl Shared {
         self.session_saver.send(self.session.clone());
         self.session_saver.finish();
         self.settings_saver.finish();
+        self.tag_index.finish();
     }
 
     /// The shells to choose from: the installed ones (default first) and the user's own from the settings; `None`

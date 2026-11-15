@@ -136,6 +136,9 @@ impl Root {
                     }
                     shared.save_settings();
                 }
+                for (from, to) in moved {
+                    shared.tag_index.send(crate::tag_index::Msg::Move(from, to));
+                }
             });
         }
         // A decision is waiting: folded single cards fold out, so its buttons are in reach.
@@ -277,6 +280,9 @@ impl Root {
                         shared.settings.folder_colors.move_path(old, new);
                     }
                     shared.save_settings();
+                }
+                for (old, new) in renamed {
+                    shared.tag_index.send(crate::tag_index::Msg::Move(old, new));
                 }
             });
         }

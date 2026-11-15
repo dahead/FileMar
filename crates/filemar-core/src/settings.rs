@@ -48,10 +48,12 @@ pub enum Column {
     Duration,
     /// The mark of "Compare the two lists"; shown only while comparing.
     Compare,
+    /// The item's tags (`crate::tags`) as color dots and names.
+    Tags,
 }
 
 impl Column {
-    pub const ALL: [Column; 11] = [
+    pub const ALL: [Column; 12] = [
         Column::Name,
         Column::Modified,
         Column::Type,
@@ -60,6 +62,7 @@ impl Column {
         Column::Accessed,
         Column::Changed,
         Column::Attributes,
+        Column::Tags,
         Column::Dimensions,
         Column::Duration,
         Column::Status,
@@ -81,7 +84,8 @@ impl Column {
             | Column::Attributes
             | Column::Folder
             | Column::Match
-            | Column::Compare => 0,
+            | Column::Compare
+            | Column::Tags => 0,
             Column::Dimensions | Column::Duration => 1,
             Column::Status => 2,
         }
@@ -104,6 +108,7 @@ impl Column {
             Column::Dimensions => "dimensions",
             Column::Duration => "duration",
             Column::Compare => "compare",
+            Column::Tags => "tags",
         }
     }
 }

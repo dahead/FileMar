@@ -33,7 +33,8 @@ impl FileList {
         self.grouped = self.wants_groups();
         if self.grouped {
             let today = chrono::Local::now().date_naive();
-            self.groups = group::group(&self.listing, &mut self.view, self.group_by, today);
+            let masks = if self.group_by == GroupBy::Tags { self.tag_masks() } else { Vec::new() };
+            self.groups = group::group_tagged(&self.listing, &mut self.view, self.group_by, today, &masks);
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }
@@ -59,6 +60,7 @@ impl FileList {
             text.clear();
             match head.label {
                 GroupLabel::Text(label) => text.push_str(t(label)),
+                GroupLabel::Tag(pos) => text.push_str(self.tag_name(pos.into())),
                 GroupLabel::Extension(id) => {
                     let ext = self.listing.extensions().name(id);
                     match icons.type_name(ext, false) {

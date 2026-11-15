@@ -884,6 +884,9 @@ msgstr "Unterordner"
 msgid "common.tabs"
 msgstr "Tabs"
 
+msgid "common.tags"
+msgstr "Tags"
+
 msgid "common.teal"
 msgstr "Türkis"
 
@@ -1362,6 +1365,9 @@ msgstr "Keine weiteren Unterschiede in dieser Richtung"
 
 msgid "list.no_results_try_shorter"
 msgstr "Keine Ergebnisse. Versuchen Sie einen kürzeren Text oder einen anderen Suchbereich."
+
+msgid "list.no_tags"
+msgstr "Ohne Tags"
 
 msgid "list.older"
 msgstr "{} älter"
@@ -3078,6 +3084,9 @@ msgstr "Gruppe ohne Namen"
 
 msgid "tabs.unpin_tab"
 msgstr "Tab lösen"
+
+msgid "tags.index_cannot_saved"
+msgstr "Die Liste der Elemente mit Tags kann nicht gespeichert werden: {}"
 
 msgid "tags.name_comma"
 msgstr "Ein Tag-Name darf kein Komma und keinen Zeilenumbruch enthalten."

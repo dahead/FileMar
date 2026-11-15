@@ -212,6 +212,7 @@ mod tests {
             SortKey::Accessed,
             SortKey::Changed,
             SortKey::Compare,
+            SortKey::Tags,
         ];
         let groups = [
             GroupBy::None,
@@ -221,6 +222,7 @@ mod tests {
             GroupBy::Created,
             GroupBy::Accessed,
             GroupBy::Changed,
+            GroupBy::Tags,
         ];
         let colors = (0..=8).chain([super::super::NO_FOLDER_COLOR]);
         let all: Vec<Cmd> =

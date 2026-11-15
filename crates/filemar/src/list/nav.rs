@@ -199,6 +199,7 @@ impl FileList {
         }
         self.removed += applied.removed.len();
         self.rebuild_view();
+        self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
         if !applied.added.is_empty() && !Shared::get(cx).settings.folder_colors.is_empty() {
             self.update_colors(cx);
         }

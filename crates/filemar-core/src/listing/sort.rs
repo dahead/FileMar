@@ -24,12 +24,14 @@ pub enum SortKey {
     Changed,
     /// The marks of "Compare the two lists" (differences first); like `Name` while not comparing.
     Compare,
+    /// The items' tags in tag list order (items without tags last), see [`tag_rank`].
+    Tags,
 }
 
 impl SortKey {
     /// Direction used when the user switches to this key: newest and largest first.
     pub fn starts_descending(self) -> bool {
-        !matches!(self, SortKey::Name | SortKey::Type | SortKey::Compare)
+        !matches!(self, SortKey::Name | SortKey::Type | SortKey::Compare | SortKey::Tags)
     }
 }
 
@@ -127,8 +129,9 @@ pub fn sort_indices(l: &Listing, idx: &mut [u32], order: SortOrder) {
     sort_indices_ranked(l, idx, order, &[]);
 }
 
-/// [`sort_indices`] where [`SortKey::Compare`] sorts by `ranks` (by item index; items without one last).
-pub fn sort_indices_ranked(l: &Listing, idx: &mut [u32], order: SortOrder, compare_ranks: &[u8]) {
+/// [`sort_indices`] where [`SortKey::Compare`] and [`SortKey::Tags`] sort by `outer_ranks` (by item index, smaller
+/// first; items without one last): the compare marks' ranks or [`tag_rank`]s.
+pub fn sort_indices_ranked(l: &Listing, idx: &mut [u32], order: SortOrder, outer_ranks: &[u64]) {
     let ranks = if order.key == SortKey::Type { l.extensions().ranks() } else { Vec::new() };
     let mut entries: Vec<SortEntry> = idx
         .iter()
@@ -143,7 +146,7 @@ pub fn sort_indices_ranked(l: &Listing, idx: &mut [u32], order: SortOrder, compa
                 SortKey::Changed => (l.changed(i as usize) as u64) ^ (1 << 63),
                 SortKey::Size => item.size,
                 SortKey::Type => u64::from(ranks[item.ext_id as usize]),
-                SortKey::Compare => u64::from(compare_ranks.get(i as usize).copied().unwrap_or(u8::MAX)),
+                SortKey::Compare | SortKey::Tags => outer_ranks.get(i as usize).copied().unwrap_or(u64::MAX),
             };
             // Folders first in both directions: the group is not affected by `descending`.
             let group = if item.is_dir() { 0 } else { 1 };
@@ -169,6 +172,12 @@ pub fn sort_indices_ranked(l: &Listing, idx: &mut [u32], order: SortOrder, compa
     for (slot, e) in idx.iter_mut().zip(&entries) {
         *slot = e.index;
     }
+}
+
+/// Sort rank of an item with the tags `mask` (bits by tag list position): items carrying the first tag of the list
+/// come first, among them by the following tags; items without tags last.
+pub fn tag_rank(mask: u64) -> u64 {
+    if mask == 0 { u64::MAX } else { !mask.reverse_bits() }
 }
 
 struct SortEntry {
@@ -275,8 +284,8 @@ impl<'a> Comparer<'a> {
             SortKey::Changed => self.listing.changed(x as usize).cmp(&self.listing.changed(y as usize)),
             SortKey::Size => ex.size.cmp(&ey.size),
             SortKey::Type => self.ranks[ex.ext_id as usize].cmp(&self.ranks[ey.ext_id as usize]),
-            // Items added while sorted by compare marks go by name until the list is sorted again.
-            SortKey::Compare => Ordering::Equal,
+            // Items added while sorted by compare marks or tags go by name until the list is sorted again.
+            SortKey::Compare | SortKey::Tags => Ordering::Equal,
         };
         let ord = by_key
             .then_with(|| natural_cmp(self.listing.lower(x as usize), self.listing.lower(y as usize)))
