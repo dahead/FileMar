@@ -87,7 +87,7 @@ a version bump: `scripts/build.sh` (Linux) or `.\scripts\build.ps1` (Windows); p
 
 **Fast.** A folder with 100,000 files shows its first rows in under 10 ms. Visited folders open instantly.
 
-**Small.** About 12 MB of memory after start. One program file, nothing else to install.
+**Small.** About 14 MB of own memory after start (without the graphics driver). One program file, nothing else to install.
 
 **The same everywhere.** One app with the same features and shortcuts on Windows and Linux.
 
