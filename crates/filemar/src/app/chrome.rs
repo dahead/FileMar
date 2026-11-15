@@ -50,6 +50,8 @@ pub struct Chrome {
     pub border_sent: Option<Option<[u8; 3]>>,
     /// The width the status bar was last laid out with (for the self-test).
     pub status_width: std::rc::Rc<std::cell::Cell<f32>>,
+    /// [`crate::network::NetSnapshot::drives_changed`] as last seen: a new value reads "This PC" again.
+    pub drives_seen: u64,
     _observers: Vec<Subscription>,
 }
 
@@ -73,6 +75,7 @@ impl Chrome {
             hover_target: None,
             border_sent: None,
             status_width: Default::default(),
+            drives_seen: 0,
             _observers: Vec::new(),
         }
     }

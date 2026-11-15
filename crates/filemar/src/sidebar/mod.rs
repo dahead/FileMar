@@ -88,7 +88,7 @@ pub enum Entry {
 }
 
 /// See [`Sidebar::built`].
-type BuiltFrom = (u64, bool, usize, u64, (u64, u64));
+type BuiltFrom = (u64, bool, u64, u64, (u64, u64));
 
 /// What the pane's rows are built from besides the settings.
 #[derive(Clone, Copy)]
@@ -108,7 +108,7 @@ pub struct Sidebar {
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     pub focus: Option<usize>,
     /// What the entries were built from: settings version, whether the locations were known, the network
-    /// monitor's snapshot, the tree's version and the system pins' and bookmarks' versions.
+    /// snapshot's version, the tree's version and the system pins' and bookmarks' versions.
     built: Option<BuiltFrom>,
     pub entries: Vec<Entry>,
     /// This window asked to pin or unpin a folder: it shows the error if that fails.
@@ -129,9 +129,8 @@ impl Sidebar {
     /// Rebuilds the entries when the settings, the locations, the system's pinned folders or bookmarks changed.
     pub fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
         let Sources { locations, net, pins, bookmarks, case } = *sources;
-        let net_key = std::sync::Arc::as_ptr(net) as usize;
         let systems = (pins.version, bookmarks.map_or(0, |b| b.version));
-        let key = (version, locations.is_some(), net_key, self.tree.version, systems);
+        let key = (version, locations.is_some(), net.version, self.tree.version, systems);
         if self.built == Some(key) {
             return;
         }
