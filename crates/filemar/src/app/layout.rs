@@ -79,18 +79,18 @@ impl Render for Root {
             .when_some(self.font.clone(), |d, font| d.font_family(font));
         if bars {
             root = root
-                .child(self.title_bar(p, window, cx))
+                .child(self.title_part(cx))
                 .children(super::menu_bar::slot(self, p, window, cx))
-                .child(self.nav_bar(p, window, cx));
+                .child(self.nav_part_element(cx));
             // A shell tab has no files to act on: no command bar.
             if !self.tabs.active_tab().terms.shell_tab && Shared::get(cx).settings.show_command_bar {
-                root = root.child(self.command_bar(p, window, cx));
+                root = root.child(self.command_part(cx));
             }
             root = root.children(self.chips_bar(p, window, cx));
         }
         let mut row = div().flex().flex_row().flex_1().min_h_0();
         if bars && show_sidebar {
-            row = row.child(self.sidebar_pane(p, window, cx));
+            row = row.child(self.sidebar_part(cx));
         }
         let main = div()
             .id("main_list")
@@ -113,7 +113,7 @@ impl Render for Root {
         }
         root = root.child(row);
         if bars && show_status {
-            root = root.child(self.status_bar(p, window, cx));
+            root = root.child(self.status_part(cx));
         }
         let root = root
             .children(self.ops_layers(p, window, cx))
@@ -134,7 +134,7 @@ impl Render for Root {
 }
 
 impl Root {
-    fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut status = String::new();
         let mut message = None;
         if let Some(list) = self.tabs.active_list() {

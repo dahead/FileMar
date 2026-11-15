@@ -3,7 +3,7 @@
 //! ISO until it is fixed.
 
 use super::SettingsDialog;
-use super::rows::{Rows, update_settings};
+use super::rows::{Rows, update_settings_typed};
 use crate::theme::metrics as m;
 use crate::widgets::controls::{error_color, help_text};
 use crate::widgets::{InputEvent, TextInput, text_field};
@@ -54,10 +54,10 @@ fn pattern_field(
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(PATTERN_EXAMPLE));
     field.update(cx, |f, cx| f.set_text(s.dates.pattern.clone(), cx));
-    let sub = cx.subscribe(&field, |_, field, e: &InputEvent, cx| match e {
+    let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().to_owned();
-            update_settings(cx, |s| s.dates.pattern = text);
+            update_settings_typed(d, cx, |s| s.dates.pattern = text);
         }
         InputEvent::Cancel => cx.emit(super::SettingsEvent::Close),
         _ => {}

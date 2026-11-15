@@ -33,6 +33,7 @@ mod ops_view;
 mod outside;
 mod overlay;
 mod palette;
+pub mod parts;
 mod preview;
 mod second;
 mod side_row_menu;
@@ -98,6 +99,8 @@ pub struct Root {
     second_focused: bool,
     /// Comparing the two lists (`compare.rs`).
     compare: compare::CompareState,
+    /// The bars as cached views, made at the first render (`parts.rs`).
+    parts: Option<parts::Parts>,
 }
 
 impl Root {
@@ -125,6 +128,7 @@ impl Root {
             second: None,
             second_focused: false,
             compare: Default::default(),
+            parts: None,
         };
         root.init_file_ops(window, cx);
         root.restore_terminals(&saved_tabs, window, cx);
@@ -169,7 +173,7 @@ impl Root {
         let sub = cx.subscribe_in(&list, window, move |root, _, event: &ListEvent, window, cx| {
             root.list_event(id, event, window, cx)
         });
-        let observe = cx.observe(&list, |_, _, cx| cx.notify());
+        let observe = self.observe_list(&list, cx);
         self.list_subs.push((id, sub));
         self.list_subs.push((id, observe));
         self.tabs.active_tab_mut().list = Some(list);

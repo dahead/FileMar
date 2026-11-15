@@ -59,8 +59,15 @@ async fn drive(mut bench: measure::Bench, mut frames: UnboundedReceiver<Frame>, 
         if !cx.update(|cx| bench.after_frame(now, win, cx)) {
             return;
         }
+        let list_only = bench.list_only();
         cx.update(|cx| {
-            let _ = cx.update_window(win.into(), |_, window, _| window.refresh());
+            let _ = cx.update_window(win.into(), |root, window, cx| match root.downcast::<Root>() {
+                Ok(root) if list_only => match root.read(cx).active_list() {
+                    Some(list) => list.update(cx, |_, cx| cx.notify()),
+                    None => window.refresh(),
+                },
+                _ => window.refresh(),
+            });
         });
     }
 }

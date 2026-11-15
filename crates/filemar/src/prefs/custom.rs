@@ -3,7 +3,7 @@
 //! can be undone. A short description and the placeholders follow below the list.
 
 use super::SettingsDialog;
-use super::rows::{Rows, update_settings};
+use super::rows::{Rows, update_settings, update_settings_typed};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::controls::{help_text, label_column, link, radio_group, small_button};
@@ -70,10 +70,10 @@ impl CustomPage {
             let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t(placeholder)));
             let text = get(&mut c).clone();
             field.update(cx, |f, cx| f.set_text(text, cx));
-            subs.push(cx.subscribe(&field, move |_, field, e: &InputEvent, cx| match e {
+            subs.push(cx.subscribe(&field, move |d, field, e: &InputEvent, cx| match e {
                 InputEvent::Changed => {
                     let text = field.read(cx).text().to_owned();
-                    update_settings(cx, |s| {
+                    update_settings_typed(d, cx, move |s| {
                         if let Some(c) = s.custom_commands.get_mut(i) {
                             *FIELDS[k].2(c) = text;
                         }
@@ -113,6 +113,8 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
                 .child(div().text_color(p.text_secondary).child(filemar_core::tf!("“{}” deleted.", deleted.name)))
                 .child(link("undo-command", t("Undo"), p).on_click(cx.listener(|this, _, _, cx| {
                     if let Some((at, command)) = this.custom.deleted.take() {
+                        // Typed changes name commands by position: they land before positions shift.
+                        this.flush_typed(cx);
                         update_settings(cx, |s| s.custom_commands.insert(at.min(s.custom_commands.len()), command));
                     }
                 })));
@@ -168,6 +170,7 @@ fn row(
     let swap = |a: usize, b: usize| {
         cx.listener(move |this: &mut SettingsDialog, _: &gpui::ClickEvent, _, cx| {
             cx.stop_propagation();
+            this.flush_typed(cx);
             update_settings(cx, |s| s.custom_commands.swap(a, b));
             let page = &mut this.custom;
             page.expanded = page.expanded.map(|e| {
@@ -188,6 +191,7 @@ fn row(
     let down = if i + 1 < count { down.on_click(swap(i, i + 1)) } else { down };
     let delete = small_button(("cmd-delete", i), t("Delete"), true, p).on_click(cx.listener(move |this, _, _, cx| {
         cx.stop_propagation();
+        this.flush_typed(cx);
         let mut removed = None;
         update_settings(cx, |s| {
             if i < s.custom_commands.len() {

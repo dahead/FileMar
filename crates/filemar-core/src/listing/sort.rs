@@ -31,7 +31,7 @@ impl SortKey {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SortOrder {
     pub key: SortKey,
     pub descending: bool,

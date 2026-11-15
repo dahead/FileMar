@@ -37,6 +37,7 @@ pub mod search;
 mod search_live;
 mod selection;
 mod show;
+mod stamp;
 mod text;
 mod trash;
 mod unreachable;
@@ -145,6 +146,8 @@ pub struct FileList {
     compare: Option<Vec<filemar_core::compare::CompareMark>>,
     /// Bumped whenever the shown items change (compare marks follow it).
     view_version: u64,
+    /// Bumped whenever the compare marks are set or removed.
+    compare_version: u64,
     disk: Option<DiskSpace>,
     /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
     names: NameIndex,
@@ -273,6 +276,7 @@ impl FileList {
             git: Default::default(),
             compare: None,
             view_version: 0,
+            compare_version: 0,
             disk: None,
             names: NameIndex::default(),
             removed: 0,

@@ -266,7 +266,7 @@ needs it.
 - [x] `8bfd42d` Temporary files in a private folder per process, removed at exit (3.2).
 - [x] `eaf5408` + `dbdaa25` Signed updates (SSH signatures, Ed25519), https only, download size limits (3.3).
 - [x] `9c4c1ed` Batch files get safely quoted arguments; thumbnailers run in a bubblewrap sandbox (3.4).
-- [ ] `5bf5b06` The bars are cached views: a change of the list alone repaints only the list (4.1).
+- [x] `5bf5b06` The bars are cached views: a change of the list alone repaints only the list (4.1).
 - [ ] `0e7e117` Keymap: direct tables both ways (4.2).
 - [ ] `d4d0a4d` List work per change, not per frame (4.3).
 - [ ] `61cca54` Animations through the frame limiter, looping indicators honor Reduce motion (4.5).

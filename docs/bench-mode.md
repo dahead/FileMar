@@ -23,7 +23,8 @@ What is measured (code: `crates/filemar/src/bench/`; frame timing and memory: se
 - The 100k folder: first ever load, then 5× in a new tab (first rows, complete) and 5× parent folder and back
   (first rows from the tab's folder cache, complete including the refresh in the background).
 - Sorting by size, date, type and name (frame that applies it), filtering as you type, frame time of the details
-  view, memory at the end (working set / RSS, and the peak).
+  view (the whole window drawn again) and of a change of the list alone (a hover, a thumbnail: the bars stay cached,
+  and a check that it builds none of them), memory at the end (working set / RSS, and the peak).
 - Command scenarios on the 100k folder (`bench/scenarios.rs`), each action measured by the frame showing it:
   zoom through the views, toggling panes and view options, duplicating / switching / closing tabs, the command
   palette and quick jump, the settings window; and a subfolder search for "4242" until it is done.

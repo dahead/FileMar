@@ -22,6 +22,7 @@ impl FileList {
     /// Sets (or with `None` removes) the compare marks, indexed like the listing.
     pub fn set_compare(&mut self, marks: Option<Vec<CompareMark>>, cx: &mut gpui::Context<Self>) {
         self.compare = marks;
+        self.compare_version += 1;
         cx.notify();
     }
 

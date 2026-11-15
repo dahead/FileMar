@@ -244,7 +244,16 @@ impl Root {
             .children(close);
         // No preview card over a drag or an open menu.
         if !dragging && self.menu.is_none() && !cx.has_active_drag() {
-            el = el.tooltip(hover::card(&self.tabs, tab, cx));
+            // Built when shown: a card for every tab on every render cost a dozen strings per tab.
+            let root = cx.weak_entity();
+            el = el.tooltip(move |_, cx| {
+                let card = root.upgrade().and_then(|root| {
+                    let root = root.read(cx);
+                    let tab = root.tabs.tabs.iter().find(|t| t.id == id)?;
+                    Some(hover::card(&root.tabs, tab, cx))
+                });
+                card.unwrap_or_default().into_view(cx)
+            });
         }
         // Files dropped on a tab go into its folder; hovering it a moment during a file drag shows it.
         let el = el

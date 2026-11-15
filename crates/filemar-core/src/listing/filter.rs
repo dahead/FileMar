@@ -95,7 +95,7 @@ pub fn wildcard_match(pattern: &[u8], text: &[u8]) -> bool {
     p == pattern.len() && t == text.len()
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MinSize {
     #[default]
     Any,
@@ -115,7 +115,7 @@ impl MinSize {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Age {
     #[default]
     Any,
@@ -143,7 +143,7 @@ impl Age {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Kind {
     #[default]
     Any,
@@ -152,7 +152,7 @@ pub enum Kind {
 }
 
 /// Quick filter chips. Reset when the folder changes.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct QuickFilter {
     pub min_size: MinSize,
     pub age: Age,

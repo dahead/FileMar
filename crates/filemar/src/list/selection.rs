@@ -11,6 +11,8 @@ pub struct Selection {
     /// dragged (a folder still loading, search hits, the watcher, a reload): `apply_band` brings it to the
     /// selection's size, `reset` empties it.
     band_base: Vec<bool>,
+    /// Bumped whenever the selection changes (the window's bars rebuild only then).
+    pub version: u64,
 }
 
 impl Selection {
@@ -27,6 +29,7 @@ impl Selection {
         self.count = 0;
         self.cursor = None;
         self.anchor = None;
+        self.version = self.version.wrapping_add(1);
     }
 
     pub fn count(&self) -> usize {
@@ -41,6 +44,7 @@ impl Selection {
         let slot = &mut self.selected[item as usize];
         if *slot != on {
             *slot = on;
+            self.version = self.version.wrapping_add(1);
             if on {
                 self.count += 1;
             } else {
@@ -53,6 +57,7 @@ impl Selection {
         if self.count > 0 {
             self.selected.fill(false);
             self.count = 0;
+            self.version = self.version.wrapping_add(1);
         }
     }
 
@@ -76,6 +81,7 @@ impl Selection {
         self.count = shown;
         self.cursor = self.cursor.filter(|&i| self.selected.get(i as usize) == Some(&true));
         self.anchor = self.anchor.filter(|&i| self.selected.get(i as usize) == Some(&true));
+        self.version = self.version.wrapping_add(1);
     }
 
     /// Plain click: only this item, which also becomes cursor and anchor.
@@ -140,6 +146,7 @@ impl Selection {
         self.band_base.resize(self.selected.len(), false);
         self.selected.copy_from_slice(&self.band_base);
         self.count = self.selected.iter().filter(|&&s| s).count();
+        self.version = self.version.wrapping_add(1);
         for item in items {
             let on = if toggle { !self.band_base[item as usize] } else { true };
             self.set(item, on);

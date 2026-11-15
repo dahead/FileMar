@@ -11,6 +11,7 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{help_text, nav_item};
 use crate::widgets::{button, modal, scroll, text_field};
 use filemar_core::i18n::t;
+use filemar_core::settings::Settings;
 use gpui::{
     AnyElement, Context, Div, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
     Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -116,39 +117,40 @@ impl SettingsDialog {
         let filter = search.to_lowercase();
         let mut rows = Rows::new(&filter, p, self.menus.view());
         let caps = Shared::get(cx).platform.capabilities();
+        // One copy per render, not one per page (the pages need `cx` while they read the settings).
+        let settings = Shared::get(cx).settings.clone();
         if rows.searching() {
             for page in Page::ALL.into_iter().filter(|page| page.available(caps)) {
-                self.page_rows(page, &mut rows, window, cx);
+                self.page_rows(page, &settings, &mut rows, window, cx);
             }
             if rows.shown == 0 {
                 let text = filemar_core::tf!("No settings match “{}”.", search);
                 rows.add(div().pt(px(24.0)).text_color(p.text_secondary).child(text));
             }
         } else {
-            self.page_rows(self.page, &mut rows, window, cx);
+            self.page_rows(self.page, &settings, &mut rows, window, cx);
         }
         rows.finish()
     }
 
-    fn page_rows(&mut self, page: Page, r: &mut Rows, window: &mut Window, cx: &mut Context<Self>) {
+    fn page_rows(&mut self, page: Page, s: &Settings, r: &mut Rows, window: &mut Window, cx: &mut Context<Self>) {
         r.page(page.title());
-        let settings = Shared::get(cx).settings.clone();
         match page {
-            Page::General => pages::general(r, &settings, self, cx),
-            Page::Appearance => pages::appearance(r, &settings, cx),
+            Page::General => pages::general(r, s, self, cx),
+            Page::Appearance => pages::appearance(r, s, cx),
             Page::Files => {
-                files::files(r, &settings, self, window, cx);
-                dates::rows(r, &settings, self, window, cx);
-                sections::sections(r, &settings, cx);
+                files::files(r, s, self, window, cx);
+                dates::rows(r, s, self, window, cx);
+                sections::sections(r, s, cx);
             }
-            Page::Pinned => places::pinned(self, r, &settings, cx),
-            Page::Favorites => places::favorites(self, r, &settings, cx),
-            Page::Bookmarks => places::bookmarks(self, r, &settings, cx),
-            Page::Shell => files::shell(r, &settings, cx),
-            Page::Windows => pages::windows(r, &settings, cx),
-            Page::Shortcuts => shortcuts::rows(self, r, &settings, window, cx),
-            Page::Updates => updates::rows(r, &settings, self.update_host.clone(), self, window, cx),
-            Page::Commands => custom::rows(self, r, &settings, window, cx),
+            Page::Pinned => places::pinned(self, r, s, cx),
+            Page::Favorites => places::favorites(self, r, s, cx),
+            Page::Bookmarks => places::bookmarks(self, r, s, cx),
+            Page::Shell => files::shell(r, s, cx),
+            Page::Windows => pages::windows(r, s, cx),
+            Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),
+            Page::Updates => updates::rows(r, s, self.update_host.clone(), self, window, cx),
+            Page::Commands => custom::rows(self, r, s, window, cx),
             Page::Groups => {
                 let host = self.group_host.clone();
                 self.groups.rows(r, host, window, cx);
@@ -156,7 +158,7 @@ impl SettingsDialog {
             Page::About => {
                 about::rows(r, &self.renderer, cx);
                 let tx = self.tx.clone();
-                self.backup.rows(r, &settings, tx, window, cx);
+                self.backup.rows(r, s, tx, window, cx);
             }
         }
     }
