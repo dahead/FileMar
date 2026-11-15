@@ -224,10 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **h. Context menu**: a classic menu (never the Windows 11 style) in fixed groups with separators and submenus:
-  open, clipboard, organize, archive, marks, "Custom commands ▸" (only when some are configured), properties.
-  "Open with ▸" also for folders: the apps offered for folders (other file managers, terminals, editors) are chosen
-  in the settings.
 - **i. Shell menu, View/Edit menus**: the same grouping rules.
 - **j. One Favorites list**: Pinned, Favorites (folders and files) and GTK Bookmarks become one "Favorites" list with
   one navigation pane section and one settings page (bookmarks can still be imported). Old pinned entries and

@@ -21,6 +21,7 @@ mod external;
 mod file_ops;
 mod find_box;
 mod focus;
+mod folder_open_with;
 mod frame;
 mod group_host;
 mod keyboard;

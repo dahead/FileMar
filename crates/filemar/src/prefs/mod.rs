@@ -9,6 +9,7 @@ mod backup;
 mod custom;
 mod dates;
 mod files;
+mod folder_apps;
 pub mod groups;
 mod pages;
 mod places;
@@ -111,6 +112,8 @@ pub enum Msg {
     Backup(backup::Done),
     Pinned(Vec<std::path::PathBuf>),
     Places(places::transfer::Done),
+    /// The programs found for "Open with for folders".
+    FolderPrograms(Vec<filemar_platform::FolderProgram>),
 }
 
 pub struct SettingsDialog {
@@ -124,6 +127,7 @@ pub struct SettingsDialog {
     shortcuts: shortcuts::Editor,
     groups: groups::GroupsPage,
     custom: custom::CustomPage,
+    folder_apps: folder_apps::FolderAppsPage,
     backup: backup::Backup,
     places: places::PlacesPage,
     /// The pattern field of a custom date format (created when first shown).
@@ -215,6 +219,7 @@ impl SettingsDialog {
             shortcuts: Default::default(),
             groups: Default::default(),
             custom: Default::default(),
+            folder_apps: Default::default(),
             backup: Default::default(),
             places: Default::default(),
             date_pattern: None,
@@ -240,6 +245,7 @@ impl SettingsDialog {
             Msg::Backup(done) => self.backup.done(done, cx),
             Msg::Pinned(found) => self.places.found(found, cx),
             Msg::Places(done) => self.places.done(done, cx),
+            Msg::FolderPrograms(found) => self.folder_apps.found(found),
         }
         cx.notify();
     }

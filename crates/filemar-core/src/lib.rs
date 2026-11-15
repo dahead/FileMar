@@ -11,6 +11,7 @@ pub mod datetime;
 pub mod dir_reader;
 pub mod disk_usage;
 pub mod file_ops;
+pub mod folder_apps;
 pub mod folder_colors;
 pub mod folder_sizes;
 pub mod hash;

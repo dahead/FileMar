@@ -224,6 +224,8 @@ pub struct Settings {
 
     /// The user's own commands (Tools → Custom commands).
     pub custom_commands: Vec<crate::custom_commands::CustomCommand>,
+    /// The programs "Open with ▸" offers for folders (other file managers, terminals, editors).
+    pub folder_apps: Vec<crate::folder_apps::FolderApp>,
 
     // Keyboard
     /// Changed shortcuts: command id -> shortcut in GPUI's keystroke notation ("ctrl-shift-t"; "" = none). Others keep
@@ -282,6 +284,7 @@ impl Default for Settings {
             terminal_below: true,
             terminal_follows_folder: false,
             custom_commands: Vec::new(),
+            folder_apps: Vec::new(),
             shortcuts: BTreeMap::new(),
             check_for_updates: true,
             update_url: String::new(),

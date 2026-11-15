@@ -107,6 +107,9 @@ msgstr "Zu Favoriten hinzufügen"
 msgid "Add to window"
 msgstr "Zum Fenster hinzufügen"
 
+msgid "Add:"
+msgstr "Hinzufügen:"
+
 msgid "All file operations are done"
 msgstr "Alle Dateivorgänge sind abgeschlossen"
 
@@ -361,6 +364,9 @@ msgstr "Wird geprüft …"
 
 msgid "Choose folder"
 msgstr "Ordner auswählen"
+
+msgid "Choose programs …"
+msgstr "Programme auswählen …"
 
 msgid "Clear"
 msgstr "Löschen"
@@ -1198,6 +1204,9 @@ msgstr "Anwendungen werden gesucht …"
 msgid "Looking for installed shells …"
 msgstr "Installierte Shells werden gesucht …"
 
+msgid "Looking for programs …"
+msgstr "Suche nach Programmen …"
+
 msgid "Looking for updates …"
 msgstr "Updates werden gesucht …"
 
@@ -1606,6 +1615,12 @@ msgstr "Shell als anderer Benutzer öffnen …"
 msgid "Open the context menu"
 msgstr "Kontextmenü öffnen"
 
+msgid "Open with"
+msgstr "Öffnen mit"
+
+msgid "Open with for folders"
+msgstr "Öffnen mit für Ordner"
+
 msgid "Open with …"
 msgstr "Öffnen mit …"
 
@@ -1635,6 +1650,9 @@ msgstr "Ursprünglicher Ort"
 
 msgid "Other keys"
 msgstr "Weitere Tasten"
+
+msgid "Other program"
+msgstr "Anderes Programm"
 
 msgid "Others"
 msgstr "Andere"
@@ -1872,6 +1890,9 @@ msgstr "Regulärer Ausdruck"
 
 msgid "Relative (5 min ago, Yesterday)"
 msgstr "Relativ (vor 5 Min., Gestern)"
+
+msgid "Remove"
+msgstr "Entfernen"
 
 msgid "Remove bookmark"
 msgstr "Lesezeichen entfernen"
@@ -2760,6 +2781,9 @@ msgstr "z. B. Arbeit"
 msgid "e.g. code, or the full path of a program or script"
 msgstr "z. B. code, oder der vollständige Pfad eines Programms oder Skripts"
 
+msgid "file manager terminal editor"
+msgstr "Dateimanager Terminal Editor"
+
 msgid "filemar can quit when they are done, or cancel them now. Files already copied or moved stay."
 msgstr "filemar kann sich beenden, sobald sie fertig sind, oder sie jetzt abbrechen. Schon kopierte oder verschobene Dateien bleiben erhalten."
 
@@ -2992,6 +3016,9 @@ msgstr[1] "{} – {} Tabs"
 
 msgid "{}; left as {}: {}"
 msgstr "{}; verbleibt als {}: {}"
+
+msgid "“Open with” in a folder's context menu offers these programs. {path} is the folder."
+msgstr "„Öffnen mit“ im Kontextmenü eines Ordners bietet diese Programme an. {path} ist der Ordner."
 
 msgid "“{}” already exists"
 msgstr "„{}“ ist bereits vorhanden"

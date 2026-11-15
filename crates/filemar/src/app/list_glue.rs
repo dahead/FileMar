@@ -142,7 +142,9 @@ impl Root {
             Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::PasteIntoFolder if ro => false,
             Cmd::FolderColor(_) => l.selected_folders() > 0 && !ro,
             Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0,
-            Cmd::OpenWith | Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
+            Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
+            // A file, or a folder: the selected one or the shown one.
+            Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => !ro,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !ro,
             Cmd::Open | Cmd::Copy => l.has_selection(),

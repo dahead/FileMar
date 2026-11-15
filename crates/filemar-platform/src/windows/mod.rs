@@ -14,6 +14,7 @@ mod drives;
 mod eject;
 mod explorer_args;
 mod files;
+mod folder_programs;
 mod fonts;
 mod gdi;
 mod icons;
@@ -141,6 +142,10 @@ impl Platform for WindowsPlatform {
 
     fn apps_for(&self, _path: &Path) -> Vec<AppInfo> {
         Vec::new()
+    }
+
+    fn folder_programs(&self) -> Vec<crate::FolderProgram> {
+        folder_programs::find()
     }
 
     fn open_with(&self, path: &Path, _app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()> {

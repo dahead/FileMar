@@ -118,7 +118,12 @@ impl Root {
         if has_selection {
             self.prefetch_open_with(cx);
         }
-        let open_with = if has_selection { self.open_with_submenu(cx) } else { None };
+        // A file: the applications for its type; one folder (or free space): the programs chosen for folders.
+        let open_with = match self.open_with_folder(cx) {
+            Some(folder) => Some(self.folder_open_with_menu(&folder, cx)),
+            None if has_selection => self.open_with_submenu(cx),
+            None => None,
+        };
         let mut menu = MenuBuilder {
             root: self,
             entity: cx.entity(),
@@ -130,7 +135,7 @@ impl Root {
         if has_selection {
             menu.item_menu(open_with);
         } else {
-            menu.background_menu();
+            menu.background_menu(open_with);
         }
         let entries = menu.entries;
         self.open_menu(entries, at, window, cx);
@@ -175,7 +180,8 @@ impl Root {
                 false
             }
             Cmd::ExtractHere | Cmd::ExtractTo => list.selected_archives() > 0,
-            Cmd::OpenWith | Cmd::RunAsAdmin => list.selected_count() == 1 && list.selected_folders() == 0 && !read_only,
+            Cmd::RunAsAdmin => list.selected_count() == 1 && list.selected_folders() == 0 && !read_only,
+            Cmd::OpenWith => list.selected_count() <= 1 && !read_only,
             Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !read_only,
             Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !read_only,
             Cmd::Copy | Cmd::Open => list.has_selection(),
@@ -304,7 +310,7 @@ impl MenuBuilder<'_> {
 
     /// The menu of the shown folder (a click on free space), in fixed groups like the item menu: view, open,
     /// clipboard, organize, marks, custom commands, properties.
-    fn background_menu(&mut self) {
+    fn background_menu(&mut self, open_with: Option<MenuEntry>) {
         let in_trash = self.root.active_list().is_some_and(|l| l.read(self.cx).in_trash());
         self.submenu_of(0, tr_mark!("View"), |c| matches!(c.id, Cmd::View(_)));
         self.submenu(0, tr_mark!("Sort by"));
@@ -313,6 +319,10 @@ impl MenuBuilder<'_> {
         if in_trash {
             self.entry(1, Cmd::EmptyTrash);
             return;
+        }
+        match open_with {
+            Some(submenu) if Command::get(Cmd::OpenWith).shown() => self.push(1, submenu),
+            _ => self.entry(1, Cmd::OpenWith),
         }
         self.entry(1, Cmd::OpenInTerminal);
         self.entry(1, Cmd::OpenInSystemFileManager);

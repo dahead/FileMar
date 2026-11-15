@@ -85,6 +85,14 @@ pub struct Volume {
     pub name: String,
 }
 
+/// A program that can open a folder (Settings → "Open with" for folders): `{path}` in the arguments is the folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FolderProgram {
+    pub name: String,
+    pub program: String,
+    pub arguments: String,
+}
+
 /// An application that can open a file (Linux desktop entry).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppInfo {

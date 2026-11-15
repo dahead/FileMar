@@ -5,7 +5,8 @@
 
 use super::rows::Rows;
 use super::{
-    Page, SettingsDialog, SettingsEvent, about, custom, dates, files, pages, places, sections, shortcuts, updates,
+    Page, SettingsDialog, SettingsEvent, about, custom, dates, files, folder_apps, pages, places, sections, shortcuts,
+    updates,
 };
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -170,6 +171,7 @@ impl SettingsDialog {
             Page::Appearance => pages::appearance(r, s, cx),
             Page::Files => {
                 files::files(r, s, self, window, cx);
+                folder_apps::rows(self, r, s, window, cx);
                 dates::rows(r, s, self, window, cx);
                 sections::sections(r, s, cx);
             }

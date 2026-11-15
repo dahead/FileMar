@@ -107,6 +107,9 @@ msgstr ""
 msgid "Add to window"
 msgstr ""
 
+msgid "Add:"
+msgstr ""
+
 msgid "All file operations are done"
 msgstr ""
 
@@ -360,6 +363,9 @@ msgid "Checking …"
 msgstr ""
 
 msgid "Choose folder"
+msgstr ""
+
+msgid "Choose programs …"
 msgstr ""
 
 msgid "Clear"
@@ -1198,6 +1204,9 @@ msgstr ""
 msgid "Looking for installed shells …"
 msgstr ""
 
+msgid "Looking for programs …"
+msgstr ""
+
 msgid "Looking for updates …"
 msgstr ""
 
@@ -1606,6 +1615,12 @@ msgstr ""
 msgid "Open the context menu"
 msgstr ""
 
+msgid "Open with"
+msgstr ""
+
+msgid "Open with for folders"
+msgstr ""
+
 msgid "Open with …"
 msgstr ""
 
@@ -1634,6 +1649,9 @@ msgid "Original location"
 msgstr ""
 
 msgid "Other keys"
+msgstr ""
+
+msgid "Other program"
 msgstr ""
 
 msgid "Others"
@@ -1871,6 +1889,9 @@ msgid "Regular expression"
 msgstr ""
 
 msgid "Relative (5 min ago, Yesterday)"
+msgstr ""
+
+msgid "Remove"
 msgstr ""
 
 msgid "Remove bookmark"
@@ -2760,6 +2781,9 @@ msgstr ""
 msgid "e.g. code, or the full path of a program or script"
 msgstr ""
 
+msgid "file manager terminal editor"
+msgstr ""
+
 msgid "filemar can quit when they are done, or cancel them now. Files already copied or moved stay."
 msgstr ""
 
@@ -2991,6 +3015,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{}; left as {}: {}"
+msgstr ""
+
+msgid "“Open with” in a folder's context menu offers these programs. {path} is the folder."
 msgstr ""
 
 msgid "“{}” already exists"

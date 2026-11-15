@@ -15,6 +15,7 @@ mod dir_reader;
 mod files;
 #[cfg(test)]
 mod files_tests;
+mod folder_programs;
 mod fonts;
 mod icons;
 pub mod local_socket;
@@ -139,6 +140,10 @@ impl Platform for LinuxPlatform {
 
     fn apps_for(&self, path: &Path) -> Vec<AppInfo> {
         desktop_entry::apps_for(path)
+    }
+
+    fn folder_programs(&self) -> Vec<crate::FolderProgram> {
+        folder_programs::find()
     }
 
     fn open_with(&self, path: &Path, app: Option<&AppInfo>, _parent: ParentWindow) -> io::Result<()> {

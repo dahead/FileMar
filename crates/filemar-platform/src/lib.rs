@@ -128,6 +128,9 @@ pub trait Platform: Send + Sync {
     /// Applications that can open `path`. Empty where the system offers its own chooser
     /// ([`Capabilities::open_with_dialog`]).
     fn apps_for(&self, path: &Path) -> Vec<AppInfo>;
+    /// File managers, terminals and editors found on this computer that can open a folder (blocking: call from a
+    /// worker).
+    fn folder_programs(&self) -> Vec<FolderProgram>;
     /// Opens `path` with `app`, or shows the system's "Open with" dialog when `app` is `None`.
     fn open_with(&self, path: &Path, app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()>;
     /// Starts `path` with administrator rights ([`Capabilities::run_as_admin`]).
