@@ -276,7 +276,7 @@ needs it.
 - [x] `d77005f` Keyboard focus in dialogs and settings (5.1); then `.passive()` again on the Cancel button of
   `app/task_cards.rs`.
 - [x] `c650b9b` Menus by keyboard: F10 / Alt, submenus, tall menus scroll (5.2).
-- [ ] `3fb291a` Shortcuts in tooltips and status texts from the keymap; the editor refuses reserved keys (5.3).
+- [x] `3fb291a` Shortcuts in tooltips and status texts from the keymap; the editor refuses reserved keys (5.3).
 - [ ] `845c237` Text field undo, Alt+Left/Right stay Back/Forward, IME caret, modal overlays (5.4).
 - [ ] `7f38dd9` Linux file types by name, pattern and content, thumbnails per file time, mimeapps.list, local
   volumes (6.2).

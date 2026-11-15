@@ -9,6 +9,7 @@ use crate::widgets::slider::{Slider, SliderEvent};
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Column, Settings, ViewMode};
+use filemar_core::tf;
 use gpui::{
     AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription,
     Window, div,
@@ -188,14 +189,17 @@ pub fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
         let current = filemar_core::terminal::shell::find(&shells, &s.default_shell);
         let index = current.and_then(|c| shells.iter().position(|x| x.id == c.id)).unwrap_or(0);
         let options: Vec<(usize, &str)> = shells.iter().enumerate().map(|(i, sh)| (i, sh.name.as_str())).collect();
-        let help = t("Opened by Ctrl+` and the + button of the shell strip.");
+        let help = match Command::get(Cmd::ToggleShell).shortcut_label() {
+            Some(keys) => tf!("Opened by {} and the + button of the shell strip.", keys),
+            None => t("Opened by the + button of the shell strip.").to_owned(),
+        };
         let ids: Vec<String> = shells.iter().map(|sh| sh.id.clone()).collect();
         let set = move |s: &mut Settings, i: usize| {
             if let Some(id) = ids.get(i) {
                 s.default_shell = id.clone();
             }
         };
-        r.choice(t("Shell"), help, index, &options, set, cx);
+        r.choice(t("Shell"), &help, index, &options, set, cx);
     }
     r.section(t("Shells beside the list"));
     let places = [(true, t("Below the list")), (false, t("Right of the list"))];

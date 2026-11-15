@@ -306,6 +306,15 @@ impl Command {
     }
 }
 
+/// `text` and the shortcut that runs `cmd` now, from the keymap (a tooltip: "Open  Enter"); `text` alone when the
+/// command has no shortcut.
+pub fn with_shortcut(text: &str, cmd: Cmd) -> String {
+    match Command::get(cmd).shortcut_label() {
+        Some(keys) => format!("{text}  {keys}"),
+        None => text.to_owned(),
+    }
+}
+
 /// The command a second shortcut ([`ALIASES`]: Ctrl+F4, F3, Ctrl+R …) stands for: only while that command keeps its
 /// default shortcut and no command took the keys.
 pub fn alias_command(shortcut: KeyboardShortcut) -> Option<&'static Command> {

@@ -287,7 +287,11 @@ impl Root {
                 })
                 .detach();
             } else {
-                self.show_message(t("Items in an archive: copy them (Ctrl+C) or use Extract.").into(), false, cx);
+                let text = match crate::commands::Command::get(crate::commands::Cmd::Copy).shortcut_label() {
+                    Some(keys) => tf!("Items in an archive: copy them ({}) or use Extract.", keys),
+                    None => t("Items in an archive: copy them or use Extract.").to_owned(),
+                };
+                self.show_message(text, false, cx);
             }
             return;
         }

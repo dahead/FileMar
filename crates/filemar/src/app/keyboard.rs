@@ -84,6 +84,22 @@ impl Root {
     }
 }
 
+/// What the window does with `shortcut` before it looks at the keymap, so a command given these keys would never
+/// run: the menu bar (F10), the context menu (Shift+F10), the panes (Tab, Shift+Tab) and, while Zoom in keeps its
+/// default shortcut (`zoom_default`), Ctrl+= as a second Zoom in. `None`: free for commands. `key_down` above
+/// checks the same keys in the same order.
+pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'static str> {
+    use filemar_core::i18n::t;
+    let m = shortcut.modifiers;
+    match shortcut.key {
+        Key::F10 if !m.ctrl && !m.alt && !m.shift => Some(t("F10 gives the menu bar the keyboard.")),
+        Key::F10 if !m.ctrl && !m.alt => Some(t("Shift+F10 opens the context menu.")),
+        Key::Tab if !m.ctrl && !m.alt => Some(t("Tab moves between the panes.")),
+        Key::Equals if m.ctrl && !m.alt && !m.shift && zoom_default => Some(t("Ctrl+= zooms in.")),
+        _ => None,
+    }
+}
+
 /// While a text field has the keyboard: `shortcut` belongs to the field, not to a command. Plain keys (Space,
 /// letters, Delete …) are text; the editing keys stay there with their modifiers – also undo and redo (Ctrl+Z,
 /// Ctrl+Y, Ctrl+Shift+Z), so they never undo or redo a file operation while the user types; and a key that types
@@ -107,8 +123,25 @@ pub fn typing(window: &Window) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::field_key;
+    use super::{field_key, fixed_use};
     use crate::commands::key::{Key, KeyboardShortcut, Modifiers};
+
+    #[test]
+    fn fixed_keys_are_known() {
+        let key = |m, k| KeyboardShortcut::new(m, k);
+        let ctrl = Modifiers::CTRL;
+        assert!(fixed_use(key(Modifiers::NONE, Key::F10), false).is_some());
+        assert!(fixed_use(key(Modifiers::SHIFT, Key::F10), false).is_some());
+        assert!(fixed_use(key(Modifiers::NONE, Key::Tab), false).is_some());
+        assert!(fixed_use(key(Modifiers::SHIFT, Key::Tab), false).is_some());
+        // Ctrl+= is Zoom in's second key only while Zoom in keeps its default.
+        assert!(fixed_use(key(ctrl, Key::Equals), true).is_some());
+        assert!(fixed_use(key(ctrl, Key::Equals), false).is_none());
+        // Free for commands.
+        assert!(fixed_use(key(ctrl, Key::Tab), true).is_none());
+        assert!(fixed_use(key(ctrl, Key::F10), true).is_none());
+        assert!(fixed_use(key(Modifiers::NONE, Key::F5), true).is_none());
+    }
 
     const CTRL_SHIFT: Modifiers = Modifiers { ctrl: true, alt: false, shift: true };
     const CTRL_ALT: Modifiers = Modifiers { ctrl: true, alt: true, shift: false };

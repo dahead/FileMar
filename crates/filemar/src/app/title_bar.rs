@@ -4,6 +4,7 @@
 
 use super::Root;
 use super::frame::{system_caption, toggle_maximized};
+use crate::commands::{Cmd, with_shortcut};
 use crate::glyphs::{self, Glyph};
 use crate::tabs::bar::Strip;
 use crate::theme::{Palette, metrics as m, mix};
@@ -91,10 +92,10 @@ impl Root {
         };
         let glyph_color = if close && hovered { gpui::white().into() } else { p.text };
         let (glyph, area, tip) = match caption {
-            Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("Minimize")),
-            Caption::Maximize if maximized => (Glyph::Restore, WindowControlArea::Max, t("Restore down")),
-            Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("Maximize")),
-            Caption::Close => (Glyph::Close, WindowControlArea::Close, t("Close  Alt+F4")),
+            Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("Minimize").to_owned()),
+            Caption::Maximize if maximized => (Glyph::Restore, WindowControlArea::Max, t("Restore down").to_owned()),
+            Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("Maximize").to_owned()),
+            Caption::Close => (Glyph::Close, WindowControlArea::Close, with_shortcut(t("Close"), Cmd::CloseWindow)),
         };
         div()
             .id(("caption", caption as usize))

@@ -14,7 +14,7 @@ mod pages;
 mod places;
 pub(crate) mod rows;
 mod sections;
-mod shortcuts;
+pub mod shortcuts;
 mod theme_card;
 pub mod updates;
 mod view;
@@ -153,6 +153,16 @@ impl Focusable for SettingsDialog {
 }
 
 impl SettingsDialog {
+    /// The shortcut editor of the "Keyboard shortcuts" page (self-test).
+    pub fn bench_shortcuts(&mut self) -> &mut shortcuts::Editor {
+        &mut self.shortcuts
+    }
+
+    /// Why the shortcut editor refused the last keys (self-test).
+    pub fn bench_refused(&self) -> Option<String> {
+        self.shortcuts.bench_refused()
+    }
+
     /// How far the page is scrolled (self-test): 0 at the top.
     pub fn bench_scroll_offset(&self) -> f32 {
         -f32::from(self.scroll.offset().y)

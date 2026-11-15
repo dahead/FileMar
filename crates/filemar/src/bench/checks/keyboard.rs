@@ -1,7 +1,7 @@
 //! `FILEMAR_BENCH_ONLY=keyboard`: dialogs by keyboard. Tab reaches every button of a question and never leaves the
 //! dialog, Enter clicks the focused button; in the settings Tab reaches the check boxes, Space toggles one while
-//! Enter leaves it alone, and the page scrolls to the focused control; then the menus (`keyboard_menus.rs`). The
-//! keys go into this window only (dispatched key presses and releases).
+//! Enter leaves it alone, and the page scrolls to the focused control; then the menus (`keyboard_menus.rs`) and
+//! shortcuts (`keyboard_keys.rs`). The keys go into this window only (dispatched key presses and releases).
 
 use super::super::check::{Env, StepFn, act, frames};
 use crate::dialogs::confirm::Confirm;
@@ -16,7 +16,7 @@ pub struct State {
     /// The answer of the open question.
     answer: Rc<Cell<Option<usize>>>,
     /// The settings before Space toggled a check box.
-    before: Option<Settings>,
+    pub(super) before: Option<Settings>,
     /// Menu bar titles seen in order (menus part).
     pub(super) titles: Vec<&'static str>,
     /// Key presses so far while looking for something (menus part).
@@ -47,6 +47,7 @@ fn settings_offset(e: &mut Env) -> f32 {
 pub fn steps() -> Vec<StepFn<State>> {
     let mut steps = dialog_steps();
     steps.extend(super::keyboard_menus::steps());
+    steps.extend(super::keyboard_keys::steps());
     steps
 }
 
