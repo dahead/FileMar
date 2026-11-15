@@ -12,6 +12,7 @@ mod dnd;
 mod drives;
 mod eject;
 mod explorer_args;
+mod files;
 mod fonts;
 mod gdi;
 mod icons;
@@ -93,6 +94,10 @@ impl Platform for WindowsPlatform {
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Insensitive))).clone()
+    }
+
+    fn files(&self) -> Arc<dyn filemar_core::file_ops::Files> {
+        Arc::new(files::WindowsFiles)
     }
 
     fn attributes(&self) -> Arc<dyn filemar_core::file_ops::attrs::Attributes> {

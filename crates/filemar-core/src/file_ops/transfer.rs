@@ -1,12 +1,12 @@
-//! Copy and move: per source the same-folder, into-itself and conflict rules, folder merging, rename
-//! first for moves with copy + delete as fallback across volumes.
+//! Copy and move: per source the same-folder, into-itself, same-file and conflict rules, folder merging, rename
+//! first for moves with copy + delete as fallback across volumes. Copying the items themselves is
+//! [`super::transfer_copy`].
 
-use super::copy::{CopyError, clear_readonly, copy_file};
-use super::remove::remove_tree;
 use super::scan::{Totals, is_link, totals};
-use super::{Conflict, OpContext, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
+use super::{Conflict, FileIdentity, OpContext, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
 use crate::control::Control;
 use crate::dir_reader::meta_from_std;
+use crate::i18n::t;
 use crate::naming::{unique_name, unique_os_name};
 use std::fs::{self, Metadata};
 use std::io;
@@ -25,12 +25,12 @@ pub fn run(
         sizes.iter().fold(Totals::default(), |a, t| Totals { bytes: a.bytes + t.bytes, items: a.items + t.items });
     progress.set_totals(total.bytes, total.items);
     progress.set_phase(Phase::Running);
-    let mut t = Transfer { moving: request.kind == OpKind::Move, ctx, control, progress, outcome, for_all: None };
+    let mut transfer = Transfer::new(request.kind == OpKind::Move, ctx, control, progress, outcome);
     for (src, size) in request.sources.iter().zip(sizes) {
         if control.checkpoint().is_err() {
             break;
         }
-        t.top_level(src, target, size);
+        transfer.top_level(src, target, size);
     }
 }
 
@@ -44,44 +44,61 @@ pub fn copy_as(pairs: &[(PathBuf, PathBuf)], ctx: &OpContext, control: &Control,
         sizes.iter().fold(Totals::default(), |a, t| Totals { bytes: a.bytes + t.bytes, items: a.items + t.items });
     progress.set_totals(total.bytes, total.items);
     progress.set_phase(Phase::Running);
-    let mut t = Transfer { moving: false, ctx, control, progress, outcome: &mut outcome, for_all: None };
+    let mut transfer = Transfer::new(false, ctx, control, progress, &mut outcome);
     for ((src, dest), size) in pairs.iter().zip(sizes) {
         if control.checkpoint().is_err() {
             break;
         }
-        t.top_level_as(src, dest, size);
+        transfer.top_level_as(src, dest, size);
     }
     outcome
 }
 
-struct Transfer<'a> {
-    moving: bool,
-    ctx: &'a OpContext,
-    control: &'a Control,
-    progress: &'a Progress,
-    outcome: &'a mut OpOutcome,
-    /// Decision chosen with "for all".
-    for_all: Option<Resolution>,
+/// The identities of a target folder and of the folders above it.
+struct FolderIds {
+    folder: PathBuf,
+    own: Option<FileIdentity>,
+    chain: Vec<FileIdentity>,
 }
 
-impl Transfer<'_> {
+pub(super) struct Transfer<'a> {
+    pub(super) moving: bool,
+    pub(super) ctx: &'a OpContext,
+    pub(super) control: &'a Control,
+    pub(super) progress: &'a Progress,
+    pub(super) outcome: &'a mut OpOutcome,
+    /// Decision chosen with "for all".
+    for_all: Option<Resolution>,
+    /// Of the target folder asked about last (one per operation, except for copies to new names).
+    folder_ids: Option<FolderIds>,
+}
+
+impl<'a> Transfer<'a> {
+    fn new(
+        moving: bool,
+        ctx: &'a OpContext,
+        control: &'a Control,
+        progress: &'a Progress,
+        outcome: &'a mut OpOutcome,
+    ) -> Self {
+        Transfer { moving, ctx, control, progress, outcome, for_all: None, folder_ids: None }
+    }
+
     fn top_level(&mut self, src: &Path, target: &Path, size: Totals) {
-        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, crate::i18n::t("Not found")) };
+        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("Not found")) };
         let Some(name) = src.file_name() else {
-            return self.outcome.error(src, crate::i18n::t("Cannot copy or move a root folder"));
+            return self.outcome.error(src, t("Cannot copy or move a root folder"));
         };
-        let case = self.ctx.case;
-        if meta.is_dir() && case.is_under(target, src) {
-            return self.outcome.error(src, crate::i18n::t("Cannot copy or move a folder into itself"));
+        if self.inside_itself(src, &meta, target) {
+            return self.outcome.error(src, t("Cannot copy or move a folder into itself"));
         }
-        let same_folder = src.parent().is_some_and(|p| case.path_key(p) == case.path_key(target));
-        if same_folder {
+        if self.same_folder(src, target) {
             if self.moving {
                 self.done(size); // moving into its own folder does nothing
                 return;
             }
             let dest = unique_os_name(target, &name.to_owned(), meta.is_dir(), " - Copy");
-            if self.copy_tree(src, &dest, &meta) || dest.exists() {
+            if self.copy_tree(src, &dest, &meta) || dest.symlink_metadata().is_ok() {
                 self.outcome.created.push(dest);
             }
             return;
@@ -90,27 +107,71 @@ impl Transfer<'_> {
     }
 
     fn top_level_as(&mut self, src: &Path, dest: &Path, size: Totals) {
-        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, crate::i18n::t("Not found")) };
+        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("Not found")) };
         let case = self.ctx.case;
         let (Some(folder), Some(name)) = (dest.parent().filter(|p| p.is_dir()), dest.file_name()) else {
             self.done(size);
-            return self.outcome.error(src, crate::i18n::t("Target folder not found"));
+            return self.outcome.error(src, t("Target folder not found"));
         };
         if case.path_key(src) == case.path_key(dest) {
             let dest = unique_os_name(folder, &name.to_owned(), meta.is_dir(), " - Copy");
-            if self.copy_tree(src, &dest, &meta) || dest.exists() {
+            if self.copy_tree(src, &dest, &meta) || dest.symlink_metadata().is_ok() {
                 self.outcome.created.push(dest);
             }
             return;
         }
-        if meta.is_dir() && case.is_under(dest, src) {
+        if self.inside_itself(src, &meta, folder) {
             self.done(size);
-            return self.outcome.error(src, crate::i18n::t("Cannot copy or move a folder into itself"));
+            return self.outcome.error(src, t("Cannot copy or move a folder into itself"));
         }
         self.item(src, dest, &meta, Some(size));
     }
 
-    fn done(&self, size: Totals) {
+    /// The identities of `folder` and its parents, read once per target folder.
+    fn folder_ids(&mut self, folder: &Path) -> &FolderIds {
+        if self.folder_ids.as_ref().is_none_or(|ids| ids.folder != folder) {
+            let files = &self.ctx.files;
+            // The folders above where `folder` really is, not above a link that leads there.
+            let real = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+            let chain = real.ancestors().filter_map(|a| files.identity(a)).collect();
+            self.folder_ids = Some(FolderIds { folder: folder.to_path_buf(), own: files.identity(folder), chain });
+        }
+        self.folder_ids.as_ref().expect("set above")
+    }
+
+    /// The folder `src` would be copied into `folder` inside itself: by the path's text, or because `folder` leads
+    /// into `src` through a link.
+    fn inside_itself(&mut self, src: &Path, meta: &Metadata, folder: &Path) -> bool {
+        if !meta.is_dir() {
+            return false;
+        }
+        if self.ctx.case.is_under(folder, src) {
+            return true;
+        }
+        if is_link(meta) {
+            return false;
+        }
+        self.ctx.files.identity(src).is_some_and(|id| self.folder_ids(folder).chain.contains(&id))
+    }
+
+    /// `target` is the folder `src` lies in, by the path's text or reached through a link.
+    fn same_folder(&mut self, src: &Path, target: &Path) -> bool {
+        let Some(parent) = src.parent() else { return false };
+        let case = self.ctx.case;
+        if case.path_key(parent) == case.path_key(target) {
+            return true;
+        }
+        let own = self.folder_ids(target).own;
+        own.is_some() && self.ctx.files.identity(parent) == own
+    }
+
+    /// Both paths lead to one file or folder (a hard link, a link in the path, a link to the other one).
+    fn same_item(&self, a: &Path, b: &Path) -> bool {
+        let files = &self.ctx.files;
+        files.identity(a).is_some_and(|id| files.identity(b) == Some(id))
+    }
+
+    pub(super) fn done(&self, size: Totals) {
         self.progress.add_bytes(size.bytes);
         self.progress.add_items(size.items);
     }
@@ -121,12 +182,17 @@ impl Transfer<'_> {
         let Ok(dest_meta) = dest.symlink_metadata() else {
             return self.transfer_new(src, dest, meta, size);
         };
+        if self.same_item(src, dest) {
+            // Replacing would destroy the only copy; merging would walk the folder into itself.
+            self.done(size.unwrap_or_else(|| totals(src, self.control)));
+            return self.outcome.error(src, t("Source and target are the same item"));
+        }
         if meta.is_dir() && !is_link(meta) && dest_meta.is_dir() && !is_link(&dest_meta) {
             return self.merge(src, dest);
         }
         if meta.is_dir() != dest_meta.is_dir() {
             self.done(size.unwrap_or_else(|| totals(src, self.control)));
-            return self.outcome.error(src, "A file and a folder have the same name");
+            return self.outcome.error(src, t("A file and a folder have the same name"));
         }
         let conflict = Conflict {
             source: src.to_path_buf(),
@@ -137,12 +203,12 @@ impl Transfer<'_> {
         let Some(resolution) = self.decide(&conflict) else { return };
         match resolution {
             Resolution::Skip => self.done(size.unwrap_or(Totals { bytes: meta.len(), items: 1 })),
-            Resolution::Replace => self.file(src, dest, meta, true),
+            Resolution::Replace => self.file(src, dest, meta, Some(&dest_meta)),
             Resolution::KeepBoth => {
                 let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let free = unique_name(dest.parent().unwrap_or(dest), &name, false, "");
-                self.file(src, &free, meta, false);
-                if !self.moving && free.exists() {
+                self.file(src, &free, meta, None);
+                if !self.moving && free.symlink_metadata().is_ok() {
                     self.outcome.created.push(free);
                 }
             }
@@ -189,10 +255,7 @@ impl Transfer<'_> {
                 self.outcome.created.push(dest.to_path_buf());
             }
         } else if copied {
-            self.delete_source(src);
-            if src.symlink_metadata().is_err() {
-                self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
-            }
+            self.delete_source(src, dest);
         }
     }
 
@@ -215,96 +278,6 @@ impl Transfer<'_> {
         }
         if self.moving {
             let _ = fs::remove_dir(src); // only succeeds when everything was moved
-        }
-    }
-
-    /// One file onto `dest` (`replace`: overwrite).
-    fn file(&mut self, src: &Path, dest: &Path, meta: &Metadata, replace: bool) {
-        if self.moving {
-            if replace {
-                clear_readonly(dest);
-            }
-            match fs::rename(src, dest) {
-                Ok(()) => {
-                    self.done(Totals { bytes: meta.len(), items: 1 });
-                    self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
-                    return;
-                }
-                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.outcome.error(src, e.to_string()),
-                Err(_) => {}
-            }
-        }
-        match copy_file(src, dest, replace, self.control, self.progress) {
-            Ok(()) => {
-                self.progress.add_items(1);
-                if self.moving {
-                    self.delete_source(src);
-                    if src.symlink_metadata().is_err() {
-                        self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
-                    }
-                }
-            }
-            Err(CopyError::Cancelled) => {}
-            Err(CopyError::Io(e)) => self.outcome.error(src, e.to_string()),
-        }
-    }
-
-    /// Copies `src` (file or folder) to the new path `dest`; true if everything was copied.
-    fn copy_tree(&mut self, src: &Path, dest: &Path, meta: &Metadata) -> bool {
-        if self.control.is_cancelled() {
-            return false;
-        }
-        self.progress.set_current(src);
-        if is_link(meta) && src.metadata().is_ok_and(|m| m.is_dir()) {
-            self.progress.add_items(1);
-            self.outcome.error(src, crate::i18n::t("Linked folder (junction/symlink) – skipped"));
-            return false;
-        }
-        if !meta.is_dir() {
-            return match copy_file(src, dest, false, self.control, self.progress) {
-                Ok(()) => {
-                    self.progress.add_items(1);
-                    true
-                }
-                Err(CopyError::Cancelled) => false,
-                Err(CopyError::Io(e)) => {
-                    self.outcome.error(src, e.to_string());
-                    false
-                }
-            };
-        }
-        if let Err(e) = fs::create_dir(dest) {
-            self.outcome.error(dest, e.to_string());
-            return false;
-        }
-        self.progress.add_items(1);
-        let entries = match fs::read_dir(src) {
-            Ok(entries) => entries,
-            Err(e) => {
-                self.outcome.error(src, e.to_string());
-                return false;
-            }
-        };
-        let mut all = true;
-        for entry in entries.filter_map(Result::ok) {
-            let path = entry.path();
-            all &= match path.symlink_metadata() {
-                Ok(m) => self.copy_tree(&path, &dest.join(entry.file_name()), &m),
-                Err(e) => {
-                    self.outcome.error(&path, e.to_string());
-                    false
-                }
-            };
-        }
-        let _ = filetime::set_file_mtime(dest, filetime::FileTime::from_last_modification_time(meta));
-        all
-    }
-
-    fn delete_source(&mut self, src: &Path) {
-        let mut errors = OpOutcome::default();
-        if !remove_tree(src, self.control, None, &mut errors) {
-            let detail = errors.errors.first().map_or_else(String::new, |e| e.message.clone());
-            self.outcome.error(src, crate::tf!("Copied, but source not deleted: {}", detail));
         }
     }
 }

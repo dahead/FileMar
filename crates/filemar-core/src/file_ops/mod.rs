@@ -8,11 +8,16 @@
 //! - A folder is never copied or moved into itself or a subfolder of itself.
 //! - Moving tries a rename first and falls back to copy + delete across volumes.
 //! - Existing folders are merged; existing files are a conflict (replace, skip, keep both).
-//! - Linked folders are never entered: delete removes only the link, copy skips it.
+//! - Links are never followed: delete removes only the link, copy makes a link to the same target.
+//! - Pipes, sockets and devices are not copied; each is reported.
+//! - A file is never copied onto itself (the same file by another path or a hard link); replacing writes the new
+//!   file under a temporary name first, so a cancelled or failed copy leaves the old file as it was.
+//! - What the file system keeps with a file travels with it through the platform's [`Files`].
 
 pub mod attrs;
 mod conflict;
 mod copy;
+mod files;
 mod job;
 pub mod links;
 mod new_item;
@@ -20,11 +25,14 @@ mod progress;
 mod remove;
 pub(crate) mod scan;
 mod transfer;
+mod transfer_copy;
 
 pub use conflict::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
     same_content,
 };
+pub use copy::{CopyError, copy_data};
+pub use files::{FileIdentity, Files, PortableFiles, Tick};
 pub use job::{Job, JobResult};
 pub use new_item::{create_item, new_item_job};
 pub use progress::{Phase, Progress, ProgressSnapshot};
@@ -79,6 +87,7 @@ impl Trash for NoTrash {
 pub struct OpContext {
     pub case: PathCase,
     pub trash: Arc<dyn Trash>,
+    pub files: Arc<dyn Files>,
     pub conflicts: Arc<dyn ConflictHandler>,
 }
 
@@ -136,7 +145,7 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
             Some(target) => transfer::run(request, target, ctx, control, progress, &mut outcome),
             None => outcome.error(Path::new(""), crate::i18n::t("No target folder")),
         },
-        OpKind::Delete => remove::delete(&request.sources, control, progress, &mut outcome),
+        OpKind::Delete => remove::delete(&request.sources, &*ctx.files, control, progress, &mut outcome),
         OpKind::Trash => remove::trash(&request.sources, ctx, control, progress, &mut outcome),
     }
     outcome.cancelled = control.is_cancelled();

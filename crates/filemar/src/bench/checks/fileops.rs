@@ -1,7 +1,7 @@
 //! `FILEMAR_BENCH_ONLY=fileops`: file operations end to end through the process' operation list (as the windows
 //! start them): copy with identical content, conflicts (skip / replace for all, keep both, content comparison),
 //! copy into the same folder and into itself; pause, cancel, unreadable files, move and merge, delete and trash
-//! ([`super::fileops_more`]). Test data in `<temp>/filemar-optest`, removed at the end.
+//! ([`super::fileops_more`]), the copy engine's rules ([`super::fileops_engine`]). Test data in `<temp>/filemar-optest`, removed at the end.
 
 use super::super::check::{Env, Flow, act, step};
 use super::fs_util::{self, Rng, digest};
@@ -262,6 +262,7 @@ pub fn steps() -> Vec<super::super::check::StepFn<State>> {
             e.check("Copy a folder into itself: an error instead of an endless loop", count == 1, text);
         }),
     ];
+    steps.extend(super::fileops_engine::steps());
     steps.extend(super::fileops_more::steps());
     steps
 }

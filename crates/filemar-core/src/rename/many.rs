@@ -88,7 +88,8 @@ mod tests {
         assert_eq!(entries.len(), 2);
         let trash: std::sync::Arc<dyn crate::file_ops::Trash> = std::sync::Arc::new(crate::file_ops::NoTrash);
         let attrs = crate::file_ops::attrs::NoAttributes;
-        let undone = crate::undo::undo(undo.as_ref().unwrap(), PathCase::Sensitive, &trash, &attrs, None);
+        let files: std::sync::Arc<dyn crate::file_ops::Files> = std::sync::Arc::new(crate::file_ops::PortableFiles);
+        let undone = crate::undo::undo(undo.as_ref().unwrap(), PathCase::Sensitive, &trash, &files, &attrs, None);
         assert!(undone.errors.is_empty(), "{:?}", undone.errors);
         assert_eq!(fs::read_to_string(d.join("one/a")).unwrap(), "A");
         assert_eq!(fs::read_to_string(d.join("two/c")).unwrap(), "C");

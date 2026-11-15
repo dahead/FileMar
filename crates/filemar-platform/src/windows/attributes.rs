@@ -15,7 +15,7 @@ use windows::core::PCWSTR;
 
 /// The attributes `SetFileAttributesW` accepts (read-only, hidden, system, archive, temporary, offline, not
 /// content indexed); the others (directory, reparse point, …) are not passed back.
-const SETTABLE: u32 = 0x3127;
+pub(super) const SETTABLE: u32 = 0x3127;
 
 pub struct WindowsAttributes;
 

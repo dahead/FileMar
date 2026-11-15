@@ -1,7 +1,7 @@
 use super::*;
 use crate::file_ops::attrs::tests::FakeAttributes;
 use crate::file_ops::attrs::{AttrState, Attributes, HIDDEN, NoAttributes, READONLY};
-use crate::file_ops::{NoTrash, Trash};
+use crate::file_ops::{Files, NoTrash, PortableFiles, Trash};
 use crate::folder_colors::{FolderColors, Rgb};
 use crate::paths::PathCase;
 use std::collections::HashMap;
@@ -11,6 +11,10 @@ use std::sync::{Arc, Mutex};
 
 fn no_trash() -> Arc<dyn Trash> {
     Arc::new(NoTrash)
+}
+
+fn files() -> Arc<dyn Files> {
+    Arc::new(PortableFiles)
 }
 
 /// A trash in a folder: items are renamed into it and back (newest first per original path).
@@ -46,7 +50,7 @@ impl Trash for DirTrash {
 }
 
 fn revert(entry: &UndoEntry, trash: &Arc<dyn Trash>, attrs: &dyn Attributes) -> Reverted {
-    undo(entry, PathCase::Sensitive, trash, attrs, None)
+    undo(entry, PathCase::Sensitive, trash, &files(), attrs, None)
 }
 
 /// Undo, then redo: the redo step brings back the state after the operation, and gives the undo step again.
@@ -80,7 +84,9 @@ fn undo_rename_moves_colors_back() {
     let mut colors = FolderColors::new(PathCase::Sensitive);
     colors.set(&d.join("new"), Some(Rgb(1, 2, 3)));
     let entry = UndoEntry::Rename { folder: d.to_path_buf(), pairs: vec![("old".into(), "new".into())] };
-    assert!(undo(&entry, PathCase::Sensitive, &no_trash(), &NoAttributes, Some(&mut colors)).errors.is_empty());
+    assert!(
+        undo(&entry, PathCase::Sensitive, &no_trash(), &files(), &NoAttributes, Some(&mut colors)).errors.is_empty()
+    );
     assert!(d.join("old").is_dir());
     assert_eq!(colors.get(&d.join("old")), Some(Rgb(1, 2, 3)));
 }

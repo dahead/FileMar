@@ -4,7 +4,7 @@
 use super::UndoEntry;
 use crate::control::Control;
 use crate::file_ops::attrs::Attributes;
-use crate::file_ops::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution, Trash};
+use crate::file_ops::{self, Files, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;
 use std::io;
@@ -23,6 +23,7 @@ pub struct Reverted {
 struct Env<'a> {
     case: PathCase,
     trash: &'a Arc<dyn Trash>,
+    files: &'a Arc<dyn Files>,
     attrs: &'a dyn Attributes,
     colors: Option<&'a mut FolderColors>,
     errors: Vec<(PathBuf, String)>,
@@ -33,10 +34,11 @@ pub fn undo(
     entry: &UndoEntry,
     case: PathCase,
     trash: &Arc<dyn Trash>,
+    files: &Arc<dyn Files>,
     attrs: &dyn Attributes,
     colors: Option<&mut FolderColors>,
 ) -> Reverted {
-    let mut env = Env { case, trash, attrs, colors, errors: Vec::new() };
+    let mut env = Env { case, trash, files, attrs, colors, errors: Vec::new() };
     let redo = env.revert(entry).filter(|e| !e.is_empty());
     Reverted { errors: env.errors, redo }
 }
@@ -102,7 +104,7 @@ impl Env<'_> {
     fn moves(&mut self, pairs: &[(PathBuf, PathBuf)]) -> UndoEntry {
         let mut back = Vec::new();
         for (from, to) in pairs.iter().rev() {
-            match move_back(to, from, self.case, self.trash) {
+            match move_back(to, from, self.case, self.trash, self.files) {
                 Ok(()) => {
                     if let Some(c) = self.colors.as_deref_mut() {
                         c.move_path(to, from);
@@ -117,7 +119,13 @@ impl Env<'_> {
 }
 
 /// Moves `current` back to `original` (rename, or copy + delete across volumes). Never overwrites.
-fn move_back(current: &Path, original: &Path, case: PathCase, trash: &Arc<dyn Trash>) -> io::Result<()> {
+fn move_back(
+    current: &Path,
+    original: &Path,
+    case: PathCase,
+    trash: &Arc<dyn Trash>,
+    files: &Arc<dyn Files>,
+) -> io::Result<()> {
     if original.symlink_metadata().is_ok() {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::i18n::t("The original name is taken")));
     }
@@ -130,7 +138,8 @@ fn move_back(current: &Path, original: &Path, case: PathCase, trash: &Arc<dyn Tr
         Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {}
         other => return other,
     }
-    let ctx = OpContext { case, trash: trash.clone(), conflicts: Arc::new(FixedDecision(Resolution::Skip)) };
+    let conflicts = Arc::new(FixedDecision(Resolution::Skip));
+    let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts };
     let request =
         OpRequest { kind: OpKind::Move, sources: vec![current.to_path_buf()], target: Some(parent.to_path_buf()) };
     let outcome = file_ops::run(&request, &ctx, &Control::new(), &Progress::default());

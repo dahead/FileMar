@@ -57,15 +57,18 @@ pub fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
     } else {
         std::os::windows::fs::symlink_file(target, link)
     };
-    result.map_err(|e| {
-        const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
-        if e.raw_os_error() == Some(ERROR_PRIVILEGE_NOT_HELD) {
-            io::Error::new(
-                e.kind(),
-                filemar_core::i18n::t("Windows creates symbolic links only in Developer Mode or as administrator"),
-            )
-        } else {
-            e
-        }
-    })
+    result.map_err(symlink_error)
+}
+
+/// The error of creating a symbolic link, with the way out when Windows refuses for lack of the privilege.
+pub fn symlink_error(e: io::Error) -> io::Error {
+    const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
+    if e.raw_os_error() == Some(ERROR_PRIVILEGE_NOT_HELD) {
+        io::Error::new(
+            e.kind(),
+            filemar_core::i18n::t("Windows creates symbolic links only in Developer Mode or as administrator"),
+        )
+    } else {
+        e
+    }
 }

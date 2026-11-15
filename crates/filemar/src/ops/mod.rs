@@ -132,7 +132,8 @@ impl Operations {
                 (std::sync::Arc::new(FixedDecision(resolution)) as std::sync::Arc<_>, None)
             }
         };
-        let ctx = OpContext { case: self.case, trash: self.platform.trash(), conflicts };
+        let (trash, files) = (self.platform.trash(), self.platform.files());
+        let ctx = OpContext { case: self.case, trash, files, conflicts };
         let text = spec.text(self.platform.capabilities().trash_name);
         let job = match spec.start(ctx, self.platform) {
             Ok(job) => job,

@@ -254,7 +254,7 @@ needs it.
 - [x] `5737750` Terminal cd: no injection through folder names, no cd into a running program (0.6).
 - [x] `4b3f63e` + `164819c` Git: a repository's configuration starts no programs; items inside untracked folders are
   marked – applied to filemar's built-in Git (core `git`, `list/git.rs`).
-- [ ] `941b65c` Copy engine: same file, replace by temporary name, permissions, links, attributes, reflink (1).
+- [x] `941b65c` Copy engine: same file, replace by temporary name, permissions, links, attributes, reflink (1).
 - [ ] `a77383b` Settings: an unknown value costs its field only, atomic save, import asks and keeps a copy (2.1).
 - [ ] `c762136` One path for folder changes: tree, picker, drag volumes, thumbnails, selection, eject (2.2).
 - [ ] `0d699cc` Archives: unreadable items reported, names differing by case, links and executable bits in tar,

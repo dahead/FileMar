@@ -16,6 +16,9 @@ mod trash_folder;
 mod types;
 mod virtual_folders;
 
+#[cfg(test)]
+mod files_tests;
+
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
@@ -54,6 +57,9 @@ pub trait Platform: Send + Sync {
     /// Fast native folder enumeration with full attributes.
     fn dir_reader(&self) -> Arc<dyn DirReader>;
     fn trash(&self) -> Arc<dyn Trash>;
+    /// What copying, moving and deleting need from the file system: file identity, a copy that keeps what the
+    /// file system stores with a file, links as links (`filemar_core::file_ops::Files`).
+    fn files(&self) -> Arc<dyn filemar_core::file_ops::Files>;
     /// Where the content of the trash item `id` lies (Windows: the id is that path; Linux: `files/` next to the
     /// `info/*.trashinfo` the id names).
     fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf;

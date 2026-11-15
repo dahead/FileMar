@@ -3,7 +3,12 @@ use std::fs;
 use std::sync::Mutex;
 
 fn ctx(resolution: Resolution) -> OpContext {
-    OpContext { case: PathCase::Sensitive, trash: Arc::new(NoTrash), conflicts: Arc::new(FixedDecision(resolution)) }
+    OpContext {
+        case: PathCase::Sensitive,
+        trash: Arc::new(NoTrash),
+        files: Arc::new(PortableFiles),
+        conflicts: Arc::new(FixedDecision(resolution)),
+    }
 }
 
 fn run_op(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, ctx: &OpContext) -> OpOutcome {
@@ -88,12 +93,9 @@ fn conflicts() {
     assert!(out.created.is_empty());
     run_op(OpKind::Copy, &[src.join("a.txt")], Some(&dst), &ctx(Resolution::KeepBoth));
     assert_eq!(read(&dst.join("a (2).txt")), "A");
-    let mut perms = fs::metadata(dst.join("a.txt")).unwrap().permissions();
-    perms.set_readonly(true);
-    fs::set_permissions(dst.join("a.txt"), perms).unwrap();
     let out = run_op(OpKind::Move, &[src.join("a.txt")], Some(&dst), &ctx(Resolution::Replace));
     assert!(out.errors.is_empty(), "{}", out.errors_text());
-    assert_eq!(read(&dst.join("a.txt")), "A", "replaces read-only targets");
+    assert_eq!(read(&dst.join("a.txt")), "A");
     fs::write(dst.join("dir"), "a file named like the folder").unwrap();
     let out = run_op(OpKind::Copy, &[src.join("dir")], Some(&dst), &ctx(Resolution::Replace));
     assert_eq!(out.errors[0].message, "A file and a folder have the same name");
@@ -106,7 +108,7 @@ fn conflict_dialog_through_a_channel() {
     fs::write(src.join("z.txt"), "Z").unwrap();
     fs::write(dst.join("z.txt"), "old").unwrap();
     let (handler, requests) = channel_handler();
-    let ctx = OpContext { case: PathCase::Sensitive, trash: Arc::new(NoTrash), conflicts: handler };
+    let ctx = OpContext { conflicts: handler, ..ctx(Resolution::Skip) };
     let request = OpRequest {
         kind: OpKind::Copy,
         sources: vec![src.join("a.txt"), src.join("z.txt")],
@@ -124,7 +126,7 @@ fn conflict_dialog_through_a_channel() {
 
     // Closing the dialog (dropping the reply) cancels.
     let (handler, requests) = channel_handler();
-    let ctx = OpContext { case: PathCase::Sensitive, trash: Arc::new(NoTrash), conflicts: handler };
+    let ctx = OpContext { conflicts: handler, ..self::ctx(Resolution::Skip) };
     let request =
         OpRequest { kind: OpKind::Copy, sources: vec![src.join("dir/b.txt")], target: Some(src.join("dir/sub")) };
     fs::write(src.join("dir/sub/b.txt"), "x").unwrap();
@@ -136,9 +138,6 @@ fn conflict_dialog_through_a_channel() {
 #[test]
 fn delete_and_trash() {
     let (_d, src, _dst) = setup();
-    let mut perms = fs::metadata(src.join("dir/b.txt")).unwrap().permissions();
-    perms.set_readonly(true);
-    fs::set_permissions(src.join("dir/b.txt"), perms).unwrap();
     let out = run_op(OpKind::Delete, &[src.join("dir")], None, &ctx(Resolution::Skip));
     assert!(out.errors.is_empty(), "{}", out.errors_text());
     assert_eq!(out.deleted, [src.join("dir")]);
@@ -198,7 +197,7 @@ fn links_are_not_followed() {
     let (_d, src, dst) = setup();
     std::os::unix::fs::symlink(src.join("dir"), src.join("link")).unwrap();
     let out = run_op(OpKind::Copy, &[src.join("link")], Some(&dst), &ctx(Resolution::Skip));
-    assert_eq!(out.errors[0].message, "Linked folder (junction/symlink) – skipped");
+    assert_eq!(out.errors[0].message, "Link (symlink/junction) – skipped", "without a platform");
     let out = run_op(OpKind::Delete, &[src.join("link")], None, &ctx(Resolution::Skip));
     assert!(out.errors.is_empty());
     assert!(!src.join("link").exists());
@@ -239,4 +238,59 @@ fn copy_to_new_names() {
     assert_eq!(out.created, created);
     assert_eq!(out.errors.len(), 2, "into itself, missing folder: {}", out.errors_text());
     assert_eq!(progress.snapshot().fraction(), 1.0);
+}
+
+/// Replacing writes the new file next to the old one first: a copy that is cancelled or fails leaves the old file.
+#[test]
+fn a_cancelled_replace_keeps_the_old_file() {
+    let (_d, src, dst) = setup();
+    fs::write(dst.join("a.txt"), "old").unwrap();
+    /// Cancels the operation at the first chunk of a copy.
+    struct CancelInTheMiddle(Control);
+    impl Files for CancelInTheMiddle {
+        fn copy_file(
+            &self,
+            src: &Path,
+            dst: &Path,
+            meta: &fs::Metadata,
+            _keep_created: bool,
+            tick: &mut Tick,
+        ) -> Result<(), CopyError> {
+            self.0.cancel();
+            PortableFiles.copy_file(src, dst, meta, false, tick)
+        }
+    }
+    let control = Control::new();
+    let c = OpContext { files: Arc::new(CancelInTheMiddle(control.clone())), ..ctx(Resolution::Replace) };
+    let request = OpRequest { kind: OpKind::Copy, sources: vec![src.join("a.txt")], target: Some(dst.clone()) };
+    let out = run(&request, &c, &control, &Progress::default());
+    assert!(out.cancelled && out.errors.is_empty(), "{}", out.errors_text());
+    assert_eq!(read(&dst.join("a.txt")), "old");
+    assert_eq!(fs::read_dir(&dst).unwrap().count(), 1, "no temporary file is left");
+
+    /// Fails every copy.
+    struct Broken;
+    impl Files for Broken {
+        fn copy_file(&self, _: &Path, _: &Path, _: &fs::Metadata, _: bool, _: &mut Tick) -> Result<(), CopyError> {
+            Err(CopyError::Io(std::io::Error::other("read error")))
+        }
+    }
+    let c = OpContext { files: Arc::new(Broken), ..ctx(Resolution::Replace) };
+    let out = run_op(OpKind::Move, &[src.join("dir/b.txt")], Some(&dst), &c);
+    assert!(out.errors.is_empty(), "a move on one volume renames: {}", out.errors_text());
+    let out = run_op(OpKind::Copy, &[src.join("a.txt")], Some(&dst), &c);
+    assert_eq!(out.errors.len(), 1);
+    assert_eq!(read(&dst.join("a.txt")), "old");
+}
+
+/// The portable copy keeps the permissions (the platforms' own copies are tested in `filemar-platform`).
+#[test]
+fn the_portable_copy_keeps_the_read_only_flag() {
+    let (_d, src, dst) = setup();
+    let mut perms = fs::metadata(src.join("a.txt")).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(src.join("a.txt"), perms).unwrap();
+    let out = run_op(OpKind::Copy, &[src.join("a.txt")], Some(&dst), &ctx(Resolution::Skip));
+    assert!(out.errors.is_empty(), "{}", out.errors_text());
+    assert!(fs::metadata(dst.join("a.txt")).unwrap().permissions().readonly());
 }
