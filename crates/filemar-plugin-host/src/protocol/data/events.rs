@@ -107,10 +107,12 @@ pub enum Event {
         paths: Vec<String>,
         focused: String,
     },
+    /// The input, size, focus, visibility or motion of a canvas surface.
+    Canvas(super::CanvasEvent),
 }
 
 impl Event {
-    /// The `EVENT_*` flag of the event.
+    /// The `EVENT_*` flag of the event; of a canvas's event its `EVENT_CANVAS_*` kind, which is no flag.
     pub fn flag(&self) -> u32 {
         use filemar_plugin_api::abi::*;
         match self {
@@ -135,12 +137,14 @@ impl Event {
             Event::SurfaceChanged { .. } => EVENT_SURFACE_CHANGED,
             Event::SurfaceButton { .. } => EVENT_SURFACE_BUTTON,
             Event::SurfaceSelection { .. } => EVENT_SURFACE_SELECTION,
+            // No flag: a kind of its own.
+            Event::Canvas(event) => event.input.kind(),
         }
     }
 
-    /// Answers and settings reach the plugin without a subscription.
+    /// Answers, settings and surface events reach the plugin without a subscription.
     pub fn always(&self) -> bool {
-        self.flag() & filemar_plugin_api::abi::EVENT_SUBSCRIBED == 0
+        matches!(self, Event::Canvas(_)) || self.flag() & filemar_plugin_api::abi::EVENT_SUBSCRIBED == 0
     }
 }
 

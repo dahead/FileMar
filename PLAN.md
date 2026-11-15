@@ -17,7 +17,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
-| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) and the plugin deciding filemar's UI in its roots (26.11: its commands, commands taken over, items for its levels only, submenus and drop-downs, nodes as favorites) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.11 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; surfaces (26.12: views of the list area, pages of the preview pane and panes of the navigation pane holding nodes or docked controls with an editor and buttons) done, checked on Linux (headless sway), a look at it on a real display and Windows left; next 26.13 (canvas: views drawn by plugins); sub-phases up to 26.15, one at a time |
+| 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) and the plugin deciding filemar's UI in its roots (26.11: its commands, commands taken over, items for its levels only, submenus and drop-downs, nodes as favorites) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.11 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; surfaces (26.12: views of the list area, pages of the preview pane and panes of the navigation pane holding nodes or docked controls with an editor and buttons) and canvases (26.13: surfaces the plugin draws with display lists, hit areas that are filemar's items, input as events) done, checked on Linux (headless sway), a look at them on a real display and Windows left; next 26.14 (runtime: own process, shared memory); sub-phases up to 26.15, one at a time |
 | 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
 
 ## Rules for all work
@@ -396,27 +396,34 @@ run. `EVENT_SURFACE_SHOWN` / `EVENT_SURFACE_HIDDEN` say where surfaces show. Lef
 - [ ] A look at it on a real display: a node view with columns, a tree in the navigation pane, the editor filling a
   view, the row of pages in the preview pane.
 - [ ] Check it on Windows (VM) with the self-test group `plugins`.
-- [ ] 26.13 needs more event kinds than the `EVENT_*` flags have bits left (one, `1 << 31`): the canvas's input
-  events get kinds of their own beyond the flags (only always-delivered events need no flag).
 
 ### 26.13 – Canvas: views drawn by plugins
 
-- [ ] Canvas content of a surface: `canvas_present(surface, &DisplayList)` – rectangle (fill, border, radius), line /
-  polyline, filled polygon, text (size, alignment, theme font), image (icon or RGBA), clip, 2D transform (pan / zoom
-  without a new list), opacity; colors as `Color { light, dark }` or a theme role (text, accent, selection,
-  background). Each element is a type of its own with its fields.
-- [ ] 3D stays in the plugin: it projects its scene onto 2D polygons and sorts them by depth (FSN: three visible faces
-  per block, platforms, connecting lines, labels); no 3D engine in filemar.
-- [ ] Hit areas: an element may carry a hit id, the address of a node or a real path, and a tooltip; filemar shows
-  the tooltip, the context menu for that address (the full menu for real files, the profile's for nodes), activates
-  / enters on double click and takes part in the selection.
-- [ ] Input to the plugin: pointer (down, up, move, wheel, drag, modifiers, hit id), keys while focused (filemar's
-  shortcuts first), size and scale, focus, visibility (a hidden tab stops animating), reduced motion – one event
-  type each.
-- [ ] Animation: the plugin sends frames at its own pace; filemar paints only the newest and nothing while none
-  comes; a limit of elements per frame keeps frames < 4 ms (logged when exceeded).
-- [ ] A full-size image element lets a plugin render with an engine of its own (wgpu offscreen, software).
-- [ ] The same canvas in the preview pane comes with the surface's place, not as a call of its own.
+Done in the ABI (`abi::canvas`, `abi::canvas_events`), the SDK (`canvas`, `host/canvas.rs`), the host (IPC revision
+28) and filemar (`plugins/surfaces/canvas.rs`, `surface/canvas/`, `app/canvas_targets.rs`), with unit tests and the
+self-test with the fixture's root `memcanvas://`: a third content of a surface (`SURFACE_CANVAS`, `FmCanvasContent`
+with `CANVAS_HOVER`), shown in each of the three places of 26.12. `canvas_present(surface, window, &FmDisplayList)`
+for one window or every window: items of a type each – rectangle (fill, border, radius), line, filled polygon (with a
+border), text (size, alignment, filemar's or the monospace font), icon (the plugin's or `filemar:link`), image –
+and items that cover the next `count` items – clip, transform (pan / zoom: dx, dy, scale), opacity; colors are
+references to the theme's roles or to the list's palette of `{ light, dark }`; at most 100,000 items and 1,000,000
+points, refused above; filemar paints the newest list only and at most 20,000 drawing elements of it (the rest
+logged in the plugin's log, once per list). `canvas_transform` moves a named transform without a new list;
+`canvas_image` hands over images by id (64 per canvas) that image elements show – a plugin rendering with an
+engine of its own shows its frames this way. Hit areas (`FmCanvasHit`: id, target, tooltip): the item's shape (a
+line's within 3 pixels) under its clips; the topmost answers. A target (a node's path or a real path) makes the
+item filemar's: a click selects it (Ctrl adds or removes; an accent frame; `EVENT_SURFACE_SELECTION`), a double
+click opens it as the list opens it, the context menu is the node's in its level or the menu of real files and
+folders. Input as events of kinds of their own beyond the flags (`EVENT_CANVAS_*`, always delivered): pointer
+down / up / move (moves while a button is held, with `CANVAS_HOVER` also while none is), wheel, keys down / up
+(filemar's shortcuts first), size and scale, focus, visibility per window (a hidden tab stops it), reduced
+motion. 3D stays in the plugin (the fixture projects its blocks itself). Left:
+
+- [ ] A look at it on a real display: the fixture's blocks with their borders, labels and the clipped text, the
+  accent frame of selected items, the tooltip of a block, the faded icon and image, the preview pane's canvas.
+- [ ] Check it on Windows (VM) with the self-test group `plugins`.
+- [ ] Measure a frame of a list with 20,000 elements on real hardware (< 4 ms); move the conversion of large images
+  (`canvas_image`, RGBA to the GPU's order on the UI thread) to a worker if it shows there.
 
 ### 26.14 – Runtime: own process, shared memory
 

@@ -174,7 +174,8 @@ fn deliver_struct(running: &Running, event: &Event) -> bool {
         | Event::SurfaceHidden { .. }
         | Event::SurfaceChanged { .. }
         | Event::SurfaceButton { .. }
-        | Event::SurfaceSelection { .. } => super::surface_events::deliver(event, &send).unwrap_or(false),
+        | Event::SurfaceSelection { .. }
+        | Event::Canvas(_) => super::surface_events::deliver(event, &send).unwrap_or(false),
     }
 }
 
@@ -243,7 +244,8 @@ fn deliver_all_in_one(running: &Running, event: &Event) -> bool {
         | Event::SurfaceHidden { .. }
         | Event::SurfaceChanged { .. }
         | Event::SurfaceButton { .. }
-        | Event::SurfaceSelection { .. } => return false,
+        | Event::SurfaceSelection { .. }
+        | Event::Canvas(_) => return false,
     }
     // SAFETY: a live plugin table; `raw` and every string it points to live for the call; calls are serialized
     // because only this thread calls the plugin.

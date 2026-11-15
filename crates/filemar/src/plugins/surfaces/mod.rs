@@ -1,9 +1,11 @@
 //! The surfaces plugins registered (API 0.9, `abi::surface`): what they show themselves as a view of the list
 //! area, a page of the preview pane or a pane of the navigation pane. Which surfaces go with a list is [`for_list`]:
 //! around real folders those for folders, in a level of a plugin's root those its profile names. The values of the
-//! widget surfaces' controls are [`widgets`], the children of the node surfaces [`nodes`]; where windows show
+//! widget surfaces' controls are [`widgets`], the children of the node surfaces [`nodes`], what the canvases show
+//! [`canvas`]; where windows show
 //! surfaces, for the plugins' events, is [`shown`]. The windows draw them (`crate::surface`, `app/surfaces.rs`).
 
+pub mod canvas;
 pub mod nodes;
 pub mod shown;
 pub mod widgets;
@@ -52,6 +54,7 @@ pub fn set(plugin: &str, surface: Surface) {
         widgets::reset(&key, controls);
     }
     nodes::forget(&key);
+    canvas::forget(&key);
     let def = Arc::new(Def { key, surface });
     write(|t| match t.iter_mut().find(|d| d.key == def.key) {
         Some(known) => *known = def,
@@ -70,6 +73,7 @@ pub fn remove(plugin: &str, ids: Option<&[String]>) {
     for key in removed {
         widgets::forget(&key);
         nodes::forget(&key);
+        canvas::forget(&key);
     }
 }
 
@@ -79,6 +83,7 @@ pub fn clear() {
     for def in all {
         widgets::forget(&def.key);
         nodes::forget(&def.key);
+        canvas::forget(&def.key);
     }
 }
 

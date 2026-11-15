@@ -252,6 +252,8 @@ impl Root {
                 let entries = self.surface_menu(plugin, nodes, cx);
                 self.open_menu(entries, *at, window, cx);
             }
+            SurfaceEvent::OpenTarget(path) => self.plugin_open(path.clone(), window, cx),
+            SurfaceEvent::TargetMenu { targets, at } => self.canvas_target_menu(targets.clone(), *at, window, cx),
         }
     }
 
@@ -276,7 +278,12 @@ impl Root {
 
     /// The context menu of nodes of a surface: Open (a container also in a new tab), the plugin's entries for
     /// their types, Properties.
-    fn surface_menu(&self, plugin: &str, nodes: &[(String, String)], cx: &mut Context<Self>) -> Vec<MenuEntry> {
+    pub(super) fn surface_menu(
+        &self,
+        plugin: &str,
+        nodes: &[(String, String)],
+        cx: &mut Context<Self>,
+    ) -> Vec<MenuEntry> {
         let entity = cx.entity();
         let paths: Vec<PathBuf> = nodes.iter().map(|(path, _)| PathBuf::from(path)).collect();
         let Some(first) = paths.first().cloned() else { return Vec::new() };

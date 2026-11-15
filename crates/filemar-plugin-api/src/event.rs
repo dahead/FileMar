@@ -1,6 +1,8 @@
 //! The events a Rust plugin gets in [`crate::Plugin::event`].
 
 use crate::abi::{self, FmEvent, FmStr, FmStrList, Growable, read_struct};
+use crate::canvas::Point;
+use crate::canvas_event::{Buttons, Modifiers, PointerButton};
 use crate::{DialogId, OperationId, Pane, ProgressId};
 use std::ffi::c_void;
 
@@ -87,8 +89,48 @@ pub enum Event<'a> {
     /// The user pressed the button `button` of a widget surface in `window` (API 0.9), with the values of the
     /// surface's controls as `(control id, value)`; read one with [`Event::value`].
     SurfaceButton { surface: &'a str, window: &'a str, button: &'a str, values: Vec<(&'a str, &'a str)> },
-    /// The selection of a node surface changed (API 0.9): the paths of the selected nodes and the focused one.
+    /// The selection of a node surface changed (API 0.9): the paths of the selected nodes and the focused one; of
+    /// a canvas the targets of its selected items and the one clicked last.
     SurfaceSelection { surface: &'a str, window: &'a str, paths: Vec<&'a str>, focused: Option<&'a str> },
+    /// A mouse button went down over a canvas (API 0.9) at `at` (the canvas's logical pixels, before any
+    /// transform), over the topmost item with the hit id `hit` (0: none); `clicks` 2 for a double click.
+    CanvasPointerDown {
+        surface: &'a str,
+        window: &'a str,
+        at: Point,
+        button: PointerButton,
+        clicks: u32,
+        modifiers: Modifiers,
+        hit: u64,
+    },
+    /// A mouse button went up after it went down over a canvas (API 0.9).
+    CanvasPointerUp {
+        surface: &'a str,
+        window: &'a str,
+        at: Point,
+        button: PointerButton,
+        modifiers: Modifiers,
+        hit: u64,
+    },
+    /// The pointer moved over a canvas (API 0.9): while a button is held, and with
+    /// [`crate::CanvasSurface::hover`] while none is.
+    CanvasPointerMove { surface: &'a str, window: &'a str, at: Point, buttons: Buttons, modifiers: Modifiers, hit: u64 },
+    /// The wheel or the touchpad scrolled over a canvas (API 0.9), by `dx` / `dy` logical pixels (a positive `dy`
+    /// scrolls the content down).
+    CanvasWheel { surface: &'a str, window: &'a str, at: Point, dx: f32, dy: f32, modifiers: Modifiers, hit: u64 },
+    /// A key went down while a canvas has the keyboard and filemar has no shortcut for it (API 0.9): its name as
+    /// filemar's shortcuts write it (`"a"`, `"enter"`, `"left"`) and the text it types (may be empty).
+    CanvasKeyDown { surface: &'a str, window: &'a str, key: &'a str, text: &'a str, modifiers: Modifiers, repeat: bool },
+    /// A key went up while a canvas has the keyboard (API 0.9).
+    CanvasKeyUp { surface: &'a str, window: &'a str, key: &'a str, modifiers: Modifiers },
+    /// A canvas's size in logical pixels and its scale (physical pixels per logical pixel) in a window (API 0.9).
+    CanvasSize { surface: &'a str, window: &'a str, width: f32, height: f32, scale: f32 },
+    /// A canvas got or lost the keyboard (API 0.9).
+    CanvasFocus { surface: &'a str, window: &'a str, focused: bool },
+    /// A canvas started or stopped showing in a window (API 0.9): stop animating where it shows nowhere.
+    CanvasVisibility { surface: &'a str, window: &'a str, visible: bool },
+    /// Whether a canvas should show changes at once instead of animating them (API 0.9).
+    CanvasMotion { surface: &'a str, window: &'a str, reduced: bool },
 }
 
 /// Why a [`Event::Folder`] came.
@@ -270,7 +312,7 @@ impl<'a> Event<'a> {
                 }
                 abi::EVENT_NODE_RELEASED => Event::NodeReleased { path: s(of::<abi::FmNodeReleasedEvent>(raw)?.path)? },
                 abi::EVENT_SURFACE_SHOWN..=abi::EVENT_SURFACE_SELECTION => return surface_event(kind, raw),
-                _ => return None,
+                _ => return crate::canvas_event::read(kind, raw),
             })
         }
     }

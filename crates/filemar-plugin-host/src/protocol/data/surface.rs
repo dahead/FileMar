@@ -25,6 +25,8 @@ pub enum SurfaceContent {
     Nodes { node: String, profile: String, tree: bool },
     /// Controls, top to bottom.
     Widgets(Vec<FormField>),
+    /// A canvas the plugin draws; `hover`: the pointer's moves come while no button is held too.
+    Canvas { hover: bool },
 }
 
 // The ranges of number controls are finite (checked when they are read), so equality is total.

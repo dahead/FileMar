@@ -5,6 +5,7 @@
 
 mod actions;
 mod answer;
+mod canvas;
 mod folder;
 mod form;
 mod general;
@@ -36,7 +37,7 @@ pub use ops_types::*;
 pub use per_place::{FileTypes, MenuPlace};
 pub use secrets::wipe;
 pub use select::{Select, SelectIn, SelectItems, SelectMode, SelectionInfo};
-pub use surface::{NodeLayout, NodeSurface, Surface, SurfaceContent, SurfacePlace, SurfaceTargets};
+pub use surface::{CanvasSurface, NodeLayout, NodeSurface, Surface, SurfaceContent, SurfacePlace, SurfaceTargets};
 pub use tabs::{TabAction, WindowAction};
 pub use target::*;
 pub use types::*;

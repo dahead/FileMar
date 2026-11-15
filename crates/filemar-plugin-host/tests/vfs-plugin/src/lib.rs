@@ -37,7 +37,12 @@
 //!
 //! 26.12 ([`surface`]): the root `memsurf://` and the plugin's surfaces – a view of nodes and one of controls with
 //! an editor and a button, a tree in the navigation pane and a page of the preview pane.
+//!
+//! 26.13 ([`canvas`]): the root `memcanvas://` with a canvas view the plugin draws – a small scene of blocks with
+//! hit areas that are nodes and a real folder, answering the user's input with new lists, a moved transform and
+//! an animation – and a canvas page of the preview pane around real folders.
 
+mod canvas;
 mod db;
 mod files;
 mod form;
@@ -80,6 +85,7 @@ impl Plugin for Vfs {
         xfer::register(&host).map_err(e)?;
         ui::register(&host).map_err(e)?;
         surface::register(&host).map_err(e)?;
+        canvas::register(&host).map_err(e)?;
         Ok(Vfs { host, work: form::Work::default() })
     }
 
@@ -110,6 +116,7 @@ impl Plugin for Vfs {
             other
                 if recut::event(&self.host, other)
                     || ops::event(&self.host, other)
+                    || canvas::event(&self.host, other)
                     || surface::event(&self.host, other) => {}
             other => fs::event(&self.host, other),
         }
@@ -123,6 +130,7 @@ impl Plugin for Vfs {
             xfer::ROOT => xfer::children(request),
             ui::ROOT => ui::children(request),
             surface::ROOT => surface::children(request),
+            canvas::ROOT => canvas::children(request),
             _ => fs::children(&self.host, request),
         }
     }
@@ -132,6 +140,7 @@ impl Plugin for Vfs {
             db::ROOT => db::describe(request),
             ops::ROOT | xfer::ROOT | ui::ROOT => Answer::Now(Description::default()),
             surface::ROOT => surface::describe(request),
+            canvas::ROOT => canvas::describe(request),
             _ => fs::describe(&self.host, request),
         }
     }
@@ -150,6 +159,7 @@ impl Plugin for Vfs {
             look::ROOT => look::stat(request),
             ops::ROOT => ops::stat(request),
             xfer::ROOT => xfer::stat(request),
+            canvas::ROOT => canvas::stat(request),
             _ => stream::stat(&self.host, request),
         }
     }

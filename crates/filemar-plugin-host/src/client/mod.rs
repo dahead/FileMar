@@ -19,13 +19,13 @@ mod supervisor;
 pub use jobs::{JobControl, JobMsg};
 
 pub use crate::protocol::{
-    Action, Address, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, Cell, Clipboard, Column, CommandInfo,
-    Contribution, Description, Dialog, DocImage, DocLine, Event, Field, FileAsk, FileOperation, FolderData, FolderPart,
-    FormField, IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo, ListRef, LogLevel, MENU_DROPDOWN,
-    MENU_NODES, Mark, Menu, NodeList, NodeListInfo, NodeParts, NodeRec, NodeType, Offers, OwnedValue, Profile,
-    ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry,
-    Span, StatusItem, Surface, SurfaceContent, TabAction, TabInfo, Takeover, Text, Theme, TrashItem, VIRTUAL_CACHE,
-    Value, VirtualFolder, WindowInfo,
+    Action, Address, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, CanvasEvent, CanvasInput, CanvasPixels,
+    Cell, Clipboard, Column, CommandInfo, Contribution, Description, Dialog, DocImage, DocLine, Event, Field, FileAsk,
+    FileOperation, FolderData, FolderPart, FormField, IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo,
+    ListRef, LogLevel, MENU_DROPDOWN, MENU_NODES, Mark, Menu, NodeList, NodeListInfo, NodeParts, NodeRec, NodeType,
+    Offers, OwnedValue, Profile, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select,
+    SelectionInfo, Setting, SidebarEntry, Span, StatusItem, Surface, SurfaceContent, TabAction, TabInfo, Takeover,
+    Text, Theme, TrashItem, VIRTUAL_CACHE, Value, VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::Manifest;

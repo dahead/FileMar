@@ -6,6 +6,7 @@
 
 mod actions;
 mod args;
+mod canvas;
 mod file_answers;
 mod folder_parts;
 mod folders;
@@ -328,6 +329,9 @@ impl HostContext {
             surface_set_value: surface::surface_set_value,
             surface_set_enabled: surface::surface_set_enabled,
             surface_set_error: surface::surface_set_error,
+            canvas_present: canvas::canvas_present,
+            canvas_transform: canvas::canvas_transform,
+            canvas_image: canvas::canvas_image,
         }
     }
 

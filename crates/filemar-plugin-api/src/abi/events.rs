@@ -25,6 +25,8 @@
 //! | [`EVENT_SURFACE_BUTTON`] | [`super::FmSurfaceButtonEvent`] |
 //! | [`EVENT_SURFACE_SELECTION`] | [`super::FmSurfaceSelectionEvent`] |
 //!
+//! The events of canvas surfaces have kinds of their own that are no flags ([`super::canvas_events`]).
+//!
 //! A plugin built for API 0.8 gets every event as one [`FmEvent`] through [`super::FmPluginApi::event`], and
 //! [`EVENT_OPERATION`], [`EVENT_OPERATION_PROGRESS`] and [`EVENT_PROGRESS`] instead of the job events.
 

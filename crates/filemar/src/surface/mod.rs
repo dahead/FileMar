@@ -1,9 +1,11 @@
 //! A plugin's surface in one window (API 0.9, `abi::surface`): the children of a node as a list or a tree
-//! ([`nodes`]), or docked controls with a text editor and buttons ([`widgets`]). One entity per surface and window;
+//! ([`nodes`]), docked controls with a text editor and buttons ([`widgets`]), or a canvas the plugin draws
+//! ([`canvas`]). One entity per surface and window;
 //! the window places it – as a view of the list area, a page of the preview pane or a pane of the navigation pane
 //! (`app/surfaces.rs`) – and carries out what it asks for ([`SurfaceEvent`]).
 
 mod bench;
+mod canvas;
 mod nodes;
 mod widgets;
 
@@ -29,11 +31,16 @@ pub enum SurfaceEvent {
     OpenInNewTab(PathBuf),
     /// The context menu of the selected nodes (path, node type) at `at`.
     Menu { nodes: Vec<(String, String)>, at: Point<Pixels> },
+    /// Open the target of a canvas's item as the list opens it: a node or a real file or folder.
+    OpenTarget(PathBuf),
+    /// The context menu of the targets of a canvas's selected items at `at`.
+    TargetMenu { targets: Vec<PathBuf>, at: Point<Pixels> },
 }
 
 enum Body {
     Nodes(nodes::NodePane),
     Widgets(widgets::WidgetPane),
+    Canvas(canvas::CanvasPane),
 }
 
 pub struct SurfaceView {
@@ -54,6 +61,7 @@ impl Focusable for SurfaceView {
 
 impl SurfaceView {
     pub fn new(def: Arc<Def>, window_id: String, window: &mut Window, cx: &mut Context<Self>) -> SurfaceView {
+        let focus = cx.focus_handle();
         let body = match &def.surface.content {
             SurfaceContent::Nodes { node, profile, tree } => {
                 Body::Nodes(nodes::NodePane::new(def.key.clone(), node.clone(), profile.clone(), *tree))
@@ -61,8 +69,9 @@ impl SurfaceView {
             SurfaceContent::Widgets(controls) => {
                 Body::Widgets(widgets::WidgetPane::new(def.key.clone(), controls, window, cx))
             }
+            SurfaceContent::Canvas { hover } => Body::Canvas(canvas::CanvasPane::new(*hover)),
         };
-        SurfaceView { def, window: window_id, focus: cx.focus_handle(), body }
+        SurfaceView { def, window: window_id, focus, body }
     }
 
     /// Shown as a view of the list area (with columns), else in a pane.
@@ -79,7 +88,7 @@ impl SurfaceView {
     pub fn focus_in(&self, window: &mut Window, cx: &mut App) {
         let first = match &self.body {
             Body::Widgets(w) => w.first_focus(cx),
-            Body::Nodes(_) => None,
+            Body::Nodes(_) | Body::Canvas(_) => None,
         };
         window.focus(&first.unwrap_or_else(|| self.focus.clone()), cx);
     }
@@ -91,15 +100,21 @@ impl Render for SurfaceView {
         let content = match self.body {
             Body::Nodes(_) => self.render_nodes(p, window, cx),
             Body::Widgets(_) => self.render_widgets(p, window, cx),
+            Body::Canvas(_) => self.render_canvas(window, cx),
         };
         div()
             .id("surface")
             .track_focus(&self.focus)
             .key_context("Surface")
             // Keys reach the focused element and what lies around it, so the nodes' keys are taken here.
-            .on_key_down(cx.listener(|this, e, window, cx| {
-                if matches!(this.body, Body::Nodes(_)) {
-                    this.nodes_key(e, window, cx);
+            .on_key_down(cx.listener(|this, e, window, cx| match this.body {
+                Body::Nodes(_) => this.nodes_key(e, window, cx),
+                Body::Canvas(_) => this.canvas_key(e, cx),
+                Body::Widgets(_) => {}
+            }))
+            .on_key_up(cx.listener(|this, e, _, cx| {
+                if matches!(this.body, Body::Canvas(_)) {
+                    this.canvas_key_up(e, cx);
                 }
             }))
             .size_full()

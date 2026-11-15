@@ -202,7 +202,7 @@ impl SurfaceView {
     pub(super) fn widgets(&mut self) -> &mut WidgetPane {
         match &mut self.body {
             super::Body::Widgets(pane) => pane,
-            super::Body::Nodes(_) => unreachable!("only a widget surface has controls"),
+            _ => unreachable!("only a widget surface has controls"),
         }
     }
 

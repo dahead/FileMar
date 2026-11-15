@@ -1,5 +1,6 @@
 //! The events of API 0.9's surfaces, each as its struct: where a surface shows, its controls' changes and buttons,
-//! and the selection of its nodes. Only plugins of 0.9 register surfaces, so no other version gets them.
+//! the selection of its nodes, and a canvas's events. Only plugins of 0.9 register surfaces, so no other version
+//! gets them.
 
 use crate::protocol::Event;
 use filemar_plugin_api::abi::{
@@ -68,6 +69,7 @@ pub(super) fn deliver(event: &Event, send: &dyn Fn(u32, *const c_void) -> bool) 
                 }
             )
         }
+        Event::Canvas(canvas) => return Some(super::canvas_events::deliver(canvas, send)),
         _ => return None,
     })
 }

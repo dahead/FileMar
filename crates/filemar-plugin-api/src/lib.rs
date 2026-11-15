@@ -33,6 +33,8 @@
 
 pub mod abi;
 mod ask;
+pub mod canvas;
+mod canvas_event;
 mod event;
 mod export;
 mod file;
@@ -44,6 +46,7 @@ mod node_ops;
 mod provide;
 mod request;
 
+pub use canvas_event::{Buttons, Modifiers, PointerButton};
 pub use event::{AppEvent, Event, FolderReason, JobResult, OperationResult};
 pub use export::{Invocation, Plugin};
 pub use file::{
@@ -51,14 +54,14 @@ pub use file::{
     ViewerRequest,
 };
 pub use host::{
-    Align, ArchiveFormat, Attributes, Button, Clipboard, Color, Column, Command, CommandInfo, Conflict, Control,
-    ControlKind, Dialog, DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, FileOperation, FileTypes,
-    FolderData, Form, Host, Icon, Item, JobShow, Level, ListColumn, ListInfo, ListRef, LogLevel, Mark, MenuBarItem,
-    MenuBarMenu, MenuItem, MenuPlace, MenuTargets, NavTarget, NodeLayout, NodeListInfo, NodeSurface, OperationId,
-    OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId, Provider, ProviderKind, Search, SearchScope,
-    Select, SelectIn, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind, SidebarEntry, SidebarSection,
-    StatusItem, Surface, SurfaceContent, SurfacePlace, SurfaceTargets, TabAction, TabInfo, TabKind, TerminalPlace,
-    Theme, Toolbar, TrashId, TrashItem, View, VirtualFolder, WindowAction, WindowInfo, wipe,
+    Align, ArchiveFormat, Attributes, Button, CanvasSurface, Clipboard, Color, Column, Command, CommandInfo, Conflict,
+    Control, ControlKind, Dialog, DialogId, DialogState, DriveKinds, Error, Events, FavoriteKind, FileOperation,
+    FileTypes, FolderData, Form, Host, Icon, Item, JobShow, Level, ListColumn, ListInfo, ListRef, LogLevel, Mark,
+    MenuBarItem, MenuBarMenu, MenuItem, MenuPlace, MenuTargets, NavTarget, NodeLayout, NodeListInfo, NodeSurface,
+    OperationId, OperationOptions, Pane, PreviewPlace, ProgressFlags, ProgressId, Provider, ProviderKind, Search,
+    SearchScope, Select, SelectIn, SelectItems, SelectMode, SelectionInfo, Setting, SettingKind, SidebarEntry,
+    SidebarSection, StatusItem, Surface, SurfaceContent, SurfacePlace, SurfaceTargets, TabAction, TabInfo, TabKind,
+    TerminalPlace, Theme, Toolbar, TrashId, TrashItem, View, VirtualFolder, WindowAction, WindowInfo, wipe,
 };
 pub use level::{Menu, MenuEntry, Profile, Takeover};
 pub use node::{Address, Description, Field, FieldKind, Node, NodeChanges, NodeType, Role, Root, Value};

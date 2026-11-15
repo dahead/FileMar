@@ -82,6 +82,8 @@ pub struct State {
     pub vfs_xfer: super::plugins_vfs_stream::Report,
     /// Whether the preview pane was shown before the surface checks showed it ([`super::plugins_vfs_surface`]).
     pub surface_preview: bool,
+    /// Where the canvas checks found block `a` before its transform moved ([`super::plugins_vfs_canvas`]).
+    pub canvas_x: f32,
 }
 
 impl State {

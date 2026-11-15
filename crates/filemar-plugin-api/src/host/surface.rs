@@ -5,7 +5,7 @@
 use super::form::RawControls;
 use super::{Error, Host, check};
 use crate::Address;
-use crate::abi::{self, FmNodeContent, FmStr, FmSurface, FmWidgetContent};
+use crate::abi::{self, FmCanvasContent, FmNodeContent, FmStr, FmSurface, FmWidgetContent};
 use crate::host::Control;
 use std::ffi::c_void;
 
@@ -40,6 +40,13 @@ pub struct NodeSurface<'a> {
     pub layout: NodeLayout,
 }
 
+/// A canvas the plugin draws ([`crate::canvas`], [`Host::canvas_present`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CanvasSurface {
+    /// The pointer's moves come while no button is held too ([`crate::Event::CanvasPointerMove`]).
+    pub hover: bool,
+}
+
 /// What a surface holds.
 #[derive(Clone, Debug)]
 pub enum SurfaceContent<'a> {
@@ -48,6 +55,8 @@ pub enum SurfaceContent<'a> {
     /// Controls, top to bottom: those of a dialog, plus [`crate::ControlKind::Editor`] and
     /// [`crate::ControlKind::Button`]. Every control with a value is live.
     Widgets(&'a [Control<'a>]),
+    /// A canvas the plugin draws.
+    Canvas(CanvasSurface),
 }
 
 /// Around which lists a surface shows.
@@ -118,6 +127,15 @@ impl Host {
                 let raw = raw(abi::SURFACE_WIDGETS, (&raw const details).cast());
                 // SAFETY: valid table; the surface, the controls with their details and the strings live for the
                 // call.
+                check(unsafe { (self.api.register_surface)(self.api.host, &raw) })
+            }
+            SurfaceContent::Canvas(canvas) => {
+                let details = FmCanvasContent {
+                    size: size_of::<FmCanvasContent>(),
+                    flags: if canvas.hover { abi::CANVAS_HOVER } else { 0 },
+                };
+                let raw = raw(abi::SURFACE_CANVAS, (&raw const details).cast());
+                // SAFETY: valid table; the surface, its details and the strings live for the call.
                 check(unsafe { (self.api.register_surface)(self.api.host, &raw) })
             }
         }

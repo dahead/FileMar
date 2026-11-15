@@ -1,13 +1,14 @@
 //! API 0.9's surfaces: registering what a plugin shows itself – a view, a page of the preview pane or a pane of the
-//! navigation pane, holding nodes or controls – and keeping the controls of a widget surface up to date.
+//! navigation pane, holding nodes, controls or a canvas – and keeping the controls of a widget surface up to date.
 
 use super::form::has_value;
 use super::{HostContext, context, id, optional_id, read, status, text};
 use crate::protocol::{Action, Contribution, FormField, Surface, SurfaceContent};
 use filemar_core::secret::Secret;
 use filemar_plugin_api::abi::{
-    CONTROL_CHOICE, FmNodeContent, FmStatus, FmStr, FmSurface, FmWidgetContent, NODES_LIST, NODES_TREE,
-    SURFACE_CONTROLS_MAX, SURFACE_NAVIGATION_PANE, SURFACE_NODES, SURFACE_TARGETS_ALL, SURFACE_VIEW, SURFACE_WIDGETS,
+    CANVAS_FLAGS_ALL, CANVAS_HOVER, CONTROL_CHOICE, FmCanvasContent, FmNodeContent, FmStatus, FmStr, FmSurface,
+    FmWidgetContent, NODES_LIST, NODES_TREE, SURFACE_CANVAS, SURFACE_CONTROLS_MAX, SURFACE_NAVIGATION_PANE,
+    SURFACE_NODES, SURFACE_TARGETS_ALL, SURFACE_VIEW, SURFACE_WIDGETS,
 };
 use std::ffi::c_void;
 
@@ -46,6 +47,13 @@ unsafe fn content(ctx: &HostContext, content: u32, details: *const c_void) -> Re
                     .map_err(|e| if e == FmStatus::UNSUPPORTED { FmStatus::INVALID_ARGUMENT } else { e })?;
                 Ok(SurfaceContent::Widgets(controls))
             }
+            SURFACE_CANVAS => {
+                let c = read(details.cast::<FmCanvasContent>())?;
+                if c.flags & !CANVAS_FLAGS_ALL != 0 {
+                    return Err(FmStatus::INVALID_ARGUMENT);
+                }
+                Ok(SurfaceContent::Canvas { hover: c.flags & CANVAS_HOVER != 0 })
+            }
             _ => Err(FmStatus::INVALID_ARGUMENT),
         }
     }
@@ -78,6 +86,7 @@ pub(super) unsafe extern "C" fn register_surface(host: *mut c_void, surface: *co
                 targets: s.targets,
                 content: content(ctx, s.content, s.details)?,
             };
+            super::canvas::forget_images(ctx, &surface.id);
             ctx.register_or_replace(Contribution::Surface(surface), |c| matches!(c, Contribution::Surface(_)))
         })()
     })

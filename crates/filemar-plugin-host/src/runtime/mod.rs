@@ -2,6 +2,7 @@
 
 mod ask;
 mod ask_file;
+mod canvas_events;
 mod events;
 mod host_api;
 mod loader;
@@ -212,6 +213,8 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
 mod api05_tests;
 #[cfg(test)]
 mod api_tests;
+#[cfg(test)]
+mod canvas_tests;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]

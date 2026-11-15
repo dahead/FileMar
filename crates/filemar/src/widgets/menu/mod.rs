@@ -114,6 +114,11 @@ impl PopupMenu {
     }
 
     /// The highlighted entry, the open submenu's entry and its menu (self-test).
+    /// The entries, for the self-test.
+    pub fn bench_entries(&self) -> &[MenuEntry] {
+        &self.entries
+    }
+
     pub fn bench_state(&self) -> (Option<usize>, Option<(usize, Entity<PopupMenu>)>) {
         (self.hovered, self.sub.clone())
     }

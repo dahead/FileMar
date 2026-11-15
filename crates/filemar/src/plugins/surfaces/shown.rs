@@ -1,9 +1,10 @@
 //! Where the windows show surfaces, for the plugins' events (API 0.9): a surface that starts showing in a window, or
 //! whose list there shows another folder, is `EVENT_SURFACE_SHOWN`; one that no window shows any more is
-//! `EVENT_SURFACE_HIDDEN`, and the nodes kept for it are dropped.
+//! `EVENT_SURFACE_HIDDEN`, and the nodes kept for it are dropped. A canvas hears in addition where it starts and stops
+//! showing, window by window (`EVENT_CANVAS_VISIBILITY`).
 
 use super::Key;
-use filemar_plugin_host::client::Event;
+use filemar_plugin_host::client::{CanvasEvent, CanvasInput, Event, SurfaceContent};
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
@@ -28,15 +29,32 @@ pub fn window_shows(window: &str, now: Vec<(Key, String)>) -> Told {
         (old, hidden)
     });
     let mut told = Told::new();
+    let has = |list: &[(Key, String)], key: &Key| list.iter().any(|(k, _)| k == key);
     for (key, folder) in &now {
         if !old.iter().any(|(k, f)| k == key && f == folder) {
             let event =
                 Event::SurfaceShown { surface: key.id.clone(), window: window.to_owned(), folder: folder.clone() };
             told.push((key.plugin.clone(), event));
         }
+        if !has(&old, key) {
+            told.extend(visibility(key, window, true));
+        }
+    }
+    for (key, _) in old.iter().filter(|(key, _)| !has(&now, key)) {
+        told.extend(visibility(key, window, false));
     }
     told.extend(hidden.into_iter().map(hide));
     told
+}
+
+/// A canvas starts or stops showing in `window`; `None` for other surfaces.
+fn visibility(key: &Key, window: &str, visible: bool) -> Option<(String, Event)> {
+    let def = super::get(key)?;
+    matches!(def.surface.content, SurfaceContent::Canvas { .. }).then(|| {
+        let input = CanvasInput::Visibility(visible);
+        let event = CanvasEvent { surface: key.id.clone(), window: window.to_owned(), input };
+        (key.plugin.clone(), Event::Canvas(event))
+    })
 }
 
 /// Window `window` closed: the surfaces only it showed are hidden.

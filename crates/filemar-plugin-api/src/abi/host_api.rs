@@ -477,6 +477,30 @@ pub struct FmHostApi {
     /// a control has an error.
     pub surface_set_error:
         unsafe extern "C" fn(host: *mut c_void, surface: FmStr, control: FmStr, text: FmStr) -> FmStatus,
+    // ---- Canvases (API 0.9, [`canvas`]): `surface` is a canvas surface of the plugin's (`NOT_FOUND`: none);
+    // `window` the id of a window ([`FmWindowInfo::id`]) or empty for every window that shows it ----
+    /// What the canvas shows from now on: in `window`, or in every window (empty; replaces what was shown in
+    /// each). `INVALID_ARGUMENT`: a kind, color, count or value the list cannot have, more than
+    /// [`CANVAS_ITEMS_MAX`] items or [`CANVAS_POINTS_MAX`] points; `NOT_FOUND`: an icon that is not registered.
+    pub canvas_present:
+        unsafe extern "C" fn(host: *mut c_void, surface: FmStr, window: FmStr, list: *const FmDisplayList) -> FmStatus,
+    /// Moves and scales the items of the transform `transform` ([`FmCanvasTransform::id`]) of the shown list,
+    /// without a new list: pan and zoom. A new list brings its own values again. `INVALID_ARGUMENT`: `scale` not
+    /// above 0 or a value that is no number.
+    pub canvas_transform: unsafe extern "C" fn(
+        host: *mut c_void,
+        surface: FmStr,
+        window: FmStr,
+        transform: FmStr,
+        dx: f32,
+        dy: f32,
+        scale: f32,
+    ) -> FmStatus,
+    /// Hands over the image `image` of the canvas (every window), replacing one of the same id – the lists that
+    /// show it are painted again; null `data`: removes it. `INVALID_ARGUMENT`: a size of 0 or above
+    /// [`IMAGE_MAX_SIZE`], or more than [`CANVAS_IMAGES_MAX`] images.
+    pub canvas_image:
+        unsafe extern "C" fn(host: *mut c_void, surface: FmStr, image: FmStr, data: *const FmImage) -> FmStatus,
 }
 
 /// A file operation of API 0.9 ([`ops`]): what it works on, the options every operation takes (null: the

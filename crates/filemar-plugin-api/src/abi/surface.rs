@@ -8,7 +8,8 @@
 //! - **What** ([`FmSurface::content`]): nodes of the plugin ([`SURFACE_NODES`], [`FmNodeContent`]) – the children
 //!   of a node, as a list or a tree, with selection, activation, context menu and changes as in the list – or
 //!   widgets ([`SURFACE_WIDGETS`], [`FmWidgetContent`]): the controls of a dialog ([`super::FmControl`]) docked,
-//!   plus a text editor ([`super::CONTROL_EDITOR`]) and buttons ([`super::CONTROL_BUTTON`]).
+//!   plus a text editor ([`super::CONTROL_EDITOR`]) and buttons ([`super::CONTROL_BUTTON`]) – or a canvas the
+//!   plugin draws itself ([`SURFACE_CANVAS`], [`super::FmCanvasContent`], [`super::canvas`]).
 //! - **Around which lists** ([`FmSurface::targets`]): lists of real folders ([`SURFACE_FOLDERS`]) and the levels
 //!   of the plugin's own roots whose profile names the surface ([`SURFACE_ROOTS`], [`super::FmProfile::surfaces`]).
 //!   In those levels the profile decides the views: the plugin's views it names, and filemar's built-in views
@@ -43,6 +44,8 @@ pub const SURFACE_NAVIGATION_PANE: u32 = 3;
 pub const SURFACE_NODES: u32 = 1;
 /// Controls; [`FmSurface::details`] is an [`FmWidgetContent`].
 pub const SURFACE_WIDGETS: u32 = 2;
+/// A canvas the plugin draws ([`super::canvas`]); [`FmSurface::details`] is an [`super::FmCanvasContent`].
+pub const SURFACE_CANVAS: u32 = 3;
 
 /// [`FmSurface::targets`]: shown around lists of real folders (also search results and archives).
 pub const SURFACE_FOLDERS: u32 = 1 << 0;
@@ -66,9 +69,10 @@ pub struct FmSurface {
     pub icon: FmStr,
     /// `SURFACE_VIEW`, `SURFACE_PREVIEW_PANE` or `SURFACE_NAVIGATION_PANE`.
     pub place: u32,
-    /// `SURFACE_NODES` or `SURFACE_WIDGETS`.
+    /// `SURFACE_NODES`, `SURFACE_WIDGETS` or `SURFACE_CANVAS`.
     pub content: u32,
-    /// What the content needs: an [`FmNodeContent`] or an [`FmWidgetContent`], borrowed for the call.
+    /// What the content needs: an [`FmNodeContent`], an [`FmWidgetContent`] or an [`super::FmCanvasContent`],
+    /// borrowed for the call.
     pub details: *const c_void,
     /// `SURFACE_FOLDERS` and / or `SURFACE_ROOTS`; not 0.
     pub targets: u32,
@@ -160,15 +164,17 @@ pub struct FmSurfaceButtonEvent {
     pub values: FmStrList,
 }
 
-/// [`super::EVENT_SURFACE_SELECTION`]: the selection of a node surface changed.
+/// [`super::EVENT_SURFACE_SELECTION`]: the selection of a node surface, or of the items of a canvas that have a
+/// target ([`super::FmCanvasHit::target`]), changed.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmSurfaceSelectionEvent {
     pub size: usize,
     pub surface: FmStr,
     pub window: FmStr,
-    /// The paths of the selected nodes ([`super::FmHostApi::node_path`]).
+    /// The paths of the selected nodes ([`super::FmHostApi::node_path`]); of a canvas the targets of its selected
+    /// items.
     pub paths: FmStrList,
-    /// The focused node's path; empty: none.
+    /// The focused node's path (of a canvas the target clicked last); empty: none.
     pub focused: FmStr,
 }

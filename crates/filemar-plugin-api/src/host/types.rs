@@ -138,6 +138,7 @@ pub enum Align {
 
 /// A color for light and dark themes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Color {
     /// `0xAARRGGBB`; alpha 0: the theme's text color.
     pub light: u32,

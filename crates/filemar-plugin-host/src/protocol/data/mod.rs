@@ -4,6 +4,7 @@
 mod actions;
 mod ask;
 mod blob;
+mod canvas;
 mod contrib;
 mod events;
 mod info;
@@ -15,6 +16,7 @@ mod surface;
 pub use actions::*;
 pub use ask::*;
 pub use blob::Blob;
+pub use canvas::*;
 pub use contrib::*;
 pub use events::*;
 pub use info::*;

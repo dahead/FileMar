@@ -94,6 +94,15 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
         Action::SurfaceError { surface, control, text } => {
             super::surfaces::widgets::set_error(&surface_key(plugin, surface), &control, text);
         }
+        Action::CanvasPresent { surface, window, list } => {
+            super::surfaces::canvas::present(&surface_key(plugin, surface), &window, *list);
+        }
+        Action::CanvasTransform { surface, window, transform, dx, dy, scale } => {
+            super::surfaces::canvas::transform(&surface_key(plugin, surface), &window, &transform, [dx, dy, scale]);
+        }
+        Action::CanvasImage { surface, image, pixels } => {
+            super::surfaces::canvas::image(&surface_key(plugin, surface), &image, pixels);
+        }
     }
 }
 

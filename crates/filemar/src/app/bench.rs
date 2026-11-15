@@ -205,6 +205,11 @@ pub fn bench_shape(entries: &[crate::widgets::menu::MenuEntry]) -> Vec<String> {
 }
 
 impl Root {
+    /// The open popup menu as [`bench_shape`] shows it; empty: none is open.
+    pub fn bench_open_menu(&self, cx: &gpui::App) -> Vec<String> {
+        self.menu.as_ref().map(|(menu, _, _)| bench_shape(menu.read(cx).bench_entries())).unwrap_or_default()
+    }
+
     /// The list's context menu as [`bench_shape`] shows it.
     pub fn bench_list_menu(&self, window: &Window, cx: &mut Context<Self>) -> Vec<String> {
         bench_shape(&self.list_menu_entries(window, cx))

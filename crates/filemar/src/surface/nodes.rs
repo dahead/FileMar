@@ -180,7 +180,7 @@ impl SurfaceView {
     pub(super) fn pane(&mut self) -> &mut NodePane {
         match &mut self.body {
             super::Body::Nodes(pane) => pane,
-            super::Body::Widgets(_) => unreachable!("only a node surface has a node pane"),
+            _ => unreachable!("only a node surface has a node pane"),
         }
     }
 

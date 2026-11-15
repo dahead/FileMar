@@ -117,12 +117,18 @@
 //!   pages of the preview pane and panes of the navigation pane that show the plugin's nodes ([`PLACE_PANE`]) or
 //!   docked controls with a text editor and buttons ([`CONTROL_EDITOR`], [`CONTROL_BUTTON`]), live in both
 //!   directions, offered around real folders and in the levels whose profile names them
-//!   ([`FmProfile::surfaces`]).
+//!   ([`FmProfile::surfaces`]); canvases the plugin draws ([`canvas`], [`SURFACE_CANVAS`]): display lists of
+//!   rectangles, lines, polygons, text, icons and images with clips, transforms and opacities in theme colors
+//!   ([`FmHostApi::canvas_present`], [`FmHostApi::canvas_transform`], [`FmHostApi::canvas_image`]), hit areas that
+//!   are filemar's items, and their input, size, focus, visibility and motion as events of kinds without flags
+//!   ([`canvas_events`]).
 //!   The calls of 0.8 that these replace stay for the plugins of 0.8 until they are ported:
 //!   [`FmPluginApi::provide`] for providers and virtual folders ([`FmVirtualFolder`], [`DATA_ITEMS`],
 //!   [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
 
 pub mod actions;
+pub mod canvas;
+pub mod canvas_events;
 pub mod command;
 pub mod events;
 pub mod file;
@@ -151,6 +157,8 @@ mod plugin_api;
 
 pub use actions::*;
 pub use basic::{FmStatus, FmStr, FmStrList};
+pub use canvas::*;
+pub use canvas_events::*;
 pub use command::*;
 pub use elements::{Growable, elements, read_sized, read_struct};
 pub use events::*;

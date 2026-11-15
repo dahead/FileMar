@@ -147,6 +147,27 @@ pub enum Action {
         control: String,
         text: String,
     },
+    /// What a canvas surface shows in `window` (empty: every window).
+    CanvasPresent {
+        surface: String,
+        window: String,
+        list: Box<filemar_plugin_api::canvas::DisplayList>,
+    },
+    /// Moves and scales the items of a transform of the list shown in `window` (empty: every window).
+    CanvasTransform {
+        surface: String,
+        window: String,
+        transform: String,
+        dx: f32,
+        dy: f32,
+        scale: f32,
+    },
+    /// An image of a canvas surface; `None`: removed.
+    CanvasImage {
+        surface: String,
+        image: String,
+        pixels: Option<super::CanvasPixels>,
+    },
 }
 
 /// See `filemar_plugin_api::abi::FmFileOperation`; `id` is the plugin's handle for its events.

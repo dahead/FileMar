@@ -8,7 +8,7 @@ impl SurfaceView {
     pub fn bench_rows(&self) -> Vec<String> {
         match &self.body {
             Body::Nodes(pane) => pane.bench_rows(),
-            Body::Widgets(_) => Vec::new(),
+            Body::Widgets(_) | Body::Canvas(_) => Vec::new(),
         }
     }
 
