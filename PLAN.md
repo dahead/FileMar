@@ -247,7 +247,7 @@ needs it.
 - [x] `e2db685` Own memory on Windows from mimalloc's committed memory, not the process commit charge.
 
 **Review of 2026-11-12, stages 0–6**
-- [ ] `7320a66` Rubber band: the saved selection follows the item count (0.3).
+- [x] `7320a66` Rubber band: the saved selection follows the item count (0.3).
 - [ ] `658f79b` Text fields: AltGr types, Ctrl+Y stays in the field, long lines scroll (0.4).
 - [ ] `f7021e0` F5 / F6 for the second list are keymap commands (0.5); the tab menu's Refresh entry then shows its
   key from the keymap again (`shortcut_label_in`).
