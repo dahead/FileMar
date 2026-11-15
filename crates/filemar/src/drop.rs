@@ -6,7 +6,9 @@
 //!
 //! Effect rules (Explorer): nothing into one of the dragged folders, nothing into the folder the items come from
 //! (except a copy with Ctrl); Ctrl copies, Shift moves; otherwise items move within one drive and are copied to
-//! another one. Items inside a ZIP file are extracted on a worker when the drag starts and can only be copied.
+//! another one. Files from other programs are copied unless Shift is held: GPUI does not say which effects the source
+//! allows, and a source that only offers a copy (a viewer, a mail attachment) would lose its file. Items inside a
+//! ZIP file are extracted on a worker when the drag starts and can only be copied.
 //!
 //! The badge next to the pointer ("Move to Documents · 3 items") is the drag's view ([`DragBadge`]); it shows the
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
@@ -81,6 +83,8 @@ pub struct Drag {
     pub prepared: Option<Prepared>,
     volumes: Arc<Vec<PathBuf>>,
     case: PathCase,
+    /// Dragged in from another program ([`ExternalPaths`]): moved only with Shift.
+    external: bool,
 }
 
 /// Where a drop would go and what it would do.
@@ -125,7 +129,12 @@ fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
 impl Drag {
     pub fn new(paths: Arc<[PathBuf]>, cx: &App) -> Self {
         let case = crate::shared::Shared::get(cx).platform.path_case();
-        Drag { paths, dirs: Vec::new(), prepared: None, volumes: current_volumes(cx), case }
+        Drag { paths, dirs: Vec::new(), prepared: None, volumes: current_volumes(cx), case, external: false }
+    }
+
+    /// Files dragged in from another program.
+    pub fn external(paths: &ExternalPaths, cx: &App) -> Self {
+        Drag { external: true, ..Drag::new(paths.paths().into(), cx) }
     }
 
     /// The effect of dropping into `folder` with `keys` held.
@@ -154,7 +163,7 @@ impl Drag {
         match (keys.ctrl, keys.shift) {
             (true, _) => DropEffect::Copy,
             (false, true) => DropEffect::Move,
-            (false, false) if self.volume(first) == self.volume(folder) => DropEffect::Move,
+            (false, false) if !self.external && self.volume(first) == self.volume(folder) => DropEffect::Move,
             (false, false) => DropEffect::Copy,
         }
     }
@@ -223,7 +232,7 @@ pub fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>, highli
             over(&d, f1.as_ref().as_deref(), style, highlight, window)
         })
         .drag_over::<ExternalPaths>(move |style, paths, window, cx| {
-            let d = Drag::new(paths.paths().into(), cx);
+            let d = Drag::external(paths, cx);
             over(&d, f2.as_ref().as_deref(), style, highlight, window)
         })
         .on_drop::<FileDrag>(move |drag, window, cx| {
@@ -233,7 +242,7 @@ pub fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>, highli
         })
         .on_drop::<ExternalPaths>(move |paths, window, cx| {
             if let Some(folder) = f4.as_ref() {
-                let d = Drag::new(paths.paths().into(), cx);
+                let d = Drag::external(paths, cx);
                 drop_into(&d, folder.clone(), window, cx);
             }
         })
@@ -330,5 +339,30 @@ pub fn effect_label(effect: DropEffect, folder: &Path) -> Option<String> {
         DropEffect::Move => Some(filemar_core::tf!("Move to {}", name)),
         DropEffect::Link => Some(filemar_core::tf!("Create link in {}", name)),
         DropEffect::None => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn drag(paths: &[&str], external: bool) -> Drag {
+        let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+        let volumes = Arc::new(vec![PathBuf::from("/")]);
+        Drag { paths: paths.into(), dirs: Vec::new(), prepared: None, volumes, case: PathCase::Sensitive, external }
+    }
+
+    #[test]
+    fn a_drag_inside_filemar_moves_within_one_drive() {
+        let effect = drag(&["/home/a.txt"], false).effect_into(Path::new("/data"), DragKeys::default());
+        assert_eq!(effect, DropEffect::Move);
+    }
+
+    #[test]
+    fn files_from_other_programs_are_copied_within_one_drive() {
+        let d = drag(&["/tmp/attachment.pdf"], true);
+        assert_eq!(d.effect_into(Path::new("/data"), DragKeys::default()), DropEffect::Copy);
+        let shift = DragKeys { shift: true, ..DragKeys::default() };
+        assert_eq!(d.effect_into(Path::new("/data"), shift), DropEffect::Move);
     }
 }
