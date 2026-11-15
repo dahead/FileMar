@@ -1543,6 +1543,18 @@ msgstr[1] "File operations finished with {} errors"
 msgid "ops.from_to"
 msgstr "From {} to {}"
 
+msgid "ops.hidden_go_on_menu"
+msgstr "The operations go on in the background. Edit › Show file operations shows them again, where they can be cancelled."
+
+msgid "ops.hidden_go_on_status"
+msgstr "The operations go on in the background. Click them in the status bar to see them again or cancel them."
+
+msgid "ops.hidden_goes_on_menu"
+msgstr "The operation goes on in the background. Edit › Show file operations shows it again, where it can be cancelled."
+
+msgid "ops.hidden_goes_on_status"
+msgstr "The operation goes on in the background. Click the operations in the status bar to see it again or cancel it."
+
 msgid "ops.hide_list"
 msgstr "Hide list"
 

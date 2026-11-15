@@ -115,10 +115,27 @@ fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
         .on_click(move |_, _, cx| with_task(id, cx, Task::cancel));
     let hide = look::icon_button(("op-hide", id), Icon::Close, p)
         .tooltip(Tooltip::text(t("ops.hide_operation_goes")))
-        .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.hide(id)));
+        .on_click(move |_, _, cx| {
+            cx.update_global::<Operations, _>(|ops, _| ops.hide(id));
+            notice_hidden(1, cx);
+        });
     out.push(cancel.into_any_element());
     out.push(hide.into_any_element());
     out
+}
+
+/// After ✕ on cards of `running` operations that still run: a short notice in the status bar that they go on in the
+/// background and how to cancel them (without the status bar: through Edit › Show file operations).
+pub fn notice_hidden(running: usize, cx: &App) {
+    let status_bar = crate::shared::Shared::get(cx).settings.show_status_bar;
+    let text = match (running, status_bar) {
+        (0, _) => return,
+        (1, true) => t("ops.hidden_goes_on_status"),
+        (1, false) => t("ops.hidden_goes_on_menu"),
+        (_, true) => t("ops.hidden_go_on_status"),
+        (_, false) => t("ops.hidden_go_on_menu"),
+    };
+    crate::notice::post(text.to_owned(), false);
 }
 
 /// The secondary line: progress in numbers, the waiting decision, or how it ended.

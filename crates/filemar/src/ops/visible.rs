@@ -70,15 +70,18 @@ impl Operations {
         self.remove(id);
     }
 
-    /// ✕ on the summary card: every card of `window` goes, the operations go on.
-    pub fn hide_all(&mut self, window: &str) {
+    /// ✕ on the summary card: every card of `window` goes, the operations go on. Returns how many of them still run.
+    pub fn hide_all(&mut self, window: &str) -> usize {
         let shown_here = |t: &Task| t.card.as_deref() == Some(window);
         self.tasks.retain(|t| !(shown_here(t) && t.is_finished() && t.error_count() == 0));
+        let mut running = 0;
         for task in &mut self.tasks {
             if task.card.as_deref() == Some(window) {
                 task.card = None;
+                running += usize::from(!task.is_finished());
             }
         }
+        running
     }
 
     /// The pointer entered (`true`) or left the cards of `window`.

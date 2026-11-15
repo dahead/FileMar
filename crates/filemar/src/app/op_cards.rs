@@ -173,7 +173,10 @@ impl Root {
         let id = self.id.clone();
         let hide = look::icon_button("ops-hide-all", Icon::Close, p)
             .tooltip(Tooltip::text(t("ops.hide_operations_go")))
-            .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.hide_all(&id)));
+            .on_click(move |_, _, cx| {
+                let running = cx.update_global::<Operations, _>(|ops, _| ops.hide_all(&id));
+                card::notice_hidden(running, cx);
+            });
         let header = div().flex().items_center().gap(px(10.0)).child(fold).children(pause).child(more).child(hide);
         look::card(p)
             .child(header)

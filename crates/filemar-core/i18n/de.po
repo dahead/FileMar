@@ -1543,6 +1543,18 @@ msgstr[1] "Dateivorgänge mit {} Fehlern beendet"
 msgid "ops.from_to"
 msgstr "Von {} nach {}"
 
+msgid "ops.hidden_go_on_menu"
+msgstr "Die Vorgänge laufen im Hintergrund weiter. Bearbeiten › Dateivorgänge anzeigen zeigt sie wieder an, dort lassen sie sich auch abbrechen."
+
+msgid "ops.hidden_go_on_status"
+msgstr "Die Vorgänge laufen im Hintergrund weiter. Ein Klick auf sie in der Statusleiste zeigt sie wieder an, dort lassen sie sich auch abbrechen."
+
+msgid "ops.hidden_goes_on_menu"
+msgstr "Der Vorgang läuft im Hintergrund weiter. Bearbeiten › Dateivorgänge anzeigen zeigt ihn wieder an, dort lässt er sich auch abbrechen."
+
+msgid "ops.hidden_goes_on_status"
+msgstr "Der Vorgang läuft im Hintergrund weiter. Ein Klick auf die Vorgänge in der Statusleiste zeigt ihn wieder an, dort lässt er sich auch abbrechen."
+
 msgid "ops.hide_list"
 msgstr "Liste ausblenden"
 
