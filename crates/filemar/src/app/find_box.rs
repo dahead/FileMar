@@ -31,12 +31,14 @@ impl Root {
         });
         let subscription =
             cx.subscribe_in(&input, window, |root, _, e: &InputEvent, window, cx| root.find_event(e, window, cx));
+        let (filter, filter_subscription) = Self::new_filter_field(window, cx);
         FindUi {
             input,
             _subscription: subscription,
             placeholder_scope: Some(Scope::Folder),
+            filter,
+            _filter_subscription: filter_subscription,
             bar_hovered: false,
-            bar_pinned: false,
             bar: Anim::new(0.0),
         }
     }
@@ -197,6 +199,7 @@ impl Root {
     /// The scope menu of the magnifier button: "Search in" this folder, subfolders or file contents.
     fn open_scope_menu(&mut self, scope: Scope, e: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
+        let command_bar = self.command_bar_shown(cx);
         let mut entries = vec![MenuEntry::item(t("find.search_in"), |_, _| {}).enabled(false)];
         for s in [Scope::Folder, Scope::Subfolders, Scope::Contents] {
             let weak = weak.clone();
@@ -205,7 +208,10 @@ impl Root {
                     let _ = weak.update(cx, |root, cx| root.focus_search(s, window, cx));
                 })
                 .checked(s == scope)
-                .shortcut(Command::get(find::scope_command(s)).shortcut_label()),
+                .shortcut(match s {
+                    Scope::Folder => super::filter_field::folder_scope_shortcut(command_bar),
+                    _ => Command::get(find::scope_command(s)).shortcut_label(),
+                }),
             );
         }
         let at = point(e.position().x - px(14.0), e.position().y + px(14.0));

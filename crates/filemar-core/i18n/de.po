@@ -3001,11 +3001,11 @@ msgstr "Neue Shell (Rechtsklick: auswählen)"
 msgid "terminal.no_shell_found"
 msgstr "Keine Shell gefunden."
 
+msgid "toolbar.filter_folder"
+msgstr "Diesen Ordner nach Name, Größe, Datum und Typ filtern"
+
 msgid "toolbar.new_folder_text_document"
 msgstr "Neu: Ordner, Textdokument, Tab, Fenster"
-
-msgid "toolbar.quick_filters_size_date"
-msgstr "Schnellfilter: Größe, Datum, Typ"
 
 msgid "toolbar.settings"
 msgstr "Einstellungen"

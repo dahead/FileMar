@@ -34,7 +34,7 @@ impl FindState {
         FindState { scope, recursive, ..Default::default() }
     }
 
-    /// Whether the chips bar is worth showing: a filter, quick filter or search is active.
+    /// Whether the filter with its chips stays open: a filter, quick filter or search is active.
     pub fn is_active(&self) -> bool {
         !self.text.trim().is_empty() || !self.quick.is_empty()
     }

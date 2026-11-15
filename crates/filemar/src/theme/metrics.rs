@@ -177,8 +177,11 @@ pub const DIALOG_CLOSE_INSET: f32 = 8.0;
 pub const FIND_BOX_SHARE: f32 = 0.26;
 pub const FIND_BOX_MIN_WIDTH: f32 = 180.0;
 pub const FIND_BOX_MAX_WIDTH: f32 = 340.0;
-/// Row of quick filter chips below the navigation bar.
+/// Row of quick filter chips below the navigation bar (while the command bar is hidden).
 pub const CHIPS_BAR_HEIGHT: f32 = 36.0;
+/// The command bar's filter field when open, and the widest its chips get while they slide in beside it.
+pub const FILTER_FIELD_WIDTH: f32 = 200.0;
+pub const FILTER_CHIPS_MAX_WIDTH: f32 = 560.0;
 pub const CHIP_HEIGHT: f32 = 26.0;
 /// The accent line over the list with the focus while two lists are shown.
 pub const FOCUS_LINE: f32 = 2.0;

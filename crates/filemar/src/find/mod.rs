@@ -1,8 +1,9 @@
-//! The search box at the right end of the navigation bar (like Explorer's) and the quick filter chips below it: the
-//! window-level state and what both parts share. The box has three scopes: filter this folder (per keystroke),
-//! search subfolders by name and search file contents (both start shortly after typing stops, or at once with
-//! Enter). Esc clears it. The elements are drawn by the window (`app/find_box.rs`, `app/chips.rs`); the list side
-//! (filtering, searching) is `list/filtering.rs` and `list/search.rs`.
+//! The search box at the right end of the navigation bar (like Explorer's), the filter field of the command bar and
+//! the quick filter chips beside it: the window-level state and what the parts share. The box has three scopes:
+//! filter this folder (per keystroke), search subfolders by name and search file contents (both start shortly after
+//! typing stops, or at once with Enter); the filter field always filters this folder. Esc clears them. The elements
+//! are drawn by the window (`app/find_box.rs`, `app/filter_field.rs`, `app/chips.rs`); the list side (filtering,
+//! searching) is `list/filtering.rs` and `list/search.rs`.
 
 pub mod chips;
 
@@ -22,20 +23,21 @@ pub struct FindUi {
     pub _subscription: Subscription,
     /// The scope whose placeholder the field shows.
     pub placeholder_scope: Option<Scope>,
-    /// The pointer is over the chips bar (it stays while it is used).
+    /// The command bar's filter field (it filters the active tab's list in the scope "This folder").
+    pub filter: Entity<TextInput>,
+    pub _filter_subscription: Subscription,
+    /// The pointer is over the open filter with its chips (it stays while it is used).
     pub bar_hovered: bool,
-    /// The quick filter button of the command bar keeps the chips bar open.
-    pub bar_pinned: bool,
-    /// Height share of the chips bar (0 hidden … 1 shown), animated.
+    /// How far the filter with its chips is open (0 a button … 1 field and chips), animated; without the command bar
+    /// the height share of the chips bar.
     pub bar: Anim,
 }
 
 impl FindUi {
-    /// Whether the chips bar is shown for `list` (`box_focused`: the search box has the keyboard; `menu_open`: a
-    /// popup menu is open, a chip's menu keeps the bar).
+    /// Whether the filter with its chips is open for `list` (`box_focused`: the search box or the filter field has
+    /// the keyboard; `menu_open`: a popup menu is open, a chip's menu keeps it).
     pub fn wants_bar(&self, list: &FileList, box_focused: bool, menu_open: bool) -> bool {
         list.find().is_active()
-            || self.bar_pinned
             || list.search_scope().is_some()
             || box_focused
             || self.bar_hovered
@@ -107,8 +109,7 @@ pub fn cross(color: impl Into<Hsla>) -> impl IntoElement {
     })
 }
 
-/// "Searching subfolders … 120 found", "120 found in 0.8 s", "12 of 340 items": the summary at the right end of the
-/// chips bar.
+/// "Searching subfolders … 120 found", "120 found in 0.8 s", "12 of 340 items": the summary right of the chips.
 pub fn summary(list: &FileList, out: &mut String) {
     use crate::list::format::{decimal, thousands};
     out.clear();

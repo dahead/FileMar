@@ -1,6 +1,6 @@
 //! The command bar below the address row, laid out like FileMan's toolbar. Left: New ▾, cut, copy, paste, rename,
-//! delete, Sort ▾, View ▾ and the custom commands marked "Show as a button". Right: quick filters, favorite and
-//! hidden-items toggles, the shell button with its menu, and the settings. Every button runs a registry command, so
+//! delete, Sort ▾, View ▾ and the custom commands marked "Show as a button". Then the filter, which opens in place
+//! into a field with the quick filter chips (`filter_field.rs`). Right: favorite and hidden-items toggles, the shell button with its menu, and the settings. Every button runs a registry command, so
 //! enabled and checked states are the same as in the menus.
 
 use super::Root;
@@ -78,10 +78,16 @@ enum DropDown {
 }
 
 impl Root {
-    pub(super) fn command_bar(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn command_bar(
+        &mut self,
+        p: &'static Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let compact = window.viewport_size().width < px(m::COMMAND_BAR_COMPACT);
         let label = |text: &'static str| (!compact).then(|| t(text));
-        let mut left = div().flex().flex_1().min_w_0().overflow_hidden().items_center().gap(px(2.0));
+        // The left buttons give way to the open filter in narrow windows.
+        let mut left = div().flex().min_w_0().overflow_hidden().items_center().gap(px(2.0));
         let new = Item::icon("new", Glyph::New).dropdown().label(label(tr_mark!("common.new")));
         left = left.child(self.drop_down(
             "new",
@@ -134,16 +140,8 @@ impl Root {
             })));
         }
 
-        let mut right = div().flex().flex_none().items_center().gap(px(2.0));
-        let filtered = self.tabs.active_list().is_some_and(|l| !l.read(cx).find().quick.is_empty());
-        let quick = Item::icon("quick_filters", Glyph::Filter)
-            .dropdown()
-            .checked(self.find.bar_pinned || filtered)
-            .tooltip(t("toolbar.quick_filters_size_date"));
-        right = right.child(toolbar::button(quick, p).on_click(cx.listener(|root, _, window, cx| {
-            root.toggle_quick_filters(window, cx);
-        })));
-        right = right.child(toolbar::divider(p));
+        let filter = self.filter_section(p, window, cx);
+        let mut right = div().flex().flex_none().items_center().gap(px(2.0)).child(toolbar::divider(p));
         for button in TOGGLES {
             let Some((id, glyph, cmd, tip)) = *button else {
                 right = right.child(toolbar::divider(p));
@@ -186,6 +184,7 @@ impl Root {
             .gap(px(8.0))
             .bg(p.layer)
             .child(left)
+            .child(filter)
             .child(right)
     }
 

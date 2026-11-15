@@ -19,6 +19,7 @@ mod dialog;
 mod dnd;
 mod external;
 mod file_ops;
+mod filter_field;
 mod find_box;
 mod focus;
 mod folder_open_with;
@@ -101,7 +102,8 @@ pub struct Root {
     dialogs: dialog::Dialogs,
     /// Title bar, navigation bar and pane, window state (`chrome.rs`).
     chrome: chrome::Chrome,
-    /// The search box and the quick filter chips (`find_box.rs`, `chips.rs`).
+    /// The search box, the command bar's filter and the quick filter chips (`find_box.rs`, `filter_field.rs`,
+    /// `chips.rs`).
     find: crate::find::FindUi,
     /// The second list (dual pane, `second.rs`) and whether it has the focus.
     second: Option<second::SecondPane>,

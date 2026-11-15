@@ -233,8 +233,6 @@ one commit.
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
 - **ad. Zoom the side panes**: Ctrl+mouse wheel zooms the navigation pane's tree and the preview pane.
-- **ae. Filter in the command bar**: the filter button does not open a new bar below; a click turns the button in
-  place into an edit field, with the quick filter chips to its right in the same row.
 - **af. Empty Tabs submenu (bug)**: right-clicking a file shows a Tabs submenu in which nothing can be clicked; hide it
   (a submenu that would be empty is hidden).
 - **ag. Closing the copy / move dialog**: clicking its "X" closes it at once and shows a short notice that the

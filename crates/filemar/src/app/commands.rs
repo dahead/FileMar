@@ -38,7 +38,8 @@ impl Root {
             Cmd::Back => self.history_jump(true, 1, cx),
             Cmd::Forward => self.history_jump(false, 1, cx),
             Cmd::ParentFolder => self.go_up(cx),
-            Cmd::Filter | Cmd::SearchSubfolders | Cmd::SearchContents => {
+            Cmd::Filter => self.focus_filter(window, cx),
+            Cmd::SearchSubfolders | Cmd::SearchContents => {
                 if let Some(scope) = crate::find::command_scope(cmd) {
                     self.focus_search(scope, window, cx);
                 }

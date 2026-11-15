@@ -3001,10 +3001,10 @@ msgstr ""
 msgid "terminal.no_shell_found"
 msgstr ""
 
-msgid "toolbar.new_folder_text_document"
+msgid "toolbar.filter_folder"
 msgstr ""
 
-msgid "toolbar.quick_filters_size_date"
+msgid "toolbar.new_folder_text_document"
 msgstr ""
 
 msgid "toolbar.settings"

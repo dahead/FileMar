@@ -1,7 +1,8 @@
-//! The quick filter chips bar below the command bar: it slides in while the search box has the keyboard, a filter,
-//! quick filter or search is active, or the command bar's quick filter button pins it. Chips for kind, size, date
-//! modified and file type; the summary at the right end says what the list shows ("12 of 340 items",
-//! "Searching … 120 results") with Stop while a search runs.
+//! The quick filter chips: kind, size, date modified and file type, and the summary right of them that says what the
+//! list shows ("12 of 340 items", "Searching … 120 results") with Stop while a search runs. They stand in the
+//! command bar right of its filter field (`filter_field.rs`); while the command bar is hidden they slide in as a bar
+//! of their own below the navigation bar. Both open while the search box or the filter field has the keyboard, or a
+//! filter, quick filter or search is active.
 
 use super::Root;
 use crate::find::chips::{AGES, CHIPS, Chip, KINDS, SIZES};
@@ -14,20 +15,20 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use filemar_core::listing::filter::QuickFilter;
 use gpui::{
-    AnyElement, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _, px,
+    AnyElement, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _,
+    px,
 };
 
 impl Root {
-    /// The chips bar at its animated height; `None` while it is hidden.
-    pub(super) fn chips_bar(
+    /// How far the filter with its chips is open (0 … 1, animated), and the active tab's list.
+    pub(super) fn filter_open(
         &mut self,
-        p: &'static Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> (Option<Entity<FileList>>, f32) {
         let list = self.tabs.active_list().cloned();
-        let focused = self.search_focused(window, cx);
+        let focused = self.search_focused(window, cx) || self.filter_focused(window, cx);
         let menu_open = self.menu.is_some();
         let wanted = list.as_ref().is_some_and(|l| self.find.wants_bar(l.read(cx), focused, menu_open));
         let now = crate::anim::now();
@@ -37,26 +38,68 @@ impl Root {
         if self.find.bar.is_moving(now, duration) {
             crate::anim::request_frame(window, cx);
         }
-        let list = list?;
         if shown <= 0.0 {
             self.find.bar_hovered = false;
+        }
+        (list, shown)
+    }
+
+    /// The chips bar below the navigation bar while the command bar is hidden, at its animated height; `None` while
+    /// it is closed.
+    pub(super) fn chips_bar(
+        &mut self,
+        p: &'static Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let (list, shown) = self.filter_open(window, cx);
+        let list = list?;
+        if shown <= 0.0 {
             return None;
         }
-        let (quick, running) = {
-            let l = list.read(cx);
-            (l.find().quick.clone(), l.is_search_running())
-        };
-        let mut row = div().flex().items_center().h(px(m::CHIPS_BAR_HEIGHT)).px(px(12.0)).gap(px(6.0));
+        let row = self.chips_row(&list, p, cx).h(px(m::CHIPS_BAR_HEIGHT)).px(px(12.0));
+        let row = self.add_summary(row, &list, p, true, cx);
+        let bar = div()
+            .id("chips_bar")
+            .flex_none()
+            .h(px(m::CHIPS_BAR_HEIGHT * shown))
+            .overflow_hidden()
+            .bg(p.layer)
+            .on_hover(cx.listener(|root, hovered: &bool, _, cx| {
+                root.find.bar_hovered = *hovered;
+                cx.notify();
+            }))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(row);
+        Some(bar.into_any_element())
+    }
+
+    /// The four chips in a row.
+    pub(super) fn chips_row(&self, list: &Entity<FileList>, p: &'static Palette, cx: &mut Context<Self>) -> Div {
+        let quick = list.read(cx).find().quick.clone();
+        let mut row = div().flex().items_center().gap(px(6.0));
         for chip in CHIPS {
-            row = row.child(self.chip(chip, &quick, &list, p, cx));
+            row = row.child(self.chip(chip, &quick, list, p, cx));
         }
+        row
+    }
+
+    /// Adds the summary (cut off first; with `grow` it takes the free width) and, while a search runs, Stop to `row`.
+    pub(super) fn add_summary(
+        &self,
+        mut row: Div,
+        list: &Entity<FileList>,
+        p: &'static Palette,
+        grow: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let mut summary = String::new();
         find::summary(list.read(cx), &mut summary);
         row = row.child(
             div()
-                .flex_1()
-                .min_w(px(40.0))
-                .ml(px(4.0))
+                .when(grow, |d| d.flex_1())
+                .min_w_0()
+                .ml(px(8.0))
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
@@ -66,7 +109,7 @@ impl Root {
                 .text_color(p.text_secondary)
                 .child(summary),
         );
-        if running {
+        if list.read(cx).is_search_running() {
             let stop_list = list.clone();
             row = row.child(
                 chip_frame("stop_search", false, p)
@@ -83,19 +126,7 @@ impl Root {
                     .child(t("find.stop")),
             );
         }
-        let bar = div()
-            .id("chips_bar")
-            .flex_none()
-            .h(px(m::CHIPS_BAR_HEIGHT * shown))
-            .overflow_hidden()
-            .bg(p.layer)
-            .on_hover(cx.listener(|root, hovered: &bool, _, cx| {
-                root.find.bar_hovered = *hovered;
-                cx.notify();
-            }))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(row);
-        Some(bar.into_any_element())
+        row
     }
 
     /// One chip: an inactive one shows its name with a chevron, an active one its choice with a remove button.
@@ -211,12 +242,6 @@ impl Root {
         if let Some((menu, _, _)) = &self.menu {
             menu.update(cx, |menu, _| menu.set_size(px(200.0), None));
         }
-    }
-
-    /// The command bar's quick filter button: pins the chips bar open or lets it go.
-    pub(super) fn toggle_quick_filters(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        self.find.bar_pinned = !self.find.bar_pinned;
-        cx.notify();
     }
 }
 
