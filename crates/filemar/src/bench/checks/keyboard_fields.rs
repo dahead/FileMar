@@ -1,8 +1,9 @@
 //! The text field and modality part of `FILEMAR_BENCH_ONLY=keyboard`: Ctrl+Z / Ctrl+Y undo and redo typing word by
-//! word, Alt+Left in the address bar goes back, the tab bar's overlay keeps F10 and Tab to itself, and a dialog that
+//! word, Alt+Left in the address bar goes back, a file's path typed there shows its folder with the file selected,
+//! the tab bar's overlay keeps F10 and Tab to itself, and a dialog that
 //! a new one replaces gets its cancel answer. Test folder `<temp>/filemar-keyboardtest`.
 
-use super::super::check::{Env, StepFn, act, frames, loaded};
+use super::super::check::{Env, StepFn, act, frames, loaded, wait_until};
 use super::fs_util;
 use super::keyboard::State;
 use crate::commands::Cmd;
@@ -10,6 +11,7 @@ use crate::dialogs::confirm::Confirm;
 use crate::dialogs::pattern_select::PatternSelect;
 use gpui::AppContext as _;
 use std::rc::Rc;
+use std::time::Duration;
 
 fn pattern_text(e: &mut Env) -> String {
     e.read(|r, cx| r.bench_dialog_as::<PatternSelect>().map(|d| d.read(cx).bench_text(cx))).unwrap_or_default()
@@ -71,6 +73,27 @@ pub fn steps() -> Vec<StepFn<State>> {
             let path = e.active_path();
             e.check("Alt+Left in the address bar goes back", path == s.folder, path.display().to_string());
             e.press("escape");
+            let _ = std::fs::write(s.folder.join("sub").join("readme.txt"), "x");
+        }),
+        frames(2),
+        act(|_, e: &mut Env| e.run(Cmd::EnterAddress)),
+        frames(2),
+        act(|s: &mut State, e| {
+            let file = s.folder.join("sub").join("readme.txt").to_string_lossy().into_owned();
+            e.root(|r, _, cx| r.bench_address_text(&file, cx));
+            e.press("enter");
+        }),
+        wait_until(Duration::from_secs(5), |s: &mut State, e| {
+            e.active_path() == s.folder.join("sub") && e.list_loaded() && !e.list_names().2.is_empty()
+        }),
+        act(|s: &mut State, e| {
+            let (path, selected) = (e.active_path(), e.list_names().2);
+            let ok = path == s.folder.join("sub") && selected == ["readme.txt"];
+            e.check(
+                "A file's path in the address bar shows its folder with the file selected",
+                ok,
+                format!("{} {selected:?}", path.display()),
+            );
         }),
         // The address bar hands the focus back when it notices the Esc; the question comes after that.
         frames(2),

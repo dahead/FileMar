@@ -28,7 +28,13 @@ impl Root {
         if self.chrome.tab_only {
             return;
         }
-        let path = self.side_folder(second, cx).to_string_lossy().into_owned();
+        let folder = self.side_folder(second, cx);
+        // "This PC" as its name (typed back, it is the virtual folder again), other paths as they are.
+        let path = if filemar_core::virtual_folder::is_this_pc(&folder) {
+            t("This PC").to_owned()
+        } else {
+            folder.to_string_lossy().into_owned()
+        };
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("Type a path, e.g. ~/Documents"));
             input.forward_keys = true;
@@ -71,9 +77,7 @@ impl Root {
                 let folder = self.side_folder(second, cx);
                 match target {
                     Some(path) => self.side_nav(second, NavAction::Go(path), window, cx),
-                    None if !text.trim().is_empty() => {
-                        self.side_nav(second, NavAction::Go(expand(&text, &folder)), window, cx)
-                    }
+                    None if !text.trim().is_empty() => self.go_typed(second, expand(&text, &folder), window, cx),
                     None => self.focus_list(window, cx),
                 }
             }
@@ -87,6 +91,33 @@ impl Root {
             InputEvent::Key(_) => {}
         }
         cx.notify();
+    }
+
+    /// Goes to a typed path; a file's folder is shown with the file selected. Whether it is a file is found out on a
+    /// worker (the path may be on a slow drive).
+    fn go_typed(&mut self, second: bool, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let probe = path.clone();
+        let _ = std::thread::Builder::new().name("address".into()).spawn(move || {
+            let _ = tx.send(crate::nav::file_target(&probe));
+        });
+        cx.spawn_in(window, async move |root, cx| {
+            let target = rx.await.ok().flatten();
+            let _ = root.update_in(cx, |root, window, cx| match target {
+                Some((folder, name)) => {
+                    root.side_nav(second, NavAction::Go(folder), window, cx);
+                    let list = match &root.second {
+                        Some(s) if second => Some(s.list.clone()),
+                        _ => root.active_list(),
+                    };
+                    if let Some(list) = list {
+                        list.update(cx, |l, _| l.reselect_names(vec![name]));
+                    }
+                }
+                None => root.side_nav(second, NavAction::Go(path), window, cx),
+            });
+        })
+        .detach();
     }
 
     /// Recomputes the suggestions; reads the typed folder's subfolders in the background when needed.
