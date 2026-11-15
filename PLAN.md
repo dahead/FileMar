@@ -261,7 +261,7 @@ needs it.
   cancellable listing (2.3).
 - [x] `600b3dc` Failures reach the status bar; xdg-open's exit code; the autostart error stays (2.4).
 - [x] `611c373` Sizes stay on the folder's file system, skip invented sizes, enter cloud folders (2.5).
-- [ ] `e03081f` Linux single-instance sockets in the user's private runtime folder, same-user check, time limits for
+- [x] `e03081f` Linux single-instance sockets in the user's private runtime folder, same-user check, time limits for
   silent clients (3.1; without the plugin host part).
 - [ ] `8bfd42d` Temporary files in a private folder per process, removed at exit (3.2).
 - [ ] `eaf5408` + `dbdaa25` Signed updates (SSH signatures, Ed25519), https only, download size limits (3.3).

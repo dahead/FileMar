@@ -3,9 +3,14 @@
 //! `peers/` of the config folder, so the others find it. A request is one message and one answer (bytes; the app
 //! decides what they mean). Markers of processes that are gone are removed by whoever finds them.
 
-use interprocess::local_socket::{GenericNamespaced, Listener, ListenerOptions, Stream, ToNsName, prelude::*};
+use crate::local_socket::{Listener, Stream};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
+
+/// How long a request waits for the peer's answer (its UI thread answers; a hung peer must not hang this one).
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Largest message (a bundle of tabs with their histories).
 const MAX_MESSAGE: u32 = 16 << 20;
@@ -19,8 +24,7 @@ pub struct PeerServer {
 impl PeerServer {
     /// Listens on this process' socket and leaves the marker in `dir` (`<config>/peers`).
     pub fn start(app_id: &str, dir: &Path) -> io::Result<PeerServer> {
-        let name = socket_name(app_id, std::process::id());
-        let listener = ListenerOptions::new().name(name.as_str().to_ns_name::<GenericNamespaced>()?).create_sync()?;
+        let listener = Listener::bind(&socket_name(app_id, std::process::id()))?;
         std::fs::create_dir_all(dir)?;
         let marker = dir.join(std::process::id().to_string());
         std::fs::write(&marker, b"")?;
@@ -30,12 +34,12 @@ impl PeerServer {
     /// Answers requests on a background thread: `handle` gets the message and returns the answer.
     pub fn serve(&mut self, handle: impl Fn(Vec<u8>) -> Vec<u8> + Send + 'static) {
         let Some(listener) = self.listener.take() else { return };
-        let _ = std::thread::Builder::new().name("peers".into()).spawn(move || {
-            for conn in listener.incoming() {
-                let Ok(mut conn) = conn else { continue };
-                if let Ok(message) = read_message(&mut conn) {
-                    let _ = write_message(&mut conn, &handle(message));
-                }
+        // One request at a time reaches `handle`, as before; only the reading runs side by side.
+        let handle = Mutex::new(handle);
+        let _ = crate::socket_serve::serve(listener, "peers", move |mut conn| {
+            if let Ok(message) = read_message(&mut conn) {
+                let answer = (handle.lock().unwrap_or_else(|e| e.into_inner()))(message);
+                let _ = write_message(&mut conn, &answer);
             }
         });
     }
@@ -56,8 +60,7 @@ pub fn peer_ids(dir: &Path) -> Vec<u32> {
 
 /// Whether peer `pid` still listens (connects only; does not wait for its UI). Removes the marker of a gone one.
 pub fn alive(app_id: &str, dir: &Path, pid: u32) -> bool {
-    let name = socket_name(app_id, pid);
-    let alive = name.as_str().to_ns_name::<GenericNamespaced>().is_ok_and(|n| Stream::connect(n).is_ok());
+    let alive = Stream::connect(&socket_name(app_id, pid)).is_ok();
     if !alive {
         forget(dir, pid);
     }
@@ -71,8 +74,9 @@ pub fn forget(dir: &Path, pid: u32) {
 
 /// Sends `message` to peer `pid` and waits for its answer (blocking: call it from a worker).
 pub fn request(app_id: &str, pid: u32, message: &[u8]) -> io::Result<Vec<u8>> {
-    let name = socket_name(app_id, pid);
-    let mut stream = Stream::connect(name.as_str().to_ns_name::<GenericNamespaced>()?)?;
+    let stream = Stream::connect(&socket_name(app_id, pid))?;
+    stream.set_read_timeout(Some(ANSWER_TIMEOUT))?;
+    let mut stream = &stream;
     write_message(&mut stream, message)?;
     read_message(&mut stream)
 }
@@ -83,13 +87,13 @@ fn socket_name(app_id: &str, pid: u32) -> String {
     format!("{app_id}-peer-{user}-{pid}.sock")
 }
 
-fn write_message(stream: &mut Stream, message: &[u8]) -> io::Result<()> {
+fn write_message(stream: &mut &Stream, message: &[u8]) -> io::Result<()> {
     stream.write_all(&(message.len() as u32).to_le_bytes())?;
     stream.write_all(message)?;
     stream.flush()
 }
 
-fn read_message(stream: &mut Stream) -> io::Result<Vec<u8>> {
+fn read_message(stream: &mut &Stream) -> io::Result<Vec<u8>> {
     let mut len = [0u8; 4];
     stream.read_exact(&mut len)?;
     let len = u32::from_le_bytes(len);
@@ -117,6 +121,9 @@ mod tests {
         assert!(peer_ids(dir.path()).is_empty(), "the own marker is not a peer");
         let answer = request(&id, std::process::id(), b"abc").unwrap();
         assert_eq!(answer, b"cba");
+        // A client that says nothing does not keep the next one waiting.
+        let _silent = Stream::connect(&socket_name(&id, std::process::id())).unwrap();
+        assert_eq!(request(&id, std::process::id(), b"xy").unwrap(), b"yx");
         drop(server);
         assert!(std::fs::read_dir(dir.path()).unwrap().next().is_none());
     }

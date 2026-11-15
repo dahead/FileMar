@@ -18,6 +18,7 @@ mod gdi;
 mod icons;
 mod input;
 mod links;
+pub mod local_socket;
 mod locations;
 mod memory;
 mod netwatch;
