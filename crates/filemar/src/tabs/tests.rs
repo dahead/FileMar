@@ -10,12 +10,7 @@ fn tab(group: Option<&str>) -> Tab {
 }
 
 fn group(id: &str, color: (u8, u8, u8)) -> Group {
-    Group {
-        id: id.to_owned(),
-        name: id.to_uppercase(),
-        color: filemar_core::folder_colors::Rgb(color.0, color.1, color.2),
-        collapsed: false,
-    }
+    Group::new(id.to_owned(), id.to_uppercase(), filemar_core::folder_colors::Rgb(color.0, color.1, color.2))
 }
 
 /// Tabs: [a1 a2] (group a), [b1] (group b), plain.
@@ -141,7 +136,7 @@ fn closing_many_tabs_asks_when_the_setting_is_on() {
     let mut tabs = sample();
     tabs.confirm_close = true;
     let out = close_others_of(&mut tabs);
-    assert!(matches!(out.as_slice(), [super::menu::BarAction::ConfirmClose(ids)] if ids.len() == 3));
+    assert!(matches!(out.as_slice(), [super::menu::BarAction::ConfirmClose(ids, None)] if ids.len() == 3));
 }
 
 #[test]
@@ -156,7 +151,7 @@ fn closing_every_tab_closes_the_window() {
     let mut tabs = sample();
     let ids: Vec<u64> = tabs.tabs.iter().map(|t| t.id).collect();
     let mut out = Vec::new();
-    super::menu::close_now(&mut tabs, &ids, &mut out);
+    super::menu::close_now(&mut tabs, &ids, None, &mut out);
     assert!(matches!(out.as_slice(), [super::menu::BarAction::CloseWindow]));
 }
 

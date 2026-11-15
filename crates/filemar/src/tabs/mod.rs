@@ -2,12 +2,15 @@
 //! shown – its own [`FileList`] (the per-tab cache: switching tabs shows the list at once). Tabs restored from the
 //! session read their folder only when they are first shown.
 //!
-//! Group members always stand together. The tab bar's layout and animation state is in [`bar`], its elements in
+//! Group members always stand together. A group outlives its tabs: without tabs its chip keeps its place. The tab bar's layout and animation state is in [`bar`], its elements in
 //! [`paint`] (the window wires them up in `app/tab_bar.rs`), group operations in [`groups`], conversion to and from the session in [`session`].
 
 pub mod bar;
 pub mod drag;
+#[cfg(test)]
+mod empty_group_tests;
 pub mod group_name;
+mod group_place;
 pub mod groups;
 pub mod hover;
 pub mod list_menu;
@@ -127,17 +130,29 @@ pub struct Group {
     pub name: String,
     pub color: Rgb,
     pub collapsed: bool,
+    /// The tab the chip stood behind at the last [`Tabs::normalize`] (`None`: first after the pinned tabs) …
+    pub after: Option<u64>,
+    /// … and the index of the tab it stood before: where the chip of a group without tabs stays.
+    pub at: usize,
+}
+
+impl Group {
+    pub fn new(id: String, name: String, color: Rgb) -> Self {
+        Self { id, name, color, collapsed: false, after: None, at: usize::MAX }
+    }
 }
 
 impl From<TabGroup> for Group {
     fn from(g: TabGroup) -> Self {
-        Self { id: g.id, name: g.name, color: g.color, collapsed: g.collapsed }
+        let at = g.at.unwrap_or(usize::MAX);
+        Self { collapsed: g.collapsed, at, ..Group::new(g.id, g.name, g.color) }
     }
 }
 
 impl From<&Group> for TabGroup {
     fn from(g: &Group) -> Self {
-        Self { id: g.id.clone(), name: g.name.clone(), color: g.color, collapsed: g.collapsed }
+        let (id, name) = (g.id.clone(), g.name.clone());
+        Self { id, name, color: g.color, collapsed: g.collapsed, at: Some(g.at) }
     }
 }
 
@@ -378,8 +393,8 @@ impl Tabs {
         self.tabs.iter().take_while(|t| t.pinned).count()
     }
 
-    /// Keeps pinned tabs first and group members together (members are moved behind the first member) and drops
-    /// empty groups.
+    /// Keeps pinned tabs first and group members together (members are moved behind the first member) and records
+    /// where every group's chip stands. Groups without tabs stay.
     pub fn normalize(&mut self) {
         let active_id = self.tabs.get(self.active).map(|t| t.id);
         for tab in &mut self.tabs {
@@ -413,8 +428,6 @@ impl Tabs {
             }
             i = end;
         }
-        let tabs = &self.tabs;
-        self.groups.retain(|g| tabs.iter().any(|t| t.group.as_deref() == Some(g.id.as_str())));
         for tab in &mut self.tabs {
             if tab.group.as_deref().is_some_and(|g| !self.groups.iter().any(|x| x.id == g)) {
                 tab.group = None;
@@ -423,5 +436,6 @@ impl Tabs {
         if let Some(id) = active_id {
             self.active = self.position_of(id).unwrap_or(0);
         }
+        self.place_groups();
     }
 }

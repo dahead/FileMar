@@ -16,8 +16,8 @@ use gpui::{Context, Entity, FocusHandle, Subscription, Window, WindowBounds};
 /// A small dialog of the tab bar over the window.
 pub enum Overlay {
     GroupName(Entity<GroupName>, #[expect(dead_code, reason = "held to keep the subscription alive")] Subscription),
-    /// "Close 5 tabs?"
-    ConfirmClose(Vec<u64>),
+    /// "Close 5 tabs?" (and the group closed with them)
+    ConfirmClose(Vec<u64>, Option<String>),
 }
 
 pub struct Chrome {

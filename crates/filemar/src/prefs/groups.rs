@@ -1,5 +1,5 @@
 //! Tab groups page: the groups of all windows in tab bar order – name, color, order, move to another or a new
-//! window, ungroup, close – and a new group with a tab of the current folder. The page works through a
+//! window, ungroup (delete a group without tabs), close – and a new group without tabs. The page works through a
 //! [`GroupHost`] the window provides (`app/group_host.rs`), so every change
 //! shows in the tab bars at once.
 
@@ -56,7 +56,7 @@ pub enum GroupCmd {
     Ungroup(String),
     /// Close the group with its tabs.
     Close(String),
-    /// A new tab of the current folder in a new group, in the own window.
+    /// A new group without tabs, in the own window.
     NewGroup,
 }
 
@@ -136,7 +136,11 @@ impl GroupsPage {
                         .child(colors),
                 );
                 let gid = group.id.clone();
-                let tabs_text = if group.tabs == 1 { t("1 tab").to_owned() } else { tf!("{} tabs", group.tabs) };
+                let tabs_text = match group.tabs {
+                    0 => t("No tabs").to_owned(),
+                    1 => t("1 tab").to_owned(),
+                    n => tf!("{} tabs", n),
+                };
                 let (first, last) = (k == 0, k + 1 == w.groups.len());
                 let up = small_button(gpui::SharedString::from(format!("{gid}-up")), "↑", !first, p)
                     .tooltip(Tooltip::text(t("Move up")));
@@ -144,7 +148,19 @@ impl GroupsPage {
                     .tooltip(Tooltip::text(t("Move down")));
                 let up = if first { up } else { up.on_click(cmd(GroupCmd::Reorder(gid.clone(), true))) };
                 let down = if last { down } else { down.on_click(cmd(GroupCmd::Reorder(gid.clone(), false))) };
-                let move_menu = self.move_menu(r, group, w, &windows, host.clone(), cx);
+                // A group without tabs has nothing to move to a window or to close: it can only be deleted.
+                let empty = group.tabs == 0;
+                let move_menu = (!empty).then(|| self.move_menu(r, group, w, &windows, host.clone(), cx));
+                let (ungroup, ungroup_tip) = if empty {
+                    (t("Delete group"), t("Removes the group"))
+                } else {
+                    (t("Ungroup"), t("The tabs stay open"))
+                };
+                let close = (!empty).then(|| {
+                    small_button(gpui::SharedString::from(format!("{gid}-close")), t("Close group"), true, p)
+                        .tooltip(Tooltip::text(t("Closes its tabs as well")))
+                        .on_click(cmd(GroupCmd::Close(gid.clone())))
+                });
                 r.add(
                     div()
                         .flex()
@@ -161,17 +177,13 @@ impl GroupsPage {
                         )
                         .child(up)
                         .child(down)
-                        .child(move_menu)
+                        .children(move_menu)
                         .child(
-                            small_button(gpui::SharedString::from(format!("{gid}-ungroup")), t("Ungroup"), true, p)
-                                .tooltip(Tooltip::text(t("The tabs stay open")))
+                            small_button(gpui::SharedString::from(format!("{gid}-ungroup")), ungroup, true, p)
+                                .tooltip(Tooltip::text(ungroup_tip))
                                 .on_click(cmd(GroupCmd::Ungroup(gid.clone()))),
                         )
-                        .child(
-                            small_button(gpui::SharedString::from(format!("{gid}-close")), t("Close group"), true, p)
-                                .tooltip(Tooltip::text(t("Closes its tabs as well")))
-                                .on_click(cmd(GroupCmd::Close(gid.clone()))),
-                        ),
+                        .children(close),
                 );
             }
         }
@@ -181,7 +193,7 @@ impl GroupsPage {
             r.add(
                 div().flex().pt(px(4.0)).child(
                     button("new-group", t("New group"), p)
-                        .tooltip(Tooltip::text(t("A new tab of the current folder in a new group")))
+                        .tooltip(Tooltip::text(t("A new group without tabs at the end of the tab bar")))
                         .on_click(move |_, _, cx| {
                             host.apply(&own, GroupCmd::NewGroup, cx);
                             cx.refresh_windows();

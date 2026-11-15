@@ -204,7 +204,10 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Move down", "Nach unten"),
     ("Closes its tabs as well", "Schließt auch ihre Tabs"),
     ("New group", "Neue Gruppe"),
-    ("A new tab of the current folder in a new group", "Ein neuer Tab des aktuellen Ordners in einer neuen Gruppe"),
+    ("A new group without tabs at the end of the tab bar", "Eine neue Gruppe ohne Tabs am Ende der Tableiste"),
+    ("No tabs", "Keine Tabs"),
+    ("Delete group", "Gruppe löschen"),
+    ("Removes the group", "Entfernt die Gruppe"),
     // Back up settings
     ("Back up settings", "Einstellungen sichern"),
     (

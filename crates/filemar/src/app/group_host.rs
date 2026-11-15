@@ -56,10 +56,7 @@ impl GroupHost for WindowGroups {
                     GroupCmd::MoveToWindow(g, target) => TabCmd::MoveGroupToWindow(g, target),
                     GroupCmd::Ungroup(g) => TabCmd::Ungroup(g),
                     GroupCmd::Close(g) => TabCmd::CloseGroup(g),
-                    GroupCmd::NewGroup => {
-                        root.tab_cmd(TabCmd::NewTab, window, cx);
-                        TabCmd::AddToNewGroup(root.tabs.active_tab().id)
-                    }
+                    GroupCmd::NewGroup => TabCmd::NewGroup,
                 };
                 root.tab_cmd(cmd, window, cx);
                 cx.notify();

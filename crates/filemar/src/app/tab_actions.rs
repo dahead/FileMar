@@ -38,13 +38,13 @@ impl Root {
             }
             BarAction::MoveToNewWindow { ids } => self.move_to_new_window(ids, window, cx),
             BarAction::MoveToWindow { ids, window: target } => self.give_tabs_to(ids, &target, window, cx),
-            BarAction::ConfirmClose(ids) => {
+            BarAction::ConfirmClose(ids, group) => {
                 if self.chrome.overlay.is_none() {
-                    self.chrome.overlay = Some(Overlay::ConfirmClose(ids));
+                    self.chrome.overlay = Some(Overlay::ConfirmClose(ids, group));
                     window.focus(&self.chrome.overlay_focus, cx);
                 } else {
                     let mut out = Vec::new();
-                    menu::close_now(&mut self.tabs, &ids, &mut out);
+                    menu::close_now(&mut self.tabs, &ids, group.as_deref(), &mut out);
                     self.bar_actions(out, window, cx);
                 }
             }
@@ -78,10 +78,10 @@ impl Root {
 
     /// The answer to "Close 5 tabs?".
     pub(super) fn confirm_close(&mut self, close: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Overlay::ConfirmClose(ids)) = self.chrome.overlay.take() else { return };
+        let Some(Overlay::ConfirmClose(ids, group)) = self.chrome.overlay.take() else { return };
         if close {
             let mut out = Vec::new();
-            menu::close_now(&mut self.tabs, &ids, &mut out);
+            menu::close_now(&mut self.tabs, &ids, group.as_deref(), &mut out);
             self.bar_actions(out, window, cx);
         }
         self.activate_tab(self.tabs.active, window, cx);

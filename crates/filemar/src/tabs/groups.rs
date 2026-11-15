@@ -1,5 +1,6 @@
 //! Tab group operations: create, add, remove, ungroup, close, collapse, rename, recolor. Members of a group always
 //! stand together; adding a tab moves it to the end of its new group, removing moves it right behind the group.
+//! A group outlives its tabs; only "Ungroup" (for a group without tabs: "Delete group") and "Close group" end it.
 
 use super::{Group, Tabs};
 use filemar_core::folder_colors::{Rgb, next_group_color};
@@ -20,55 +21,59 @@ impl Tabs {
 
     /// The groups in tab bar order with their tab counts (for the other windows).
     pub fn group_infos(&self) -> Vec<crate::windows::GroupInfo> {
-        let mut infos: Vec<crate::windows::GroupInfo> = Vec::new();
-        for tab in &self.tabs {
-            let Some(id) = tab.group.as_deref() else { continue };
-            match infos.last_mut() {
-                Some(last) if last.id == id => last.tabs += 1,
-                _ => {
-                    if let Some(g) = self.group(id) {
-                        infos.push(crate::windows::GroupInfo {
-                            id: g.id.clone(),
-                            name: g.name.clone(),
-                            color: g.color,
-                            tabs: 1,
-                        });
-                    }
-                }
-            }
-        }
-        infos
-    }
-
-    /// Groups in tab bar order (the order of their first tabs).
-    pub fn group_order(&self) -> Vec<String> {
-        let mut order: Vec<String> = Vec::new();
-        for tab in &self.tabs {
-            if let Some(g) = &tab.group
-                && order.last() != Some(g)
-                && !order.contains(g)
-            {
-                order.push(g.clone());
-            }
-        }
-        order
+        (self.group_order().iter().filter_map(|id| self.group(id)))
+            .map(|g| crate::windows::GroupInfo {
+                id: g.id.clone(),
+                name: g.name.clone(),
+                color: g.color,
+                tabs: self.group_span(&g.id).len(),
+            })
+            .collect()
     }
 
     /// Moves group `id` before the previous group (`up`) or after the next one; tabs without a group stay.
     pub fn reorder_group(&mut self, id: &str, up: bool) {
         let order = self.group_order();
         let Some(k) = order.iter().position(|g| g == id) else { return };
-        let ids = self.group_tab_ids(id);
-        let to = if up {
-            let Some(prev) = k.checked_sub(1) else { return };
-            self.group_span(&order[prev]).start
+        let Some(other) = (if up { k.checked_sub(1).map(|p| &order[p]) } else { order.get(k + 1) }) else { return };
+        if self.group_span(id).is_empty() {
+            self.put_empty_group(id, other, up);
+        } else if self.group_span(other).is_empty() {
+            // Only the empty chip moves: to the other side of this group.
+            self.put_empty_group(other, id, !up);
         } else {
-            let Some(next) = order.get(k + 1) else { return };
-            self.group_span(next).end - ids.len()
-        };
-        self.move_tabs(&ids, to);
+            let ids = self.group_tab_ids(id);
+            let to = if up { self.group_span(other).start } else { self.group_span(other).end - ids.len() };
+            self.move_tabs(&ids, to);
+        }
         self.normalize();
         self.changed = true;
+    }
+
+    /// Ends every group but `ids` (a window's tabs were replaced); their tabs leave them.
+    pub fn keep_groups(&mut self, ids: &[String]) {
+        self.groups.retain(|g| ids.contains(&g.id));
+        self.normalize();
+        self.changed = true;
+    }
+
+    /// A new group without tabs at the end of the bar; returns its id.
+    pub fn new_empty_group(&mut self) -> String {
+        let id = self.push_group();
+        let end = self.tabs.len();
+        self.set_empty_slot(&id, end);
+        self.normalize();
+        self.changed = true;
+        id
+    }
+
+    /// A new unnamed group in the next free color (no tabs yet, not placed yet).
+    fn push_group(&mut self) -> String {
+        let used: Vec<Rgb> = self.groups.iter().map(|g| g.color).collect();
+        let color = next_group_color(&used, self.tabs.len());
+        let id = filemar_core::ids::new_id();
+        self.groups.push(Group::new(id.clone(), String::new(), color));
+        id
     }
 
     /// Puts tab `index` into a new group; returns the group id.
@@ -76,10 +81,7 @@ impl Tabs {
         if index >= self.tabs.len() {
             return None;
         }
-        let used: Vec<Rgb> = self.groups.iter().map(|g| g.color).collect();
-        let color = next_group_color(&used, self.tabs.len());
-        let id = filemar_core::ids::new_id();
-        self.groups.push(Group { id: id.clone(), name: String::new(), color, collapsed: false });
+        let id = self.push_group();
         self.remove_from_group(index);
         self.tabs[index].pinned = false;
         self.tabs[index].group = Some(id.clone());
@@ -97,7 +99,11 @@ impl Tabs {
         self.tabs[index].group = None;
         self.tabs[index].pinned = false;
         let span = self.group_span(id);
-        self.move_tabs(&[tab_id], if span.end > index { span.end - 1 } else { span.end });
+        let end = match self.group(id) {
+            Some(group) if span.is_empty() => self.empty_slot(group),
+            _ => span.end,
+        };
+        self.move_tabs(&[tab_id], if end > index { end - 1 } else { end });
         if let Some(i) = self.position_of(tab_id) {
             self.tabs[i].group = Some(id.to_owned());
         }
@@ -123,6 +129,7 @@ impl Tabs {
                 tab.group = None;
             }
         }
+        self.groups.retain(|g| g.id != id);
         self.normalize();
         self.changed = true;
     }
@@ -130,6 +137,9 @@ impl Tabs {
     /// Collapses or expands group `id`. Collapsing the group of the active tab shows the nearest tab outside it.
     pub fn toggle_collapsed(&mut self, id: &str) {
         let span = self.group_span(id);
+        if span.is_empty() {
+            return;
+        }
         let Some(group) = self.group_mut(id) else { return };
         group.collapsed = !group.collapsed;
         let collapsed = group.collapsed;
@@ -169,6 +179,7 @@ impl Tabs {
     pub fn move_group(&mut self, id: &str, right: bool) {
         let span = self.group_span(id);
         if span.is_empty() {
+            self.move_empty_group(id, right);
             return;
         }
         let ids = self.group_tab_ids(id);
@@ -190,7 +201,11 @@ impl Tabs {
 
     /// Opens a new tab for `path` at the end of group `id` and shows it.
     pub fn new_tab_in_group(&mut self, id: &str, path: std::path::PathBuf) {
-        let at = self.group_span(id).end;
+        let span = self.group_span(id);
+        let at = match self.group(id) {
+            Some(group) if span.is_empty() => self.empty_slot(group),
+            _ => span.end,
+        };
         self.open(path, Some(at), Some(id.to_owned()), true);
     }
 }

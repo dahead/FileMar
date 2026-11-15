@@ -61,9 +61,12 @@ impl Root {
                     OpenMode::Replace | OpenMode::ReplaceConfirmed => {
                         let old: Vec<u64> = self.tabs.tabs.iter().map(|t| t.id).collect();
                         let end = self.tabs.tabs.len();
+                        // The window's groups go with its tabs (groups without tabs too).
+                        let keep: Vec<String> = bundle.groups.iter().map(|g| g.id.clone()).collect();
                         let ids = self.tabs.insert_bundle(bundle, end);
                         self.adopt_shells(&ids, &states, window, cx);
                         self.tabs.close_many(&old);
+                        self.tabs.keep_groups(&keep);
                     }
                 }
                 self.activate_tab(self.tabs.active, window, cx);
