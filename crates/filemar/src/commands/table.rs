@@ -113,6 +113,7 @@ pub static COMMANDS: &[Command] = &[
     sub_key(Cmd::ToggleTag(8), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_8"), ctrl_alt(Key::Num8)),
     sub_key(Cmd::ToggleTag(9), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_9"), ctrl_alt(Key::Num9)),
     sub(Cmd::NewTag, Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.new_tag"), true),
+    sub(Cmd::EditTags, Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.edit_tags"), true),
     c(Cmd::ShowFileOperations, Edit, 6, tr_mark!("cmd.show_file_operations"), None, true),
     // ---- View: first exactly the command bar's View button (views, content, panes), then what only the menu has
     // (zoom, sort and group, menu bar, theme, full screen, refresh).

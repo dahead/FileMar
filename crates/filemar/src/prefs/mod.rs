@@ -18,6 +18,7 @@ mod pages;
 pub(crate) mod rows;
 mod sections;
 pub mod shortcuts;
+pub mod tags;
 mod theme_card;
 pub mod updates;
 mod view;
@@ -40,6 +41,8 @@ pub enum Page {
     Files,
     /// The favorites of the navigation pane ("Manage …" in the section's header menu).
     Favorites,
+    /// The tag list (also "Edit tags…" and the Tags section's "Manage …").
+    Tags,
     Shell,
     Windows,
     Shortcuts,
@@ -50,11 +53,12 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 11] = [
+    const ALL: [Page; 12] = [
         Page::General,
         Page::Appearance,
         Page::Files,
         Page::Favorites,
+        Page::Tags,
         Page::Windows,
         Page::Groups,
         Page::Shell,
@@ -70,6 +74,7 @@ impl Page {
             Page::Appearance => tr_mark!("prefs.appearance"),
             Page::Files => tr_mark!("prefs.files_folders"),
             Page::Favorites => tr_mark!("common.favorites"),
+            Page::Tags => tr_mark!("common.tags"),
             Page::Shell => tr_mark!("common.shell"),
             Page::Windows => tr_mark!("prefs.windows_tabs"),
             Page::Groups => tr_mark!("prefs.tab_groups"),
@@ -85,7 +90,8 @@ impl Page {
         use filemar_core::sidebar::SidebarSection as S;
         match section {
             S::Favorites => Some(Page::Favorites),
-            S::QuickAccess | S::Cloud | S::Drives | S::Network | S::Tags => None,
+            S::Tags => Some(Page::Tags),
+            S::QuickAccess | S::Cloud | S::Drives | S::Network => None,
         }
     }
 }
@@ -119,6 +125,9 @@ pub struct SettingsDialog {
     custom_shells: custom_shells::CustomShellsPage,
     backup: backup::Backup,
     favorites: favorites::FavoritesPage,
+    tags: tags::TagsPage,
+    /// Renames and deletes tags in the files (set by the window).
+    tag_host: Option<Rc<dyn tags::TagHost>>,
     /// The pattern field of a custom date format (created when first shown).
     date_pattern: dates::PatternField,
     autostart: autostart::OsSwitch,
@@ -211,6 +220,8 @@ impl SettingsDialog {
             custom_shells: Default::default(),
             backup: Default::default(),
             favorites: Default::default(),
+            tags: Default::default(),
+            tag_host: None,
             date_pattern: None,
             autostart: autostart::OsSwitch::autostart(platform, tx.clone()),
             default_fm: autostart::OsSwitch::default_file_manager(platform, tx.clone()),
@@ -225,6 +236,11 @@ impl SettingsDialog {
             _pump: task,
             _subs: vec![sub, observe, release],
         }
+    }
+
+    /// What renames and deletes tags in the files of this window.
+    pub fn set_tag_host(&mut self, host: Rc<dyn tags::TagHost>) {
+        self.tag_host = Some(host);
     }
 
     fn apply(&mut self, msg: Msg, cx: &mut Context<Self>) {

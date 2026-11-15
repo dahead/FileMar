@@ -179,7 +179,12 @@ impl Root {
         let groups = super::group_host::WindowGroups::shared(&self.id);
         let updates = super::update_host::SharedUpdates::shared();
         let renderer = renderer_name(window);
-        let dialog = cx.new(|cx| SettingsDialog::new(page, renderer, groups, updates, window, cx));
+        let tag_host = super::tagging::window_tags(cx.weak_entity());
+        let dialog = cx.new(|cx| {
+            let mut d = SettingsDialog::new(page, renderer, groups, updates, window, cx);
+            d.set_tag_host(tag_host);
+            d
+        });
         let kind = Kind::Settings(dialog.clone());
         self.show_dialog(
             dialog,

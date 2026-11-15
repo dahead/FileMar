@@ -279,6 +279,9 @@ msgstr "Speicherbelegung …"
 msgid "cmd.edit"
 msgstr "Bearbeiten"
 
+msgid "cmd.edit_tags"
+msgstr "Tags bearbeiten…"
+
 msgid "cmd.empty_recycle_bin"
 msgstr "Papierkorb leeren"
 
@@ -3171,6 +3174,9 @@ msgstr "Neuer Tag"
 
 msgid "tags.not_supported"
 msgstr "Dieses Laufwerk kann keine Tags speichern."
+
+msgid "tags.page_help"
+msgstr "Tags werden in den Elementen selbst gespeichert und wandern mit ihnen. Ein neuer Name oder das Löschen eines Tags ändert alle Elemente, von denen filemar weiß, dass sie ihn tragen; Farben und Reihenfolge ändern nur die Liste."
 
 msgid "terminal.below_list_right_click"
 msgstr "Shells unter der Liste zeigen (Rechtsklick: Position wählen)"

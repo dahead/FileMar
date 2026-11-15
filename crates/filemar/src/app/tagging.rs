@@ -5,6 +5,7 @@
 
 use super::Root;
 use crate::commands::{Cmd, Command};
+use crate::prefs::tags::TagHost;
 use crate::shared::Shared;
 use crate::widgets::controls::rgb;
 use crate::widgets::menu::MenuEntry;
@@ -12,7 +13,7 @@ use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::i18n::t;
 use filemar_core::tags::{self, TagDef};
 use filemar_core::undo::UndoEntry;
-use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity};
+use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity, WeakEntity};
 use std::path::PathBuf;
 
 /// What a tagging worker did: (path, tags before) of the changed items, (path, tags now), (path, error).
@@ -52,14 +53,15 @@ pub(super) fn tags_menu(root: &Root, entity: &Entity<Root>, cx: &App) -> MenuEnt
     if !entries.is_empty() {
         entries.push(MenuEntry::Separator);
     }
-    let new = Command::get(Cmd::NewTag);
-    let entity = entity.clone();
-    entries.push(
-        MenuEntry::item(new.text(), move |window, cx| {
-            entity.update(cx, |root, cx| root.open_tag_edit(None, window, cx))
-        })
-        .shortcut(new.shortcut_label()),
-    );
+    for cmd in [Cmd::NewTag, Cmd::EditTags] {
+        let (command, entity) = (Command::get(cmd), entity.clone());
+        entries.push(
+            MenuEntry::item(command.text(), move |window, cx| {
+                entity.update(cx, |root, cx| root.run_command(cmd, window, cx))
+            })
+            .shortcut(command.shortcut_label()),
+        );
+    }
     MenuEntry::Submenu { label: t("common.tags").into(), entries }
 }
 
@@ -183,19 +185,24 @@ impl Root {
             confirm,
             move |root, answer, _, cx| {
                 if answer == 0 {
-                    cx.update_global::<Shared, _>(|s, _| {
-                        if let Some(defs) = s.settings.tags.as_mut() {
-                            defs.retain(|d| d.name != name);
-                        }
-                        s.save_settings();
-                    });
-                    cx.refresh_windows();
-                    root.rewrite_tag(&name, None, cx);
+                    root.delete_tag(&name, cx);
                 }
             },
             window,
             cx,
         );
+    }
+
+    /// The tag `name` leaves the tag list and every file the tag index knows to carry it.
+    pub(super) fn delete_tag(&mut self, name: &str, cx: &mut Context<Self>) {
+        cx.update_global::<Shared, _>(|s, _| {
+            if let Some(defs) = s.settings.tags.as_mut() {
+                defs.retain(|d| d.name != name);
+            }
+            s.save_settings();
+        });
+        cx.refresh_windows();
+        self.rewrite_tag(name, None, cx);
     }
 
     /// Renames the tag `old` to `new` (`None`: removes it) in every file the tag index knows to carry it, on a
@@ -263,5 +270,25 @@ impl Root {
             Some(old) if old != name => self.rewrite_tag(old, Some(name.to_owned()), cx),
             Some(_) => {}
         }
+    }
+}
+
+/// The window's [`TagHost`] for the settings' Tags page.
+pub(super) fn window_tags(root: WeakEntity<Root>) -> std::rc::Rc<dyn TagHost> {
+    std::rc::Rc::new(WindowTags(root))
+}
+
+struct WindowTags(WeakEntity<Root>);
+
+impl TagHost for WindowTags {
+    fn rename(&self, old: &str, new: &str, cx: &mut App) {
+        let _ = self.0.update(cx, |root, cx| {
+            let color = Shared::get(cx).settings.tags.iter().flatten().find(|d| d.name == old).map(|d| d.color);
+            root.tag_edited(Some(old), new, color.unwrap_or_else(tags::gray), cx);
+        });
+    }
+
+    fn delete(&self, name: &str, cx: &mut App) {
+        let _ = self.0.update(cx, |root, cx| root.delete_tag(name, cx));
     }
 }

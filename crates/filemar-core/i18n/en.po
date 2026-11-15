@@ -279,6 +279,9 @@ msgstr "Disk usage …"
 msgid "cmd.edit"
 msgstr "Edit"
 
+msgid "cmd.edit_tags"
+msgstr "Edit tags…"
+
 msgid "cmd.empty_recycle_bin"
 msgstr "Empty Recycle Bin"
 
@@ -3171,6 +3174,9 @@ msgstr "New tag"
 
 msgid "tags.not_supported"
 msgstr "This drive cannot store tags."
+
+msgid "tags.page_help"
+msgstr "Tags are stored in the items themselves, so they travel with them. A new name or deleting a tag changes every item filemar knows to carry it; colors and order only change the list."
 
 msgid "terminal.below_list_right_click"
 msgstr "Show shells below the list (right click: choose the place)"

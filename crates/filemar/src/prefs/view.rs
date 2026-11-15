@@ -177,6 +177,13 @@ impl SettingsDialog {
                 sections::sections(r, s);
             }
             Page::Favorites => favorites::favorites(self, r, s, cx),
+            Page::Tags => {
+                if let Some(host) = self.tag_host.clone() {
+                    let mut page = std::mem::take(&mut self.tags);
+                    page.rows(r, s, host, window, cx);
+                    self.tags = page;
+                }
+            }
             Page::Shell => {
                 files::shell(r, s, cx);
                 super::custom_shells::rows(self, r, s, window, cx);

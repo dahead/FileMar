@@ -279,6 +279,9 @@ msgstr ""
 msgid "cmd.edit"
 msgstr ""
 
+msgid "cmd.edit_tags"
+msgstr ""
+
 msgid "cmd.empty_recycle_bin"
 msgstr ""
 
@@ -3170,6 +3173,9 @@ msgid "tags.new_tag"
 msgstr ""
 
 msgid "tags.not_supported"
+msgstr ""
+
+msgid "tags.page_help"
 msgstr ""
 
 msgid "terminal.below_list_right_click"
