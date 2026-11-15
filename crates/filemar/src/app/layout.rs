@@ -10,7 +10,7 @@ use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, NavigationDirection,
-    ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    ParentElement as _, Render, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 
 impl Render for Root {
@@ -145,11 +145,15 @@ impl Root {
             status = text.main;
             message = text.message;
         }
+        let width = self.chrome.status_width.clone();
         let bar = div()
             .id("status_bar")
             .relative()
             .flex()
             .flex_none()
+            // Across the window: without it the bar took only its content's width, so the items meant for its
+            // right end (plugins, progress, the resize grip) followed the text at the left.
+            .w_full()
             .items_center()
             .h(px(m::STATUS_BAR_HEIGHT))
             .px(px(12.0))
@@ -169,7 +173,8 @@ impl Root {
             .children(self.ops_status(p, cx))
             .children(self.update_status(p, cx))
             // Room for the resize grip in the corner.
-            .child(div().flex_none().w(px(m::RESIZE_GRIP - 8.0)));
+            .child(div().flex_none().w(px(m::RESIZE_GRIP - 8.0)))
+            .child(canvas(move |b, _, _| width.set(f32::from(b.size.width)), |_, _, _, _| {}).absolute().inset_0());
         self.move_handle(bar, window, cx).children(self.resize_grip(p, window))
     }
 }

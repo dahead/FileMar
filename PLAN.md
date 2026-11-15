@@ -238,7 +238,7 @@ needs it.
 - [x] `daa9b05` Batch file arguments double the backslashes before a quote.
 - [x] `670294a` Restoring from the Recycle Bin picks the newest of two items deleted in the same second.
 - [x] `9fe7905` Dragging items from several folders builds the data object from a shell item array.
-- [ ] `3adc827` The status bar spans the window again.
+- [x] `3adc827` The status bar spans the window again.
 - [ ] `c75173e` An open This PC reads the drives again when a drive letter comes or goes (subst).
 - [ ] `99ccf8f` Tray options move to General → Startup and background; Start minimized only with the autostart.
 - [x] `6719f94` Long path prefix for file calls, multi-folder drags and opens, virtual drops on a worker, previews

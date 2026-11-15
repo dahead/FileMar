@@ -48,6 +48,8 @@ pub struct Chrome {
     pub hover_target: Option<gpui::WindowHandle<Root>>,
     /// The border color last given to the system (Windows 11 draws the border; `None` = nothing sent yet).
     pub border_sent: Option<Option<[u8; 3]>>,
+    /// The width the status bar was last laid out with (for the self-test).
+    pub status_width: std::rc::Rc<std::cell::Cell<f32>>,
     _observers: Vec<Subscription>,
 }
 
@@ -70,6 +72,7 @@ impl Chrome {
             dual_pane: session.dual_pane.clone(),
             hover_target: None,
             border_sent: None,
+            status_width: Default::default(),
             _observers: Vec::new(),
         }
     }
