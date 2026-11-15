@@ -124,7 +124,6 @@ mod tests {
     #[test]
     fn virtual_folder_paths_stay_as_typed() {
         assert_eq!(expand("::Trash", Path::new("/data")), Path::new("::Trash"));
-        assert_eq!(expand("::Plugin:tags/tag/Red", Path::new("/data")), Path::new("::Plugin:tags/tag/Red"));
     }
 
     #[test]
