@@ -214,8 +214,10 @@ pub struct Settings {
     /// Last view chosen per folder (path key -> view).
     pub folder_views: BTreeMap<String, ViewMode>,
     pub folder_colors: FolderColors,
-    /// The search box of a new tab searches subfolders instead of filtering the folder.
+    /// The search box of a new tab searches subfolders too instead of filtering the folder.
     pub search_recursive: bool,
+    /// A search shows its results in a new tab instead of the current one.
+    pub search_new_tab: bool,
     /// Rows scrolled per mouse wheel notch (1–10).
     pub scroll_lines: u32,
     /// Preview pane right of the list, and its width (0 = default).
@@ -301,7 +303,8 @@ impl Default for Settings {
             columns: Column::DEFAULT.to_vec(),
             folder_views: BTreeMap::new(),
             folder_colors: FolderColors::default(),
-            search_recursive: false,
+            search_recursive: true,
+            search_new_tab: false,
             show_preview: false,
             preview_width: 0.0,
             pane_system_previews: false,

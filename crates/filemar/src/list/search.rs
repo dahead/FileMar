@@ -131,7 +131,9 @@ impl FileList {
         self.scroll.reset_to = Some(super::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
-        let options = SearchOptions { include_hidden: self.show_hidden, ..Default::default() };
+        // Names below the folder are always searched recursively (this folder alone is filtered instead).
+        let recursive = scope != Scope::Contents || self.find.recursive;
+        let options = SearchOptions { include_hidden: self.show_hidden, recursive, ..Default::default() };
         spawn(self, scope, query.to_owned(), options, control.clone(), tx);
         self.search = Some(Results {
             scope,

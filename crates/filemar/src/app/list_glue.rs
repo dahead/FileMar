@@ -27,6 +27,16 @@ impl Root {
                 entries.push(self.command_entry(Cmd::SizeColumnsToFit, window, cx));
                 self.open_menu(entries, *at, window, cx);
             }
+            ListEvent::SearchInNewTab { scope, recursive, query } => {
+                let (folder, group) = (list.read(cx).folder().to_path_buf(), self.tabs.active_tab().group.clone());
+                let index = self.tabs.open(folder, None, group, true);
+                self.activate_tab(index, window, cx);
+                if let Some(list) = self.tabs.active_list().cloned() {
+                    list.update(cx, |l, cx| l.search_here(*scope, *recursive, query, cx));
+                }
+                // Typing goes on in the search box, now for the new tab.
+                crate::widgets::TextInput::focus(&self.find.input, window, cx);
+            }
             ListEvent::OpenInNewTab(path) => {
                 // Like a browser's middle click: the new tab opens behind the current one.
                 self.tabs.open(path.clone(), None, None, false);

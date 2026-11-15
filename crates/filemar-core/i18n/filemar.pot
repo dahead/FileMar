@@ -1168,6 +1168,12 @@ msgstr ""
 msgid "find.stop_searching_results_found"
 msgstr ""
 
+msgid "find.subfolders_off"
+msgstr ""
+
+msgid "find.subfolders_on"
+msgstr ""
+
 msgid "find.this_month"
 msgstr ""
 
@@ -2023,6 +2029,9 @@ msgstr ""
 msgid "prefs.current_folder"
 msgstr ""
 
+msgid "prefs.current_tab"
+msgstr ""
+
 msgid "prefs.date_format"
 msgstr ""
 
@@ -2227,9 +2236,6 @@ msgstr ""
 msgid "prefs.new_tab_open_new"
 msgstr ""
 
-msgid "prefs.new_tabs_magnifier_search"
-msgstr ""
-
 msgid "prefs.new_versions"
 msgstr ""
 
@@ -2413,7 +2419,7 @@ msgstr ""
 msgid "prefs.search_box"
 msgstr ""
 
-msgid "prefs.search_box_looks"
+msgid "prefs.search_subfolders_too"
 msgstr ""
 
 msgid "prefs.settings_folder"
@@ -2438,6 +2444,9 @@ msgid "prefs.show_full_path_tab"
 msgstr ""
 
 msgid "prefs.show_navigation_pane"
+msgstr ""
+
+msgid "prefs.show_search_results_in"
 msgstr ""
 
 msgid "prefs.show_seconds"
@@ -2471,6 +2480,9 @@ msgid "prefs.startup_background"
 msgstr ""
 
 msgid "prefs.status_shown_only_cloud"
+msgstr ""
+
+msgid "prefs.subfolders_button_switches"
 msgstr ""
 
 msgid "prefs.tab_groups"

@@ -1168,6 +1168,12 @@ msgstr "Stop"
 msgid "find.stop_searching_results_found"
 msgstr "Stop searching (the results found so far stay)"
 
+msgid "find.subfolders_off"
+msgstr "This folder only (click: search subfolders too)"
+
+msgid "find.subfolders_on"
+msgstr "Searching subfolders too (click: this folder only)"
+
 msgid "find.this_month"
 msgstr "This month"
 
@@ -2023,6 +2029,9 @@ msgstr "Ctrl+C in a shell"
 msgid "prefs.current_folder"
 msgstr "The current folder"
 
+msgid "prefs.current_tab"
+msgstr "Current tab"
+
 msgid "prefs.date_format"
 msgstr "Date format"
 
@@ -2227,9 +2236,6 @@ msgstr "A new group without tabs; the tab bar shows it once it has a tab"
 msgid "prefs.new_tab_open_new"
 msgstr "New tab, “Open in new tab” and middle click. Pinned tabs stay in front; a reopened tab returns to where it was."
 
-msgid "prefs.new_tabs_magnifier_search"
-msgstr "For new tabs. The magnifier in the search box switches it at any time."
-
 msgid "prefs.new_versions"
 msgstr "New versions"
 
@@ -2413,8 +2419,8 @@ msgstr "Scroll speed"
 msgid "prefs.search_box"
 msgstr "Search box"
 
-msgid "prefs.search_box_looks"
-msgstr "Search box looks in"
+msgid "prefs.search_subfolders_too"
+msgstr "Search subfolders too"
 
 msgid "prefs.settings_folder"
 msgstr "Settings folder"
@@ -2439,6 +2445,9 @@ msgstr "Show the full path in tab titles"
 
 msgid "prefs.show_navigation_pane"
 msgstr "Show in the navigation pane"
+
+msgid "prefs.show_search_results_in"
+msgstr "Show search results in"
 
 msgid "prefs.show_seconds"
 msgstr "Show seconds"
@@ -2472,6 +2481,9 @@ msgstr "Startup and background"
 
 msgid "prefs.status_shown_only_cloud"
 msgstr "Status is shown only in cloud folders (OneDrive)."
+
+msgid "prefs.subfolders_button_switches"
+msgstr "For new tabs. Otherwise the search box filters the shown folder. The subfolders button in the search box switches it at any time."
 
 msgid "prefs.tab_groups"
 msgstr "Tab groups"

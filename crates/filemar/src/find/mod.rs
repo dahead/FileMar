@@ -78,6 +78,18 @@ pub fn magnifier(color: impl Into<Hsla>) -> impl IntoElement {
     })
 }
 
+/// The subfolders button: a folder with two subfolders hanging from it (14 × 14).
+pub fn subfolders(color: impl Into<Hsla>) -> impl IntoElement {
+    pen::icon(14.0, color, |p| {
+        p.width = 1.2;
+        p.rect(-2.5, -4.0, 7.0, 4.0);
+        p.polyline(&[(-4.5, -2.0), (-4.5, 4.5), (-1.5, 4.5)]);
+        p.line((-4.5, 1.0), (-1.5, 1.0));
+        p.rect(1.5, 1.0, 5.0, 2.5);
+        p.rect(1.5, 4.5, 5.0, 2.5);
+    })
+}
+
 /// A small "⌄" (10 × 10).
 pub fn chevron(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(10.0, color, |p| {

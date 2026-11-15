@@ -1,5 +1,6 @@
 //! The search box at the right end of the navigation bar (`crate::find`): a scope button with the magnifier, the
-//! text field, a spinner while a search runs and the clear button. It edits the active tab's list: typing filters
+//! text field, a spinner while a search runs, the clear button and the subfolders toggle (search below the folder
+//! or only in it). It edits the active tab's list: typing filters
 //! or searches, Enter searches at once, Esc clears (or leaves the box when there is nothing to clear), Down gives
 //! the list the keyboard. Ctrl+F / Ctrl+Shift+F / Ctrl+Shift+I focus it with their scope.
 
@@ -95,9 +96,9 @@ impl Root {
     ) -> Option<AnyElement> {
         let list = self.tabs.active_list().cloned()?;
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        let (text, scope, running) = {
+        let (text, scope, recursive, running) = {
             let l = list.read(cx);
-            (l.find().text.clone(), l.find().scope, l.is_search_running())
+            (l.find().text.clone(), l.find().scope, l.find().recursive, l.is_search_running())
         };
         // The list changes its text itself too (a new folder resets it, Esc clears it).
         let input = self.find.input.clone();
@@ -132,6 +133,26 @@ impl Root {
             .child(find::magnifier(p.text_secondary))
             .child(find::chevron(p.text_tertiary));
         let field = div().flex_1().min_w_0().px(px(4.0)).child(input);
+        // Search the subfolders too (on: highlighted); a toggle like the options in a browser's or editor's find box.
+        let toggle_list = list.clone();
+        let subfolders = div()
+            .id("find_subfolders")
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(24.0))
+            .mr(px(2.0))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .when(recursive, |d| d.bg(mix(p.content, p.accent, 0.25)))
+            .hover(move |s| s.bg(hover))
+            .active(move |s| s.bg(pressed))
+            .tooltip(Tooltip::text(if recursive { t("find.subfolders_on") } else { t("find.subfolders_off") }))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |_, _, _, cx| {
+                toggle_list.update(cx, |l, cx| l.set_find_recursive(!recursive, cx));
+            }))
+            .child(find::subfolders(if recursive { p.accent } else { p.text_secondary }));
         let clear = (!text.is_empty()).then(|| {
             div()
                 .id("find_clear")
@@ -168,7 +189,8 @@ impl Root {
             .child(scope_button)
             .child(field)
             .when(running, |d| d.child(spinner(p).mr(px(4.0))))
-            .children(clear);
+            .children(clear)
+            .child(subfolders);
         Some(frame.into_any_element())
     }
 

@@ -97,6 +97,8 @@ pub enum ListEvent {
     /// Opening this many files at once waits for confirmation: ask, then call
     /// [`FileList::open_selected_confirmed`].
     ConfirmOpen(usize),
+    /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").
+    SearchInNewTab { scope: Scope, recursive: bool, query: String },
 }
 
 impl EventEmitter<ListEvent> for FileList {}

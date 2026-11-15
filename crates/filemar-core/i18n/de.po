@@ -1168,6 +1168,12 @@ msgstr "Stopp"
 msgid "find.stop_searching_results_found"
 msgstr "Suche beenden (die bisher gefundenen Ergebnisse bleiben)"
 
+msgid "find.subfolders_off"
+msgstr "Nur dieser Ordner (Klick: Unterordner mit durchsuchen)"
+
+msgid "find.subfolders_on"
+msgstr "Unterordner werden mit durchsucht (Klick: nur dieser Ordner)"
+
 msgid "find.this_month"
 msgstr "Dieser Monat"
 
@@ -2023,6 +2029,9 @@ msgstr "Strg+C in einer Shell"
 msgid "prefs.current_folder"
 msgstr "Der aktuelle Ordner"
 
+msgid "prefs.current_tab"
+msgstr "Aktueller Tab"
+
 msgid "prefs.date_format"
 msgstr "Datumsformat"
 
@@ -2227,9 +2236,6 @@ msgstr "Eine neue Gruppe ohne Tabs; die Tableiste zeigt sie, sobald sie einen Ta
 msgid "prefs.new_tab_open_new"
 msgstr "Neuer Tab, „In neuem Tab öffnen“ und Mittelklick. Angeheftete Tabs bleiben vorne; ein wieder geöffneter Tab kehrt an seinen Platz zurück."
 
-msgid "prefs.new_tabs_magnifier_search"
-msgstr "Für neue Tabs. Die Lupe im Suchfeld schaltet jederzeit um."
-
 msgid "prefs.new_versions"
 msgstr "Neue Versionen"
 
@@ -2413,8 +2419,8 @@ msgstr "Scrollgeschwindigkeit"
 msgid "prefs.search_box"
 msgstr "Suchfeld"
 
-msgid "prefs.search_box_looks"
-msgstr "Suchfeld sucht in"
+msgid "prefs.search_subfolders_too"
+msgstr "Unterordner mit durchsuchen"
 
 msgid "prefs.settings_folder"
 msgstr "Einstellungsordner"
@@ -2439,6 +2445,9 @@ msgstr "Vollständigen Pfad in Tab-Titeln anzeigen"
 
 msgid "prefs.show_navigation_pane"
 msgstr "Im Navigationsbereich anzeigen"
+
+msgid "prefs.show_search_results_in"
+msgstr "Suchergebnisse anzeigen in"
 
 msgid "prefs.show_seconds"
 msgstr "Sekunden anzeigen"
@@ -2472,6 +2481,9 @@ msgstr "Start und Hintergrund"
 
 msgid "prefs.status_shown_only_cloud"
 msgstr "Status wird nur in Cloud-Ordnern (OneDrive) angezeigt."
+
+msgid "prefs.subfolders_button_switches"
+msgstr "Für neue Tabs. Sonst filtert das Suchfeld den angezeigten Ordner. Die Unterordner-Schaltfläche im Suchfeld schaltet es jederzeit um."
 
 msgid "prefs.tab_groups"
 msgstr "Tab-Gruppen"

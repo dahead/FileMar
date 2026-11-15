@@ -16,6 +16,9 @@ const CONTENT_SEARCH_DELAY: Duration = Duration::from_millis(450);
 pub struct FindState {
     pub text: String,
     pub scope: Scope,
+    /// Subfolders are searched too (the box's subfolders button): names are searched below the folder instead of
+    /// filtering it, file contents in the subfolders as well.
+    pub recursive: bool,
     pub quick: QuickFilter,
     /// Give the search box the keyboard in the next frame.
     pub focus_request: bool,
@@ -24,10 +27,11 @@ pub struct FindState {
 }
 
 impl FindState {
-    /// Empty, with the search box's default scope from the settings (this folder or its subfolders).
+    /// Empty, searching the subfolders too or only this folder as the settings say.
     pub fn new(settings: &filemar_core::settings::Settings) -> Self {
-        let scope = if settings.search_recursive { Scope::Subfolders } else { Scope::Folder };
-        FindState { scope, ..Default::default() }
+        let recursive = settings.search_recursive;
+        let scope = if recursive { Scope::Subfolders } else { Scope::Folder };
+        FindState { scope, recursive, ..Default::default() }
     }
 
     /// Whether the chips bar is worth showing: a filter, quick filter or search is active.
@@ -56,6 +60,11 @@ impl FileList {
 
     pub fn set_find_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
         self.find.scope = scope;
+        match scope {
+            Scope::Folder => self.find.recursive = false,
+            Scope::Subfolders => self.find.recursive = true,
+            Scope::Contents => {}
+        }
         self.find.pending_since = None;
         self.find_timer = None;
         self.apply_find(cx);
@@ -81,6 +90,27 @@ impl FileList {
             }
         }
         cx.notify();
+    }
+
+    /// The search box's subfolders button: names are searched in the subfolders or filtered in this folder; a
+    /// content search runs again with or without the subfolders.
+    pub fn set_find_recursive(&mut self, recursive: bool, cx: &mut Context<Self>) {
+        match self.find.scope {
+            Scope::Contents => {
+                self.find.recursive = recursive;
+                let text = self.find.text.clone();
+                self.start_search(Scope::Contents, &text, cx);
+            }
+            _ => self.set_find_scope(if recursive { Scope::Subfolders } else { Scope::Folder }, cx),
+        }
+    }
+
+    /// Shows the results of a search started in another tab (setting "Search results in a new tab").
+    pub fn search_here(&mut self, scope: Scope, recursive: bool, query: &str, cx: &mut Context<Self>) {
+        self.find.text = query.to_owned();
+        self.find.scope = scope;
+        self.find.recursive = recursive;
+        self.start_search(scope, query, cx);
     }
 
     /// Enter in the search box: search now instead of after the delay.
@@ -109,6 +139,16 @@ impl FileList {
             scope => {
                 let text = self.find.text.clone();
                 if self.search.as_ref().is_some_and(|r| r.scope == scope && r.query == text && !r.is_running()) {
+                    return;
+                }
+                // The first search of a folder can go to a new tab; this tab keeps showing the folder.
+                let new_tab = crate::shared::Shared::get(cx).settings.search_new_tab;
+                if new_tab && self.search.is_none() && !text.trim().is_empty() {
+                    let recursive = self.find.recursive;
+                    self.find.text.clear();
+                    self.rebuild_view();
+                    cx.emit(super::ListEvent::SearchInNewTab { scope, recursive, query: text });
+                    cx.notify();
                     return;
                 }
                 self.start_search(scope, &text, cx);

@@ -232,9 +232,6 @@ one commit.
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
-- **z. Search options**: Settings › Files and folders › Search box shows "recursive" (search subfolders too, the
-  default) as a checkbox, not a combo box; the search box itself gets a toggle button inside its edit field for it.
-  New option: show search results in the current tab (default) or in a new tab.
 - **ad. Zoom the side panes**: Ctrl+mouse wheel zooms the navigation pane's tree and the preview pane.
 - **ae. Filter in the command bar**: the filter button does not open a new bar below; a click turns the button in
   place into an edit field, with the quick filter chips to its right in the same row.

@@ -69,15 +69,11 @@ pub fn files(
     });
 
     r.section(t("prefs.search_box"));
-    let scopes = [(false, t("common.this_folder")), (true, t("common.subfolders"))];
-    r.choice(
-        t("prefs.search_box_looks"),
-        t("prefs.new_tabs_magnifier_search"),
-        s.search_recursive,
-        &scopes,
-        |s, v| s.search_recursive = v,
-        cx,
-    );
+    r.toggle(t("prefs.search_subfolders_too"), t("prefs.subfolders_button_switches"), s.search_recursive, |s, v| {
+        s.search_recursive = v
+    });
+    let places = [(false, t("prefs.current_tab")), (true, t("common.new_tab"))];
+    r.choice(t("prefs.show_search_results_in"), "", s.search_new_tab, &places, |s, v| s.search_new_tab = v, cx);
 
     r.section(t("common.view"));
     let views = [
