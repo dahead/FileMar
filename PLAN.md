@@ -226,7 +226,27 @@ menu (where it concerns the item or folder), shortcut and command palette. Unava
 out; only a submenu that would be empty is hidden. Steps are named a, b, c, … (sub-steps a1, a2, …); each step is
 one commit.
 
-- **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
+- **b. Improve comparing the two lists** (user, 2026-11-15: kept and improved, not removed; core `compare`,
+  `app/compare.rs`, `list/compare.rs`). The chips (b1) need each list's own chip row from step p.
+  - b1. While comparing, each list's quick filter chip row gets compare chips in the mark colors with counts:
+    "Only here (3)", "Newer (2)", "Older (1)", "Different (1)", "Hide same"; they explain the colors and filter.
+  - b2. Marks readable without color: a small symbol next to the bar (`+` only here, `▲` newer, `▼` older,
+    `≠` different); mark colors come from the palette (every theme), not fixed RGB values.
+  - b3. A sortable "Compare" column in the details view, so the differences can be sorted to the top.
+  - b4. Next / previous difference (registry command: shortcut, menu, palette), like a diff tool.
+  - b5. The compare text in the status bar is clickable and selects the differences.
+  - b6. "Compare with the other list" in the context menu of the list's free space.
+  - b7. Copy the differences to the other side (→ / ←) as a normal file operation (progress, conflicts, undo).
+  - b8. Navigate together (can be turned off): opening a subfolder in one list opens the subfolder of the same
+    name in the other list, if it exists.
+  - b9. Compare mode in a drop-down next to the chips: fast (name, time, size; default), content (files of equal
+    size also by hash on a worker, cancellable, progress in place), without time (name and size only).
+  - b10. Option to ignore a time difference of exactly one hour (daylight saving offset between FAT/exFAT and NTFS).
+  - b11. Compare only when the folder contents change (key on `load_generation`, not on `view_version`: sorting
+    and filtering do not recompute).
+  - b12. The comparison runs on a worker instead of the UI thread (100k items must not cost frame time); measured
+    in the self-test.
+  - b13. No flicker while loading: the old marks stay until the new ones are ready.
 - **p. Second list as a full view**: today the second list shares one command bar, filter box and quick filter chips
   with the first list; the bar sits over the left list but acts on whichever list has the focus. Each view gets
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
@@ -241,6 +261,9 @@ one commit.
 
 ### Backlog (ideas without a phase yet)
 
+- [ ] Compare folders recursively in the two-list comparison (left out of phase 23 step b, the costliest part): a
+  folder is marked different when its contents differ; on a worker, cancellable, results cached per path; without
+  it folders compare by existence only.
 - [ ] Compare two selected files: with exactly two files selected (in one list, or one in each of the two lists),
   a command "Compare files" (registry, context menu, Edit or Tools menu) opens a dialog that compares them by
   checksum (algorithm as in Properties, core `hash`; both hashes shown side by side) and, if the user asks for
