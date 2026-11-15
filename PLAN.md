@@ -228,15 +228,13 @@ one commit.
 
 - **b. Improve comparing the two lists** (user, 2026-11-15: kept and improved, not removed; core `compare`,
   `app/compare.rs`, `list/compare.rs`).
-  - b1. While comparing, the quick filter chip row gets compare chips in the mark colors with the counts of the
-    focused list: "Only here (3)", "Newer (2)", "Older (1)", "Different (1)", "Hide same"; they explain the colors
-    and filter that list. Next to them a drop-down with the compare mode (View → Compare by ▸) and, while the
-    content comparison runs, its progress with an × that stops it (today: in the status bar only).
   - b3. A sortable "Compare" column in the details view, so the differences can be sorted to the top.
-  - b4. Next / previous difference (registry command: shortcut, menu, palette), like a diff tool.
+  - b4. Next / previous difference (registry command: shortcut, menu, palette, and buttons in the compare bar),
+    like a diff tool.
   - b5. The compare text in the status bar is clickable and selects the differences.
   - b6. "Compare with the other list" in the context menu of the list's free space.
-  - b7. Copy the differences to the other side (→ / ←) as a normal file operation (progress, conflicts, undo).
+  - b7. Copy the differences to the other side (→ / ←) as a normal file operation (progress, conflicts, undo);
+    registry commands and buttons in the compare bar.
   - b8. Navigate together (can be turned off): opening a subfolder in one list opens the subfolder of the same
     name in the other list, if it exists.
 - **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). Replaces the

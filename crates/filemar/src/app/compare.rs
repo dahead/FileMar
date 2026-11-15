@@ -30,6 +30,8 @@ pub(super) struct CompareState {
     tab: Option<u64>,
     /// Byte comparison results, kept between comparisons of the same two folders.
     contents: Arc<Mutex<ContentCache>>,
+    /// How far the compare bar is open (0 … 1, animated).
+    pub bar: crate::anim::Anim,
 }
 
 struct Running {
@@ -125,7 +127,7 @@ impl Root {
                 let timer = std::pin::pin!(cx.background_executor().timer(PROGRESS_INTERVAL));
                 match futures::future::select(rx, timer).await {
                     Either::Left((result, _)) => {
-                        let _ = root.update(cx, |root, cx| root.compare_done(key, result.ok().flatten(), cx));
+                        let _ = root.update(cx, |root, cx| root.compare_done(key, result.ok(), cx));
                         return;
                     }
                     Either::Right((_, waiting)) => {
@@ -151,7 +153,16 @@ impl Root {
         }
     }
 
-    /// A comparison is done (`None`: cancelled): its marks go to every list whose item indices still mean the same
+    /// The × of the progress chip: the byte comparison stops, the times decide for the files left (until the lists
+    /// change and they are compared again).
+    pub(super) fn stop_content_compare(&mut self, cx: &mut Context<Self>) {
+        if let Some(running) = &self.compare.running {
+            running.control.cancel();
+            cx.notify();
+        }
+    }
+
+    /// A comparison is done (`None`: its worker ended without a result): its marks go to every list whose item indices still mean the same
     /// items (they may be a little out of date; `sync_compare` compares again then).
     fn compare_done(&mut self, key: CompareKey, result: Option<Comparison>, cx: &mut Context<Self>) {
         if self.compare.running.as_ref().map(|r| r.key) != Some(key) {

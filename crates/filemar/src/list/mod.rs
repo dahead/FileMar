@@ -44,6 +44,7 @@ mod trash;
 mod unreachable;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
+pub use compare::{CompareShow, FILTER_MARKS, color as mark_color};
 pub use content::ListingStamp;
 #[allow(unused_imports)]
 pub use details::type_fallback;
@@ -403,6 +404,7 @@ impl FileList {
                 self.view.extend(self.order.iter().copied().filter(|i| visible(i) && f.matches(listing, *i as usize)))
             }
         }
+        self.apply_compare_filter();
         self.apply_groups();
         self.sel.keep_only(&self.view);
     }

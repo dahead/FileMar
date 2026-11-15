@@ -246,7 +246,7 @@ impl Root {
 }
 
 /// The rounded frame of a chip (and of the Stop button).
-fn chip_frame(id: impl Into<gpui::ElementId>, active: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
+pub(super) fn chip_frame(id: impl Into<gpui::ElementId>, active: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
     let base = if active { mix(p.layer, p.accent, 0.14) } else { p.layer };
     let (hover, pressed) = (mix(base, p.text, 0.06), mix(base, p.text, 0.12));
     div()

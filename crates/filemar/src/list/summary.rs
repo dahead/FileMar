@@ -58,6 +58,9 @@ impl FileList {
     /// Totals of the compare marks over the shown items (`None` while not comparing).
     pub(super) fn compare_counts(&self) -> Option<CompareCounts> {
         let marks = self.marks()?;
+        if let Some(c) = self.compare_filtered_counts() {
+            return Some(c);
+        }
         let key = (self.load_generation, self.index_epoch, self.view_version, self.compare.version);
         if let Some((k, c)) = self.summaries.compare.get()
             && k == key

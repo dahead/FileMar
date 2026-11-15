@@ -107,6 +107,13 @@ pub struct Anim {
     start: f64,
 }
 
+impl Default for Anim {
+    /// At rest at 0 (closed).
+    fn default() -> Self {
+        Self::new(0.0)
+    }
+}
+
 impl Anim {
     pub fn new(value: f32) -> Self {
         Self { from: value, to: value, start: 0.0 }

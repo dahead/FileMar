@@ -46,12 +46,12 @@ pub(super) struct Job {
     pub options: CompareOptions,
 }
 
-/// Runs on a worker thread; `None` when cancelled.
-pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mutex<ContentCache>) -> Option<Comparison> {
+/// Runs on a worker thread.
+pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mutex<ContentCache>) -> Comparison {
     let mut result = compare::compare(&job.a, &job.b, job.case, job.options);
-    let Some((dir_a, dir_b)) = job.folders else { return Some(result) };
+    let Some((dir_a, dir_b)) = job.folders else { return result };
     if result.pending.is_empty() {
-        return Some(result);
+        return result;
     }
     let pending = std::mem::take(&mut result.pending);
     progress.total.store(pending.len(), Ordering::Relaxed);
@@ -62,8 +62,9 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
         }
     }
     for (n, &(i, j)) in pending.iter().enumerate() {
+        // Stopped (the × of the progress chip, or no longer wanted): the times decide for the pairs left.
         if control.is_cancelled() {
-            return None;
+            break;
         }
         let (ia, ib) = (job.a.item(i as usize), job.b.item(j as usize));
         let key = job.case.key(job.a.name(i as usize)).into_owned();
@@ -81,7 +82,7 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
                         cache.results.insert(key, (stamp, same));
                         Some(same)
                     }
-                    Err(_) if control.is_cancelled() => return None,
+                    Err(_) if control.is_cancelled() => break,
                     // Unreadable (locked, no access): the times decide, as in fast mode.
                     Err(_) => None,
                 }
@@ -92,5 +93,5 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
         }
         progress.done.store(n + 1, Ordering::Relaxed);
     }
-    Some(result)
+    result
 }

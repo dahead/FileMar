@@ -69,6 +69,7 @@ impl CompareOptions {
 /// Totals of one side.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CompareCounts {
+    pub same: usize,
     pub only_here: usize,
     pub newer: usize,
     pub older: usize,
@@ -181,7 +182,8 @@ pub fn counts(marks: &[CompareMark], shown: &[u32]) -> CompareCounts {
             Some(CompareMark::Newer) => c.newer += 1,
             Some(CompareMark::Older) => c.older += 1,
             Some(CompareMark::Different) => c.different += 1,
-            _ => {}
+            Some(CompareMark::Same) => c.same += 1,
+            None => {}
         }
     }
     c
@@ -215,7 +217,8 @@ mod tests {
         use CompareMark::*;
         assert_eq!(ma, [Same, Newer, OnlyHere, Different]);
         assert_eq!(mb, [Same, Older, Different, OnlyHere]);
-        assert_eq!(counts(&ma, &[0, 1, 2, 3]), CompareCounts { only_here: 1, newer: 1, older: 0, different: 1 });
+        let totals = CompareCounts { same: 1, only_here: 1, newer: 1, older: 0, different: 1 };
+        assert_eq!(counts(&ma, &[0, 1, 2, 3]), totals);
     }
 
     #[test]

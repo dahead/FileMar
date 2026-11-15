@@ -7,7 +7,7 @@ use super::content::ListingStamp;
 use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
-use filemar_core::compare::CompareMark;
+use filemar_core::compare::{self, CompareCounts, CompareMark};
 use gpui::Rgba;
 
 /// The compare marks of a list and the listing they were computed from.
@@ -16,16 +16,100 @@ pub(super) struct Marks {
     marks: Option<(ListingStamp, Vec<CompareMark>)>,
     /// Content mode: files compared byte by byte so far, of how many.
     progress: Option<(usize, usize)>,
+    /// Which marked items are shown (the compare chips).
+    show: CompareShow,
+    /// Totals before `show` hid items (`None` while it hides nothing).
+    filtered: Option<CompareCounts>,
     /// Bumped whenever marks or progress change (status bar, bars).
     pub(super) version: u64,
 }
 
+/// The marks the compare chips filter by, in chip order.
+pub const FILTER_MARKS: [CompareMark; 4] =
+    [CompareMark::OnlyHere, CompareMark::Newer, CompareMark::Older, CompareMark::Different];
+
+/// Which items a list shows while comparing: with marks chosen only those, and without same items when asked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CompareShow {
+    /// Chosen marks, by index in [`FILTER_MARKS`] (none chosen: every mark).
+    pub only: [bool; 4],
+    pub hide_same: bool,
+}
+
+impl CompareShow {
+    pub fn is_active(self) -> bool {
+        self.hide_same || self.only.contains(&true)
+    }
+
+    /// Items without a mark (added after the comparison) stay shown until the next one.
+    fn keeps(self, mark: Option<CompareMark>) -> bool {
+        let chosen = self.only.contains(&true);
+        match mark {
+            None => true,
+            Some(CompareMark::Same) => !self.hide_same && !chosen,
+            Some(m) => !chosen || FILTER_MARKS.iter().zip(self.only).any(|(&k, on)| on && k == m),
+        }
+    }
+}
+
 impl FileList {
-    /// Sets (or with `None` removes) the compare marks, computed from the listing `stamp` describes.
+    /// Sets (or with `None` removes, which also shows every item again) the compare marks, computed from the
+    /// listing `stamp` describes.
     pub fn set_compare(&mut self, marks: Option<(ListingStamp, Vec<CompareMark>)>, cx: &mut gpui::Context<Self>) {
+        let filtering = self.compare.show.is_active();
+        if marks.is_none() {
+            self.compare.show = CompareShow::default();
+        }
         self.compare.marks = marks;
         self.compare.version += 1;
+        if filtering {
+            self.rebuild_view();
+        }
         cx.notify();
+    }
+
+    pub fn compare_show(&self) -> CompareShow {
+        self.compare.show
+    }
+
+    /// Shows only the items `show` keeps (the compare chips).
+    pub fn set_compare_show(&mut self, show: CompareShow, cx: &mut gpui::Context<Self>) {
+        if self.compare.show != show {
+            self.compare.show = show;
+            self.compare.version += 1;
+            self.rebuild_view();
+            cx.notify();
+        }
+    }
+
+    /// Part of building the shown items: drops what the compare chips hide, counting the marks before.
+    pub(super) fn apply_compare_filter(&mut self) {
+        self.compare.filtered = None;
+        let show = self.compare.show;
+        if !show.is_active() {
+            return;
+        }
+        let now = self.listing_stamp();
+        let Some((_, marks)) = self.compare.marks.as_ref().filter(|(stamp, _)| stamp.same_indices(now)) else {
+            return;
+        };
+        self.compare.filtered = Some(compare::counts(marks, &self.view));
+        self.view.retain(|&i| show.keeps(marks.get(i as usize).copied()));
+    }
+
+    /// The totals before the compare chips hid items (they show the counts of what they hide too).
+    pub(super) fn compare_filtered_counts(&self) -> Option<CompareCounts> {
+        self.compare.filtered
+    }
+
+    /// Totals of the marks over the shown items, for the compare chips.
+    pub fn compare_totals(&self) -> Option<CompareCounts> {
+        self.compare_counts()
+    }
+
+    /// `(done, total)` of a running byte comparison.
+    pub fn compare_progress(&self) -> Option<(usize, usize)> {
+        self.compare.progress
     }
 
     /// Shows how far the byte comparison is (`None` when it is not running).
@@ -105,7 +189,7 @@ impl FileList {
 }
 
 /// Color of a compare mark (none for items that are the same).
-pub(super) fn color(mark: CompareMark, p: &Palette) -> Option<Rgba> {
+pub fn color(mark: CompareMark, p: &Palette) -> Option<Rgba> {
     match mark {
         CompareMark::Same => None,
         CompareMark::OnlyHere => Some(p.success),

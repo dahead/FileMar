@@ -1228,11 +1228,26 @@ msgstr "Changes in folders do not show by themselves: the system's watcher is no
 msgid "list.compare"
 msgstr "Compare: {}"
 
+msgid "list.compare_bar"
+msgstr "Compare"
+
+msgid "list.compare_chip_tip"
+msgstr "Show only these items (several can be chosen)"
+
 msgid "list.compare_contents"
 msgstr "contents {} of {}"
 
+msgid "list.compare_end"
+msgstr "End comparing"
+
+msgid "list.compare_hide_same"
+msgstr "Hide {} same"
+
 msgid "list.compare_same_contents"
 msgstr "Compare: same contents"
+
+msgid "list.compare_stop_contents"
+msgstr "Stop comparing contents: the times decide for the files left"
 
 msgid "list.date_deleted"
 msgstr "Date deleted"

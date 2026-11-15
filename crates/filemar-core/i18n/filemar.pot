@@ -1228,10 +1228,25 @@ msgstr ""
 msgid "list.compare"
 msgstr ""
 
+msgid "list.compare_bar"
+msgstr ""
+
+msgid "list.compare_chip_tip"
+msgstr ""
+
 msgid "list.compare_contents"
 msgstr ""
 
+msgid "list.compare_end"
+msgstr ""
+
+msgid "list.compare_hide_same"
+msgstr ""
+
 msgid "list.compare_same_contents"
+msgstr ""
+
+msgid "list.compare_stop_contents"
 msgstr ""
 
 msgid "list.date_deleted"
