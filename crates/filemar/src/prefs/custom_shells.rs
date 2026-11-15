@@ -27,9 +27,11 @@ const FIELDS: [(&str, FieldAccess); 3] = [
 ];
 
 /// The text fields of every shell (made for this many shells) and their subscriptions.
+type Fields = (usize, Vec<[Entity<TextInput>; 3]>, Vec<Subscription>);
+
 #[derive(Default)]
 pub struct CustomShellsPage {
-    fields: Option<(usize, Vec<[Entity<TextInput>; 3]>, Vec<Subscription>)>,
+    fields: Option<Fields>,
 }
 
 impl CustomShellsPage {
