@@ -161,20 +161,36 @@ impl Root {
     }
 
     /// Moves the tabs `ids` to the window with session id `target` – a window of this process or of another
-    /// filemar process – or to a new window if it is gone.
-    pub(super) fn give_tabs_to(&mut self, ids: Vec<u64>, target: &str, window: &mut Window, cx: &mut Context<Self>) {
+    /// filemar process (`<pid>/<session id>`) – at its x `x` (`None`: at the end), or to a new window if it is
+    /// gone. Tabs that closed meanwhile are left out.
+    pub(crate) fn give_tabs_to(
+        &mut self,
+        ids: Vec<u64>,
+        target: &str,
+        x: Option<f32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ids: Vec<u64> = ids.into_iter().filter(|&id| self.tabs.position_of(id).is_some()).collect();
+        if ids.is_empty() {
+            return;
+        }
+        // Taken by a drop while the system still carries their drag (Wayland): that drag is over.
+        if self.tabs.bar.drag.take().is_some() {
+            self.clear_hover_target(cx);
+        }
         let handle = Windows::get(cx).handle_of(target);
         let all = ids.len() >= self.tabs.tabs.len();
         match handle {
-            Some(handle) if all => self.merge_into(handle, None, window, cx),
+            Some(handle) if all => self.merge_into(handle, x, window, cx),
             Some(handle) => {
                 let bundle = self.take_moving(&ids, cx);
-                windows::open::give_tabs(handle, bundle, None, cx);
+                windows::open::give_tabs(handle, bundle, x, cx);
                 self.activate_tab(self.tabs.active, window, cx);
             }
-            None if crate::runner::peer_windows(cx).iter().any(|w| w.id == target) => {
+            None if crate::runner::peer_of(target, cx).is_some() => {
                 let bundle = if all { self.take_all_moving(cx) } else { self.take_moving(&ids, cx) };
-                if let Some(bundle) = crate::runner::give_to_peer(target, bundle, cx) {
+                if let Some(bundle) = crate::runner::give_to_peer(target, bundle, x, cx) {
                     let id = self.id.clone();
                     cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), None, cx));
                 }

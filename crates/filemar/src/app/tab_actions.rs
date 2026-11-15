@@ -37,7 +37,7 @@ impl Root {
                 }
             }
             BarAction::MoveToNewWindow { ids } => self.move_to_new_window(ids, window, cx),
-            BarAction::MoveToWindow { ids, window: target } => self.give_tabs_to(ids, &target, window, cx),
+            BarAction::MoveToWindow { ids, window: target } => self.give_tabs_to(ids, &target, None, window, cx),
             BarAction::ConfirmClose(ids, group) => {
                 if self.chrome.overlay.is_none() {
                     self.chrome.overlay = Some(Overlay::ConfirmClose(ids, group));

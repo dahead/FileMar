@@ -11,8 +11,8 @@ use crate::tabs::menu::{BarAction, rgb};
 use crate::tabs::paint;
 use crate::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, Context, DispatchPhase, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement as _,
-    Styled as _, Window, canvas, div, point, px,
+    AnyElement, Context, DispatchPhase, FileDropEvent, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
+    ParentElement as _, Styled as _, Window, canvas, div, point, px,
 };
 
 impl Root {
@@ -40,6 +40,13 @@ impl Root {
                 window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
                         let _ = released.update(cx, |root, cx| root.pointer_released(window, cx));
+                    }
+                });
+                // The system carried the drag out of the window (Wayland) and ended it.
+                let ended = weak.clone();
+                window.on_mouse_event(move |e: &FileDropEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Capture && matches!(e, FileDropEvent::Ended) {
+                        let _ = ended.update(cx, |root, cx| root.system_drag_ended(window, cx));
                     }
                 });
             },
@@ -105,7 +112,7 @@ impl Root {
         true
     }
 
-    fn clear_hover_target(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn clear_hover_target(&mut self, cx: &mut Context<Self>) {
         if let Some(old) = self.chrome.hover_target.take() {
             cx.defer(move |cx| {
                 let _ = old.update(cx, |root, _, cx| root.tab_hover(None, cx));
@@ -113,9 +120,16 @@ impl Root {
         }
     }
 
-    /// The dragged tabs under the pointer (in the bar, or floating when detached).
-    pub(super) fn drag_ghost(&self, p: &'static Palette, scale: f32, cx: &Context<Self>) -> Option<AnyElement> {
+    /// The dragged tabs under the pointer (in the bar, or floating when detached); none while the pointer is outside
+    /// the window (there the system may carry the drag, and the window would show a stale ghost at its edge).
+    pub(super) fn drag_ghost(&self, p: &'static Palette, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
         let drag = self.tabs.bar.drag.as_ref()?;
+        let size = window.viewport_size();
+        let (x, y) = (drag.pointer.x, drag.pointer.y);
+        if x < 0.0 || y < 0.0 || x >= f32::from(size.width) || y >= f32::from(size.height) {
+            return None;
+        }
+        let scale = window.scale_factor();
         let bar = &self.tabs.bar;
         let height = bar.strip.bottom - bar.strip.top - m::TAB_TOP_GAP;
         let settings = &Shared::get(cx).settings;

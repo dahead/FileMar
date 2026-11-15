@@ -46,6 +46,7 @@ mod sidebar_menu;
 mod tab_actions;
 mod tab_bar;
 mod tab_drag;
+mod tab_drag_out;
 pub mod tab_sessions;
 mod terminal;
 mod terminal_actions;
@@ -61,6 +62,7 @@ mod window_ops;
 
 pub use dnd::external_payload;
 pub(crate) use frame::native_window;
+pub use tab_drag_out::{carries_tabs, drop_carried_tabs};
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;

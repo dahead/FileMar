@@ -244,6 +244,7 @@ impl Root {
                 }),
             )
             .children(close);
+        el = super::tab_drag_out::system_drag(el, cx);
         // The tooltip is the tab's full path; none over a drag or an open menu.
         if !dragging && self.menu.is_none() && !cx.has_active_drag() {
             // Built when shown, not on every render of every tab.
@@ -284,7 +285,7 @@ impl Root {
         let width = item.w + if group.collapsed { 0.0 } else { count as f32 * self.tabs.bar.tab_width };
         let grab_x = item.x;
         let (toggle_id, menu_id, drag_id) = (gid.clone(), gid.clone(), gid);
-        paint::chip(group, count, hovered, item.w, height - m::TAB_TOP_GAP)
+        let chip = paint::chip(group, count, hovered, item.w, height - m::TAB_TOP_GAP)
             .id(("chip", key))
             // No tooltip over a drag or the chip's open menu.
             .when(!dragging && self.menu.is_none(), |d| d.tooltip(Tooltip::text(tip)))
@@ -321,8 +322,8 @@ impl Root {
                     let entries = crate::tabs::menu::group_menu(&root.tabs, &menu_id, &others, &send);
                     root.open_menu(entries, e.position, window, cx);
                 }),
-            )
-            .into_any_element()
+            );
+        super::tab_drag_out::system_drag(chip, cx).into_any_element()
     }
 
     /// A file drag moved; `inside`: over tab `id`. Hovering a tab [`SPRING_DELAY`] shows it ("spring-loaded").

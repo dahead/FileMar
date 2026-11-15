@@ -35,7 +35,16 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
             set_hover(target.map(|(handle, x)| (handle, x, count)), cx);
             PeerAnswer::Done
         }
-        PeerRequest::Give { bundle, window, at } => {
+        PeerRequest::Take { window, ids, from, to, x } => {
+            if let Some(handle) = Windows::get(cx).handle_of(&window) {
+                let to = format!("{from}/{to}");
+                cx.defer(move |cx| {
+                    let _ = handle.update(cx, |root, window, cx| root.give_tabs_to(ids, &to, Some(x), window, cx));
+                });
+            }
+            PeerAnswer::Done
+        }
+        PeerRequest::Give { bundle, window, at, x } => {
             set_hover(None, cx);
             let under = at.and_then(|(x, y)| Windows::get(cx).window_at(point(px(x), px(y)), ""));
             let named = window.and_then(|w| {
@@ -44,7 +53,7 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
             });
             match (under, named) {
                 (Some((handle, x)), _) => windows::open::give_tabs(handle, bundle, Some(x), cx),
-                (None, Some(handle)) => windows::open::give_tabs(handle, bundle, None, cx),
+                (None, Some(handle)) => windows::open::give_tabs(handle, bundle, x, cx),
                 (None, None) => {
                     let at = at.map(|(x, y)| point(px(x - 80.0), px(y - 16.0)));
                     windows::open_bundle(bundle, None, at, cx);
@@ -113,16 +122,30 @@ pub fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> O
     let Some((pid, p)) = p.and_then(|p| Some((peer_at(p, cx)?, p))) else { return Some(bundle) };
     let Some(peers) = cx.global_mut::<Runner>().peers.as_mut() else { return Some(bundle) };
     peers.hover = None;
-    peers.send(pid, PeerRequest::Give { bundle, window: None, at: Some(p) });
+    peers.send(pid, PeerRequest::Give { bundle, window: None, at: Some(p), x: None });
     None
 }
 
-/// Tabs for window `window` of another process (a "Move to window" menu). Returns them when no process has it.
-pub fn give_to_peer(window: &str, bundle: TabBundle, cx: &mut App) -> Option<TabBundle> {
-    let Some(pid) = super::peer_windows(cx).iter().find(|w| w.id == window).map(|w| w.pid) else {
-        return Some(bundle);
-    };
+/// Tabs for window `window` (`<pid>/<session id>`) of another process (a "Move to window" menu, or a drop at its x
+/// `x`). Returns them when no process has it.
+pub fn give_to_peer(window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle> {
+    let Some(pid) = peer_of(window, cx) else { return Some(bundle) };
     let Some(peers) = cx.global::<Runner>().peers.as_ref() else { return Some(bundle) };
-    peers.send(pid, PeerRequest::Give { bundle, window: Some(window.to_owned()), at: None });
+    peers.send(pid, PeerRequest::Give { bundle, window: Some(window.to_owned()), at: None, x });
     None
+}
+
+/// The process of window `window` (`<pid>/<session id>`): a known window of another process, or one whose process
+/// asked for tabs (it may not be in the list yet).
+pub fn peer_of(window: &str, cx: &App) -> Option<u32> {
+    let known = super::peer_windows(cx).iter().find(|w| w.id == window).map(|w| w.pid);
+    known.or_else(|| window.split_once('/').and_then(|(pid, _)| pid.parse().ok()).filter(|&p| p != std::process::id()))
+}
+
+/// Tabs `ids` of window `window` in process `pid` were dropped on this process' window `to` at its x `x`: that
+/// process is asked to give them.
+pub fn take_from_peer(pid: u32, window: String, ids: Vec<u64>, to: String, x: f32, cx: &App) {
+    if let Some(peers) = Runner::try_get(cx).and_then(|r| r.peers.as_ref()) {
+        peers.send(pid, PeerRequest::Take { window, ids, from: std::process::id(), to, x });
+    }
 }

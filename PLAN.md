@@ -232,10 +232,6 @@ one commit.
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
-- **s. Tab drag between windows**: dropping a tab onto the tab bar of another filemar window opens a new window
-  instead; the tab must land in the target window at the drop position.
-- **u. Cycle with Sort and View buttons**: the mouse wheel and Ctrl+click on the command bar's Sort and View buttons
-  switch directly to the next sort column (the direction stays) / view style, cycling through all of them.
 - **w. Tab groups in the settings: pick the window**: the page keeps all it does (name, color, order, move to
   another window, ungroup, close), but there is no way to name another filemar window. It lists all open filemar
   windows (also those of other filemar processes) to pick the window whose groups it shows and the target of "move

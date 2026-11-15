@@ -9,7 +9,7 @@ pub mod peers;
 mod tray;
 
 pub use exit::{ask_exit, exiting, install_update, restart_elevated};
-pub use peer_answers::{drop_on_peer, give_to_peer, hover_peer, peer_at};
+pub use peer_answers::{drop_on_peer, give_to_peer, hover_peer, peer_at, peer_of, take_from_peer};
 pub use peers::PeerWindow;
 pub use tray::{hide_window, runs_in_background};
 

@@ -9,8 +9,8 @@ use crate::shared::Shared;
 use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, NavigationDirection,
-    ParentElement as _, Render, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
+    NavigationDirection, ParentElement as _, Render, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 
 impl Render for Root {
@@ -50,6 +50,11 @@ impl Render for Root {
             .on_key_down(cx.listener(Self::key_down))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_drag_move(cx.listener(Self::file_drag_moved))
+            // Tabs another window's drag carries (Wayland): the gap where they land, and the drop anywhere here.
+            .on_drag_move(cx.listener(|root, e: &DragMoveEvent<ExternalPaths>, _, cx| root.carried_tabs_moved(e, cx)))
+            .on_drop(|paths: &ExternalPaths, window, cx| {
+                super::drop_carried_tabs(paths, window, cx);
+            })
             // Any click drops a text selection in an operation's card (a click on its text selects anew after).
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| {
                 root.fops.selection.update(cx, |s, cx| s.clear(cx));
@@ -126,11 +131,12 @@ impl Render for Root {
             .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
             .children(self.dialog_overlay(p, cx))
-            .children(self.drag_ghost(p, window.scale_factor(), cx))
+            .children(self.drag_ghost(p, window, cx))
             .children(self.overlay(p, cx))
             .children(self.window_border(p, window, cx))
             .children(self.resize_edges(window))
-            .children(self.pointer_tracker(cx));
+            .children(self.pointer_tracker(cx))
+            .children(self.carried_tracker(cx));
         if crate::ops::progress::take_frame_request() {
             crate::anim::request_frame(window, cx);
         }

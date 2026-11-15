@@ -232,6 +232,10 @@ pub fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>, highli
             over(&d, f1.as_ref().as_deref(), style, highlight, window)
         })
         .drag_over::<ExternalPaths>(move |style, paths, window, cx| {
+            // Tabs another window's drag carries are no files.
+            if crate::app::carries_tabs(paths) {
+                return style;
+            }
             let d = Drag::external(paths, cx);
             over(&d, f2.as_ref().as_deref(), style, highlight, window)
         })
@@ -241,6 +245,9 @@ pub fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>, highli
             }
         })
         .on_drop::<ExternalPaths>(move |paths, window, cx| {
+            if crate::app::drop_carried_tabs(paths, window, cx) {
+                return;
+            }
             if let Some(folder) = f4.as_ref() {
                 let d = Drag::external(paths, cx);
                 drop_into(&d, folder.clone(), window, cx);

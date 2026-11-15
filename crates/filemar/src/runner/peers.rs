@@ -23,8 +23,18 @@ pub enum PeerRequest {
     Changed,
     /// Dragged tabs (`count`) hover at screen point `at` (logical pixels); `None`: they left.
     Hover { at: Option<(f32, f32)>, count: usize },
-    /// Tabs for the window under screen point `at`, or for window `window` (a menu); a new window if there is none.
-    Give { bundle: TabBundle, window: Option<String>, at: Option<(f32, f32)> },
+    /// Tabs for the window under screen point `at`, or for window `window` (a menu, or a drop at its x `x`); a new
+    /// window if there is none.
+    Give {
+        bundle: TabBundle,
+        window: Option<String>,
+        at: Option<(f32, f32)>,
+        #[serde(default)]
+        x: Option<f32>,
+    },
+    /// Tabs `ids` of this process' window `window` were dropped on window `to` of process `from` at its x `x` (a
+    /// drag the system carried, Wayland): they go there.
+    Take { window: String, ids: Vec<u64>, from: u32, to: String, x: f32 },
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
