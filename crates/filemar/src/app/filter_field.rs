@@ -101,9 +101,10 @@ impl Root {
         };
         let field_width = m::TOOL_BUTTON + (m::FILTER_FIELD_WIDTH - m::TOOL_BUTTON) * shown;
         let field = self.filter_field(&list, field_width, p, window, cx);
+        // The chips keep their width (an active chip's remove button stays in reach); the summary gives way first.
         let chips = self
             .chips_row(&list, p, cx)
-            .min_w_0()
+            .flex_shrink_0()
             .max_w(px(m::FILTER_CHIPS_MAX_WIDTH * shown))
             .overflow_hidden()
             .ml(px(8.0));

@@ -421,6 +421,7 @@ impl FileList {
             }
         }
         self.apply_compare_filter();
+        self.apply_tag_filter();
         self.apply_groups();
         self.sel.keep_only(&self.view);
     }

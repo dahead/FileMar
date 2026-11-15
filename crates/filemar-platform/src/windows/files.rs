@@ -101,7 +101,9 @@ impl Files for WindowsFiles {
         result.map_err(super::links::symlink_error)
     }
 
-    fn finish_folder(&self, _src: &Path, dst: &Path, meta: &Metadata) {
+    fn finish_folder(&self, src: &Path, dst: &Path, meta: &Metadata) {
+        // Before the times: writing the stream would change them.
+        super::tags::copy_folder_tags(src, dst);
         let mut times = FileTimes::new();
         if let Ok(time) = meta.created() {
             times = times.set_created(time);

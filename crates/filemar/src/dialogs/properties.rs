@@ -42,6 +42,8 @@ pub(super) enum PageMsg {
     Space(DiskSpace),
     /// The permission bits were changed (new bits) or could not be.
     Mode(Result<u32, String>),
+    /// The item's stored tags.
+    Tags(String),
 }
 
 pub(super) enum Hash {
@@ -65,6 +67,8 @@ pub(super) struct Page {
     pub space: Option<DiskSpace>,
     pub hash: Hash,
     pub compare: Option<(Entity<TextInput>, Subscription)>,
+    /// The item's tags as stored (`None`: none, or not read yet).
+    pub tags: Option<String>,
     /// Cancels the page's workers when another page is shown.
     control: Control,
 }
@@ -175,6 +179,7 @@ impl Properties {
                     PageMsg::LinkTarget(target) => page.link_target = Some(target),
                     PageMsg::TypeName(name) => page.type_name = Some(name),
                     PageMsg::Space(space) => page.space = Some(space),
+                    PageMsg::Tags(value) => page.tags = Some(value),
                     PageMsg::Mode(Ok(mode)) => {
                         page.mode_error = None;
                         if let Some(d) = &mut page.details {
@@ -215,6 +220,7 @@ impl Properties {
                 space: None,
                 hash: Hash::Idle,
                 compare: None,
+                tags: None,
                 control,
             }
         });
@@ -412,6 +418,9 @@ fn read_page(
         return;
     }
     send(PageMsg::Details(platform.file_details(path)));
+    if let Ok(Some(value)) = platform.tags().read(path) {
+        send(PageMsg::Tags(value));
+    }
     if volume {
         // A drive is not counted file by file: its capacity and free space say how full it is.
         if let Some(space) = platform.disk_space(path) {

@@ -24,16 +24,17 @@ pub const AGES: [(Age, &str); 5] = [
     (Age::ThisYear, tr_mark!("find.this_year")),
 ];
 
-/// The four chips, left to right.
+/// The five chips, left to right.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Chip {
     Kind,
     Size,
     Age,
     Type,
+    Tag,
 }
 
-pub const CHIPS: [Chip; 4] = [Chip::Kind, Chip::Size, Chip::Age, Chip::Type];
+pub const CHIPS: [Chip; 5] = [Chip::Kind, Chip::Size, Chip::Age, Chip::Type, Chip::Tag];
 
 impl Chip {
     /// Name of the inactive chip.
@@ -43,6 +44,7 @@ impl Chip {
             Chip::Size => tr_mark!("common.size"),
             Chip::Age => tr_mark!("common.date_modified"),
             Chip::Type => tr_mark!("common.type"),
+            Chip::Tag => tr_mark!("find.tag"),
         })
     }
 
@@ -52,6 +54,7 @@ impl Chip {
             Chip::Size => q.min_size != MinSize::Any,
             Chip::Age => q.age != Age::Any,
             Chip::Type => q.extension.is_some(),
+            Chip::Tag => q.tag.is_some(),
         }
     }
 
@@ -62,6 +65,7 @@ impl Chip {
             Chip::Size => label_of(&SIZES, q.min_size).replace(t("find.at_least"), "≥"),
             Chip::Age => age_chip(q.age).to_owned(),
             Chip::Type => q.extension.as_ref().map(|e| filemar_core::tf!("find.type_value", e)).unwrap_or_default(),
+            Chip::Tag => q.tag.as_ref().map(|n| filemar_core::tf!("find.tag_value", n)).unwrap_or_default(),
         }
     }
 
@@ -72,6 +76,7 @@ impl Chip {
             Chip::Size => q.min_size = MinSize::Any,
             Chip::Age => q.age = Age::Any,
             Chip::Type => q.extension = None,
+            Chip::Tag => q.tag = None,
         }
     }
 
@@ -82,6 +87,7 @@ impl Chip {
             Chip::Size => tr_mark!("find.remove_size_filter"),
             Chip::Age => tr_mark!("find.remove_date_modified_filter"),
             Chip::Type => tr_mark!("find.remove_type_filter"),
+            Chip::Tag => tr_mark!("find.remove_tag_filter"),
         })
     }
 }

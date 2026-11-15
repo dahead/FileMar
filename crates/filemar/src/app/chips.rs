@@ -74,7 +74,7 @@ impl Root {
         Some(bar.into_any_element())
     }
 
-    /// The four chips in a row.
+    /// The five chips in a row.
     pub(super) fn chips_row(&self, list: &Entity<FileList>, p: &'static Palette, cx: &mut Context<Self>) -> Div {
         let quick = list.read(cx).find().quick.clone();
         let mut row = div().flex().items_center().gap(px(6.0));
@@ -233,6 +233,16 @@ impl Root {
                     let checked = q.extension.as_deref() == Some(ext.as_str());
                     let label = format!(".{ext}   ({count})");
                     entries.push(choice(label, checked, Box::new(move |q| q.extension = Some(ext.clone()))));
+                }
+                entries
+            }
+            Chip::Tag => {
+                let mut entries =
+                    vec![choice(t("find.any_tag").to_owned(), q.tag.is_none(), Box::new(|q| q.tag = None))];
+                for def in Shared::get(cx).settings.tags.iter().flatten() {
+                    let (name, checked) = (def.name.clone(), q.tag.as_deref() == Some(def.name.as_str()));
+                    let entry = choice(def.name.clone(), checked, Box::new(move |q| q.tag = Some(name.clone())));
+                    entries.push(entry.dot(crate::tabs::menu::rgb(def.color)));
                 }
                 entries
             }

@@ -52,6 +52,13 @@ struct Tagged {
     value: Box<str>,
 }
 
+impl ItemTags {
+    /// The tags of `item` as bits by tag list position (0: none or not read yet).
+    pub(super) fn mask_of(&self, item: u32) -> TagMask {
+        if self.values.is_empty() { 0 } else { self.values.get(&item).map_or(0, |t| t.mask) }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct ItemTags {
     key: Key,
@@ -224,6 +231,8 @@ impl FileList {
         }
         if changed && (done || read.done.is_none()) && self.uses_tag_order() {
             self.resort();
+        } else if changed && self.find.quick.tag.is_some() {
+            self.rebuild_view();
         }
     }
 
@@ -268,10 +277,7 @@ impl FileList {
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).
     pub(super) fn tag_mask(&self, item: u32) -> TagMask {
-        if self.tags.values.is_empty() {
-            return 0;
-        }
-        self.tags.values.get(&item).map_or(0, |t| t.mask)
+        self.tags.mask_of(item)
     }
 
     /// How many items are selected and, per tag list position, how many of them carry that tag (as read so far).
@@ -309,6 +315,11 @@ impl FileList {
             }
         }
         self.read_item_tags(items);
+    }
+
+    /// The list position of the tag `name`.
+    pub(super) fn tag_position(&self, name: &str) -> Option<usize> {
+        self.tags.names.iter().position(|n| n == name)
     }
 
     /// Name of the tag at list position `pos`.

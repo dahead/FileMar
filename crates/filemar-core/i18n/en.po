@@ -1145,6 +1145,9 @@ msgstr "Any"
 msgid "find.any_size"
 msgstr "Any size"
 
+msgid "find.any_tag"
+msgstr "Any tag"
+
 msgid "find.any_time"
 msgstr "Any time"
 
@@ -1208,6 +1211,9 @@ msgstr "Remove the kind filter"
 msgid "find.remove_size_filter"
 msgstr "Remove the size filter"
 
+msgid "find.remove_tag_filter"
+msgstr "Remove the tag filter"
+
 msgid "find.remove_type_filter"
 msgstr "Remove the type filter"
 
@@ -1242,6 +1248,12 @@ msgstr "This folder only (click: search subfolders too)"
 
 msgid "find.subfolders_on"
 msgstr "Searching subfolders too (click: this folder only)"
+
+msgid "find.tag"
+msgstr "Tag"
+
+msgid "find.tag_value"
+msgstr "Tag: {}"
 
 msgid "find.this_month"
 msgstr "This month"

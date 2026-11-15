@@ -159,6 +159,8 @@ pub struct QuickFilter {
     pub kind: Kind,
     /// Lowercase extension without the dot; folders have none.
     pub extension: Option<String>,
+    /// Only items carrying this tag (`crate::tags`). [`Filter`] leaves it to the UI, which knows the items' tags.
+    pub tag: Option<String>,
 }
 
 impl QuickFilter {

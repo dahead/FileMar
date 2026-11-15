@@ -185,7 +185,7 @@ pub const FIND_BOX_MAX_WIDTH: f32 = 340.0;
 pub const CHIPS_BAR_HEIGHT: f32 = 36.0;
 /// The command bar's filter field when open, and the widest its chips get while they slide in beside it.
 pub const FILTER_FIELD_WIDTH: f32 = 200.0;
-pub const FILTER_CHIPS_MAX_WIDTH: f32 = 560.0;
+pub const FILTER_CHIPS_MAX_WIDTH: f32 = 680.0;
 pub const CHIP_HEIGHT: f32 = 26.0;
 /// The accent line over the focused half of a split view.
 pub const FOCUS_LINE: f32 = 2.0;

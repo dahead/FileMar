@@ -157,6 +157,9 @@ impl Properties {
         if !attrs.is_empty() {
             grid = grid.child(row(t("common.attributes"), attrs.join(", "), p));
         }
+        if let Some(value) = page.and_then(|p| p.tags.as_deref()) {
+            grid = grid.child(row(t("common.tags"), tag_line(value, cx), p));
+        }
         grid
     }
 
@@ -381,4 +384,22 @@ fn size_text(bytes: u64, out: &mut String) {
     format::size_human(bytes, &mut human);
     format::thousands(bytes, &mut exact);
     out.push_str(&filemar_core::tf!("props.size_bytes", human, exact));
+}
+
+/// The tags of a stored value, each with its color dot (gray for a tag not in the list), like the Tags column.
+fn tag_line(value: &str, cx: &gpui::App) -> Div {
+    let defs = crate::shared::Shared::get(cx).settings.tags.as_deref().unwrap_or_default();
+    let mut line = div().flex().flex_wrap().items_center().gap(px(10.0));
+    for name in filemar_core::tags::names(value) {
+        let color = defs.iter().find(|d| d.name == name).map_or_else(filemar_core::tags::gray, |d| d.color);
+        line = line.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(5.0))
+                .child(div().size(px(m::TAG_DOT)).rounded_full().bg(crate::widgets::controls::rgb(color)))
+                .child(name.to_owned()),
+        );
+    }
+    line
 }

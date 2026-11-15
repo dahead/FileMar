@@ -1145,6 +1145,9 @@ msgstr "Alle"
 msgid "find.any_size"
 msgstr "Beliebige Größe"
 
+msgid "find.any_tag"
+msgstr "Beliebiger Tag"
+
 msgid "find.any_time"
 msgstr "Beliebiger Zeitpunkt"
 
@@ -1208,6 +1211,9 @@ msgstr "Filter „Art“ entfernen"
 msgid "find.remove_size_filter"
 msgstr "Filter „Größe“ entfernen"
 
+msgid "find.remove_tag_filter"
+msgstr "Filter „Tag“ entfernen"
+
 msgid "find.remove_type_filter"
 msgstr "Filter „Typ“ entfernen"
 
@@ -1242,6 +1248,12 @@ msgstr "Nur dieser Ordner (Klick: Unterordner mit durchsuchen)"
 
 msgid "find.subfolders_on"
 msgstr "Unterordner werden mit durchsucht (Klick: nur dieser Ordner)"
+
+msgid "find.tag"
+msgstr "Tag"
+
+msgid "find.tag_value"
+msgstr "Tag: {}"
 
 msgid "find.this_month"
 msgstr "Dieser Monat"

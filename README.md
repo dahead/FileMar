@@ -77,6 +77,7 @@ a version bump: `scripts/build.sh` (Linux) or `.\scripts\build.ps1` (Windows); p
 | **Properties** | Sizes, dates, permissions and file hashes |
 | **Trash** | Browse, restore and empty it |
 | **Drives** | Mount, eject, network drives with live state |
+| **File tags** | Colored tags like Finder's, stored in the files themselves (`user.xdg.tags`, shared with other tools); dots in every view, a Tags column, Ctrl+Alt+1…9, a filter chip, and the tags in the navigation pane show all their items |
 | **Folder colors** | Mark folders; the color shows in list, tab and address bar |
 | **Themes** | Light, dark and eight color schemes; Ctrl+mouse wheel zooms the navigation pane and the preview text |
 | **Custom commands** | Your own programs and scripts in menus and the toolbar |
@@ -106,6 +107,7 @@ system's software renderer in virtual machines and remote sessions.
 | Tab groups | ✓ | | | | | | | |
 | Dual pane / split view | ✓ | | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | Compare folders | ✓ | | | ✓ | ✓ | ✓ | | |
+| File tags | ✓ | | ✓ | ✓ | | | ✓ | |
 | Embedded terminal | ✓ | | | | | | ✓ | |
 | Batch rename | ✓ | | | ✓ | ✓ | ✓ | | ✓ |
 | Undo | ✓ | ✓ | ✓ | ✓ | | | ✓ | ✓ |
@@ -121,7 +123,6 @@ system's software renderer in virtual machines and remote sessions.
 | Network | list the shares of a server on Linux |
 | Job queue | copy and move jobs one after another, reorder, pause and cancel them in a jobs tab |
 | Compare | folders recursively; two selected files by checksum and content |
-| File tags | colored tags stored in the files themselves, a view of all tagged items |
 | Duplicates | find duplicate files |
 | Disk usage | the folder as a treemap |
 | Stability | review for bugs and memory leaks |

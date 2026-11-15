@@ -69,3 +69,10 @@ impl TagStore for StreamTags {
         Ok(())
     }
 }
+
+/// Copies the tags of folder `src` to its copy `dst` (`CopyFileEx` takes a file's streams along, a folder's not).
+pub(super) fn copy_folder_tags(src: &Path, dst: &Path) {
+    if let Ok(bytes) = std::fs::read(stream(src)) {
+        let _ = std::fs::write(stream(dst), bytes);
+    }
+}

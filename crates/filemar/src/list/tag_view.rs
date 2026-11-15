@@ -22,6 +22,23 @@ impl FileList {
         !self.is_read_only() || self.in_tag_view()
     }
 
+    /// The tag chip: only items carrying its tag stay in the view (items whose tags are not read yet neither).
+    pub(super) fn apply_tag_filter(&mut self) {
+        let Some(tag) = self.find.quick.tag.as_deref() else { return };
+        let bit = match self.tag_position(tag) {
+            Some(pos) if pos < filemar_core::tags::MAX_SHOWN => 1u64 << pos,
+            _ => 0,
+        };
+        let tags = &self.tags;
+        self.view.retain(|&i| bit != 0 && tags.mask_of(i) & bit != 0);
+    }
+
+    /// The tag mask of the shown item named `name` (self-test).
+    pub fn bench_tag_mask(&self, name: &str) -> u64 {
+        let item = self.view.iter().copied().find(|&i| self.display_name(i as usize) == name);
+        item.map_or(0, |i| self.tag_mask(i))
+    }
+
     /// The real paths of every item of a tag view (its tags are read from them).
     pub(super) fn all_tagged_items(&self) -> Vec<u32> {
         (0..self.tagged.len().min(self.listing.len()) as u32).collect()

@@ -10,12 +10,15 @@ newer than this plan go into the phase whose area they belong to.
 
 ## Status
 
-Phases 0–22 and 24 are done (Linux checked, mostly headless); their descriptions were removed from this plan once
-done. Phase 24 (2026-11-15) added the 3D landscape view (`ViewMode::Landscape`, core `scape`, `list/scape/`).
+Phases 0–22, 24 and 25 are done (Linux checked, mostly headless); their descriptions were removed from this plan
+once done. Phase 24 (2026-11-15) added the 3D landscape view (`ViewMode::Landscape`, core `scape`, `list/scape/`).
+Phase 25 (2026-11-15) added file tags like Finder's (core `tags`: stored in the files as `user.xdg.tags`, Windows an
+NTFS stream of that name; the tag index `tags.json` in the config folder; `list/tags.rs`, `list/tag_view.rs`,
+`app/tagging.rs`, `prefs/tags.rs`; the tag view is the virtual folder `::Tag:<name>`).
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
 API; its Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
 
-Still open from phases 0–22 and 24:
+Still open from phases 0–22, 24 and 25:
 - Windows: filemar has not been built on Windows since the GPUI port (phase 17); the Windows memory numbers are
   missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
   border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`, Recycle Bin
@@ -26,6 +29,9 @@ Still open from phases 0–22 and 24:
   This PC, AppImage and .deb packages, the Codeberg upload; the user's visual check of the UI.
 - The 3D landscape: frame times on real hardware (self-test group `landscape`; headless on llvmpipe the median is
   2.7 ms), walking and turning with a real mouse and keyboard (headless only with virtual devices).
+- File tags: the Windows stream (reading, writing, copies of folders) was never run; renaming and deleting items in
+  a tag view are not offered (open their folder); tags written by other tools reach the tag index only when filemar
+  shows their folder.
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own
   operations are).
@@ -232,44 +238,6 @@ one commit.
 - **o. Consistency audit** (the very last step, after all others; read-only): a table of every command and where it
   is reachable (menu bar, context menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
   a suggestion. Shown to the user; the gaps are closed after the user has seen it.
-
-### Phase 25: file tags (like Finder)
-
-Asked by the user on 2026-11-15 ("file tags like in Finder": the tag list at the bottom left, every tag has a color,
-shown the same way with that color everywhere – context menu, file list, …). Decided by the user:
-- Tags are stored **in the files themselves** (2026-11-08), so they travel with renames, moves and copies: Linux the
-  extended attribute `user.xdg.tags` (freedesktop convention, comma-separated names, shared with other tools),
-  Windows an NTFS alternate data stream of the same name and format. File systems without attributes (FAT/exFAT,
-  some network shares, archives) cannot hold tags: filemar says so instead of failing silently. The view of all
-  tagged items needs an index (attributes cannot be searched): filemar keeps one in its config folder as a cache, the
-  attributes stay the truth.
-- Folder colors stay a feature of their own (folder icon, tab, address bar); tags use the same color palette.
-- The tag list starts with Finder's seven color tags (red, orange, yellow, green, blue, purple, gray, named after
-  their color in the UI language); each can be renamed, recolored, reordered and deleted.
-- Context menu: a classic submenu "Tags ▸" – one checkable entry per tag with its color dot, then "New tag…" and
-  "Edit tags…" (no row of color dots).
-- File list: colored dots after the name in every view (overlapping like Finder for several tags), and a "Tags"
-  column in the details view that sorts and groups.
-
-Design (filemar's choices): a tag's name is its identity in the file; tags found on files but not in the list are
-added to it (gray). An item's tags are read by a worker after the list shows (visible rows first, like media
-details), never on the UI thread and never in the listing's hot path; per item only a small mask is kept, no
-per-item allocation. Tagging is undoable (Ctrl+Z). Ctrl+Alt+1…9 toggle the first nine tags on the selection.
-
-- **a. Core and platform**: core `tags` (tag list in the settings with defaults, parsing / writing the attribute
-  value, add / remove a tag in a value, the index file), `Platform` reads and writes an item's tags (Linux xattr,
-  Windows ADS), tests.
-- **b. Tags in the list**: a worker reads the tags of the shown items; dots after the name in every view; the
-  "Tags" column (sort, group); the index learns what it reads.
-- **c. Tagging**: "Tags ▸" in the context menu and the Edit menu, commands in the palette, Ctrl+Alt+1…9, "New tag…"
-  (name and color), undo; a mixed selection shows the tags only some items have as such.
-- **d. Navigation pane**: a "Tags" section at the bottom with one row per tag (color dot, name); a click shows all
-  items with that tag (from the index, like search results with a Folder column, checked against the files);
-  dropping items on a tag tags them; the tag's context menu: open in new tab, rename, color, delete.
-- **e. Settings page "Tags"** (also "Edit tags…"): add, rename, recolor, reorder, delete; renaming or deleting a tag
-  changes the files that carry it (from the index) as a background operation.
-- **f. Rest**: a quick filter chip by tag, tags in Properties, copies keep tags on both platforms (Windows: the
-  stream), self-test, README.
 
 ### Backlog (ideas without a phase yet)
 
