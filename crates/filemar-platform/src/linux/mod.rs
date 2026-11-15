@@ -146,24 +146,24 @@ impl Platform for LinuxPlatform {
     fn open_with(&self, path: &Path, app: Option<&AppInfo>, _parent: ParentWindow) -> io::Result<()> {
         match app {
             Some(app) => shell::open_with(path, app),
-            None => Err(io::Error::new(io::ErrorKind::Unsupported, "no system \"Open with\" dialog on Linux")),
+            None => Err(unsupported(tr_mark!("platform.no_open_with_dialog"))),
         }
     }
 
     fn run_as_admin(&self, _path: &Path, _parent: ParentWindow) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
+        Err(unsupported(tr_mark!("common.not_supported_system")))
     }
 
     fn run_elevated(&self, _exe: &Path, _args: &str) -> io::Result<bool> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
+        Err(unsupported(tr_mark!("common.not_supported_system")))
     }
 
     fn network_dialog(&self, _map: bool) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "no network drive dialogs on Linux"))
+        Err(unsupported(tr_mark!("platform.no_network_drive_dialogs")))
     }
 
     fn reconnect_network(&self, _path: &Path, _remote: &str, _interactive: bool) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "network mounts are reconnected by the system on Linux"))
+        Err(unsupported(tr_mark!("platform.system_reconnects_network")))
     }
 
     fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
@@ -218,7 +218,7 @@ impl Platform for LinuxPlatform {
 
     fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
         if elevated {
-            return Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"));
+            return Err(unsupported(tr_mark!("common.not_supported_system")));
         }
         shell::launch(program, args, dir)
     }
@@ -236,7 +236,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn run_as_user(&self, _exe: &Path) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "not supported on Linux"))
+        Err(unsupported(tr_mark!("common.not_supported_system")))
     }
 
     fn is_elevated(&self) -> bool {
@@ -327,7 +327,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn hand_off_command_line(&self, _raw: &str) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "no system file manager to hand off to"))
+        Err(unsupported(tr_mark!("platform.no_file_manager_hand_off")))
     }
 
     fn has_preview_handler(&self, _path: &Path) -> bool {
@@ -366,4 +366,9 @@ impl Platform for LinuxPlatform {
     fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
         tray::create(spec, on_event)
     }
+}
+
+/// An "unsupported" error with the translated text of message id `id`.
+fn unsupported(id: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t(id))
 }

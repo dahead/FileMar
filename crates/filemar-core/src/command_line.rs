@@ -65,10 +65,7 @@ fn program_arg(out: &mut String, arg: &str) {
 /// expanded – an expansion could yield a quote and end the quoting. Line breaks cannot be passed at all.
 fn batch_arg(out: &mut String, arg: &str) -> io::Result<()> {
     if arg.contains(['\r', '\n', '\0']) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "a batch file cannot take an argument with a line break",
-        ));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t("common.batch_file_no_line_break")));
     }
     out.push('"');
     let mut backslashes = 0;

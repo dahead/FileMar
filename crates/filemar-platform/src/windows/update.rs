@@ -32,7 +32,7 @@ fn os_error(e: windows::core::Error) -> io::Error {
 pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
     // WinHTTP follows redirects from https to https only (its default policy), so this covers them too.
     if !filemar_core::update::is_https(url) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "only https addresses are downloaded"));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.https_only")));
     }
     let url_wide: Vec<u16> = url.encode_utf16().collect();
     // Null pointers with a non-zero length: WinHttpCrackUrl points into `url_wide`.

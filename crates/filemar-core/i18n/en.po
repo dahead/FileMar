@@ -102,6 +102,9 @@ msgstr "File got shorter"
 msgid "archive.links_cannot_created_here"
 msgstr "Links cannot be created here"
 
+msgid "archive.nested_too_deeply"
+msgstr "Archives are nested too deeply"
+
 msgid "archive.not_extracted_exists_would"
 msgstr "Not extracted: it exists or would land outside the target folder"
 
@@ -533,6 +536,9 @@ msgstr "Attributes"
 
 msgid "common.back"
 msgstr "Back"
+
+msgid "common.batch_file_no_line_break"
+msgstr "A batch file cannot take an argument with a line break"
 
 msgid "common.blue"
 msgstr "Blue"
@@ -1768,6 +1774,12 @@ msgstr "Company"
 msgid "platform.copyright"
 msgstr "Copyright"
 
+msgid "platform.desktop_entry_no_command"
+msgstr "The application's desktop entry has no command"
+
+msgid "platform.download_program_failed"
+msgstr "The download program ended with an error ({})"
+
 msgid "platform.drive_use_close_files"
 msgstr "The drive is in use – close the files on it first"
 
@@ -1789,14 +1801,38 @@ msgstr "Full control"
 msgid "platform.gb_volume"
 msgstr "{} GB volume"
 
+msgid "platform.https_only"
+msgstr "Only https addresses are downloaded"
+
 msgid "platform.mb_volume"
 msgstr "{} MB volume"
 
 msgid "platform.modify"
 msgstr "Modify"
 
+msgid "platform.mount_failed"
+msgstr "Mounting failed"
+
 msgid "platform.no_application_opens_type"
 msgstr "no application opens this type of file"
+
+msgid "platform.no_curl_wget"
+msgstr "Neither curl nor wget is installed"
+
+msgid "platform.no_file_manager_hand_off"
+msgstr "No system file manager to hand this over to"
+
+msgid "platform.no_network_drive_dialogs"
+msgstr "Linux has no network drive dialogs"
+
+msgid "platform.no_open_with_dialog"
+msgstr "Linux has no system \"Open with\" dialog"
+
+msgid "platform.no_terminal_emulator"
+msgstr "No terminal emulator found (set $TERMINAL)"
+
+msgid "platform.no_unix_permissions"
+msgstr "Windows has no Unix permissions"
 
 msgid "platform.not_found_trash"
 msgstr "Not found in the trash"
@@ -1828,8 +1864,17 @@ msgstr "Special"
 msgid "platform.system_menu_cannot_shown"
 msgstr "The system menu cannot be shown: {}"
 
+msgid "platform.system_reconnects_network"
+msgstr "On Linux the system reconnects network mounts itself"
+
 msgid "platform.systems_opener_ended_error"
 msgstr "the system's opener ended with error {}"
+
+msgid "platform.tray_icon_cannot_created"
+msgstr "The tray icon cannot be created"
+
+msgid "platform.tray_thread_ended"
+msgstr "The tray icon's thread ended unexpectedly"
 
 msgid "platform.windows_creates_symbolic_links"
 msgstr "Windows creates symbolic links only in Developer Mode or as administrator"

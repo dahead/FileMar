@@ -67,7 +67,7 @@ pub fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf>
     }
     // Mounting a mounted address fails with "already mounted": the share is there all the same.
     if !status.success() && !errors.contains("already mounted") {
-        let message = errors.lines().last().unwrap_or("gio mount failed").trim();
+        let message = errors.lines().last().unwrap_or(filemar_core::i18n::t("platform.mount_failed")).trim();
         return Err(io::Error::other(message.trim_start_matches("gio: ").to_owned()));
     }
     local_path(address)

@@ -59,7 +59,7 @@ pub fn open(dir: &Path) -> io::Result<()> {
         };
         return super::shell::spawn_detached(terminal.name, &args, Some(dir));
     }
-    Err(io::Error::new(io::ErrorKind::NotFound, "no terminal emulator found (set $TERMINAL)"))
+    Err(io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("platform.no_terminal_emulator")))
 }
 
 /// The terminal's command line up to the command to run in it (`["kgx", "--"]`; `$TERMINAL` takes `-e`, the

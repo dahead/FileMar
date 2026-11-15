@@ -197,7 +197,7 @@ impl Platform for WindowsPlatform {
     }
 
     fn set_permissions(&self, _path: &Path, _mode: u32) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "no Unix permissions on Windows"))
+        Err(io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t("platform.no_unix_permissions")))
     }
 
     fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {

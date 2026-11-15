@@ -102,6 +102,9 @@ msgstr "Datei wurde kürzer"
 msgid "archive.links_cannot_created_here"
 msgstr "Hier können keine Verknüpfungen angelegt werden"
 
+msgid "archive.nested_too_deeply"
+msgstr "Archive sind zu tief verschachtelt"
+
 msgid "archive.not_extracted_exists_would"
 msgstr "Nicht entpackt: existiert bereits oder läge außerhalb des Zielordners"
 
@@ -533,6 +536,9 @@ msgstr "Attribute"
 
 msgid "common.back"
 msgstr "Zurück"
+
+msgid "common.batch_file_no_line_break"
+msgstr "Eine Batchdatei kann kein Argument mit Zeilenumbruch annehmen"
 
 msgid "common.blue"
 msgstr "Blau"
@@ -1768,6 +1774,12 @@ msgstr "Firma"
 msgid "platform.copyright"
 msgstr "Copyright"
 
+msgid "platform.desktop_entry_no_command"
+msgstr "Der Desktop-Eintrag der Anwendung enthält keinen Befehl"
+
+msgid "platform.download_program_failed"
+msgstr "Das Download-Programm endete mit einem Fehler ({})"
+
 msgid "platform.drive_use_close_files"
 msgstr "Das Laufwerk wird benutzt – zuerst die Dateien darauf schließen"
 
@@ -1789,14 +1801,38 @@ msgstr "Vollzugriff"
 msgid "platform.gb_volume"
 msgstr "{}-GB-Datenträger"
 
+msgid "platform.https_only"
+msgstr "Es werden nur https-Adressen heruntergeladen"
+
 msgid "platform.mb_volume"
 msgstr "{}-MB-Datenträger"
 
 msgid "platform.modify"
 msgstr "Ändern"
 
+msgid "platform.mount_failed"
+msgstr "Einhängen fehlgeschlagen"
+
 msgid "platform.no_application_opens_type"
 msgstr "keine Anwendung öffnet diesen Dateityp"
+
+msgid "platform.no_curl_wget"
+msgstr "Weder curl noch wget ist installiert"
+
+msgid "platform.no_file_manager_hand_off"
+msgstr "Kein System-Dateimanager, an den dies übergeben werden kann"
+
+msgid "platform.no_network_drive_dialogs"
+msgstr "Linux hat keine Dialoge für Netzlaufwerke"
+
+msgid "platform.no_open_with_dialog"
+msgstr "Linux hat keinen systemeigenen „Öffnen mit“-Dialog"
+
+msgid "platform.no_terminal_emulator"
+msgstr "Kein Terminal-Emulator gefunden ($TERMINAL setzen)"
+
+msgid "platform.no_unix_permissions"
+msgstr "Windows kennt keine Unix-Berechtigungen"
 
 msgid "platform.not_found_trash"
 msgstr "Nicht im Papierkorb gefunden"
@@ -1828,8 +1864,17 @@ msgstr "Speziell"
 msgid "platform.system_menu_cannot_shown"
 msgstr "Das Systemmenü kann nicht angezeigt werden: {}"
 
+msgid "platform.system_reconnects_network"
+msgstr "Unter Linux verbindet das System Netzwerkfreigaben selbst wieder"
+
 msgid "platform.systems_opener_ended_error"
 msgstr "das Öffnen durch das System endete mit Fehler {}"
+
+msgid "platform.tray_icon_cannot_created"
+msgstr "Das Symbol im Infobereich kann nicht erstellt werden"
+
+msgid "platform.tray_thread_ended"
+msgstr "Der Thread des Symbols im Infobereich wurde unerwartet beendet"
 
 msgid "platform.windows_creates_symbolic_links"
 msgstr "Windows erstellt symbolische Links nur im Entwicklermodus oder als Administrator"

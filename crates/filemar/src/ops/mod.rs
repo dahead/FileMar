@@ -195,6 +195,11 @@ impl Operations {
         self.tasks.iter().filter(|t| !t.is_finished())
     }
 
+    /// How many operations were started so far (refused ones do not count).
+    pub fn started_count(&self) -> u64 {
+        self.next_id
+    }
+
     pub fn active_count(&self) -> usize {
         self.active().count()
     }

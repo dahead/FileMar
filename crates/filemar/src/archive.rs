@@ -131,7 +131,7 @@ pub fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
         current = file;
         current.extend(&parts[k + 1..]);
     }
-    Err(io::Error::other("archives nested too deeply"))
+    Err(io::Error::other(filemar_core::i18n::t("archive.nested_too_deeply")))
 }
 
 /// Cache folder of an archive inside `archive`: keyed by the outer archive's path, size and time, so a changed

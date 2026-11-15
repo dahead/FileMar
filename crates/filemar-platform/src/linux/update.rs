@@ -23,7 +23,7 @@ pub fn installation() -> Option<Installation> {
 
 pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
     if !filemar_core::update::is_https(url) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "only https addresses are downloaded"));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.https_only")));
     }
     let agent = format!("filemar/{}", filemar_core::VERSION);
     let curl = Command::new("curl")
@@ -46,7 +46,7 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
             .spawn()
             .map_err(|e| {
                 if e.kind() == io::ErrorKind::NotFound {
-                    io::Error::new(io::ErrorKind::NotFound, "neither curl nor wget is installed")
+                    io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("platform.no_curl_wget"))
                 } else {
                     e
                 }
@@ -92,7 +92,11 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
         Ok(())
     } else {
         let text = errors.trim();
-        Err(io::Error::other(if text.is_empty() { format!("download failed ({status})") } else { text.to_owned() }))
+        if text.is_empty() {
+            let code = status.code().map_or_else(|| status.to_string(), |code| code.to_string());
+            return Err(io::Error::other(filemar_core::tf!("platform.download_program_failed", code)));
+        }
+        Err(io::Error::other(text.to_owned()))
     }
 }
 

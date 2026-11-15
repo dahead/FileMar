@@ -80,14 +80,15 @@ pub fn launch(program: &str, args: &[String], dir: &Path) -> io::Result<()> {
 
 pub fn open_with(path: &Path, app: &AppInfo) -> io::Result<()> {
     let terminal = match app.terminal {
-        true => Some(
-            super::terminal::run_prefix()
-                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no terminal emulator found (set $TERMINAL)"))?,
-        ),
+        true => Some(super::terminal::run_prefix().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("platform.no_terminal_emulator"))
+        })?),
         false => None,
     };
     let args = command_line(app, path, terminal);
-    let (program, rest) = args.split_first().ok_or_else(|| io::Error::other("empty Exec line"))?;
+    let (program, rest) = args
+        .split_first()
+        .ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.desktop_entry_no_command")))?;
     spawn_detached(program, rest, path.parent())
 }
 

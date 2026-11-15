@@ -7,6 +7,7 @@
 use super::super::check::{Env, Flow, StepFn, act, frames, loaded, step};
 use super::fs_util::{self, names};
 use crate::commands::Cmd;
+use crate::ops::Operations;
 use filemar_core::archive::ArchiveIndex;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -14,6 +15,8 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct State {
     root: PathBuf,
+    /// Operations started before the last command, so `finished` knows when that command's one has ended.
+    started: u64,
 }
 
 impl State {
@@ -26,11 +29,18 @@ impl State {
     }
 }
 
-/// A step that waits until the list's status bar message starts with one of `prefixes`.
-fn message(prefixes: &'static [&'static str]) -> StepFn<State> {
-    step(move |_, e: &mut Env| {
-        let text = e.list_messages().0.unwrap_or_default();
-        let done = prefixes.iter().any(|p| text.starts_with(p));
+/// Runs `cmd` and remembers how many operations were started before it.
+fn run(s: &mut State, e: &mut Env, cmd: Cmd) {
+    s.started = Operations::get(e.cx).started_count();
+    e.run(cmd);
+}
+
+/// A step that waits until the operation the last command started has ended (in any UI language, unlike its
+/// message).
+fn finished() -> StepFn<State> {
+    step(|s: &mut State, e: &mut Env| {
+        let ops = Operations::get(e.cx);
+        let done = ops.started_count() > s.started && ops.active_count() == 0;
         if e.wait_while(!done, Duration::from_secs(10)) { Flow::Wait } else { Flow::Next }
     })
 }
@@ -49,11 +59,11 @@ pub fn steps() -> Vec<StepFn<State>> {
             e.open_tab(src);
         }),
         loaded(),
-        act(|_, e| {
+        act(|s: &mut State, e| {
             e.select(&["docs", "empty", "readme.txt"]);
-            e.run(Cmd::CompressToZip);
+            run(s, e, Cmd::CompressToZip);
         }),
-        message(&["Created", "Cannot"]),
+        finished(),
         act(|s: &mut State, e| {
             let text = e.list_messages().0.unwrap_or_default();
             e.check("Compress several items: the ZIP is named after the folder", s.zip().is_file(), text);
@@ -95,11 +105,11 @@ pub fn steps() -> Vec<StepFn<State>> {
             e.open_tab(s.source());
         }),
         loaded(),
-        act(|_, e| {
+        act(|s: &mut State, e| {
             e.select(&["source.zip"]);
-            e.run(Cmd::ExtractHere);
+            run(s, e, Cmd::ExtractHere);
         }),
-        message(&["Extracted", "Cannot", "Some items"]),
+        finished(),
         loaded(),
         act(|s: &mut State, e| {
             let out = s.source().join("source");
@@ -107,10 +117,10 @@ pub fn steps() -> Vec<StepFn<State>> {
             let text = e.list_messages().0.unwrap_or_default();
             e.check("Extract here: a new folder with everything", ok, text);
             e.select(&["source.zip"]);
-            e.run(Cmd::ExtractHere);
+            run(s, e, Cmd::ExtractHere);
         }),
         frames(2),
-        message(&["Extracted", "Cannot", "Some items"]),
+        finished(),
         act(|s: &mut State, e| {
             let listed = names(&s.source());
             let ok = listed.contains(&"source (2)".to_owned());
