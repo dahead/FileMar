@@ -25,6 +25,7 @@ mod netwatch;
 mod pty;
 mod shell;
 mod shell_folders;
+pub mod temp_folder;
 mod terminal;
 mod thumbnailers;
 mod thumbnails;

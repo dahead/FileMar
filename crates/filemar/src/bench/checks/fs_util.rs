@@ -6,9 +6,10 @@ use std::hash::Hasher;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// A fresh, empty `<temp>/filemar-<name>` folder (an old one is removed first).
+/// A fresh, empty folder `<name>` in filemar's own temporary folder (an old one is removed first). It goes away
+/// when filemar exits.
 pub fn fresh_root(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("filemar-{name}"));
+    let root = filemar_platform::temp::dir().unwrap_or_else(|_| std::env::temp_dir()).join(format!("filemar-{name}"));
     remove_tree(&root);
     let _ = fs::create_dir_all(&root);
     root

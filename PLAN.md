@@ -263,7 +263,7 @@ needs it.
 - [x] `611c373` Sizes stay on the folder's file system, skip invented sizes, enter cloud folders (2.5).
 - [x] `e03081f` Linux single-instance sockets in the user's private runtime folder, same-user check, time limits for
   silent clients (3.1; without the plugin host part).
-- [ ] `8bfd42d` Temporary files in a private folder per process, removed at exit (3.2).
+- [x] `8bfd42d` Temporary files in a private folder per process, removed at exit (3.2).
 - [ ] `eaf5408` + `dbdaa25` Signed updates (SSH signatures, Ed25519), https only, download size limits (3.3).
 - [ ] `9c4c1ed` Batch files get safely quoted arguments; thumbnailers run in a bubblewrap sandbox (3.4).
 - [ ] `5bf5b06` The bars are cached views: a change of the list alone repaints only the list (4.1).

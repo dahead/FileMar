@@ -6,7 +6,6 @@
 use super::data::{registered, with_hglobal};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 use windows::Win32::Foundation::HGLOBAL;
 use windows::Win32::System::Com::StructuredStorage::StgCreateDocfile;
 use windows::Win32::System::Com::{
@@ -35,9 +34,8 @@ pub struct Virtual {
 /// The data object's virtual files, with their future paths in a fresh temporary folder (nothing is written yet).
 pub fn describe(data: &IDataObject) -> Option<Virtual> {
     let items = items(data)?;
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join("filemar-virtual").join(format!("{}-{n}", std::process::id()));
+    // In filemar's own temporary folder, which is removed when filemar exits.
+    let dir = crate::temp::subfolder("virtual").ok()?;
     let mut paths: Vec<PathBuf> = Vec::new();
     for item in &items {
         let top = item.path.components().next().map(|c| dir.join(c.as_os_str()));

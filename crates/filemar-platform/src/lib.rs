@@ -12,6 +12,7 @@ pub mod peers;
 pub mod preview_host;
 pub mod pty;
 mod socket_serve;
+pub mod temp;
 pub mod thumbnail;
 pub mod trash;
 mod trash_folder;
@@ -31,6 +32,11 @@ mod windows;
 pub use linux::local_socket;
 #[cfg(windows)]
 pub use windows::local_socket;
+
+#[cfg(target_os = "linux")]
+use linux::temp_folder;
+#[cfg(windows)]
+use windows::temp_folder;
 
 pub use types::*;
 

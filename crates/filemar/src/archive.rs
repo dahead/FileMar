@@ -38,7 +38,8 @@ pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
     if by_archive.is_empty() {
         return Ok(out);
     }
-    let temp = std::env::temp_dir().join(format!("filemar-zip-{}", filemar_core::ids::new_id()));
+    // In filemar's own temporary folder: closed to other users, removed when filemar exits.
+    let temp = filemar_platform::temp::subfolder("zip")?;
     let control = Control::new();
     for (archive, items) in by_archive {
         let files = filemar_platform::current().files();
@@ -61,7 +62,7 @@ pub fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
         let Some((archive, inner)) = split_archive_path(&current) else { return Ok(current) };
         let parts: Vec<&str> = inner.split('/').filter(|p| !p.is_empty()).collect();
         let Some(k) = parts.iter().position(|p| is_archive_name(p)) else { return Ok(current) };
-        let cache = nested_cache(&archive, &parts[..=k].join("/"));
+        let cache = nested_cache(&archive, &parts[..=k].join("/"))?;
         let file = cache.join(parts[k]);
         if !file.is_file() {
             let control = Control::new();
@@ -78,8 +79,8 @@ pub fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
 }
 
 /// Cache folder of an archive inside `archive`: keyed by the outer archive's path, size and time, so a changed
-/// archive gets a fresh copy.
-fn nested_cache(archive: &Path, inner: &str) -> PathBuf {
+/// archive gets a fresh copy. It lies in filemar's own temporary folder (closed to other users, removed at exit).
+fn nested_cache(archive: &Path, inner: &str) -> io::Result<PathBuf> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     archive.hash(&mut h);
@@ -88,5 +89,5 @@ fn nested_cache(archive: &Path, inner: &str) -> PathBuf {
         meta.len().hash(&mut h);
         meta.modified().ok().hash(&mut h);
     }
-    std::env::temp_dir().join("filemar-nested").join(format!("{:016x}", h.finish()))
+    Ok(filemar_platform::temp::dir()?.join("nested").join(format!("{:016x}", h.finish())))
 }
