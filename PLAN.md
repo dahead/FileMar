@@ -240,7 +240,6 @@ one commit.
   columns first, then the media columns, then the cloud sync status.
 - **s. Tab drag between windows**: dropping a tab onto the tab bar of another filemar window opens a new window
   instead; the tab must land in the target window at the drop position.
-- **t. New defaults**: new tabs always open at the right end, single instance off, full path in tab titles on.
 - **u. Cycle with Sort and View buttons**: the mouse wheel and Ctrl+click on the command bar's Sort and View buttons
   switch directly to the next sort column (the direction stays) / view style, cycling through all of them.
 - **v. View menu = View button**: the menu bar's View menu starts with exactly the entries of the command bar's View

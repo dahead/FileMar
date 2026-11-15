@@ -140,11 +140,11 @@ pub enum ReduceMotion {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NewTabPosition {
     /// Right of the current tab (in its group when the new tab belongs to it).
-    #[default]
     NextToCurrent,
     /// At the left end, right of the pinned tabs.
     Left,
     /// At the right end.
+    #[default]
     Right,
 }
 
@@ -276,11 +276,11 @@ impl Default for Settings {
             hidden_favorites: Vec::new(),
             sidebar_sections: Default::default(),
             restore_tabs: true,
-            single_instance: true,
+            single_instance: false,
             run_in_background: false,
             confirm_close_tabs: false,
-            new_tab_position: NewTabPosition::NextToCurrent,
-            tab_title_full_path: false,
+            new_tab_position: NewTabPosition::Right,
+            tab_title_full_path: true,
             ops_panel_auto_close: true,
             default_shell: String::new(),
             terminal_below: true,
