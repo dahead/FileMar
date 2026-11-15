@@ -131,6 +131,7 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::SortBy(SortKey::Created), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.date_created"), true),
     sub(Cmd::SortBy(SortKey::Accessed), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.date_accessed"), true),
     sub(Cmd::SortBy(SortKey::Changed), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.date_changed"), true),
+    sub(Cmd::SortBy(SortKey::Compare), View, 4, tr_mark!("common.sort_by"), tr_mark!("list.compare_column"), true),
     sub(Cmd::SortDescending(false), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.ascending"), true),
     sub(Cmd::SortDescending(true), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.descending"), true),
     sub(Cmd::GroupBy(GroupBy::None), View, 4, tr_mark!("common.group_by"), tr_mark!("cmd.none"), true),

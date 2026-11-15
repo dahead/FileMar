@@ -386,8 +386,9 @@ impl FileList {
         }
     }
 
-    fn resort(&mut self) {
-        filemar_core::listing::sort::sort_indices(&self.listing, &mut self.order, self.sort);
+    pub(super) fn resort(&mut self) {
+        let ranks = self.compare_ranks();
+        filemar_core::listing::sort::sort_indices_ranked(&self.listing, &mut self.order, self.sort, &ranks);
         self.rebuild_view();
     }
 

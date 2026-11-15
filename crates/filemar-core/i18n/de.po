@@ -1240,6 +1240,9 @@ msgstr "Vergleich"
 msgid "list.compare_chip_tip"
 msgstr "Nur diese Elemente zeigen (mehrere wählbar)"
 
+msgid "list.compare_column"
+msgstr "Vergleich"
+
 msgid "list.compare_contents"
 msgstr "Inhalte {} von {}"
 
@@ -1314,6 +1317,21 @@ msgstr "  ·  wird geladen …"
 
 msgid "list.long_time_ago"
 msgstr "Vor langer Zeit"
+
+msgid "list.mark_different"
+msgstr "verschieden"
+
+msgid "list.mark_newer"
+msgstr "neuer"
+
+msgid "list.mark_older"
+msgstr "älter"
+
+msgid "list.mark_only_here"
+msgstr "nur hier"
+
+msgid "list.mark_same"
+msgstr "gleich"
 
 msgid "list.match"
 msgstr "Treffer"

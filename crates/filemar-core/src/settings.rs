@@ -46,6 +46,8 @@ pub enum Column {
     Dimensions,
     /// Playing time of audio and video files (read from their headers).
     Duration,
+    /// The mark of "Compare the two lists"; shown only while comparing.
+    Compare,
 }
 
 impl Column {
@@ -78,7 +80,8 @@ impl Column {
             | Column::Changed
             | Column::Attributes
             | Column::Folder
-            | Column::Match => 0,
+            | Column::Match
+            | Column::Compare => 0,
             Column::Dimensions | Column::Duration => 1,
             Column::Status => 2,
         }
@@ -100,6 +103,7 @@ impl Column {
             Column::Match => "match",
             Column::Dimensions => "dimensions",
             Column::Duration => "duration",
+            Column::Compare => "compare",
         }
     }
 }

@@ -12,14 +12,16 @@ use filemar_core::settings::{Column, Settings};
 pub(crate) struct Shown {
     pub cloud: bool,
     pub search: Option<Scope>,
+    /// Comparing the two lists: the compare column right after the name.
+    pub compare: bool,
     pub trash: bool,
 }
 
 /// Lays out the visible columns into `avail` points (the status column only in cloud folders; search
 /// results get "Folder" and, for a full-text search, "Match" right after the name; the trash
-/// gets the original location). While a border is dragged the list shows the dragged widths.
+/// gets the original location; comparing the two lists the compare mark). While a border is dragged the list shows the dragged widths.
 pub(crate) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, avail: f32) {
-    let Shown { cloud, search, trash } = shown;
+    let Shown { cloud, search, trash, compare } = shown;
     h.cols.clear();
     h.trash = trash;
     h.avail = avail;
@@ -32,8 +34,11 @@ pub(crate) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, av
     for &c in &settings.columns {
         match c {
             Column::Status if !cloud => continue,
-            Column::Folder | Column::Match => continue,
+            Column::Folder | Column::Match | Column::Compare => continue,
             _ => push(c, h),
+        }
+        if c == Column::Name && compare {
+            push(Column::Compare, h);
         }
         if c == Column::Name && trash {
             push(Column::Folder, h);
@@ -94,6 +99,7 @@ fn comfortable_width(c: Column) -> f32 {
         Column::Type | Column::Dimensions => 80.0,
         Column::Size | Column::Attributes | Column::Duration => 60.0,
         Column::Status => 44.0,
+        Column::Compare => 90.0,
     }
 }
 
@@ -151,6 +157,7 @@ fn default_width(c: Column) -> f32 {
         Column::Match => 360.0,
         Column::Dimensions => 110.0,
         Column::Duration => 80.0,
+        Column::Compare => 120.0,
     }
 }
 

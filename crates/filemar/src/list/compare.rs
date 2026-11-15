@@ -62,10 +62,20 @@ impl FileList {
         }
         self.compare.marks = marks;
         self.compare.version += 1;
-        if filtering {
+        if self.sort.key == filemar_core::listing::sort::SortKey::Compare {
+            self.resort();
+        } else if filtering {
             self.rebuild_view();
         }
         cx.notify();
+    }
+
+    /// Sort ranks of the marks by item index while sorted by them (else empty: sorting by them is by name).
+    pub(super) fn compare_ranks(&self) -> Vec<u8> {
+        if self.sort.key != filemar_core::listing::sort::SortKey::Compare {
+            return Vec::new();
+        }
+        self.marks().map(|marks| marks.iter().map(|m| m.rank()).collect()).unwrap_or_default()
     }
 
     pub fn compare_show(&self) -> CompareShow {
@@ -207,6 +217,17 @@ impl FileList {
             out.push_str(&filemar_core::tf!("list.compare", shown.join(" · ")));
         }
     }
+}
+
+/// The compare column's text of a mark.
+pub(super) fn mark_text(mark: CompareMark) -> &'static str {
+    filemar_core::i18n::t(match mark {
+        CompareMark::Same => filemar_core::tr_mark!("list.mark_same"),
+        CompareMark::OnlyHere => filemar_core::tr_mark!("list.mark_only_here"),
+        CompareMark::Newer => filemar_core::tr_mark!("list.mark_newer"),
+        CompareMark::Older => filemar_core::tr_mark!("list.mark_older"),
+        CompareMark::Different => filemar_core::tr_mark!("list.mark_different"),
+    })
 }
 
 /// Color of a compare mark (none for items that are the same).

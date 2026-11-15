@@ -100,10 +100,13 @@ impl Root {
                 if let Some(list) = self.active_list() {
                     list.update(cx, |l, cx| l.set_sort(sort, cx));
                 }
-                cx.update_global::<Shared, _>(|s, _| {
-                    s.settings.sort = sort;
-                    s.save_settings();
-                });
+                // Sorting by compare marks belongs to this comparison, not to new tabs.
+                if sort.key != filemar_core::listing::sort::SortKey::Compare {
+                    cx.update_global::<Shared, _>(|s, _| {
+                        s.settings.sort = sort;
+                        s.save_settings();
+                    });
+                }
             }
             _ => {
                 let Some(list) = self.active_list() else { return };
@@ -171,7 +174,9 @@ impl Root {
             Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => !ro,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !ro,
             Cmd::Open | Cmd::Copy => l.has_selection(),
-            Cmd::SelectDifferences | Cmd::GoToDifference(_) => l.is_comparing(),
+            Cmd::SelectDifferences
+            | Cmd::GoToDifference(_)
+            | Cmd::SortBy(filemar_core::listing::sort::SortKey::Compare) => l.is_comparing(),
             Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => l.selected_folders() > 0,
             // The selected folders, or the shown one while nothing is selected.
             Cmd::OpenInNewWindow => !l.has_selection() || l.selected_folders() > 0,

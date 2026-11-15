@@ -134,6 +134,11 @@ fn cell_text(
             }
             return true;
         }
+        Column::Compare => {
+            let text = list.compare_mark(item).map(super::compare::mark_text);
+            list.buf.clear();
+            list.buf.extend(text);
+        }
         Column::Name | Column::Status => buf.clear(),
     }
     false

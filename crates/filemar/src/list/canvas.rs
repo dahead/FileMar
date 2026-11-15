@@ -72,8 +72,12 @@ impl FileList {
         let area = Rect::from_bounds(bounds);
         let layout = match self.mode {
             ViewMode::Details => {
-                let shown =
-                    columns::Shown { cloud: self.is_cloud(), search: self.search_scope(), trash: self.in_trash() };
+                let shown = columns::Shown {
+                    cloud: self.is_cloud(),
+                    search: self.search_scope(),
+                    trash: self.in_trash(),
+                    compare: self.is_comparing(),
+                };
                 let avail = area.width() - 2.0 * m::LIST_MARGIN - super::scroll::BAR;
                 if self.auto_widths_stale() {
                     Icons::ensure(cx);

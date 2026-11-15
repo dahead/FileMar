@@ -228,7 +228,6 @@ one commit.
 
 - **b. Improve comparing the two lists** (user, 2026-11-15: kept and improved, not removed; core `compare`,
   `app/compare.rs`, `list/compare.rs`).
-  - b3. A sortable "Compare" column in the details view, so the differences can be sorted to the top.
   - b7. Copy the differences to the other side (→ / ←) as a normal file operation (progress, conflicts, undo);
     registry commands and buttons in the compare bar.
   - b8. Navigate together (can be turned off): opening a subfolder in one list opens the subfolder of the same

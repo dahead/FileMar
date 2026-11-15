@@ -1240,6 +1240,9 @@ msgstr ""
 msgid "list.compare_chip_tip"
 msgstr ""
 
+msgid "list.compare_column"
+msgstr ""
+
 msgid "list.compare_contents"
 msgstr ""
 
@@ -1313,6 +1316,21 @@ msgid "list.loading_suffix"
 msgstr ""
 
 msgid "list.long_time_ago"
+msgstr ""
+
+msgid "list.mark_different"
+msgstr ""
+
+msgid "list.mark_newer"
+msgstr ""
+
+msgid "list.mark_older"
+msgstr ""
+
+msgid "list.mark_only_here"
+msgstr ""
+
+msgid "list.mark_same"
 msgstr ""
 
 msgid "list.match"

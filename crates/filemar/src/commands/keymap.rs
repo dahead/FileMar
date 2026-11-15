@@ -211,6 +211,7 @@ mod tests {
             SortKey::Created,
             SortKey::Accessed,
             SortKey::Changed,
+            SortKey::Compare,
         ];
         let groups = [
             GroupBy::None,

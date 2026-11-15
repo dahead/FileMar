@@ -93,6 +93,7 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Match => t("list.match"),
         Column::Dimensions => t("list.dimensions"),
         Column::Duration => t("list.duration"),
+        Column::Compare => t("list.compare_column"),
     }
 }
 
@@ -114,6 +115,7 @@ fn sort_key(c: Column) -> Option<SortKey> {
         Column::Created => Some(SortKey::Created),
         Column::Accessed => Some(SortKey::Accessed),
         Column::Changed => Some(SortKey::Changed),
+        Column::Compare => Some(SortKey::Compare),
         Column::Attributes
         | Column::Status
         | Column::Folder
@@ -286,10 +288,13 @@ impl FileList {
                 // This list sorts; new tabs start with the same order (like FileMan).
                 let sort = self.sort.clicked(key);
                 self.set_sort(sort, cx);
-                cx.update_global::<Shared, _>(|s, _| {
-                    s.settings.sort = sort;
-                    s.save_settings();
-                });
+                // Sorting by compare marks belongs to this comparison, not to new tabs.
+                if key != SortKey::Compare {
+                    cx.update_global::<Shared, _>(|s, _| {
+                        s.settings.sort = sort;
+                        s.save_settings();
+                    });
+                }
             }
             return true;
         }

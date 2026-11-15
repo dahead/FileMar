@@ -28,6 +28,17 @@ pub enum CompareMark {
 }
 
 impl CompareMark {
+    /// Place when sorting by the marks: what to copy first, the same items last.
+    pub fn rank(self) -> u8 {
+        match self {
+            CompareMark::OnlyHere => 0,
+            CompareMark::Newer => 1,
+            CompareMark::Different => 2,
+            CompareMark::Older => 3,
+            CompareMark::Same => 4,
+        }
+    }
+
     /// Worth copying to the other side ("Select differences").
     pub fn differs(self) -> bool {
         matches!(self, CompareMark::OnlyHere | CompareMark::Newer | CompareMark::Different)
