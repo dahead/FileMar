@@ -6,7 +6,7 @@
 
 **A fast, lightweight file manager for Windows and Linux.**
 
-Browser-style tabs, dual pane, embedded terminals – and 100,000 files on screen in milliseconds.
+Browser-style tabs, split view, folder comparison, embedded terminals – and 100,000 files on screen in milliseconds.
 
 [Download](https://codeberg.org/dahead/FileMar/releases) · [Features](#features) · [Build](#build-from-source)
 
@@ -58,26 +58,27 @@ a version bump: `scripts/build.sh` (Linux) or `.\scripts\build.ps1` (Windows); p
 | **Tab groups** | Colored, named and collapsible |
 | **Tab sessions** | Save a set of tabs under a name and load it later |
 | **Session restore** | All windows, tabs and terminals come back on start |
-| **Five views** | Details, List, Tiles, medium and large icons |
-| **Columns** | Sort, group, reorder and hide them |
-| **Dual pane** | A second file list; F5 copies, F6 moves to the other side |
-| **Command palette** | Jump to any folder, tab or command with Ctrl+P |
-| **Navigation pane** | Folder tree, pinned folders, favorites, bookmarks, drives, network, trash |
-| **Address bar** | Breadcrumbs with subfolder picker and completion |
+| **Six views** | Details, List, Tiles, medium and large icons – and a 3D landscape of the folder and its subfolders |
+| **Columns** | Sort, group, reorder, resize and hide them; the name column fills the view |
+| **Split view** | Two tabs side by side, each with its own list and shells; Ctrl+Shift+D splits, F7 copies and F8 moves to the other half |
+| **Compare** | Compare the two halves by date and size, by size or by content; F9 jumps to the next difference, what differs is copied with one click |
+| **Command palette** | Ctrl+P jumps to any folder or tab, Ctrl+Shift+P runs any command |
+| **Navigation pane** | Folder tree, favorites (folders and files), drives, network, trash |
+| **Address bar** | Breadcrumbs with folder menus and completion, or a classic path |
 | **Background operations** | Copy and move with progress, pause and cancel |
 | **Undo and redo** | Ctrl+Z takes back rename, move, copy and delete; Ctrl+Y does it again |
 | **Batch rename** | Search and replace, patterns, regex, live preview |
-| **Search** | Filter as you type, search subfolders, search file contents |
+| **Search** | Filter as you type, search subfolders and file contents, open the results in a new tab |
 | **Quick filters** | By size, date and type |
-| **Archives** | Open ZIP and tar archives like folders, create tar archives, extract 7z |
+| **Archives** | Open ZIP and tar archives (also .gz, .xz, .zst) like folders, create ZIP and tar archives, extract 7z |
 | **Quick look** | Space previews images, text, Markdown and code |
 | **Preview pane** | The selected file beside the list |
-| **Embedded terminals** | Your shell as a tab or split beside the files |
+| **Embedded terminals** | Your shell as a tab, below or beside the files; add your own shells |
 | **Properties** | Sizes, dates, permissions and file hashes |
 | **Trash** | Browse, restore and empty it |
 | **Drives** | Mount, eject, network drives with live state |
 | **Folder colors** | Mark folders; the color shows in list, tab and address bar |
-| **Themes** | Light, dark and eight color schemes |
+| **Themes** | Light, dark and eight color schemes; Ctrl+mouse wheel zooms the navigation pane and the preview text |
 | **Custom commands** | Your own programs and scripts in menus and the toolbar |
 | **Keyboard shortcuts** | Every command, freely assignable |
 | **Languages** | English and German |
@@ -103,7 +104,8 @@ system's software renderer in virtual machines and remote sessions.
 | Linux | ✓ | | | | | ✓ | ✓ | ✓ |
 | Tabs | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Tab groups | ✓ | | | | | | | |
-| Dual pane | ✓ | | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| Dual pane / split view | ✓ | | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| Compare folders | ✓ | | | ✓ | ✓ | ✓ | | |
 | Embedded terminal | ✓ | | | | | | ✓ | |
 | Batch rename | ✓ | | | ✓ | ✓ | ✓ | | ✓ |
 | Undo | ✓ | ✓ | ✓ | ✓ | | | ✓ | ✓ |
@@ -116,8 +118,12 @@ system's software renderer in virtual machines and remote sessions.
 | | |
 |---|---|
 | Windows | test on real hardware |
-| Network | list the shares of a server |
-| Compare files | by checksum and content |
+| Network | list the shares of a server on Linux |
+| Job queue | copy and move jobs one after another, reorder, pause and cancel them in a jobs tab |
+| Compare | folders recursively; two selected files by checksum and content |
+| File tags | colored tags stored in the files themselves, a view of all tagged items |
+| Duplicates | find duplicate files |
+| Disk usage | the folder as a treemap |
 | Stability | review for bugs and memory leaks |
 | License | choose one |
 
