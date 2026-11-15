@@ -221,7 +221,7 @@ and feature from there that does not belong to the plugin API itself is ported t
 resolved by hand, with no plugin hooks. Hashes below are commits of that tag (`git show <hash>`).
 
 Not ported: the plugin API itself (ABI, SDK, plugin host, `plugins/`, plugin self-tests, plugin settings page);
-features that exist there only as plugins; the commits that moved features out of filemar into plugins (Markdown
+features that exist there only as plugins (their ideas are backlog entries for the core); the commits that moved features out of filemar into plugins (Markdown
 preview, syntax highlighting, media columns, comparing lists, disk usage, connect to server – they stay built in);
 plan and review documents; the scripts (`scripts/`, Makefile): filemar keeps its own and updates them where a port
 needs it.
@@ -327,65 +327,6 @@ needs it.
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
   (Windows COM/handles, PTYs), `unwrap`/`expect` reachable from user input, and races between workers and the UI.
   Long-running check: the self-test (`FILEMAR_BENCH`) in a loop, own memory must stay flat; dhat heap profile.
-- [ ] Plugin API: third-party plugins extend filemar; optional features move out of the app (Git, see below).
-  Decided (user, 2026-11-08):
-  - filemar publishes a documented, versioned API; the example plugins (below) use only that public API, with no
-    access to filemar's internals.
-  - A plugin is a native `.dll` (Windows) / `.so` (Linux) with a C ABI (Rust has no stable ABI). A Rust SDK crate wraps
-    it; any language with a C ABI works. Plugins have full rights – everything the user can do, including the OS APIs
-    (files, permissions, registry, processes, network). No permission system; the install dialog warns once that a
-    plugin runs with the user's rights and shows its author and URL.
-  - One plugin host process (`filemar-plugin-host`) loads all plugins and handles the API and the exchange with
-    filemar over IPC (pipe / Unix socket). Each plugin gets its own thread in the host; every request from filemar
-    has a timeout and filemar never waits for a plugin on the UI thread. **A plugin crash never crashes filemar**: a
-    native crash cannot be caught inside the host, so the host dies and filemar restarts it at once. Before every
-    call the host records which plugin is running, so after a crash (or a hang that forces a restart) the culprit is
-    known: that plugin is disabled, the user sees a message naming it and decides what to do (Settings → Plugins),
-    and everything it added to filemar (buttons, toolbars, columns, menu entries, marks, views …) is removed. The
-    other plugins come back with the restarted host. Later option: run a single plugin in a process of its own.
-  - Registration model (like VS Code): when loaded, a plugin registers what it contributes (`register_*` calls) and
-    subscribes to the events it needs; it can add and remove contributions at run time. filemar only asks a plugin
-    about what it registered, so a plugin costs nothing where it contributes nothing. New abilities come as new
-    `register_*` functions in a new minor API version.
-  - The API works per folder / per request, never per row: filemar asks once (e.g. "marks for these names in this
-    folder"), caches the answer and paints from the cache, so the frame and listing targets (§1.4) hold. The host's
-    memory is outside filemar's own 100 MB but must stay small.
-  - API versioning: the plugin API is semver'd (minor = additions, old plugins keep working; major = breaking, the
-    host keeps the previous major for a while); the manifest names the API version a plugin needs, and a plugin
-    that needs a newer filemar is not loaded ("needs filemar ≥ x.y"). The IPC between filemar and the host is
-    internal (both ship together; a handshake checks they are the same build), e.g. length-prefixed postcard.
-  - Managing plugins: Settings → Plugins. Installed plugins live in filemar's plugin folder (in the config folder;
-    one subfolder per plugin with the library and a manifest: id, name, version, author, description, URL, update
-    URL, API version, platforms). The page lists every plugin with version, author, description and URL (link), and
-    lets the user add one (from a file), delete, enable and disable it. Updates: a setting "Check for plugin updates
-    at start" (optional, off by default) and the buttons "Check all" and "Check" (selected plugin); an update shows
-    the newest version and installs it on request (verified download, then swap; the host reloads the plugin
-    without a filemar restart).
-  - What the API offers (user, 2026-11-08): buttons in the command bar, toolbars of their own with buttons, list
-    columns, icons (own icons for buttons and entries; icons / overlays for items), context menu entries (items,
-    folder background, drives, sidebar), and information about the selected files and folders and the current path.
-    Also decided (user, 2026-11-08: "everything must be in"):
-    - UI: commands in the command registry (shortcuts, command palette, menu bar – every button is a command, as in
-      the app), menu bar entries, sidebar sections and entries, status bar items (e.g. the Git branch), row marks /
-      colors in every view, a preview pane / quick look provider per file type (e.g. Markdown), a tab in the
-      Properties dialog, sort keys, group-by and quick filters (e.g. by tag), thumbnail / icon providers per file
-      type, virtual folders (a view of the plugin's own items, e.g. all tagged files; later: file systems such as
-      FTP), a settings page per plugin, and simple dialogs (message, question, text input, choice list) – all
-      declarative, since plugins cannot draw GPUI themselves.
-    - Information: all items of the shown folder (name, size, times, attributes), the focused item, the open tabs
-      and windows, the second list, filemar's language and theme (colors) so plugins fit in.
-    - Actions: navigate (path, new tab, new window), select items, refresh, open files, the clipboard, file
-      operations through filemar's engine (copy / move / delete / rename with progress, conflicts and undo), status
-      messages, notifications, progress with cancel for long work.
-    - Events: folder loaded / changed, selection changed, files changed (watcher), tab switched, theme or language
-      changed, app start and exit.
-    - Infrastructure: per-plugin storage and settings, translations (plugins ship their own; filemar tells the
-      language), logging (shown in the plugin's details), API version query.
-  The three plugins below are the reference cases; the API must cover what they need: context menu entries for
-  items and drives, item marks / row colors in every view (painted from data the plugin hands over, no per-row
-  calls), list columns, a view of its own (a virtual folder like the trash), filter and sort entries in the command
-  bar's Sort / quick filter menus while the plugin is installed and enabled, sidebar entries (locations), starting
-  external programs, and per-plugin storage in the config folder. A disabled plugin leaves no trace in the UI.
 - [ ] "Manage …" in the header menu of the Pinned, Favorites and Bookmarks sections (today: Move up / down, Hide,
   Sections ▸): opens the settings on that list's page – Settings → Pinned, → Favorites, → Bookmarks (one page or
   section per list; today only Linux has a Pinned list under Files and folders). Each page lists the entries with
@@ -398,25 +339,31 @@ needs it.
     buttons are not shown); export works, import pins each folder.
   - Bookmarks (Linux): the GTK bookmarks file (`~/.config/gtk-3.0/bookmarks`), edited in place so Nautilus and the
     GTK file dialog see the same list; show/hide is filemar's own (the file has no such flag).
-- [ ] Plugin "File tags" (the example plugin): tag (label) files and folders from the context menu (assign, remove,
-  new tag with name and color); a view of all tagged files and folders (virtual folder, also a sidebar entry per tag),
-  in which they can be opened, shown in their folder and untagged; filter by tag and sort by tag in the normal command
-  bar (Sort ▾, quick filters) while the plugin is installed and enabled; tags shown as colored marks in the lists.
-  Decided (user, 2026-11-08): tags are stored in the files themselves as an attribute, so they travel with renames,
-  moves and copies – Linux: the extended attribute `user.xdg.tags` (freedesktop convention, comma-separated, shared
-  with other tools), Windows: an NTFS alternate data stream. File systems without attributes (FAT/exFAT, some network
-  shares) cannot hold tags; the plugin says so instead of failing silently. The view of all tagged items needs an
-  index (attributes cannot be searched): the plugin keeps one in its storage folder as a cache, the attributes stay
-  the truth. Reading and writing attributes is a host function behind a permission.
-- [ ] Git as a plugin: move the Git status (core `git`, `list/git.rs`, the Git column, the branch in the status bar)
-  out of the app into a plugin. Inside a repository the items are colored / marked by their state (modified, new,
-  ignored, …; folders by the most important state below them). The plugin API needs item marks and colors for this,
-  and – since WASM cannot start `git` itself – a host function "run a program and return its output" behind a
-  permission the user grants.
-- [ ] Plugin "Blu-ray" (small helper): shows Blu-ray / optical drives with a disc icon (drives of kind
-  `LocationKind::OpticalDrive`, sidebar and This PC) and offers "Play with mpv" / "Play with VLC" in their context
-  menu, which starts the program on the drive (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`); only
-  the players that are installed are offered.
+- [ ] File tags: tag (label) files and folders from the context menu (assign, remove, new tag with name and color); a
+  view of all tagged files and folders (virtual folder, also a navigation pane entry per tag), in which they can be
+  opened, shown in their folder and untagged; filter and sort by tag in the command bar (Sort ▾, quick filters); tags
+  shown as colored marks in the lists. Decided (user, 2026-11-08): tags are stored in the files themselves as an
+  attribute, so they travel with renames, moves and copies – Linux: the extended attribute `user.xdg.tags`
+  (freedesktop convention, comma-separated, shared with other tools), Windows: an NTFS alternate data stream. File
+  systems without attributes (FAT/exFAT, some network shares) cannot hold tags; filemar says so instead of failing
+  silently. The view of all tagged items needs an index (attributes cannot be searched): filemar keeps one in its
+  config folder as a cache, the attributes stay the truth.
+- [ ] Git status in every view: inside a repository item names are colored by their state (modified, new, ignored,
+  …) in every view, not only in the Git column; folders show the most important state below them.
+- [ ] Blu-ray / DVD: optical drives (`LocationKind::OpticalDrive`, navigation pane and This PC) get a disc icon and
+  "Play with mpv" / "Play with VLC" in their context menu, which starts the program on the drive
+  (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`; video DVDs via `dvd://`); only installed players are
+  offered.
+
+- [ ] Duplicate finder: search the selection or the shown folder for duplicate files (size, then XXH3 of the first
+  64 KiB and of the whole file, then a byte comparison; hard links count once), cancellable progress; the result is a
+  virtual folder grouped by duplicate group, with "Select duplicates" by a keep rule. In the plugin-API state it was
+  the Duplicates plugin (`50aea0c`, `d987658`, `74b0564` in tag `plugin-api-freeze`).
+- [ ] Text files and Markdown in a tab of their own: a `.txt` / `.md` path typed into the address bar (or "Open in new
+  tab" on such a file) opens a tab with a text editor (editable after "Allow editing", Ctrl+S saves) or the Markdown
+  view; a file already open is not opened twice; file tabs hide the side panes (`2c2133c`, `32cab2f`, `7d096a1`).
+- [ ] Disk usage as a treemap view of the list area: the shown folder drawn as a treemap, scanned once on several
+  threads (`401d462`).
 
 ---
 
