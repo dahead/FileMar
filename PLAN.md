@@ -236,7 +236,7 @@ needs it.
   port together with the copy engine `941b65c`, never without it.
 - [x] `09ba43c` Extracting hands back paths without the `\\?\` prefix (lexical zip-slip check).
 - [x] `daa9b05` Batch file arguments double the backslashes before a quote.
-- [ ] `670294a` Restoring from the Recycle Bin picks the newest of two items deleted in the same second.
+- [x] `670294a` Restoring from the Recycle Bin picks the newest of two items deleted in the same second.
 - [ ] `9fe7905` Dragging items from several folders builds the data object from a shell item array.
 - [ ] `3adc827` The status bar spans the window again.
 - [ ] `c75173e` An open This PC reads the drives again when a drive letter comes or goes (subst).

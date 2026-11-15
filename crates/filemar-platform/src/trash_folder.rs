@@ -117,8 +117,11 @@ mod tests {
     #[test]
     fn restore_each_reports_every_id_and_stops_when_asked() {
         let dir = tempfile::tempdir().unwrap();
+        // The trash records long paths; the temporary folder may be named with a short one (Windows 8.3).
+        let probe = crate::trash::canonical(&dir.path().join("x"));
+        let base = probe.parent().unwrap();
         let files: Vec<PathBuf> =
-            (0..3).map(|i| dir.path().join(format!("filemar-restore-each-{}-{i}", std::process::id()))).collect();
+            (0..3).map(|i| base.join(format!("filemar-restore-each-{}-{i}", std::process::id()))).collect();
         for f in &files {
             std::fs::write(f, "x").unwrap();
         }
