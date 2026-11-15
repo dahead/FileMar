@@ -243,10 +243,12 @@ one commit.
   background".
 - **h. Context menu**: a classic menu (never the Windows 11 style) in fixed groups with separators and submenus:
   open, clipboard, organize, archive, marks, "Custom commands ▸" (only when some are configured), properties.
-  "Open with ▸" also for folders (other file managers, terminals, editors that open folders).
+  "Open with ▸" also for folders: the apps offered for folders (other file managers, terminals, editors) are chosen
+  in the settings.
 - **i. Shell menu, View/Edit menus**: the same grouping rules.
 - **j. One Favorites list**: Pinned, Favorites (folders and files) and GTK Bookmarks become one "Favorites" list with
-  one navigation pane section and one settings page (bookmarks can still be imported).
+  one navigation pane section and one settings page (bookmarks can still be imported). Old pinned entries and
+  favorite files are dropped (no migration code; the user agreed).
 - **k. Settings window**: page list with icons, rows in Fluent style (title and help on the left, control on the
   right, one spacing scale), sections as cards. Pages stay separate (General, Shell, Windows and tabs, …); only the
   three places pages merge into Favorites. The hash algorithm moves from the settings into the Properties dialog
@@ -260,9 +262,14 @@ one commit.
 - **n. Implement the dead settings**: `fullscreen_show_tabs` (tab bar in full screen), `search_recursive` (default
   scope of the search box), `renderer` (GPU or software adapter, as far as GPUI allows choosing it; otherwise
   report back).
-- **o. Consistency audit** (last, read-only): a table of every command and where it is reachable (menu bar, context
+- **o. Consistency audit** (after p, as the very last step; read-only): a table of every command and where it is reachable (menu bar, context
   menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
   a suggestion. Shown to the user; the gaps are closed after the user has seen it.
+- **p. Second list as a full view**: today the second list shares one command bar, filter box and quick filter chips
+  with the first list; the bar sits over the left list but acts on whichever list has the focus. Each view gets
+  everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
+  reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
+  second tab view in code. Runs before o.
 
 ### Backlog (ideas without a phase yet)
 
