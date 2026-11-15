@@ -300,6 +300,9 @@ msgstr "Entpacken nach …"
 msgid "cmd.filter"
 msgstr "Filtern"
 
+msgid "cmd.focus_other_half"
+msgstr "Andere Hälfte fokussieren"
+
 msgid "cmd.full_screen"
 msgstr "Vollbild"
 

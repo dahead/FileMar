@@ -92,6 +92,8 @@ pub enum Cmd {
     HiddenItems,
     ShowThumbnails,
     SplitView,
+    /// The other half of the shown split view takes the focus.
+    FocusOtherHalf,
     /// Mark what differs between the two lists.
     CompareLists,
     /// How the two lists' files are told apart.

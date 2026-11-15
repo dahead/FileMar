@@ -300,6 +300,9 @@ msgstr ""
 msgid "cmd.filter"
 msgstr ""
 
+msgid "cmd.focus_other_half"
+msgstr ""
+
 msgid "cmd.full_screen"
 msgstr ""
 

@@ -21,6 +21,8 @@ pub(super) struct ItemState {
     pub focused: bool,
     /// A drag is over this folder and would drop into it.
     pub drop_target: bool,
+    /// The list is the unfocused half of a split view: a selection is gray.
+    pub inactive: bool,
 }
 
 impl FileList {
@@ -31,6 +33,15 @@ impl FileList {
             pressed: self.pointer.pressed == Some(row),
             focused: self.keyboard_focus && self.sel.cursor == Some(item),
             drop_target: self.drop_row == Some(row),
+            inactive: self.inactive,
+        }
+    }
+
+    /// Marks the list as the unfocused half of the shown split view (its selection turns gray) or not.
+    pub fn set_inactive(&mut self, inactive: bool, cx: &mut gpui::Context<Self>) {
+        if self.inactive != inactive {
+            self.inactive = inactive;
+            cx.notify();
         }
     }
 }
@@ -39,9 +50,12 @@ impl FileList {
 /// the color under the item (for fading its icon).
 pub(super) fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &Palette) -> Rgba {
     let radius = m::RADIUS_CONTROL as f32;
+    // The selection of the unfocused half of a split view is gray, like Explorer's inactive selection.
+    let base = if st.inactive && !st.drop_target { p.text } else { p.accent };
+    let share = if st.inactive && !st.drop_target { 0.6 } else { 1.0 };
     let tint = match (st.selected || st.drop_target, st.hovered || st.pressed || st.drop_target) {
-        (true, false) => Some(mix(p.content, p.accent, 0.20)),
-        (true, true) => Some(mix(p.content, p.accent, 0.28)),
+        (true, false) => Some(mix(p.content, base, 0.20 * share)),
+        (true, true) => Some(mix(p.content, base, 0.28 * share)),
         (false, true) => Some(mix(p.content, p.text, 0.06)),
         (false, false) => None,
     };

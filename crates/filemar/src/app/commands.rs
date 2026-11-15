@@ -38,6 +38,11 @@ impl Root {
                 }
             }
             Cmd::SplitView => self.toggle_split(window, cx),
+            Cmd::FocusOtherHalf => {
+                if let Some(other) = self.tabs.active_partner() {
+                    self.focus_half(other, window, cx);
+                }
+            }
             Cmd::CompareLists => self.toggle_compare(window, cx),
             Cmd::CopyDifferences(to_right) => self.copy_differences(to_right, cx),
             Cmd::EnterAddress => self.begin_address_edit(window, cx),

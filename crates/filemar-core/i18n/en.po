@@ -300,6 +300,9 @@ msgstr "Extract to …"
 msgid "cmd.filter"
 msgstr "Filter"
 
+msgid "cmd.focus_other_half"
+msgstr "Focus other half"
+
 msgid "cmd.full_screen"
 msgstr "Full screen"
 

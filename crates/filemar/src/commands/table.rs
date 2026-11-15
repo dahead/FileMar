@@ -119,6 +119,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::StatusBar, View, 2, tr_mark!("cmd.status_bar"), None, true),
     c(Cmd::PreviewPane, View, 2, tr_mark!("common.preview_pane"), alt(Key::P), true),
     c(Cmd::SplitView, View, 2, tr_mark!("cmd.split_view"), ctrl_shift(Key::D), true),
+    c(Cmd::FocusOtherHalf, View, 2, tr_mark!("cmd.focus_other_half"), None, true),
     c(Cmd::CompareLists, View, 2, tr_mark!("cmd.compare_two_lists"), None, true),
     sub(Cmd::CompareMode(CompareMode::Fast), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_time_size"), true),
     sub(Cmd::CompareMode(CompareMode::Content), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_content"), true),

@@ -228,10 +228,8 @@ one commit.
 
 - **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). A split view is
   two tabs shown side by side (`tabs/split.rs`, `app/split.rs`); the active tab is the focused half, the bars stay
-  single and follow it. Ctrl+Shift+D splits or separates, Tab switches the halves, F7 / F8 and comparing work on the
-  pair.
-  - p4. A small ◧◨ symbol in the navigation bar shows the focused half and switches it. The other half shows its
-    selection in the inactive (gray) color.
+  single and follow it. Ctrl+Shift+D splits or separates, Tab and View → Focus other half switch the halves (the other
+  half's selection is gray), F7 / F8 and comparing work on the pair.
   - p5. A slim header line per half: its folder and state badges (an active filter with ×); a click focuses it.
   - p6. The status bar splits into two halves, one per half (items, selection, free space, compare totals).
   - p7. Making and ending pairs, every way: tab context menu "Split with tab ▸" and "Separate split view"; dragging a

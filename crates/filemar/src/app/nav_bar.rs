@@ -46,7 +46,23 @@ impl Root {
         let (can_back, can_forward, folder) =
             (!tab.history.back.is_empty(), !tab.history.forward.is_empty(), tab.path.clone());
         let can_up = filemar_core::virtual_folder::parent(&folder, true).is_some();
-        let buttons = 8.0 + 3.0 * (m::NAV_BUTTON + 2.0) + 6.0;
+        // In a split view: which half has the focus; a click focuses the other one.
+        let half = self.tabs.pair_of(self.tabs.active).map(|_| {
+            let tip =
+                crate::nav::tooltip(crate::commands::Command::get(Cmd::FocusOtherHalf).text(), Cmd::FocusOtherHalf);
+            let icon = crate::tabs::paint::pair_handle(
+                m::NAV_BUTTON,
+                m::NAV_BUTTON,
+                Some(self.tabs.active_is_right()),
+                true,
+                p,
+            );
+            button_frame("nav_half", true, p)
+                .tooltip(Tooltip::text(tip))
+                .on_click(cx.listener(|root, _, window, cx| root.run_command(Cmd::FocusOtherHalf, window, cx)))
+                .child(icon)
+        });
+        let buttons = 8.0 + (3.0 + half.iter().count() as f32) * (m::NAV_BUTTON + 2.0) + 6.0;
         let right = 6.0 + 8.0 + search.as_ref().map_or(0.0, |_| find_width + 10.0);
         let address_width = (width - buttons - right).max(0.0);
         let address = self.address_bar(&folder, address_width, p, window, cx);
@@ -101,6 +117,7 @@ impl Root {
                 NavAction::Up,
                 cx,
             ))
+            .children(half)
             .child(div().flex_1().min_w_0().mx(px(6.0)).child(address))
             .children(search.map(|s| div().flex_none().w(px(find_width)).ml(px(8.0)).child(s)))
             .into_any_element()
@@ -315,6 +332,11 @@ fn crumb_box(id: impl Into<gpui::ElementId>, hover: Rgba) -> gpui::Stateful<gpui
 
 /// An icon-only button of the bar.
 fn icon_button(id: &'static str, g: Glyph, enabled: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
+    button_frame(id, enabled, p).child(glyphs::glyph(g, 14.0, if enabled { p.text } else { p.text_tertiary }))
+}
+
+/// The frame of an icon-only button of the bar (hover and pressed states).
+fn button_frame(id: &'static str, enabled: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
@@ -324,5 +346,4 @@ fn icon_button(id: &'static str, g: Glyph, enabled: bool, p: &Palette) -> gpui::
         .size(px(m::NAV_BUTTON))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .when(enabled, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.09))).active(|s| s.bg(mix(p.layer, p.text, 0.05))))
-        .child(glyphs::glyph(g, 14.0, if enabled { p.text } else { p.text_tertiary }))
 }

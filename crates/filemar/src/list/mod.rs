@@ -178,6 +178,8 @@ pub struct FileList {
     scroll: scroll::ScrollState,
     /// The keyboard was used last: show the focus ring on the cursor item.
     keyboard_focus: bool,
+    /// The other half of the shown split view: its selection is drawn in the inactive (gray) color.
+    inactive: bool,
     pointer: pointer::PointerState,
     /// Row of the folder item a drag is over (drawn as the drop target).
     drop_row: Option<usize>,
@@ -303,6 +305,7 @@ impl FileList {
             body: geom::Rect::default(),
             scroll: Default::default(),
             keyboard_focus: false,
+            inactive: false,
             pointer: Default::default(),
             drop_row: None,
             drop_folder: None,

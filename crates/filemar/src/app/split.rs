@@ -76,6 +76,13 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let active = self.tabs.active;
+        // The focused half draws its selection in the accent color, the other half in gray.
+        if let Some(list) = self.tabs.active_list() {
+            list.update(cx, |l, cx| l.set_inactive(false, cx));
+        }
+        if let Some(list) = self.tabs.active_partner().and_then(|i| self.tabs.tabs[i].list.clone()) {
+            list.update(cx, |l, cx| l.set_inactive(true, cx));
+        }
         let Some((left, right)) = self.tabs.pair_of(active) else {
             return self.half(active, p, window, cx);
         };
