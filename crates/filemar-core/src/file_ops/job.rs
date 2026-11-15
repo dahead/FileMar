@@ -7,7 +7,7 @@ use super::{OpError, OpOutcome, Phase, Progress};
 use crate::control::Control;
 use crate::undo::UndoEntry;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 /// What a finished job hands back.
@@ -30,7 +30,33 @@ impl JobResult {
 pub struct Job {
     pub control: Control,
     pub progress: Arc<Progress>,
-    thread: Option<JoinHandle<JobResult>>,
+    end: Arc<Mutex<End>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+/// The end of a job: its result once the work returned (`None` after a crash), and who hears of it.
+#[derive(Default)]
+struct End {
+    finished: bool,
+    result: Option<JobResult>,
+    notify: Option<Box<dyn FnOnce() + Send>>,
+}
+
+/// Ends the job when the worker leaves its closure, also by a panic (then without a result).
+struct EndGuard(Arc<Mutex<End>>, Option<JobResult>);
+
+impl Drop for EndGuard {
+    fn drop(&mut self) {
+        let notify = {
+            let mut end = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            end.finished = true;
+            end.result = self.1.take();
+            end.notify.take()
+        };
+        if let Some(notify) = notify {
+            notify();
+        }
+    }
 }
 
 impl Job {
@@ -42,27 +68,49 @@ impl Job {
     ) -> std::io::Result<Job> {
         let control = Control::new();
         let progress = Arc::new(Progress::default());
+        let end = Arc::new(Mutex::new(End::default()));
         let thread = {
-            let (control, progress) = (control.clone(), progress.clone());
+            let (control, progress, end) = (control.clone(), progress.clone(), end.clone());
             std::thread::Builder::new().name(format!("filemar {name}")).spawn(move || {
+                let mut guard = EndGuard(end, None);
                 progress.set_phase(Phase::Scanning);
                 let mut result = work(&control, &progress);
                 result.outcome.cancelled |= control.is_cancelled();
                 progress.set_phase(if result.outcome.cancelled { Phase::Cancelled } else { Phase::Done });
-                result
+                guard.1 = Some(result);
             })?
         };
-        Ok(Job { control, progress, thread: Some(thread) })
+        Ok(Job { control, progress, end, thread: Some(thread) })
+    }
+
+    /// Calls `notify` (on the worker thread) as soon as the job has finished, or at once when it already has.
+    /// [`Job::is_finished`] is true by then, so whoever `notify` wakes finds the result. Replaces an earlier one.
+    pub fn on_end(&self, notify: impl FnOnce() + Send + 'static) {
+        let mut end = self.lock();
+        if end.finished {
+            drop(end);
+            notify();
+        } else {
+            end.notify = Some(Box::new(notify));
+        }
     }
 
     pub fn is_finished(&self) -> bool {
-        self.thread.as_ref().is_none_or(JoinHandle::is_finished)
+        self.lock().finished
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, End> {
+        self.end.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Waits for the end of the job. A crashed job reports one error.
     pub fn wait(mut self) -> JobResult {
-        let thread = self.thread.take().expect("joined once");
-        thread.join().unwrap_or_else(|_| JobResult {
+        if !self.is_finished()
+            && let Some(thread) = self.thread.take()
+        {
+            let _ = thread.join();
+        }
+        self.lock().result.take().unwrap_or_else(|| JobResult {
             outcome: OpOutcome {
                 errors: vec![OpError { path: PathBuf::new(), message: crate::i18n::t("The operation crashed").into() }],
                 ..Default::default()
@@ -90,6 +138,36 @@ mod tests {
         assert!(result.outcome.cancelled);
         assert_eq!(result.undo, Some(UndoEntry::Created { paths: vec!["x".into()] }));
         assert_eq!(progress.phase(), Phase::Cancelled);
+    }
+
+    /// The end is announced once the result is there: whoever the notification wakes finds the job finished.
+    #[test]
+    fn the_end_wakes_with_the_result_ready() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let job = Job::spawn("test", move |_, _| {
+            let _ = wait.recv();
+            JobResult::created(OpOutcome { created: vec!["x".into()], ..Default::default() })
+        })
+        .unwrap();
+        let job = Arc::new(Mutex::new(Some(job)));
+        let seen = job.clone();
+        job.lock().unwrap().as_ref().unwrap().on_end(move || {
+            let finished = seen.lock().unwrap().as_ref().is_some_and(Job::is_finished);
+            let _ = tx.send(finished);
+        });
+        go.send(()).unwrap();
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)), Ok(true));
+        let job = job.lock().unwrap().take().unwrap();
+        assert_eq!(job.wait().undo, Some(UndoEntry::Created { paths: vec!["x".into()] }));
+        // Asked after the end: told at once.
+        let done = Job::spawn("test", |_, _| JobResult::default()).unwrap();
+        while !done.is_finished() {
+            std::thread::yield_now();
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        done.on_end(move || tx.send(()).unwrap());
+        assert!(rx.try_recv().is_ok());
     }
 
     #[test]

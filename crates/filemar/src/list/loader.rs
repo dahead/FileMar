@@ -1,7 +1,7 @@
 //! Reads a folder on a worker thread. A first load streams the items in batches (a small first batch so the first
 //! rows appear within milliseconds, then large batches). A reload of a shown folder (refresh, watcher, cached
 //! folder) collects everything and sorts it on the worker, so the UI thread only swaps the result in.
-//! Dropping the [`Loader`] cancels the read.
+//! Dropping the [`Loader`] cancels the read: the folder reader stops at its next chunk of entries.
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::i18n::t;
@@ -85,7 +85,8 @@ impl Loader {
                 let _ = tx.send(Msg::Labels(labels));
                 result
             } else {
-                reader.read_dir(&folder, &mut visit)
+                // Leaving the folder stops the read itself (no `statx` for the rest of a slow folder).
+                reader.read_dir_until(&folder, &mut visit, &|| stop.load(Ordering::Relaxed))
             };
             if stop.load(Ordering::Relaxed) {
                 return;

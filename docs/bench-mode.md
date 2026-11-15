@@ -39,7 +39,7 @@ checks) and `bench/checks/`.
 
 | Name | What it checks |
 |---|---|
-| `fileops` | copy (content identical, read-only flag, hidden file), conflicts (skip / replace for all, keep both, content comparison), copy into the same folder (" - Copy") and into itself, the copy engine's rules (a file is not replaced by itself, a cancelled replace keeps the old file, permission bits and links are copied as they are, no copy into itself through a link), pause / resume and cancel in a 200 MB file, a write-protected target folder, move and merge, delete permanently, trash and restore |
+| `fileops` | copy (content identical, read-only flag, hidden file), conflicts (skip / replace for all, keep both, content comparison), copy into the same folder (" - Copy") and into itself, the copy engine's rules (a file is not replaced by itself, a cancelled replace keeps the old file, permission bits and links are copied as they are, no copy into itself through a link), pause / resume and cancel in a 200 MB file, a cancelled job reported at once (not with the next 200 ms progress poll), a write-protected target folder, move and merge, delete permanently, trash and restore |
 | `groups` | tab groups: order, collapse / expand, move and reorder, ungroup and close, a group moved to a new window and back; screenshots of the window and the "Tab groups" settings page |
 | `sessions` | saved tab sessions: save, add to the window (new group id, its active tab shown), replace (reopenable), open in a new window, update, delete; dialog screenshot |
 | `rename` | batch rename preview (literal / regex replace, scopes, counter, case, every problem), renaming on disk and undo, swaps and case-only renames; dialog screenshot |

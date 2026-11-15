@@ -51,21 +51,19 @@ impl Env<'_> {
             UndoEntry::Created { paths } => {
                 let existing: Vec<PathBuf> = paths.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
                 let failed = self.trash.trash(&existing);
-                let trashed = existing.into_iter().filter(|p| !failed.iter().any(|(f, _)| f == p)).collect();
+                let trashed = without(existing, &failed);
                 self.errors.extend(failed);
                 Some(UndoEntry::Trashed { paths: trashed })
             }
             UndoEntry::Trashed { paths } => {
-                let mut restored = Vec::new();
-                for path in paths {
-                    if path.symlink_metadata().is_ok() {
-                        self.errors.push((path.clone(), crate::i18n::t("Already exists").into()));
-                    } else if let Err(e) = self.trash.restore(path) {
-                        self.errors.push((path.clone(), e.to_string()));
-                    } else {
-                        restored.push(path.clone());
-                    }
-                }
+                let (taken, free): (Vec<&PathBuf>, Vec<&PathBuf>) =
+                    paths.iter().partition(|p| p.symlink_metadata().is_ok());
+                let already = crate::i18n::t("Already exists");
+                self.errors.extend(taken.into_iter().map(|p| (p.clone(), already.to_owned())));
+                let free: Vec<PathBuf> = free.into_iter().cloned().collect();
+                let failed = self.trash.restore(&free);
+                let restored = without(free, &failed);
+                self.errors.extend(failed);
                 Some(UndoEntry::Created { paths: restored })
             }
             UndoEntry::Batch(entries) => {
@@ -116,6 +114,15 @@ impl Env<'_> {
         }
         UndoEntry::Move { pairs: back }
     }
+}
+
+/// `paths` without those `failed` names (a set, so a large undo stays linear).
+fn without(paths: Vec<PathBuf>, failed: &[(PathBuf, String)]) -> Vec<PathBuf> {
+    if failed.is_empty() {
+        return paths;
+    }
+    let failed: std::collections::HashSet<&PathBuf> = failed.iter().map(|(p, _)| p).collect();
+    paths.into_iter().filter(|p| !failed.contains(p)).collect()
 }
 
 /// Moves `current` back to `original` (rename, or copy + delete across volumes). Never overwrites.

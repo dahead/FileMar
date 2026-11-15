@@ -148,7 +148,8 @@ pub fn steps() -> Vec<StepFn<State>> {
             let file = s.root.join("trash-test.txt");
             let trashed = task(e, s.task).and_then(|t| t.outcome.as_ref()).map_or(0, |o| o.trashed.len());
             let gone = !file.exists() && trashed == 1;
-            let restored = gone && e.shared().platform.trash().restore(&file).is_ok() && file.exists();
+            let restored =
+                gone && e.shared().platform.trash().restore(std::slice::from_ref(&file)).is_empty() && file.exists();
             let (_, text) = errors(e, s.task);
             e.check(
                 "Trash: moved there and restored",

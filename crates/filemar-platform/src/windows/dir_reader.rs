@@ -81,6 +81,16 @@ impl DirReader for WindowsDirReader {
     }
 
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
+        self.read_dir_until(dir, visit, &|| false)
+    }
+
+    /// Stops between buffers of entries (each one call to the file system, the slow part on a network share).
+    fn read_dir_until(
+        &self,
+        dir: &Path,
+        visit: &mut dyn FnMut(&OsStr, ItemMeta),
+        stop: &(dyn Fn() -> bool + Sync),
+    ) -> io::Result<()> {
         if filemar_core::virtual_folder::is_this_pc(dir) {
             crate::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
             return Ok(());
@@ -94,6 +104,9 @@ impl DirReader for WindowsDirReader {
         let mut wide_name: Vec<u16> = Vec::with_capacity(260);
         let mut name = String::with_capacity(260);
         loop {
+            if stop() {
+                return Ok(());
+            }
             let result = unsafe {
                 GetFileInformationByHandleEx(
                     handle.0,

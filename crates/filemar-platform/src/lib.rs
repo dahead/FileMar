@@ -85,6 +85,12 @@ pub trait Platform: Send + Sync {
     fn trash_restore(&self, ids: &[std::ffi::OsString]) -> Result<(), String> {
         trash_folder::restore(ids)
     }
+    /// Restores the trash items `ids` one by one with one listing of the trash: `each(i, what)` hears what became
+    /// of `ids[i]` and returns false to stop there. An item whose original place is taken stays in the trash.
+    /// Blocking.
+    fn trash_restore_each(&self, ids: &[std::ffi::OsString], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
+        trash_folder::restore_each(ids, each);
+    }
     /// Deletes the trash items `ids` for good (`None`: empties the trash). Blocking.
     fn trash_purge(&self, ids: Option<&[std::ffi::OsString]>) -> Result<(), String> {
         trash_folder::purge(ids)

@@ -7,6 +7,7 @@ use crate::paths::PathCase;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 fn no_trash() -> Arc<dyn Trash> {
@@ -21,12 +22,18 @@ fn files() -> Arc<dyn Files> {
 struct DirTrash {
     dir: PathBuf,
     items: Mutex<HashMap<PathBuf, Vec<PathBuf>>>,
+    /// Calls of `restore` (each would list the whole trash).
+    restores: AtomicUsize,
 }
 
 impl DirTrash {
     fn create(dir: &Path) -> Arc<dyn Trash> {
+        Self::counted(dir)
+    }
+
+    fn counted(dir: &Path) -> Arc<DirTrash> {
         fs::create_dir(dir.join(".trash")).unwrap();
-        Arc::new(DirTrash { dir: dir.join(".trash"), items: Mutex::new(HashMap::new()) })
+        Arc::new(DirTrash { dir: dir.join(".trash"), items: Mutex::new(HashMap::new()), restores: AtomicUsize::new(0) })
     }
 }
 
@@ -43,9 +50,17 @@ impl Trash for DirTrash {
         errors
     }
 
-    fn restore(&self, original: &Path) -> std::io::Result<()> {
-        let place = self.items.lock().unwrap().get_mut(original).and_then(Vec::pop);
-        fs::rename(place.ok_or(std::io::ErrorKind::NotFound)?, original)
+    fn restore(&self, originals: &[PathBuf]) -> Vec<(PathBuf, String)> {
+        self.restores.fetch_add(1, Ordering::Relaxed);
+        let mut errors = Vec::new();
+        for original in originals {
+            let place = self.items.lock().unwrap().get_mut(original).and_then(Vec::pop);
+            let result = place.ok_or(std::io::ErrorKind::NotFound.into()).and_then(|p| fs::rename(p, original));
+            if let Err(e) = result {
+                errors.push((original.clone(), e.to_string()));
+            }
+        }
+        errors
     }
 }
 
@@ -155,6 +170,25 @@ fn undo_and_redo_created_and_trashed() {
     assert_eq!(undone.redo, Some(UndoEntry::Created { paths: vec![d.join("a")] }));
     assert!(!d.join("a").exists(), "redo moved it to the trash again");
     assert_eq!(redone.redo, Some(UndoEntry::Trashed { paths: vec![d.join("a")] }));
+}
+
+/// Undoing a move of many items to the trash asks the trash once (it lists all its items for each call).
+#[test]
+fn undo_of_trashed_items_restores_them_in_one_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let trash = DirTrash::counted(d);
+    let paths: Vec<PathBuf> = (0..50).map(|i| d.join(format!("f{i}"))).collect();
+    for p in &paths {
+        fs::write(p, "x").unwrap();
+    }
+    assert!(trash.trash(&paths).is_empty());
+    let entry = UndoEntry::Trashed { paths: paths.clone() };
+    let as_trash: Arc<dyn Trash> = trash.clone();
+    let undone = revert(&entry, &as_trash, &NoAttributes);
+    assert!(undone.errors.is_empty(), "{:?}", undone.errors);
+    assert!(paths.iter().all(|p| p.exists()));
+    assert_eq!(trash.restores.load(Ordering::Relaxed), 1);
 }
 
 #[test]
