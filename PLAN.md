@@ -232,42 +232,49 @@ one commit.
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
-- **q. Column widths**: the columns of the details view fit their width to their content automatically.
+- **q. Columns like Explorer**: the details view's columns always fill the list's width – the name column is the
+  master column and takes whatever width is left. The other columns can be sized freely; by default and on a double
+  click on their divider they have the smallest width that keeps their text readable (dates, type). Columns can be
+  reordered by drag & drop (like Explorer or Mike Lischke's Virtual Treeview).
 - **r. Columns context menu in order**: the column header's context menu lists the columns by kind – the default
   columns first, then the media columns, then the cloud sync status.
 - **s. Tab drag between windows**: dropping a tab onto the tab bar of another filemar window opens a new window
   instead; the tab must land in the target window at the drop position.
 - **t. New defaults**: new tabs always open at the right end, single instance off, full path in tab titles on.
 - **u. Cycle with Sort and View buttons**: the mouse wheel and Ctrl+click on the command bar's Sort and View buttons
-  switch directly to the next sort order / view style, cycling through all of them.
-- **v. View menu = View button**: the menu bar's View menu has exactly the entries of the command bar's View button
-  where both show the same thing (same order), and both act the same where that makes sense functionally and
+  switch directly to the next sort column (the direction stays) / view style, cycling through all of them.
+- **v. View menu = View button**: the menu bar's View menu starts with exactly the entries of the command bar's View
+  button in the same order; the entries only the menu has (zoom, sort and group, folder sizes, always show menu bar,
+  theme, full screen, refresh) follow after them. Both act the same where that makes sense functionally and
   technically. Ask the user where it is unclear.
-- **w. Tab groups in the settings**: the settings page cannot move groups up/down, ungroup, close them or move them to
-  another window – groups are moved only by the user's drag & drop. The page lists the open windows first so the
-  user can pick the window whose groups it shows.
+- **w. Tab groups in the settings: pick the window**: the page keeps all it does (name, color, order, move to
+  another window, ungroup, close), but there is no way to name another filemar window. It lists all open filemar
+  windows (also those of other filemar processes) to pick the window whose groups it shows and the target of "move
+  to another window".
 - **x. Custom shell**: the settings have no way to add a custom shell (name, program, arguments); add it.
-- **y. Shell position from the main window**: the position of the shell pane can also be changed with a button in the
-  main window, not only in the settings.
+- **y. Shell position from the main window**: a button in the shell pane's header (next to the shell tabs) switches
+  the pane's position (click cycles, right click opens a menu), not only the settings.
 - **z. Search options**: Settings › Files and folders › Search box shows "recursive" (search subfolders too, the
   default) as a checkbox, not a combo box; the search box itself gets a toggle button inside its edit field for it.
-  New option: show search results in a new tab or in the current tab.
+  New option: show search results in the current tab (default) or in a new tab.
 - **aa. Default view not respected (bug)**: a new tab opens in the current tab's view instead of the default view
   from the settings.
-- **ab. Address bar style**: new Appearance option – a classic address bar with the path as text, or the current one
-  with breadcrumbs and folder drop-downs.
-- **ac. Confirm before delete**: new option, on by default. Today Del deletes folders without asking (good for
-  experts, but it must be switched on on purpose). Confirmations of dangerous actions have No / Cancel as the
-  default button.
+- **ab. Address bar style**: new Appearance option – breadcrumbs with folder drop-downs (default, as today) or a
+  classic address bar with the path as text.
+- **ac. Confirm before deleting permanently**: deleting to the recycle bin / trash never asks (no option). Deleting
+  permanently (Shift+Del, or where there is no recycle bin) asks first if the new option "Confirm before deleting
+  permanently" is on (default on); today folders can be deleted without a question. Confirmations of dangerous
+  actions have No / Cancel as the default button.
 - **ad. Zoom the side panes**: Ctrl+mouse wheel zooms the navigation pane's tree and the preview pane.
-- **ae. Filter in the command bar**: the filter button does not open a new bar below; the filter fits into the
-  existing bar.
+- **ae. Filter in the command bar**: the filter button does not open a new bar below; a click turns the button in
+  place into an edit field, with the quick filter chips to its right in the same row.
 - **af. Empty Tabs submenu (bug)**: right-clicking a file shows a Tabs submenu in which nothing can be clicked; hide it
   (a submenu that would be empty is hidden).
-- **ag. Closing the copy / move dialog**: clicking its "X" says that the operation goes on in the background and can
-  be stopped with Cancel; today that is unclear.
-- **ah. Job list**: a new view, opened as a tab, with all copy / move jobs, to which jobs can be sent; it opens by a
-  click on the jobs in the status bar, by a shortcut and by a menu entry.
+- **ag. Closing the copy / move dialog**: clicking its "X" closes it at once and shows a short notice that the
+  operation goes on in the background and can be cancelled from the status bar.
+- **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
+  time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
+  done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.
 - **o. Consistency audit** (the very last step, after all others; read-only): a table of every command and where it
   is reachable (menu bar, context menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
   a suggestion. Shown to the user; the gaps are closed after the user has seen it.
