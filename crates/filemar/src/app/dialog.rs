@@ -6,8 +6,6 @@
 use super::Root;
 use crate::dialogs::batch_rename::{BatchRename, RenameOutcome};
 use crate::dialogs::confirm::{Chosen, Confirm};
-use crate::dialogs::connect_server::{ConnectEvent, ConnectServer};
-use crate::dialogs::disk_usage::{DiskUsage, UsageAction};
 use crate::dialogs::open_with::OpenWith;
 use crate::dialogs::pattern_select::{PatternEvent, PatternSelect};
 use crate::dialogs::tab_sessions::{SessionAction, TabSessions};
@@ -33,8 +31,6 @@ pub struct Dialogs {
     rename_options: RenameOptions,
     /// The pattern of the last "Select by pattern" (per window).
     pattern: String,
-    /// The address of the last "Connect to server" (per window).
-    server: String,
 }
 
 /// What the close button (X) of the open dialog does.
@@ -280,26 +276,6 @@ impl Root {
         }
     }
 
-    /// Disk usage of `folder`; "Show in list" opens the zoomed folder in the active tab.
-    pub fn open_disk_usage(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let platform = Shared::get(cx).platform;
-        let dialog = cx.new(|cx| DiskUsage::new(platform, folder, cx));
-        self.show_dialog(
-            dialog,
-            Kind::Other,
-            true,
-            |_| Some(UsageAction::Close),
-            |root, e: &UsageAction, window, cx| {
-                if let (UsageAction::Go(path), Some(list)) = (e, root.active_list()) {
-                    list.update(cx, |l, cx| l.navigate(path.clone(), cx));
-                }
-                root.close_dialog(window, cx);
-            },
-            window,
-            cx,
-        );
-    }
-
     /// "Open with …" for `file` where the system has no dialog of its own (`!capabilities().open_with_dialog`).
     pub fn open_open_with(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
@@ -332,29 +308,6 @@ impl Root {
                 let (Some(list), Some(patterns)) = (root.active_list(), NamePatterns::new(pattern)) else { return };
                 // The status bar shows the new selection count.
                 list.update(cx, |l, cx| l.select_by_pattern(&patterns, *select, cx));
-            },
-            window,
-            cx,
-        );
-    }
-
-    /// Tools → Connect to server (Linux): the share is shown once it is connected.
-    pub(super) fn open_connect_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let last = self.dialogs.server.clone();
-        let dialog = cx.new(|cx| ConnectServer::new(&last, window, cx));
-        let entity = dialog.clone();
-        self.show_dialog(
-            dialog,
-            Kind::Other,
-            false,
-            |_| Some(ConnectEvent::Cancel),
-            move |root, e: &ConnectEvent, window, cx| {
-                root.dialogs.server = entity.read(cx).address(cx);
-                if let ConnectEvent::Connected(folder) = e {
-                    Shared::get(cx).network.check_now();
-                    root.go(folder.clone(), cx);
-                }
-                root.close_dialog(window, cx);
             },
             window,
             cx,

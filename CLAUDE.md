@@ -129,7 +129,7 @@ compatibility with it is required.
   `drop.rs` drag & drop (GPUI drags inside filemar, `ExternalPaths` from other apps, `Platform::start_file_drag`
   for drags out on Windows), `preview/` preview pane and quick look, `terminal/` embedded shells (custom element
   with a row cache; the emulator is core `terminal`, PTY/ConPTY `Platform::spawn_shell`), `dialogs/` properties,
-  batch rename, disk usage and the other dialogs, `prefs/` the settings window, `widgets/` shared controls (text
+  batch rename and the other dialogs, `prefs/` the settings window, `widgets/` shared controls (text
   field, menus, buttons, drop-down, slider, …, `pen.rs` line icons), `toolbar/` the command bar's buttons and
   glyphs, `commands/` the command registry (`Cmd` + table; `keymap.rs` = shortcuts in effect, user overrides from the
   settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` keys and shortcuts with GPUI's

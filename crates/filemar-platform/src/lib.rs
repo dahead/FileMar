@@ -165,11 +165,6 @@ pub trait Platform: Send + Sync {
     fn mount(&self, _device: &str) -> io::Result<PathBuf> {
         Err(io::ErrorKind::Unsupported.into())
     }
-    /// Connects the server share at `address` (`smb://server/share`, `sftp://host/path`) with `user` and
-    /// `password` (both empty: anonymously) and returns the folder it appears in. Blocking: workers only.
-    fn connect_server(&self, _address: &str, _user: &str, _password: &str) -> io::Result<PathBuf> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
     /// Calls `changed` (from a background thread) when volumes come or go: a stick plugged in, a volume mounted.
     fn watch_volumes(&self, _changed: Box<dyn Fn() + Send>) {}
     /// Asks the system to start filemar again with its windows after a system restart ("Restart apps after

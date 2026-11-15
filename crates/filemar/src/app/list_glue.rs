@@ -181,7 +181,7 @@ impl Root {
             Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0,
             Cmd::OpenWith | Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
             Cmd::CalculateFolderSizes => !ro,
-            Cmd::OpenInSystemFileManager | Cmd::DiskUsage | Cmd::OpenInTerminal => !no_new,
+            Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !no_new,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !no_new,
             Cmd::Open | Cmd::Copy => l.has_selection(),
             Cmd::CopyHash => l.selected_files() > 0 && !ro,

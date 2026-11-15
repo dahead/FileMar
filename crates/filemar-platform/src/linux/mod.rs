@@ -7,7 +7,6 @@ mod attributes;
 mod autostart;
 mod bookmarks;
 mod clipboard;
-mod connect;
 mod default_fm;
 mod desktop_entry;
 mod details;
@@ -71,7 +70,6 @@ impl Platform for LinuxPlatform {
             system_border: false,
             system_caption: false,
             mount_volumes: true,
-            connect_server: true,
             system_pins: false,
             bookmarks: true,
             preview_handlers: false,
@@ -191,10 +189,6 @@ impl Platform for LinuxPlatform {
 
     fn mount(&self, device: &str) -> io::Result<PathBuf> {
         udisks::mount(device)
-    }
-
-    fn connect_server(&self, address: &str, user: &str, password: &str) -> io::Result<PathBuf> {
-        connect::connect(address, user, password)
     }
 
     fn watch_volumes(&self, changed: Box<dyn Fn() + Send>) {

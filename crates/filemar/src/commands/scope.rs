@@ -63,7 +63,6 @@ pub fn about_level(cmd: Cmd) -> bool {
         | Cmd::ClearScrollback
         | Cmd::Settings
         | Cmd::EditCustomCommands
-        | Cmd::ConnectToServer
         | Cmd::MapNetworkDrive
         | Cmd::DisconnectNetworkDrive
         | Cmd::KeyboardShortcuts
@@ -126,8 +125,7 @@ pub fn about_level(cmd: Cmd) -> bool {
         | Cmd::SearchContents
         | Cmd::ToggleFavorite
         | Cmd::AddToFavorites
-        | Cmd::RemoveFromFavorites
-        | Cmd::DiskUsage => true,
+        | Cmd::RemoveFromFavorites => true,
     }
 }
 

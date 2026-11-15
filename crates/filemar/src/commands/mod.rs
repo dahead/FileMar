@@ -168,10 +168,6 @@ pub enum Cmd {
     Settings,
     /// Settings → Custom commands.
     EditCustomCommands,
-    /// Treemap of the folder's disk usage.
-    DiskUsage,
-    /// Linux: connect a server share by address (GVFS).
-    ConnectToServer,
     /// Windows: the system's "Map network drive" dialog.
     MapNetworkDrive,
     /// Windows: the system's "Disconnect network drive" dialog.
@@ -196,9 +192,6 @@ pub fn set_platform(platform: &dyn filemar_platform::Platform) {
         unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
     } else if platform.is_elevated() {
         unavailable.push(Cmd::RestartAsAdmin);
-    }
-    if !caps.connect_server {
-        unavailable.push(Cmd::ConnectToServer);
     }
     if !caps.network_dialogs {
         unavailable.extend([Cmd::MapNetworkDrive, Cmd::DisconnectNetworkDrive]);

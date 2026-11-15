@@ -80,7 +80,6 @@ impl Root {
             Cmd::FullScreenCycle => self.cycle_full_screen(window),
             Cmd::FocusNextPane => self.cycle_focus(true, window, cx),
             Cmd::FocusPreviousPane => self.cycle_focus(false, window, cx),
-            Cmd::ConnectToServer => self.open_connect_server(window, cx),
             Cmd::MapNetworkDrive | Cmd::DisconnectNetworkDrive => {
                 let shared = Shared::get(cx);
                 shared.network.dialog(shared.platform, cmd == Cmd::MapNetworkDrive);
@@ -179,18 +178,6 @@ impl Root {
                         paths.push(list.folder().to_path_buf());
                     }
                     self.open_properties(paths, volumes, window, cx);
-                }
-            }
-            // A single selected folder, else the shown one.
-            Cmd::DiskUsage => {
-                if let Some(list) = list {
-                    let list = list.read(cx);
-                    let items = list.selected_items();
-                    let folder = match items.as_slice() {
-                        [(path, true)] => path.clone(),
-                        _ => list.folder().to_path_buf(),
-                    };
-                    self.open_disk_usage(folder, window, cx);
                 }
             }
             Cmd::RenameMultiple => self.batch_rename_selected(window, cx),

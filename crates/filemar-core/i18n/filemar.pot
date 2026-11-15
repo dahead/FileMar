@@ -527,18 +527,6 @@ msgstr ""
 msgid "Compressing {} into “{}”"
 msgstr ""
 
-msgid "Connect"
-msgstr ""
-
-msgid "Connect to server"
-msgstr ""
-
-msgid "Connect to server …"
-msgstr ""
-
-msgid "Connecting …"
-msgstr ""
-
 msgid "Contains"
 msgstr ""
 
@@ -794,12 +782,6 @@ msgstr ""
 msgid "Disconnected"
 msgstr ""
 
-msgid "Disk usage"
-msgstr ""
-
-msgid "Disk usage …"
-msgstr ""
-
 msgid "Don't save"
 msgstr ""
 
@@ -882,9 +864,6 @@ msgid "Enter a number."
 msgstr ""
 
 msgid "Enter address"
-msgstr ""
-
-msgid "Enter an address like smb://server/share or sftp://host/folder."
 msgstr ""
 
 msgid "Enter opens {}"
@@ -1804,9 +1783,6 @@ msgstr ""
 msgid "Opening “{}”"
 msgstr ""
 
-msgid "Optional"
-msgstr ""
-
 msgid "Orange"
 msgstr ""
 
@@ -1844,9 +1820,6 @@ msgid "Panes"
 msgstr ""
 
 msgid "Parent folder"
-msgstr ""
-
-msgid "Password"
 msgstr ""
 
 msgid "Paste"
@@ -2331,9 +2304,6 @@ msgstr ""
 msgid "Saving “{}”"
 msgstr ""
 
-msgid "Scanning … {} in {} files"
-msgstr ""
-
 msgid "Scroll speed"
 msgstr ""
 
@@ -2383,9 +2353,6 @@ msgid "Separate several patterns with “;”. * stands for any text, ? for one 
 msgstr ""
 
 msgid "September"
-msgstr ""
-
-msgid "Server address"
 msgstr ""
 
 msgid "Settings"
@@ -2440,9 +2407,6 @@ msgid "Show hidden items"
 msgstr ""
 
 msgid "Show in folder"
-msgstr ""
-
-msgid "Show in list"
 msgstr ""
 
 msgid "Show in the context menu"
@@ -2790,16 +2754,10 @@ msgstr ""
 msgid "The release notes do not name the program file in the package."
 msgstr ""
 
-msgid "The server does not answer"
-msgstr ""
-
 msgid "The settings cannot be saved: {}"
 msgstr ""
 
 msgid "The settings file could not be read; the defaults are in use. The file is kept as {}."
-msgstr ""
-
-msgid "The share has no local folder"
 msgstr ""
 
 msgid "The system menu cannot be shown: {}"
@@ -3072,9 +3030,6 @@ msgstr ""
 msgid "Used space"
 msgstr ""
 
-msgid "User name"
-msgstr ""
-
 msgid "Valid"
 msgstr ""
 
@@ -3133,9 +3088,6 @@ msgid "Working folder"
 msgstr ""
 
 msgid "Write"
-msgstr ""
-
-msgid "Wrong user name or password"
 msgstr ""
 
 msgid "Yellow"
@@ -3348,9 +3300,6 @@ msgstr ""
 msgid "{} in {}"
 msgstr ""
 
-msgid "{} in {} files"
-msgstr ""
-
 msgid "{} is already used by “{}”."
 msgstr ""
 
@@ -3420,9 +3369,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} selected"
-msgstr ""
-
-msgid "{} smaller files"
 msgstr ""
 
 msgid "{} tab"

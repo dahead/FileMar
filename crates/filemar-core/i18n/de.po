@@ -527,18 +527,6 @@ msgstr "{} in „{}“ komprimiert"
 msgid "Compressing {} into “{}”"
 msgstr "{} wird in „{}“ komprimiert"
 
-msgid "Connect"
-msgstr "Verbinden"
-
-msgid "Connect to server"
-msgstr "Mit Server verbinden"
-
-msgid "Connect to server …"
-msgstr "Mit Server verbinden …"
-
-msgid "Connecting …"
-msgstr "Verbinde …"
-
 msgid "Contains"
 msgstr "Inhalt"
 
@@ -794,12 +782,6 @@ msgstr "Netzlaufwerk trennen …"
 msgid "Disconnected"
 msgstr "Getrennt"
 
-msgid "Disk usage"
-msgstr "Speicherbelegung"
-
-msgid "Disk usage …"
-msgstr "Speicherbelegung …"
-
 msgid "Don't save"
 msgstr "Nicht speichern"
 
@@ -883,9 +865,6 @@ msgstr "Geben Sie eine Zahl ein."
 
 msgid "Enter address"
 msgstr "Adresse eingeben"
-
-msgid "Enter an address like smb://server/share or sftp://host/folder."
-msgstr "Eine Adresse wie smb://server/freigabe oder sftp://host/ordner eingeben."
 
 msgid "Enter opens {}"
 msgstr "Eingabe öffnet {}"
@@ -1804,9 +1783,6 @@ msgstr "{} wird geöffnet"
 msgid "Opening “{}”"
 msgstr "„{}“ wird geöffnet"
 
-msgid "Optional"
-msgstr "Optional"
-
 msgid "Orange"
 msgstr "Orange"
 
@@ -1845,9 +1821,6 @@ msgstr "Bereiche"
 
 msgid "Parent folder"
 msgstr "Übergeordneter Ordner"
-
-msgid "Password"
-msgstr "Passwort"
 
 msgid "Paste"
 msgstr "Einfügen"
@@ -2331,9 +2304,6 @@ msgstr "Gespeichert unter {}"
 msgid "Saving “{}”"
 msgstr "„{}“ wird gespeichert"
 
-msgid "Scanning … {} in {} files"
-msgstr "Wird gelesen … {} in {} Dateien"
-
 msgid "Scroll speed"
 msgstr "Scrollgeschwindigkeit"
 
@@ -2384,9 +2354,6 @@ msgstr "Mehrere Muster mit „;“ trennen. * steht für beliebigen Text, ? für
 
 msgid "September"
 msgstr "September"
-
-msgid "Server address"
-msgstr "Serveradresse"
 
 msgid "Settings"
 msgstr "Einstellungen"
@@ -2441,9 +2408,6 @@ msgstr "Ausgeblendete Elemente anzeigen"
 
 msgid "Show in folder"
 msgstr "Im Ordner zeigen"
-
-msgid "Show in list"
-msgstr "In der Liste zeigen"
 
 msgid "Show in the context menu"
 msgstr "Im Kontextmenü anzeigen"
@@ -2790,17 +2754,11 @@ msgstr "Die Versionsinfo enthält keine Downloadadresse oder Prüfsummen – Upd
 msgid "The release notes do not name the program file in the package."
 msgstr "Die Versionsinfo nennt die Programmdatei im Paket nicht."
 
-msgid "The server does not answer"
-msgstr "Der Server antwortet nicht"
-
 msgid "The settings cannot be saved: {}"
 msgstr "Die Einstellungen können nicht gespeichert werden: {}"
 
 msgid "The settings file could not be read; the defaults are in use. The file is kept as {}."
 msgstr "Die Einstellungsdatei konnte nicht gelesen werden; es gelten die Standardwerte. Die Datei bleibt als {} erhalten."
-
-msgid "The share has no local folder"
-msgstr "Die Freigabe hat keinen lokalen Ordner"
 
 msgid "The system menu cannot be shown: {}"
 msgstr "Das Systemmenü kann nicht angezeigt werden: {}"
@@ -3072,9 +3030,6 @@ msgstr "Für „Hash kopieren“ und in den Eigenschaften."
 msgid "Used space"
 msgstr "Belegter Speicher"
 
-msgid "User name"
-msgstr "Benutzername"
-
 msgid "Valid"
 msgstr "Gültig"
 
@@ -3134,9 +3089,6 @@ msgstr "Arbeitsordner"
 
 msgid "Write"
 msgstr "Schreiben"
-
-msgid "Wrong user name or password"
-msgstr "Falscher Benutzername oder falsches Passwort"
 
 msgid "Yellow"
 msgstr "Gelb"
@@ -3348,9 +3300,6 @@ msgstr "{} im Paket passt nicht zur Prüfsumme in der Versionsinfo."
 msgid "{} in {}"
 msgstr "{} in {}"
 
-msgid "{} in {} files"
-msgstr "{} in {} Dateien"
-
 msgid "{} is already used by “{}”."
 msgstr "{} wird schon von „{}“ verwendet."
 
@@ -3421,9 +3370,6 @@ msgstr[1] "{} Ergebnisse"
 
 msgid "{} selected"
 msgstr "{} ausgewählt"
-
-msgid "{} smaller files"
-msgstr "{} kleinere Dateien"
 
 msgid "{} tab"
 msgid_plural "{} tabs"

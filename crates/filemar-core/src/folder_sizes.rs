@@ -146,14 +146,10 @@ mod tests {
             FolderSize { bytes: 16, files: 2, folders: 3, allocated: 0 },
             "the mount point is a folder, not entered"
         );
-        let tree = crate::disk_usage::scan(d, &reader, &Control::new(), &mut |_| {}).unwrap();
-        assert_eq!((tree.nodes[0].size, tree.nodes[0].files), (16, 2));
 
         reader.volumes.no_sizes = true;
         let size = compute(d, &reader, &Control::new(), &mut |_| {}).unwrap();
         assert_eq!(size, FolderSize { bytes: 0, files: 2, folders: 3, allocated: 0 }, "invented sizes do not count");
-        let tree = crate::disk_usage::scan(d, &reader, &Control::new(), &mut |_| {}).unwrap();
-        assert_eq!((tree.nodes[0].size, tree.nodes[0].files), (0, 2));
     }
 
     /// Every name of `a` and `b` is one file with several names (hard links); each takes 512 bytes on the drive.
