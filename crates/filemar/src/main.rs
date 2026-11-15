@@ -27,6 +27,7 @@ mod launch;
 mod list;
 mod nav;
 mod network;
+mod notice;
 mod ops;
 mod persist;
 mod prefs;
@@ -61,7 +62,7 @@ fn main() {
     platform.limit_memory();
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
-    let settings = Settings::load(&config_dir, platform.path_case());
+    let (settings, settings_report) = Settings::load(&config_dir, platform.path_case());
     let Some(command_line) = launch::command_line(platform) else { return };
     let instance = match settings.single_instance && bench.is_none() {
         true => launch::single_instance(&command_line, &config_dir),
@@ -105,6 +106,10 @@ fn main() {
         theme::load_system_accent(platform, cx);
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
+        notice::start(cx);
+        if let Some(text) = settings_problem(&settings_report) {
+            notice::error(text);
+        }
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         cx.activate(true);
         if let Some(log) = bench.clone() {
@@ -112,6 +117,23 @@ fn main() {
         }
     });
     bench::exited();
+}
+
+/// What to tell the user when `settings.toml` could not be read in full.
+fn settings_problem(report: &filemar_core::store::Report) -> Option<String> {
+    use filemar_core::tf;
+    if report.is_clean() {
+        return None;
+    }
+    let copy = report.copy.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+    Some(match report.unreadable {
+        true => tf!("The settings file could not be read; the defaults are in use. The file is kept as {}.", copy),
+        false => tf!(
+            "Some settings could not be read and have their defaults: {}. The file is kept as {}.",
+            report.dropped.join(", "),
+            copy
+        ),
+    })
 }
 
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.
