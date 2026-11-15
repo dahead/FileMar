@@ -380,6 +380,7 @@ impl FileList {
             }
         }
         self.apply_groups();
+        self.sel.keep_only(&self.view);
     }
 
     /// Selects these names once the running reload is done (new items from extract or compress).

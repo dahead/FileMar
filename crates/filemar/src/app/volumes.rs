@@ -1,6 +1,6 @@
 //! Drives and volumes in the window: mounting a volume from the navigation pane (then showing it), unmounting
 //! and ejecting drives from the navigation pane and This PC. The platform does the work on a worker; afterwards
-//! the network monitor reads the drives again, a list showing an ejected drive goes to This PC, and the status
+//! the network monitor reads the drives again, every list showing an ejected drive goes to This PC, and the status
 //! bar says what happened.
 
 use super::Root;
@@ -52,6 +52,17 @@ impl Root {
             (VolumeOp::Mount(device), Err(e)) => (tf!("Cannot mount {}: {}", device, e), true),
             (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Ok(_)) => {
                 self.leave_volume(path, cx);
+                // The other windows show it too.
+                let own = cx.entity().entity_id();
+                let others: Vec<_> = crate::windows::Windows::get(cx).list.iter().map(|w| w.handle).collect();
+                for handle in others {
+                    let volume = path.clone();
+                    let _ = handle.update(cx, |root, _, cx| {
+                        if cx.entity().entity_id() != own {
+                            root.leave_volume(&volume, cx);
+                        }
+                    });
+                }
                 let name = path.to_string_lossy().into_owned();
                 match op {
                     VolumeOp::Eject(_) => (tf!("{} can be removed safely now.", name), false),
@@ -66,12 +77,35 @@ impl Root {
         self.show_message(message.0, message.1, cx);
     }
 
-    /// The active list showed the removed volume: it goes to This PC.
-    fn leave_volume(&mut self, volume: &Path, cx: &mut Context<Self>) {
+    /// Every list of this window that showed the removed volume goes to This PC: the active tab, the tabs in the
+    /// background and the second list.
+    pub(crate) fn leave_volume(&mut self, volume: &Path, cx: &mut Context<Self>) {
         let case = Shared::get(cx).platform.path_case();
-        if case.is_under(&self.tabs.active_tab().path, volume) {
-            self.go(PathBuf::from(filemar_core::virtual_folder::THIS_PC), cx);
+        let this_pc = || PathBuf::from(filemar_core::virtual_folder::THIS_PC);
+        let active = self.tabs.active;
+        for (index, tab) in self.tabs.tabs.iter_mut().enumerate() {
+            if !case.is_under(&tab.path, volume) {
+                continue;
+            }
+            match tab.list.clone() {
+                // The active tab navigates (history, terminal); the others only show another folder.
+                Some(list) if index == active => list.update(cx, |l, cx| l.navigate(this_pc(), cx)),
+                Some(list) => list.update(cx, |l, cx| l.show_folder(this_pc(), cx)),
+                // Its list does not exist yet: it starts in This PC.
+                None => {}
+            }
+            if index != active {
+                tab.path = this_pc();
+            }
+            self.tabs.changed = true;
         }
+        if let Some(second) = &self.second {
+            let list = second.list.clone();
+            if case.is_under(list.read(cx).folder(), volume) {
+                list.update(cx, |l, cx| l.navigate(this_pc(), cx));
+            }
+        }
+        cx.notify();
     }
 
     /// "Eject" and "Unmount" for the drive at `path` (navigation pane, This PC), as far as they apply; "Mount" for

@@ -56,6 +56,28 @@ impl Selection {
         }
     }
 
+    /// Deselects what is not in `view`: items a filter or "hidden items" took out of sight stay out of the
+    /// selection too – commands and the status bar count what the user sees.
+    pub fn keep_only(&mut self, view: &[u32]) {
+        if self.count == 0 {
+            return;
+        }
+        let shown = view.iter().filter(|&&i| self.is_selected(i)).count();
+        if shown == self.count {
+            return;
+        }
+        let mut kept = vec![false; self.selected.len()];
+        for &i in view {
+            if self.is_selected(i) {
+                kept[i as usize] = true;
+            }
+        }
+        self.selected = kept;
+        self.count = shown;
+        self.cursor = self.cursor.filter(|&i| self.selected.get(i as usize) == Some(&true));
+        self.anchor = self.anchor.filter(|&i| self.selected.get(i as usize) == Some(&true));
+    }
+
     /// Plain click: only this item, which also becomes cursor and anchor.
     pub fn select_only(&mut self, item: u32) {
         self.clear();
@@ -170,5 +192,16 @@ mod tests {
 
     fn selected(sel: &Selection) -> Vec<u32> {
         (0..6).filter(|&i| sel.is_selected(i)).collect()
+    }
+
+    #[test]
+    fn items_out_of_view_leave_the_selection() {
+        let mut sel = selection(&[0, 1, 4]);
+        (sel.cursor, sel.anchor) = (Some(4), Some(1));
+        sel.keep_only(&[0, 1, 2, 4, 5]);
+        assert_eq!(selected(&sel), vec![0, 1, 4], "all in view: nothing changes");
+        sel.keep_only(&[1, 2, 3]);
+        assert_eq!((selected(&sel), sel.count()), (vec![1], 1));
+        assert_eq!((sel.cursor, sel.anchor), (None, Some(1)));
     }
 }

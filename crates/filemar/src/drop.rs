@@ -102,23 +102,24 @@ pub fn volumes(locations: &[Location]) -> Vec<PathBuf> {
 }
 
 thread_local! {
-    /// The volumes, once the sidebar locations are read.
-    static VOLUMES: RefCell<Option<Arc<Vec<PathBuf>>>> = const { RefCell::new(None) };
     /// The target found while painting this frame, and the one the badge shows (found in the previous frame).
     static HOVER: RefCell<(Option<Target>, Option<Target>)> = const { RefCell::new((None, None)) };
 }
 
+/// The volumes as they are now, read when a drag starts: a stick mounted a minute ago is a volume of its own
+/// (a drop there copies), one that is gone is none any more. The drives come from the network monitor, which
+/// follows mounts; the locations read at the start only add what it does not list.
 fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
-    VOLUMES.with_borrow_mut(|cached| {
-        if let Some(v) = cached {
-            return v.clone();
-        }
-        let shared = crate::shared::Shared::get(cx);
-        let Some(locations) = shared.locations.get() else { return Arc::new(Vec::new()) };
-        let v = Arc::new(volumes(locations));
-        *cached = Some(v.clone());
-        v
-    })
+    let shared = crate::shared::Shared::get(cx);
+    let net = shared.network.snapshot();
+    let mut found = volumes(&net.drives);
+    found.extend(volumes(&net.locations));
+    if !net.ready {
+        found.extend(volumes(shared.locations.get().map(Vec::as_slice).unwrap_or_default()));
+    }
+    found.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
+    found.dedup();
+    Arc::new(found)
 }
 
 impl Drag {

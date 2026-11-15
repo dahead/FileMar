@@ -1,6 +1,6 @@
 //! Subfolders of a folder for the breadcrumb's picker and the address completion, read on the background executor
 //! (never on the UI thread) and sorted naturally. The last result is kept, so opening the same picker again shows
-//! it at once.
+//! it at once – and reads the folder again, since nothing tells the picker that a folder changed.
 
 use filemar_core::listing::Listing;
 use filemar_core::listing::sort::natural_cmp;
@@ -8,7 +8,7 @@ use filemar_platform::Platform;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Subfolders {
     Ready(Arc<Vec<String>>),
     Failed(String),

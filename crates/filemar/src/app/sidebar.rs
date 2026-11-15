@@ -303,18 +303,36 @@ impl Root {
             .into_any_element()
     }
 
+    /// A folder changed (the watcher): the tree's rows and the subfolder pickers follow.
+    pub(crate) fn folder_contents_changed(
+        &mut self,
+        folder: &std::path::Path,
+        entries: Option<&[std::ffi::OsString]>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.chrome.sidebar.tree.folder_changed(folder, entries) {
+            cx.notify();
+        }
+    }
+
     /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
     fn read_tree_folders(&mut self, cx: &mut Context<Self>) {
         let shared = Shared::get(cx);
         let (reader, hidden) = (shared.platform.dir_reader(), shared.settings.show_hidden);
         let wanted = self.chrome.sidebar.tree.take_wanted(hidden);
+        // The expanded folders are watched, so their rows follow what happens in them.
+        let expanded = self.chrome.sidebar.tree.expanded_version;
+        if self.chrome.sidebar.watched_version != expanded {
+            self.chrome.sidebar.watched_version = expanded;
+            let folders = self.chrome.sidebar.tree.watched();
+            crate::watch::FolderWatch::watch_for_window(cx.weak_entity(), folders, cx);
+        }
         if wanted.is_empty() {
             return;
         }
         let (tx, rx) = futures::channel::oneshot::channel();
         let _ = std::thread::Builder::new().name("folder-tree".into()).spawn(move || {
-            let read: Vec<_> =
-                wanted.into_iter().map(|f| (crate::sidebar::read_subfolders(reader.as_ref(), &f, hidden), f)).collect();
+            let read: Vec<_> = wanted.into_iter().map(|w| (w.read(reader.as_ref(), hidden), w.folder)).collect();
             let _ = tx.send(read);
         });
         cx.spawn(async move |root, cx| {
