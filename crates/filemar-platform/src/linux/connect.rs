@@ -6,7 +6,7 @@
 
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -55,8 +55,28 @@ pub fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf>
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let (mut stdin, mut stdout) = (child.stdin.take(), child.stdout.take());
+    if let Err(e) = answer_questions(&mut child, user, password) {
+        stop(&mut child);
+        return Err(e);
+    }
     let mut stderr = child.stderr.take();
+    let status = child.wait()?;
+    let mut errors = String::new();
+    if let Some(err) = stderr.as_mut() {
+        let _ = err.read_to_string(&mut errors);
+    }
+    // Mounting a mounted address fails with "already mounted": the share is there all the same.
+    if !status.success() && !errors.contains("already mounted") {
+        let message = errors.lines().last().unwrap_or("gio mount failed").trim();
+        return Err(io::Error::other(message.trim_start_matches("gio: ").to_owned()));
+    }
+    local_path(address)
+}
+
+/// Answers gio's questions until its output ends (it has mounted or given up); an error when the login cannot
+/// go on (no answer, a wrong password, a question for the user). Closes gio's input at the end.
+fn answer_questions(child: &mut Child, user: &str, password: &str) -> io::Result<()> {
+    let (mut stdin, mut stdout) = (child.stdin.take(), child.stdout.take());
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
     std::thread::spawn(move || {
         let Some(out) = stdout.as_mut() else { return };
@@ -75,7 +95,6 @@ pub fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf>
             Ok(chunk) => output.push_str(&String::from_utf8_lossy(&chunk)),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                let _ = child.kill();
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
                     filemar_core::i18n::t("The server does not answer"),
@@ -84,7 +103,6 @@ pub fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf>
         }
         let answer = match question(&output) {
             Some(Question::Choice) => {
-                let _ = child.kill();
                 // The question (e.g. "Can't verify the identity of …") without its numbered answers.
                 let text: Vec<&str> = output
                     .lines()
@@ -93,7 +111,6 @@ pub fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf>
                 return Err(io::Error::other(text.join(" ")));
             }
             Some(Question::Password) if asked_password => {
-                let _ = child.kill();
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
                     filemar_core::i18n::t("Wrong user name or password"),
@@ -114,18 +131,13 @@ pub fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf>
             input.flush()?;
         }
     }
-    drop(stdin);
-    let status = child.wait()?;
-    let mut errors = String::new();
-    if let Some(err) = stderr.as_mut() {
-        let _ = err.read_to_string(&mut errors);
-    }
-    // Mounting a mounted address fails with "already mounted": the share is there all the same.
-    if !status.success() && !errors.contains("already mounted") {
-        let message = errors.lines().last().unwrap_or("gio mount failed").trim();
-        return Err(io::Error::other(message.trim_start_matches("gio: ").to_owned()));
-    }
-    local_path(address)
+    Ok(())
+}
+
+/// Ends gio and collects its exit (a killed child that is not waited for stays a zombie until filemar ends).
+fn stop(child: &mut Child) {
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 /// The folder GVFS shows `address` in (`/run/user/<uid>/gvfs/smb-share:server=…`).
@@ -141,6 +153,7 @@ fn local_path(address: &str) -> io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn password_questions_are_recognized() {
@@ -158,6 +171,15 @@ mod tests {
             question("Can't verify the identity\n[1] Log In Anyway\n[2] Cancel Login\nChoice: "),
             Some(Question::Choice)
         );
+    }
+
+    /// gio was killed without a wait in three places: every failed login left a zombie process.
+    #[test]
+    fn a_stopped_gio_leaves_no_zombie() {
+        let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+        let pid = child.id();
+        stop(&mut child);
+        assert!(!Path::new(&format!("/proc/{pid}")).exists(), "process {pid} is still there");
     }
 
     #[test]

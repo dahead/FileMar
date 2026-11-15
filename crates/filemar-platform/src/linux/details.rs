@@ -6,8 +6,10 @@ use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 
+/// Details of `path`; for a symbolic link those of its target (a link's own mode is always 0777 and changing
+/// the mode changes the target's). A link whose target is missing has none.
 pub fn file_details(path: &Path) -> FileDetails {
-    let Ok(meta) = std::fs::symlink_metadata(path) else { return FileDetails::default() };
+    let Ok(meta) = std::fs::metadata(path) else { return FileDetails::default() };
     FileDetails {
         owner: Some(name_of("/etc/passwd", meta.uid())),
         group: Some(name_of("/etc/group", meta.gid())),
@@ -56,5 +58,22 @@ mod tests {
         let details = file_details(&file);
         assert_eq!(details.mode, Some(0o640));
         assert!(details.owner.is_some());
+    }
+
+    /// The dialog showed the link's own mode (0777) while a change went to the target.
+    #[test]
+    fn a_link_shows_the_mode_its_change_reaches() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("target");
+        std::fs::write(&file, b"x").unwrap();
+        set_permissions(&file, 0o600).unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        assert_eq!(file_details(&link).mode, Some(0o600));
+        set_permissions(&link, 0o640).unwrap();
+        assert_eq!(file_details(&link).mode, Some(0o640));
+        assert_eq!(file_details(&file).mode, Some(0o640));
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(file_details(&link).mode, None, "a dangling link has no mode to change");
     }
 }

@@ -93,6 +93,8 @@ pub struct AppInfo {
     pub icon: Option<String>,
     /// The default application for this file type.
     pub is_default: bool,
+    /// Runs in a terminal (desktop entry `Terminal=true`: vim, htop); started inside the desktop's terminal.
+    pub terminal: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

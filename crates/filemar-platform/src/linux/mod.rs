@@ -21,6 +21,7 @@ pub mod local_socket;
 mod locations;
 mod memory;
 mod mime;
+mod mime_magic;
 mod netwatch;
 mod pty;
 mod shell;
