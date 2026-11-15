@@ -42,7 +42,7 @@ pub(super) fn create(cx: &mut App) {
 
 /// Shows or removes the tray icon after the setting changed. Windows waiting in the tray come back first.
 pub(super) fn sync(cx: &mut App) {
-    let wanted = Shared::get(cx).settings.show_tray_icon;
+    let wanted = Shared::get(cx).settings.tray_icon();
     match (wanted, cx.global::<Runner>().tray.is_some()) {
         (true, false) => create(cx),
         (false, true) => {

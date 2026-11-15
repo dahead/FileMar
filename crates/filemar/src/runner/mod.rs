@@ -78,7 +78,7 @@ pub fn start(startup: Startup, cx: &mut App) {
         }
     })
     .detach();
-    let tray_setting = crate::shared::Shared::get(cx).settings.show_tray_icon;
+    let tray_setting = crate::shared::Shared::get(cx).settings.tray_icon();
     cx.set_global(Runner {
         inbox: inbox.clone(),
         tray: None,
@@ -114,7 +114,8 @@ pub fn start(startup: Startup, cx: &mut App) {
             let _ = inbox.unbounded_send(Inbound::Args(args));
         });
     }
-    if tray_setting && !crate::shared::Shared::get(cx).isolated {
+    // Started minimized, the windows wait in the tray: its icon is there for this start whatever the settings say.
+    if (tray_setting || !startup.visible) && !crate::shared::Shared::get(cx).isolated {
         tray::create(cx);
     }
     if !crate::shared::Shared::get(cx).isolated {
@@ -132,7 +133,7 @@ pub fn start(startup: Startup, cx: &mut App) {
     }
     // The tray icon follows its setting.
     cx.observe_global::<crate::shared::Shared>(|cx| {
-        let wanted = crate::shared::Shared::get(cx).settings.show_tray_icon;
+        let wanted = crate::shared::Shared::get(cx).settings.tray_icon();
         if cx.global::<Runner>().tray_setting != wanted {
             cx.global_mut::<Runner>().tray_setting = wanted;
             tray::sync(cx);

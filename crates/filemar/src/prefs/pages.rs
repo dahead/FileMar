@@ -1,4 +1,4 @@
-//! The General, Appearance and Windows pages. Labels of choices that are also commands (themes, menu bar) come from
+//! The General (with startup and background), Appearance and Windows pages. Labels of choices that are also commands (themes, menu bar) come from
 //! the command registry, so menus and settings always use the same words.
 
 use super::SettingsDialog;
@@ -30,10 +30,11 @@ pub const THEMES: [Theme; 11] = [
 ];
 
 pub fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
-    r.section(t("Startup"));
+    r.section(t("Startup and background"));
     r.toggle(t("Restore open windows and tabs"), "", s.restore_tabs, |s, v| s.restore_tabs = v);
     let label = t("Start filemar when you sign in");
     os_switch(r, &d.autostart, label, "", t("Could not change the autostart entry: {}"), |d| &mut d.autostart, cx);
+    background(r, s, d.autostart.enabled == Some(true));
     let label = t("Open folders with filemar");
     let help = t("Folders and drives open in filemar instead of the system's file manager. Can be undone at any time.");
     os_switch(
@@ -132,24 +133,37 @@ fn os_switch(
     }
 }
 
-pub fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
-    r.section(t("Notification area (tray)"));
-    r.toggle(t("Show an icon in the notification area"), "", s.show_tray_icon, |s, v| s.show_tray_icon = v);
-    let tray = s.show_tray_icon;
-    r.toggle_enabled(t("Minimize to the notification area"), "", s.minimize_to_tray, tray, |s, v| {
-        s.minimize_to_tray = v
-    });
-    r.toggle_enabled(
-        t("Keep running in the notification area when the last window closes"),
-        t("Folders opened from outside then appear at once."),
+/// Running without a window, next to the autostart like in Teams, Slack or Spotify. There is no switch for the tray
+/// icon: it is there while one of these options needs it (`Settings::tray_icon`).
+fn background(r: &mut Rows, s: &Settings, autostart: bool) {
+    let words = t("tray icon notification area background close");
+    r.toggle_found_by(
+        t("Start minimized"),
+        t("Only when filemar starts at sign-in: its windows wait in the notification area."),
+        words,
+        s.start_minimized,
+        autostart,
+        |s, v| s.start_minimized = v,
+    );
+    r.toggle_found_by(
+        t("When the last window is closed, keep filemar running in the background"),
+        t("Its icon stays in the notification area; folders opened from outside then appear at once."),
+        words,
         s.keep_running_in_tray,
-        tray,
+        true,
         |s, v| s.keep_running_in_tray = v,
     );
-    r.toggle_enabled(t("Start minimized when started at sign-in"), "", s.start_minimized, tray, |s, v| {
-        s.start_minimized = v
-    });
+    r.toggle_found_by(
+        t("Minimize to the notification area instead of the taskbar"),
+        "",
+        words,
+        s.minimize_to_tray,
+        true,
+        |s, v| s.minimize_to_tray = v,
+    );
+}
 
+pub fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("Tabs"));
     let positions = [
         (NewTabPosition::NextToCurrent, t("Next to the current tab")),

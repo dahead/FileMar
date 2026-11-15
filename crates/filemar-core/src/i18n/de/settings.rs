@@ -5,14 +5,13 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("General", "Allgemein"),
     ("Appearance", "Darstellung"),
     ("Files and folders", "Dateien und Ordner"),
-    ("Windows and tray", "Fenster und Infobereich"),
+    ("Windows and tabs", "Fenster und Tabs"),
     ("About filemar", "Über filemar"),
     ("Find in settings", "In Einstellungen suchen"),
     ("No settings match “{}”.", "Keine Einstellung passt zu „{}“."),
     ("Close", "Schließen"),
     ("Changes take effect immediately.", "Änderungen gelten sofort."),
     // General
-    ("Startup", "Start"),
     ("Restore open windows and tabs", "Geöffnete Fenster und Tabs wiederherstellen"),
     ("Start filemar when you sign in", "filemar bei der Anmeldung starten"),
     ("autostart", "Autostart"),
@@ -78,16 +77,26 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "When the tab changes folders, its shells change along (cd), unless a full-screen program runs.",
         "Wechselt der Tab den Ordner, wechseln seine Shells mit (cd), außer ein Vollbildprogramm läuft.",
     ),
-    // Windows and tray
-    ("Notification area (tray)", "Infobereich (Tray)"),
-    ("Show an icon in the notification area", "Symbol im Infobereich anzeigen"),
-    ("Minimize to the notification area", "In den Infobereich minimieren"),
+    // Startup and background (General), Windows and tabs
+    ("Startup and background", "Start und Hintergrund"),
+    ("tray icon notification area background close", "Tray Symbol Infobereich Hintergrund schließen"),
+    ("Start minimized", "Minimiert starten"),
     (
-        "Keep running in the notification area when the last window closes",
-        "Im Infobereich weiterlaufen, wenn das letzte Fenster geschlossen wird",
+        "Only when filemar starts at sign-in: its windows wait in the notification area.",
+        "Nur beim Start mit der Anmeldung: die Fenster warten im Infobereich.",
     ),
-    ("Folders opened from outside then appear at once.", "Von außen geöffnete Ordner erscheinen dann sofort."),
-    ("Start minimized when started at sign-in", "Beim Start mit der Anmeldung minimiert starten"),
+    (
+        "When the last window is closed, keep filemar running in the background",
+        "Nach dem Schließen des letzten Fensters im Hintergrund weiterlaufen",
+    ),
+    (
+        "Its icon stays in the notification area; folders opened from outside then appear at once.",
+        "Das Symbol bleibt im Infobereich; von außen geöffnete Ordner erscheinen dann sofort.",
+    ),
+    (
+        "Minimize to the notification area instead of the taskbar",
+        "In den Infobereich statt in die Taskleiste minimieren",
+    ),
     ("Instances", "Instanzen"),
     (
         "Single instance – further starts open in the running filemar",
