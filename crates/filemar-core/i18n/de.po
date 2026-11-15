@@ -3079,6 +3079,18 @@ msgstr "Gruppe ohne Namen"
 msgid "tabs.unpin_tab"
 msgstr "Tab lösen"
 
+msgid "tags.name_comma"
+msgstr "Ein Tag-Name darf kein Komma und keinen Zeilenumbruch enthalten."
+
+msgid "tags.name_empty"
+msgstr "Geben Sie einen Namen für den Tag ein."
+
+msgid "tags.name_long"
+msgstr "Der Tag-Name ist zu lang."
+
+msgid "tags.not_supported"
+msgstr "Dieses Laufwerk kann keine Tags speichern."
+
 msgid "terminal.below_list_right_click"
 msgstr "Shells unter der Liste zeigen (Rechtsklick: Position wählen)"
 

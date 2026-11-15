@@ -3079,6 +3079,18 @@ msgstr ""
 msgid "tabs.unpin_tab"
 msgstr ""
 
+msgid "tags.name_comma"
+msgstr ""
+
+msgid "tags.name_empty"
+msgstr ""
+
+msgid "tags.name_long"
+msgstr ""
+
+msgid "tags.not_supported"
+msgstr ""
+
 msgid "terminal.below_list_right_click"
 msgstr ""
 

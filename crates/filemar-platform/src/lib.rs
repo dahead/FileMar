@@ -106,6 +106,9 @@ pub trait Platform: Send + Sync {
     /// Reads and changes the read-only / hidden flags and the times of items (set attributes and its undo).
     /// Blocking: call it from a worker.
     fn attributes(&self) -> Arc<dyn Attributes>;
+    /// Reads and writes the tags stored in items (`filemar_core::tags`: Linux extended attribute, Windows alternate
+    /// data stream). Blocking: call it from a worker.
+    fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore>;
 
     // ---- Icons and thumbnails (worker threads) --------------------------------------------------------------
     /// Icon of a file type (`ext` lowercase without dot, "" for none) or of a folder, about `size` px square.

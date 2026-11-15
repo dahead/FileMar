@@ -3079,6 +3079,18 @@ msgstr "Unnamed group"
 msgid "tabs.unpin_tab"
 msgstr "Unpin tab"
 
+msgid "tags.name_comma"
+msgstr "A tag name cannot contain a comma or a line break."
+
+msgid "tags.name_empty"
+msgstr "Enter a name for the tag."
+
+msgid "tags.name_long"
+msgstr "The tag name is too long."
+
+msgid "tags.not_supported"
+msgstr "This drive cannot store tags."
+
 msgid "terminal.below_list_right_click"
 msgstr "Show shells below the list (right click: choose the place)"
 

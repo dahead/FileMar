@@ -218,6 +218,10 @@ pub struct Settings {
     /// Last view chosen per folder (path key -> view).
     pub folder_views: BTreeMap<String, ViewMode>,
     pub folder_colors: FolderColors,
+    /// The tag list in display order (`tags`); `None` until the UI first starts, which fills in Finder's seven color
+    /// tags in the UI language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<crate::tags::TagDef>>,
     /// The search box of a new tab searches subfolders too instead of filtering the folder.
     pub search_recursive: bool,
     /// A search shows its results in a new tab instead of the current one.
@@ -316,6 +320,7 @@ impl Default for Settings {
             columns: Column::DEFAULT.to_vec(),
             folder_views: BTreeMap::new(),
             folder_colors: FolderColors::default(),
+            tags: None,
             search_recursive: true,
             search_new_tab: false,
             compare: Default::default(),

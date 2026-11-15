@@ -26,6 +26,7 @@ mod netwatch;
 mod pty;
 mod shell;
 mod shell_folders;
+mod tags;
 pub mod temp_folder;
 mod terminal;
 mod thumbnailer_sandbox;
@@ -105,6 +106,10 @@ impl Platform for LinuxPlatform {
 
     fn attributes(&self) -> Arc<dyn filemar_core::file_ops::attrs::Attributes> {
         Arc::new(attributes::UnixAttributes)
+    }
+
+    fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore> {
+        Arc::new(tags::XattrTags)
     }
 
     fn type_icon(&self, ext: &str, is_dir: bool, size: u32) -> Option<Image> {

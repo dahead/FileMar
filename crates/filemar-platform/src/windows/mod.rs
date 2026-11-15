@@ -33,6 +33,7 @@ mod pty_tree;
 mod recycle;
 mod registry;
 mod shell;
+mod tags;
 pub mod temp_folder;
 mod tray;
 mod update;
@@ -108,6 +109,10 @@ impl Platform for WindowsPlatform {
 
     fn attributes(&self) -> Arc<dyn filemar_core::file_ops::attrs::Attributes> {
         Arc::new(attributes::WindowsAttributes)
+    }
+
+    fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore> {
+        Arc::new(tags::StreamTags)
     }
 
     fn type_icon(&self, ext: &str, is_dir: bool, size: u32) -> Option<Image> {

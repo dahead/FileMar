@@ -48,7 +48,7 @@ impl Global for Shared {}
 impl Shared {
     pub fn new(
         platform: &'static dyn Platform,
-        settings: Settings,
+        mut settings: Settings,
         session: Session,
         config_dir: PathBuf,
         repaint: Repaint,
@@ -66,6 +66,8 @@ impl Shared {
         crate::commands::set_platform(platform);
         let system_language = platform.ui_language();
         apply_global(&settings, &system_language);
+        // The first start names Finder's color tags in the UI language; they are saved with the next change.
+        settings.tags.get_or_insert_with(filemar_core::tags::defaults);
         let update = crate::update::Updater::new(platform, &settings);
         Self {
             platform,
