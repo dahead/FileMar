@@ -243,11 +243,6 @@ one commit.
   - b9. Compare mode in a drop-down next to the chips: fast (name, time, size; default), content (files of equal
     size also by hash on a worker, cancellable, progress in place), without time (name and size only).
   - b10. Option to ignore a time difference of exactly one hour (daylight saving offset between FAT/exFAT and NTFS).
-  - b11. Compare only when the folder contents change (key on `load_generation`, not on `view_version`: sorting
-    and filtering do not recompute).
-  - b12. The comparison runs on a worker instead of the UI thread (100k items must not cost frame time); measured
-    in the self-test.
-  - b13. No flicker while loading: the old marks stay until the new ones are ready.
 - **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). Replaces the
   window-wide second list (`app/second.rs`, `DualPane` in the session; no migration code). Nothing is doubled: the
   bars stay single and follow the focused half.

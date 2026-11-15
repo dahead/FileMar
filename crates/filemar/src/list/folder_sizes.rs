@@ -61,7 +61,7 @@ impl FileList {
             self.sized = SizedDirs { generation, items: HashSet::new(), job: self.sized.job.take() };
         }
         let meta = ItemMeta { size: bytes, ..self.listing.meta(item as usize) };
-        self.listing.set_meta(item as usize, meta);
+        self.listing_mut().set_meta(item as usize, meta);
         self.sized.items.insert(item);
         if self.sort.key == filemar_core::listing::sort::SortKey::Size {
             self.resort();
@@ -90,7 +90,8 @@ impl FileList {
         if self.sized.generation != self.load_generation || self.sized.items.is_empty() {
             return false;
         }
-        self.sized.items = carry_sizes(old, &self.sized.items, &mut self.listing);
+        let sized = std::mem::take(&mut self.sized.items);
+        self.sized.items = carry_sizes(old, &sized, self.listing_mut());
         true
     }
 }

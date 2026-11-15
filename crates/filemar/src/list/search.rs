@@ -119,7 +119,7 @@ impl FileList {
             self.folder = folder;
         }
         self.loader = None;
-        self.listing = Listing::default();
+        self.take_listing();
         self.reset_names();
         self.order.clear();
         self.view.clear();
@@ -177,7 +177,9 @@ impl FileList {
             match rx.try_recv() {
                 Ok(Msg::Hits(batch)) => {
                     let batch = *batch;
-                    self.listing.append(batch.listing);
+                    // `listing_mut` would borrow all of `self` while `r` is held: the same, field by field.
+                    self.content_version += 1;
+                    std::sync::Arc::make_mut(&mut self.listing).append(batch.listing);
                     r.dirs.extend(batch.new_dirs);
                     r.item_dir.extend(batch.item_dir);
                     r.matches.extend(batch.matches);

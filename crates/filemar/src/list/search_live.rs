@@ -19,8 +19,9 @@ impl FileList {
         });
         let Some(i) = found else { return true };
         let meta = self.listing.meta(i);
-        self.listing.mark_removed(i);
-        self.listing.push_str(new, meta);
+        let listing = self.listing_mut();
+        listing.mark_removed(i);
+        listing.push_str(new, meta);
         let new_i = (self.listing.len() - 1) as u32;
         if let Some(r) = &mut self.search {
             let dir = r.item_dir[i];
@@ -83,7 +84,7 @@ impl FileList {
             return;
         }
         for &i in gone {
-            self.listing.mark_removed(i as usize);
+            self.listing_mut().mark_removed(i as usize);
             self.sel.set(i, false);
         }
         // The removed mark answers "gone?" in constant time (a search of `gone` per hit was quadratic).

@@ -28,6 +28,7 @@ pub const NAMES: &[(&str, Group)] = &[
     ("palette", Group::Scenario(3)),
     ("settings", Group::Scenario(4)),
     ("landscape", Group::Scenario(5)),
+    ("compare", Group::Scenario(6)),
     ("search", Group::Search),
     // Functional self-tests (`super::checks::ALL`, same order); "windows" and "exit" end the process.
     ("fileops", Group::Check(0)),
@@ -124,6 +125,12 @@ pub static SCENARIOS: &[Scenario] = &[
             Run(Cmd::Zoom(false)),
             Run(Cmd::View(ViewMode::Details)),
         ],
+    },
+    Scenario {
+        // The second list opens on the 100k folder too; the comparison runs on a worker, so none of these frames
+        // may pay for it.
+        label: "Compare the two lists: on, select differences, off (100k)",
+        actions: &[Run(Cmd::CompareLists), Run(Cmd::SelectDifferences), Run(Cmd::CompareLists), Run(Cmd::SecondList)],
     },
 ];
 

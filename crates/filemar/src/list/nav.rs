@@ -22,7 +22,7 @@ const CACHED_FOLDERS: usize = 8;
 /// A folder that was shown before.
 pub(super) struct Snapshot {
     folder: PathBuf,
-    listing: Listing,
+    listing: std::sync::Arc<Listing>,
     order: Vec<u32>,
     sort: SortOrder,
     sel: Selection,
@@ -72,7 +72,7 @@ impl FileList {
         let cached = self.cache.iter().rposition(|s| case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()));
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
             self.folder = snapshot.folder;
-            self.listing = snapshot.listing;
+            self.set_listing(snapshot.listing);
             self.reset_names();
             self.order = snapshot.order;
             self.sel = snapshot.sel;
@@ -116,9 +116,10 @@ impl FileList {
         if self.cache.len() == CACHED_FOLDERS {
             self.cache.pop_front();
         }
+        let listing = self.take_listing();
         self.cache.push_back(Snapshot {
             folder: std::mem::take(&mut self.folder),
-            listing: std::mem::take(&mut self.listing),
+            listing,
             order: std::mem::take(&mut self.order),
             sort: self.sort,
             sel: std::mem::take(&mut self.sel),
@@ -184,7 +185,10 @@ impl FileList {
             self.stale = true;
             return;
         }
-        let applied = changes::apply(&mut self.listing, &mut self.order, self.sort, &mut self.names, changes);
+        // `listing_mut` would borrow all of `self`: the same, field by field.
+        self.content_version += 1;
+        let listing = std::sync::Arc::make_mut(&mut self.listing);
+        let applied = changes::apply(listing, &mut self.order, self.sort, &mut self.names, changes);
         self.sel.resize(self.listing.len());
         for &i in applied.added.iter().filter(|&&i| self.listing.item(i as usize).is_dir()) {
             crate::archive::note_folder(&self.folder, self.listing.os_name(i as usize));
@@ -224,7 +228,7 @@ impl FileList {
             return;
         }
         if !keep {
-            self.listing = Listing::default();
+            self.take_listing();
             self.reset_names();
             self.order.clear();
             self.view.clear();

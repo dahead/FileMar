@@ -11,7 +11,7 @@ log meanwhile, while the window just shows the usual start.
 | Variable | Meaning |
 |---|---|
 | `FILEMAR_BENCH=<log>` | run the self-test, append the results to `<log>` (also printed to stderr) |
-| `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `landscape`, `search`, and the functional self-tests below (only when named); start and the first load always run |
+| `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `landscape`, `compare`, `search`, and the functional self-tests below (only when named); start and the first load always run |
 | `MIMALLOC_*` | mimalloc's own options (e.g. `MIMALLOC_SHOW_STATS=1` prints its statistics at the end) |
 | `FILEMAR_BENCH_SHELLS=1` | the `exit` self-test opens shells as well |
 | `FILEMAR_BENCH_DIR=<folder>` | folder with 100,000 files; created when missing (not timed), default `<temp>/filemar-bench-100k` |
@@ -27,7 +27,8 @@ What is measured (code: `crates/filemar/src/bench/`; frame timing and memory: se
   and a check that it builds none of them), memory at the end (working set / RSS, and the peak).
 - Command scenarios on the 100k folder (`bench/scenarios.rs`), each action measured by the frame showing it:
   zoom through the views, toggling panes and view options, duplicating / switching / closing tabs, the command
-  palette and quick jump, the settings window, the 3D landscape (switching to it and moving its camera); and a
+  palette and quick jump, the settings window, the 3D landscape (switching to it and moving its camera), comparing the two lists (on, select differences,
+  off: the comparison runs on a worker); and a
   subfolder search for "4242" until it is done.
 
 ## Functional self-tests

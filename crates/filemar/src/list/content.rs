@@ -1,0 +1,54 @@
+//! Changing the shown items: every change goes through here, so `content_version` (what the items are) and
+//! `index_epoch` (what an item index means) stay right for the work that reads the listing on a worker.
+
+use super::FileList;
+use filemar_core::listing::Listing;
+use std::sync::Arc;
+
+impl FileList {
+    /// The items for a change in place (watcher changes, new batches, sizes): indices keep their meaning. Copies the
+    /// listing only while a worker still reads the old one.
+    pub(super) fn listing_mut(&mut self) -> &mut Listing {
+        self.content_version += 1;
+        Arc::make_mut(&mut self.listing)
+    }
+
+    /// Replaces the items and returns the old ones.
+    pub(super) fn set_listing(&mut self, listing: Arc<Listing>) -> Arc<Listing> {
+        self.content_version += 1;
+        if !self.listing.same_names(&listing) {
+            self.index_epoch += 1;
+        }
+        std::mem::replace(&mut self.listing, listing)
+    }
+
+    /// Takes the items out (into the folder cache), leaving an empty listing.
+    pub(super) fn take_listing(&mut self) -> Arc<Listing> {
+        self.set_listing(Arc::default())
+    }
+
+    /// Shared handle of the items for a worker, with what they are: (folder load, index epoch, content version).
+    pub fn listing_handle(&self) -> (Arc<Listing>, ListingStamp) {
+        (self.listing.clone(), self.listing_stamp())
+    }
+
+    pub fn listing_stamp(&self) -> ListingStamp {
+        ListingStamp { load: self.load_generation, epoch: self.index_epoch, content: self.content_version }
+    }
+}
+
+/// What a listing handed to a worker was: results indexed like it are still valid while `load` and `epoch` are the
+/// same; they are up to date while `content` is too.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ListingStamp {
+    pub load: u64,
+    pub epoch: u64,
+    pub content: u64,
+}
+
+impl ListingStamp {
+    /// Item indices of `self` mean the same items in `other`.
+    pub fn same_indices(self, other: ListingStamp) -> bool {
+        self.load == other.load && self.epoch == other.epoch
+    }
+}

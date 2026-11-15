@@ -10,6 +10,7 @@ pub mod budget;
 mod canvas;
 mod columns;
 mod compare;
+mod content;
 mod details;
 mod drag;
 mod filtering;
@@ -43,6 +44,7 @@ mod trash;
 mod unreachable;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
+pub use content::ListingStamp;
 #[allow(unused_imports)]
 pub use details::type_fallback;
 #[allow(unused_imports)]
@@ -107,7 +109,13 @@ pub struct FileList {
     platform: &'static dyn Platform,
     folder: PathBuf,
     mode: ViewMode,
-    listing: Listing,
+    /// The shown folder's items; shared so a worker can read it without a copy (comparing the two lists). Change it
+    /// only through `listing_mut` / `set_listing` (`content.rs`), which keep the versions below.
+    listing: Arc<Listing>,
+    /// Bumped whenever the items change (in place or replaced).
+    content_version: u64,
+    /// Bumped whenever item indices stop meaning the same items (a listing with other names replaced it).
+    index_epoch: u64,
     /// All items, sorted.
     order: Vec<u32>,
     /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
@@ -143,12 +151,10 @@ pub struct FileList {
     colors: FolderColorMap,
     locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
-    /// Marks of "Compare the two lists", indexed like the listing.
-    compare: Option<Vec<filemar_core::compare::CompareMark>>,
-    /// Bumped whenever the shown items change (compare marks follow it).
+    /// Marks of "Compare the two lists" (`compare.rs`).
+    compare: compare::Marks,
+    /// Bumped whenever the shown items change (sorting, filtering, new items).
     view_version: u64,
-    /// Bumped whenever the compare marks are set or removed.
-    compare_version: u64,
     /// Totals of the selection and the compare marks, counted once per change.
     summaries: summary::Summaries,
     disk: Option<DiskSpace>,
@@ -256,7 +262,9 @@ impl FileList {
             platform,
             folder: PathBuf::new(),
             mode: settings.default_view,
-            listing: Listing::default(),
+            listing: Arc::default(),
+            content_version: 0,
+            index_epoch: 0,
             order: Vec::new(),
             labels: Vec::new(),
             trash: Vec::new(),
@@ -280,9 +288,8 @@ impl FileList {
             colors: FolderColorMap::default(),
             locations: Shared::get(cx).locations.clone(),
             cloud: None,
-            compare: None,
+            compare: compare::Marks::default(),
             view_version: 0,
-            compare_version: 0,
             summaries: Default::default(),
             disk: None,
             names: NameIndex::default(),

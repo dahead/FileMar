@@ -124,11 +124,11 @@ impl FileList {
         }
         let selected = self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.unloaded = Some(Unloaded { scroll: self.scroll.offset, selected });
-        self.listing = Default::default();
+        self.take_listing();
         self.order = Vec::new();
         self.view = Vec::new();
         self.sel.reset(0);
-        self.compare = None;
+        self.compare = Default::default();
         self.reset_names();
         self.stale = true;
         true

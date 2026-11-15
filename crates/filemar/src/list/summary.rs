@@ -19,12 +19,14 @@ pub struct SelectionSummary {
 
 /// The versions a total was counted for: listing, shown items, selection or marks.
 type Key = (u64, u64, u64);
+/// Key of the compare totals: folder load, index epoch, shown items, marks.
+type CompareKey = (u64, u64, u64, u64);
 
 /// The last totals and what they were counted for.
 #[derive(Default)]
 pub(super) struct Summaries {
     selection: Cell<Option<(Key, SelectionSummary)>>,
-    compare: Cell<Option<(Key, CompareCounts)>>,
+    compare: Cell<Option<(CompareKey, CompareCounts)>>,
 }
 
 impl FileList {
@@ -55,8 +57,8 @@ impl FileList {
 
     /// Totals of the compare marks over the shown items (`None` while not comparing).
     pub(super) fn compare_counts(&self) -> Option<CompareCounts> {
-        let marks = self.compare.as_ref()?;
-        let key = (self.load_generation, self.view_version, self.compare_version);
+        let marks = self.marks()?;
+        let key = (self.load_generation, self.index_epoch, self.view_version, self.compare.version);
         if let Some((k, c)) = self.summaries.compare.get()
             && k == key
         {

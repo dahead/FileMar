@@ -1,17 +1,22 @@
-//! View → Compare the two lists: marks what differs between the tab's list and the second list, recomputed
-//! whenever either list shows other items; Edit → Select differences selects what the other side lacks.
+//! View → Compare the two lists: marks what differs between the tab's list and the second list, compared again on
+//! a worker whenever either list's items change (sorting and filtering do not count); Edit → Select differences
+//! selects what the other side lacks. The marks shown stay until new ones are ready, so nothing flickers.
 
 use super::Root;
+use crate::list::ListingStamp;
 use crate::shared::Shared;
-use gpui::{Context, Window};
+use gpui::{Context, Task, Window};
 
-/// What the marks were computed from: the tab and the shown items of both lists.
-type CompareKey = (u64, (u64, u64), (u64, u64));
+/// What marks are computed from: the tab and the items of both lists.
+type CompareKey = (u64, ListingStamp, ListingStamp);
 
 #[derive(Default)]
 pub(super) struct CompareState {
     pub on: bool,
-    key: Option<CompareKey>,
+    /// What the marks on screen were computed from.
+    done: Option<CompareKey>,
+    /// The comparison running on a worker (one at a time; a newer state is compared once it is done).
+    running: Option<(CompareKey, Task<()>)>,
     /// Tab whose list has marks.
     tab: Option<u64>,
 }
@@ -28,7 +33,7 @@ impl Root {
         cx.notify();
     }
 
-    /// Keeps the marks of both lists up to date (before drawing; cheap unless something changed).
+    /// Keeps the marks of both lists up to date (before drawing; constant time unless a comparison starts).
     pub(super) fn sync_compare(&mut self, cx: &mut Context<Self>) {
         let tab_id = self.tabs.active_tab().id;
         let wanted = self.compare.on && self.second.is_some();
@@ -41,7 +46,8 @@ impl Root {
                 second.list.update(cx, |l, cx| l.set_compare(None, cx));
             }
             self.compare.tab = None;
-            self.compare.key = None;
+            self.compare.done = None;
+            self.compare.running = None;
         }
         if !wanted {
             self.compare.on &= self.second.is_some();
@@ -49,24 +55,53 @@ impl Root {
         }
         let (Some(a), Some(second)) = (self.tabs.active_list().cloned(), self.second.as_ref()) else { return };
         let b = second.list.clone();
-        // A folder still streaming in would be compared again for every batch: wait until both are read. Marks of
-        // the items before stay off meanwhile (they are indexed by the old listing).
-        if a.read(cx).is_loading() || b.read(cx).is_loading() {
-            if self.compare.key.take().is_some() {
-                a.update(cx, |l, cx| l.set_compare(None, cx));
-                b.update(cx, |l, cx| l.set_compare(None, cx));
-            }
-            return;
-        }
-        let key = (tab_id, a.read(cx).listing_version(), b.read(cx).listing_version());
-        if self.compare.key == Some(key) {
-            return;
-        }
-        let case = Shared::get(cx).platform.path_case();
-        let (marks_a, marks_b) = filemar_core::compare::compare(a.read(cx).listing(), b.read(cx).listing(), case);
-        a.update(cx, |l, cx| l.set_compare(Some(marks_a), cx));
-        b.update(cx, |l, cx| l.set_compare(Some(marks_b), cx));
-        self.compare.key = Some(key);
         self.compare.tab = Some(tab_id);
+        // A folder still streaming in would be compared again for every batch: wait until both are read.
+        if self.compare.running.is_some() || a.read(cx).is_loading() || b.read(cx).is_loading() {
+            return;
+        }
+        let key = (tab_id, a.read(cx).listing_stamp(), b.read(cx).listing_stamp());
+        if self.compare.done == Some(key) {
+            return;
+        }
+        let (listing_a, _) = a.read(cx).listing_handle();
+        let (listing_b, _) = b.read(cx).listing_handle();
+        let case = Shared::get(cx).platform.path_case();
+        let work =
+            cx.background_executor().spawn(async move { filemar_core::compare::compare(&listing_a, &listing_b, case) });
+        let task = cx.spawn(async move |root, cx| {
+            let marks = work.await;
+            let _ = root.update(cx, |root, cx| root.compare_done(key, marks, cx));
+        });
+        self.compare.running = Some((key, task));
+    }
+
+    /// A comparison is done: its marks go to every list whose item indices still mean the same items (they may be
+    /// a little out of date; `sync_compare` compares again then).
+    fn compare_done(
+        &mut self,
+        key: CompareKey,
+        (marks_a, marks_b): (Vec<filemar_core::compare::CompareMark>, Vec<filemar_core::compare::CompareMark>),
+        cx: &mut Context<Self>,
+    ) {
+        if self.compare.running.as_ref().map(|(k, _)| *k) != Some(key) {
+            return;
+        }
+        self.compare.running = None;
+        let (tab_id, stamp_a, stamp_b) = key;
+        if self.compare.tab == Some(tab_id)
+            && let (Some(a), Some(second)) = (self.tabs.active_list().cloned(), self.second.as_ref())
+        {
+            let b = second.list.clone();
+            if a.read(cx).listing_stamp().same_indices(stamp_a) {
+                a.update(cx, |l, cx| l.set_compare(Some((stamp_a, marks_a)), cx));
+            }
+            if b.read(cx).listing_stamp().same_indices(stamp_b) {
+                b.update(cx, |l, cx| l.set_compare(Some((stamp_b, marks_b)), cx));
+            }
+            self.compare.done = Some(key);
+        }
+        // Draws the marks, and compares again if the lists changed meanwhile.
+        cx.notify();
     }
 }

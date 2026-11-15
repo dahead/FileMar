@@ -11,7 +11,15 @@ impl FileList {
     /// search results, compare marks, renaming. Constant time: no walk over the items.
     pub fn chrome_stamp(&self) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
-        (self.load_generation, self.view_version, self.view.len(), self.sel.version, self.compare_version).hash(&mut h);
+        (
+            self.load_generation,
+            self.index_epoch,
+            self.view_version,
+            self.view.len(),
+            self.sel.version,
+            self.compare.version,
+        )
+            .hash(&mut h);
         (self.is_loading(), self.reloading, self.stale, self.rename.is_some(), self.show_hidden).hash(&mut h);
         (self.mode, self.sort, self.group_by, &self.error, &self.message).hash(&mut h);
         self.disk.map(|d| (d.total, d.free)).hash(&mut h);

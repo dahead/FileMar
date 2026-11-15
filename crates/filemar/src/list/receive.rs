@@ -110,14 +110,14 @@ impl FileList {
             match msg {
                 Msg::Batch(batch) => {
                     let start = self.listing.len() as u32;
-                    self.listing.append(batch);
+                    self.listing_mut().append(batch);
                     self.reset_names();
                     self.order.extend(start..self.listing.len() as u32);
                     self.sel.resize(self.listing.len());
                     changed = true;
                 }
                 Msg::Complete { listing, order, sort } => {
-                    let old = std::mem::replace(&mut self.listing, listing);
+                    let old = self.set_listing(std::sync::Arc::new(listing));
                     // The worker sorted without the calculated folder sizes.
                     let sizes = self.carry_folder_sizes(&old);
                     self.follow_items(&old);

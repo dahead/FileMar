@@ -111,3 +111,19 @@ fn overlong_name_is_cut_at_a_character_boundary() {
     assert!(l.name(0).len() <= u16::MAX as usize && l.name(0).chars().all(|c| c == 'ä'));
     assert_eq!(l.name(1), "after");
 }
+
+#[test]
+fn same_names_ignores_metadata_but_not_order() {
+    let listing = |names: &[&str], size: u64| {
+        let mut l = Listing::default();
+        for name in names {
+            l.push_str(name, file(size));
+        }
+        l
+    };
+    let ab = listing(&["a", "b"], 1);
+    assert!(ab.same_names(&listing(&["a", "b"], 9)), "new sizes and times keep the indices");
+    assert!(!ab.same_names(&listing(&["b", "a"], 1)), "another order moves the indices");
+    assert!(!ab.same_names(&listing(&["a"], 1)));
+    assert!(!ab.same_names(&listing(&["a", "bc"], 1)));
+}

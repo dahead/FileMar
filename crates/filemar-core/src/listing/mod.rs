@@ -128,6 +128,12 @@ impl Listing {
         self.items.is_empty()
     }
 
+    /// Both hold the same names in the same order, so an item index means the same item in both (one pass over
+    /// the name arenas, no per-item work).
+    pub fn same_names(&self, other: &Listing) -> bool {
+        self.items.len() == other.items.len() && self.text == other.text
+    }
+
     pub fn items(&self) -> &[FileItem] {
         &self.items
     }
