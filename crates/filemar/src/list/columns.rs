@@ -281,17 +281,21 @@ impl FileList {
         false
     }
 
-    /// Entries of the column menu (right click on the header): every column with a check mark; Name stays.
+    /// Entries of the column menu (right click on the header): every column with a check mark, the file's own
+    /// columns first, then media, then the cloud sync state, separated by kind; Name stays.
     pub fn column_menu_entries(&self, cx: &gpui::App) -> Vec<MenuEntry> {
         let settings = &Shared::get(cx).settings;
-        Column::ALL
-            .iter()
-            .map(|&c| {
-                let on = settings.columns.contains(&c);
-                let text = match c {
-                    Column::Status => t("list.status_cloud_folders"),
-                    _ => label(c),
-                };
+        let mut entries = Vec::with_capacity(Column::ALL.len() + 2);
+        for (i, &c) in Column::ALL.iter().enumerate() {
+            if i > 0 && Column::ALL[i - 1].group() != c.group() {
+                entries.push(MenuEntry::Separator);
+            }
+            let on = settings.columns.contains(&c);
+            let text = match c {
+                Column::Status => t("list.status_cloud_folders"),
+                _ => label(c),
+            };
+            entries.push(
                 MenuEntry::item(text, move |_, cx| {
                     cx.update_global::<Shared, _>(|s, _| {
                         if on {
@@ -303,9 +307,10 @@ impl FileList {
                     });
                 })
                 .checked(on)
-                .enabled(c != Column::Name)
-            })
-            .collect()
+                .enabled(c != Column::Name),
+            );
+        }
+        entries
     }
 }
 

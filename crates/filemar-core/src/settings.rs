@@ -64,6 +64,26 @@ impl Column {
     ];
     pub const DEFAULT: [Column; 5] = [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
 
+    /// The kind of column, by which menus and the settings group them in [`Column::ALL`]'s order: 0 the file's own
+    /// columns (names, dates, size, attributes; the search columns too), 1 media (read from the file's contents),
+    /// 2 the cloud sync state.
+    pub fn group(self) -> u8 {
+        match self {
+            Column::Name
+            | Column::Modified
+            | Column::Type
+            | Column::Size
+            | Column::Created
+            | Column::Accessed
+            | Column::Changed
+            | Column::Attributes
+            | Column::Folder
+            | Column::Match => 0,
+            Column::Dimensions | Column::Duration => 1,
+            Column::Status => 2,
+        }
+    }
+
     /// Key in [`Settings::column_widths`].
     pub fn id(self) -> &'static str {
         match self {
@@ -420,6 +440,11 @@ mod tests {
     use super::*;
     use crate::folder_colors::Rgb;
     use crate::listing::sort::SortKey;
+
+    #[test]
+    fn all_columns_are_ordered_by_group() {
+        assert!(Column::ALL.windows(2).all(|w| w[0].group() <= w[1].group()));
+    }
 
     #[test]
     fn the_tray_icon_follows_running_in_the_background() {

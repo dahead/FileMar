@@ -236,8 +236,6 @@ one commit.
   master column and takes whatever width is left. The other columns can be sized freely; by default and on a double
   click on their divider they have the smallest width that keeps their text readable (dates, type). Columns can be
   reordered by drag & drop (like Explorer or Mike Lischke's Virtual Treeview).
-- **r. Columns context menu in order**: the column header's context menu lists the columns by kind – the default
-  columns first, then the media columns, then the cloud sync status.
 - **s. Tab drag between windows**: dropping a tab onto the tab bar of another filemar window opens a new window
   instead; the tab must land in the target window at the drop position.
 - **u. Cycle with Sort and View buttons**: the mouse wheel and Ctrl+click on the command bar's Sort and View buttons

@@ -141,8 +141,16 @@ pub fn files(
     texts.push(status);
     if r.visible(&texts) {
         let p = r.p;
+        // One block per kind of column (the file's own, media, cloud), each starting on a new row.
+        let mut groups = div().flex().flex_col().gap_y(px(m::SETTINGS_SPACE_S));
         let mut grid = div().flex().flex_wrap().gap_y(px(m::SETTINGS_SPACE_S));
+        let mut group = columns.first().map_or(0, |c| c.group());
         for (&column, label) in columns.iter().zip(labels) {
+            if column.group() != group {
+                group = column.group();
+                groups =
+                    groups.child(std::mem::replace(&mut grid, div().flex().flex_wrap().gap_y(px(m::SETTINGS_SPACE_S))));
+            }
             let on = s.columns.contains(&column);
             let check = checkbox(("column", column as usize), on, label, p).on_click(move |_, _, cx| {
                 update_settings(cx, |s| {
@@ -155,7 +163,7 @@ pub fn files(
             });
             grid = grid.child(div().w(relative(1.0 / 3.0)).child(check));
         }
-        r.add(grid);
+        r.add(groups.child(grid));
         r.help(status);
         r.end_row();
     }
