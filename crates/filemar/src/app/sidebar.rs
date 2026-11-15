@@ -51,22 +51,43 @@ impl Root {
         self.read_tree_folders(cx);
         let current = self.tabs.active_tab().path.to_string_lossy().into_owned();
         let focused = self.chrome.sidebar_focus.is_focused(window);
-        let mut list = div().id("sidebar_rows").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().pt(px(6.0));
+        let mut list = div()
+            .id("sidebar_rows")
+            .track_scroll(&self.chrome.sidebar_scroll)
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .pt(px(6.0));
         let mut visible = 0usize;
+        // Index of the next child of `list` (headers and shown rows), to scroll the highlighted row into view.
+        let mut child = 0usize;
+        let mut reveal = None;
         for (index, entry) in self.chrome.sidebar.entries.iter().enumerate() {
             match entry {
                 Entry::Header(section) => {
                     list = list.child(self.section_header(*section, index, p, cx));
+                    child += 1;
                 }
                 Entry::Row(row) if !self.chrome.sidebar.collapsed.contains(&row.section) => {
                     let is_current = case.eq(&row.path.to_string_lossy(), &current);
-                    let has_focus = focused && self.chrome.sidebar.focus == Some(visible);
+                    let highlighted = self.chrome.sidebar.focus == Some(visible);
+                    if highlighted {
+                        reveal = Some(child);
+                    }
                     let row = row.clone();
-                    list = list.child(self.side_row(&row, index, is_current, has_focus, p, window, cx));
+                    list = list.child(self.side_row(&row, index, is_current, focused && highlighted, p, window, cx));
                     visible += 1;
+                    child += 1;
                 }
                 Entry::Row(_) => {}
             }
+        }
+        if std::mem::take(&mut self.chrome.sidebar_reveal)
+            && let Some(child) = reveal
+        {
+            self.chrome.sidebar_scroll.scroll_to_item(child);
         }
         let splitter = div()
             .id("sidebar_splitter")
@@ -306,6 +327,7 @@ impl Root {
             return;
         }
         self.chrome.sidebar.focus = Some(0);
+        self.chrome.sidebar_reveal = true;
         window.focus(&self.chrome.sidebar_focus, cx);
         cx.notify();
     }
@@ -341,6 +363,7 @@ impl Root {
             }
             _ => return,
         }
+        self.chrome.sidebar_reveal = true;
         cx.stop_propagation();
         cx.notify();
     }

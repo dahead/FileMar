@@ -51,7 +51,8 @@ pub fn steps() -> Vec<StepFn<State>> {
             e.check("the oldest background tab dropped its listing", oldest, state(oldest));
             let previous = unloaded(e, e.tabs(|t| t.tabs.len()) - 2);
             e.check("the most recent background tab keeps its listing", !previous, state(previous));
-            e.tab_cmd(TabCmd::Activate(s.first));
+            let first = e.tab_id(s.first);
+            e.tab_cmd(TabCmd::Activate(first));
         }),
         loaded(),
         act(|_, e: &mut Env| {
@@ -62,6 +63,7 @@ pub fn steps() -> Vec<StepFn<State>> {
         act(|s: &mut State, e: &mut Env| {
             while e.tabs(|t| t.tabs.len()) > s.tabs_before {
                 let last = e.tabs(|t| t.tabs.len()) - 1;
+                let last = e.tab_id(last);
                 e.tab_cmd(TabCmd::Close(last));
             }
         }),

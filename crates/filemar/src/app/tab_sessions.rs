@@ -41,7 +41,12 @@ impl Root {
             SessionAction::Open(i, mode) => {
                 let saved = Shared::get(cx).session.tab_sessions.get(i).cloned();
                 let Some(saved) = saved else { return false };
-                let (tabs, groups, active) = saved.instantiate(&mut filemar_core::ids::new_id);
+                let (mut tabs, groups, active) = saved.instantiate(&mut filemar_core::ids::new_id);
+                // A saved session's shells start anew; a stale parked id must never take over another shell.
+                for tab in &mut tabs {
+                    tab.terminals.iter_mut().for_each(|t| t.live = 0);
+                }
+                let states = tabs.clone();
                 let bundle = TabBundle { tabs, groups, active };
                 match mode {
                     OpenMode::NewWindow => {
@@ -50,12 +55,14 @@ impl Root {
                     }
                     OpenMode::Add => {
                         let end = self.tabs.tabs.len();
-                        self.tabs.insert_bundle(bundle, end);
+                        let ids = self.tabs.insert_bundle(bundle, end);
+                        self.adopt_shells(&ids, &states, window, cx);
                     }
-                    OpenMode::Replace => {
+                    OpenMode::Replace | OpenMode::ReplaceConfirmed => {
                         let old: Vec<u64> = self.tabs.tabs.iter().map(|t| t.id).collect();
                         let end = self.tabs.tabs.len();
-                        self.tabs.insert_bundle(bundle, end);
+                        let ids = self.tabs.insert_bundle(bundle, end);
+                        self.adopt_shells(&ids, &states, window, cx);
                         self.tabs.close_many(&old);
                     }
                 }
@@ -65,6 +72,23 @@ impl Root {
         }
         cx.update_global::<Shared, _>(|s, _| s.save_session());
         close
+    }
+
+    /// What "Replace tabs" would close beyond plain tabs – pinned tabs and running shells – as the question to ask
+    /// first; `None` when nothing of that kind is open.
+    pub(super) fn replace_question(&self) -> Option<String> {
+        let pinned = self.tabs.tabs.iter().filter(|t| t.pinned).count();
+        let shells: usize = self.tabs.tabs.iter().map(|t| t.terms.sessions.len()).sum();
+        match (pinned, shells) {
+            (0, 0) => None,
+            (p, 0) => Some(filemar_core::tf!("Replacing also closes the pinned tabs ({}).", p)),
+            (0, s) => Some(filemar_core::tf!("Replacing also ends the running shells ({}).", s)),
+            (p, s) => Some(filemar_core::tf!(
+                "Replacing also closes the pinned tabs ({}) and ends the running shells ({}).",
+                p,
+                s
+            )),
+        }
     }
 
     /// The window's tabs as a saved session named `name`.

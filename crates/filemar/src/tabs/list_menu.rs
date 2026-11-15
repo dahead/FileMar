@@ -12,13 +12,13 @@ pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
         .iter()
         .enumerate()
         .map(|(i, tab)| {
-            let (activate, close) = (send.clone(), send.clone());
+            let (activate, close, id) = (send.clone(), send.clone(), tab.id);
             let mut entry = MenuEntry::item(tab.title(cx).into_owned(), move |window, cx| {
-                activate(TabCmd::Activate(i), window, cx)
+                activate(TabCmd::Activate(id), window, cx)
             })
             .checked(i == tabs.active)
             .tooltip(tab.path.to_string_lossy().into_owned())
-            .on_middle(move |window, cx| close(TabCmd::Close(i), window, cx));
+            .on_middle(move |window, cx| close(TabCmd::Close(id), window, cx));
             if let Some(group) = tabs.group_of(i) {
                 entry = entry.dot(rgb(group.color));
             }

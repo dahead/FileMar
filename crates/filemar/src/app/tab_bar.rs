@@ -217,11 +217,13 @@ impl Root {
                 MouseButton::Left,
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
-                    let Some(i) = root.tabs.position_of(id) else { return };
+                    if root.tabs.position_of(id).is_none() {
+                        return;
+                    }
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
                     root.tabs.bar.pending = Some(Pending { ids: vec![id], group: None, origin, grab, width });
-                    root.tab_cmd(TabCmd::Activate(i), window, cx);
+                    root.tab_cmd(TabCmd::Activate(id), window, cx);
                 }),
             )
             .on_mouse_up(
@@ -349,9 +351,11 @@ impl Root {
     /// Closes tab `id` with the pointer (close button, middle click): the tabs keep their width while the pointer
     /// stays over the bar, so the next close button lands under it.
     fn close_tab_by_pointer(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(i) = self.tabs.position_of(id) else { return };
+        if self.tabs.position_of(id).is_none() {
+            return;
+        }
         self.tabs.bar.freeze_width();
-        self.tab_cmd(TabCmd::Close(i), window, cx);
+        self.tab_cmd(TabCmd::Close(id), window, cx);
     }
 
     /// The colored line under each group's chip and members: (x0, x1, color) in window points.

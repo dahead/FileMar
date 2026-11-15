@@ -91,7 +91,7 @@ pub fn steps() -> Vec<StepFn<State>> {
                 (collapsed, !tabs.group_span(&s.group).contains(&tabs.active))
             });
             e.check("Collapse: the group is folded, the active tab stays outside", collapsed && outside, "");
-            let beta = index_of(e, "Beta");
+            let beta = e.tab_id(index_of(e, "Beta"));
             e.tab_cmd(TabCmd::Activate(beta));
         }),
         frames(2),

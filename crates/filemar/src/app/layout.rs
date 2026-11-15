@@ -101,7 +101,8 @@ impl Render for Root {
             .bg(p.content)
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| root.set_second_focused(false, cx)))
             .child(content)
-            .children(self.main_list_marker(p));
+            .children(self.main_list_marker(p))
+            .children(self.task_cards(p, cx));
         row = row.child(main);
         let sidebar_width = if bars && show_sidebar { self.chrome.sidebar_width } else { 0.0 };
         let row_width =

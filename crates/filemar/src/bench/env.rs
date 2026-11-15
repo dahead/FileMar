@@ -111,6 +111,11 @@ impl Env<'_> {
         .unwrap_or_default()
     }
 
+    /// The id of this window's tab at `index` (0 when there is none).
+    pub fn tab_id(&self, index: usize) -> u64 {
+        self.tabs(|t| t.tabs.get(index).map_or(0, |tab| tab.id))
+    }
+
     /// A tab command in this window, like the tab bar's.
     pub fn tab_cmd(&mut self, cmd: TabCmd) {
         self.root(|r, window, cx| r.tab_cmd(cmd, window, cx));

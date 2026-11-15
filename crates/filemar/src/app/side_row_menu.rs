@@ -133,8 +133,10 @@ impl Root {
         if virtual_folder::is_virtual(path) || row.dim {
             return;
         }
-        // Drives and network locations cannot be moved or deleted (their subfolders can).
-        let movable = path.parent().is_some() && (row.sub || (row.network.is_none() && row.section != Section::Drives));
+        // Drives, network locations, the user folders (Home, Documents, Desktop …) and cloud roots are not cut or
+        // deleted from here, like in Explorer (their subfolders are).
+        let fixed = matches!(row.section, Section::Drives | Section::QuickAccess | Section::Cloud);
+        let movable = path.parent().is_some() && (row.sub || (row.network.is_none() && !fixed));
         clipboard_entries(m, path, true, movable);
         if movable {
             delete_entry(m, path);

@@ -87,8 +87,8 @@ pub struct Sidebar {
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     pub focus: Option<usize>,
     /// What the entries were built from: settings version, whether the locations were known, the network
-    /// monitor's snapshot, the tree's version and the system pins' version.
-    built: Option<(u64, bool, usize, u64, u64)>,
+    /// snapshot's version, the tree's version and the system pins' version.
+    built: Option<(u64, bool, u64, u64, u64)>,
     pub entries: Vec<Entry>,
     /// This window asked to pin or unpin a folder: it shows the error if that fails.
     pub pin_pending: bool,
@@ -112,7 +112,7 @@ impl Sidebar {
         net: &std::sync::Arc<crate::network::NetSnapshot>,
         pins: &PinState,
     ) {
-        let key = (version, locations.is_some(), std::sync::Arc::as_ptr(net) as usize, self.tree.version, pins.version);
+        let key = (version, locations.is_some(), net.version, self.tree.version, pins.version);
         if self.built == Some(key) {
             return;
         }

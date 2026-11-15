@@ -6,13 +6,12 @@ use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::shared::Shared;
 use gpui::Context;
-use std::sync::Arc;
 
 /// The unreachable items of This PC, by item index.
 #[derive(Default)]
 pub(super) struct Unreachable {
-    /// (network snapshot, load generation, item count) the list was built for.
-    key: (usize, u64, usize),
+    /// (network snapshot version, load generation, item count) the list was built for.
+    key: (u64, u64, usize),
     items: Vec<u32>,
 }
 
@@ -24,7 +23,7 @@ impl FileList {
             return;
         }
         let snapshot = Shared::get(cx).network.snapshot();
-        let key = (Arc::as_ptr(&snapshot) as usize, self.load_generation, self.listing.len());
+        let key = (snapshot.version, self.load_generation, self.listing.len());
         if self.unreachable.key == key {
             return;
         }
