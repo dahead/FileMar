@@ -74,7 +74,7 @@ impl Root {
 
     /// Shows `dialog` and gives it the keyboard focus; `on_event` handles its answers. `cancel` is the answer of the
     /// close button (X), the same as Esc (`None`: not now, e.g. while it works). An open dialog is answered with its
-    /// cancel answer before it is replaced (a plugin or the exit question waits for it); one that cannot be cancelled
+    /// cancel answer before it is replaced (the exit question waits for it); one that cannot be cancelled
     /// now stays, and the new one is answered with its own cancel answer instead.
     #[expect(clippy::too_many_arguments, reason = "one generic entry point for every dialog")]
     fn show_dialog<V, E>(
