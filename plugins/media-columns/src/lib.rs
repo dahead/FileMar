@@ -1,16 +1,16 @@
 //! filemar's media columns plugin: the columns "Dimensions" (pixel size of images and videos) and "Duration"
 //! (playing time of MP4 / MOV / M4A, WAV, FLAC and MP3) in the details view, read from the file headers only
 //! ([`media`]). The facts of every folder filemar shows are read on the plugin's own thread ([`worker`]) and handed
-//! over as cell texts of the folder's data, so the columns sort like any plugin column.
+//! over as the values of the plugin's two fields, so the columns sort like any plugin column.
 
 mod media;
 mod scan;
 mod worker;
 
-use filemar_plugin_api::{Align, Column, Event, Events, FolderReason, Host, Plugin};
+use filemar_plugin_api::{Align, Event, Events, Field, FolderReason, Host, Plugin};
 use worker::{Job, Worker};
 
-/// The columns' ids.
+/// The fields' ids (each a column where it has values).
 pub(crate) const DIMENSIONS: &str = "dimensions";
 pub(crate) const DURATION: &str = "duration";
 
@@ -21,23 +21,23 @@ struct MediaColumns {
 impl Plugin for MediaColumns {
     fn load(host: Host) -> Result<Self, String> {
         let e = |e: filemar_plugin_api::Error| e.to_string();
-        host.register_column(&Column {
+        host.register_field(&Field {
             id: DIMENSIONS,
             title: "Dimensions",
             description: "Width × height of images and videos in pixels.",
             width: 110,
             sort: true,
-            ..Column::default()
+            ..Field::default()
         })
         .map_err(e)?;
-        host.register_column(&Column {
+        host.register_field(&Field {
             id: DURATION,
             title: "Duration",
             description: "Playing time of video and audio files.",
             width: 80,
             align: Align::Right,
             sort: true,
-            ..Column::default()
+            ..Field::default()
         })
         .map_err(e)?;
         let worker = Worker::start(host)?;

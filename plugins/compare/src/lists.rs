@@ -6,7 +6,7 @@
 
 use crate::folders::{self, Counts, Entry, Mark};
 use crate::texts::{number, text};
-use filemar_plugin_api::{FolderData, Host, ListRef, Select, SelectItems, SelectMode, WindowInfo};
+use filemar_plugin_api::{Host, ListRef, SelectIn, SelectMode, WindowInfo};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -91,10 +91,12 @@ impl Lists {
         let paths: Vec<String> =
             names.iter().map(|n| Path::new(folder).join(n).to_string_lossy().into_owned()).collect();
         let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
-        let items = if paths.is_empty() { SelectItems::None } else { SelectItems::Paths(&paths) };
-        let select =
-            Select { list: ListRef::ACTIVE, folder: Some(folder), mode: SelectMode::Replace, items, focus: None };
-        if let Err(e) = host.select(&select) {
+        let within = SelectIn { list: ListRef::ACTIVE, folder: Some(folder), mode: SelectMode::Replace };
+        let selected = match paths.is_empty() {
+            true => host.select_none(&within.list).map(|()| 0),
+            false => host.select_items(&within, &paths, None),
+        };
+        if let Err(e) = selected {
             host.warn(&format!("cannot select the differences: {e}"));
         }
     }
@@ -195,11 +197,18 @@ impl Worker {
     }
 
     fn send(&self, folder: &str, items: &[Entry], marks: &[Mark]) {
-        let marked: Vec<(&str, &str)> =
-            items.iter().zip(marks).filter_map(|(e, m)| Some((e.name.as_str(), m.id()?))).collect();
+        // filemar names an item by its full path.
+        let base = Path::new(folder);
+        let marked: Vec<(String, &str)> = items
+            .iter()
+            .zip(marks)
+            .filter_map(|(e, m)| Some((base.join(&e.name).to_string_lossy().into_owned(), m.id()?)))
+            .collect();
+        let marked: Vec<(&str, &str)> = marked.iter().map(|(path, id)| (path.as_str(), *id)).collect();
         let status = status(&self.host, folders::counts(marks));
-        let data = FolderData { folder, marks: &marked, cells: &[], status: &status };
-        if let Err(e) = self.host.set_folder_data(&data) {
+        let sent =
+            self.host.set_item_marks(folder, &marked).and_then(|()| self.host.set_folder_status(folder, &status));
+        if let Err(e) = sent {
             self.host.warn(&format!("cannot hand over the marks of {folder}: {e}"));
         }
     }

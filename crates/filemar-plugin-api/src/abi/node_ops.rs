@@ -30,13 +30,16 @@ use super::{FmAddress, FmStr};
 /// [`super::FmNodeType::capabilities`]: a double click or Enter on a node of the type is the plugin's to carry out
 /// ([`FmActivateRequest`]). Without it filemar enters a container and opens a node whose contents it can read.
 pub const CAN_ACTIVATE: u32 = 1 << 3;
-/// A node of the type can be renamed ([`FmRenameRequest`]).
+/// A node of the type can be renamed ([`FmRenameRequest`]). A node that stands for a real file (a value of a field
+/// of the kind `FIELD_PATH`) is renamed by filemar on the disk, also with this flag only.
 pub const CAN_RENAME: u32 = 1 << 4;
-/// A node of the type can be deleted ([`FmDeleteRequest`]).
+/// A node of the type can be deleted ([`FmDeleteRequest`]). A node that stands for a real file is deleted by filemar
+/// (into the system's trash, undoable).
 pub const CAN_DELETE: u32 = 1 << 5;
 /// A node of the type can be copied into a container of its root ([`FmTransferRequest`]).
 pub const CAN_COPY: u32 = 1 << 6;
-/// A node of the type can be moved into a container of its root ([`FmTransferRequest`]).
+/// A node of the type can be moved into a container of its root ([`FmTransferRequest`]). A node that stands for a
+/// real file can be cut, and filemar moves the file where it is pasted.
 pub const CAN_MOVE: u32 = 1 << 7;
 /// A container of the type can be searched ([`FmSearchRequest`]): the search box offers it while its children
 /// are shown.

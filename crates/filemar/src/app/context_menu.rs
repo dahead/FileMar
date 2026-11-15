@@ -212,7 +212,9 @@ impl Root {
         match cmd {
             Cmd::Undo => self.can_undo(),
             Cmd::Redo => self.can_redo(),
-            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::Rename => list.has_selection() && !read_only,
+            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::Rename => {
+                list.may_change_selected(crate::list::change_capability(cmd))
+            }
             Cmd::Paste
             | Cmd::PasteAsLink
             | Cmd::PasteAsHardLink

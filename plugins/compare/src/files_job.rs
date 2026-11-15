@@ -5,15 +5,19 @@
 
 use crate::files::{self, Algorithm, Stop};
 use crate::texts::{number, size, text};
-use filemar_plugin_api::{Dialog, DialogId, Host, Invocation, ListRef, Pane, ProgressFlags, SelectionInfo};
+use filemar_plugin_api::{
+    Control, ControlKind, DialogId, Form, Host, Invocation, JobShow, Level, ListRef, Pane, SelectionInfo,
+};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 /// Setting: ask how to compare (else byte by byte).
 pub const ASK: &str = "ask";
+/// The dialog's control that picks the method; its values are indexes into [`methods`].
+pub const METHOD: &str = "method";
 /// Time between two progress updates.
 const UPDATE: Duration = Duration::from_millis(100);
 
@@ -53,12 +57,16 @@ pub struct FilesJob {
     last: usize,
     running: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
+    /// The comparison's job (0: none yet) and whether the user cancelled it.
+    job: Arc<AtomicU64>,
+    cancelled: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl FilesJob {
     pub fn new(host: Host) -> FilesJob {
-        FilesJob { host, pending: None, last: 0, running: Arc::default(), stop: Arc::default(), thread: None }
+        let (running, stop, job, cancelled) = (Arc::default(), Arc::default(), Arc::default(), Arc::default());
+        FilesJob { host, pending: None, last: 0, running, stop, job, cancelled, thread: None }
     }
 
     /// Runs "Compare files" for the selection of `invocation`.
@@ -80,34 +88,44 @@ impl FilesJob {
             self.start(a, b, Method::Bytes);
             return;
         }
-        let labels: Vec<String> = methods()
+        let labels: Vec<(String, String)> = methods()
             .iter()
-            .map(|m| match m {
-                Method::Bytes => text(&host, "Byte by byte", &[]),
-                Method::Checksums(alg) => text(&host, "{} checksums", &[alg.name()]),
+            .enumerate()
+            .map(|(i, m)| match m {
+                Method::Bytes => (i.to_string(), text(&host, "Byte by byte", &[])),
+                Method::Checksums(alg) => (i.to_string(), text(&host, "{} checksums", &[alg.name()])),
             })
             .collect();
-        let choices: Vec<&str> = labels.iter().map(String::as_str).collect();
+        let choices: Vec<(&str, &str)> = labels.iter().map(|(v, l)| (v.as_str(), l.as_str())).collect();
         let (title, question) = (
             text(&host, "Compare files", &[]),
             text(&host, "How should “{}” and “{}” be compared?", &[&name(&a, &b), &name(&b, &a)]),
         );
-        let dialog = Dialog::Choice { title: &title, text: &question, choices: &choices, selected: self.last };
-        match host.show_dialog(&dialog) {
+        let last = self.last.to_string();
+        let method = Control { id: METHOD, kind: ControlKind::Choice(&choices), value: &last, ..Control::default() };
+        let form = Form { title: &title, text: &question, controls: &[method], ..Form::default() };
+        match host.show_form(&form) {
             Ok(id) => self.pending = Some((id, a, b)),
             Err(e) => host.warn(&format!("cannot show the dialog: {e}")),
         }
     }
 
-    /// The answer of the dialog `id`.
-    pub fn answered(&mut self, id: DialogId, button: Option<usize>, choice: Option<usize>) {
+    /// The answer of the dialog `id`: the button and the value of its control [`METHOD`].
+    pub fn answered(&mut self, id: DialogId, button: Option<usize>, method: Option<&str>) {
         let Some((_, a, b)) = self.pending.take_if(|(p, ..)| *p == id) else { return };
         if button == Some(0)
-            && let Some(c) = choice
+            && let Some(c) = method.and_then(|m| m.parse::<usize>().ok())
             && let Some(&method) = methods().get(c)
         {
             self.last = c;
             self.start(a, b, method);
+        }
+    }
+
+    /// The user cancelled the job `job`.
+    pub fn cancelled(&self, job: u64) {
+        if job != 0 && self.job.load(Ordering::Acquire) == job {
+            self.cancelled.store(true, Ordering::Release);
         }
     }
 
@@ -121,8 +139,9 @@ impl FilesJob {
             let _ = old.join();
         }
         let (running, stop) = (self.running.clone(), self.stop.clone());
+        let job = Job { id: self.job.clone(), cancelled: self.cancelled.clone() };
         let spawned = std::thread::Builder::new().name("compare files".into()).spawn(move || {
-            run(&host, &stop, &a, &b, method);
+            run(&host, &stop, &job, &a, &b, method);
             running.store(false, Ordering::Release);
         });
         match spawned {
@@ -160,11 +179,18 @@ fn name(path: &str, other: &str) -> String {
     path.to_owned()
 }
 
-fn run(host: &Host, stop: &AtomicBool, a: &str, b: &str, method: Method) {
+/// The comparison's job as the plugin's thread sees it.
+struct Job {
+    id: Arc<AtomicU64>,
+    cancelled: Arc<AtomicBool>,
+}
+
+fn run(host: &Host, stop: &AtomicBool, job: &Job, a: &str, b: &str, method: Method) {
     let (na, nb) = (name(a, b), name(b, a));
     let title = text(host, "Compare files", &[]);
     let show = |message: &str, error: bool| {
-        let _ = host.show_dialog(&Dialog::Message { title: &title, text: message, error });
+        let level = if error { Level::Error } else { Level::Info };
+        let _ = host.show_form(&Form { title: &title, text: message, level, ..Form::default() });
     };
     let sizes = std::fs::metadata(a).and_then(|ma| Ok((ma, std::fs::metadata(b)?)));
     let (ma, mb) = match sizes {
@@ -183,18 +209,20 @@ fn run(host: &Host, stop: &AtomicBool, a: &str, b: &str, method: Method) {
         Method::Bytes => ma.len(),
         Method::Checksums(_) => ma.len() * 2,
     };
-    let progress = host
-        .progress_start(&text(host, "Comparing files", &[]), ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR);
+    job.cancelled.store(false, Ordering::Release);
+    let show_job = JobShow { cancellable: true, status_bar: true };
+    let progress = host.job_start(&text(host, "Comparing files", &[]), show_job).unwrap_or(0);
+    job.id.store(progress, Ordering::Release);
     let mut last: Option<Instant> = None;
     let mut go_on = |done: u64| {
-        if stop.load(Ordering::Relaxed) || host.progress_cancelled(progress) {
+        if stop.load(Ordering::Relaxed) || job.cancelled.load(Ordering::Acquire) {
             return false;
         }
-        if last.is_none_or(|t| t.elapsed() >= UPDATE) {
+        if progress != 0 && last.is_none_or(|t| t.elapsed() >= UPDATE) {
             last = Some(Instant::now());
-            let fraction = if total == 0 { 1.0 } else { done as f32 / total as f32 };
-            let (done, all) = (size(host, done), size(host, total));
-            host.progress_update(progress, Some(fraction), &text(host, "{} of {}", &[&done, &all]));
+            let fraction = if total == 0 { 1.0 } else { done as f64 / total as f64 };
+            let item = text(host, "{} of {}", &[&size(host, done), &size(host, total)]);
+            let _ = host.job_progress(progress, Some(fraction), done, total, &item);
         }
         true
     };
@@ -216,7 +244,9 @@ fn run(host: &Host, stop: &AtomicBool, a: &str, b: &str, method: Method) {
             Ok(format!("{}\n\n{na}:\n{sa}\n\n{nb}:\n{sb}\n\n{verdict}", alg.name()))
         }),
     };
-    host.progress_end(progress);
+    if progress != 0 {
+        let _ = host.job_end(progress);
+    }
     match result {
         Ok(message) => show(&message, false),
         Err(Stop::Cancelled) if stop.load(Ordering::Relaxed) => {}

@@ -136,3 +136,15 @@ msgstr "{} Kopien ausgewählt"
 
 msgid "The Duplicates folder is not shown any more."
 msgstr "Der Ordner „Duplikate“ wird nicht mehr angezeigt."
+
+msgid "Duplicate"
+msgstr "Duplikat"
+
+msgid "Size"
+msgstr "Größe"
+
+msgid "Modified"
+msgstr "Geändert"
+
+msgid "Path"
+msgstr "Pfad"

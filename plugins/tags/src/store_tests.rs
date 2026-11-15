@@ -103,16 +103,16 @@ fn items_of_a_volume_that_is_away_stay_in_the_index() {
 }
 
 #[test]
-fn folder_items_are_the_direct_children_only() {
+fn folder_entries_are_the_direct_children_only() {
     let mut store = Store::default();
     let sep = std::path::MAIN_SEPARATOR;
     for path in ["/w/a", "/w/b/c", "/w/z", "/wx/a", "/v/a"] {
         store.set_item(&path.replace('/', &sep.to_string()), tags(&["Red"]));
     }
     let folder = format!("{sep}w");
-    let names: Vec<&str> = store.folder_items(&folder).map(|(n, _)| n).collect();
+    let names: Vec<&str> = store.folder_entries(&folder).map(|(_, n, _)| n).collect();
     assert_eq!(names, ["a", "z"]);
-    let root: Vec<&str> = store.folder_items(&sep.to_string()).map(|(n, _)| n).collect();
+    let root: Vec<&str> = store.folder_entries(&sep.to_string()).map(|(_, n, _)| n).collect();
     assert!(root.is_empty());
 }
 

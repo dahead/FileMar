@@ -81,7 +81,7 @@ impl crate::drop::DragSource for FileList {
         if !self.pointer.drag_armed || (nodes && self.drag_nodes().is_none()) {
             return (Vec::new(), false);
         }
-        (self.selected_items(), !nodes && self.is_read_only())
+        (self.selected_items(), !nodes && !self.may_change_selected(filemar_plugin_api::abi::CAN_MOVE))
     }
 
     fn drag_nodes(&self) -> Option<crate::drop::NodeDrag> {

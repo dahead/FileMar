@@ -7,10 +7,10 @@ mod safe;
 mod status;
 mod worker;
 
-use filemar_plugin_api::{Align, Color, Column, Error, Event, Events, Host, Mark, Plugin};
+use filemar_plugin_api::{Align, Color, Error, Event, Events, Field, Host, Mark, Plugin};
 use status::GitState;
 
-/// The column the state letters go into.
+/// The field whose column the state letters go into.
 const COLUMN: &str = "state";
 
 struct GitPlugin {
@@ -34,7 +34,7 @@ impl Plugin for GitPlugin {
 }
 
 fn register(host: &Host) -> Result<(), Error> {
-    host.register_column(&Column {
+    host.register_field(&Field {
         id: COLUMN,
         title: "Git",
         description: "Git state of the item (in repositories)",
@@ -44,6 +44,7 @@ fn register(host: &Host) -> Result<(), Error> {
         sort: true,
         group: true,
         filter: true,
+        ..Field::default()
     })?;
     for state in GitState::ALL {
         host.register_mark(&Mark {

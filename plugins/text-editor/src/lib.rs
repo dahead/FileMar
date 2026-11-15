@@ -6,8 +6,8 @@
 mod format;
 
 use filemar_plugin_api::{
-    Command, Host, Invocation, MenuItem, MenuTargets, NavTarget, Plugin, ProvideReason, ProvideRequest, Provided,
-    Provider, ProviderKind, abi,
+    Answer, Command, FileTypes, Host, Invocation, MenuEntry, MenuPlace, NavTarget, Plugin, SaveRequest, TabContent,
+    Text, ViewerRequest, abi,
 };
 use format::Format;
 use std::collections::HashMap;
@@ -51,14 +51,12 @@ impl Plugin for TextEditor {
         Ok(())
     }
 
-    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
-        if request.kind != ProviderKind::Viewer {
-            return None;
-        }
-        Some(match request.reason {
-            Some(ProvideReason::Save) => self.save(request.path, request.text),
-            _ => self.open(request.path),
-        })
+    fn viewer(&mut self, request: &ViewerRequest<'_>) -> Answer<TabContent> {
+        self.open(request.path)
+    }
+
+    fn save(&mut self, request: &SaveRequest<'_>) -> Answer<()> {
+        self.write(request.path, request.text)
     }
 }
 
@@ -68,7 +66,7 @@ impl TextEditor {
         args.iter().fold(self.host.translate(text), |out, arg| out.replacen("{}", arg, 1))
     }
 
-    fn open(&mut self, path: &str) -> Provided {
+    fn open(&mut self, path: &str) -> Answer<TabContent> {
         let read = || -> std::io::Result<(Vec<u8>, bool)> {
             let file = std::fs::File::open(path)?;
             let len = file.metadata()?.len();
@@ -78,7 +76,7 @@ impl TextEditor {
         };
         let (bytes, cut) = match read() {
             Ok(read) => read,
-            Err(e) => return Provided::Error(self.text("The file cannot be read: {}", &[&e.to_string()])),
+            Err(e) => return Answer::Error(self.text("The file cannot be read: {}", &[&e.to_string()])),
         };
         let (text, format) = format::decode(&bytes, cut);
         self.formats.insert(path.to_owned(), format);
@@ -86,10 +84,10 @@ impl TextEditor {
         if cut {
             caption = self.text("{} · Only the beginning of the file is shown; it is too large to edit.", &[&caption]);
         }
-        Provided::Text { text, editable: !cut, caption }
+        Answer::Now(TabContent::Text(Text { text, editable: !cut, caption }))
     }
 
-    fn save(&mut self, path: &str, text: &str) -> Provided {
+    fn write(&mut self, path: &str, text: &str) -> Answer<()> {
         // Opened before this plugin started (a restart): the format of the file as it is now.
         let format = match self.formats.get(path) {
             Some(format) => *format,
@@ -99,33 +97,27 @@ impl TextEditor {
             Ok(bytes) => bytes,
             Err(c) => {
                 let what = format!("“{c}”");
-                return Provided::Error(self.text("{} cannot be saved in the file's encoding (Latin-1).", &[&what]));
+                return Answer::Error(self.text("{} cannot be saved in the file's encoding (Latin-1).", &[&what]));
             }
         };
         // Written in place, not through a new file: the file keeps its permissions, owner, links and attributes.
         match std::fs::write(path, bytes) {
-            Ok(()) => Provided::Saved,
-            Err(e) => Provided::Error(self.text("The file could not be saved: {}", &[&e.to_string()])),
+            Ok(()) => Answer::Now(()),
+            Err(e) => Answer::Error(self.text("The file could not be saved: {}", &[&e.to_string()])),
         }
     }
 }
 
 fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
-    let viewer = Provider { id: "text", kind: ProviderKind::Viewer, extensions: EXTENSIONS, ..Provider::default() };
-    host.register_provider(&viewer)?;
+    host.register_viewer_provider(&FileTypes { id: "text", extensions: EXTENSIONS })?;
     host.register_command(&Command {
         id: OPEN_TAB,
         title: "Open in new tab",
         description: "Opens the text file in a tab of its own.",
         ..Command::default()
     })?;
-    host.register_menu_item(&MenuItem {
-        id: "open-tab-menu",
-        command: OPEN_TAB,
-        targets: MenuTargets::FILES,
-        extensions: EXTENSIONS,
-        ..MenuItem::default()
-    })
+    let entry = MenuEntry { id: "open-tab-menu", command: OPEN_TAB, ..MenuEntry::default() };
+    host.register_menu_entry(&entry, MenuPlace::Files(EXTENSIONS))
 }
 
 /// Whether `path` names a file with one of [`EXTENSIONS`] (in any case).

@@ -1,21 +1,40 @@
 //! What the plugin's thread and its worker share: the store, the folders shown lately, and how the tags appear in
-//! filemar – a mark per tag (its name in the "Tags" column in its color, a dot over the item's icon), the
-//! navigation pane section "Tags" (every tagged item, then each tag) and the virtual folders behind its entries.
+//! filemar – a mark per tag (its name in the "Tags" column in its color, a dot over the item's icon), the root
+//! `tags://` with "All tagged items" and a node per tag, and the navigation pane section "Tags" that shows them.
 
 use crate::store::{Store, Tag};
-use filemar_plugin_api::{Color, Host, Icon, Mark, SidebarEntry};
+use filemar_plugin_api::{Address, Color, Host, Icon, Mark, MenuEntry, MenuPlace, Node, NodeChanges, NodeType, Value};
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// The column the tags' names go into.
+/// The field whose column the tags' names go into.
 pub const COLUMN: &str = "column";
+/// The field of a node's number of items, and the one of an item's real path.
+pub const COUNT: &str = "count";
+pub const PATH: &str = "path";
 /// The navigation pane section.
 pub const SECTION: &str = "tag-list";
-/// The virtual folder of one tag (its name is the argument) and the one of every tagged item.
-pub const TAG_FOLDER: &str = "tag";
-pub const ALL_FOLDER: &str = "all";
-/// The icon of the section's first entry and of the virtual folders.
+/// The root, its node type and the profile of its children (the tags); one id space with the plugin's other
+/// contributions.
+pub const ROOT: &str = "tag-root";
+pub const ROOT_TYPE: &str = "tag-root-type";
+pub const LIST_PROFILE: &str = "tag-nodes";
+/// The node of every tagged item and its type (the ids of tag nodes are digits).
+pub const ALL: &str = "all";
+pub const ALL_TYPE: &str = "all-type";
+/// The tagged items and the profile of their lists.
+pub const ITEM_TYPE: &str = "item";
+pub const ITEMS_PROFILE: &str = "items";
+/// The icon of "All tagged items" and of the root.
 pub const TAG_ICON: &str = "tag-icon";
+/// The context menu entries of the tag nodes: (entry, command).
+const NODE_ENTRIES: [(&str, &str); 4] = [
+    ("new-entry", "new-tag"),
+    ("rename-entry", "rename-tag"),
+    ("recolor-entry", "recolor-tag"),
+    ("delete-entry", "delete-tag"),
+];
 /// Folders remembered as shown lately.
 const RECENT: usize = 64;
 
@@ -25,6 +44,11 @@ pub struct Shared {
     recent: Mutex<VecDeque<String>>,
     /// What each open dialog is for.
     pub dialogs: crate::dialogs::Open,
+    /// The ids of the root's children filemar was given last, and the node types the tag menu entries are for.
+    shown: Mutex<(Vec<String>, Vec<String>)>,
+    /// The worker's job that shows its progress (0: none) and whether the user cancelled it.
+    job: AtomicU64,
+    cancelled: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -33,7 +57,15 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Shared {
     pub fn new(host: Host, store: Store) -> Shared {
-        Shared { host, store: Mutex::new(store), recent: Mutex::default(), dialogs: Default::default() }
+        Shared {
+            host,
+            store: Mutex::new(store),
+            recent: Mutex::default(),
+            dialogs: Default::default(),
+            shown: Mutex::default(),
+            job: AtomicU64::new(0),
+            cancelled: AtomicBool::new(false),
+        }
     }
 
     pub fn store(&self) -> MutexGuard<'_, Store> {
@@ -73,11 +105,28 @@ impl Shared {
         lock(&self.recent).iter().cloned().collect()
     }
 
-    /// Registers the mark and the dot of `tag` (again: after a rename or a new color).
+    /// The worker shows its progress as the job `job`; 0: it ended.
+    pub fn set_job(&self, job: u64) {
+        self.cancelled.store(false, Ordering::Release);
+        self.job.store(job, Ordering::Release);
+    }
+
+    /// The user cancelled the job `job`.
+    pub fn cancel(&self, job: u64) {
+        if job != 0 && self.job.load(Ordering::Acquire) == job {
+            self.cancelled.store(true, Ordering::Release);
+        }
+    }
+
+    /// The user cancelled the worker's job.
+    pub fn cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
+    }
+
+    /// Registers the mark, the dot and the node type of `tag` (again: after a rename or a new color).
     pub fn register_tag(&self, tag: &Tag) {
-        let (mark, icon) = (tag.mark_id(), tag.icon_id());
-        let _ = self.host.unregister(&mark);
-        let _ = self.host.unregister(&icon);
+        let (mark, icon, node_type) = (tag.mark_id(), tag.icon_id(), tag.type_id());
+        self.unregister_tag(tag);
         let pixels = dot(16, tag.color);
         let registered = self
             .host
@@ -92,6 +141,16 @@ impl Shared {
                     overlay: &icon,
                     ..Mark::default()
                 })
+            })
+            .and_then(|()| {
+                let label = "Tag";
+                self.host.register_node_type(&NodeType {
+                    id: &node_type,
+                    label,
+                    icon: &icon,
+                    container: true,
+                    ..NodeType::default()
+                })
             });
         if let Err(e) = registered {
             self.host.warn(&format!("cannot register the tag {}: {e}", tag.name));
@@ -99,55 +158,80 @@ impl Shared {
     }
 
     pub fn unregister_tag(&self, tag: &Tag) {
+        let _ = self.host.unregister(&tag.type_id());
         let _ = self.host.unregister(&tag.mark_id());
         let _ = self.host.unregister(&tag.icon_id());
     }
 
-    /// The path of the virtual folder of tag `name`.
-    pub fn tag_path(&self, name: &str) -> String {
-        self.host.virtual_path(TAG_FOLDER, name)
+    /// The path of the node `id` below the root.
+    pub fn child_path(&self, id: &str) -> String {
+        self.host.node_path(&Address::root(ROOT).child(id)).unwrap_or_default()
     }
 
-    /// The tag whose virtual folder `path` is.
+    /// The tag whose node `path` is.
     pub fn tag_of_path(&self, path: &str) -> Option<String> {
-        let prefix = self.tag_path("");
-        path.strip_prefix(&prefix)?.strip_prefix('/').filter(|t| !t.is_empty()).map(str::to_owned)
+        let address = self.host.node_address(path).filter(|a| a.root == ROOT)?;
+        let [id] = address.chain.as_slice() else { return None };
+        self.store().tags.iter().find(|t| t.node_id() == *id).map(|t| t.name.clone())
     }
 
-    /// Sets the section's entries: every tagged item, then each tag with its number of known items.
-    pub fn publish_sidebar(&self, store: &Store) {
-        let all = self.host.virtual_path(ALL_FOLDER, "");
-        let all_label = self.host.translate("All tagged items");
-        let all_tip = self.count(store.index.len(), "1 item", "{} items", &[]);
-        let paths: Vec<String> = store.tags.iter().map(|t| self.tag_path(&t.name)).collect();
+    /// The root's children: every tagged item, then each tag with its number of known items.
+    pub fn tag_nodes(&self, store: &Store) -> Vec<Node> {
         let counts = store.counts();
-        let count = |t: &Tag| counts.get(t.name.as_str()).copied().unwrap_or(0);
-        let tips: Vec<String> = store.tags.iter().map(|t| self.count(count(t), "1 item", "{} items", &[])).collect();
-        let mut entries = vec![SidebarEntry {
-            label: &all_label,
-            path: &all,
-            tooltip: &all_tip,
-            icon: TAG_ICON,
-            ..Default::default()
+        let count = |n: usize| vec![Value::Number(i64::try_from(n).unwrap_or(i64::MAX))];
+        let mut nodes = vec![Node {
+            label: self.host.translate("All tagged items"),
+            values: count(store.index.len()),
+            ..Node::new(ALL_TYPE, ALL)
         }];
-        for ((tag, path), tip) in store.tags.iter().zip(&paths).zip(&tips) {
-            entries.push(SidebarEntry {
-                label: &tag.name,
-                path,
-                tooltip: tip,
-                color: Color::rgb(tag.color),
-                ..Default::default()
-            });
+        for tag in &store.tags {
+            let n = counts.get(tag.name.as_str()).copied().unwrap_or(0);
+            nodes.push(Node { label: tag.name.clone(), values: count(n), ..Node::new(&tag.type_id(), tag.node_id()) });
         }
-        if let Err(e) = self.host.set_sidebar_entries(SECTION, &entries) {
+        nodes
+    }
+
+    /// Hands the root's children as they are now to filemar: the navigation pane section and lists showing the
+    /// root follow. The tags' context menu entries follow the tags.
+    pub fn publish_sidebar(&self, store: &Store) {
+        let nodes = self.tag_nodes(store);
+        let types: Vec<String> = nodes.iter().map(|n| n.node_type.clone()).collect();
+        let mut shown = lock(&self.shown);
+        let (before, menu_types) = &mut *shown;
+        // Every node as changed: filemar adds those it does not hold yet.
+        let gone: Vec<String> =
+            before.iter().filter(|id| !nodes.iter().any(|n| n.id == **id)).map(|id| self.child_path(id)).collect();
+        let removed: Vec<&str> = gone.iter().map(String::as_str).collect();
+        let root = self.host.node_path(&Address::root(ROOT)).unwrap_or_default();
+        let changes = NodeChanges { added: &[], changed: &nodes, removed: &removed };
+        if let Err(e) = self.host.nodes_changed(&root, &changes) {
             self.host.warn(&format!("cannot show the tags in the navigation pane: {e}"));
         }
+        *before = nodes.iter().map(|n| n.id.clone()).collect();
+        if *menu_types != types {
+            self.register_node_entries(&types);
+            *menu_types = types;
+        }
     }
 
-    /// Lists showing a tag's virtual folder (any tag) or the one of every tagged item read it again.
+    /// The context menu entries of "All tagged items" and the tags, for their node types.
+    fn register_node_entries(&self, types: &[String]) {
+        let types: Vec<&str> = types.iter().map(String::as_str).collect();
+        for (id, command) in NODE_ENTRIES {
+            let _ = self.host.unregister(id);
+            let entry = MenuEntry { id, command, ..MenuEntry::default() };
+            if let Err(e) = self.host.register_menu_entry(&entry, MenuPlace::Nodes(&types)) {
+                self.host.warn(&format!("cannot register the menu entry {id}: {e}"));
+            }
+        }
+    }
+
+    /// Lists showing a tag's node (any tag) or the one of every tagged item read it again.
     pub fn refresh_views(&self) {
-        let _ = self.host.refresh(Some(&self.tag_path("")));
-        let _ = self.host.refresh(Some(&self.host.virtual_path(ALL_FOLDER, "")));
+        let ids: Vec<String> = self.store().tags.iter().map(Tag::node_id).collect();
+        for id in ids.iter().map(String::as_str).chain([ALL]) {
+            let _ = self.host.refresh(Some(&self.child_path(id)));
+        }
     }
 }
 

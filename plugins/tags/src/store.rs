@@ -1,6 +1,6 @@
 //! What the plugin keeps in its storage folder: the tags the user defined (`tags.tsv`: id, name, color) and the
 //! index of tagged items (`index.tsv`: path, tags). The attributes in the files stay the truth – they cannot be
-//! searched, so the index is the cache the virtual folders list from; it learns from every folder shown and every
+//! searched, so the index is the cache the lists of tagged items come from; it learns from every folder shown and every
 //! tag set, and forgets items that lost their tags or are gone.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -24,6 +24,16 @@ impl Tag {
 
     pub fn icon_id(&self) -> String {
         format!("dot-{}", self.id)
+    }
+
+    /// The id of the node type of the tag's node (each tag has its own, drawn with the tag's dot).
+    pub fn type_id(&self) -> String {
+        format!("kind-{}", self.id)
+    }
+
+    /// The id of the tag's node below the root: its own id, so the node keeps its address when it is renamed.
+    pub fn node_id(&self) -> String {
+        self.id.to_string()
     }
 }
 
@@ -231,13 +241,12 @@ impl Store {
         counts
     }
 
-    /// The indexed items directly inside `folder`, as (name, tags), in name order: one range of the sorted index.
-    pub fn folder_items<'a>(&'a self, folder: &str) -> impl Iterator<Item = (&'a str, &'a Vec<String>)> + 'a {
-        self.folder_entries(folder).map(|(_, name, tags)| (name, tags))
-    }
-
-    /// [`Store::folder_items`] with each item's path.
-    fn folder_entries<'a>(&'a self, folder: &str) -> impl Iterator<Item = (&'a String, &'a str, &'a Vec<String>)> + 'a {
+    /// The indexed items directly inside `folder`, as (path, name, tags), in name order: one range of the sorted
+    /// index.
+    pub fn folder_entries<'a>(
+        &'a self,
+        folder: &str,
+    ) -> impl Iterator<Item = (&'a String, &'a str, &'a Vec<String>)> + 'a {
         let prefix = folder_prefix(folder);
         let start = (std::ops::Bound::Included(prefix.as_str()), std::ops::Bound::Unbounded);
         self.index

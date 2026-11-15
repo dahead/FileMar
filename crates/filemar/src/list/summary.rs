@@ -23,6 +23,10 @@ pub struct SelectionSummary {
     pub nodes_out: usize,
     /// Those entries that are files to filemar (`ROLE_FILE`) whose contents can be read: other programs open them.
     pub node_files: usize,
+    /// Selected nodes of a plugin's level that stand for real files (a value of a path field).
+    pub file_nodes: usize,
+    /// The `CAN_*` flags that the types of all those nodes share: what filemar may do with their files.
+    pub file_caps: u32,
 }
 
 /// The versions a total was counted for: listing, shown items, selection.
@@ -43,7 +47,8 @@ impl FileList {
         {
             return s;
         }
-        let mut s = SelectionSummary { node_caps: u32::MAX, ..SelectionSummary::default() };
+        let mut s = SelectionSummary { node_caps: u32::MAX, file_caps: u32::MAX, ..SelectionSummary::default() };
+        let level = self.in_vfs_level();
         for i in self.sel.in_order(&self.view) {
             let it = self.listing.item(i as usize);
             if self.is_virtual_entry(i as usize) {
@@ -65,6 +70,10 @@ impl FileList {
                 }
                 continue;
             }
+            if level && self.real_path(i as usize).is_some() {
+                s.file_nodes += 1;
+                s.file_caps &= self.level.capabilities(i as usize);
+            }
             if it.is_dir() {
                 s.folders += 1;
             } else {
@@ -78,7 +87,34 @@ impl FileList {
         if s.virtual_entries == 0 {
             s.node_caps = 0;
         }
+        if s.file_nodes == 0 {
+            s.file_caps = 0;
+        }
         self.summaries.selection.set(Some((key, s)));
         s
+    }
+
+    /// Whether filemar may change the selected items on the disk by the operation of `capability` (`CAN_DELETE`:
+    /// Delete, `CAN_RENAME`: Rename, `CAN_MOVE`: Cut): in a folder unless it is read-only; in a plugin's level when
+    /// every one is a node that stands for a real file and its type has the capability.
+    pub fn may_change_selected(&self, capability: u32) -> bool {
+        let s = self.selection_summary();
+        let selected = s.files + s.folders;
+        match self.in_vfs_level() {
+            true => selected > 0 && s.file_nodes == selected && s.file_caps & capability != 0,
+            false => selected > 0 && !self.is_read_only(),
+        }
+    }
+}
+
+/// The capability of a node's type that lets filemar run `cmd` on the real file the node stands for: Rename,
+/// Cut (a move) or a Delete.
+pub fn change_capability(cmd: crate::commands::Cmd) -> u32 {
+    use crate::commands::Cmd;
+    use filemar_plugin_api::abi::{CAN_DELETE, CAN_MOVE, CAN_RENAME};
+    match cmd {
+        Cmd::Rename | Cmd::RenameMultiple => CAN_RENAME,
+        Cmd::Cut => CAN_MOVE,
+        _ => CAN_DELETE,
     }
 }

@@ -94,18 +94,20 @@ pub fn update(cells: &mut Cells, folder: &Path, name: &str, meta: Option<Metadat
     cells.insert(name.to_owned(), Cell { size, modified, dimensions, duration });
 }
 
-/// The (item name, column id, text) triples of `cells` for filemar; none for files without facts.
-pub fn triples(cells: &Cells) -> Vec<(&str, &str, &str)> {
-    let mut out = Vec::with_capacity(cells.len());
+/// The texts of `cells` for filemar's fields [`crate::DIMENSIONS`] and [`crate::DURATION`], items named by their
+/// full paths below `folder`; none for files without facts.
+pub fn values<'a>(folder: &Path, cells: &'a Cells) -> [Vec<(String, &'a str)>; 2] {
+    let (mut dimensions, mut durations) = (Vec::new(), Vec::new());
     for (name, cell) in cells {
+        let path = || folder.join(name).to_string_lossy().into_owned();
         if !cell.dimensions.is_empty() {
-            out.push((name.as_str(), crate::DIMENSIONS, cell.dimensions.as_str()));
+            dimensions.push((path(), cell.dimensions.as_str()));
         }
         if !cell.duration.is_empty() {
-            out.push((name.as_str(), crate::DURATION, cell.duration.as_str()));
+            durations.push((path(), cell.duration.as_str()));
         }
     }
-    out
+    [dimensions, durations]
 }
 
 /// A placeholder of a cloud file (OneDrive and the like): its content is not on the disk.
@@ -146,7 +148,8 @@ mod tests {
             update(&mut cells, dir.path(), name, None);
         }
         assert_eq!(cells.keys().collect::<Vec<_>>(), ["a.png", "c.png"]);
-        assert_eq!(triples(&cells), [("a.png", crate::DIMENSIONS, "640 × 480")]);
+        let a = dir.path().join("a.png").to_string_lossy().into_owned();
+        assert_eq!(values(dir.path(), &cells), [vec![(a, "640 × 480")], vec![]]);
         std::fs::write(dir.path().join("a.png"), png(800, 600)).unwrap();
         update(&mut cells, dir.path(), "a.png", None);
         assert_eq!(cells["a.png"].dimensions, "800 × 600");

@@ -205,7 +205,7 @@ impl Root {
     pub(super) fn delete_selected(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.may_change_selected(filemar_plugin_api::abi::CAN_DELETE) {
             return;
         }
         let paths = list.selected_paths();

@@ -5,8 +5,9 @@
 //! - The "Tags" column shows an item's tags in their colors, a dot in the first tag's color sits on its icon; the
 //!   column sorts, groups and filters (a quick filter chip) – from the folder data the worker hands over for every
 //!   folder a list shows ([`worker`]).
-//! - The navigation pane section "Tags" lists every tagged item and each tag – virtual folders listed from the
-//!   plugin's index ([`store`], [`views`]); their entries' menu makes, renames, recolors and deletes tags.
+//! - The root `tags://` and the navigation pane section "Tags" that shows its children: "All tagged items" and
+//!   each tag, whose items are listed from the plugin's index ([`store`], [`views`]); the menu of these nodes
+//!   makes, renames, recolors and deletes tags.
 
 mod attrs;
 mod dialogs;
@@ -18,10 +19,12 @@ mod views;
 mod worker;
 
 use filemar_plugin_api::{
-    Column, Command, Event, Events, Host, Icon, Invocation, MenuBarItem, MenuBarMenu, MenuItem, MenuTargets, Plugin,
-    ProvideRequest, Provided, ProviderKind, SidebarSection, VirtualFolder,
+    Address, Answer, Children, ChildrenRequest, Command, DescribeRequest, Description, Event, Events, Field, Host,
+    Icon, Invocation, MenuBarMenu, MenuEntry, MenuPlace, NodeType, Plugin, Profile, Root, View, files,
 };
-use shared::{ALL_FOLDER, COLUMN, SECTION, Shared, TAG_FOLDER, TAG_ICON};
+use shared::{
+    ALL_TYPE, COLUMN, COUNT, ITEM_TYPE, ITEMS_PROFILE, LIST_PROFILE, PATH, ROOT, ROOT_TYPE, SECTION, Shared, TAG_ICON,
+};
 use std::sync::Arc;
 use worker::{Job, Worker};
 
@@ -46,24 +49,13 @@ fn register(shared: &Shared) -> Result<(), filemar_plugin_api::Error> {
     for (id, title, description) in COMMANDS {
         host.register_command(&Command { id, title, description, ..Command::default() })?;
     }
-    host.register_menu_item(&MenuItem {
-        id: "tags-menu",
-        command: "tags",
-        targets: MenuTargets::ITEMS,
-        ..MenuItem::default()
-    })?;
-    for (id, command) in [
-        ("new-entry", "new-tag"),
-        ("rename-entry", "rename-tag"),
-        ("recolor-entry", "recolor-tag"),
-        ("delete-entry", "delete-tag"),
-    ] {
-        host.register_menu_item(&MenuItem { id, command, targets: MenuTargets::OWN_ENTRIES, ..MenuItem::default() })?;
-    }
-    host.register_menu_bar_item(&MenuBarItem { id: "new-tag-tools", command: "new-tag", menu: MenuBarMenu::Tools })?;
+    let entry = |id, command| MenuEntry { id, command, ..MenuEntry::default() };
+    host.register_menu_entry(&entry("tags-files", "tags"), MenuPlace::Files(&[]))?;
+    host.register_menu_entry(&entry("tags-folders", "tags"), MenuPlace::Folders)?;
+    host.register_menu_entry(&entry("new-tag-tools", "new-tag"), MenuPlace::MenuBar(MenuBarMenu::Tools))?;
     let pixels = shared::tag_icon(32);
     host.register_icon(&Icon { id: TAG_ICON, width: 32, height: 32, rgba: &pixels, ..Icon::default() })?;
-    let column = Column {
+    let column = Field {
         id: COLUMN,
         title: "Tags",
         description: "The item's tags",
@@ -71,30 +63,63 @@ fn register(shared: &Shared) -> Result<(), filemar_plugin_api::Error> {
         sort: true,
         group: true,
         filter: true,
-        ..Column::default()
+        ..Field::default()
     };
-    host.register_column(&column)?;
+    host.register_field(&column)?;
+    register_root(host)?;
+    // The tagged items in the root's lists are nodes of the plugin.
+    host.register_menu_entry(&entry("tags-node", "tags"), MenuPlace::Nodes(&[ITEM_TYPE]))?;
     let store = shared.store();
     for tag in &store.tags {
         shared.register_tag(tag);
     }
-    host.register_virtual_folder(&VirtualFolder {
-        id: TAG_FOLDER,
-        title: "Tags",
-        icon: TAG_ICON,
-        folder_column: true,
-        ..VirtualFolder::default()
-    })?;
-    host.register_virtual_folder(&VirtualFolder {
-        id: ALL_FOLDER,
-        title: "All tagged items",
-        icon: TAG_ICON,
-        folder_column: true,
-        ..VirtualFolder::default()
-    })?;
-    host.register_sidebar_section(&SidebarSection { id: SECTION, title: "Tags" })?;
+    host.register_node_section(SECTION, "Tags", &Address::root(ROOT))?;
     shared.publish_sidebar(&store);
     Ok(())
+}
+
+/// The root `tags://`: its node types (a tag's own comes with the tag), fields and profiles.
+fn register_root(host: Host) -> Result<(), filemar_plugin_api::Error> {
+    let count = Field { id: COUNT, title: "Items", kind: filemar_plugin_api::FieldKind::Number, ..Field::default() };
+    host.register_field(&Field { sort: true, ..count })?;
+    let path =
+        Field { id: PATH, title: "Path", kind: filemar_plugin_api::FieldKind::Path, width: 320, ..Field::default() };
+    host.register_field(&Field { sort: true, ..path })?;
+    let container = |id, label, icon| NodeType { id, label, icon, container: true, ..NodeType::default() };
+    host.register_node_type(&container(ROOT_TYPE, "Tags", TAG_ICON))?;
+    host.register_node_type(&container(ALL_TYPE, "Tagged items", TAG_ICON))?;
+    // A real file or folder (its value of the field `path`): filemar opens it as it is.
+    host.register_node_type(&NodeType { id: ITEM_TYPE, label: "Tagged item", ..NodeType::default() })?;
+    host.register_profile(&Profile {
+        id: LIST_PROFILE,
+        fields: &[COUNT],
+        view: Some(View::Details),
+        commands: &["Open", "OpenInNewTab", "OpenInNewWindow", "View(Details)", "View(List)", "Refresh"],
+        menu_bar_items: &["new-tag-tools"],
+        ..Profile::default()
+    })?;
+    // Like a folder's list, but nothing is made, pasted, renamed or deleted there: the items stay where they are.
+    let left_out = ["NewFolder", "Cut", "Paste", "PasteIntoFolder", "Rename", "Delete", "DeletePermanently"];
+    let commands: Vec<&str> = files::COMMANDS.iter().copied().filter(|c| !left_out.contains(c)).collect();
+    host.register_profile(&Profile {
+        id: ITEMS_PROFILE,
+        fields: &[COLUMN, PATH],
+        sort: filemar_plugin_api::abi::SORT_BY_LABEL,
+        group_by: "",
+        commands: &commands,
+        menu_bar_items: &["new-tag-tools"],
+        ..Profile::default()
+    })?;
+    host.register_root(&Root {
+        id: ROOT,
+        title: "Tags",
+        icon: TAG_ICON,
+        scheme: "tags",
+        separator: "/",
+        node_type: ROOT_TYPE,
+        profile: LIST_PROFILE,
+        cache: false,
+    })
 }
 
 impl Plugin for Tags {
@@ -150,16 +175,21 @@ impl Plugin for Tags {
                 let names = names.iter().map(|n| (*n).to_owned()).collect();
                 self.worker.send(Job::Folder { folder: (*folder).to_owned(), changed, names });
             }
-            &Event::Dialog { id, button, text, choice, .. } => {
-                self.dialogs.answer(&self.shared, &self.worker, id, button, text, choice);
+            &Event::Dialog { id, button, .. } => {
+                let value = event.value(dialogs::VALUE).unwrap_or_default();
+                self.dialogs.answer(&self.shared, &self.worker, id, button, value);
             }
+            &Event::JobCancelled { job } => self.shared.cancel(job),
             _ => {}
         }
     }
 
-    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
-        (request.kind == ProviderKind::Folder)
-            .then(|| views::list(&self.shared, &self.worker, request.provider, request.argument, request.path))
+    fn children(&mut self, request: &ChildrenRequest) -> Answer<Children> {
+        Answer::Now(Children::Nodes(views::children(&self.shared, &self.worker, &request.node)))
+    }
+
+    fn describe(&mut self, request: &DescribeRequest) -> Answer<Description> {
+        Answer::Now(views::describe(&self.shared, &request.node))
     }
 }
 

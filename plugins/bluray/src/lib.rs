@@ -7,7 +7,7 @@ mod icon;
 mod player;
 mod starter;
 
-use filemar_plugin_api::{Command, DriveKinds, Error, Host, Icon, Invocation, MenuItem, MenuTargets, Plugin};
+use filemar_plugin_api::{Command, DriveKinds, Error, Host, Icon, Invocation, MenuEntry, MenuPlace, Plugin};
 use player::Player;
 use starter::{Play, Starter};
 use std::path::PathBuf;
@@ -53,14 +53,8 @@ impl Plugin for BluRay {
 
 fn register(host: &Host, players: &[(Player, PathBuf)]) -> Result<(), Error> {
     let pixels = icon::disc(ICON_SIZE);
-    host.register_icon(&Icon {
-        id: "disc",
-        width: ICON_SIZE,
-        height: ICON_SIZE,
-        rgba: &pixels,
-        drive_kinds: DriveKinds::OPTICAL,
-        dark: false,
-    })?;
+    host.register_icon(&Icon { id: "disc", width: ICON_SIZE, height: ICON_SIZE, rgba: &pixels, ..Icon::default() })?;
+    host.set_drive_icon("disc", DriveKinds::OPTICAL)?;
     for (player, _) in players {
         let command = player.command();
         host.register_command(&Command {
@@ -69,13 +63,8 @@ fn register(host: &Host, players: &[(Player, PathBuf)]) -> Result<(), Error> {
             description: "Plays the Blu-ray or DVD in the drive.",
             ..Command::default()
         })?;
-        host.register_menu_item(&MenuItem {
-            id: player.menu_item(),
-            command,
-            targets: MenuTargets::DRIVES,
-            drive_kinds: DriveKinds::OPTICAL,
-            ..MenuItem::default()
-        })?;
+        let entry = MenuEntry { id: player.menu_item(), command, ..MenuEntry::default() };
+        host.register_menu_entry(&entry, MenuPlace::Drives(DriveKinds::OPTICAL))?;
     }
     Ok(())
 }

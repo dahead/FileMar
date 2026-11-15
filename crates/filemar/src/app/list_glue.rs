@@ -163,7 +163,9 @@ impl Root {
         let on_disk = l.selection_summary().virtual_entries == 0;
         Some(match cmd {
             Cmd::Copy | Cmd::OpenLinkTarget | Cmd::OpenFileLocation if !on_disk => false,
-            Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
+            Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => {
+                l.may_change_selected(crate::list::change_capability(cmd))
+            }
             Cmd::RenameMultiple => l.selected_count() > 1 && !ro,
             Cmd::Paste
             | Cmd::PasteAsLink

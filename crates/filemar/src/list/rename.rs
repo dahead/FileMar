@@ -41,7 +41,7 @@ impl FileList {
         // A plugin's node is renamed by its plugin where its type allows it.
         let node = self.is_virtual_entry(item as usize);
         if (node && !self.node_can(item as usize, filemar_plugin_api::abi::CAN_RENAME))
-            || (!node && self.is_read_only())
+            || (!node && !self.may_change_selected(filemar_plugin_api::abi::CAN_RENAME))
         {
             return;
         }

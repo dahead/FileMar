@@ -172,3 +172,18 @@ msgstr "Einen Tag mit diesem Namen gibt es schon."
 
 msgid "Pick one of the tags in the navigation pane."
 msgstr "Wählen Sie einen der Tags im Navigationsbereich."
+
+msgid "Items"
+msgstr "Elemente"
+
+msgid "Path"
+msgstr "Pfad"
+
+msgid "Tag"
+msgstr "Tag"
+
+msgid "Tagged items"
+msgstr "Getaggte Elemente"
+
+msgid "Tagged item"
+msgstr "Getaggtes Element"

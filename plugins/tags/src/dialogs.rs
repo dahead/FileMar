@@ -5,13 +5,15 @@
 use crate::shared::Shared;
 use crate::store::{COLORS, invalid_name};
 use crate::worker::{Job, Worker};
-use filemar_plugin_api::{Dialog, DialogId};
+use filemar_plugin_api::{Control, ControlKind, DialogId, Form, Level};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
 /// Most selected items whose current tags "Tags …" reads to show which tags they have.
 const READ_AT_MOST: usize = 500;
+/// The one control of each dialog: a name, or the picked entry (its index as the value).
+pub const VALUE: &str = "value";
 
 /// What an open dialog is for.
 pub enum Pending {
@@ -40,10 +42,10 @@ fn lock(open: &Open) -> std::sync::MutexGuard<'_, HashMap<DialogId, Pending>> {
     open.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Shows `dialog` and remembers what it is for. The lock is held meanwhile, so its answer finds it.
-fn show(shared: &Shared, dialog: &Dialog<'_>, pending: Pending) {
+/// Shows `form` and remembers what it is for. The lock is held meanwhile, so its answer finds it.
+fn show(shared: &Shared, form: &Form<'_>, pending: Pending) {
     let mut open = lock(&shared.dialogs);
-    match shared.host.show_dialog(dialog) {
+    match shared.host.show_form(form) {
         Ok(id) => {
             open.insert(id, pending);
         }
@@ -73,12 +75,30 @@ pub fn pick(shared: &Shared, paths: Vec<String>) {
         })
         .collect();
     choices.push(shared.host.translate("New tag …"));
-    let choices: Vec<&str> = choices.iter().map(String::as_str).collect();
     let text =
         shared.host.translate("Pick a tag to add it to the selected items, or to remove it when they all have it.");
     let title = shared.host.translate("Tags");
-    let dialog = Dialog::Choice { title: &title, text: &text, choices: &choices, selected: 0 };
-    show(shared, &dialog, Pending::Pick { paths, tags });
+    with_choice(&choices, 0, |control| {
+        show(
+            shared,
+            &Form { title: &title, text: &text, controls: &[control], ..Form::default() },
+            Pending::Pick { paths, tags },
+        );
+    });
+}
+
+/// Calls `f` with a drop-down of `labels` whose values are their indexes, `selected` picked.
+fn with_choice(labels: &[String], selected: usize, f: impl FnOnce(Control<'_>)) {
+    let values: Vec<String> = (0..labels.len()).map(|i| i.to_string()).collect();
+    let choices: Vec<(&str, &str)> = values.iter().zip(labels).map(|(v, l)| (v.as_str(), l.as_str())).collect();
+    let value = selected.to_string();
+    f(Control { id: VALUE, kind: ControlKind::Choice(&choices), value: &value, ..Control::default() });
+}
+
+/// A dialog with a text field for a name, starting with `value`.
+fn name_form(shared: &Shared, title: &str, text: &str, value: &str, placeholder: &str, pending: Pending) {
+    let field = Control { id: VALUE, value, placeholder, required: true, ..Control::default() };
+    show(shared, &Form { title, text, controls: &[field], ..Form::default() }, pending);
 }
 
 /// The dialogs the plugin's thread shows and the answers to all of them.
@@ -86,10 +106,6 @@ pub fn pick(shared: &Shared, paths: Vec<String>) {
 pub struct Dialogs;
 
 impl Dialogs {
-    fn show(&mut self, shared: &Shared, dialog: &Dialog<'_>, pending: Pending) {
-        show(shared, dialog, pending);
-    }
-
     /// Asks for a new tag's name; `paths` get the tag once it exists.
     pub fn new_tag(&mut self, shared: &Shared, paths: Vec<String>) {
         let (title, text, example) = (
@@ -97,14 +113,12 @@ impl Dialogs {
             shared.host.translate("Name of the new tag:"),
             shared.host.translate("e.g. Work"),
         );
-        let dialog = Dialog::Input { title: &title, text: &text, value: "", placeholder: &example };
-        self.show(shared, &dialog, Pending::NewName { paths });
+        name_form(shared, &title, &text, "", &example, Pending::NewName { paths });
     }
 
     pub fn rename(&mut self, shared: &Shared, tag: String) {
         let (title, text) = (shared.host.translate("Rename tag"), shared.text("New name of “{}”:", &[&tag]));
-        let dialog = Dialog::Input { title: &title, text: &text, value: &tag, placeholder: "" };
-        self.show(shared, &dialog, Pending::Rename(tag.clone()));
+        name_form(shared, &title, &text, &tag, "", Pending::Rename(tag.clone()));
     }
 
     pub fn recolor(&mut self, shared: &Shared, tag: String) {
@@ -131,40 +145,31 @@ impl Dialogs {
         };
         let buttons = [shared.host.translate("Delete"), shared.host.translate("Cancel")];
         let buttons: Vec<&str> = buttons.iter().map(String::as_str).collect();
-        self.show(shared, &Dialog::Question { title: &title, text: &text, buttons: &buttons }, Pending::Delete(tag));
+        let form = Form { title: &title, text: &text, level: Level::Warning, buttons: &buttons, ..Form::default() };
+        show(shared, &form, Pending::Delete(tag));
     }
 
     fn choose_color(&mut self, shared: &Shared, title: &str, tag: &str, selected: usize, pending: Pending) {
         let names: Vec<String> = COLORS.iter().map(|(n, _)| shared.host.translate(n)).collect();
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let text = shared.text("Color of “{}”:", &[tag]);
-        self.show(shared, &Dialog::Choice { title, text: &text, choices: &names, selected }, pending);
-    }
-
-    fn error(shared: &Shared, title: &str, text: &str) {
-        let title = shared.host.translate(title);
-        let _ = shared.host.show_dialog(&Dialog::Message {
-            title: &title,
-            text: &shared.host.translate(text),
-            error: true,
+        with_choice(&names, selected, |control| {
+            show(shared, &Form { title, text: &text, controls: &[control], ..Form::default() }, pending);
         });
     }
 
-    /// A dialog was closed (`button` `None`: cancelled). Only the default button (0) changes anything: an answer
-    /// is never taken from the text or the chosen entry alone.
-    pub fn answer(
-        &mut self,
-        shared: &Shared,
-        worker: &Worker,
-        id: DialogId,
-        button: Option<usize>,
-        text: &str,
-        choice: Option<usize>,
-    ) {
+    fn error(shared: &Shared, title: &str, text: &str) {
+        let (title, text) = (shared.host.translate(title), shared.host.translate(text));
+        let _ = shared.host.show_form(&Form { title: &title, text: &text, level: Level::Error, ..Form::default() });
+    }
+
+    /// A dialog was closed (`button` `None`: cancelled) with `value` in its control [`VALUE`]. Only the default
+    /// button (0) changes anything: an answer is never taken from the text or the chosen entry alone.
+    pub fn answer(&mut self, shared: &Shared, worker: &Worker, id: DialogId, button: Option<usize>, value: &str) {
         let Some(pending) = lock(&shared.dialogs).remove(&id) else { return };
         if button != Some(0) {
             return;
         }
+        let (text, choice) = (value, value.parse::<usize>().ok());
         match pending {
             Pending::Pick { paths, tags } => match choice {
                 Some(i) if i < tags.len() => worker.send(Job::Toggle { paths, tag: tags[i].clone() }),

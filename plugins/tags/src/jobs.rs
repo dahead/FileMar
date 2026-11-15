@@ -1,5 +1,5 @@
 //! The worker's jobs that change files: toggling a tag on items, renaming and deleting a tag everywhere the index
-//! knows it. Afterwards the index is saved, the virtual folders are read again, the folders of the changed items
+//! knows it. Afterwards the index is saved, the lists of tagged items are read again, the folders of the changed items
 //! are read again at the end of the worker's round ([`Reread`]), and the status bar says what happened – or why a
 //! file could not take its tags.
 
@@ -148,7 +148,7 @@ pub fn delete(shared: &Shared, name: &str, stop: &AtomicBool, reread: &mut Rerea
     }
 }
 
-/// Records the changed items, saves the index, reads the virtual folders again and has the items' folders read
+/// Records the changed items, saves the index, reads the lists of tagged items again and has the items' folders read
 /// again.
 fn finish(shared: &Shared, changed: &[(String, Vec<String>)], reread: &mut Reread) {
     {

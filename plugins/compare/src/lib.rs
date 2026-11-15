@@ -14,13 +14,13 @@ mod lists;
 mod texts;
 
 use filemar_plugin_api::{
-    Color, Column, Command, Event, Events, Host, Invocation, Mark, MenuBarItem, MenuBarMenu, MenuItem, MenuTargets,
-    Plugin, Setting, SettingKind,
+    Color, Command, Control, ControlKind, Event, Events, Field, Host, Invocation, Mark, MenuBarMenu, MenuEntry,
+    MenuPlace, Plugin,
 };
 use files_job::FilesJob;
 use lists::Lists;
 
-/// The column of the folder marks.
+/// The field whose column shows the folder marks.
 const COLUMN: &str = "compare";
 
 /// The commands: id, title, description.
@@ -47,15 +47,11 @@ fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
     for (id, title, description) in COMMANDS {
         host.register_command(&Command { id, title, description, ..Command::default() })?;
     }
-    host.register_menu_bar_item(&MenuBarItem { id: "lists-view", command: "lists", menu: MenuBarMenu::View })?;
-    host.register_menu_bar_item(&MenuBarItem { id: "select-edit", command: "select", menu: MenuBarMenu::Edit })?;
-    host.register_menu_item(&MenuItem {
-        id: "files-menu",
-        command: "files",
-        targets: MenuTargets::FILES,
-        ..MenuItem::default()
-    })?;
-    host.register_column(&Column {
+    let entry = |id, command| MenuEntry { id, command, ..MenuEntry::default() };
+    host.register_menu_entry(&entry("lists-view", "lists"), MenuPlace::MenuBar(MenuBarMenu::View))?;
+    host.register_menu_entry(&entry("select-edit", "select"), MenuPlace::MenuBar(MenuBarMenu::Edit))?;
+    host.register_menu_entry(&entry("files-menu", "files"), MenuPlace::Files(&[]))?;
+    host.register_field(&Field {
         id: COLUMN,
         title: "Compare",
         description: "How the item differs from the other list's folder",
@@ -63,20 +59,21 @@ fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
         sort: true,
         group: true,
         filter: true,
-        ..Column::default()
+        ..Field::default()
     })?;
     for (id, text, label, color) in MARKS {
         let mark =
             Mark { id, column: COLUMN, text, label, color: Color::rgb(color), tint_row: true, ..Mark::default() };
         host.register_mark(&mark)?;
     }
-    host.register_setting(&Setting {
+    host.define_setting(&Control {
         id: files_job::ASK,
-        kind: SettingKind::Bool,
-        title: "Ask how to compare files",
-        description: "Off: Compare files compares byte by byte right away. On: a dialog offers byte by byte or \
-                      checksums (SHA-256, SHA-1, MD5, SHA-384, SHA-512).",
-        default: "false",
+        kind: ControlKind::Check,
+        label: "Ask how to compare files",
+        hint: "Off: Compare files compares byte by byte right away. On: a dialog offers byte by byte or \
+               checksums (SHA-256, SHA-1, MD5, SHA-384, SHA-512).",
+        value: "false",
+        ..Control::default()
     })?;
     host.subscribe(Events::FOLDER | Events::TAB)
 }
@@ -99,7 +96,8 @@ impl Plugin for Compare {
 
     fn event(&mut self, event: &Event<'_>) {
         match *event {
-            Event::Dialog { id, button, choice, .. } => self.files.answered(id, button, choice),
+            Event::Dialog { id, button, .. } => self.files.answered(id, button, event.value(files_job::METHOD)),
+            Event::JobCancelled { job } => self.files.cancelled(job),
             // Only while comparing: another folder shown, a change, another tab.
             Event::Folder { folder, .. } if self.lists.comparing() => self.lists.changed(Some(folder.to_owned())),
             Event::Tab { folder, .. } if self.lists.comparing() => self.lists.changed(Some(folder.to_owned())),

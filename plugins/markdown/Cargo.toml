@@ -2,7 +2,7 @@
 # package (plugin.toml, scripts/plugins.py); its version is the one in plugin.toml.
 [package]
 name = "filemar-markdown-plugin"
-version = "1.1.0"
+version = "1.2.0"
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true

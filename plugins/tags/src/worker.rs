@@ -8,7 +8,7 @@ use crate::attrs;
 use crate::reread::{Echoes, Reread};
 use crate::shared::Shared;
 use crate::store::{Seen, Store};
-use filemar_plugin_api::{FolderData, ProgressFlags};
+use filemar_plugin_api::JobShow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
@@ -30,7 +30,7 @@ pub enum Job {
     Delete(String),
     /// Read the folders shown lately again (a tag's look changed).
     Republish,
-    /// Look at the indexed items with this tag (`None`: all of them): a virtual folder was listed.
+    /// Look at the indexed items with this tag (`None`: all of them): a tag's items were listed.
     Verify(Option<String>),
     /// Read the tags of these items and show "Tags …" for them.
     Pick(Vec<String>),
@@ -177,9 +177,10 @@ fn publish(shared: &Shared, folder: &str, found: Vec<&String>, update: impl FnOn
             shared.publish_sidebar(&store);
         }
         let mark = |name: &str| store.tag(name).map(|t| t.mark_id());
+        // filemar names an item by its full path.
         store
-            .folder_items(folder)
-            .flat_map(|(n, tags)| tags.iter().filter_map(move |t| Some((n.to_owned(), mark(t)?))))
+            .folder_entries(folder)
+            .flat_map(|(path, _, tags)| tags.iter().filter_map(move |t| Some((path.clone(), mark(t)?))))
             .collect()
     };
     if marks.is_empty() {
@@ -187,7 +188,7 @@ fn publish(shared: &Shared, folder: &str, found: Vec<&String>, update: impl FnOn
         return;
     }
     let pairs: Vec<(&str, &str)> = marks.iter().map(|(n, m)| (n.as_str(), m.as_str())).collect();
-    if let Err(e) = shared.host.set_folder_data(&FolderData { folder, marks: &pairs, status: "", cells: &[] }) {
+    if let Err(e) = shared.host.set_item_marks(folder, &pairs) {
         shared.host.warn(&format!("cannot hand over the tags of {folder}: {e}"));
     }
 }
@@ -205,20 +206,21 @@ pub fn parents(paths: &[String]) -> Vec<String> {
 
 /// Runs `each` for every path, with a progress in the status bar when there are many; stops when the user cancels it.
 pub fn for_each_path(shared: &Shared, title: &str, paths: &[String], stop: &AtomicBool, mut each: impl FnMut(&Path)) {
-    let progress = (paths.len() >= PROGRESS_FROM)
-        .then(|| shared.host.progress_start(title, ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR));
+    let show = JobShow { cancellable: true, status_bar: true };
+    let job = if paths.len() >= PROGRESS_FROM { shared.host.job_start(title, show).unwrap_or(0) } else { 0 };
+    shared.set_job(job);
     for (i, path) in paths.iter().enumerate() {
-        if stop.load(Ordering::Relaxed) || progress.is_some_and(|p| shared.host.progress_cancelled(p)) {
+        if stop.load(Ordering::Relaxed) || shared.cancelled() {
             break;
         }
         each(&PathBuf::from(path));
-        if let Some(p) = progress
-            && i % 50 == 0
-        {
-            shared.host.progress_update(p, Some(i as f32 / paths.len() as f32), path);
+        if job != 0 && i % 50 == 0 {
+            let (done, total) = (i as u64, paths.len() as u64);
+            let _ = shared.host.job_progress(job, Some(done as f64 / total as f64), done, total, path);
         }
     }
-    if let Some(p) = progress {
-        shared.host.progress_end(p);
+    shared.set_job(0);
+    if job != 0 {
+        let _ = shared.host.job_end(job);
     }
 }

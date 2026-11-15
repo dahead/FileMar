@@ -8,8 +8,8 @@ mod read;
 mod render;
 
 use filemar_plugin_api::{
-    Command, Host, Invocation, MenuItem, MenuTargets, NavTarget, Plugin, ProvideReason, ProvideRequest, Provided,
-    Provider, ProviderKind,
+    Answer, Command, FileTypes, Host, Invocation, MenuEntry, MenuPlace, NavTarget, Plugin, Preview, PreviewRequest,
+    TabContent, ViewerRequest,
 };
 use std::path::Path;
 
@@ -44,45 +44,35 @@ impl Plugin for Markdown {
         Ok(())
     }
 
-    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
-        match request.kind {
-            ProviderKind::Preview => {
-                let document = doc::build(&self.host, request.path, doc::PREVIEW).ok()?;
-                Some(Provided::Document { document, caption: String::new() })
-            }
-            // Read-only: filemar never offers saving, so a save request gets no answer.
-            ProviderKind::Viewer if request.reason != Some(ProvideReason::Save) => {
-                let tr = |text: &str| self.host.translate(text);
-                Some(match doc::build(&self.host, request.path, doc::TAB) {
-                    Ok(document) => Provided::Document { document, caption: tr("Markdown · read-only") },
-                    Err(e) => Provided::Error(tr("The file cannot be read: {}").replacen("{}", &e.to_string(), 1)),
-                })
-            }
-            _ => None,
+    fn preview(&mut self, request: &PreviewRequest<'_>) -> Answer<Preview> {
+        match doc::build(&self.host, request.path, doc::PREVIEW) {
+            Ok(document) => Answer::Now(Preview::Document { document, caption: String::new() }),
+            // filemar shows the file as it can.
+            Err(_) => Answer::Refused,
+        }
+    }
+
+    // Read-only: a document, so filemar never offers saving.
+    fn viewer(&mut self, request: &ViewerRequest<'_>) -> Answer<TabContent> {
+        let tr = |text: &str| self.host.translate(text);
+        match doc::build(&self.host, request.path, doc::TAB) {
+            Ok(document) => Answer::Now(TabContent::Document { document, caption: tr("Markdown · read-only") }),
+            Err(e) => Answer::Error(tr("The file cannot be read: {}").replacen("{}", &e.to_string(), 1)),
         }
     }
 }
 
 fn register(host: &Host) -> Result<(), filemar_plugin_api::Error> {
-    let preview =
-        Provider { id: "markdown", kind: ProviderKind::Preview, extensions: EXTENSIONS, ..Provider::default() };
-    host.register_provider(&preview)?;
-    let viewer =
-        Provider { id: "markdown-tab", kind: ProviderKind::Viewer, extensions: EXTENSIONS, ..Provider::default() };
-    host.register_provider(&viewer)?;
+    host.register_preview_provider(&FileTypes { id: "markdown", extensions: EXTENSIONS }, false)?;
+    host.register_viewer_provider(&FileTypes { id: "markdown-tab", extensions: EXTENSIONS })?;
     host.register_command(&Command {
         id: OPEN_TAB,
         title: "Open in new tab",
         description: "Opens the Markdown file in a tab of its own.",
         ..Command::default()
     })?;
-    host.register_menu_item(&MenuItem {
-        id: "open-tab-menu",
-        command: OPEN_TAB,
-        targets: MenuTargets::FILES,
-        extensions: EXTENSIONS,
-        ..MenuItem::default()
-    })
+    let entry = MenuEntry { id: "open-tab-menu", command: OPEN_TAB, ..MenuEntry::default() };
+    host.register_menu_entry(&entry, MenuPlace::Files(EXTENSIONS))
 }
 
 /// Whether `path` names a file with one of [`EXTENSIONS`] (in any case).

@@ -23,8 +23,8 @@ impl Root {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
         let paths = list.selected_paths();
-        // Items inside a ZIP file can only be copied (they are extracted first).
-        let cut = cut && !list.is_read_only();
+        // Items inside a ZIP file can only be copied (they are extracted first); a plugin's level says what it allows.
+        let cut = cut && list.may_change_selected(filemar_plugin_api::abi::CAN_MOVE);
         let shown = list.folder().to_path_buf();
         self.put_on_clipboard(paths, cut, shown, window, cx);
     }

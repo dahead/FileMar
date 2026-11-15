@@ -4,7 +4,7 @@
 //! the worker stops and joins the thread (the host table is invalid after the plugin is dropped).
 
 use crate::scan::{self, Cache, Cells};
-use filemar_plugin_api::{FolderData, Host};
+use filemar_plugin_api::{Host, Value};
 use std::collections::{HashSet, VecDeque};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -161,21 +161,29 @@ impl Reader {
     /// Hands the cells of `folder` to filemar; a folder without media facts gets no data (the columns only show
     /// where there are facts), and loses what it had.
     fn publish(&mut self, folder: &str, cells: &Cells) {
-        let triples = scan::triples(cells);
-        if triples.is_empty() {
+        let [dimensions, durations] = scan::values(Path::new(folder), cells);
+        if dimensions.is_empty() && durations.is_empty() {
             if self.sent.remove(folder) {
                 let _ = self.host.clear_folder_data(Some(folder));
             }
             return;
         }
-        let data = FolderData { folder, marks: &[], cells: &triples, status: "" };
-        match self.host.set_folder_data(&data) {
+        let sent = self
+            .host
+            .set_item_values(folder, crate::DIMENSIONS, &borrow(&dimensions))
+            .and_then(|()| self.host.set_item_values(folder, crate::DURATION, &borrow(&durations)));
+        match sent {
             Ok(()) => {
                 self.sent.insert(folder.to_owned());
             }
             Err(e) => self.host.warn(&format!("cannot hand over the media facts of {folder}: {e}")),
         }
     }
+}
+
+/// `(full path, text)` pairs as the values of a field.
+fn borrow<'a>(texts: &'a [(String, &str)]) -> Vec<(&'a str, Value)> {
+    texts.iter().map(|(path, text)| (path.as_str(), Value::from(*text))).collect()
 }
 
 #[cfg(test)]

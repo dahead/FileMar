@@ -4,14 +4,10 @@
 use crate::saved::Saved;
 use crate::scan::Options;
 use crate::scan::pattern::Patterns;
-use filemar_plugin_api::{Host, Setting, SettingKind};
+use filemar_plugin_api::{Address, Control, ControlKind, Host};
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-
-/// The virtual folder of the result and its column.
-pub const FOLDER: &str = "result";
-pub const COLUMN: &str = "group";
 
 /// Setting ids.
 const MIN_SIZE: &str = "min-size";
@@ -23,6 +19,9 @@ pub struct Shared {
     saved: Mutex<Option<Saved>>,
     /// A search runs.
     pub running: AtomicBool,
+    /// The job of the running search (0: none) and whether the user cancelled it.
+    job: AtomicU64,
+    cancelled: AtomicBool,
     /// The plugin unloads: the search stops.
     pub stop: AtomicBool,
     /// A look at the result's files runs (`view::check_later`), and its thread (the last one, to be joined).
@@ -37,6 +36,8 @@ impl Shared {
             host,
             saved: Mutex::new(saved),
             running: AtomicBool::new(false),
+            job: AtomicU64::new(0),
+            cancelled: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             checking: AtomicBool::new(false),
             checker: Mutex::default(),
@@ -58,9 +59,27 @@ impl Shared {
         }
     }
 
-    /// The path of the result's virtual folder.
+    /// The path of the root of the result.
     pub fn folder(&self) -> String {
-        self.host.virtual_path(FOLDER, "")
+        self.host.node_path(&Address::root(crate::view::ROOT)).unwrap_or_default()
+    }
+
+    /// The search runs as the job `job`; 0: it ended.
+    pub fn set_job(&self, job: u64) {
+        self.cancelled.store(false, Ordering::Release);
+        self.job.store(job, Ordering::Release);
+    }
+
+    /// The user cancelled the job `job`.
+    pub fn cancel(&self, job: u64) {
+        if job != 0 && self.job.load(Ordering::Acquire) == job {
+            self.cancelled.store(true, Ordering::Release);
+        }
+    }
+
+    /// The user cancelled the search.
+    pub fn cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
     }
 
     /// `text` translated, its `{}` replaced by `args` in turn.
@@ -99,26 +118,27 @@ impl Shared {
 
     pub fn register_settings(&self) -> Result<(), filemar_plugin_api::Error> {
         let host = &self.host;
-        host.register_setting(&Setting {
+        host.define_setting(&Control {
             id: MIN_SIZE,
-            kind: SettingKind::Number { min: 0.0, max: 1_000_000_000.0 },
-            title: "Smallest file size (KB)",
-            description: "Smaller files are not compared; empty files never are",
-            default: "0",
+            kind: ControlKind::Number { range: Some((0.0, 1_000_000_000.0)) },
+            label: "Smallest file size (KB)",
+            hint: "Smaller files are not compared; empty files never are",
+            value: "0",
+            ..Control::default()
         })?;
-        host.register_setting(&Setting {
+        host.define_setting(&Control {
             id: HIDDEN,
-            kind: SettingKind::Bool,
-            title: "Include hidden files and folders",
-            description: "",
-            default: "false",
+            kind: ControlKind::Check,
+            label: "Include hidden files and folders",
+            value: "false",
+            ..Control::default()
         })?;
-        host.register_setting(&Setting {
+        host.define_setting(&Control {
             id: SKIP,
-            kind: SettingKind::Text,
-            title: "Skip these names",
-            description: "Files and folders to leave out, separated by ;  – * and ? are wildcards (node_modules;*.tmp)",
-            default: "",
+            kind: ControlKind::Text,
+            label: "Skip these names",
+            hint: "Files and folders to leave out, separated by ;  – * and ? are wildcards (node_modules;*.tmp)",
+            ..Control::default()
         })
     }
 

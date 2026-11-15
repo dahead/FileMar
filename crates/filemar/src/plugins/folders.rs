@@ -228,7 +228,8 @@ impl FolderCache {
                         *name = rest.to_owned();
                         true
                     }
-                    None => false,
+                    // A node that stands for a real file is looked up by that file's full path.
+                    None => Path::new(name).is_absolute(),
                 });
             }
             pairs
@@ -429,6 +430,18 @@ mod tests {
         // What a list looks an entry up by: what follows the level in its address.
         assert!(marked("x.txt") && marked("deep/y") && marked("%2E%2E"));
         assert_eq!(marks.entries(), 3, "a bare id and an entry of another level name nothing");
+    }
+
+    #[test]
+    fn a_node_of_a_level_that_stands_for_a_real_file_is_marked_by_its_full_path() {
+        let (view, mut cache) = (view(), FolderCache::default());
+        let level = filemar_core::chain::path("tags", "fs", &["a"]);
+        let real = if cfg!(windows) { r"C:\w\x.txt" } else { "/w/x.txt" };
+        let marks = vec![(real.to_owned(), "red".to_owned()), ("x.txt".to_owned(), "red".to_owned())];
+        cache.update("tags", level.clone(), FolderPart::Marks(marks), &view);
+        let marks = cache.get(Path::new(&level)).unwrap();
+        assert!(marks.marks("tags", "c", real).next().is_some());
+        assert_eq!(marks.entries(), 1, "a bare name names nothing");
     }
 
     #[test]

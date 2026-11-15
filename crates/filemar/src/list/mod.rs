@@ -63,6 +63,7 @@ pub use plugin_info::{Budget, MAX_REPLY_TEXT, TooLarge, path_text};
 pub use search::Scope;
 #[allow(unused_imports)]
 pub use show::StatusText;
+pub use summary::change_capability;
 #[allow(unused_imports)]
 pub use vfs_message::BenchLevel;
 

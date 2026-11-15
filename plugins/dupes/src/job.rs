@@ -4,7 +4,7 @@
 use crate::saved::Saved;
 use crate::scan::{self, Cancelled, Stage};
 use crate::shared::Shared;
-use filemar_plugin_api::{ListRef, NavTarget, Pane, ProgressFlags, TabAction};
+use filemar_plugin_api::{JobShow, ListRef, NavTarget, Pane};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread::JoinHandle;
@@ -34,13 +34,13 @@ pub fn start(shared: &Arc<Shared>, roots: Vec<String>) -> Option<JoinHandle<()>>
     }
 }
 
-fn describe(shared: &Shared, stage: Stage) -> (Option<f32>, String) {
+fn describe(shared: &Shared, stage: Stage) -> (Option<f64>, String) {
     match stage {
         Stage::Reading { files } => {
             (None, shared.count(files, "Reading folders: 1 file", "Reading folders: {} files", &[]))
         }
         Stage::Comparing { done, total } => {
-            let fraction = if total == 0 { 0.0 } else { (done as f32 / total as f32).min(1.0) };
+            let fraction = if total == 0 { 0.0 } else { (done as f64 / total as f64).min(1.0) };
             let (done, total) = (shared.size(done), shared.size(total));
             (Some(fraction), shared.text("Comparing contents: {} of {}", &[&done, &total]))
         }
@@ -49,23 +49,25 @@ fn describe(shared: &Shared, stage: Stage) -> (Option<f32>, String) {
 
 fn run(shared: &Shared, roots: Vec<String>) {
     let host = &shared.host;
-    let progress = host.progress_start(
-        &shared.text("Finding duplicates", &[]),
-        ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR,
-    );
+    let show = JobShow { cancellable: true, status_bar: true };
+    let job = host.job_start(&shared.text("Finding duplicates", &[]), show).unwrap_or(0);
+    shared.set_job(job);
     let mut last: Option<Instant> = None;
     let found = scan::find(&roots, &shared.options(), &mut |stage| {
-        if shared.stop.load(Ordering::Relaxed) || host.progress_cancelled(progress) {
+        if shared.stop.load(Ordering::Relaxed) || shared.cancelled() {
             return false;
         }
-        if last.is_none_or(|t| t.elapsed() >= UPDATE) {
+        if job != 0 && last.is_none_or(|t| t.elapsed() >= UPDATE) {
             last = Some(Instant::now());
             let (fraction, text) = describe(shared, stage);
-            host.progress_update(progress, fraction, &text);
+            let _ = host.job_progress(job, fraction, 0, 0, &text);
         }
         true
     });
-    host.progress_end(progress);
+    shared.set_job(0);
+    if job != 0 {
+        let _ = host.job_end(job);
+    }
     match found {
         Err(Cancelled) if shared.stop.load(Ordering::Relaxed) => {}
         Err(Cancelled) => host.show_status(&shared.text("The search for duplicates was cancelled.", &[]), false),
@@ -102,12 +104,11 @@ fn show(shared: &Shared, found: bool) {
     let shown = windows.iter().find_map(|w| w.tabs.iter().find(|t| t.folder == folder).map(|t| (w, t)));
     let showing = shown.is_some() || windows.iter().any(|w| w.second_folder.as_deref() == Some(folder.as_str()));
     if showing {
-        let _ = host.refresh(Some(&folder));
+        crate::view::changed(shared);
     }
     match shown {
         Some((window, tab)) => {
-            let list = ListRef { window: &window.id, tab: tab.id, pane: Pane::Tab };
-            let _ = host.tab_action(&list, &TabAction::Activate);
+            let _ = host.tab_activate(&ListRef { window: &window.id, tab: tab.id, pane: Pane::Tab });
         }
         None if found && !showing => {
             if let Err(e) = host.navigate(&folder, NavTarget::NewTab, None) {

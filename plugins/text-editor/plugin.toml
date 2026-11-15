@@ -1,10 +1,10 @@
 id = "text-editor"
 name = "Text editor"
-version = "1.1.0"
+version = "1.2.0"
 author = "filemar"
 description = "Opens a text file (.txt) in a tab of its own, from the address bar or with \"Open in new tab\" in its context menu: read-only at first; after switching on editing in the tab, the text can be changed and saved."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/text-editor.json"
-api = "0.8"
+api = "0.9"
 library = "filemar_text_editor"
 platforms = ["linux", "windows"]

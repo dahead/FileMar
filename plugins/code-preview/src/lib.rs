@@ -11,7 +11,7 @@ mod read;
 mod table;
 
 use filemar_plugin_api::{
-    DocLine, Document, Host, LineStyle, Plugin, ProvideRequest, Provided, Provider, ProviderKind, SpanStyle,
+    Answer, DocLine, Document, FileTypes, Host, LineStyle, Plugin, Preview, PreviewRequest, SpanStyle,
 };
 use std::path::Path;
 
@@ -32,24 +32,24 @@ impl Plugin for CodePreview {
         let mut extensions: Vec<&str> = vec!["json", "csv", "tsv", "zip"];
         extensions.extend(highlight::extensions().filter(|e| !extensions.contains(e)).collect::<Vec<_>>());
         extensions.extend_from_slice(HEX_EXTENSIONS);
-        let provider =
-            Provider { id: "code", kind: ProviderKind::Preview, extensions: &extensions, ..Provider::default() };
-        host.register_provider(&provider).map_err(|e| e.to_string())?;
+        let types = FileTypes { id: "code", extensions: &extensions };
+        host.register_preview_provider(&types, false).map_err(|e| e.to_string())?;
         Ok(CodePreview { host })
     }
 
-    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
-        if request.kind != ProviderKind::Preview {
-            return None;
-        }
+    fn preview(&mut self, request: &PreviewRequest<'_>) -> Answer<Preview> {
         let path = Path::new(request.path);
-        let ext = request.extension;
-        let (lines, wrap, caption) = match ext {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+        let (lines, wrap, caption) = match ext.as_str() {
             "zip" => self.zip(path),
-            _ if HEX_EXTENSIONS.contains(&ext) => self.hex(path),
-            _ => self.text(path, ext)?,
+            ext if HEX_EXTENSIONS.contains(&ext) => self.hex(path),
+            // Binary content: filemar decides what to show.
+            ext => match self.text(path, ext) {
+                Some(text) => text,
+                None => return Answer::Refused,
+            },
         };
-        Some(Provided::Document { document: Document { lines, wrap }, caption })
+        Answer::Now(Preview::Document { document: Document { lines, wrap }, caption })
     }
 }
 

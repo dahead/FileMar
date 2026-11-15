@@ -1,10 +1,10 @@
 id = "compare"
 name = "Compare"
-version = "1.0.0"
+version = "1.1.0"
 author = "filemar"
 description = "Compares the folders of the two lists – marks what is only on one side, newer, older or different, with totals in the status bar and Select differences – and two files, byte by byte or by checksums."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/compare.json"
-api = "0.8"
+api = "0.9"
 library = "filemar_compare"
 platforms = ["linux", "windows"]

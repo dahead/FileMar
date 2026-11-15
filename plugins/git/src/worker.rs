@@ -4,7 +4,7 @@
 
 use crate::safe;
 use crate::status::{self, FolderStatus};
-use filemar_plugin_api::{FolderData, Host};
+use filemar_plugin_api::Host;
 use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -98,9 +98,13 @@ fn publish(host: Host, folder: &str, stop: &AtomicBool) {
             items.entry(name).or_insert(state);
         }
     }
-    let marks: Vec<(&str, &str)> = items.iter().map(|(name, state)| (name.as_str(), state.id())).collect();
+    // filemar names an item by its full path.
+    let base = Path::new(folder);
+    let paths: Vec<(String, &str)> =
+        items.iter().map(|(name, state)| (base.join(name).to_string_lossy().into_owned(), state.id())).collect();
+    let marks: Vec<(&str, &str)> = paths.iter().map(|(path, mark)| (path.as_str(), *mark)).collect();
     let text = status_text(host, &status);
-    if let Err(e) = host.set_folder_data(&FolderData { folder, marks: &marks, status: &text, cells: &[] }) {
+    if let Err(e) = host.set_item_marks(folder, &marks).and_then(|()| host.set_folder_status(folder, &text)) {
         host.warn(&format!("cannot hand over the Git state of {folder}: {e}"));
     }
 }

@@ -1,10 +1,10 @@
 id = "tags"
 name = "File tags"
-version = "1.2.0"
+version = "1.3.0"
 author = "filemar"
 description = "Tags files and folders with colored tags that travel with them (stored in the files), shows them as colored marks, sorts, groups and filters by them and lists every tagged item in the navigation pane."
 url = "https://codeberg.org/dahead/FileMar"
 update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/tags.json"
-api = "0.8"
+api = "0.9"
 library = "filemar_tags"
 platforms = ["linux", "windows"]
