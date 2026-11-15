@@ -2,6 +2,7 @@
 //! attributes of hundreds of entries per call – no per-file system calls (see `docs/spike.md`).
 
 use super::util::{OwnedHandle, wide_path};
+use crate::windows::util::{WinIo, win32_error};
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
 use std::ffi::{OsStr, OsString};
@@ -64,7 +65,8 @@ fn open(path: &Path, access: u32, flags: u32) -> io::Result<OwnedHandle> {
             windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES(flags),
             None,
         )
-    }?;
+    }
+    .io()?;
     Ok(OwnedHandle(handle))
 }
 
@@ -121,7 +123,7 @@ impl DirReader for WindowsDirReader {
                 if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     return Ok(());
                 }
-                return Err(e.into());
+                return Err(win32_error(&e));
             }
             let buf: &[u8] = unsafe { std::slice::from_raw_parts(storage.as_ptr().cast(), DIR_BUFFER_BYTES) };
             let mut at = 0usize;

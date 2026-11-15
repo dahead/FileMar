@@ -4,6 +4,7 @@
 //! filemar writes them into a temporary folder and handles them like dropped or pasted files (always a copy).
 
 use super::data::{registered, with_hglobal};
+use crate::windows::util::WinIo;
 use filemar_core::naming::NameRules;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
@@ -129,7 +130,7 @@ fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path, si
         tymed: (TYMED_HGLOBAL.0 | TYMED_ISTREAM.0 | TYMED_ISTORAGE.0) as u32,
     };
     // SAFETY: the FORMATETC is fully initialized; on success we own the medium and release it below.
-    let mut medium = unsafe { data.GetData(&request) }.map_err(io::Error::other)?;
+    let mut medium = unsafe { data.GetData(&request) }.io()?;
     let result = (|| -> io::Result<()> {
         if medium.tymed == TYMED_HGLOBAL.0 as u32 {
             // SAFETY: `tymed` says the union holds an HGLOBAL, valid while the medium lives.
@@ -155,7 +156,7 @@ fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path, si
                 let mut read = 0u32;
                 // SAFETY: `buf` is writable for its length; `read` receives the byte count.
                 let hr = unsafe { stream.Read(buf.as_mut_ptr().cast(), buf.len() as u32, Some(&mut read)) };
-                hr.ok().map_err(io::Error::other)?;
+                hr.ok().io()?;
                 if read == 0 {
                     break;
                 }
@@ -170,9 +171,9 @@ fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path, si
             let mode = STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE;
             // SAFETY: plain COM calls with valid arguments; the new storage is committed before it is released.
             unsafe {
-                let dest = StgCreateDocfile(&name, mode, None).map_err(io::Error::other)?;
-                source.CopyTo(None, None, &dest).map_err(io::Error::other)?;
-                dest.Commit(STGC_DEFAULT.0 as u32).map_err(io::Error::other)?;
+                let dest = StgCreateDocfile(&name, mode, None).io()?;
+                source.CopyTo(None, None, &dest).io()?;
+                dest.Commit(STGC_DEFAULT.0 as u32).io()?;
             }
             Ok(())
         } else {

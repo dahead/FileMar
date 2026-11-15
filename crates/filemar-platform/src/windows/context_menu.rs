@@ -9,6 +9,7 @@
 use super::pidl::FolderItems;
 use super::util::{Ole, wide_shell};
 use crate::ParentWindow;
+use crate::windows::util::{WinIo, win32_error};
 use std::cell::RefCell;
 use std::io;
 use std::path::PathBuf;
@@ -103,7 +104,8 @@ impl Owner {
         // SAFETY: the class is registered; all strings are static.
         let hwnd = unsafe {
             CreateWindowExW(WS_EX_TOOLWINDOW, CLASS_NAME, w!(""), WS_POPUP, at.0, at.1, 0, 0, None, None, None, None)
-        }?;
+        }
+        .io()?;
         Ok(Self(hwnd))
     }
 }
@@ -136,10 +138,10 @@ fn run(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32), keys: Keys) -> i
     let owner = Owner::new(at)?;
     let menu: IContextMenu = items.context_menu(owner.0)?;
     // SAFETY: plain menu creation; owned by `Popup`.
-    let popup = Popup(unsafe { CreatePopupMenu() }?);
+    let popup = Popup(unsafe { CreatePopupMenu() }.io()?);
     let flags = CMF_NORMAL | if keys.shift { CMF_EXTENDEDVERBS } else { 0 };
     // SAFETY: valid menu handle and id range.
-    unsafe { menu.QueryContextMenu(popup.0, 0, FIRST_ID, LAST_ID, flags) }.ok()?;
+    unsafe { menu.QueryContextMenu(popup.0, 0, FIRST_ID, LAST_ID, flags) }.ok().io()?;
     let messages = match menu.cast::<IContextMenu3>() {
         Ok(menu3) => Some(MenuMessages::V3(menu3)),
         Err(_) => menu.cast::<IContextMenu2>().ok().map(MenuMessages::V2),
@@ -256,7 +258,7 @@ fn invoke(
     // SAFETY: `info` is a valid CMINVOKECOMMANDINFOEX (its prefix is a CMINVOKECOMMANDINFO, `cbSize` tells the
     // handler which one it is); the directory string outlives the call.
     match unsafe { menu.InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>()) } {
-        Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(e.into()),
+        Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(win32_error(&e)),
         _ => Ok(()),
     }
 }

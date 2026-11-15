@@ -1,6 +1,7 @@
 //! Read-only and hidden flags and the three times of items (Set attributes and its undo). A symbolic link
 //! or junction is changed itself, not its target, like Explorer's properties do.
 
+use crate::windows::util::WinIo;
 use filemar_core::file_ops::attrs::{AttrChange, AttrState, Attributes, HIDDEN, READONLY};
 use std::fs::{FileTimes, OpenOptions};
 use std::io;
@@ -69,7 +70,7 @@ impl Attributes for WindowsAttributes {
                 let value = FILE_FLAGS_AND_ATTRIBUTES(if new == 0 { FILE_ATTRIBUTE_NORMAL.0 } else { new });
                 let wide = super::util::wide_path(path);
                 // SAFETY: `wide` is a NUL-terminated UTF-16 path that lives for the call.
-                unsafe { SetFileAttributesW(PCWSTR(wide.as_ptr()), value) }.map_err(io::Error::from)?;
+                unsafe { SetFileAttributesW(PCWSTR(wide.as_ptr()), value) }.io()?;
             }
         }
         Ok(())

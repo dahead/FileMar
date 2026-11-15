@@ -2,6 +2,7 @@
 //! (drag source) and context menus.
 
 use super::util::wide_shell;
+use crate::windows::util::WinIo;
 use std::io;
 use std::mem::ManuallyDrop;
 use std::path::PathBuf;
@@ -45,12 +46,13 @@ impl FolderItems {
             let mut pidl = std::ptr::null_mut();
             // SAFETY: `name` is NUL-terminated and outlives the call; `pidl` receives a shell allocation that is
             // owned by `Pidl` from here on.
-            unsafe { SHParseDisplayName(PCWSTR(name.as_ptr()), None, &mut pidl, 0, None) }?;
+            unsafe { SHParseDisplayName(PCWSTR(name.as_ptr()), None, &mut pidl, 0, None) }.io()?;
             pidls.push(Pidl(pidl));
         }
         let one_folder = paths.iter().all(|p| p.parent() == paths[0].parent());
         // SAFETY: the PIDL is valid (parsed above); the returned folder is a counted COM reference.
-        let folder = if one_folder { Some(unsafe { SHBindToParent::<IShellFolder>(pidls[0].0, None) }?) } else { None };
+        let folder =
+            if one_folder { Some(unsafe { SHBindToParent::<IShellFolder>(pidls[0].0, None) }.io()?) } else { None };
         Ok(Self { folder, pidls })
     }
 
@@ -72,15 +74,15 @@ impl FolderItems {
         if let Some(folder) = &self.folder {
             let children = self.children();
             // SAFETY: the child PIDLs stay valid during the call (they point into `self.pidls`).
-            return Ok(unsafe { folder.GetUIObjectOf::<IDataObject>(owner, &children, None) }?);
+            return unsafe { folder.GetUIObjectOf::<IDataObject>(owner, &children, None) }.io();
         }
         // `SHCreateDataObject` over the desktop with absolute IDs has no file list (`CF_HDROP`) to give: a shell item
         // array of the items makes the data object Explorer gives its search results.
         let absolute = self.absolute();
         // SAFETY: the absolute PIDLs stay valid during the calls; the array and the object are counted references.
         unsafe {
-            let array: IShellItemArray = SHCreateShellItemArrayFromIDLists(&absolute)?;
-            Ok(array.BindToHandler::<_, IDataObject>(None, &BHID_DataObject)?)
+            let array: IShellItemArray = SHCreateShellItemArrayFromIDLists(&absolute).io()?;
+            array.BindToHandler::<_, IDataObject>(None, &BHID_DataObject).io()
         }
     }
 
@@ -90,19 +92,19 @@ impl FolderItems {
         if let Some(folder) = &self.folder {
             let children = self.children();
             // SAFETY: the child PIDLs stay valid during the call (they point into `self.pidls`).
-            return Ok(unsafe { folder.GetUIObjectOf::<IContextMenu>(owner, &children, None) }?);
+            return unsafe { folder.GetUIObjectOf::<IContextMenu>(owner, &children, None) }.io();
         }
         // SAFETY: the first PIDL is valid; the folder and its association object are counted COM references.
         let association = unsafe {
             let mut last = std::ptr::null_mut();
-            let parent: IShellFolder = SHBindToParent(self.pidls[0].0, Some(&mut last))?;
+            let parent: IShellFolder = SHBindToParent(self.pidls[0].0, Some(&mut last)).io()?;
             parent.GetUIObjectOf::<IQueryAssociations>(owner, &[last.cast_const()], None).ok()
         };
         let mut absolute: Vec<*mut ITEMIDLIST> = self.pidls.iter().map(|pidl| pidl.0).collect();
         let mut menu = DEFCONTEXTMENU {
             hwnd: owner,
             // SAFETY: plain call; the desktop folder is a counted COM reference.
-            psf: ManuallyDrop::new(Some(unsafe { SHGetDesktopFolder() }?)),
+            psf: ManuallyDrop::new(Some(unsafe { SHGetDesktopFolder() }.io()?)),
             cidl: absolute.len() as u32,
             apidl: absolute.as_mut_ptr(),
             punkAssociationInfo: ManuallyDrop::new(association.and_then(|a| a.cast::<IUnknown>().ok())),
@@ -115,6 +117,6 @@ impl FolderItems {
             ManuallyDrop::drop(&mut menu.psf);
             ManuallyDrop::drop(&mut menu.punkAssociationInfo);
         }
-        Ok(created?)
+        created.io()
     }
 }

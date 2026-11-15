@@ -1,6 +1,7 @@
 //! Shell links (`.lnk`, "Create shortcut") and "Open in terminal" (Windows Terminal, else PowerShell).
 
 use super::util::ensure_com;
+use crate::windows::util::WinIo;
 use std::io;
 use std::path::{Path, PathBuf};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile, STGM_READ};
@@ -12,13 +13,13 @@ pub fn create_shortcut(target: &Path, link: &Path) -> io::Result<()> {
     ensure_com();
     // SAFETY: plain COM calls on interfaces created here; the strings outlive the calls.
     unsafe {
-        let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-        shell_link.SetPath(&HSTRING::from(target.as_os_str()))?;
+        let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).io()?;
+        shell_link.SetPath(&HSTRING::from(target.as_os_str())).io()?;
         if let Some(dir) = target.parent() {
-            shell_link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
+            shell_link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str())).io()?;
         }
-        let file: IPersistFile = shell_link.cast()?;
-        file.Save(&HSTRING::from(link.as_os_str()), true)?;
+        let file: IPersistFile = shell_link.cast().io()?;
+        file.Save(&HSTRING::from(link.as_os_str()), true).io()?;
     }
     Ok(())
 }

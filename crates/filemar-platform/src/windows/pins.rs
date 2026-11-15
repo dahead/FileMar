@@ -4,6 +4,7 @@
 //! offers the verb (older systems, other verb names), all its folders are returned.
 
 use super::util::{ensure_com, wide_shell};
+use crate::windows::util::WinIo;
 use std::io;
 use std::path::{Path, PathBuf};
 use windows::Win32::System::Com::CoTaskMemFree;
@@ -67,7 +68,7 @@ pub fn set_pinned(path: &Path, pin: bool) -> io::Result<()> {
     let wide = wide_shell(path);
     // SAFETY: the shell item is created from a NUL-terminated path; the menu and its command are used while alive.
     unsafe {
-        let item = SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(wide.as_ptr()), None)?;
+        let item = SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(wide.as_ptr()), None).io()?;
         let invoked = with_verb(&item, verb, |menu, offset| {
             // The verb is passed as MAKEINTRESOURCE(offset): an integer in the pointer field.
             let info = CMINVOKECOMMANDINFO {
@@ -79,7 +80,7 @@ pub fn set_pinned(path: &Path, pin: bool) -> io::Result<()> {
             menu.InvokeCommand(&info)
         });
         match invoked {
-            Some(result) => result.map_err(io::Error::from),
+            Some(result) => result.io(),
             None => Err(io::Error::new(io::ErrorKind::Unsupported, "Explorer offers no such command for this folder")),
         }
     }

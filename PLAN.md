@@ -230,7 +230,7 @@ needs it.
 - [x] `ad7d81b` Drop filemar's own manifest: GPUI embeds one, two `RT_MANIFEST` resources fail the link (CVT1100).
 - [x] `8583ff2` + `f9bdd47` Maximize / restore toggles with one click (filemar toggles itself, GPUI's `zoom_window`
   only maximizes on Windows); status bar double click; self-test with real input (`windows/input.rs`, `checks/snap.rs`).
-- [ ] `2a62b93` Windows errors as their text instead of an HRESULT ("os error -2147024891"): every conversion goes
+- [x] `2a62b93` Windows errors as their text instead of an HRESULT ("os error -2147024891"): every conversion goes
   through `win32_error`.
 - [x] `9032f51` A copy onto a file in the way no longer deletes that file (`CopyFileEx` HRESULT → `AlreadyExists`);
   port together with the copy engine `941b65c`, never without it.

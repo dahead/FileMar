@@ -9,6 +9,7 @@
 use super::virtual_files::{self, Virtual};
 use super::{data, hdrop_global};
 use crate::NativeWindow;
+use crate::windows::util::WinIo;
 use raw_window_handle::RawWindowHandle;
 use std::cell::RefCell;
 use std::io;
@@ -148,11 +149,11 @@ impl IDropTarget_Impl for Wrapper_Impl {
 /// incoming COM calls (writing them inside `Drop` froze the window for a large drop). The source's data object
 /// reaches the worker as an agile reference. Returns the items that failed, or the error that stopped all.
 fn write_in_background(original: &IDataObject, dir: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
-    let agile = AgileReference::new(original).map_err(io::Error::other)?;
+    let agile = AgileReference::new(original).io()?;
     let dir = dir.to_path_buf();
     let worker = std::thread::Builder::new().name("virtual-files".into()).spawn(move || {
         crate::windows::util::ensure_com();
-        let data = agile.resolve().map_err(io::Error::other)?;
+        let data = agile.resolve().io()?;
         virtual_files::write(&data, &dir)
     })?;
     let thread = HANDLE(worker.as_raw_handle());

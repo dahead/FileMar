@@ -3,6 +3,7 @@
 //! USB stick can be pulled afterwards; a disc tray opens. Volumes in use cannot be locked: the error says so.
 
 use super::util::{OwnedHandle, wide};
+use crate::windows::util::WinIo;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -37,7 +38,8 @@ pub fn eject(path: &Path) -> io::Result<()> {
             FILE_FLAGS_AND_ATTRIBUTES(0),
             None,
         )
-    }?;
+    }
+    .io()?;
     let handle = OwnedHandle(handle);
     // Open files keep the volume busy for a moment after they are closed: try a few times.
     let mut locked = Err(io::Error::other(""));
@@ -59,6 +61,6 @@ pub fn eject(path: &Path) -> io::Result<()> {
 fn control(handle: &OwnedHandle, code: u32, input: Option<&[u8]>) -> io::Result<()> {
     let (ptr, len) = input.map_or((None, 0), |i| (Some(i.as_ptr().cast()), i.len() as u32));
     let mut returned = 0u32;
-    unsafe { DeviceIoControl(handle.0, code, ptr, len, None, 0, Some(&raw mut returned), None) }?;
+    unsafe { DeviceIoControl(handle.0, code, ptr, len, None, 0, Some(&raw mut returned), None) }.io()?;
     Ok(())
 }
