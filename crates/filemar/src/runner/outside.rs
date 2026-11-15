@@ -38,8 +38,9 @@ pub fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let existing = recent_id.as_deref().filter(|_| !new_window).and_then(|id| Windows::get(cx).handle_of(id));
     let handle: Option<WindowHandle<crate::app::Root>> = existing.or_else(|| {
         let bundle = TabBundle::single(&folder);
-        let near = recent_id.as_deref().and_then(|id| Windows::get(cx).list.iter().find(|w| w.id == id));
-        let session = windows::open::near_session(bundle, near.map(|w| w.bounds), None);
+        let windows = Windows::get(cx);
+        let near = recent_id.as_deref().and_then(|id| windows.list.iter().find(|w| w.id == id));
+        let session = windows::open::near_session(bundle, near.map(|w| w.bounds), None, windows.positions_known);
         windows::open_window(session, cx)
     });
     let Some(handle) = handle else { return };

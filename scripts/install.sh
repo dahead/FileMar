@@ -10,7 +10,7 @@
 #   --user | --system   where to install (default: --user, or --system when run as root)
 #   --prefix DIR        install below DIR instead (bin/, share/applications/, share/icons/)
 #   --binary FILE       the filemar program to install (default: ./filemar next to this script)
-#   --uninstall         remove filemar from the chosen place
+#   --uninstall         remove filemar from the chosen place, and its autostart and folder association
 #   --no-deps           skip the check for the system libraries filemar loads at run time
 set -euo pipefail
 
@@ -71,7 +71,25 @@ refresh_caches() {
     fi
 }
 
+# What filemar's settings set up for the user running this: the autostart entry and "Open folders with filemar"
+# (filemar.desktop as the default for folders in mimeapps.list; it leaves the line, a line left empty goes).
+remove_user_integration() {
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}"
+    local autostart="$config/autostart/filemar.desktop"
+    if [[ -f "$autostart" ]]; then
+        rm -f "$autostart"
+        echo "removed $autostart"
+    fi
+    local mimeapps="$config/mimeapps.list"
+    if [[ -f "$mimeapps" ]] && grep -Eq '^inode/directory=(.*;)?filemar\.desktop(;|$)' "$mimeapps"; then
+        sed --follow-symlinks -i -E \
+            -e '/^inode\/directory=/{s/(=|;)filemar\.desktop(;|$)/\1/;/^inode\/directory=;*$/d}' "$mimeapps"
+        echo "folders no longer open with filemar ($mimeapps)"
+    fi
+}
+
 if [[ "$uninstall" == 1 ]]; then
+    remove_user_integration
     found=0
     for f in "$exe" "$desktop" "$icon"; do
         if [[ -e "$f" ]]; then

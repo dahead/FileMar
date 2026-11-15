@@ -245,11 +245,10 @@ fn state_line(task: &Task, p: &Palette) -> impl IntoElement {
     let mut text = String::new();
     let mut a = String::new();
     if s.total_bytes > 0 {
+        let mut total = String::new();
         format::size_human(s.done_bytes.min(s.total_bytes), &mut a);
-        text.push_str(&a);
-        text.push_str(t(" of "));
-        format::size_human(s.total_bytes, &mut a);
-        text.push_str(&a);
+        format::size_human(s.total_bytes, &mut total);
+        text.push_str(&tf!("{} of {}", a, total));
     }
     if s.total_items > 0 {
         if !text.is_empty() {

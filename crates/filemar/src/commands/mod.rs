@@ -268,10 +268,29 @@ pub struct Command {
     pub ready: bool,
 }
 
+/// [`Command::get`]'s answer for an id that is not in the table.
+static MISSING: Command = Command {
+    id: Cmd::CommandPalette,
+    label: "",
+    default_shortcut: None,
+    menu: Menu::Help,
+    group: 0,
+    submenu: None,
+    ready: false,
+};
+
 impl Command {
-    /// The command for `id` (the table is small; a linear scan beats any index here).
+    /// The command for `id`. A parametrized id without an entry (a bug; the test
+    /// `every_parametrized_command_is_in_the_table` walks them) gets a hidden placeholder instead of a panic: no
+    /// label, no shortcut, never shown.
     pub fn get(id: Cmd) -> &'static Command {
-        &COMMANDS[keymap::index(id)]
+        match keymap::index(id) {
+            Some(i) => &COMMANDS[i],
+            None => {
+                debug_assert!(false, "{id:?} is not in the command table");
+                &MISSING
+            }
+        }
     }
 
     /// The label in the UI language (the trash commands use the platform's name of the trash).

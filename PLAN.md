@@ -280,7 +280,7 @@ needs it.
 - [x] `845c237` Text field undo, Alt+Left/Right stay Back/Forward, IME caret, modal overlays (5.4).
 - [x] `7f38dd9` Linux file types by name, pattern and content, thumbnails per file time, mimeapps.list, local
   volumes (6.2).
-- [ ] `3690000` Smaller points: translated trash texts, whole-sentence templates, draggable scroll bar, sliders,
+- [x] `3690000` Smaller points: translated trash texts, whole-sentence templates, draggable scroll bar, sliders,
   folder views, panic-free commands.
 
 **Further fixes and features**

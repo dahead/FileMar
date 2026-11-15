@@ -47,7 +47,7 @@ pub struct WindowInfo {
     pub tabs: usize,
     pub groups: Vec<GroupInfo>,
     pub handle: WindowHandle<Root>,
-    /// Screen bounds (logical pixels); the origin is unknown (zero) on Wayland.
+    /// Screen bounds (logical pixels); the origin is unknown (zero) on Wayland ([`Windows::positions_known`]).
     pub bounds: Bounds<Pixels>,
 }
 
@@ -67,6 +67,9 @@ pub struct Windows {
     pub font: Option<String>,
     /// A session save is scheduled.
     save_pending: bool,
+    /// Window positions are known: not on Wayland, which tells no client where its windows are. A window at the
+    /// screen's origin (0, 0) is a real position elsewhere.
+    pub positions_known: bool,
 }
 
 impl Global for Windows {}
@@ -105,15 +108,15 @@ impl Windows {
     pub fn window_at(&self, p: Point<Pixels>, except: &str) -> Option<(WindowHandle<Root>, f32)> {
         self.focus_order.iter().rev().filter(|id| id.as_str() != except).find_map(|id| {
             let w = self.list.iter().find(|w| &w.id == id)?;
-            let known = w.bounds.origin.x != Pixels::ZERO || w.bounds.origin.y != Pixels::ZERO;
-            (known && w.bounds.contains(&p)).then(|| (w.handle, f32::from(p.x - w.bounds.origin.x)))
+            (self.positions_known && w.bounds.contains(&p)).then(|| (w.handle, f32::from(p.x - w.bounds.origin.x)))
         })
     }
 }
 
 /// Creates the registry (once, before the first window).
 pub fn init(font: Option<String>, cx: &mut App) {
-    cx.set_global(Windows { font, ..Default::default() });
+    let positions_known = cx.compositor_name() != "Wayland";
+    cx.set_global(Windows { font, positions_known, ..Default::default() });
     // Quitting writes the session with every window and says goodbye to the other processes.
     cx.on_app_quit(|cx| {
         crate::runner::exiting(cx);

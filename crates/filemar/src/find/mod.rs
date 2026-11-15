@@ -109,8 +109,13 @@ pub fn summary(list: &FileList, out: &mut String) {
                     "Searching … "
                 }));
             }
-            thousands(shown as u64, out);
-            out.push_str(t(if shown == 1 { " result" } else { " results" }));
+            if shown == 1 {
+                out.push_str(t("1 result"));
+            } else {
+                let mut number = String::new();
+                thousands(shown as u64, &mut number);
+                out.push_str(&filemar_core::tf!("{} results", number));
+            }
             if let Some(elapsed) = list.search_elapsed() {
                 let mut secs = String::new();
                 decimal(elapsed.as_secs_f64(), 1, &mut secs);

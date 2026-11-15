@@ -330,10 +330,8 @@ fn dates(
 /// "1.4 MB (1,468,006 bytes)".
 fn size_text(bytes: u64, out: &mut String) {
     out.clear();
-    format::size_human(bytes, out);
-    let mut exact = String::new();
+    let (mut human, mut exact) = (String::new(), String::new());
+    format::size_human(bytes, &mut human);
     format::thousands(bytes, &mut exact);
-    out.push_str(" (");
-    out.push_str(&exact);
-    out.push_str(t(" bytes)"));
+    out.push_str(&filemar_core::tf!("{} ({} bytes)", human, exact));
 }

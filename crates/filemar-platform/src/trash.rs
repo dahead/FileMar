@@ -77,8 +77,10 @@ impl Trash for SystemTrash {
         let mut errors = Vec::new();
         for (original, item) in originals.iter().zip(newest) {
             let result = match item {
-                _ if original.symlink_metadata().is_ok() => Err("The original location is taken".to_owned()),
-                None => Err("Not found in the trash".to_owned()),
+                _ if original.symlink_metadata().is_ok() => {
+                    Err(filemar_core::i18n::t("The original location is taken").to_owned())
+                }
+                None => Err(filemar_core::i18n::t("Not found in the trash").to_owned()),
                 Some(item) => trash::os_limited::restore_all([item]).map_err(|e| message(&e)),
             };
             if let Err(text) = result {
@@ -129,7 +131,7 @@ pub(crate) fn canonical(original: &Path) -> PathBuf {
 fn message(e: &trash::Error) -> String {
     match e {
         trash::Error::Os { description, .. } => description.clone(),
-        trash::Error::RestoreCollision { path, .. } => format!("{} already exists", path.display()),
+        trash::Error::RestoreCollision { path, .. } => filemar_core::tf!("“{}” already exists", path.display()),
         other => other.to_string(),
     }
 }

@@ -59,18 +59,24 @@ fn window_bounds(g: &WindowGeometry, cx: &App) -> WindowBounds {
 /// Opens a window with `bundle`'s tabs, sized like window `near` and placed below-right of it, or at screen
 /// position `at`.
 pub fn open_bundle(bundle: TabBundle, near: Option<&str>, at: Option<Point<Pixels>>, cx: &mut App) {
-    let near = near.and_then(|id| Windows::get(cx).list.iter().find(|w| w.id == id).map(|w| w.bounds));
-    open_window(near_session(bundle, near, at), cx);
+    let windows = Windows::get(cx);
+    let near = near.and_then(|id| windows.list.iter().find(|w| w.id == id).map(|w| w.bounds));
+    open_window(near_session(bundle, near, at, windows.positions_known), cx);
 }
 
 /// A new window's session with `bundle`'s tabs, sized like a window with bounds `near` and placed below-right of
-/// it, or at screen position `at`.
-pub fn near_session(bundle: TabBundle, near: Option<Bounds<Pixels>>, at: Option<Point<Pixels>>) -> WindowSession {
+/// it (when `positions_known`), or at screen position `at`.
+pub fn near_session(
+    bundle: TabBundle,
+    near: Option<Bounds<Pixels>>,
+    at: Option<Point<Pixels>>,
+    positions_known: bool,
+) -> WindowSession {
     let mut geometry = WindowGeometry::default();
     if let Some(b) = near {
         geometry.width = f32::from(b.size.width) as u32;
         geometry.height = f32::from(b.size.height) as u32;
-        if b.origin.x != Pixels::ZERO || b.origin.y != Pixels::ZERO {
+        if positions_known {
             geometry.x = Some((f32::from(b.origin.x) + CASCADE) as i32);
             geometry.y = Some((f32::from(b.origin.y) + CASCADE) as i32);
         }

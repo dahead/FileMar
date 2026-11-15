@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Top allocation sites of a dhat heap profile (feature `dhat-heap`, see crates/filemar/src/heap_profile.rs).
+"""Top allocation sites of a dhat heap profile (feature `dhat-heap`, set up in crates/filemar/src/allocator.rs).
 
     python3 scripts/dhat_top.py dhat-heap.json [end|gmax|total] [count] [frames]
 
