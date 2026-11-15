@@ -45,4 +45,5 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("All of them are in the list already.", "Alle stehen schon in der Liste."),
     ("{} entries added.", "{} Einträge hinzugefügt."),
     ("{} entries added, {} were in the list already.", "{} Einträge hinzugefügt, {} standen schon in der Liste."),
+    ("… {} more", "… {} weitere"),
 ];

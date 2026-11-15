@@ -86,3 +86,12 @@ fn the_compress_and_extract_jobs_can_be_undone() {
     assert_eq!(again.outcome.created, [into.join("project")]);
     assert_eq!(again.outcome.errors.len(), 2, "the second run keeps the existing files");
 }
+
+#[test]
+fn xz_dictionary_is_no_larger_than_the_input() {
+    let dict = |level, input| super::write_tar::xz_options(level, input).lzma_options.dict_size;
+    assert_eq!(dict(6, 300), lzma_rust2::DICT_SIZE_MIN);
+    assert_eq!(dict(6, 300_000), 512 * 1024);
+    assert_eq!(dict(6, 1 << 40), 8 << 20, "the level's own dictionary for large inputs");
+    assert_eq!(dict(0, 1 << 40), lzma_rust2::XzOptions::with_preset(0).lzma_options.dict_size);
+}
