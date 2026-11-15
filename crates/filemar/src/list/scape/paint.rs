@@ -155,29 +155,30 @@ impl FileList {
     /// The panel about the hovered item (else the focused one) at the bottom left, and the controls at the bottom
     /// right.
     fn paint_info(&self, pt: &mut Painter, area: Rect, c: &ScapeColors) {
-        let hint = t("scape.hint");
-        let line = pt.shape(hint, Size::Small, c.label_text);
+        let panel_right = self.paint_item_panel(pt, area, c).unwrap_or(area.left() + 300.0);
+        let line = pt.shape(t("scape.hint"), Size::Small, c.label_text);
         let (w, h) = (f32::from(line.width()), pt.line_height(Size::Small));
         let r = Rect::from_min_size(
             v2(area.right() - w - 3.0 * PAD - 8.0, area.bottom() - h - 2.0 * PAD - 8.0),
             v2(w + 2.0 * PAD, h + 2.0 * PAD),
         );
-        if r.left() > area.left() + 300.0 {
+        if r.left() > panel_right + 8.0 {
             pt.rect(r, 4.0, c.label_bg);
             pt.line(&line, r.left() + PAD, r.center().y, Size::Small);
         }
-        let block = self.scape.hovered.or_else(|| self.sel.cursor.and_then(|i| self.scape_block_of_item(i)));
-        let Some(b) = block else { return };
-        let block = &self.scape.scene.blocks[b as usize];
+    }
+
+    /// The panel about the hovered item (else the focused one); returns its right edge.
+    fn paint_item_panel(&self, pt: &mut Painter, area: Rect, c: &ScapeColors) -> Option<f32> {
+        let b = self.scape.hovered.or_else(|| self.sel.cursor.and_then(|i| self.scape_block_of_item(i)))?;
         let mut lines: [String; 3] = Default::default();
         self.describe(b, &mut lines);
-        let name = self.scape_name(block.owner);
-        let (title, _) = pt.name_line(name, c.label_text, 420.0);
-        let rows: Vec<_> =
-            lines.iter().filter(|l| !l.is_empty()).map(|l| pt.shape(l, Size::Small, c.label_text)).collect();
-        let width = rows.iter().map(|l| f32::from(l.width())).fold(f32::from(title.width()), f32::max);
+        let (title, _) = pt.name_line(self.scape_name(self.scape.scene.blocks[b as usize].owner), c.label_text, 420.0);
+        let rows = lines.each_ref().map(|l| (!l.is_empty()).then(|| pt.shape(l, Size::Small, c.label_text)));
+        let shown = rows.iter().flatten();
+        let width = shown.clone().map(|l| f32::from(l.width())).fold(f32::from(title.width()), f32::max);
         let (body, small) = (pt.line_height(Size::Body), pt.line_height(Size::Small));
-        let height = body + small * rows.len() as f32 + 2.0 * PAD;
+        let height = body + small * shown.count() as f32 + 2.0 * PAD;
         let panel =
             Rect::from_min_size(v2(area.left() + 8.0, area.bottom() - height - 8.0), v2(width + 4.0 * PAD, height));
         pt.rect(panel, 4.0, c.label_bg);
@@ -185,10 +186,11 @@ impl FileList {
         let mut y = panel.top() + PAD + body / 2.0;
         pt.line(&title, x, y, Size::Body);
         y += body / 2.0 + small / 2.0;
-        for row in &rows {
+        for row in rows.iter().flatten() {
             pt.line(row, x, y, Size::Small);
             y += small;
         }
+        Some(panel.right())
     }
 
     /// What the information panel says about block `b`: kind and size, what is not shown, where it is.

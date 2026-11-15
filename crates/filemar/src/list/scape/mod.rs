@@ -6,6 +6,7 @@
 
 mod input;
 mod paint;
+mod scan;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
@@ -36,6 +37,7 @@ pub(super) struct Scape {
     /// The subfolder scan of the shown folder and a counter of its changes.
     tree: Option<Arc<Tree>>,
     tree_version: u64,
+    scan: scan::ScanState,
     /// The cursor item the camera last followed.
     followed: Option<u32>,
     /// Painting buffers, kept across frames.
@@ -86,6 +88,12 @@ impl FileList {
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
     /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
     fn scape_sync(&mut self, cx: &mut Context<Self>) {
+        let new_folder = self.scape.placed_for != self.folder;
+        if new_folder {
+            self.scape.placed_for = self.folder.clone();
+            self.scape_forget_scan();
+        }
+        self.scape_scan();
         let key = (self.view_version, self.load_generation, self.scape.tree_version);
         if self.scape.built != Some(key) {
             self.scape.built = Some(key);
@@ -103,8 +111,7 @@ impl FileList {
                 self.scape.camera = view::overview(&self.scape.scene);
             }
         }
-        if self.scape.placed_for != self.folder {
-            self.scape.placed_for = self.folder.clone();
+        if new_folder {
             self.scape.camera = view::overview(&self.scape.scene);
             (self.scape.flight, self.scape.moved) = (None, false);
             self.scape.followed = self.sel.cursor;

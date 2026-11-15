@@ -5,7 +5,7 @@
 use super::camera::Camera;
 use super::math::vec3;
 use super::project::Projector;
-use super::scene::{PLATFORM_HEIGHT, Scene};
+use super::scene::{Owner, PLATFORM_HEIGHT, Scene};
 
 /// The blocks of `scene` that may be visible within `max_dist`, nearest `budget` at most, in painting order, into
 /// `out` as (block, distance) (cleared first; a buffer kept across frames, so a frame allocates nothing).
@@ -32,17 +32,23 @@ pub fn visible(scene: &Scene, pr: &Projector, max_dist: f32, budget: usize, out:
     out.sort_unstable_by(|a, b| platform(b.0).cmp(&platform(a.0)).then(b.1.total_cmp(&a.1)));
 }
 
-/// The camera in front of the shown folder's platform, looking down at all of it.
+/// Farthest the overview steps back (a folder with hundreds of subfolders is seen from its front part).
+const MAX_OVERVIEW_DISTANCE: f32 = 150.0;
+
+/// The camera in front of the shown folder's platform, looking down at it and at its subfolders' platforms.
 pub fn overview(scene: &Scene) -> Camera {
     let Some(root) = scene.blocks.first() else {
         return Camera { pos: vec3(0.0, 9.0, 14.0), yaw: 0.0, pitch: -0.45 };
     };
-    let (lo, hi) = (root.aabb.min, root.aabb.max);
+    let first_level = scene.blocks.iter().filter(|b| b.is_platform() && matches!(b.owner, Owner::Row(_)));
+    let bounds = first_level.fold(root.aabb, |acc, b| acc.union(&b.aabb));
+    let (lo, hi) = (bounds.min, bounds.max);
     let (w, d) = (hi.x - lo.x, hi.z - lo.z);
-    let dist = 12.0 + w.max(d) * 0.75;
-    let height = PLATFORM_HEIGHT + dist * 0.6;
-    let center_z = (lo.z + hi.z) * 0.5;
-    let pos = vec3((lo.x + hi.x) * 0.5, height, hi.z + dist * 0.6);
+    let dist = (6.0 + (w * 0.65).max(d * 0.9)).clamp(14.0, MAX_OVERVIEW_DISTANCE);
+    let height = PLATFORM_HEIGHT + dist * 0.75;
+    let near = root.aabb.max.z;
+    let center_z = (near + (near - dist).max(lo.z)) * 0.5;
+    let pos = vec3((root.aabb.min.x + root.aabb.max.x) * 0.5, height, near + dist * 0.55);
     let pitch = -(height / (pos.z - center_z)).atan();
     Camera { pos, yaw: 0.0, pitch }
 }
@@ -63,7 +69,7 @@ pub fn focus(scene: &Scene, block: u32) -> Camera {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scape::scene::{Owner, RootEntry};
+    use crate::scape::scene::RootEntry;
 
     fn scene() -> Scene {
         let entries = [
