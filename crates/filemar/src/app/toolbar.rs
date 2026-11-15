@@ -155,7 +155,7 @@ impl Root {
             }
         }
         let mut shell_menu =
-            Item::icon("shell_menu", Glyph::Chevron).tooltip(t("Shell menu: open a shell, as a tab, default shell"));
+            Item::icon("shell_menu", Glyph::Chevron).tooltip(t("Shell menu: new shell, new shell tab, default shell"));
         shell_menu.glyph = None;
         shell_menu.dropdown = true;
         right = right.child(

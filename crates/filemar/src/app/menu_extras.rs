@@ -1,9 +1,9 @@
 //! Entries of the menus that are not in the command table because they are found at runtime: the detected shells
-//! (Shell menu, command bar's shell drop-down: open, open as tab, default shell) and the custom commands at the end
-//! of the Tools menu (disabled where they do not apply to the selection).
+//! (Shell menu, command bar's shell drop-down: "New shell ▸", "New shell tab ▸", "Default shell ▸") and the custom
+//! commands at the end of the Tools menu (disabled where they do not apply to the selection).
 
 use super::Root;
-use crate::commands::Menu;
+use crate::commands::{Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
@@ -13,30 +13,43 @@ impl Root {
     /// What follows the table's commands in `menu`.
     pub(super) fn menu_extras(&self, menu: Menu, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         match menu {
-            Menu::Shell => self.shell_lists(cx),
+            Menu::Shell => self.default_shell_menu(cx),
             Menu::Tools => self.custom_entries(cx),
             _ => Vec::new(),
         }
     }
 
-    fn shell_lists(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+    /// "New shell ▸" (`as_tab`: "New shell tab ▸"): the default shell first, with the command's shortcut, then the
+    /// other detected shells. `None` while the shells are not known yet.
+    pub(super) fn new_shell_submenu(&self, as_tab: bool, cx: &mut Context<Self>) -> Option<MenuEntry> {
         let shared = Shared::get(cx);
-        let Some(shells) = shared.shells.get().filter(|s| !s.is_empty()).cloned() else { return Vec::new() };
-        let default =
-            filemar_core::terminal::shell::find(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let shells = shared.shells.get().filter(|s| !s.is_empty())?;
+        let default = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let command = Command::get(if as_tab { Cmd::NewShellTab } else { Cmd::NewShell });
         let entity = cx.entity();
-        let list = |as_tab: bool| -> Vec<MenuEntry> {
-            shells
-                .iter()
-                .map(|shell| {
-                    let (entity, id) = (entity.clone(), shell.id.clone());
-                    MenuEntry::item(shell.name.clone(), move |window, cx| {
-                        entity.update(cx, |root, cx| root.open_shell(Some(&id), as_tab, window, cx));
-                    })
-                })
-                .collect()
+        let entry = |shell: &filemar_core::terminal::shell::ShellInfo| {
+            let (entity, id) = (entity.clone(), shell.id.clone());
+            MenuEntry::item(shell.name.clone(), move |window, cx| {
+                entity.update(cx, |root, cx| root.open_shell(Some(&id), as_tab, window, cx));
+            })
         };
-        let defaults = shells
+        let mut entries = Vec::with_capacity(shells.len() + 1);
+        let first = default.as_deref().and_then(|d| shells.iter().find(|s| s.id == d)).unwrap_or(&shells[0]);
+        entries.push(entry(first).shortcut(command.shortcut_label()));
+        let others: Vec<MenuEntry> = shells.iter().filter(|s| s.id != first.id).map(entry).collect();
+        if !others.is_empty() {
+            entries.push(MenuEntry::Separator);
+            entries.extend(others);
+        }
+        Some(MenuEntry::Submenu { label: command.text().into(), entries })
+    }
+
+    /// "Default shell ▸": the shell "New shell" starts.
+    fn default_shell_menu(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        let shared = Shared::get(cx);
+        let Some(shells) = shared.shells.get().filter(|s| !s.is_empty()) else { return Vec::new() };
+        let default = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let entries = shells
             .iter()
             .map(|shell| {
                 let id = shell.id.clone();
@@ -49,12 +62,7 @@ impl Root {
                 .checked(default.as_deref() == Some(shell.id.as_str()))
             })
             .collect();
-        vec![
-            MenuEntry::Separator,
-            MenuEntry::Submenu { label: t("Open shell").into(), entries: list(false) },
-            MenuEntry::Submenu { label: t("Open shell as tab").into(), entries: list(true) },
-            MenuEntry::Submenu { label: t("Default shell").into(), entries: defaults },
-        ]
+        vec![MenuEntry::Separator, MenuEntry::Submenu { label: t("Default shell").into(), entries }]
     }
 
     fn custom_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {

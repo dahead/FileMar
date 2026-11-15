@@ -130,19 +130,6 @@ impl Root {
         })
     }
 
-    /// Shell commands that act on a shell are left out of the menus while they cannot run (no shell in the tab, or
-    /// a move that does not apply to this kind of tab).
-    pub fn shell_entry_hidden(&self, cmd: Cmd) -> bool {
-        matches!(
-            cmd,
-            Cmd::RestartShell
-                | Cmd::ClearScrollback
-                | Cmd::MoveShellToTab
-                | Cmd::MoveShellToFolderTab
-                | Cmd::CloseShell
-        ) && self.shell_command_enabled(cmd) == Some(false)
-    }
-
     /// Check marks of the Shell commands (`None` for other commands).
     pub fn shell_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         let terms = &self.tabs.active_tab().terms;

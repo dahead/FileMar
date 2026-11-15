@@ -224,11 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **f. Shell menu in order** (nothing removed): "New shell", "Open shell ▸" and "Open shell as tab ▸" become "New shell
-  ▸" and "New shell tab ▸" (first entry: the default shell). Items that need a shell (Restart, Clear scrollback,
-  Move to new tab / folder tab, Close) are grayed out without one. Shells beside the list (below or right), shell
-  tabs, shells as other user and restart as administrator stay; "Restart filemar as administrator" moves to the
-  File menu, next to "Run as administrator".
 - **g. Tray**: the three switches (keep running, minimize to tray, start minimized) become one: "Keep running in the
   background".
 - **h. Context menu**: a classic menu (never the Windows 11 style) in fixed groups with separators and submenus:

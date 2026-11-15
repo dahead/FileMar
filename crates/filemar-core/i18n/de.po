@@ -1603,14 +1603,8 @@ msgstr "Neue Tabs öffnen"
 msgid "Open settings folder"
 msgstr "Einstellungsordner öffnen"
 
-msgid "Open shell"
-msgstr "Shell öffnen"
-
 msgid "Open shell as other user …"
 msgstr "Shell als anderer Benutzer öffnen …"
-
-msgid "Open shell as tab"
-msgstr "Shell als Tab öffnen"
 
 msgid "Open the context menu"
 msgstr "Kontextmenü öffnen"
@@ -2145,8 +2139,8 @@ msgstr "Shell"
 msgid "Shell follows folder"
 msgstr "Shell folgt dem Ordnerwechsel"
 
-msgid "Shell menu: open a shell, as a tab, default shell"
-msgstr "Shell-Menü: Shell öffnen, als Tab, Standard-Shell"
+msgid "Shell menu: new shell, new shell tab, default shell"
+msgstr "Shell-Menü: neue Shell, neuer Shell-Tab, Standard-Shell"
 
 msgid "Shells below the list"
 msgstr "Shells unter der Liste"

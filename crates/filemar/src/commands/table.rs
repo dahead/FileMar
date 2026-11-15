@@ -53,6 +53,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::OpenLinkTarget, File, 1, tr_mark!("Open link target"), None, true),
     c(Cmd::OpenWith, File, 1, tr_mark!("Open with …"), None, true),
     c(Cmd::RunAsAdmin, File, 1, tr_mark!("Run as administrator"), None, true),
+    c(Cmd::RestartAsAdmin, File, 1, tr_mark!("Restart filemar as administrator"), None, true),
     c(Cmd::QuickLook, File, 1, tr_mark!("Quick look"), key(Key::Space), true),
     c(Cmd::ExtractHere, File, 2, tr_mark!("Extract here"), None, true),
     c(Cmd::ExtractTo, File, 2, tr_mark!("Extract to …"), None, true),
@@ -195,9 +196,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::ClearScrollback, Shell, 3, tr_mark!("Clear scrollback"), None, true),
     c(Cmd::MoveShellToTab, Shell, 3, tr_mark!("Move shell to new tab"), None, true),
     c(Cmd::MoveShellToFolderTab, Shell, 3, tr_mark!("Move shell to folder tab"), None, true),
-    c(Cmd::ShellAsOtherUser, Shell, 4, tr_mark!("Open shell as other user …"), None, true),
-    c(Cmd::RestartAsAdmin, Shell, 4, tr_mark!("Restart filemar as administrator"), None, true),
     c(Cmd::CloseShell, Shell, 3, tr_mark!("Close shell"), None, true),
+    c(Cmd::ShellAsOtherUser, Shell, 4, tr_mark!("Open shell as other user …"), None, true),
     // ---- Favorites, Tools, Help
     c(Cmd::ToggleFavorite, Favorites, 0, tr_mark!("Favorite"), ctrl(Key::D), true),
     c(Cmd::AddToFavorites, Favorites, 1, tr_mark!("Add to favorites"), None, true),

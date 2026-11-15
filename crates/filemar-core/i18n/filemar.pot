@@ -1603,13 +1603,7 @@ msgstr ""
 msgid "Open settings folder"
 msgstr ""
 
-msgid "Open shell"
-msgstr ""
-
 msgid "Open shell as other user …"
-msgstr ""
-
-msgid "Open shell as tab"
 msgstr ""
 
 msgid "Open the context menu"
@@ -2145,7 +2139,7 @@ msgstr ""
 msgid "Shell follows folder"
 msgstr ""
 
-msgid "Shell menu: open a shell, as a tab, default shell"
+msgid "Shell menu: new shell, new shell tab, default shell"
 msgstr ""
 
 msgid "Shells below the list"

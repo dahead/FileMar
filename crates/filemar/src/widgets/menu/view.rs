@@ -125,11 +125,11 @@ impl PopupMenu {
                         cx.listener(move |this, _, window, cx| this.open_sub(i, window, cx)),
                     )
                     .children(sub.map(|menu| {
-                        div()
-                            .absolute()
-                            .top(px(-4.0))
-                            .right(px(-6.0))
-                            .child(deferred(anchored().snap_to_window().child(menu)).with_priority(2))
+                        // Anchored left of this menu and pushed past its right edge; without room on the right the
+                        // anchor switches sides and the submenu opens to the left instead of covering this menu.
+                        let width = self.scroll.bounds().size.width;
+                        let sub = anchored().offset(gpui::point(width + px(2.0), px(0.0))).child(menu);
+                        div().absolute().top(px(-4.0)).left(px(-6.0)).child(deferred(sub).with_priority(2))
                     }))
                     .into_any_element()
             }
