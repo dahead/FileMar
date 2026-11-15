@@ -22,11 +22,10 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::PCWSTR;
 
-<<<<<<< ours
 /// Paths from this length on get the `\\?\` prefix: the Win32 calls made here directly have the classic limit
 /// (`std` adds the prefix by itself).
 const LONG_PATH: usize = 248;
-=======
+
 /// The Win32 error inside an HRESULT as an `io::Error` with its kind (`AlreadyExists` for `ERROR_FILE_EXISTS`):
 /// the `windows` crate's own conversion keeps the HRESULT as the OS code, whose kind is unknown, so a copy onto a
 /// file in the way removed that file as if it were its own partial copy.
@@ -38,7 +37,6 @@ pub(crate) fn win32_error(e: &windows::core::Error) -> io::Error {
         io::Error::other(e.clone())
     }
 }
->>>>>>> theirs
 
 pub struct WindowsFiles;
 
