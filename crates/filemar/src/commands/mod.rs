@@ -98,6 +98,8 @@ pub enum Cmd {
     CompareMode(filemar_core::compare::CompareMode),
     /// Times one hour apart count as equal when comparing the two lists.
     CompareIgnoreHour,
+    /// While comparing, the other list opens the same subfolder (or parent).
+    CompareNavigateTogether,
     PreviewPane,
     Sidebar,
     StatusBar,

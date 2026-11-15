@@ -203,9 +203,12 @@ impl Root {
                 tab.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
                 tab.path = to.clone();
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
-                let to = to.clone();
+                let (from, to) = (from.clone(), to.clone());
                 self.terminals_follow(&to, cx);
                 self.tabs.changed = true;
+                if self.tabs.active_tab().id == tab_id {
+                    self.compare_follow(false, &from, &to, cx);
+                }
             }
             ListEvent::Shown(folder) => {
                 tab.path = folder.clone();

@@ -226,10 +226,6 @@ menu (where it concerns the item or folder), shortcut and command palette. Unava
 out; only a submenu that would be empty is hidden. Steps are named a, b, c, … (sub-steps a1, a2, …); each step is
 one commit.
 
-- **b. Improve comparing the two lists** (user, 2026-11-15: kept and improved, not removed; core `compare`,
-  `app/compare.rs`, `list/compare.rs`).
-  - b8. Navigate together (can be turned off): opening a subfolder in one list opens the subfolder of the same
-    name in the other list, if it exists.
 - **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). Replaces the
   window-wide second list (`app/second.rs`, `DualPane` in the session; no migration code). Nothing is doubled: the
   bars stay single and follow the focused half.
@@ -249,7 +245,7 @@ one commit.
     opens in the same folder) or ends its split (both tabs stay, side by side); tab context menu "Split with tab ▸"
     and "Separate split view"; dragging a tab onto the left or right edge of the list area pairs it (the drop
     preview shows the half it fills). Closing one half leaves the other as a normal tab. F7 / F8 copy / move to
-    the other half; comparing (step b) works on the pair.
+    the other half; comparing the two lists (marks, compare bar, navigating together) works on the pair.
 - **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
   time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
   done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.
@@ -259,7 +255,7 @@ one commit.
 
 ### Backlog (ideas without a phase yet)
 
-- [ ] Compare folders recursively in the two-list comparison (left out of phase 23 step b, the costliest part): a
+- [ ] Compare folders recursively in the two-list comparison (left out when comparing was improved, the costliest part): a
   folder is marked different when its contents differ; on a worker, cancellable, results cached per path; without
   it folders compare by existence only.
 - [ ] Compare two selected files: with exactly two files selected (in one list, or one in each of the two lists),

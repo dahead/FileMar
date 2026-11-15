@@ -11,6 +11,7 @@ use filemar_core::compare::{CompareOptions, Comparison};
 use filemar_core::control::Control;
 use futures::future::Either;
 use gpui::{Context, Task, Window};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -33,6 +34,8 @@ pub(super) struct CompareState {
     contents: Arc<Mutex<ContentCache>>,
     /// How far the compare bar is open (0 … 1, animated).
     pub bar: crate::anim::Anim,
+    /// Where navigating together just sent the other list (its navigation event is not followed back).
+    echo: Option<std::path::PathBuf>,
 }
 
 struct Running {
@@ -185,6 +188,37 @@ impl Root {
             (from.difference_paths(), from.is_read_only())
         };
         self.transfer_paths_to(filemar_core::file_ops::OpKind::Copy, paths, read_only, target, cx);
+    }
+
+    /// Navigate together: `list` (the tab's list, or with `second` the second list) went from `from` to `to`; while
+    /// comparing, the other list opens its subfolder of the same name, or its parent when both went up. Its own
+    /// navigation event is not followed back.
+    pub(super) fn compare_follow(&mut self, second: bool, from: &Path, to: &Path, cx: &mut Context<Self>) {
+        if self.compare.echo.as_deref() == Some(to) {
+            self.compare.echo = None;
+            return;
+        }
+        if !Shared::get(cx).settings.compare_navigate_together {
+            return;
+        }
+        let Some((left, right)) = self.compared_lists() else { return };
+        let other = if second { left } else { right };
+        let case = Shared::get(cx).platform.path_case();
+        let same = |a: &Path, b: &Path| case.eq(&a.to_string_lossy(), &b.to_string_lossy());
+        let target = {
+            let o = other.read(cx);
+            let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned());
+            if to.parent().is_some_and(|p| same(p, from)) {
+                name(to).and_then(|n| o.subfolder_named(&n, case))
+            } else if from.parent().is_some_and(|p| same(p, to)) && name(o.folder()) == name(from) {
+                o.folder().parent().map(Path::to_path_buf)
+            } else {
+                None
+            }
+        };
+        let Some(target) = target else { return };
+        self.compare.echo = Some(target.clone());
+        other.update(cx, |l, cx| l.navigate(target, cx));
     }
 
     /// The × of the progress chip: the byte comparison stops, the times decide for the files left (until the lists

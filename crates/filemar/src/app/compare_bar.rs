@@ -1,7 +1,7 @@
 //! The compare bar: while the two lists are compared it slides open below the command bar with one chip per mark
 //! (its color, symbol and count; a click shows only those items in the focused list), a chip that hides the same
 //! items, buttons to the previous / next difference and to copy the differences to the right / left list, the compare
-//! mode (View → Compare by ▸), while files are compared byte by byte how far it is with an × that
+//! mode (View → Compare options ▸), while files are compared byte by byte how far it is with an × that
 //! stops it, and an × that ends comparing.
 
 use super::Root;
@@ -109,7 +109,7 @@ impl Root {
         Some(bar.into_any_element())
     }
 
-    /// The compare mode with a chevron; its menu is View → Compare by ▸.
+    /// The compare mode with a chevron; its menu is View → Compare options ▸.
     fn compare_mode_chip(&self, p: &'static Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let options = Shared::get(cx).settings.compare;
         let mode = crate::commands::Command::get(Cmd::CompareMode(options.mode)).text();
@@ -130,9 +130,11 @@ impl Root {
             Cmd::CompareMode(CompareMode::Content),
             Cmd::CompareMode(CompareMode::Size),
             Cmd::CompareIgnoreHour,
+            Cmd::CompareNavigateTogether,
         ];
         let mut entries: Vec<_> = cmds.iter().map(|&c| self.command_entry(c, window, cx)).collect();
         entries.insert(3, crate::widgets::menu::MenuEntry::Separator);
+        entries.insert(5, crate::widgets::menu::MenuEntry::Separator);
         let at = point(e.position().x - px(16.0), e.position().y + px(16.0));
         self.open_menu(entries, at, window, cx);
     }

@@ -224,6 +224,8 @@ pub struct Settings {
     pub search_new_tab: bool,
     /// How "Compare the two lists" tells files apart.
     pub compare: crate::compare::CompareOptions,
+    /// While comparing, opening a subfolder (or the parent) in one list does the same in the other.
+    pub compare_navigate_together: bool,
     /// Rows scrolled per mouse wheel notch (1–10).
     pub scroll_lines: u32,
     /// Preview pane right of the list, and its width (0 = default).
@@ -317,6 +319,7 @@ impl Default for Settings {
             search_recursive: true,
             search_new_tab: false,
             compare: Default::default(),
+            compare_navigate_together: true,
             show_preview: false,
             preview_width: 0.0,
             preview_zoom: 1.0,

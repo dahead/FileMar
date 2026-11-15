@@ -81,6 +81,7 @@ impl Root {
             }),
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
             Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
+            Cmd::CompareNavigateTogether => toggle(cx, |s| &mut s.compare_navigate_together),
             // Comparing again with the new options happens before the next frame (`sync_compare`).
             Cmd::CompareMode(mode) => cx.update_global::<Shared, _>(|s, _| {
                 s.settings.compare.mode = mode;
@@ -203,6 +204,7 @@ impl Root {
             Cmd::CompareLists => Some(self.compare.on && self.second.is_some()),
             Cmd::CompareMode(mode) => Some(s.compare.mode == mode),
             Cmd::CompareIgnoreHour => Some(s.compare.ignore_hour),
+            Cmd::CompareNavigateTogether => Some(s.compare_navigate_together),
             _ => None,
         }
     }

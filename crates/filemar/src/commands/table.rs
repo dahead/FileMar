@@ -124,6 +124,7 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::CompareMode(CompareMode::Content), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_content"), true),
     sub(Cmd::CompareMode(CompareMode::Size), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_size"), true),
     sub(Cmd::CompareIgnoreHour, View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_ignore_hour"), true),
+    sub(Cmd::CompareNavigateTogether, View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_navigate_together"), true),
     c(Cmd::Zoom(true), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true),
     c(Cmd::Zoom(false), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true),
     sub(Cmd::SortBy(SortKey::Name), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.name"), true),

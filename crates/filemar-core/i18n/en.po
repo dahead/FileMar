@@ -199,13 +199,16 @@ msgid "cmd.commands"
 msgstr "Commands …"
 
 msgid "cmd.compare_by"
-msgstr "Compare by"
+msgstr "Compare options"
 
 msgid "cmd.compare_content"
 msgstr "Content"
 
 msgid "cmd.compare_ignore_hour"
 msgstr "Ignore one hour difference"
+
+msgid "cmd.compare_navigate_together"
+msgstr "Navigate together"
 
 msgid "cmd.compare_size"
 msgstr "Size only"

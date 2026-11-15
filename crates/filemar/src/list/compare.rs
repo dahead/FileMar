@@ -181,6 +181,13 @@ impl FileList {
         }
     }
 
+    /// This folder's subfolder called `name` (the case as the platform's paths compare), for navigating together.
+    pub fn subfolder_named(&self, name: &str, case: filemar_core::paths::PathCase) -> Option<std::path::PathBuf> {
+        let l = &self.listing;
+        let i = (0..l.len()).find(|&i| l.item(i).is_dir() && !l.item(i).is_removed() && case.eq(l.name(i), name))?;
+        Some(self.folder.join(l.os_name(i)))
+    }
+
     /// Paths of the shown items worth copying to the other side (only here, newer, different).
     pub fn difference_paths(&self) -> Vec<std::path::PathBuf> {
         let Some(marks) = self.marks() else { return Vec::new() };

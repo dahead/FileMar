@@ -58,6 +58,7 @@ pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::CompareMode(CompareMode::Content)),
     Some(Cmd::CompareMode(CompareMode::Size)),
     Some(Cmd::CompareIgnoreHour),
+    Some(Cmd::CompareNavigateTogether),
 ];
 
 /// The toggle buttons on the right (`None`: a divider): id, glyph, command, tooltip.

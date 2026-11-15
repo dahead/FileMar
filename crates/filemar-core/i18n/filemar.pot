@@ -207,6 +207,9 @@ msgstr ""
 msgid "cmd.compare_ignore_hour"
 msgstr ""
 
+msgid "cmd.compare_navigate_together"
+msgstr ""
+
 msgid "cmd.compare_size"
 msgstr ""
 

@@ -124,6 +124,8 @@ impl Root {
                 second.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
                 crate::windows::session::schedule_save(cx);
+                let (from, to) = (from.clone(), to.clone());
+                self.compare_follow(true, &from, &to, cx);
             }
             ListEvent::Shown(_) => {}
             ListEvent::ContextMenu(at) => {
