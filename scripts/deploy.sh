@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs the filemar built by scripts/build.sh (./publish) for Linux into ./dist; it does not build:
+# Packs the filemar built by scripts/build.sh --dist (./publish) for Linux into ./dist; it does not build:
 #   filemar-<v>-linux-<arch>.tar.gz     tarball (top folder filemar-<v>/ with the plugins in plugins/<id>/ and
 #                                       SHA256SUMS.txt)
 #   filemar-<v>-<arch>.AppImage         when appimagetool is found ($APPIMAGETOOL or PATH)
@@ -39,6 +39,9 @@ host="$root/publish/filemar-plugin-host"
 # filemar's own plugins come with it (off until turned on); the self-update replaces them with the program.
 plugins="$root/publish/plugins"
 [[ -d "$plugins" ]] || { echo "no plugins at $plugins (run scripts/build.sh first)" >&2; exit 1; }
+# Public packages are the fat-LTO build only (build.sh writes the profile it used into publish/.profile).
+[[ "$(cat "$root/publish/.profile" 2> /dev/null)" == dist ]] ||
+    { echo "publish/ is not a public build: run scripts/build.sh --dist first" >&2; exit 1; }
 
 version="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}' "$root/Cargo.toml")"
 [[ -n "$version" ]] || { echo "no version found in [workspace.package] of Cargo.toml" >&2; exit 1; }
@@ -108,7 +111,7 @@ fi
 # ---- .deb -------------------------------------------------------------------------------------------------
 if [[ "$deb" == 1 ]]; then
     command -v cargo-deb > /dev/null || { echo "cargo-deb not found (cargo install cargo-deb)" >&2; exit 1; }
-    debfile="$(cd "$root" && cargo deb -p filemar --no-build --no-strip | tail -n 1)"
+    debfile="$(cd "$root" && cargo deb -p filemar --profile dist --no-build --no-strip | tail -n 1)"
     cp "$debfile" "$dist/"
     echo "Package:  dist/$(basename "$debfile")"
 fi

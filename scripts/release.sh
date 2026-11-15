@@ -83,7 +83,10 @@ if [[ -d "$stage/src/crates/filemar-plugin-host" ]]; then
     packages+=(-p filemar-plugin-host)
     files+=(filemar-plugin-host)
 fi
-(cd "$stage/src" && cargo build --release --locked "${packages[@]}")
+# Public ZIPs use the fat-LTO profile `dist`; commits from before it existed have only `release`.
+profile=release
+grep -q '^\[profile\.dist\]' "$stage/src/Cargo.toml" && profile=dist
+(cd "$stage/src" && cargo build --profile "$profile" --locked "${packages[@]}")
 
 arch="$(uname -m)"
 case "$arch" in
@@ -94,7 +97,7 @@ zip_name="filemar-$version-linux-$arch.zip"
 pkg="$stage/pkg/$top"
 mkdir -p "$pkg"
 for file in "${files[@]}"; do
-    install -m 755 "$CARGO_TARGET_DIR/release/$file" "$pkg/$file"
+    install -m 755 "$CARGO_TARGET_DIR/$profile/$file" "$pkg/$file"
 done
 installer="$stage/src/scripts/install.sh"
 [[ -f "$installer" ]] || installer="$root/scripts/install.sh" # commits from before install.sh existed
@@ -105,7 +108,9 @@ install -m 644 "$stage/src/assets/linux/filemar.desktop" "$stage/src/assets/linu
 plugin_files=()
 if [[ -f "$stage/src/scripts/plugins.py" ]] && grep -q '"stage"' "$stage/src/scripts/plugins.py"; then
     echo "Building the plugins ..."
-    (cd "$stage/src" && python3 scripts/plugins.py stage "$pkg/plugins")
+    stage_args=(stage "$pkg/plugins")
+    grep -q '"--profile"' "$stage/src/scripts/plugins.py" && stage_args=(stage --profile "$profile" "$pkg/plugins")
+    (cd "$stage/src" && python3 scripts/plugins.py "${stage_args[@]}")
     mapfile -t plugin_files < <(cd "$pkg" && find plugins -type f | LC_ALL=C sort)
 fi
 (cd "$pkg" && sha256sum "${files[@]}" install.sh filemar.desktop filemar.png README.md "${plugin_files[@]}" \

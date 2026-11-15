@@ -20,12 +20,16 @@ Release builds into `publish/` (the build scripts only build: no tests, no versi
 `[workspace.package]` of `Cargo.toml` is edited by hand):
 
 ```powershell
-.\scripts\build.ps1            # Windows
+.\scripts\build.ps1 [-Dist]    # Windows
 ```
 
 ```sh
-./scripts/build.sh             # Linux
+./scripts/build.sh [--dist]    # Linux
 ```
+
+Without `--dist` / `-Dist` they use the cargo profile `release` (thin LTO on every core, a few minutes). With it,
+the profile `dist`: fat LTO in one codegen unit, the fastest binary but built on one core – only for public
+releases; `deploy.*` packs only such a build.
 
 The first build fetches Zed's repository for GPUI (pinned to one commit in `Cargo.toml`) and takes a few minutes.
 
@@ -50,11 +54,11 @@ Linux it runs in a headless sway (`scripts/headless.sh`, needs `sway`), never on
 ## Packaging and releases
 
 ```powershell
-.\scripts\deploy.ps1 -Notes "What is new"   # Windows, after build.ps1: dist\filemar-<v>-windows-x86_64.zip + update manifest
+.\scripts\deploy.ps1 -Notes "What is new"   # Windows, after build.ps1 -Dist: dist\filemar-<v>-windows-x86_64.zip + update manifest
 ```
 
 ```sh
-./scripts/deploy.sh --notes "What is new"   # Linux, after build.sh: tarball, AppImage (with appimagetool), --deb
+./scripts/deploy.sh --notes "What is new"   # Linux, after build.sh --dist: tarball, AppImage (with appimagetool), --deb
 python3 scripts/publish.py --codeberg               # release v<version> on Codeberg (CODEBERG_TOKEN)
 python3 scripts/publish.py --share /srv/filemar     # or a folder used as update source
 ```

@@ -1014,7 +1014,7 @@ Building and publishing (`scripts/plugins.py`, Windows and Linux; the version is
 - `python scripts/plugins.py stage DIR [ID …]` – release build, each plugin unpacked into `DIR/<id>/` (manifest
   with `update_key`, library, `i18n/`), nothing in `dist/`. `scripts/build.*` stage all of them into
   `publish/plugins/`, from where the packages and installers take them. `CARGO_TARGET_DIR` is honored.
-- `python scripts/plugins.py build [--notes TEXT] [--install DIR] [ID …]` – release build, then per plugin
+- `python scripts/plugins.py build [--notes TEXT] [--install DIR] [--profile P] [ID …]` – build (cargo profile `dist`, fat LTO), then per plugin
   `dist/plugins/<id>-<version>-<os>-<arch>.zip` and the update file `dist/plugins/<id>.json` (packages of other
   targets of the same version stay in it). `--install DIR` unpacks the packages into `DIR/<id>/`, e.g.
   `$(scripts/headless.sh dir)/config/plugins` for a headless check.

@@ -34,19 +34,19 @@ compatibility with it is required.
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
   cargo run -p filemar-i18n -- update              # new UI texts into filemar.pot and every <code>.po
   cargo run --release -p filemar                   # release build (no console window); `cargo build` also builds filemar-plugin-host
-  .\scripts\build.ps1                              # release build into publish\ only: no tests, no version change
+  .\scripts\build.ps1 [-Dist]                      # release build (thin LTO) into publish\ only: no tests, no version change
   .\scripts\test.ps1 [-Pull] [-Release] [-Quick]    # after a pull: fmt, clippy, tests, build, self-test, summary
   .\scripts\windows-checks.ps1 [-Pull] [-Skip tests,install,manual] [-Topic ..]  # every Windows check in turn (the three below)
   .\scripts\check-install.ps1 [-Binary ..] [-System] [-Remove]  # install.ps1 end to end; filemar stays installed
   .\scripts\manual-checks.ps1 [-Topic ..] [-Resume last] [-List]  # checks by hand (list: manual-checks.psd1), answers in target\manual-checks\
   .\scripts\install.ps1 [-System] [-Uninstall]      # install publish\ (or a release ZIP) for the user / all users
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
-  .\scripts\deploy.ps1 -Notes "..."                 # packs publish\ into dist\: ZIP + update manifest; then python scripts\publish.py
+  .\scripts\deploy.ps1 -Notes "..."                 # packs publish\ (built with -Dist) into dist\: ZIP + update manifest; then python scripts\publish.py
   $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
   Linux: same cargo commands; the `Makefile` wraps the Linux scripts (`make` lists the targets: `build`, `install`,
   `test`, `quick`, `plugins`, `install-plugins`, `deploy`, `release`, `bench`, …; options via `ARGS="..."`),
-  `scripts/build.sh` (no arguments), `scripts/test.sh [--pull] [--release] [--quick]` (self-test in the headless sway), `scripts/bench.sh [--save-baseline|--add-new]`,
+  `scripts/build.sh [--dist]`, `scripts/test.sh [--pull] [--release] [--quick]` (self-test in the headless sway), `scripts/bench.sh [--save-baseline|--add-new]`,
   `scripts/deploy.sh [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
   Claude may run `publish.py --dry-run` but never publishes a release. Updates are signed with the
@@ -55,6 +55,9 @@ compatibility with it is required.
   filemar's own plugins (`plugins/`): `python scripts/plugins.py build [--install DIR] [ID ...]` packs them into
   `dist/plugins/`, `python scripts/plugins.py publish --codeberg --dry-run` (again: never without `--dry-run`).
   Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
+  Cargo profiles: `release` (thin LTO, all cores) for our own builds, tests and benchmarks; `dist` (fat LTO, one
+  codegen unit, one core, much slower) only for public releases: `build.sh --dist` / `build.ps1 -Dist`, `release.sh`,
+  `plugins.py build`; `deploy.*` refuses a `publish/` that was not built with it.
   Version lives in `[workspace.package]` and is changed by hand only – no script ever bumps it; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
 - Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs`,
   `crates/filemar-platform/benches/enumerate.rs` and `crates/filemar-plugin-host/benches/nodes.rs` (nodes of

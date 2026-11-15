@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Builds, packs and publishes filemar's own plugins (the folders below plugins/, each a crate with a plugin.toml).
 
-  python scripts/plugins.py build [--notes TEXT] [--install DIR] [ID ...]
-      release build; per plugin dist/plugins/<id>-<version>-<os>-<arch>.zip (the folder <id>/ with plugin.toml,
+  python scripts/plugins.py build [--notes TEXT] [--install DIR] [--profile P] [ID ...]
+      build with the profile `dist` (fat LTO, the public build; --profile release for a quick one); per plugin dist/plugins/<id>-<version>-<os>-<arch>.zip (the folder <id>/ with plugin.toml,
       the library and i18n/) and its update file dist/plugins/<id>.json. Packages of other targets of the same
       version stay in the update file. --install DIR also unpacks each package into DIR/<id>/ (a test config's
       plugins folder).
-  python scripts/plugins.py stage DIR [ID ...]
-      release build; each plugin unpacked into DIR/<id>/ (plugin.toml, library, i18n/), nothing in dist/: the
+  python scripts/plugins.py stage [--profile P] DIR [ID ...]
+      build with the profile `release` (--profile dist for a public build); each plugin unpacked into DIR/<id>/ (plugin.toml, library, i18n/), nothing in dist/: the
       plugins that come with filemar (scripts/build.* stage them into publish/plugins/, the packages carry them).
   python scripts/plugins.py publish (--codeberg | --share DIR) [--dry-run] [--repo owner/name]
       uploads dist/plugins/ into the Codeberg release "plugins" (token in CODEBERG_TOKEN), or copies it into a
@@ -62,10 +62,10 @@ class Plugin:
         if crate["version"] != self.version:
             sys.exit(f"{folder.name}: Cargo.toml says {crate['version']}, plugin.toml {self.version}")
 
-    def library(self) -> Path:
+    def library(self, profile: str) -> Path:
         name = self.manifest["library"]
         file = f"{name}.dll" if sys.platform == "win32" else f"lib{name}.so"
-        return ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "release" / file
+        return ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / profile / file
 
     def package_name(self) -> str:
         return f"{self.id}-{self.version}-{target()}.zip"
@@ -93,20 +93,21 @@ def packaged_manifest(plugin: Plugin) -> str:
     return text.rstrip("\n") + f"\nupdate_key = {json.dumps(chr(10).join(keys))}\n"
 
 
-def contents(plugin: Plugin) -> list:
+def contents(plugin: Plugin, profile: str) -> list:
     """(path inside the plugin's folder <id>/, the file's bytes) of everything a plugin ships."""
     out = [(f"{plugin.id}/plugin.toml", packaged_manifest(plugin).encode("utf-8"))]
-    out.append((f"{plugin.id}/{plugin.library().name}", plugin.library().read_bytes()))
+    library = plugin.library(profile)
+    out.append((f"{plugin.id}/{library.name}", library.read_bytes()))
     for text in sorted((plugin.folder / "i18n").glob("*.po")):
         out.append((f"{plugin.id}/i18n/{text.name}", text.read_bytes()))
     return out
 
 
-def pack(plugin: Plugin) -> Path:
+def pack(plugin: Plugin, profile: str) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     zip_path = OUT / plugin.package_name()
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in contents(plugin):
+        for name, data in contents(plugin, profile):
             z.writestr(name, data)
     return zip_path
 
@@ -120,18 +121,18 @@ def write_update_file(plugin: Plugin, zip_path: Path, notes: str):
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def cargo_build(plugins: list):
+def cargo_build(plugins: list, profile: str):
     crates = [arg for p in plugins for arg in ("-p", p.crate)]
-    subprocess.run(["cargo", "build", "--release", *crates], cwd=ROOT, check=True)
+    subprocess.run(["cargo", "build", "--profile", profile, *crates], cwd=ROOT, check=True)
 
 
 def stage_into(args):
     plugins = find_plugins(args.ids)
-    cargo_build(plugins)
+    cargo_build(plugins, args.profile)
     folder = Path(args.dir)
     for plugin in plugins:
         shutil.rmtree(folder / plugin.id, ignore_errors=True)
-        for name, data in contents(plugin):
+        for name, data in contents(plugin, args.profile):
             path = folder / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
@@ -140,9 +141,9 @@ def stage_into(args):
 
 def build(args):
     plugins = find_plugins(args.ids)
-    cargo_build(plugins)
+    cargo_build(plugins, args.profile)
     for plugin in plugins:
-        zip_path = pack(plugin)
+        zip_path = pack(plugin, args.profile)
         write_update_file(plugin, zip_path, args.notes)
         print(f"{plugin.id} {plugin.version}: dist/plugins/{zip_path.name} ({zip_path.stat().st_size:,} bytes)")
         if args.install:
@@ -302,9 +303,11 @@ def main():
     b.add_argument("ids", nargs="*", help="only these plugins (default: all)")
     b.add_argument("--notes", default="", help="what changed (update file)")
     b.add_argument("--install", metavar="DIR", help="also unpack the packages into DIR/<id>/")
+    b.add_argument("--profile", default="dist", help="cargo profile (default: dist, the fat-LTO public build)")
     st = sub.add_parser("stage", help="release build unpacked into DIR/<id>/ (the plugins that come with filemar)")
     st.add_argument("dir", metavar="DIR", help="the folder, e.g. publish/plugins")
     st.add_argument("ids", nargs="*", help="only these plugins (default: all)")
+    st.add_argument("--profile", default="release", help="cargo profile (dist for a public build; default: release)")
     p = sub.add_parser("publish", help="publish dist/plugins")
     where = p.add_mutually_exclusive_group(required=True)
     where.add_argument("--codeberg", action="store_true", help="the Codeberg release 'plugins'")

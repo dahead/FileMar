@@ -6,7 +6,7 @@
 #   make build                 release build into publish/ (filemar, filemar-plugin-host, plugins/)
 #   make install               build, then install for the current user (~/.local); the plugins that come with
 #                              filemar are off, ARGS="--enable-plugins" turns them on
-#   make deploy NOTES="..."    build, then pack publish/ into dist/ (tarball, AppImage if found, update manifest)
+#   make deploy NOTES="..."    public build (fat LTO), then pack publish/ into dist/ (tarball, AppImage if found, update manifest)
 #
 # Extra options go through ARGS, e.g. `make test ARGS="--release --pull"`, `make deploy ARGS="--deb"`.
 
@@ -71,9 +71,10 @@ plugins: ## build and pack filemar's own plugins into dist/plugins/
 	python3 scripts/plugins.py build $(ARGS)
 
 install-plugins: ## build the plugins and unpack them into the config folder's plugins/ (CONFIG_DIR=...)
-	python3 scripts/plugins.py build --install "$(CONFIG_DIR)/plugins" $(ARGS)
+	python3 scripts/plugins.py build --profile release --install "$(CONFIG_DIR)/plugins" $(ARGS)
 
-deploy: build ## build, then pack publish/ into dist/ (NOTES="text", ARGS: --appimage, --deb)
+deploy: ## public build (--dist, fat LTO), then pack publish/ into dist/ (NOTES="text", ARGS: --appimage, --deb)
+	scripts/build.sh --dist
 	scripts/deploy.sh $(if $(NOTES),--notes "$(NOTES)") $(ARGS)
 
 release: ## release ZIPs of HEAD (or ARGS: <tag>, --tag, --skip-tests, --src-only) into dist/

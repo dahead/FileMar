@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Packs the filemar.exe built by scripts\build.ps1 (.\publish; it does not build) into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe,
+    Packs the filemar.exe built by scripts\build.ps1 -Dist (.\publish; it does not build) into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe,
     filemar-plugin-host.exe, install.ps1, README.md and SHA256SUMS.txt at the ZIP root, filemar's own plugins in plugins\<id>\) and writes the update
     manifest .\dist\filemar-update-windows-<arch>.json last.
     Publishing (Codeberg release or a share) is scripts\publish.py; the format is in docs\releases.md.
@@ -23,6 +23,9 @@ if (-not (Test-Path $hostExe)) { throw "No plugin host at $hostExe (run scripts\
 # filemar's own plugins come with it (off until turned on); the self-update replaces them with the program.
 $plugins = Join-Path $root 'publish\plugins'
 if (-not (Test-Path $plugins)) { throw "No plugins at $plugins (run scripts\build.ps1 first)." }
+# Public packages are the fat-LTO build only (build.ps1 writes the profile it used into publish\.profile).
+$builtWith = Get-Content (Join-Path $root 'publish\.profile') -ErrorAction SilentlyContinue
+if ($builtWith -ne 'dist') { throw 'publish\ is not a public build: run scripts\build.ps1 -Dist first.' }
 
 $content = [IO.File]::ReadAllText((Join-Path $root 'Cargo.toml'))
 $match = [regex]::Match($content, '(?ms)^\[workspace\.package\][ \t]*$(?:(?!^\[).)*?^version\s*=\s*"(\d+\.\d+\.\d+)"')

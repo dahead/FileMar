@@ -10,7 +10,8 @@ host `filemar-plugin-host`, which ships next to the program and is updated with 
 Windows and Linux are built on their own machines; both publish into the same Codeberg release `v<version>`.
 
 1. **Set the version** by hand in `[workspace.package]` of `Cargo.toml` and commit it (the user pushes); no script
-   changes it. **Build** on each OS from that commit: `.\scripts\build.ps1` or `./scripts/build.sh`.
+   changes it. **Build** on each OS from that commit: `.\scripts\build.ps1 -Dist` or `./scripts/build.sh --dist` (cargo profile
+   `dist`, fat LTO; the deploy scripts pack nothing else).
 2. **Package** the build (`publish/`) on each OS:
    - Windows (PowerShell): `.\scripts\deploy.ps1 -Notes "What is new"`
    - Linux: `./scripts/deploy.sh --notes "What is new" [--appimage] [--deb]`
