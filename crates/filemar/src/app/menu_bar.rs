@@ -1,6 +1,11 @@
 //! Menu bar built from the command registry: one menu per [`Menu`], separators between groups, submenus, check
 //! marks for toggles and the shortcut on the right. Menus without a ready command are not shown. Shown always
 //! (setting) or after Alt / F10 (Explorer: pressing and releasing Alt alone toggles it).
+//!
+//! Alt alone or F10 also give the bar the keyboard (Windows): the first title is highlighted, Left / Right move along
+//! the titles, Down / Up / Enter / Space open the menu, Esc or Alt / F10 again leave the bar. In an open menu Left /
+//! Right open the neighboring menu. A click or a switch to another window while Alt is down means Alt was not
+//! pressed alone.
 
 use super::Root;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
@@ -8,9 +13,9 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use gpui::{
-    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ModifiersChangedEvent, MouseButton,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ModifiersChangedEvent,
+    MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored,
+    deferred, div, prelude::FluentBuilder as _, px,
 };
 
 /// Menu bar state of a window.
@@ -20,6 +25,8 @@ pub struct MenuBarState {
     pub open: bool,
     /// The open menu of the bar.
     pub menu: Option<(Menu, Entity<PopupMenu>, Subscription)>,
+    /// The bar has the keyboard (after Alt or F10, no menu open): this title is highlighted.
+    pub keyboard: Option<Menu>,
     /// Alt is down and nothing else happened since it was pressed.
     alt_alone: bool,
     alt_down: bool,
@@ -30,22 +37,23 @@ impl Root {
         Shared::get(cx).settings.always_show_menu || self.menu_bar.open
     }
 
-    /// Alt pressed and released on its own toggles the menu bar.
-    pub(super) fn modifiers_changed(&mut self, e: &ModifiersChangedEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// Alt pressed and released on its own gives the menu bar the keyboard (or takes it back).
+    pub(super) fn modifiers_changed(&mut self, e: &ModifiersChangedEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = e.modifiers;
         let bar = &mut self.menu_bar;
+        let mut toggle = false;
         if m.alt && !bar.alt_down {
             bar.alt_alone = !m.control && !m.shift && !m.platform;
         } else if m.alt && (m.control || m.shift) {
             bar.alt_alone = false;
         } else if !m.alt && bar.alt_down {
-            if bar.alt_alone {
-                bar.open = !bar.open;
-                cx.notify();
-            }
+            toggle = bar.alt_alone;
             bar.alt_alone = false;
         }
         bar.alt_down = m.alt;
+        if toggle {
+            self.toggle_bar_keyboard(window, cx);
+        }
     }
 
     /// Any key or click while Alt is down means Alt was used for a shortcut, not to open the menu bar.
@@ -53,14 +61,82 @@ impl Root {
         self.menu_bar.alt_alone = false;
     }
 
+    /// The window was activated or deactivated: an Alt pressed before (Alt+Tab) is not "Alt alone".
+    pub(super) fn alt_reset(&mut self, window: &Window) {
+        self.menu_bar.alt_alone = false;
+        self.menu_bar.alt_down = window.modifiers().alt;
+    }
+
+    /// The menus shown in the bar, in order.
+    fn bar_menus() -> impl Iterator<Item = Menu> {
+        Menu::ALL.into_iter().filter(|&menu| COMMANDS.iter().any(|c| c.shown() && c.menu == menu))
+    }
+
+    /// The menu `step` places after (`+1`) or before (`-1`) `menu` in the bar, wrapping around.
+    fn bar_neighbor(menu: Menu, next: bool) -> Menu {
+        let menus: Vec<Menu> = Self::bar_menus().collect();
+        let n = menus.len().max(1);
+        let i = menus.iter().position(|&m| m == menu).unwrap_or(0);
+        menus.get(if next { (i + 1) % n } else { (i + n - 1) % n }).copied().unwrap_or(menu)
+    }
+
+    /// Alt alone or F10: the bar takes the keyboard with its first title highlighted, or gives it back.
+    pub(super) fn toggle_bar_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu_bar.keyboard.is_some() || self.menu_bar.menu.is_some() {
+            self.leave_bar(window, cx);
+            return;
+        }
+        self.menu_bar.open = true;
+        self.menu_bar.keyboard = Self::bar_menus().next();
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// The bar gives the keyboard back to the file list (and hides unless it is always shown).
+    fn leave_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu_bar.keyboard = None;
+        self.menu_bar.menu = None;
+        if !Shared::get(cx).settings.always_show_menu {
+            self.menu_bar.open = false;
+        }
+        self.focus_list(window, cx);
+        cx.notify();
+    }
+
+    /// Keys while the bar has the keyboard; `false`: not the bar's (a shortcut leaves the bar and runs).
+    pub(super) fn menu_bar_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(menu) = self.menu_bar.keyboard else { return false };
+        if !self.focus.is_focused(window) {
+            self.menu_bar.keyboard = None;
+            return false;
+        }
+        let m = e.keystroke.modifiers;
+        if m.control || m.alt || m.platform {
+            self.leave_bar(window, cx);
+            return false;
+        }
+        match e.keystroke.key.as_str() {
+            "left" | "right" => {
+                self.menu_bar.keyboard = Some(Self::bar_neighbor(menu, e.keystroke.key == "right"));
+                cx.notify();
+            }
+            "down" | "up" | "enter" | "space" => self.open_bar_menu(menu, true, window, cx),
+            "escape" | "f10" => self.leave_bar(window, cx),
+            "tab" => {}
+            _ => {
+                self.leave_bar(window, cx);
+                return false;
+            }
+        }
+        cx.stop_propagation();
+        true
+    }
+
     pub(super) fn menu_bar(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut bar = div().flex().flex_none().items_center().h(px(m::MENU_BAR_HEIGHT)).px(px(4.0)).bg(p.layer);
-        for menu in Menu::ALL {
-            if !COMMANDS.iter().any(|c| c.shown() && c.menu == menu) {
-                continue;
-            }
+        for menu in Self::bar_menus() {
             let open = self.menu_bar.menu.as_ref().filter(|(m, _, _)| *m == menu).map(|(_, e, _)| e.clone());
-            let is_open = open.is_some();
+            let is_open = open.is_some() || self.menu_bar.keyboard == Some(menu);
             bar = bar.child(
                 div()
                     .id(menu.label())
@@ -80,7 +156,7 @@ impl Root {
                                 root.menu_bar.menu = None;
                                 root.focus_list(window, cx);
                             } else {
-                                root.open_bar_menu(menu, window, cx);
+                                root.open_bar_menu(menu, false, window, cx);
                             }
                             cx.notify();
                         }),
@@ -88,7 +164,7 @@ impl Root {
                     .on_hover(cx.listener(move |root, over: &bool, window, cx| {
                         // While a menu is open, moving to another title opens that one.
                         if *over && root.menu_bar.menu.as_ref().is_some_and(|(m, _, _)| *m != menu) {
-                            root.open_bar_menu(menu, window, cx);
+                            root.open_bar_menu(menu, false, window, cx);
                         }
                     }))
                     .child(menu.label())
@@ -105,17 +181,28 @@ impl Root {
         bar
     }
 
-    pub(super) fn open_bar_menu(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens `menu` of the bar; `keyboard`: with its first entry highlighted.
+    pub(super) fn open_bar_menu(&mut self, menu: Menu, keyboard: bool, window: &mut Window, cx: &mut Context<Self>) {
         let entries = self.menu_entries(menu, window, cx);
         let popup = PopupMenu::open(entries, window, cx);
-        let sub = cx.subscribe_in(&popup, window, |root, _, _: &MenuEvent, window, cx| {
-            root.menu_bar.menu = None;
-            if !Shared::get(cx).settings.always_show_menu {
-                root.menu_bar.open = false;
+        popup.update(cx, |popup, cx| {
+            popup.set_neighbors();
+            if keyboard {
+                popup.highlight_first(cx);
             }
-            root.focus_list(window, cx);
-            cx.notify();
         });
+        let sub = cx.subscribe_in(&popup, window, move |root, _, e: &MenuEvent, window, cx| match e {
+            MenuEvent::Neighbor(next) => root.open_bar_menu(Self::bar_neighbor(menu, *next), true, window, cx),
+            _ => {
+                root.menu_bar.menu = None;
+                if !Shared::get(cx).settings.always_show_menu {
+                    root.menu_bar.open = false;
+                }
+                root.focus_list(window, cx);
+                cx.notify();
+            }
+        });
+        self.menu_bar.keyboard = None;
         self.menu_bar.menu = Some((menu, popup, sub));
         cx.notify();
     }

@@ -49,6 +49,9 @@ impl Render for Root {
             // Any click drops a text selection in the operations panel (a click on its text selects anew after).
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| {
                 root.fops.selection.update(cx, |s, cx| s.clear(cx));
+                // Alt+click is not "Alt alone"; a click leaves the menu bar's keyboard mode.
+                root.alt_used();
+                root.menu_bar.keyboard = None;
             }))
             .on_mouse_move(cx.listener(Self::ops_panel_drag))
             .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.fops.panel_drag = None))
