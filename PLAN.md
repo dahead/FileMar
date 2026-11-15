@@ -230,7 +230,8 @@ one commit.
   `app/compare.rs`, `list/compare.rs`).
   - b1. While comparing, the quick filter chip row gets compare chips in the mark colors with the counts of the
     focused list: "Only here (3)", "Newer (2)", "Older (1)", "Different (1)", "Hide same"; they explain the colors
-    and filter that list.
+    and filter that list. Next to them a drop-down with the compare mode (View → Compare by ▸) and, while the
+    content comparison runs, its progress with an × that stops it (today: in the status bar only).
   - b3. A sortable "Compare" column in the details view, so the differences can be sorted to the top.
   - b4. Next / previous difference (registry command: shortcut, menu, palette), like a diff tool.
   - b5. The compare text in the status bar is clickable and selects the differences.
@@ -238,9 +239,6 @@ one commit.
   - b7. Copy the differences to the other side (→ / ←) as a normal file operation (progress, conflicts, undo).
   - b8. Navigate together (can be turned off): opening a subfolder in one list opens the subfolder of the same
     name in the other list, if it exists.
-  - b9. Compare mode in a drop-down next to the chips: fast (name, time, size; default), content (files of equal
-    size also by hash on a worker, cancellable, progress in place), without time (name and size only).
-  - b10. Option to ignore a time difference of exactly one hour (daylight saving offset between FAT/exFAT and NTFS).
 - **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). Replaces the
   window-wide second list (`app/second.rs`, `DualPane` in the session; no migration code). Nothing is doubled: the
   bars stay single and follow the focused half.

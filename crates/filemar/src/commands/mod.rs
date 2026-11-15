@@ -90,6 +90,10 @@ pub enum Cmd {
     SecondList,
     /// Mark what differs between the two lists.
     CompareLists,
+    /// How the two lists' files are told apart.
+    CompareMode(filemar_core::compare::CompareMode),
+    /// Times one hour apart count as equal when comparing the two lists.
+    CompareIgnoreHour,
     PreviewPane,
     Sidebar,
     StatusBar,

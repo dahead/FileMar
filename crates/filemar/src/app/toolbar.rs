@@ -10,6 +10,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use filemar_core::compare::CompareMode;
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::ViewMode;
@@ -53,6 +54,10 @@ pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::PreviewPane),
     Some(Cmd::SecondList),
     Some(Cmd::CompareLists),
+    Some(Cmd::CompareMode(CompareMode::Fast)),
+    Some(Cmd::CompareMode(CompareMode::Content)),
+    Some(Cmd::CompareMode(CompareMode::Size)),
+    Some(Cmd::CompareIgnoreHour),
 ];
 
 /// The toggle buttons on the right (`None`: a divider): id, glyph, command, tooltip.
@@ -254,17 +259,44 @@ impl Root {
             }))
     }
 
+    /// Entries of a button's command list: commands of one registry submenu in a row become that submenu, as in
+    /// the menu bar.
+    fn command_list_entries(
+        &self,
+        cmds: &[Option<Cmd>],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<MenuEntry> {
+        let cmds: Vec<Option<Cmd>> =
+            cmds.iter().copied().filter(|c| c.is_none_or(|c| Command::get(c).shown())).collect();
+        let mut out = Vec::with_capacity(cmds.len());
+        let mut i = 0;
+        while i < cmds.len() {
+            let Some(cmd) = cmds[i] else {
+                out.push(MenuEntry::Separator);
+                i += 1;
+                continue;
+            };
+            let Some(submenu) = Command::get(cmd).submenu else {
+                out.push(self.command_entry(cmd, window, cx));
+                i += 1;
+                continue;
+            };
+            let end = i + cmds[i..]
+                .iter()
+                .take_while(|c| c.is_some_and(|c| Command::get(c).submenu == Some(submenu)))
+                .count();
+            let entries = cmds[i..end].iter().flatten().map(|&c| self.command_entry(c, window, cx)).collect();
+            out.push(MenuEntry::Submenu { label: filemar_core::i18n::t(submenu).into(), entries });
+            i = end;
+        }
+        out
+    }
+
     fn open_tool_menu(&mut self, id: &'static str, menu: DropDown, window: &mut Window, cx: &mut Context<Self>) {
         let entries = match menu {
             DropDown::Menu(menu) => self.menu_entries(menu, window, cx),
-            DropDown::Commands(cmds) => cmds
-                .iter()
-                .filter(|c| c.is_none_or(|c| Command::get(c).shown()))
-                .map(|c| match c {
-                    Some(cmd) => self.command_entry(*cmd, window, cx),
-                    None => MenuEntry::Separator,
-                })
-                .collect(),
+            DropDown::Commands(cmds) => self.command_list_entries(cmds, window, cx),
         };
         let popup = PopupMenu::open(entries, window, cx);
         let sub = cx.subscribe_in(&popup, window, |root, _, _: &MenuEvent, window, cx| {

@@ -218,6 +218,8 @@ pub struct Settings {
     pub search_recursive: bool,
     /// A search shows its results in a new tab instead of the current one.
     pub search_new_tab: bool,
+    /// How "Compare the two lists" tells files apart.
+    pub compare: crate::compare::CompareOptions,
     /// Rows scrolled per mouse wheel notch (1–10).
     pub scroll_lines: u32,
     /// Preview pane right of the list, and its width (0 = default).
@@ -310,6 +312,7 @@ impl Default for Settings {
             folder_colors: FolderColors::default(),
             search_recursive: true,
             search_new_tab: false,
+            compare: Default::default(),
             show_preview: false,
             preview_width: 0.0,
             preview_zoom: 1.0,

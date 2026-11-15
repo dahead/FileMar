@@ -198,6 +198,21 @@ msgstr "Fenster schließen"
 msgid "cmd.commands"
 msgstr "Befehle …"
 
+msgid "cmd.compare_by"
+msgstr "Vergleichen nach"
+
+msgid "cmd.compare_content"
+msgstr "Inhalt"
+
+msgid "cmd.compare_ignore_hour"
+msgstr "Eine Stunde Unterschied ignorieren"
+
+msgid "cmd.compare_size"
+msgstr "Nur Größe"
+
+msgid "cmd.compare_time_size"
+msgstr "Zeit und Größe"
+
 msgid "cmd.compare_two_lists"
 msgstr "Die beiden Listen vergleichen"
 
@@ -1212,6 +1227,9 @@ msgstr "Änderungen in Ordnern werden nicht von selbst angezeigt: Die Überwachu
 
 msgid "list.compare"
 msgstr "Vergleich: {}"
+
+msgid "list.compare_contents"
+msgstr "Inhalte {} von {}"
 
 msgid "list.compare_same_contents"
 msgstr "Vergleich: gleicher Inhalt"

@@ -14,6 +14,7 @@ mod clipboard;
 mod command_state;
 mod commands;
 mod compare;
+mod compare_work;
 mod context_menu;
 mod dialog;
 mod dnd;

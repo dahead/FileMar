@@ -80,6 +80,12 @@ impl Root {
                 s.save_settings();
             }),
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
+            Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
+            // Comparing again with the new options happens before the next frame (`sync_compare`).
+            Cmd::CompareMode(mode) => cx.update_global::<Shared, _>(|s, _| {
+                s.settings.compare.mode = mode;
+                s.save_settings();
+            }),
             Cmd::SortBy(_) | Cmd::SortDescending(_) => {
                 let mut sort = self.active_sort(cx);
                 match cmd {
@@ -190,6 +196,8 @@ impl Root {
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
             Cmd::SecondList => Some(self.second.is_some()),
             Cmd::CompareLists => Some(self.compare.on && self.second.is_some()),
+            Cmd::CompareMode(mode) => Some(s.compare.mode == mode),
+            Cmd::CompareIgnoreHour => Some(s.compare.ignore_hour),
             _ => None,
         }
     }

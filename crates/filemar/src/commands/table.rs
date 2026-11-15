@@ -3,6 +3,7 @@
 
 use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_shift, key, shift};
+use filemar_core::compare::CompareMode;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
@@ -115,6 +116,10 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::PreviewPane, View, 2, tr_mark!("common.preview_pane"), alt(Key::P), true),
     c(Cmd::SecondList, View, 2, tr_mark!("cmd.second_list"), ctrl_shift(Key::D), true),
     c(Cmd::CompareLists, View, 2, tr_mark!("cmd.compare_two_lists"), None, true),
+    sub(Cmd::CompareMode(CompareMode::Fast), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_time_size"), true),
+    sub(Cmd::CompareMode(CompareMode::Content), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_content"), true),
+    sub(Cmd::CompareMode(CompareMode::Size), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_size"), true),
+    sub(Cmd::CompareIgnoreHour, View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_ignore_hour"), true),
     c(Cmd::Zoom(true), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true),
     c(Cmd::Zoom(false), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true),
     sub(Cmd::SortBy(SortKey::Name), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.name"), true),

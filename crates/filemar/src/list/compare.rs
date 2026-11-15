@@ -14,7 +14,9 @@ use gpui::Rgba;
 #[derive(Default)]
 pub(super) struct Marks {
     marks: Option<(ListingStamp, Vec<CompareMark>)>,
-    /// Bumped whenever marks are set or removed (status bar, bars).
+    /// Content mode: files compared byte by byte so far, of how many.
+    progress: Option<(usize, usize)>,
+    /// Bumped whenever marks or progress change (status bar, bars).
     pub(super) version: u64,
 }
 
@@ -24,6 +26,26 @@ impl FileList {
         self.compare.marks = marks;
         self.compare.version += 1;
         cx.notify();
+    }
+
+    /// Shows how far the byte comparison is (`None` when it is not running).
+    pub fn set_compare_progress(&mut self, progress: Option<(usize, usize)>, cx: &mut gpui::Context<Self>) {
+        if self.compare.progress != progress {
+            self.compare.progress = progress;
+            self.compare.version += 1;
+            cx.notify();
+        }
+    }
+
+    /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
+    /// results): what the folder watcher and the byte comparison work on.
+    pub fn plain_folder(&self) -> Option<&std::path::Path> {
+        let f = &self.folder;
+        let plain = !f.as_os_str().is_empty()
+            && !crate::archive::in_archive(f)
+            && !filemar_core::virtual_folder::is_virtual(f)
+            && self.search.is_none();
+        plain.then_some(f.as_path())
     }
 
     /// The marks, while their item indices still mean the shown items (a change in place keeps them until new
@@ -56,7 +78,15 @@ impl FileList {
 
     /// "Compare: 2 only here · 1 newer" for the status bar, or "Compare: same contents".
     pub(super) fn compare_summary(&self, out: &mut String) {
-        let Some(c) = self.compare_counts() else { return };
+        let progress =
+            self.compare.progress.map(|(done, total)| filemar_core::tf!("list.compare_contents", done, total));
+        let Some(c) = self.compare_counts() else {
+            if let Some(progress) = progress {
+                out.push_str("  ·  ");
+                out.push_str(&filemar_core::tf!("list.compare", progress));
+            }
+            return;
+        };
         out.push_str("  ·  ");
         let parts = [
             (c.only_here, filemar_core::tf!("list.only_here", c.only_here)),
@@ -64,7 +94,8 @@ impl FileList {
             (c.older, filemar_core::tf!("list.older", c.older)),
             (c.different, filemar_core::tf!("list.different", c.different)),
         ];
-        let shown: Vec<&str> = parts.iter().filter(|(n, _)| *n > 0).map(|(_, s)| s.as_str()).collect();
+        let mut shown: Vec<&str> = parts.iter().filter(|(n, _)| *n > 0).map(|(_, s)| s.as_str()).collect();
+        shown.extend(progress.as_deref());
         if shown.is_empty() {
             out.push_str(filemar_core::i18n::t("list.compare_same_contents"));
         } else {

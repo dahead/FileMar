@@ -3,12 +3,21 @@
 //! selects what the other side lacks. The marks shown stay until new ones are ready, so nothing flickers.
 
 use super::Root;
+use super::compare_work::{ContentCache, Job, Progress};
 use crate::list::ListingStamp;
 use crate::shared::Shared;
+use filemar_core::compare::{CompareOptions, Comparison};
+use filemar_core::control::Control;
+use futures::future::Either;
 use gpui::{Context, Task, Window};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-/// What marks are computed from: the tab and the items of both lists.
-type CompareKey = (u64, ListingStamp, ListingStamp);
+/// What marks are computed from: the tab, the items of both lists and the options.
+type CompareKey = (u64, ListingStamp, ListingStamp, CompareOptions);
+
+/// How often the status bar shows the byte comparison's progress.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Default)]
 pub(super) struct CompareState {
@@ -16,9 +25,25 @@ pub(super) struct CompareState {
     /// What the marks on screen were computed from.
     done: Option<CompareKey>,
     /// The comparison running on a worker (one at a time; a newer state is compared once it is done).
-    running: Option<(CompareKey, Task<()>)>,
+    running: Option<Running>,
     /// Tab whose list has marks.
     tab: Option<u64>,
+    /// Byte comparison results, kept between comparisons of the same two folders.
+    contents: Arc<Mutex<ContentCache>>,
+}
+
+struct Running {
+    key: CompareKey,
+    control: Control,
+    progress: Arc<Progress>,
+    _task: Task<()>,
+}
+
+impl Drop for Running {
+    /// A comparison no longer wanted stops reading files.
+    fn drop(&mut self) {
+        self.control.cancel();
+    }
 }
 
 impl Root {
@@ -40,10 +65,16 @@ impl Root {
         // The marks belong to one tab's list: a tab switch or turning off clears them there.
         if let Some(old) = self.compare.tab.filter(|&id| !wanted || id != tab_id) {
             if let Some(list) = self.tabs.tabs.iter().find(|t| t.id == old).and_then(|t| t.list.clone()) {
-                list.update(cx, |l, cx| l.set_compare(None, cx));
+                list.update(cx, |l, cx| {
+                    l.set_compare(None, cx);
+                    l.set_compare_progress(None, cx);
+                });
             }
             if let Some(second) = &self.second {
-                second.list.update(cx, |l, cx| l.set_compare(None, cx));
+                second.list.update(cx, |l, cx| {
+                    l.set_compare(None, cx);
+                    l.set_compare_progress(None, cx);
+                });
             }
             self.compare.tab = None;
             self.compare.done = None;
@@ -56,48 +87,89 @@ impl Root {
         let (Some(a), Some(second)) = (self.tabs.active_list().cloned(), self.second.as_ref()) else { return };
         let b = second.list.clone();
         self.compare.tab = Some(tab_id);
+        let options = Shared::get(cx).settings.compare;
+        // Other options make a running comparison (maybe a long byte comparison) pointless; changed items wait for
+        // it to end.
+        if self.compare.running.as_ref().is_some_and(|r| r.key.3 != options) {
+            self.compare.running = None;
+            self.compare_progress(None, cx);
+        }
         // A folder still streaming in would be compared again for every batch: wait until both are read.
         if self.compare.running.is_some() || a.read(cx).is_loading() || b.read(cx).is_loading() {
             return;
         }
-        let key = (tab_id, a.read(cx).listing_stamp(), b.read(cx).listing_stamp());
+        let key = (tab_id, a.read(cx).listing_stamp(), b.read(cx).listing_stamp(), options);
         if self.compare.done == Some(key) {
             return;
         }
-        let (listing_a, _) = a.read(cx).listing_handle();
-        let (listing_b, _) = b.read(cx).listing_handle();
-        let case = Shared::get(cx).platform.path_case();
-        let work =
-            cx.background_executor().spawn(async move { filemar_core::compare::compare(&listing_a, &listing_b, case) });
-        let task = cx.spawn(async move |root, cx| {
-            let marks = work.await;
-            let _ = root.update(cx, |root, cx| root.compare_done(key, marks, cx));
+        let folders = match (a.read(cx).plain_folder(), b.read(cx).plain_folder()) {
+            (Some(fa), Some(fb)) => Some((fa.to_path_buf(), fb.to_path_buf())),
+            _ => None,
+        };
+        let job = Job {
+            a: a.read(cx).listing_handle().0,
+            b: b.read(cx).listing_handle().0,
+            folders: folders.filter(|_| options.mode == filemar_core::compare::CompareMode::Content),
+            case: Shared::get(cx).platform.path_case(),
+            options,
+        };
+        let (control, progress, cache) = (Control::new(), Arc::new(Progress::default()), self.compare.contents.clone());
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let (worker_control, worker_progress) = (control.clone(), progress.clone());
+        crate::dialogs::spawn_worker("compare", move || {
+            let _ = tx.send(super::compare_work::run(job, &worker_control, &worker_progress, &cache));
         });
-        self.compare.running = Some((key, task));
+        let task = cx.spawn(async move |root, cx| {
+            let mut rx = rx;
+            loop {
+                let timer = std::pin::pin!(cx.background_executor().timer(PROGRESS_INTERVAL));
+                match futures::future::select(rx, timer).await {
+                    Either::Left((result, _)) => {
+                        let _ = root.update(cx, |root, cx| root.compare_done(key, result.ok().flatten(), cx));
+                        return;
+                    }
+                    Either::Right((_, waiting)) => {
+                        rx = waiting;
+                        let shown = root.update(cx, |root, cx| {
+                            let progress = root.compare.running.as_ref().and_then(|r| r.progress.get());
+                            root.compare_progress(progress, cx);
+                        });
+                        if shown.is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
+        });
+        self.compare.running = Some(Running { key, control, progress, _task: task });
     }
 
-    /// A comparison is done: its marks go to every list whose item indices still mean the same items (they may be
-    /// a little out of date; `sync_compare` compares again then).
-    fn compare_done(
-        &mut self,
-        key: CompareKey,
-        (marks_a, marks_b): (Vec<filemar_core::compare::CompareMark>, Vec<filemar_core::compare::CompareMark>),
-        cx: &mut Context<Self>,
-    ) {
-        if self.compare.running.as_ref().map(|(k, _)| *k) != Some(key) {
+    /// Shows the byte comparison's progress in the status bar of both lists.
+    fn compare_progress(&mut self, progress: Option<(usize, usize)>, cx: &mut Context<Self>) {
+        for list in self.shown_lists().cloned().collect::<Vec<_>>() {
+            list.update(cx, |l, cx| l.set_compare_progress(progress, cx));
+        }
+    }
+
+    /// A comparison is done (`None`: cancelled): its marks go to every list whose item indices still mean the same
+    /// items (they may be a little out of date; `sync_compare` compares again then).
+    fn compare_done(&mut self, key: CompareKey, result: Option<Comparison>, cx: &mut Context<Self>) {
+        if self.compare.running.as_ref().map(|r| r.key) != Some(key) {
             return;
         }
         self.compare.running = None;
-        let (tab_id, stamp_a, stamp_b) = key;
+        self.compare_progress(None, cx);
+        let Some(result) = result else { return };
+        let (tab_id, stamp_a, stamp_b, _) = key;
         if self.compare.tab == Some(tab_id)
             && let (Some(a), Some(second)) = (self.tabs.active_list().cloned(), self.second.as_ref())
         {
             let b = second.list.clone();
             if a.read(cx).listing_stamp().same_indices(stamp_a) {
-                a.update(cx, |l, cx| l.set_compare(Some((stamp_a, marks_a)), cx));
+                a.update(cx, |l, cx| l.set_compare(Some((stamp_a, result.a)), cx));
             }
             if b.read(cx).listing_stamp().same_indices(stamp_b) {
-                b.update(cx, |l, cx| l.set_compare(Some((stamp_b, marks_b)), cx));
+                b.update(cx, |l, cx| l.set_compare(Some((stamp_b, result.b)), cx));
             }
             self.compare.done = Some(key);
         }

@@ -198,6 +198,21 @@ msgstr ""
 msgid "cmd.commands"
 msgstr ""
 
+msgid "cmd.compare_by"
+msgstr ""
+
+msgid "cmd.compare_content"
+msgstr ""
+
+msgid "cmd.compare_ignore_hour"
+msgstr ""
+
+msgid "cmd.compare_size"
+msgstr ""
+
+msgid "cmd.compare_time_size"
+msgstr ""
+
 msgid "cmd.compare_two_lists"
 msgstr ""
 
@@ -1211,6 +1226,9 @@ msgid "list.changes_folders_do_not"
 msgstr ""
 
 msgid "list.compare"
+msgstr ""
+
+msgid "list.compare_contents"
 msgstr ""
 
 msgid "list.compare_same_contents"

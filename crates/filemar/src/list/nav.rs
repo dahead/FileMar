@@ -100,12 +100,7 @@ impl FileList {
 
     /// Registers the shown folder with the folder watcher (ZIP and virtual folders are not watched).
     pub(super) fn watch_folder(&self, cx: &mut Context<Self>) {
-        let f = &self.folder;
-        let watchable = !f.as_os_str().is_empty()
-            && !crate::archive::in_archive(f)
-            && !filemar_core::virtual_folder::is_virtual(f)
-            && self.search.is_none();
-        FolderWatch::show(cx.entity().downgrade(), watchable.then_some(f.as_path()), cx);
+        FolderWatch::show(cx.entity().downgrade(), self.plain_folder(), cx);
     }
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).

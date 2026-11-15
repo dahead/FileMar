@@ -192,6 +192,7 @@ mod tests {
     /// Every value the app builds a parametrized command with has its entry, so [`Command::get`] never falls back.
     #[test]
     fn every_parametrized_command_is_in_the_table() {
+        use filemar_core::compare::CompareMode;
         use filemar_core::listing::{group::GroupBy, sort::SortKey};
         use filemar_core::settings::{Theme, ViewMode};
         let views = [
@@ -227,6 +228,7 @@ mod tests {
             .chain(Theme::ALL.into_iter().map(Cmd::Theme))
             .chain(keys.into_iter().map(Cmd::SortBy))
             .chain(groups.into_iter().map(Cmd::GroupBy))
+            .chain([CompareMode::Fast, CompareMode::Content, CompareMode::Size].map(Cmd::CompareMode))
             .chain([true, false].into_iter().flat_map(|b| [Cmd::Zoom(b), Cmd::SortDescending(b)]))
             .chain(colors.map(Cmd::FolderColor))
             .chain((1..=9).map(Cmd::SwitchTab))
