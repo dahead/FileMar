@@ -41,7 +41,8 @@ pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
     let temp = std::env::temp_dir().join(format!("filemar-zip-{}", filemar_core::ids::new_id()));
     let control = Control::new();
     for (archive, items) in by_archive {
-        let result = archive::extract(&archive, &items, &temp, false, &control)?;
+        let files = filemar_platform::current().files();
+        let result = archive::extract(&archive, &items, &temp, false, &control, files.as_ref())?;
         if let Some((name, e)) = result.errors.first() {
             return Err(io::Error::other(format!("{name}: {e}")));
         }
@@ -64,7 +65,8 @@ pub fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
         let file = cache.join(parts[k]);
         if !file.is_file() {
             let control = Control::new();
-            let result = archive::extract(&archive, &[parts[..=k].join("/")], &cache, true, &control)?;
+            let files = filemar_platform::current().files();
+            let result = archive::extract(&archive, &[parts[..=k].join("/")], &cache, true, &control, files.as_ref())?;
             if let Some((name, e)) = result.errors.first() {
                 return Err(io::Error::other(format!("{name}: {e}")));
             }

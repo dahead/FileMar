@@ -51,7 +51,7 @@ impl Loader {
                     .ok()
                     .and_then(|real| filemar_core::archive::split_archive_path(&real))
             {
-                read_zip(&archive, &inner, sorted, &tx);
+                read_zip(&archive, &inner, sorted, &tx, &stop);
                 wake();
                 return;
             }
@@ -131,8 +131,17 @@ impl Drop for Loader {
 }
 
 /// Lists a folder inside an archive (the index is cached per archive; no streaming).
-fn read_zip(archive: &std::path::Path, inner: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
-    let result = filemar_core::archive::ArchiveIndex::open_cached(archive).and_then(|index| index.listing(inner));
+fn read_zip(
+    archive: &std::path::Path,
+    inner: &str,
+    sorted: Option<SortOrder>,
+    tx: &std::sync::mpsc::Sender<Msg>,
+    stop: &AtomicBool,
+) {
+    // A compressed tar is read to its end for its list: leaving the folder meanwhile stops that.
+    let stopped = || stop.load(Ordering::Relaxed);
+    let result =
+        filemar_core::archive::ArchiveIndex::open_cached(archive, &stopped).and_then(|index| index.listing(inner));
     match result {
         Ok(listing) => {
             match sorted {

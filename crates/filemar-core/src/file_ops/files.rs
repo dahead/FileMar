@@ -56,6 +56,16 @@ pub trait Files: Send + Sync {
         let _ = filetime::set_file_mtime(dst, filetime::FileTime::from_last_modification_time(meta));
     }
 
+    /// Creates `dst` (which must not exist) as a symbolic link with the target text `target`, as an archive
+    /// stores it. `ErrorKind::Unsupported` where links cannot be made.
+    fn make_link(&self, _target: &Path, _dst: &Path) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    /// Makes the file at `path` executable for everyone who may read it (a file an archive marks as executable).
+    /// Nothing where files have no such mark. Best effort.
+    fn set_executable(&self, _path: &Path) {}
+
     /// Makes the item at `path` (`meta`: of the item itself, not of a link's target) deletable and replaceable
     /// when a read-only flag stands in the way, without opening it to other users. Best effort.
     fn unlock(&self, _path: &Path, _meta: &Metadata) {}

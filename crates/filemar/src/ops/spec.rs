@@ -53,10 +53,16 @@ impl JobSpec {
         match self {
             JobSpec::Transfer { kind, sources, target } => file_ops::start(OpRequest { kind, sources, target }, ctx),
             JobSpec::Compress { sources, target, format, level } => {
-                Job::spawn("Compress", move |c, p| archive::compress_job(&sources, &target, format, level, c, p))
+                let files = ctx.files;
+                Job::spawn("Compress", move |c, p| {
+                    archive::compress_job(&sources, &target, format, level, c, p, files.as_ref())
+                })
             }
             JobSpec::Extract { archives, target } => {
-                Job::spawn("Extract", move |c, p| archive::extract_job(&archives, target.as_deref(), c, p))
+                let files = ctx.files;
+                Job::spawn("Extract", move |c, p| {
+                    archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref())
+                })
             }
             JobSpec::Links { sources, target, names, kind } => Job::spawn("Links", move |_, p| {
                 let symlink = |source: &Path, link: &Path| platform.create_symlink(source, link);

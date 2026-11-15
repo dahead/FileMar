@@ -1,6 +1,8 @@
 //! Linux implementation of the [`Platform`] trait.
 
 mod accent;
+#[cfg(test)]
+mod archive_tests;
 mod attributes;
 mod autostart;
 mod bookmarks;

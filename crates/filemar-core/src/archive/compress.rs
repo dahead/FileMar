@@ -1,5 +1,7 @@
 //! Compressing files and folders into a new archive: ZIP, tar, tar.gz, tar.xz or tar.zst, recursive, empty folders
-//! kept, symbolic links skipped (their targets may be outside the selection). Levels 0 (store) to 9; tar.zst knows
+//! kept. Symbolic links go into a tar as links (never followed: their targets may be outside the selection); a ZIP
+//! leaves them out. What cannot be read or stored – a file without read permission, a pipe, a link for a ZIP – is
+//! left out and reported ([`Skipped`]); the archive is written all the same. Levels 0 (store) to 9; tar.zst knows
 //! only "store" (0) and "fastest" (every other level), because `ruzstd` implements no other encoder level.
 
 use super::format::ArchiveFormat;
@@ -8,11 +10,12 @@ use super::unix_to_dos;
 use crate::control::Control;
 use crate::dir_reader::unix_secs;
 use crate::file_ops::scan::totals;
-use crate::file_ops::{JobResult, OpOutcome, Phase, Progress};
+use crate::file_ops::{Files, JobResult, OpOutcome, Phase, Progress};
 use crate::naming::split_name;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use zip::write::SimpleFileOptions;
 
 /// The level used when none is given.
@@ -40,8 +43,12 @@ pub fn archive_name(dir: &Path, sources: &[PathBuf], format: ArchiveFormat) -> P
 /// Bytes a tar stream adds per item at most: its header block and the padding of its data to a whole block.
 const TAR_ITEM_OVERHEAD: u64 = 1024;
 
+/// Items that are not in the archive, each with the reason.
+pub type Skipped = Vec<(PathBuf, String)>;
+
 /// Writes `sources` into the new archive `target` (`level` 0–9, `None`: [`DEFAULT_LEVEL`]), reporting bytes read to
-/// `progress`. A partial archive is deleted on error or cancellation. 7z cannot be written.
+/// `progress`. Returns what had to be left out. A partial archive is deleted on error or cancellation. 7z cannot
+/// be written.
 pub fn compress(
     sources: &[PathBuf],
     target: &Path,
@@ -49,7 +56,8 @@ pub fn compress(
     level: Option<u32>,
     control: &Control,
     progress: &Progress,
-) -> io::Result<()> {
+    files: &dyn Files,
+) -> io::Result<Skipped> {
     if format == ArchiveFormat::SevenZ {
         return Err(io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("7z archives cannot be created")));
     }
@@ -58,16 +66,17 @@ pub fn compress(
     progress.set_phase(Phase::Running);
     let file = File::options().write(true).create_new(true).open(target)?;
     let level = level.unwrap_or(DEFAULT_LEVEL).min(9);
-    let meter = Meter { control, progress };
-    let walk = Walk { sources, target, meter };
+    let meter = Meter { control, progress, files };
+    let walk = Walk { sources, target, meter, skipped: Mutex::default() };
     let result = match format {
         ArchiveFormat::Zip => write_zip(&walk, file, level),
         _ => super::write_tar::write(format, &walk, file, level, bytes + items * TAR_ITEM_OVERHEAD),
     };
-    if result.is_err() {
+    if let Err(e) = result {
         let _ = fs::remove_file(target);
+        return Err(e);
     }
-    result
+    Ok(walk.skipped.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner))
 }
 
 /// [`compress`] as the work of a job: the archive is undone by moving it to the trash.
@@ -78,10 +87,16 @@ pub fn compress_job(
     level: Option<u32>,
     control: &Control,
     progress: &Progress,
+    files: &dyn Files,
 ) -> JobResult {
     let mut outcome = OpOutcome::default();
-    match compress(sources, target, format, level, control, progress) {
-        Ok(()) => outcome.created.push(target.to_path_buf()),
+    match compress(sources, target, format, level, control, progress, files) {
+        Ok(skipped) => {
+            outcome.created.push(target.to_path_buf());
+            for (path, reason) in skipped {
+                outcome.error(&path, reason);
+            }
+        }
         Err(_) if control.is_cancelled() => outcome.cancelled = true,
         Err(e) => outcome.error(target, e.to_string()),
     }
@@ -94,16 +109,28 @@ pub(super) struct Walk<'a> {
     /// The archive itself is never written into itself.
     pub target: &'a Path,
     pub meter: Meter<'a>,
+    /// What was left out so far (the tar.zst writer walks on a thread of its own).
+    skipped: Mutex<Skipped>,
 }
 
 /// One item to write: its path on disk, its name in the archive and its metadata.
 pub(super) enum Item {
     Dir(String, fs::Metadata),
-    File(PathBuf, String, fs::Metadata),
+    /// An opened file: an item that cannot be read never starts an entry.
+    File(File, String, fs::Metadata),
+    /// A symbolic link and its target text.
+    Link(PathBuf, String, fs::Metadata),
 }
 
 impl Walk<'_> {
-    /// Visits every folder and file below the sources, depth first in name order.
+    /// Leaves `path` out of the archive and remembers why.
+    pub fn skip(&self, path: &Path, reason: impl ToString) {
+        let mut skipped = self.skipped.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        skipped.push((path.to_path_buf(), reason.to_string()));
+    }
+
+    /// Visits every folder, file and link below the sources, depth first in name order. An error of `visit` ends
+    /// the walk (the archive cannot be written); an item that cannot be read is skipped.
     pub fn each(&self, mut visit: impl FnMut(Item) -> io::Result<()>) -> io::Result<()> {
         // (path on disk, name in the archive)
         let mut stack: Vec<(PathBuf, String)> = self
@@ -118,9 +145,23 @@ impl Walk<'_> {
                 continue;
             }
             self.meter.progress.set_current(&path);
-            let meta = fs::symlink_metadata(&path)?;
+            self.meter.progress.add_items(1);
+            let meta = match fs::symlink_metadata(&path) {
+                Ok(meta) => meta,
+                Err(e) => {
+                    self.skip(&path, e);
+                    continue;
+                }
+            };
             if meta.is_dir() {
-                let mut children: Vec<_> = fs::read_dir(&path)?.filter_map(Result::ok).map(|e| e.file_name()).collect();
+                // A folder that cannot be read is stored empty.
+                let mut children: Vec<_> = match fs::read_dir(&path) {
+                    Ok(entries) => entries.filter_map(Result::ok).map(|e| e.file_name()).collect(),
+                    Err(e) => {
+                        self.skip(&path, e);
+                        Vec::new()
+                    }
+                };
                 children.sort();
                 for child in children.into_iter().rev() {
                     let child_name = format!("{name}/{}", child.to_string_lossy());
@@ -128,9 +169,16 @@ impl Walk<'_> {
                 }
                 visit(Item::Dir(name, meta))?;
             } else if meta.is_file() {
-                visit(Item::File(path, name, meta))?;
+                match File::open(&path) {
+                    Ok(file) => visit(Item::File(file, name, meta))?,
+                    Err(e) => self.skip(&path, e),
+                }
+            } else if meta.file_type().is_symlink() {
+                visit(Item::Link(path, name, meta))?;
+            } else {
+                // A pipe, a socket, a device: reading one would never end.
+                self.skip(&path, crate::i18n::t("Not a file or folder – not stored"));
             }
-            self.meter.progress.add_items(1);
         }
         Ok(())
     }
@@ -146,13 +194,17 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
     }
     .large_file(true);
     walk.each(|item| {
-        let (Item::Dir(_, meta) | Item::File(_, _, meta)) = &item;
+        let (Item::Dir(_, meta) | Item::File(_, _, meta) | Item::Link(_, _, meta)) = &item;
         let options = base.last_modified_time(unix_to_dos(meta.modified().map_or(0, unix_secs)));
         match item {
             Item::Dir(name, _) => zip.add_directory(format!("{name}/"), options).map_err(io::Error::other),
-            Item::File(path, name, _) => {
+            Item::File(file, name, _) => {
                 zip.start_file(name, options).map_err(io::Error::other)?;
-                io::copy(&mut walk.meter.reader(File::open(&path)?), &mut zip).map(|_| ())
+                io::copy(&mut walk.meter.reader(file), &mut zip).map(|_| ())
+            }
+            Item::Link(path, ..) => {
+                walk.skip(&path, crate::i18n::t("Symbolic link – not stored in a ZIP archive"));
+                Ok(())
             }
         }
     })?;

@@ -1,13 +1,16 @@
 //! Extracting archives. Entries that would land outside the target folder (zip slip: `../x`, absolute
-//! paths) are skipped. Without `overwrite`, existing files are kept.
+//! paths) are skipped, and so is everything that would be written through a link the archive itself brings (a link
+//! `out -> /somewhere` followed by a file `out/x`). Without `overwrite`, existing files are kept. Links of a tar
+//! come out as links, files the archive marks as executable stay so (through the platform's [`Files`]).
 
 use super::format::ArchiveFormat;
 use super::meter::Meter;
-use super::{ArchiveEntry, ArchiveIndex, normalize};
+use super::{ArchiveEntry, ArchiveIndex, Link, normalize};
 use crate::control::Control;
-use crate::file_ops::Progress;
+use crate::file_ops::{Files, Progress};
 use crate::naming::unique_name;
 use filetime::FileTime;
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -29,6 +32,8 @@ pub(super) struct Job {
     pub dest: PathBuf,
     pub path: String,
     pub modified: i64,
+    /// The archive marks the file as executable.
+    pub executable: bool,
 }
 
 /// Extracts `items` (paths inside the archive, files or folders; empty = everything) into `target`.
@@ -40,8 +45,9 @@ pub fn extract(
     target: &Path,
     overwrite: bool,
     control: &Control,
+    files: &dyn Files,
 ) -> io::Result<ExtractResult> {
-    extract_with(archive, items, target, overwrite, control, &Progress::default())
+    extract_with(archive, items, target, overwrite, control, &Progress::default(), files)
 }
 
 /// [`extract`], adding the bytes and files written to `progress` (the totals are the caller's).
@@ -52,8 +58,9 @@ pub fn extract_with(
     overwrite: bool,
     control: &Control,
     progress: &Progress,
+    files: &dyn Files,
 ) -> io::Result<ExtractResult> {
-    let meter = Meter { control, progress };
+    let meter = Meter { control, progress, files };
     let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
     let format = ArchiveFormat::from_name(&name).unwrap_or(ArchiveFormat::Zip);
     fs::create_dir_all(target)?;
@@ -62,7 +69,7 @@ pub fn extract_with(
     if format == ArchiveFormat::SevenZ {
         return super::tar::extract_7z(archive, &root, overwrite, meter);
     }
-    let index = ArchiveIndex::open_cached(archive)?;
+    let index = ArchiveIndex::open_cached(archive, &|| control.is_cancelled())?;
     let mut result = ExtractResult::default();
     let selected: Vec<(&ArchiveEntry, usize)> = if items.is_empty() {
         index.entries.iter().map(|e| (e, 0)).collect()
@@ -76,23 +83,60 @@ pub fn extract_with(
             })
             .collect()
     };
+    // Where the links of this archive go: nothing else of it is written at or below one of them.
+    let links: HashSet<PathBuf> = selected
+        .iter()
+        .filter(|(entry, _)| matches!(entry.link, Some(Link::Symbolic(_))))
+        .filter_map(|(entry, base)| safe_join(&root, &entry.path[*base..]))
+        .collect();
+    let through_link = |path: &Path| !links.is_empty() && path.ancestors().any(|p| p != root && links.contains(p));
+    let mut tops: HashSet<PathBuf> = HashSet::new();
     let mut jobs = Vec::new();
+    let mut hard_links = Vec::new();
     for (entry, base) in selected {
         let relative = &entry.path[base..];
-        let Some(dest) = safe_join(&root, relative) else {
+        let dest = safe_join(&root, relative).filter(|dest| match entry.link {
+            Some(Link::Symbolic(_)) => !dest.parent().is_some_and(through_link),
+            _ => !through_link(dest),
+        });
+        let Some(dest) = dest else {
             result.skipped.push(entry.path.clone());
             continue;
         };
         let top = root.join(relative.split('/').next().unwrap_or(relative));
-        if !result.created.contains(&top) && top.symlink_metadata().is_err() {
-            result.created.push(top);
+        if !tops.contains(&top) && top.symlink_metadata().is_err() {
+            result.created.push(top.clone());
         }
-        if entry.is_dir {
-            if let Err(e) = fs::create_dir_all(&dest) {
-                result.errors.push((entry.path.clone(), e.to_string()));
+        tops.insert(top);
+        match &entry.link {
+            Some(Link::Symbolic(target)) => {
+                match make_link(files, Path::new(target), &dest, overwrite) {
+                    Ok(true) => result.files += 1,
+                    Ok(false) => result.skipped.push(entry.path.clone()),
+                    Err(e) => result.errors.push((entry.path.clone(), e.to_string())),
+                }
+                continue;
             }
-        } else if let Some(index) = entry.index {
-            jobs.push(Job { index, dest, path: entry.path.clone(), modified: entry.modified });
+            // The file it names is written first.
+            // (Only one that is extracted too: it lies below the same folder of the archive.)
+            Some(Link::Hard(target)) => {
+                let source = target.strip_prefix(&entry.path[..base]).and_then(|inner| safe_join(&root, inner));
+                match source.filter(|source| *source != root && !through_link(source)) {
+                    Some(source) => hard_links.push((source, dest, entry.path.clone())),
+                    None => result.skipped.push(entry.path.clone()),
+                }
+            }
+            None if entry.is_dir => {
+                if let Err(e) = fs::create_dir_all(&dest) {
+                    result.errors.push((entry.path.clone(), e.to_string()));
+                }
+            }
+            None => {
+                if let Some(index) = entry.index {
+                    let (path, modified, executable) = (entry.path.clone(), entry.modified, entry.executable);
+                    jobs.push(Job { index, dest, path, modified, executable });
+                }
+            }
         }
     }
     if format == ArchiveFormat::Zip {
@@ -100,7 +144,45 @@ pub fn extract_with(
     } else {
         super::tar::extract_jobs(format, archive, jobs, overwrite, meter, &mut result)?;
     }
+    for (source, dest, path) in hard_links {
+        if result.cancelled {
+            break;
+        }
+        // Where the file system has no second names, a copy has the same content.
+        let made = prepare(&dest, overwrite).and_then(|free| match free {
+            true => fs::hard_link(&source, &dest).or_else(|_| fs::copy(&source, &dest).map(drop)).map(|()| true),
+            false => Ok(false),
+        });
+        match made {
+            Ok(true) => result.files += 1,
+            Ok(false) => result.skipped.push(path),
+            Err(e) => result.errors.push((path, e.to_string())),
+        }
+    }
     Ok(result)
+}
+
+/// Makes room for a link at `dest`: its folder exists, and with `overwrite` a file or link there is removed.
+/// False: something is there and stays.
+fn prepare(dest: &Path, overwrite: bool) -> io::Result<bool> {
+    if let Some(dir) = dest.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    match dest.symlink_metadata() {
+        Err(_) => Ok(true),
+        Ok(meta) if overwrite && !meta.is_dir() => fs::remove_file(dest).map(|()| true),
+        Ok(_) => Ok(false),
+    }
+}
+
+fn make_link(files: &dyn Files, target: &Path, dest: &Path, overwrite: bool) -> io::Result<bool> {
+    if !prepare(dest, overwrite)? {
+        return Ok(false);
+    }
+    files.make_link(target, dest).map(|()| true).map_err(|e| match e.kind() {
+        io::ErrorKind::Unsupported => io::Error::new(e.kind(), crate::i18n::t("Links cannot be created here")),
+        _ => e,
+    })
 }
 
 fn extract_zip(
@@ -119,7 +201,7 @@ fn extract_zip(
         let written = zip
             .by_index(job.index)
             .map_err(io::Error::other)
-            .and_then(|mut entry| write_from(&mut entry, &job.dest, overwrite, job.modified, meter));
+            .and_then(|mut entry| write_from(&mut entry, &job, overwrite, meter));
         if !result.record(job.path, written, meter) {
             break;
         }
@@ -144,8 +226,14 @@ impl ExtractResult {
     }
 }
 
-/// Extracts the whole archive into a new folder next to it, named after it (`a`, `a (2)`, ...).
-pub fn extract_here(archive: &Path, control: &Control, progress: &Progress) -> io::Result<(PathBuf, ExtractResult)> {
+/// Extracts the whole archive into a new folder next to it, named after it (`a`, `a (2)`, ...). An archive that
+/// cannot be read leaves no folder behind.
+pub fn extract_here(
+    archive: &Path,
+    control: &Control,
+    progress: &Progress,
+    files: &dyn Files,
+) -> io::Result<(PathBuf, ExtractResult)> {
     let parent = archive.parent().ok_or_else(|| io::Error::other("archive has no parent folder"))?;
     let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let stem = match ArchiveFormat::stem(&name) {
@@ -153,10 +241,20 @@ pub fn extract_here(archive: &Path, control: &Control, progress: &Progress) -> i
         stem => stem,
     };
     let folder = unique_name(parent, stem, true, "");
-    let mut result = extract_with(archive, &[], &folder, false, control, progress)?;
+    let mut result = match extract_with(archive, &[], &folder, false, control, progress, files) {
+        Ok(result) => result,
+        Err(e) => {
+            // Only the folder made for it, and only while nothing is in it.
+            let _ = fs::remove_dir(&folder);
+            return Err(e);
+        }
+    };
     result.created = vec![folder.clone()];
     Ok((folder, result))
 }
+
+/// Paths are written the Windows way here (a value of `std`, so this crate needs no platform switch).
+const WINDOWS_PATHS: bool = std::path::MAIN_SEPARATOR == '\\';
 
 /// `root/relative` if it stays inside `root`, else `None`.
 pub(super) fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
@@ -165,22 +263,18 @@ pub(super) fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
         match part {
             "" | "." => {}
             ".." => return None,
-            p if Path::new(p).is_absolute() || p.contains(':') || p.contains('\\') => return None,
+            // Windows: a drive (`C:`) or a named stream (`file:stream`). Elsewhere `:` is a character like others.
+            p if Path::new(p).is_absolute() || (WINDOWS_PATHS && p.contains(':')) || p.contains('\\') => return None,
             p => out.push(p),
         }
     }
     out.starts_with(root).then_some(out)
 }
 
-/// Writes `data` to `dest` (dated `modified` unless 0); `Ok(false)` if the file exists and `overwrite` is off.
-/// A partly written file is removed.
-pub(super) fn write_from(
-    data: &mut dyn Read,
-    dest: &Path,
-    overwrite: bool,
-    modified: i64,
-    meter: Meter,
-) -> io::Result<bool> {
+/// Writes `data` to the file of `job` (dated unless its time is 0, executable if the archive says so);
+/// `Ok(false)` if the file exists and `overwrite` is off. A partly written file is removed.
+pub(super) fn write_from(data: &mut dyn Read, job: &Job, overwrite: bool, meter: Meter) -> io::Result<bool> {
+    let dest = job.dest.as_path();
     if let Some(dir) = dest.parent() {
         fs::create_dir_all(dir)?;
     }
@@ -202,8 +296,11 @@ pub(super) fn write_from(
         return Err(e);
     }
     drop(out);
-    if modified != 0 {
-        let _ = filetime::set_file_mtime(dest, FileTime::from_unix_time(modified, 0));
+    if job.executable {
+        meter.files.set_executable(dest);
+    }
+    if job.modified != 0 {
+        let _ = filetime::set_file_mtime(dest, FileTime::from_unix_time(job.modified, 0));
     }
     Ok(true)
 }
