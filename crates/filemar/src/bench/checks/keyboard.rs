@@ -1,7 +1,8 @@
 //! `FILEMAR_BENCH_ONLY=keyboard`: dialogs by keyboard. Tab reaches every button of a question and never leaves the
 //! dialog, Enter clicks the focused button; in the settings Tab reaches the check boxes, Space toggles one while
-//! Enter leaves it alone, and the page scrolls to the focused control; then the menus (`keyboard_menus.rs`) and
-//! shortcuts (`keyboard_keys.rs`). The keys go into this window only (dispatched key presses and releases).
+//! Enter leaves it alone, and the page scrolls to the focused control; then the menus (`keyboard_menus.rs`),
+//! shortcuts (`keyboard_keys.rs`), text fields and modality (`keyboard_fields.rs`). The keys go into this window
+//! only (dispatched key presses and releases).
 
 use super::super::check::{Env, StepFn, act, frames};
 use crate::dialogs::confirm::Confirm;
@@ -14,7 +15,11 @@ use std::rc::Rc;
 #[derive(Default)]
 pub struct State {
     /// The answer of the open question.
-    answer: Rc<Cell<Option<usize>>>,
+    pub(super) answer: Rc<Cell<Option<usize>>>,
+    /// The answer of a second question (fields part).
+    pub(super) second: Rc<Cell<Option<usize>>>,
+    /// The folder a test started in (fields part).
+    pub(super) folder: std::path::PathBuf,
     /// The settings before Space toggled a check box.
     pub(super) before: Option<Settings>,
     /// Menu bar titles seen in order (menus part).
@@ -48,6 +53,7 @@ pub fn steps() -> Vec<StepFn<State>> {
     let mut steps = dialog_steps();
     steps.extend(super::keyboard_menus::steps());
     steps.extend(super::keyboard_keys::steps());
+    steps.extend(super::keyboard_fields::steps());
     steps
 }
 

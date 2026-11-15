@@ -40,6 +40,10 @@ pub struct Dialogs {
 /// What the close button (X) of the open dialog does.
 type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
 
+/// Answers the open dialog with its cancel answer at once (it is about to be replaced); `false`: it cannot be
+/// cancelled now (it is working) and stays.
+type CancelNow = Rc<dyn Fn(&mut Root, &mut Window, &mut Context<Root>) -> bool>;
+
 struct Slot {
     view: AnyView,
     focus: FocusHandle,
@@ -48,6 +52,7 @@ struct Slot {
     closes_outside: bool,
     /// The close button (X): the dialog's Esc.
     dismiss: Dismiss,
+    cancel_now: CancelNow,
     _sub: Subscription,
 }
 
@@ -62,8 +67,15 @@ impl Root {
         self.dialogs.slot.is_some()
     }
 
-    /// Shows `dialog` (replacing an open one) and gives it the keyboard focus; `on_event` handles its answers.
-    /// `cancel` is the answer of the close button (X), the same as Esc (`None`: not now, e.g. while it works).
+    /// Something modal has the keyboard: a dialog, the tab bar's overlays, the delete / extract question.
+    pub(super) fn is_modal(&self) -> bool {
+        self.has_dialog() || self.chrome.overlay.is_some() || self.fops.dialog.is_some()
+    }
+
+    /// Shows `dialog` and gives it the keyboard focus; `on_event` handles its answers. `cancel` is the answer of the
+    /// close button (X), the same as Esc (`None`: not now, e.g. while it works). An open dialog is answered with its
+    /// cancel answer before it is replaced (a plugin or the exit question waits for it); one that cannot be cancelled
+    /// now stays, and the new one is answered with its own cancel answer instead.
     #[expect(clippy::too_many_arguments, reason = "one generic entry point for every dialog")]
     fn show_dialog<V, E>(
         &mut self,
@@ -78,7 +90,27 @@ impl Root {
         V: Render + Focusable + EventEmitter<E>,
         E: 'static,
     {
-        let sub = cx.subscribe_in(&dialog, window, move |root, _, e: &E, window, cx| on_event(root, e, window, cx));
+        let on_event = Rc::new(on_event);
+        if let Some(open) = self.dialogs.slot.take()
+            && !(open.cancel_now)(self, window, cx)
+        {
+            // The open dialog is busy: it stays, the new one is cancelled.
+            let new_cancel = cancel(dialog.read(cx));
+            if let Some(e) = new_cancel {
+                on_event(self, &e, window, cx);
+            }
+            window.focus(&open.focus, cx);
+            self.dialogs.slot = Some(open);
+            return;
+        }
+        let handler = Rc::clone(&on_event);
+        let sub = cx.subscribe_in(&dialog, window, move |root, _, e: &E, window, cx| handler(root, e, window, cx));
+        let answered = dialog.downgrade();
+        let cancel_now: CancelNow = Rc::new(move |root, window, cx| {
+            let Ok(Some(e)) = answered.read_with(cx, |v, _| cancel(v)) else { return false };
+            on_event(root, &e, window, cx);
+            true
+        });
         let focus = dialog.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
         let weak = dialog.downgrade();
@@ -89,7 +121,8 @@ impl Root {
                 }
             });
         });
-        self.dialogs.slot = Some(Slot { view: dialog.into(), focus, kind, closes_outside, dismiss, _sub: sub });
+        let view = dialog.into();
+        self.dialogs.slot = Some(Slot { view, focus, kind, closes_outside, dismiss, cancel_now, _sub: sub });
         cx.notify();
     }
 

@@ -61,6 +61,11 @@ impl PatternSelect {
         this
     }
 
+    /// The typed pattern (self-test).
+    pub fn bench_text(&self, cx: &App) -> String {
+        self.input.read(cx).text().to_owned()
+    }
+
     fn count(&mut self, cx: &mut Context<Self>) {
         self.matches = NamePatterns::new(self.input.read(cx).text()).map(|p| self.list.read(cx).count_pattern(&p));
         cx.notify();

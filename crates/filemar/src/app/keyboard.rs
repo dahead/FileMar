@@ -9,8 +9,8 @@ use gpui::{Context, KeyDownEvent, Window};
 
 impl Root {
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // A modal dialog keeps the keys to itself.
-        if self.has_dialog() {
+        // A modal dialog or the tab bar's overlays keep the keys to themselves: no shortcut, no menu bar.
+        if self.is_modal() {
             return;
         }
         // Text selected in the operations panel: Ctrl+C copies it (a click anywhere else drops the selection).
@@ -107,11 +107,9 @@ pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'sta
 fn field_key(shortcut: KeyboardShortcut, types_character: bool) -> bool {
     let m = shortcut.modifiers;
     let plain = !m.ctrl && !m.alt && !shortcut.key.is_function_key();
-    let editing = !m.shift
-        && matches!(
-            shortcut.key,
-            Key::A | Key::C | Key::X | Key::V | Key::Z | Key::Y | Key::ArrowLeft | Key::ArrowRight
-        );
+    // Alt+Left / Right are not the field's: Back / Forward.
+    let arrow = matches!(shortcut.key, Key::ArrowLeft | Key::ArrowRight) && !m.alt;
+    let editing = !m.shift && (arrow || matches!(shortcut.key, Key::A | Key::C | Key::X | Key::V | Key::Z | Key::Y));
     let redo = shortcut.key == Key::Z && m.ctrl && m.shift && !m.alt;
     types_character || plain || editing || redo
 }
@@ -164,5 +162,9 @@ mod tests {
         assert!(!field_key(key(Modifiers::CTRL, Key::T), false));
         assert!(!field_key(key(CTRL_SHIFT, Key::T), false));
         assert!(!field_key(key(Modifiers::NONE, Key::F5), false));
+        // Ctrl+Left is a word move in the field, Alt+Left is Back.
+        assert!(field_key(key(Modifiers::CTRL, Key::ArrowLeft), false));
+        assert!(!field_key(key(Modifiers::ALT, Key::ArrowLeft), false));
+        assert!(!field_key(key(Modifiers::ALT, Key::ArrowRight), false));
     }
 }

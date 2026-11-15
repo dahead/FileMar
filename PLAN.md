@@ -277,7 +277,7 @@ needs it.
   `app/task_cards.rs`.
 - [x] `c650b9b` Menus by keyboard: F10 / Alt, submenus, tall menus scroll (5.2).
 - [x] `3fb291a` Shortcuts in tooltips and status texts from the keymap; the editor refuses reserved keys (5.3).
-- [ ] `845c237` Text field undo, Alt+Left/Right stay Back/Forward, IME caret, modal overlays (5.4).
+- [x] `845c237` Text field undo, Alt+Left/Right stay Back/Forward, IME caret, modal overlays (5.4).
 - [ ] `7f38dd9` Linux file types by name, pattern and content, thumbnails per file time, mimeapps.list, local
   volumes (6.2).
 - [ ] `3690000` Smaller points: translated trash texts, whole-sentence templates, draggable scroll bar, sliders,
