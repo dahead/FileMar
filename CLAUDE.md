@@ -19,7 +19,7 @@ over again (instructions in the file header). Before implementing a feature, che
 - Commit identity for this repo (set repo-local, never globally): `user.email = dahead@mailbox.org`.
 - Remote: `ssh://git@codeberg.org/dahead/FileMar.git` (Codeberg). Linux is tested by pulling from there on a Linux machine.
 - Line endings LF (`.gitattributes`), so scripts work on Linux.
-- Claude commits locally (unsigned, `commit.gpgsign=false` repo-local); the user pushes. Claude never pushes.
+- Claude commits every change (unsigned, `commit.gpgsign=false` repo-local) and pushes to `origin` right after each commit.
 
 ## Building
 
@@ -45,9 +45,15 @@ over again (instructions in the file header). Before implementing a feature, che
   Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline|--add-new]`,
   `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
-  Claude may run `publish.py --dry-run` but never publishes (same rule as pushing).
-  Linux builds need a C toolchain plus X11/Wayland dev headers (see `README.md`).
+  Claude may run `publish.py --dry-run` but never publishes.
+  Linux builds need a C toolchain plus X11/Wayland dev headers (Debian/Ubuntu:
+  `build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev`).
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
+- The workspace uses `members = ["crates/*"]`: any folder under `crates/` without a `Cargo.toml` makes every cargo
+  command fail ("failed to load manifest for workspace member").
+- Profiles: debug builds compile filemar's own crates at `opt-level = 1` and all dependencies at 3. Release keeps
+  `panic = "unwind"` on purpose, so a panicking icon/thumbnail decoder is caught on its worker thread instead of ending
+  the program.
 - Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs` and
   `crates/filemar-platform/benches/enumerate.rs`; a single one: `cargo bench -p filemar-core --bench listing`.
   `scripts/bench_compare.py` compares results against the baseline.
@@ -60,8 +66,9 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Architecture
 
-- `crates/filemar-core`: pure logic, no UI, no platform code. `tests/loc_limit.rs` is registered as an integration
-  test of this crate (`[[test]]` in its `Cargo.toml`) because a virtual workspace root cannot own tests.
+- `crates/filemar-core`: pure logic, no UI, no platform code. The repository-root `tests/loc_limit.rs` is registered
+  as an integration test of this crate (`[[test]]` with `path = "../../tests/loc_limit.rs"` in its `Cargo.toml`)
+  because a virtual workspace root cannot own tests.
 - Core conventions: no `#[cfg(target_os)]` – platform differences come in as values/traits: `paths::PathCase`
   (case-insensitive paths on Windows), `naming::NameRules`, `dir_reader::DirReader` (fast native enumeration),
   `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints). The file list works on
@@ -88,7 +95,8 @@ over again (instructions in the file header). Before implementing a feature, che
   pane, `find/` the search box and quick filter chips, `list/` the file list of one tab (an entity painted on one
   GPUI canvas: loader, `nav.rs` navigation and the folder cache, selection, `layout.rs` geometry of all views,
   pointer, keys, rename, drag), `icons/` the icon/thumbnail/type-name cache (GPUI images, worker threads),
-  `watch.rs` the folder watcher, `ops/` the process-wide background file operations (panel, conflicts, undo),
+  `watch.rs` the folder watcher, `persist.rs` saving settings and session on background threads (only the newest
+  state is written), `archive.rs` archives (ZIP, tar.*) as read-only folders, `ops/` the process-wide background file operations (panel, conflicts, undo),
   `drop.rs` drag & drop (GPUI drags inside filemar, `ExternalPaths` from other apps, `Platform::start_file_drag`
   for drags out on Windows), `preview/` preview pane and quick look, `terminal/` embedded shells (custom element
   with a row cache; the emulator is core `terminal`, PTY/ConPTY `Platform::spawn_shell`), `dialogs/` properties,
@@ -111,9 +119,11 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** table at the top of `PLAN.md` first; it names the next phase (phases 0–21 are done on Linux; no further phase is
-defined yet; phase 17 still needs the Windows build and Windows memory numbers; the table also lists what is still unverified per platform and open leftovers such as phase 14's share lists). Work one phase at a time and stop
-when it is done – the user starts each phase explicitly.
+Check the **Status** section at the top of `PLAN.md` first. Phases 0–21 are done and their descriptions are removed
+from the plan; the current phase is 22, which ports the fixes and features of the git tag `plugin-api-freeze` (a
+discarded state with a plugin API) to `main`, never the plugin API itself. The Status section also lists what is still
+open from phases 0–21 (no Windows build since the GPUI port, Windows memory numbers, checks by hand per platform).
+Work one phase at a time and stop when it is done – the user starts each phase explicitly.
 
 ## Hard rules
 
