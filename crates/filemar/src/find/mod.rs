@@ -12,6 +12,7 @@ use crate::list::{FileList, Scope};
 use crate::widgets::TextInput;
 use crate::widgets::pen;
 use filemar_core::i18n::t;
+use filemar_core::tr_mark;
 use gpui::{Entity, Hsla, IntoElement, Subscription};
 
 /// Window-level state of the search UI.
@@ -104,18 +105,14 @@ pub fn summary(list: &FileList, out: &mut String) {
         Some(scope) => {
             if list.is_search_running() {
                 out.push_str(t(if scope == Scope::Contents {
-                    "Searching file contents … "
+                    tr_mark!("Searching file contents … ")
                 } else {
-                    "Searching … "
+                    tr_mark!("Searching … ")
                 }));
             }
-            if shown == 1 {
-                out.push_str(t("1 result"));
-            } else {
-                let mut number = String::new();
-                thousands(shown as u64, &mut number);
-                out.push_str(&filemar_core::tf!("{} results", number));
-            }
+            let mut number = String::new();
+            thousands(shown as u64, &mut number);
+            out.push_str(&filemar_core::tn!("{} result", "{} results", shown, number));
             if let Some(elapsed) = list.search_elapsed() {
                 let mut secs = String::new();
                 decimal(elapsed.as_secs_f64(), 1, &mut secs);

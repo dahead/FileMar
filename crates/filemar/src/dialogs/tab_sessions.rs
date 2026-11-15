@@ -149,7 +149,7 @@ impl TabSessions {
         let mut date = String::new();
         crate::list::format::date(session.saved, &mut date);
         let n = session.tabs.len();
-        let tabs = if n == 1 { t("1 tab").to_owned() } else { tf!("{} tabs", n) };
+        let tabs = filemar_core::tn!("{} tab", "{} tabs", n);
         let entity = cx.entity();
         let name = session.name.clone();
         let more = menu_button(

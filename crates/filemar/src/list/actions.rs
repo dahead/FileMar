@@ -7,6 +7,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::naming::unique_name;
 use filemar_core::rename::RenameSource;
 use filemar_core::settings::ViewMode;
+use filemar_core::tr_mark;
 use filemar_platform::ParentWindow;
 use gpui::{BorrowAppContext as _, Context};
 use std::collections::HashSet;
@@ -163,7 +164,8 @@ impl FileList {
     pub fn create_new(&mut self, folder: bool) {
         let (dir, send) = (self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
-            let name = filemar_core::i18n::t(if folder { "New folder" } else { "New text document.txt" });
+            let name =
+                filemar_core::i18n::t(if folder { tr_mark!("New folder") } else { tr_mark!("New text document.txt") });
             let path = unique_name(&dir, name, folder, "");
             let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
             let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();

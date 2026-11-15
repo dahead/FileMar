@@ -8,6 +8,7 @@ use filemar_core::file_ops::{self, Job, OpContext, OpKind, OpRequest};
 use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
 use filemar_core::tf;
+use filemar_core::tr_mark;
 use filemar_platform::Platform;
 use std::path::{Path, PathBuf};
 
@@ -73,7 +74,7 @@ impl JobSpec {
             }
             JobSpec::Extract { archives, target } => {
                 let files = ctx.files;
-                Job::spawn("Extract", move |c, p| {
+                Job::spawn(tr_mark!("Extract"), move |c, p| {
                     archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref())
                 })
             }
@@ -82,9 +83,11 @@ impl JobSpec {
                 links_job(&sources, &target, &names, kind, &symlink, p)
             }),
             JobSpec::Restore { ids } => {
-                Job::spawn("Restore", move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
+                Job::spawn(tr_mark!("Restore"), move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
             }
-            JobSpec::EmptyTrash => Job::spawn("Empty trash", move |_, p| super::trash_jobs::empty(platform, p)),
+            JobSpec::EmptyTrash => {
+                Job::spawn(tr_mark!("Empty trash"), move |_, p| super::trash_jobs::empty(platform, p))
+            }
         }
     }
 

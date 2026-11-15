@@ -11,6 +11,7 @@ pub use table::{ALIASES, COMMANDS};
 
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
+use filemar_core::tr_mark;
 use key::{Key, KeyboardShortcut, Modifiers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -240,15 +241,15 @@ impl Menu {
     /// The menu's name in the UI language.
     pub fn label(self) -> &'static str {
         filemar_core::i18n::t(match self {
-            Menu::File => "File",
-            Menu::Edit => "Edit",
-            Menu::View => "View",
-            Menu::Go => "Go",
-            Menu::Tabs => "Tabs",
-            Menu::Shell => "Shell",
-            Menu::Favorites => "Favorites",
-            Menu::Tools => "Tools",
-            Menu::Help => "Help",
+            Menu::File => tr_mark!("File"),
+            Menu::Edit => tr_mark!("Edit"),
+            Menu::View => tr_mark!("View"),
+            Menu::Go => tr_mark!("Go"),
+            Menu::Tabs => tr_mark!("Tabs"),
+            Menu::Shell => tr_mark!("Shell"),
+            Menu::Favorites => tr_mark!("Favorites"),
+            Menu::Tools => tr_mark!("Tools"),
+            Menu::Help => tr_mark!("Help"),
         })
     }
 }
@@ -297,8 +298,8 @@ impl Command {
     pub fn text(&self) -> &'static str {
         let recycle_bin = TRASH_NAME.get() == Some(&"Recycle Bin");
         filemar_core::i18n::t(match self.id {
-            Cmd::OpenTrash if recycle_bin => "Recycle Bin",
-            Cmd::EmptyTrash if recycle_bin => "Empty Recycle Bin",
+            Cmd::OpenTrash if recycle_bin => tr_mark!("Recycle Bin"),
+            Cmd::EmptyTrash if recycle_bin => tr_mark!("Empty Recycle Bin"),
             _ => self.label,
         })
     }

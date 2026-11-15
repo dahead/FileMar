@@ -306,8 +306,11 @@ impl Operations {
             0 => match self.error_count() {
                 0 if self.tasks.is_empty() => t("No file operations").to_owned(),
                 0 => t("All file operations are done").to_owned(),
-                1 => t("File operations finished with 1 error").to_owned(),
-                n => tf!("File operations finished with {} errors", n),
+                n => filemar_core::tn!(
+                    "File operations finished with {} error",
+                    "File operations finished with {} errors",
+                    n
+                ),
             },
             1 => {
                 let task = self.active().next().map_or("", Task::title);

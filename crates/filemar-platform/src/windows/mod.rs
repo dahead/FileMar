@@ -65,7 +65,7 @@ impl Platform for WindowsPlatform {
         Capabilities {
             run_as_admin: true,
             open_with_dialog: true,
-            trash_name: "Recycle Bin",
+            trash_name: tr_mark!("Recycle Bin"),
             native_menu: true,
             network_dialogs: true,
             shell_links: true,

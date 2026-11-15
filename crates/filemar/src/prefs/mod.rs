@@ -23,6 +23,7 @@ use crate::shared::Shared;
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::i18n::t;
+use filemar_core::tr_mark;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollHandle, Subscription, Task,
     Window,
@@ -66,19 +67,19 @@ impl Page {
 
     fn title(self) -> &'static str {
         t(match self {
-            Page::General => "General",
-            Page::Appearance => "Appearance",
-            Page::Files => "Files and folders",
-            Page::Pinned => "Pinned",
-            Page::Favorites => "Favorites",
-            Page::Bookmarks => "Bookmarks",
-            Page::Shell => "Shell",
-            Page::Windows => "Windows and tabs",
-            Page::Groups => "Tab groups",
-            Page::Commands => "Custom commands",
-            Page::Shortcuts => "Keyboard shortcuts",
-            Page::Updates => "Updates",
-            Page::About => "About filemar",
+            Page::General => tr_mark!("General"),
+            Page::Appearance => tr_mark!("Appearance"),
+            Page::Files => tr_mark!("Files and folders"),
+            Page::Pinned => tr_mark!("Pinned"),
+            Page::Favorites => tr_mark!("Favorites"),
+            Page::Bookmarks => tr_mark!("Bookmarks"),
+            Page::Shell => tr_mark!("Shell"),
+            Page::Windows => tr_mark!("Windows and tabs"),
+            Page::Groups => tr_mark!("Tab groups"),
+            Page::Commands => tr_mark!("Custom commands"),
+            Page::Shortcuts => tr_mark!("Keyboard shortcuts"),
+            Page::Updates => tr_mark!("Updates"),
+            Page::About => tr_mark!("About filemar"),
         })
     }
 

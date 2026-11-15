@@ -4,7 +4,8 @@
 //! formatting a row only writes into the caller's buffer.
 
 use crate::i18n::{Language, t};
-use chrono::format::{Item, StrftimeItems};
+use crate::tr_mark;
+use chrono::format::{Fixed, Item, StrftimeItems};
 use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
@@ -32,11 +33,11 @@ impl DateStyle {
     /// The name shown in the settings (US English key).
     pub fn label(self) -> &'static str {
         match self {
-            DateStyle::Iso => "ISO (2026-11-06 14:33)",
-            DateStyle::Short => "Short (language format)",
-            DateStyle::Long => "Long (language format)",
-            DateStyle::Relative => "Relative (5 min ago, Yesterday)",
-            DateStyle::Custom => "Custom pattern",
+            DateStyle::Iso => tr_mark!("ISO (2026-11-06 14:33)"),
+            DateStyle::Short => tr_mark!("Short (language format)"),
+            DateStyle::Long => tr_mark!("Long (language format)"),
+            DateStyle::Relative => tr_mark!("Relative (5 min ago, Yesterday)"),
+            DateStyle::Custom => tr_mark!("Custom pattern"),
         }
     }
 }
@@ -59,20 +60,60 @@ pub fn pattern_valid(pattern: &str) -> bool {
     !pattern.trim().is_empty() && StrftimeItems::new(pattern).all(|i| !matches!(i, Item::Error))
 }
 
+// The language's formats are strftime patterns in the translation catalogs.
+// TRANSLATORS: strftime pattern of a short date: %d day, %m month, %Y year, %-d / %-m without a leading zero.
+const SHORT_DATE: &str = tr_mark!("%-m/%-d/%Y");
+// TRANSLATORS: strftime pattern of a long date: %B is the month's name (translated with the month names).
+const LONG_DATE: &str = tr_mark!("%B %-d, %Y");
+// TRANSLATORS: strftime pattern of a time: %H hour 00-23, %I hour 01-12, %M minute, %p AM/PM, %-H without zero.
+const TIME: &str = tr_mark!("%-I:%M %p");
+// TRANSLATORS: the time pattern with seconds (%S).
+const TIME_SECONDS: &str = tr_mark!("%-I:%M:%S %p");
+const MONTHS: [&str; 12] = [
+    tr_mark!("January"),
+    tr_mark!("February"),
+    tr_mark!("March"),
+    tr_mark!("April"),
+    tr_mark!("May"),
+    tr_mark!("June"),
+    tr_mark!("July"),
+    tr_mark!("August"),
+    tr_mark!("September"),
+    tr_mark!("October"),
+    tr_mark!("November"),
+    tr_mark!("December"),
+];
+
 /// A compiled date format.
 #[derive(Clone, Debug)]
 pub struct DateFormat {
     style: DateStyle,
     seconds: bool,
-    german: bool,
+    /// The language's short and long date and its time (with seconds when they are on).
+    short: Vec<Item<'static>>,
+    long: Vec<Item<'static>>,
+    time: Vec<Item<'static>>,
+    /// The month names of the language (`%B`).
+    months: [&'static str; 12],
     /// The custom pattern's items (empty for the presets or an invalid pattern, which falls back to ISO).
     custom: Vec<Item<'static>>,
 }
 
 impl Default for DateFormat {
     fn default() -> Self {
-        Self { style: DateStyle::Iso, seconds: false, german: false, custom: Vec::new() }
+        Self::new(&DateSettings::default(), Language::ENGLISH)
     }
+}
+
+/// The items of `pattern`; empty when it is not valid.
+fn items(pattern: &str) -> Vec<Item<'static>> {
+    pattern_valid(pattern).then(|| StrftimeItems::new(pattern).parse_to_owned().ok()).flatten().unwrap_or_default()
+}
+
+/// The items of the language's translation of `english`, or of `english` when the translation is not valid.
+fn language_items(lang: Language, english: &'static str) -> Vec<Item<'static>> {
+    let translated = items(lang.text(english));
+    if translated.is_empty() { items(english) } else { translated }
 }
 
 impl DateFormat {
@@ -80,12 +121,31 @@ impl DateFormat {
         let mut style = settings.style;
         let mut custom = Vec::new();
         if style == DateStyle::Custom {
-            match pattern_valid(&settings.pattern).then(|| StrftimeItems::new(&settings.pattern).parse_to_owned()) {
-                Some(Ok(items)) => custom = items,
-                _ => style = DateStyle::Iso,
+            custom = items(&settings.pattern);
+            if custom.is_empty() {
+                style = DateStyle::Iso;
             }
         }
-        Self { style, seconds: settings.seconds, german: lang == Language::German, custom }
+        Self {
+            style,
+            seconds: settings.seconds,
+            short: language_items(lang, SHORT_DATE),
+            long: language_items(lang, LONG_DATE),
+            time: language_items(lang, if settings.seconds { TIME_SECONDS } else { TIME }),
+            months: MONTHS.map(|m| lang.text(m)),
+            custom,
+        }
+    }
+
+    /// `items` for `at`, with the language's month names for `%B`.
+    fn write_items(&self, at: &DateTime<Local>, items: &[Item<'static>], out: &mut String) {
+        let mut rest = items;
+        while let Some(k) = rest.iter().position(|i| matches!(i, Item::Fixed(Fixed::LongMonthName))) {
+            let _ = write!(out, "{}", at.format_with_items(rest[..k].iter()));
+            out.push_str(self.months[at.month0() as usize % 12]);
+            rest = &rest[k + 1..];
+        }
+        let _ = write!(out, "{}", at.format_with_items(rest.iter()));
     }
 
     /// Date and time of `unix` (seconds) into `out` (cleared first); empty for 0 (unknown). `now` is the current
@@ -97,9 +157,7 @@ impl DateFormat {
             DateStyle::Iso => self.iso(&at, out),
             DateStyle::Short => self.short(&at, out),
             DateStyle::Long => self.long(&at, out),
-            DateStyle::Custom => {
-                let _ = write!(out, "{}", at.format_with_items(self.custom.iter()));
-            }
+            DateStyle::Custom => self.write_items(&at, &self.custom, out),
             DateStyle::Relative => self.relative(&at, unix, now, out),
         }
     }
@@ -114,11 +172,9 @@ impl DateFormat {
             DateStyle::Iso => {
                 let _ = write!(out, "{:04}-{:02}-{:02}", at.year(), at.month(), at.day());
             }
-            DateStyle::Short | DateStyle::Relative => self.short_date(&at, out),
-            DateStyle::Long => self.long_date(&at, out),
-            DateStyle::Custom => {
-                let _ = write!(out, "{}", at.format_with_items(self.custom.iter()));
-            }
+            DateStyle::Short | DateStyle::Relative => self.write_items(&at, &self.short, out),
+            DateStyle::Long => self.write_items(&at, &self.long, out),
+            DateStyle::Custom => self.write_items(&at, &self.custom, out),
         }
         if out.contains(['/', '\\', ':']) {
             *out = out.replace(['/', '\\', ':'], "-");
@@ -131,45 +187,15 @@ impl DateFormat {
     }
 
     fn short(&self, at: &DateTime<Local>, out: &mut String) {
-        self.short_date(at, out);
+        self.write_items(at, &self.short, out);
         out.push(' ');
-        self.time(at, out);
+        self.write_items(at, &self.time, out);
     }
 
     fn long(&self, at: &DateTime<Local>, out: &mut String) {
-        self.long_date(at, out);
+        self.write_items(at, &self.long, out);
         out.push(' ');
-        self.time(at, out);
-    }
-
-    fn short_date(&self, at: &DateTime<Local>, out: &mut String) {
-        let _ = if self.german {
-            write!(out, "{:02}.{:02}.{:04}", at.day(), at.month(), at.year())
-        } else {
-            write!(out, "{}/{}/{:04}", at.month(), at.day(), at.year())
-        };
-    }
-
-    fn long_date(&self, at: &DateTime<Local>, out: &mut String) {
-        let month = month_name(at.month0() as usize, self.german);
-        let _ = if self.german {
-            write!(out, "{}. {month} {:04}", at.day(), at.year())
-        } else {
-            write!(out, "{month} {}, {:04}", at.day(), at.year())
-        };
-    }
-
-    /// The language's time: 24 hours in German, "2:33 PM" in English.
-    fn time(&self, at: &DateTime<Local>, out: &mut String) {
-        if self.german {
-            return self.time_24(at, out);
-        }
-        let (pm, hour) = at.hour12();
-        let _ = write!(out, "{hour}:{:02}", at.minute());
-        if self.seconds {
-            let _ = write!(out, ":{:02}", at.second());
-        }
-        out.push_str(if pm { " PM" } else { " AM" });
+        self.write_items(at, &self.time, out);
     }
 
     fn time_24(&self, at: &DateTime<Local>, out: &mut String) {
@@ -201,45 +227,12 @@ impl DateFormat {
             return self.short(at, out);
         }
         out.push(' ');
-        self.time(at, out);
+        self.write_items(at, &self.time, out);
     }
 }
 
 fn local(unix: i64) -> Option<DateTime<Local>> {
     if unix == 0 { None } else { Local.timestamp_opt(unix, 0).single() }
-}
-
-fn month_name(month0: usize, german: bool) -> &'static str {
-    const EN: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    const DE: [&str; 12] = [
-        "Januar",
-        "Februar",
-        "März",
-        "April",
-        "Mai",
-        "Juni",
-        "Juli",
-        "August",
-        "September",
-        "Oktober",
-        "November",
-        "Dezember",
-    ];
-    let names = if german { &DE } else { &EN };
-    names[month0.min(11)]
 }
 
 static CURRENT: RwLock<Option<Arc<DateFormat>>> = RwLock::new(None);
@@ -270,7 +263,7 @@ mod tests {
     }
 
     fn fmt(style: DateStyle, seconds: bool, german: bool) -> DateFormat {
-        let lang = if german { Language::German } else { Language::English };
+        let lang = if german { Language::from_code("de") } else { Language::ENGLISH };
         DateFormat::new(&DateSettings { style, pattern: String::new(), seconds }, lang)
     }
 
@@ -287,6 +280,8 @@ mod tests {
         assert_eq!(show(&fmt(DateStyle::Iso, true, false), t, t), "2026-11-06 14:33:07");
         assert_eq!(show(&fmt(DateStyle::Short, false, false), t, t), "11/6/2026 2:33 PM");
         assert_eq!(show(&fmt(DateStyle::Short, false, true), t, t), "06.11.2026 14:33");
+        assert_eq!(show(&fmt(DateStyle::Long, true, false), t, t), "November 6, 2026 2:33:07 PM");
+        assert_eq!(show(&fmt(DateStyle::Long, false, true), t, t), "6. November 2026 14:33");
     }
 
     #[test]
@@ -309,7 +304,7 @@ mod tests {
         let t = at(2026, 11, 6, 14, 33, 0);
         let custom = |pattern: &str| {
             let s = DateSettings { style: DateStyle::Custom, pattern: pattern.into(), seconds: false };
-            show(&DateFormat::new(&s, Language::English), t, t)
+            show(&DateFormat::new(&s, Language::ENGLISH), t, t)
         };
         assert_eq!(custom("%d.%m.%y"), "06.11.26");
         assert_eq!(custom("%Q"), "2026-11-06 14:33");

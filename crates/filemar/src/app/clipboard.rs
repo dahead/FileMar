@@ -12,6 +12,7 @@ use filemar_core::file_ops::OpKind;
 use filemar_core::file_ops::links::LinkKind;
 use filemar_core::i18n::t;
 use filemar_core::tf;
+use filemar_core::tr_mark;
 use filemar_platform::ClipboardFiles;
 use gpui::{Context, Window};
 use std::path::PathBuf;
@@ -44,7 +45,7 @@ impl Root {
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
         let folder = paths[0].parent().map_or(shown, |p| p.to_path_buf());
         CutMark::set(cut.then_some((folder, names)), cx);
-        let what = if count == 1 { t("1 item").to_owned() } else { tf!("{} items", count) };
+        let what = filemar_core::tn!("{} item", "{} items", count);
         let message = match (cut, Command::get(Cmd::Paste).shortcut_label()) {
             (true, Some(keys)) => tf!("Cut {} – paste with {}", what, keys),
             (false, Some(keys)) => tf!("Copied {} – paste with {}", what, keys),
@@ -170,14 +171,14 @@ impl Root {
 fn pasted_image_name(format: gpui::ImageFormat) -> &'static str {
     use gpui::ImageFormat as F;
     t(match format {
-        F::Png => "Pasted image.png",
-        F::Jpeg => "Pasted image.jpg",
-        F::Webp => "Pasted image.webp",
-        F::Gif => "Pasted image.gif",
-        F::Svg => "Pasted image.svg",
-        F::Bmp => "Pasted image.bmp",
-        F::Tiff => "Pasted image.tiff",
-        F::Ico => "Pasted image.ico",
-        F::Pnm => "Pasted image.pnm",
+        F::Png => tr_mark!("Pasted image.png"),
+        F::Jpeg => tr_mark!("Pasted image.jpg"),
+        F::Webp => tr_mark!("Pasted image.webp"),
+        F::Gif => tr_mark!("Pasted image.gif"),
+        F::Svg => tr_mark!("Pasted image.svg"),
+        F::Bmp => tr_mark!("Pasted image.bmp"),
+        F::Tiff => tr_mark!("Pasted image.tiff"),
+        F::Ico => tr_mark!("Pasted image.ico"),
+        F::Pnm => tr_mark!("Pasted image.pnm"),
     })
 }

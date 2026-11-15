@@ -1,0 +1,15 @@
+[package]
+name = "filemar-i18n"
+description = "filemar translations: gettext catalogs (.po), plural rules and the extraction of texts from the source"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+# No dependencies: filemar-core uses this crate at build time (checks the catalogs) and at run time (reads them).
+[dependencies]
+
+[[bin]]
+name = "filemar-i18n"
+path = "src/main.rs"

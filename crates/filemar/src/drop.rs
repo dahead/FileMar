@@ -310,7 +310,7 @@ impl Render for DragBadge {
         let n = self.drag.as_ref().map_or(0, |d| d.paths.len());
         let label = target.and_then(|t| effect_label(t.effect, &t.folder));
         let Some(label) = label else { return div() };
-        let text = if n == 1 { label } else { filemar_core::tf!("{}  ·  {} items", label, n) };
+        let text = if n == 1 { label } else { filemar_core::tn!("{}  ·  {} item", "{}  ·  {} items", n, label, n) };
         let p = crate::theme::palette(crate::shared::Shared::get(cx).settings.theme, window);
         use crate::theme::metrics as m;
         div().pl(self.offset.x + px(16.0)).pt(self.offset.y + px(20.0)).child(

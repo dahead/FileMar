@@ -8,7 +8,6 @@ use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::i18n::t;
 use filemar_core::listing::filter::NamePatterns;
-use filemar_core::tf;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -82,8 +81,7 @@ impl PatternSelect {
         match self.matches {
             None => t("Separate several patterns with “;”. * stands for any text, ? for one character.").into(),
             Some(0) => t("No item in this folder matches.").into(),
-            Some(1) => t("1 item matches.").into(),
-            Some(n) => tf!("{} items match.", n),
+            Some(n) => filemar_core::tn!("{} item matches.", "{} items match.", n),
         }
     }
 }

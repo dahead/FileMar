@@ -63,7 +63,7 @@ impl Platform for LinuxPlatform {
         Capabilities {
             run_as_admin: false,
             open_with_dialog: false,
-            trash_name: "Trash",
+            trash_name: tr_mark!("Trash"),
             native_menu: false,
             network_dialogs: false,
             shell_links: false,
