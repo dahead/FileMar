@@ -295,6 +295,10 @@ impl Platform for WindowsPlatform {
         all
     }
 
+    fn drive_locations(&self) -> Vec<Location> {
+        drives::drives()
+    }
+
     fn disk_space(&self, path: &Path) -> Option<DiskSpace> {
         drives::disk_space(path)
     }
