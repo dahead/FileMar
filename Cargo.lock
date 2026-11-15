@@ -1885,7 +1885,7 @@ dependencies = [
 
 [[package]]
 name = "filemar"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "dhat",
@@ -1909,7 +1909,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-core"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -1942,11 +1942,11 @@ dependencies = [
 
 [[package]]
 name = "filemar-i18n"
-version = "0.1.0"
+version = "0.1.2"
 
 [[package]]
 name = "filemar-platform"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "criterion",
  "filemar-core",

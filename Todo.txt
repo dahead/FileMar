@@ -1,0 +1,40 @@
+Spalten sollen automatisch breite anpassen.
+Kontextmenue Spalten soll nach typ sortieren. erst defaults, dann media, dann cloud sync status.
+Tab Drag von einem Window zum anderen geht nicht, oeffnet neues Window. kann nicht reingedropped werden.
+
+neue defaults: open new tabs immer rechts, single instance nein, show full path in tab titles yes, 
+
+mausrad/strg+click soll auf Sort/View Button direkt die sortierung umswitchen durch alle modi, genauso wie bei view die view styles durchwechseln.
+
+Menueleiste View soll die Eintraege exakt so sein wie im Button View (nur bei gleichen Eintraegen). Ebenfalls sollten die Funktionen in beiden Menues gleich sein, wenn funktional/technisch logisch (es sinn macht). frage mich bei unklarheiten.
+
+warum kann ich tab gruppen in einstellungen hoch/runter schieben? wozu? warum kann ich sie ungruppieren, schliessen und in ein anderes fenster schieben? das schieben sollte nur per user drag&drop passieren, nicht im settings fenster. im settings fenster kann die fenster instanz gewaehlt werden, aber hierzu muss sie erst einmal aufgelistet ewrden.
+
+
+keine moeglichkeit in einstellungen eine custom shell hinzuzufuegen.
+
+shell position soll auch im filemar hauptfenster per button moeglich sein.
+
+settings/files and folders/search box: die suche ist immer rekursiv und soll hier als checkbox angezeigt werden, nicht als combobox. rekursiv = unterordner mit durchsuchen, das ist default. das soll auch im suchfenster selber per eingeblendetem buttom im edit feld moeglich sein und umschaltbar sein. 
+neue option bei search: show search results in new tab oder in current tab.
+
+default view wird nicht respektiert, es wird immer ein neuer tab in der view geoeffnet, die der 
+aktuelle hat.
+
+
+neue option: bei appearance: adressleiste klassich als pfad, oder wie aktuell mit diesen dropdowns bei ordnern. 
+
+neue option: confirm before delete (default an). aktuell kann ich ordner mit entf loeschen ohne rueckfrage (was gut ist fuer profis, sollte aber aktiv eingestellt werden muessen). default button ist dann auch "nein/cancel" bei solchen gefaehrlichen aktionen.
+
+zoom von linkem treeview per mausrad moeglich machen. ebenso zoom von preview pane ermoeglichen.
+
+filter button soll keine neue leiste darunter einblenen, sondern sich in die bisherige integrieren/einschmiegen.
+
+rechtsklick auf datei zeigt tabs menue an, da ist aber nichts anklickbar. ausblenden!
+
+
+hinweis bei klick auf "X" bei kopier/verschiebe dialog, dass es im hintergrund weiterlaeuft und mit "Cancel" abgebrochen werden kann. ist sonst unklar.
+
+
+
+neu: job liste wo kopier/verschiebe jobs hingeschoben werden koennen. es gibt dann eine uebersicht (als tab, geht auf wenn klick auf statusleiste jobs oder hotkey oder menue eintrag) aller jobs.
