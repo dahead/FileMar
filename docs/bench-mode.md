@@ -68,7 +68,7 @@ format, so older logs compare line by line. What differs from the egui version:
   the tab to the end of the paint of the frame that shows them.
 - **Renderer:** GPUI always renders on the GPU (Vulkan / DirectX 11; software drivers where there is none). The start
   line names the GPU and driver.
-- **Memory budget** (`PLAN.md` phase 17): after "Memory after start" / "Memory at the end" (working set / RSS)
+- **Memory budget** (own memory at most 100 MB): after "Memory after start" / "Memory at the end" (working set / RSS)
   come "Private memory …" (Linux `RssAnon`, Windows the private working set: the GPU driver's allocations
   included) and "Own memory …", checked against 100 MB (`OK` / `FAILED`, with whether thumbnails and reduce motion
   are on), and a summary line `OK` / `FAILED Memory budget: own memory at most … MB` at the end. Own memory is
@@ -130,4 +130,4 @@ Results so far (filemar only; the FileMan comparison has to be measured on Windo
 | 100k folder, new tab: first rows / complete | 9.8 ms / 47 ms (median) | not measured yet |
 | 100k folder from the tab cache: first rows | 2.9 ms | not measured yet |
 | Sort 100k / filter 100k (frame) | 3.4 ms / 3.6 ms | not measured yet |
-| Memory after start / with 7 tabs of 100k | 219 MB / 566 MB (phase 13: 213–219 MB / 560–594 MB; most of the start is the GPU driver, see `PLAN.md` phase 13) | not measured yet |
+| Memory after start / with 7 tabs of 100k | 219 MB / 566 MB (phase 13: 213–219 MB / 560–594 MB; most of the start is the GPU driver) | not measured yet |
