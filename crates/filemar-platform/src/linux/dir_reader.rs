@@ -34,6 +34,10 @@ struct Chunk {
 }
 
 impl DirReader for LinuxDirReader {
+    fn volumes(&self, root: &Path) -> filemar_core::dir_reader::Volumes {
+        super::locations::volumes(root)
+    }
+
     fn read_dir_labeled(
         &self,
         dir: &Path,
