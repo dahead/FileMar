@@ -8,15 +8,17 @@ use crate::list::format;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, error_color, good_color};
+use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
 use filemar_core::folder_sizes::FolderSize;
+use filemar_core::hash::HashAlgorithm;
 use filemar_core::i18n::t;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use filemar_core::tr_mark;
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 /// One row of a properties grid: secondary label in a fixed column, the value beside it.
@@ -235,30 +237,51 @@ impl Properties {
         footer.child(button("close", t("Close"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Close))))
     }
 
-    /// The hash of the shown file in one row: the algorithm as the label, then a button, progress with Cancel, or
-    /// the hash with Copy and a compare field.
+    /// The hash of the shown file: the algorithm (a drop-down, remembered) with Calculate or Cancel, below it the
+    /// progress, or the hash with Copy and a compare field.
     fn hash_row(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let name = self.hash_algorithm.name();
+        let options: Vec<(HashAlgorithm, SharedString)> =
+            HashAlgorithm::ALL.iter().map(|&a| (a, SharedString::from(a.name()))).collect();
+        let current = self.hash_algorithm;
+        let entity = cx.entity();
+        let algorithm = dropdown(
+            &self.menus.view(),
+            "hash-algorithm",
+            current.name(),
+            m::PROPERTIES_HASH_CHOICE,
+            p,
+            |d: &mut Properties| &mut d.menus,
+            move |_| {
+                let entity = entity.clone();
+                choice_entries(&options, current, move |a, _, cx| {
+                    entity.update(cx, |d, cx| d.set_hash_algorithm(a, cx));
+                })
+            },
+            cx,
+        );
         let Some(page) = &self.page else { return div() };
         let size = self.meta(page.index).map_or(0, |m| m.size);
-        let content: AnyElement = match &page.hash {
-            Hash::Idle => button("hash", t("Calculate"), p)
+        let action: AnyElement = match &page.hash {
+            Hash::Running(..) => button("cancel-hash", t("Cancel"), p)
+                .on_click(cx.listener(|this, _, _, cx| this.cancel_hash(cx)))
+                .into_any_element(),
+            Hash::Done(_) => div().into_any_element(),
+            Hash::Idle | Hash::Failed(_) => button("hash", t("Calculate"), p)
                 .on_click(cx.listener(|this, _, _, cx| this.start_hash(cx)))
                 .into_any_element(),
+        };
+        let mut content = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(div().flex().items_center().gap(px(8.0)).child(algorithm).child(action));
+        match &page.hash {
+            Hash::Idle => {}
             Hash::Running(done, _) => {
                 let fraction = if size > 0 { *done as f32 / size as f32 } else { 0.0 };
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(12.0))
-                    .child(controls::progress_bar(fraction, m::PROPERTIES_WIDTH - 260.0, p))
-                    .child(
-                        button("cancel-hash", t("Cancel"), p)
-                            .on_click(cx.listener(|this, _, _, cx| this.cancel_hash(cx))),
-                    )
-                    .into_any_element()
+                content = content.child(controls::progress_bar(fraction, m::PROPERTIES_HASH_BAR, p));
             }
-            Hash::Failed(e) => div().text_color(error_color(p)).child(e.clone()).into_any_element(),
+            Hash::Failed(e) => content = content.child(div().text_color(error_color(p)).child(e.clone())),
             Hash::Done(hex) => {
                 let hex = hex.clone();
                 let Some(field) = self.compare_field(window, cx) else { return div() };
@@ -281,20 +304,18 @@ impl Properties {
                             .tooltip(Tooltip::text(t("Copy the hash")))
                             .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))),
                     );
-                let mut done =
-                    div().flex().flex_col().gap(px(4.0)).child(line).child(text_field(&field, p, window, cx));
+                content = content.child(line).child(text_field(&field, p, window, cx));
                 if !wanted.is_empty() {
                     let (text, color) = if wanted.eq_ignore_ascii_case(&hex) {
                         (t("✔ The hashes match."), good_color(p))
                     } else {
                         (t("✖ The hashes differ."), error_color(p))
                     };
-                    done = done.child(div().text_color(color).child(text));
+                    content = content.child(div().text_color(color).child(text));
                 }
-                done.into_any_element()
             }
-        };
-        div().flex().flex_col().pt(px(4.0)).child(row(name, content, p))
+        }
+        div().flex().flex_col().pt(px(4.0)).child(row(t("Hash"), content, p))
     }
 }
 

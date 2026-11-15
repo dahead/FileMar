@@ -85,7 +85,7 @@ pub fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette) -> Statefu
         .flex()
         .flex_col()
         .items_center()
-        .gap(px(5.0))
+        .gap(px(m::SETTINGS_SPACE_S))
         .child(
             div()
                 .rounded(px(m::RADIUS_CONTROL as f32 + 2.0))

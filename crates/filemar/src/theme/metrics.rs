@@ -197,6 +197,9 @@ pub const PROPERTIES_LABEL_WIDTH: f32 = 110.0;
 /// Height of a properties row and the space between rows (compact: the dialog fits small screens).
 pub const PROPERTIES_ROW: f32 = 20.0;
 pub const PROPERTIES_GAP: f32 = 2.0;
+/// The hash algorithm drop-down and the progress bar below it.
+pub const PROPERTIES_HASH_CHOICE: f32 = 130.0;
+pub const PROPERTIES_HASH_BAR: f32 = 230.0;
 /// One column of the permissions grid (Read / Write / Execute check boxes).
 pub const PERMISSION_CELL: f32 = 56.0;
 
@@ -221,15 +224,25 @@ pub const CONFIRM_WIDTH: f32 = 380.0;
 pub const SETTINGS_WIDTH: f32 = 940.0;
 pub const SETTINGS_HEIGHT: f32 = 660.0;
 /// Page list on the left.
-pub const SETTINGS_NAV_WIDTH: f32 = 210.0;
-pub const SETTINGS_SECTION_GAP: f32 = 22.0;
+pub const SETTINGS_NAV_WIDTH: f32 = 220.0;
+/// The settings window's spacing scale: every gap and padding of its pages is one of these four.
+pub const SETTINGS_SPACE_S: f32 = 4.0;
+pub const SETTINGS_SPACE_M: f32 = 8.0;
+pub const SETTINGS_SPACE_L: f32 = 16.0;
+pub const SETTINGS_SPACE_XL: f32 = 24.0;
+/// Smallest height of a setting row (title on the left, control on the right).
+pub const SETTINGS_ROW_MIN_H: f32 = 52.0;
 /// Help text below a check box starts under its label.
 pub const SETTINGS_HELP_INDENT: f32 = 26.0;
-/// Padding inside a settings section card.
-pub const SETTINGS_CARD_PAD: f32 = 14.0;
-/// Label column left of drop-downs and shortcut buttons.
+/// Label column left of the fields of list editors (custom commands, shortcuts).
 pub const SETTINGS_LABEL_WIDTH: f32 = 240.0;
 pub const SETTINGS_CHOICE_WIDTH: f32 = 260.0;
+/// Size of the page icons in the page list.
+pub const SETTINGS_NAV_ICON: f32 = 16.0;
+/// Fluent toggle switch: track size and knob diameter.
+pub const SWITCH_WIDTH: f32 = 40.0;
+pub const SWITCH_HEIGHT: f32 = 20.0;
+pub const SWITCH_KNOB: f32 = 12.0;
 /// Theme preview cards.
 pub const THEME_CARD_WIDTH: f32 = 128.0;
 pub const THEME_CARD_HEIGHT: f32 = 80.0;

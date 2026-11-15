@@ -5,6 +5,7 @@
 use super::rows::{Rows, update_settings, update_settings_typed};
 use super::{Msg, SettingsDialog};
 use crate::shared::Shared;
+use crate::theme::metrics as m;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::folder_apps::FolderApp;
@@ -108,7 +109,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.0))
+                    .gap(px(m::SETTINGS_SPACE_M))
                     .child(div().w(px(170.0)).child(text_field(name, p, window, cx)))
                     .child(div().flex_1().min_w_0().child(text_field(program, p, window, cx)))
                     .child(div().w(px(170.0)).child(text_field(arguments, p, window, cx)))
@@ -116,7 +117,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
             );
         }
     }
-    let mut add = div().flex().flex_wrap().items_center().gap(px(6.0)).child(help_text(t("Add:"), p));
+    let mut add = div().flex().flex_wrap().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(t("Add:"), p));
     let found = d.folder_apps.found.as_deref().unwrap_or_default();
     for (k, program) in found.iter().enumerate() {
         if apps.iter().any(|a| a.program == program.program) {

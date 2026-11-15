@@ -5,6 +5,7 @@
 use super::rows::Rows;
 use super::{Msg, SettingsDialog};
 use crate::shared::Shared;
+use crate::theme::metrics as m;
 use crate::widgets::controls::{error_color, help_text};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::i18n::t;
@@ -102,7 +103,7 @@ impl Backup {
             div()
                 .flex()
                 .items_center()
-                .gap(px(8.0))
+                .gap(px(m::SETTINGS_SPACE_M))
                 .child(text_field(&field, p, window, cx).w(px(360.0)))
                 .child(export)
                 .child(import),
@@ -129,7 +130,7 @@ impl Backup {
             r.add(
                 div()
                     .flex()
-                    .gap(px(8.0))
+                    .gap(px(m::SETTINGS_SPACE_M))
                     .child(primary_button("backup-yes", action, p).on_click(cx.listener(move |this, _, _, cx| {
                         this.backup.answer(current.clone(), tx.clone(), cx);
                         cx.notify();

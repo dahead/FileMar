@@ -5,7 +5,7 @@
 
 use super::rows::Rows;
 use super::{
-    Page, SettingsDialog, SettingsEvent, about, custom, dates, favorites, files, folder_apps, pages, sections,
+    Page, SettingsDialog, SettingsEvent, about, custom, dates, favorites, files, folder_apps, icons, pages, sections,
     shortcuts, updates,
 };
 use crate::shared::Shared;
@@ -31,7 +31,7 @@ impl Render for SettingsDialog {
         let content = scroll::scroll_area(
             "settings-page",
             &self.scroll,
-            div().flex().flex_col().gap(px(4.0)).pr(px(16.0)).pb(px(m::SETTINGS_CARD_PAD)).children(column),
+            div().flex().flex_col().pr(px(m::SETTINGS_SPACE_L)).pb(px(m::SETTINGS_SPACE_L)).children(column),
             p,
         );
         modal::dialog_frame(width, p)
@@ -44,9 +44,9 @@ impl Render for SettingsDialog {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .gap(px(8.0))
+                    .gap(px(m::SETTINGS_SPACE_M))
                     .child(self.nav(p, window, cx))
-                    .child(div().w(px(1.0)).h_full().bg(p.divider).mx(px(8.0)))
+                    .child(div().w(px(1.0)).h_full().bg(p.divider).mx(px(m::SETTINGS_SPACE_M)))
                     .child(div().flex().flex_col().flex_1().min_w_0().child(content).child(self.footer(p, cx))),
             )
     }
@@ -83,11 +83,12 @@ impl SettingsDialog {
             .flex_col()
             .flex_none()
             .w(px(m::SETTINGS_NAV_WIDTH))
-            .gap(px(2.0))
-            .child(text_field(&self.search, p, window, cx).mb(px(8.0)));
+            .gap(px(m::SETTINGS_SPACE_S / 2.0))
+            .child(text_field(&self.search, p, window, cx).mb(px(m::SETTINGS_SPACE_M)));
         for page in Page::ALL.into_iter() {
             let selected = !searching && page == self.page;
-            let item = nav_item(("page", page as usize), page.title(), selected, p);
+            let color = if selected { p.text } else { p.text_secondary };
+            let item = nav_item(("page", page as usize), icons::page_icon(page, color), page.title(), selected, p);
             // Only the shown page's entry is a Tab stop; a click on another one moves it there.
             let item = if page == self.page {
                 item.focus_handle(&self.nav_focus).on_key_down(cx.listener(Self::nav_key))
@@ -134,8 +135,8 @@ impl SettingsDialog {
             .flex_none()
             .items_center()
             .justify_end()
-            .gap(px(12.0))
-            .pt(px(12.0))
+            .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+            .pt(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
             .child(help_text(t("Changes take effect immediately."), p))
             .child(button("close", t("Close"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))))
     }
@@ -153,7 +154,7 @@ impl SettingsDialog {
             }
             if rows.shown == 0 {
                 let text = filemar_core::tf!("No settings match “{}”.", search);
-                rows.add(div().pt(px(24.0)).text_color(p.text_secondary).child(text));
+                rows.add(div().pt(px(m::SETTINGS_SPACE_XL)).text_color(p.text_secondary).child(text));
             }
         } else {
             self.page_rows(self.page, &settings, &mut rows, window, cx);

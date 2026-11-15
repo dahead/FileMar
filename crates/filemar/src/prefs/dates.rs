@@ -10,7 +10,9 @@ use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::datetime::{self, DateFormat, DateStyle, PATTERN_EXAMPLE};
 use filemar_core::i18n::{language, t};
 use filemar_core::settings::Settings;
-use gpui::{AppContext as _, Context, Entity, ParentElement as _, Styled as _, Subscription, Window, div, px};
+use gpui::{
+    AppContext as _, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Subscription, Window, div, px,
+};
 
 /// The pattern field (created when first shown).
 pub type PatternField = Option<(Entity<TextInput>, Subscription)>;
@@ -25,11 +27,13 @@ pub fn rows(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, window: &mut Win
         let help = t("chrono / strftime codes: %Y year, %m month, %d day, %H hour, %M minute, %S second, %a weekday.");
         if r.visible(&[label, help]) {
             let field = pattern_field(&mut d.date_pattern, s, window, cx);
-            r.labeled(label, text_field(&field, p, window, cx).w(px(m::SETTINGS_CHOICE_WIDTH)));
+            let mut notes = Vec::new();
             if !s.dates.pattern.is_empty() && !datetime::pattern_valid(&s.dates.pattern) {
-                r.add(div().text_color(error_color(p)).child(t("This pattern is not valid; ISO dates are shown.")));
+                let error = t("This pattern is not valid; ISO dates are shown.");
+                notes.push(help_text(error, p).text_color(error_color(p)).into_any_element());
             }
-            r.add(help_text(help, p));
+            notes.push(help_text(help, p).into_any_element());
+            r.setting_notes(label, notes, text_field(&field, p, window, cx).w(px(m::SETTINGS_CHOICE_WIDTH)));
         }
     }
     r.toggle(t("Show seconds"), "", s.dates.seconds, |s, v| s.dates.seconds = v);
@@ -39,7 +43,7 @@ pub fn rows(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, window: &mut Win
         let now = datetime::now();
         let mut example = String::new();
         DateFormat::new(&s.dates, language()).write(now - 7 * 60, now, &mut example);
-        r.labeled(label, div().text_color(p.text_secondary).child(example));
+        r.setting(label, "", div().text_color(p.text_secondary).child(example));
     }
 }
 

@@ -7,7 +7,8 @@ use super::rows::{Rows, update_settings};
 use super::theme_card::theme_card;
 use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
-use crate::widgets::checkbox;
+use crate::theme::metrics as m;
+use crate::widgets::controls::switch;
 use filemar_core::i18n::{Language, t};
 use filemar_core::settings::{NewTabPosition, ReduceMotion, Settings, Theme};
 use filemar_core::tr_mark;
@@ -64,7 +65,7 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
     texts.extend([t("Theme"), t("Colors")]);
     if r.visible(&texts) {
         let p = r.p;
-        let mut cards = div().flex().flex_wrap().gap(px(12.0));
+        let mut cards = div().flex().flex_wrap().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S));
         for (&th, name) in THEMES.iter().zip(&names) {
             cards = cards.child(theme_card(th, name, s.theme == th, p).on_click(move |_, _, cx| {
                 update_settings(cx, |s| s.theme = th);
@@ -99,10 +100,10 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
     // graphics card). `Settings::renderer` stays in the settings file but has no UI.
 }
 
-/// A check box for a setting kept by the OS, disabled until its state is known.
+/// A switch for a setting kept by the OS, disabled until its state is known.
 fn os_switch(
     r: &mut Rows,
-    switch: &OsSwitch,
+    state: &OsSwitch,
     label: &str,
     help: &str,
     error: &'static str,
@@ -112,22 +113,21 @@ fn os_switch(
     if !r.visible(&[label, help, tr_mark!("autostart")]) {
         return;
     }
-    let on = switch.enabled.unwrap_or(false);
-    let known = switch.enabled.is_some();
-    let p = r.p;
+    let on = state.enabled.unwrap_or(false);
+    let known = state.enabled.is_some();
     let id = SharedString::from(format!("os-{label}"));
-    let box_ = checkbox(id, on, label.to_owned(), p).when(!known, |d| d.text_color(p.text_tertiary)).when(known, |d| {
+    let control = switch(id, on, known, r.p).when(known, |d| {
         d.on_click(cx.listener(move |this, _, _, cx| {
             field(this).set(!on);
             cx.notify();
         }))
     });
-    r.add(box_);
-    match &switch.error {
-        Some(e) => r.help(&error.replacen("{}", e, 1)),
-        None if known => r.help(help),
-        None => r.help(t("Checking …")),
-    }
+    let note = match &state.error {
+        Some(e) => error.replacen("{}", e, 1),
+        None if known => help.to_owned(),
+        None => t("Checking …").to_owned(),
+    };
+    r.setting(label, &note, control);
 }
 
 /// Running without a window, next to the autostart like in Teams, Slack or Spotify. There is no switch for the tray

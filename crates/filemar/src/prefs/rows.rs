@@ -1,17 +1,17 @@
 //! Building blocks of the settings pages: section headings with their cards and setting rows that know whether
-//! they match the search. While searching, every page is built through the same [`Rows`]; page titles and section
-//! headings appear only above rows that match, so the result reads like the pages themselves, just shorter.
-//! Rows collect elements; [`Rows::finish`] returns the page column.
+//! they match the search. A setting row is Fluent style – title and help on the left, its control on the right –
+//! and the rows of a card are divided by thin lines. While searching, every page is built through the same
+//! [`Rows`]; page titles and section headings appear only above rows that match, so the result reads like the pages
+//! themselves, just shorter. Rows collect elements; [`Rows::finish`] returns the page column.
 
 use super::SettingsDialog;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
-use crate::widgets::checkbox;
-use crate::widgets::controls::{group_box, help_text, label_column};
+use crate::widgets::controls::{group_box, help_text, switch};
 use crate::widgets::dropdown::{OpenMenu, choice_entries, dropdown};
 use filemar_core::settings::Settings;
 use gpui::{
-    AnyElement, App, BorrowAppContext as _, Context, FontWeight, IntoElement, ParentElement as _, SharedString,
+    AnyElement, App, BorrowAppContext as _, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
@@ -67,8 +67,10 @@ pub struct Rows<'a> {
     section_matches: bool,
     first_section: bool,
     column: Vec<AnyElement>,
-    /// The open section card's rows.
+    /// The finished rows of the open section card.
     card: Option<Vec<AnyElement>>,
+    /// Free elements of the card's row being built by [`Rows::add`] (lists, buttons, notes).
+    block: Vec<AnyElement>,
     /// The open drop-down of the settings window.
     pub menus: OpenMenu,
 }
@@ -85,6 +87,7 @@ impl<'a> Rows<'a> {
             first_section: true,
             column: Vec::new(),
             card: None,
+            block: Vec::new(),
             menus,
         }
     }
@@ -97,12 +100,36 @@ impl<'a> Rows<'a> {
         text.to_lowercase().contains(self.filter)
     }
 
-    /// Adds an element to the open card (or the page when no card is open).
+    /// Adds a free element to the open card's current row (or to the page when no card is open). Consecutive
+    /// elements share one row; a setting row or [`Rows::end_row`] ends it.
     pub fn add(&mut self, element: impl IntoElement) {
         let element = element.into_any_element();
+        if self.card.is_some() {
+            self.block.push(element);
+        } else {
+            self.column.push(element);
+        }
+    }
+
+    /// Ends the row of free elements, so the next [`Rows::add`] starts a row of its own below a divider.
+    pub fn end_row(&mut self) {
+        if self.block.is_empty() {
+            return;
+        }
+        let elements = std::mem::take(&mut self.block);
+        let row = row_frame().flex_col().justify_center().gap(px(m::SETTINGS_SPACE_M)).children(elements);
+        self.push_row(row);
+    }
+
+    /// A finished row into the open card (divided from the one above) or onto the page.
+    fn push_row(&mut self, row: Div) {
+        let p = self.p;
         match &mut self.card {
-            Some(card) => card.push(element),
-            None => self.column.push(element),
+            Some(card) => {
+                let first = card.is_empty();
+                card.push(row.when(!first, |d| d.border_t_1().border_color(p.divider)).into_any_element());
+            }
+            None => self.column.push(row.into_any_element()),
         }
     }
 
@@ -115,7 +142,12 @@ impl<'a> Rows<'a> {
             self.pending_page = Some(title);
         } else {
             self.column.push(
-                div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(title).into_any_element(),
+                div()
+                    .pb(px(m::SETTINGS_SPACE_S))
+                    .text_size(px(m::FONT_HEADING))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title)
+                    .into_any_element(),
             );
         }
     }
@@ -132,18 +164,26 @@ impl<'a> Rows<'a> {
 
     fn heading(&mut self, title: &str) {
         self.close_card();
-        let gap = if self.first_section { 6.0 } else { m::SETTINGS_SECTION_GAP };
+        let gap = if self.first_section { m::SETTINGS_SPACE_M } else { m::SETTINGS_SPACE_XL };
         self.first_section = false;
         self.column.push(
-            div().pt(px(gap)).pb(px(6.0)).font_weight(FontWeight::SEMIBOLD).child(title.to_owned()).into_any_element(),
+            div()
+                .pt(px(gap))
+                .pb(px(m::SETTINGS_SPACE_M))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title.to_owned())
+                .into_any_element(),
         );
         self.card = Some(Vec::new());
     }
 
     /// Ends the open card (the next section, page or [`Self::finish`]).
     fn close_card(&mut self) {
+        self.end_row();
         let Some(rows) = self.card.take() else { return };
-        self.column.push(group_box(self.p).children(rows).into_any_element());
+        if !rows.is_empty() {
+            self.column.push(group_box(self.p).children(rows).into_any_element());
+        }
     }
 
     /// The page column; call after the last page.
@@ -158,7 +198,7 @@ impl<'a> Rows<'a> {
             return false;
         }
         if let Some(page) = self.pending_page.take() {
-            let gap = if self.shown > 0 { m::SETTINGS_SECTION_GAP } else { 0.0 };
+            let gap = if self.shown > 0 { m::SETTINGS_SPACE_XL } else { 0.0 };
             self.close_card();
             self.column.push(
                 div()
@@ -177,20 +217,56 @@ impl<'a> Rows<'a> {
         true
     }
 
-    /// Secondary text below a check box, starting where its label starts.
+    /// Secondary text in the current row of free elements.
     pub fn help(&mut self, text: &str) {
-        self.help_at(text, m::SETTINGS_HELP_INDENT);
-    }
-
-    /// Secondary text below a setting, `indent` points in.
-    pub fn help_at(&mut self, text: &str, indent: f32) {
         if !text.is_empty() {
             let p = self.p;
-            self.add(help_text(text.to_owned(), p).pl(px(indent)).mt(px(-4.0)));
+            self.add(help_text(text.to_owned(), p));
         }
     }
 
-    /// A check box for a setting; `set` stores the new value.
+    /// A setting row: `label` and `help` on the left, `control` on the right. Call after [`Rows::visible`].
+    pub fn setting(&mut self, label: &str, help: &str, control: impl IntoElement) {
+        let p = self.p;
+        let notes = (!help.is_empty()).then(|| help_text(help.to_owned(), p).into_any_element());
+        self.setting_notes(label, notes.into_iter().collect(), control);
+    }
+
+    /// [`Rows::setting`] with any elements below the title (help in several parts, an error).
+    pub fn setting_notes(&mut self, label: &str, notes: Vec<AnyElement>, control: impl IntoElement) {
+        self.end_row();
+        let text = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .gap(px(m::SETTINGS_SPACE_S / 2.0))
+            .child(label.to_owned())
+            .children(notes);
+        let row = row_frame().items_center().gap(px(m::SETTINGS_SPACE_L)).child(text).child(control);
+        self.push_row(row);
+    }
+
+    /// A setting whose control needs the row's full width (a long text field): title and help above it.
+    pub fn setting_below(&mut self, label: &str, help: &str, control: impl IntoElement) {
+        self.end_row();
+        let p = self.p;
+        let row = row_frame()
+            .flex_col()
+            .gap(px(m::SETTINGS_SPACE_M))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(m::SETTINGS_SPACE_S / 2.0))
+                    .child(label.to_owned())
+                    .when(!help.is_empty(), |d| d.child(help_text(help.to_owned(), p))),
+            )
+            .child(control);
+        self.push_row(row);
+    }
+
+    /// A switch for a setting; `set` stores the new value.
     pub fn toggle(&mut self, label: &str, help: &str, value: bool, set: fn(&mut Settings, bool)) {
         self.toggle_enabled(label, help, value, true, set);
     }
@@ -219,13 +295,10 @@ impl<'a> Rows<'a> {
         if !self.visible(&[label, help, words]) {
             return;
         }
-        let p = self.p;
         let id = SharedString::from(format!("toggle-{label}"));
-        let box_ = checkbox(id, value, label.to_owned(), p)
-            .when(!enabled, |d| d.text_color(p.text_tertiary))
+        let control = switch(id, value, enabled, self.p)
             .when(enabled, |d| d.on_click(move |_, _, cx| update_settings(cx, |s| set(s, !value))));
-        self.add(box_);
-        self.help(help);
+        self.setting(label, help, control);
     }
 
     /// A drop-down with `options`; `set` stores the chosen value.
@@ -260,16 +333,11 @@ impl<'a> Rows<'a> {
             },
             cx,
         );
-        self.add(
-            div().flex().items_center().child(label_column(label.to_owned(), m::SETTINGS_LABEL_WIDTH)).child(control),
-        );
-        self.help_at(help, 0.0);
+        self.setting(label, help, control);
     }
+}
 
-    /// A row with a label column and a control.
-    pub fn labeled(&mut self, label: &str, control: impl IntoElement) {
-        self.add(
-            div().flex().items_center().child(label_column(label.to_owned(), m::SETTINGS_LABEL_WIDTH)).child(control),
-        );
-    }
+/// Padding and height shared by every row of a card.
+fn row_frame() -> Div {
+    div().flex().min_h(px(m::SETTINGS_ROW_MIN_H)).px(px(m::SETTINGS_SPACE_L)).py(px(m::SETTINGS_SPACE_M))
 }

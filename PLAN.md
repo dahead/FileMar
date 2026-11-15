@@ -224,10 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **k. Settings window**: page list with icons, rows in Fluent style (title and help on the left, control on the
-  right, one spacing scale), sections as cards. Pages stay separate (General, Shell, Windows and tabs, …). The hash
-  algorithm moves from the settings into the Properties dialog (chosen next to the hash, remembered). All other
-  settings stay.
 - **l. Large icons and thumbnails**: thumbnails stay small at large icon sizes (bug) – they get the resolution of the
   icon size up to the 512 px maximum.
 - **m. List all tabs and the tab bar**: the menu shows each group as a header (group color and name) with its tabs

@@ -10,6 +10,7 @@ pub mod transfer;
 use super::SettingsDialog;
 use super::rows::Rows;
 use crate::shared::Shared;
+use crate::theme::metrics as m;
 use crate::widgets::button;
 use crate::widgets::controls::{disabled_button, error_color, help_text, link};
 use entries::{Entry, ListSpec};
@@ -115,7 +116,7 @@ fn status_rows(d: &mut SettingsDialog, r: &mut Rows, cx: &mut Context<SettingsDi
             cx.notify();
         }));
         let text = tf!("Removed “{}”.", name(&removed.favorite));
-        r.add(div().flex().items_center().gap(px(8.0)).child(help_text(text, p)).child(undo));
+        r.add(div().flex().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(text, p)).child(undo));
     }
     if let Some((text, is_error)) = d.favorites.message.clone() {
         r.add(help_text(text, p).text_color(if is_error { error_color(p) } else { p.text_secondary }));
@@ -136,7 +137,7 @@ fn transfer_rows(d: &mut SettingsDialog, r: &mut Rows, paths: Vec<String>, cx: &
     let p = r.p;
     r.add(help_text(help, p));
     r.add(help_text(system, p));
-    let mut line = div().flex().items_center().gap(px(8.0));
+    let mut line = div().flex().items_center().gap(px(m::SETTINGS_SPACE_M));
     if d.favorites.busy {
         for (id, label) in ["favorites-import", "favorites-export", "favorites-system"].into_iter().zip(labels) {
             line = line.child(disabled_button(id, label, p));

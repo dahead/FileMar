@@ -985,7 +985,7 @@ msgstr ""
 msgid "Groups of all windows"
 msgstr ""
 
-msgid "Hash algorithm"
+msgid "Hash"
 msgstr ""
 
 msgid "Help"
@@ -2181,9 +2181,6 @@ msgstr ""
 msgid "Show thumbnails"
 msgstr ""
 
-msgid "Shown only in cloud folders (OneDrive)."
-msgstr ""
-
 msgid "Signature"
 msgstr ""
 
@@ -2251,6 +2248,9 @@ msgid "Status (cloud folders)"
 msgstr ""
 
 msgid "Status bar"
+msgstr ""
+
+msgid "Status is shown only in cloud folders (OneDrive)."
 msgstr ""
 
 msgid "Still exists after moving to the trash"
@@ -2593,9 +2593,6 @@ msgid "Use system setting ({})"
 msgstr ""
 
 msgid "Use the menu bar with the keyboard (shows it when hidden)"
-msgstr ""
-
-msgid "Used by Copy hash and in Properties."
 msgstr ""
 
 msgid "Used space"

@@ -110,37 +110,89 @@ pub fn chip_group<T: Copy + PartialEq + 'static>(
     row
 }
 
-/// A group box: a card (Windows 11 settings) around related controls.
+/// A group box: a card (Windows 11 settings) around related setting rows; the rows bring their own padding.
 pub fn group_box(p: &Palette) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(2.0))
-        .p(px(m::SETTINGS_CARD_PAD))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .bg(p.content)
-        .border_1()
-        .border_color(p.divider)
+    div().flex().flex_col().rounded(px(m::RADIUS_CONTROL as f32)).bg(p.content).border_1().border_color(p.divider)
 }
 
-/// An entry of a page list (Fluent navigation view): a short accent pill marks the selected page.
-pub fn nav_item(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool, p: &Palette) -> Control {
+/// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
+/// `enabled: false` dims it and takes no clicks.
+pub fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
+    let knob_inset = (m::SWITCH_HEIGHT - m::SWITCH_KNOB) / 2.0 - 1.0;
+    let off_line = mix(p.divider, p.text, 0.55);
+    let (track, knob) = match (on, enabled) {
+        (true, true) => (p.accent, on_accent(p)),
+        (true, false) => (mix(p.layer, p.text, 0.25), p.layer),
+        (false, true) => (gpui::transparent_black().into(), p.text_secondary),
+        (false, false) => (gpui::transparent_black().into(), p.text_tertiary),
+    };
+    let knob = div()
+        .absolute()
+        .top(px(knob_inset))
+        .size(px(m::SWITCH_KNOB))
+        .rounded(px(m::SWITCH_KNOB / 2.0))
+        .bg(knob)
+        .when(on, |d| d.right(px(knob_inset)))
+        .when(!on, |d| d.left(px(knob_inset)));
+    let switch = div()
+        .relative()
+        .flex_none()
+        .w(px(m::SWITCH_WIDTH))
+        .h(px(m::SWITCH_HEIGHT))
+        .rounded(px(m::SWITCH_HEIGHT / 2.0))
+        .bg(track)
+        .border_1()
+        .border_color(if on && enabled {
+            p.accent
+        } else if enabled {
+            off_line
+        } else {
+            p.text_tertiary
+        })
+        .child(knob);
+    let id = id.into();
+    let state = if on { filemar_core::i18n::t("On") } else { filemar_core::i18n::t("Off") };
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+        .min_h(px(m::CONTROL_HEIGHT))
+        .text_color(if enabled { p.text } else { p.text_tertiary })
+        .child(state)
+        .child(switch);
+    let control = control(id, inner, Kind::Toggle, p);
+    if enabled { control } else { control.passive() }
+}
+
+/// An entry of a page list (Fluent navigation view): an icon, the label, a short accent pill on the selected page.
+pub fn nav_item(
+    id: impl Into<ElementId>,
+    icon: impl IntoElement,
+    label: impl Into<SharedString>,
+    selected: bool,
+    p: &Palette,
+) -> Control {
     let id = id.into();
     let inner = div()
         .id(id.clone())
         .relative()
         .flex()
         .items_center()
-        .h(px(m::MENU_ITEM_HEIGHT + 4.0))
-        .pl(px(12.0))
+        .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+        .h(px(m::MENU_ITEM_HEIGHT + 8.0))
+        .pl(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .text_color(if selected { p.text } else { p.text_secondary })
         .when(selected, |d| {
-            d.bg(mix(p.layer, p.text, 0.07))
-                .child(div().absolute().left(px(0.0)).top(px(8.0)).w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(p.accent))
+            d.bg(mix(p.layer, p.text, 0.07)).child(
+                div().absolute().left(px(0.0)).top(px(10.0)).w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(p.accent),
+            )
         })
         .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.04))))
         .active(|s| s.bg(mix(p.layer, p.text, 0.02)))
+        .child(icon)
         .child(label.into());
     control(id, inner, Kind::Button, p)
 }

@@ -4,15 +4,16 @@ use super::SettingsDialog;
 use super::rows::{Rows, update_settings};
 use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
-use crate::widgets::button;
+use crate::theme::metrics as m;
 use crate::widgets::slider::{Slider, SliderEvent};
+use crate::widgets::{button, checkbox};
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Column, Settings, ViewMode};
 use filemar_core::tf;
 use gpui::{
     AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription,
-    Window, div,
+    Window, div, px, relative,
 };
 
 /// The two sliders of the page; they save when released (not on every step of a drag).
@@ -63,15 +64,6 @@ pub fn files(
         s.ops_panel_auto_close,
         |s, v| s.ops_panel_auto_close = v,
     );
-    let algorithms = filemar_core::hash::HashAlgorithm::ALL.map(|a| (a, a.name()));
-    r.choice(
-        t("Hash algorithm"),
-        t("Used by Copy hash and in Properties."),
-        s.hash_algorithm,
-        &algorithms,
-        |s, v| s.hash_algorithm = v,
-        cx,
-    );
 
     r.section(t("View"));
     let views = [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons, ViewMode::LargeIcons]
@@ -91,6 +83,7 @@ pub fn files(
             r.add(div().flex().child(
                 button("forget-views", label, p).on_click(|_, _, cx| update_settings(cx, |s| s.folder_views.clear())),
             ));
+            r.end_row();
         }
     }
     let sliders = d.sliders.get_or_insert_with(|| Sliders::new(s, cx));
@@ -102,12 +95,11 @@ pub fn files(
     let (large, lines) = (sliders.large_icons.clone(), sliders.scroll_lines.clone());
     let label = t("Size of large icons");
     if r.visible(&[label]) {
-        r.labeled(label, large);
+        r.setting(label, "", large);
     }
-    let label = t("Scroll speed");
-    if r.visible(&[label, t("Rows per mouse wheel notch")]) {
-        r.labeled(label, lines);
-        r.help_at(t("Rows per mouse wheel notch"), crate::theme::metrics::SETTINGS_LABEL_WIDTH);
+    let (label, help) = (t("Scroll speed"), t("Rows per mouse wheel notch"));
+    if r.visible(&[label, help]) {
+        r.setting(label, help, lines);
     }
     let keys = [
         SortKey::Name,
@@ -127,27 +119,30 @@ pub fn files(
     r.choice(t("Sort direction"), "", s.sort.descending, &directions, |s, v| s.sort.descending = v, cx);
 
     r.section(t("Columns of the details view"));
-    for column in Column::ALL.into_iter().filter(|&c| c != Column::Name) {
-        let on = s.columns.contains(&column);
-        let help = match column {
-            Column::Status => t("Shown only in cloud folders (OneDrive)."),
-            _ => "",
-        };
-        let label = column_label(column);
-        if !r.visible(&[label, help]) {
-            continue;
-        }
+    let columns: Vec<Column> = Column::ALL.into_iter().filter(|&c| c != Column::Name).collect();
+    let labels: Vec<&str> = columns.iter().map(|&c| column_label(c)).collect();
+    let status = t("Status is shown only in cloud folders (OneDrive).");
+    let mut texts = labels.clone();
+    texts.push(status);
+    if r.visible(&texts) {
         let p = r.p;
-        r.add(crate::widgets::checkbox(("column", column as usize), on, label, p).on_click(move |_, _, cx| {
-            update_settings(cx, |s| {
-                if on {
-                    s.columns.retain(|&c| c != column);
-                } else if !s.columns.contains(&column) {
-                    s.columns.push(column);
-                }
-            })
-        }));
-        r.help(help);
+        let mut grid = div().flex().flex_wrap().gap_y(px(m::SETTINGS_SPACE_S));
+        for (&column, label) in columns.iter().zip(labels) {
+            let on = s.columns.contains(&column);
+            let check = checkbox(("column", column as usize), on, label, p).on_click(move |_, _, cx| {
+                update_settings(cx, |s| {
+                    if on {
+                        s.columns.retain(|&c| c != column);
+                    } else if !s.columns.contains(&column) {
+                        s.columns.push(column);
+                    }
+                })
+            });
+            grid = grid.child(div().w(relative(1.0 / 3.0)).child(check));
+        }
+        r.add(grid);
+        r.help(status);
+        r.end_row();
     }
 
     r.section(t("Panes"));

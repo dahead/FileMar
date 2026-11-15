@@ -12,6 +12,7 @@ mod favorites;
 mod files;
 mod folder_apps;
 pub mod groups;
+mod icons;
 mod pages;
 pub(crate) mod rows;
 mod sections;
@@ -53,10 +54,10 @@ impl Page {
         Page::Appearance,
         Page::Files,
         Page::Favorites,
-        Page::Groups,
-        Page::Commands,
-        Page::Shell,
         Page::Windows,
+        Page::Groups,
+        Page::Shell,
+        Page::Commands,
         Page::Shortcuts,
         Page::Updates,
         Page::About,

@@ -985,8 +985,8 @@ msgstr "Gruppieren nach"
 msgid "Groups of all windows"
 msgstr "Gruppen aller Fenster"
 
-msgid "Hash algorithm"
-msgstr "Hash-Algorithmus"
+msgid "Hash"
+msgstr "Hashwert"
 
 msgid "Help"
 msgstr "Hilfe"
@@ -2181,9 +2181,6 @@ msgstr "Das Update in den Einstellungen zeigen"
 msgid "Show thumbnails"
 msgstr "Miniaturansichten anzeigen"
 
-msgid "Shown only in cloud folders (OneDrive)."
-msgstr "Nur in Cloud-Ordnern (OneDrive) sichtbar."
-
 msgid "Signature"
 msgstr "Signatur"
 
@@ -2252,6 +2249,9 @@ msgstr "Status (Cloud-Ordner)"
 
 msgid "Status bar"
 msgstr "Statusleiste"
+
+msgid "Status is shown only in cloud folders (OneDrive)."
+msgstr "Status wird nur in Cloud-Ordnern (OneDrive) angezeigt."
 
 msgid "Still exists after moving to the trash"
 msgstr "Existiert nach dem Verschieben in den Papierkorb noch"
@@ -2594,9 +2594,6 @@ msgstr "Systemeinstellung verwenden ({})"
 
 msgid "Use the menu bar with the keyboard (shows it when hidden)"
 msgstr "Menüleiste mit der Tastatur bedienen (blendet sie ein, wenn sie ausgeblendet ist)"
-
-msgid "Used by Copy hash and in Properties."
-msgstr "Für „Hash kopieren“ und in den Eigenschaften."
 
 msgid "Used space"
 msgstr "Belegter Speicher"

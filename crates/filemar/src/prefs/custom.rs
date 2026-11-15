@@ -108,7 +108,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
                 this.custom.fields = None;
             },
         ));
-        let mut line = div().flex().items_center().gap(px(12.0)).child(add);
+        let mut line = div().flex().items_center().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S)).child(add);
         if let Some((_, deleted)) = &page.deleted {
             line = line
                 .child(div().text_color(p.text_secondary).child(filemar_core::tf!("“{}” deleted.", deleted.name)))
@@ -138,13 +138,14 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
         }
     }
     if r.visible(&[t("Custom commands"), t("Placeholders")]) {
-        r.add(help_text(t("Programs and scripts for the selection or the current folder: in Tools, the context menu and the command palette."), p).pt(px(12.0)));
-        let mut chips = div().flex().flex_wrap().items_center().gap(px(6.0)).child(help_text(t("Placeholders"), p));
+        r.add(help_text(t("Programs and scripts for the selection or the current folder: in Tools, the context menu and the command palette."), p).pt(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S)));
+        let mut chips =
+            div().flex().flex_wrap().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(t("Placeholders"), p));
         for (k, (code, meaning)) in PLACEHOLDERS.into_iter().enumerate() {
             chips = chips.child(
                 div()
                     .id(("placeholder", k))
-                    .px(px(4.0))
+                    .px(px(m::SETTINGS_SPACE_S))
                     .rounded(px(2.0))
                     .bg(mix(p.content, p.text, 0.06))
                     .text_size(px(m::FONT_SMALL))
@@ -207,9 +208,9 @@ fn row(
         .id(("command", i))
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(px(m::SETTINGS_SPACE_M))
         .h(px(m::CONTROL_HEIGHT + 8.0))
-        .px(px(8.0))
+        .px(px(m::SETTINGS_SPACE_M))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .when(open, |d| d.bg(mix(p.content, p.text, 0.06)))
         .hover(|s| s.bg(mix(p.content, p.text, 0.06)))
@@ -245,7 +246,14 @@ fn details(
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) -> Div {
-    let mut out = div().flex().flex_col().gap(px(6.0)).pl(px(28.0)).pr(px(8.0)).pt(px(4.0)).pb(px(10.0));
+    let mut out = div()
+        .flex()
+        .flex_col()
+        .gap(px(m::SETTINGS_SPACE_M))
+        .pl(px(m::SETTINGS_SPACE_XL + m::SETTINGS_SPACE_S))
+        .pr(px(m::SETTINGS_SPACE_M))
+        .pt(px(m::SETTINGS_SPACE_S))
+        .pb(px(m::SETTINGS_SPACE_M));
     for ((label, _, _), field) in FIELDS.iter().zip(fields) {
         out = out.child(
             div()

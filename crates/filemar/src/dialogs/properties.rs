@@ -96,8 +96,10 @@ pub struct Properties {
     pub(super) focus: FocusHandle,
     /// Selection of the values (they can be selected and copied); new for every page.
     pub(super) selection: Entity<crate::widgets::selectable::Selectable>,
-    /// Algorithm of the hash on click (setting).
+    /// Algorithm of the hash, chosen next to it (remembered in the settings).
     pub(super) hash_algorithm: HashAlgorithm,
+    /// The open drop-down (hash algorithm).
+    pub(super) menus: crate::widgets::dropdown::DropdownSlot,
 }
 
 impl EventEmitter<DialogEvent> for Properties {}
@@ -144,6 +146,7 @@ impl Properties {
             focus: cx.focus_handle(),
             selection: cx.new(crate::widgets::selectable::Selectable::new),
             hash_algorithm,
+            menus: Default::default(),
         };
         if single {
             this.show(Some(0), cx);
@@ -281,6 +284,24 @@ impl Properties {
             });
             send(PageMsg::Hash(result));
         });
+        cx.notify();
+    }
+
+    /// Chooses the hash algorithm and remembers it; a hash that runs or is shown is calculated again with it.
+    pub(super) fn set_hash_algorithm(&mut self, algorithm: HashAlgorithm, cx: &mut Context<Self>) {
+        if algorithm == self.hash_algorithm {
+            return;
+        }
+        self.hash_algorithm = algorithm;
+        crate::prefs::rows::update_settings(cx, |s| s.hash_algorithm = algorithm);
+        let Some(page) = &mut self.page else { return };
+        if let Hash::Running(_, control) = &page.hash {
+            control.cancel();
+        }
+        if !matches!(page.hash, Hash::Idle) {
+            page.compare = None;
+            self.start_hash(cx);
+        }
         cx.notify();
     }
 

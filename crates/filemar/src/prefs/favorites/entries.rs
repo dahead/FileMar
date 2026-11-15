@@ -63,8 +63,8 @@ impl Render for DragLabel {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let p = self.p;
         div()
-            .px(px(8.0))
-            .py(px(4.0))
+            .px(px(m::SETTINGS_SPACE_M))
+            .py(px(m::SETTINGS_SPACE_S))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .bg(p.popup)
             .border_1()
@@ -108,8 +108,8 @@ pub fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<Setting
             .id((SharedString::from(format!("{id}-row")), i))
             .flex()
             .items_center()
-            .gap(px(4.0))
-            .py(px(2.0))
+            .gap(px(m::SETTINGS_SPACE_S))
+            .py(px(m::SETTINGS_SPACE_S / 2.0))
             .border_t_2()
             .border_color(gpui::transparent_black())
             .when(spec.reorder, |row| {

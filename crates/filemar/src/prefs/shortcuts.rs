@@ -120,7 +120,7 @@ pub fn rows(
                 update_settings(cx, |s| s.shortcuts.clear());
             }))
         };
-        r.add(div().flex().pt(px(4.0)).child(reset));
+        r.add(div().flex().pt(px(m::SETTINGS_SPACE_S)).child(reset));
     }
     for menu in Menu::ALL {
         r.section(menu.label());
@@ -151,17 +151,21 @@ fn row(
     let cmd = command.id;
     let recording = editor.recording == Some(cmd);
     let key = keymap::id(cmd);
-    let mut line =
-        div().flex().items_center().gap(px(4.0)).child(label_column(label, m::SETTINGS_LABEL_WIDTH + 60.0)).child(
-            keycap(&key, current_label.as_deref(), recording, p).on_click(cx.listener(move |this, _, window, cx| {
+    let mut line = div()
+        .flex()
+        .items_center()
+        .gap(px(m::SETTINGS_SPACE_S))
+        .child(label_column(label, m::SETTINGS_LABEL_WIDTH + 60.0))
+        .child(keycap(&key, current_label.as_deref(), recording, p).on_click(cx.listener(
+            move |this, _, window, cx| {
                 let editor = &mut this.shortcuts;
                 editor.recording = if recording { None } else { Some(cmd) };
                 editor.conflict = None;
                 editor.refused = None;
                 window.focus(&this.focus, cx);
                 cx.notify();
-            })),
-        );
+            },
+        )));
     if current.is_some() {
         line = line.child(
             small_button(SharedString::from(format!("remove-{key}")), "✕", true, p)
@@ -194,7 +198,7 @@ fn row(
             div()
                 .flex()
                 .items_center()
-                .gap(px(8.0))
+                .gap(px(m::SETTINGS_SPACE_M))
                 .child(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(text))
                 .child(small_button("take-over", t("Use it here instead"), true, p).on_click(cx.listener(
                     move |this, _, _, cx| {

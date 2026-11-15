@@ -98,7 +98,7 @@ impl GroupsPage {
                 if w.own {
                     head.push_str(&format!("  ({})", t("this window")));
                 }
-                r.add(div().pt(px(4.0)).font_weight(FontWeight::SEMIBOLD).child(head));
+                r.add(div().pt(px(m::SETTINGS_SPACE_S)).font_weight(FontWeight::SEMIBOLD).child(head));
             }
             for (k, group) in w.groups.iter().enumerate() {
                 if !r.visible(&[&group.name, t("Group")]) {
@@ -130,7 +130,7 @@ impl GroupsPage {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(8.0))
+                        .gap(px(m::SETTINGS_SPACE_M))
                         .child(div().size(px(12.0)).rounded(px(6.0)).bg(rgb(group.color)))
                         .child(text_field(&name, p, window, cx).w(px(200.0)))
                         .child(colors),
@@ -164,14 +164,14 @@ impl GroupsPage {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(4.0))
-                        .pl(px(20.0))
-                        .pb(px(6.0))
+                        .gap(px(m::SETTINGS_SPACE_S))
+                        .pl(px(m::SETTINGS_SPACE_L + m::SETTINGS_SPACE_S))
+                        .pb(px(m::SETTINGS_SPACE_M))
                         .child(
                             div()
                                 .text_size(px(m::FONT_SMALL))
                                 .text_color(p.text_secondary)
-                                .pr(px(8.0))
+                                .pr(px(m::SETTINGS_SPACE_M))
                                 .child(tabs_text),
                         )
                         .child(up)
@@ -190,7 +190,7 @@ impl GroupsPage {
             let own = windows.iter().find(|w| w.own).map(|w| w.id.clone()).unwrap_or_default();
             let host = host.clone();
             r.add(
-                div().flex().pt(px(4.0)).child(
+                div().flex().pt(px(m::SETTINGS_SPACE_S)).child(
                     button("new-group", t("New group"), p)
                         .tooltip(Tooltip::text(t("A new group without tabs; the tab bar shows it once it has a tab")))
                         .on_click(move |_, _, cx| {

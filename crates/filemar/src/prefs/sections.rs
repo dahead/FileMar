@@ -1,9 +1,10 @@
-//! The navigation pane's sections on the files page: shown or hidden and their order. The favorites have a page of
+//! The navigation pane's sections on the files page: shown or hidden (a switch each) and their order. The favorites have a page of
 //! their own (`favorites/`).
 
 use super::rows::{Rows, update_settings};
+use crate::theme::metrics as m;
 use crate::widgets::Tooltip;
-use crate::widgets::controls::{help_text, small_button};
+use crate::widgets::controls::{help_text, small_button, switch};
 use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 use filemar_core::sidebar::SidebarSection as Section;
@@ -23,6 +24,7 @@ pub fn sections(r: &mut Rows, s: &Settings) {
     }
     let p = r.p;
     r.add(help_text(help, p));
+    r.end_row();
     for (i, (&section, title)) in sections.iter().zip(titles).enumerate() {
         let shown = !layout.is_hidden(section);
         let (can_up, can_down) = (layout.can_move(section, -1), layout.can_move(section, 1));
@@ -38,8 +40,15 @@ pub fn sections(r: &mut Rows, s: &Settings) {
         } else {
             down
         };
-        let check = crate::widgets::checkbox(("section", i), shown, title, p)
+        let toggle = switch(("section", i), shown, true, p)
             .on_click(move |_, _, cx| update_settings(cx, |s| s.sidebar_sections.set_hidden(section, shown)));
-        r.add(div().flex().items_center().gap(px(4.0)).child(up).child(down).child(div().pl(px(6.0)).child(check)));
+        let controls = div()
+            .flex()
+            .items_center()
+            .gap(px(m::SETTINGS_SPACE_S))
+            .child(up)
+            .child(down)
+            .child(div().pl(px(m::SETTINGS_SPACE_L)).child(toggle));
+        r.setting(title, "", controls);
     }
 }
