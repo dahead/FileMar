@@ -10,7 +10,8 @@ use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
 use gpui::{
     AnyElement, Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    NavigationDirection, ParentElement as _, Render, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
+    NavigationDirection, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
+    prelude::FluentBuilder as _, px,
 };
 
 impl Render for Root {
@@ -164,13 +165,38 @@ impl Root {
         }
     }
 
+    /// The compare totals in the status bar: a click selects the differences in that list (Edit → Select
+    /// differences).
+    fn status_compare(
+        &self,
+        text: String,
+        list: gpui::Entity<crate::list::FileList>,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let hover = p.text;
+        div()
+            .id("status_compare")
+            .flex_none()
+            .cursor_pointer()
+            .hover(move |s| s.text_color(hover).underline())
+            .tooltip(crate::widgets::Tooltip::text(crate::commands::Command::get(Cmd::SelectDifferences).text()))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |root, _, window, cx| {
+                list.update(cx, |l, cx| l.select_differences(cx));
+                root.focus_list(window, cx);
+            }))
+            .child(text)
+    }
+
     pub(super) fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut status = String::new();
-        let mut message = None;
+        let (mut message, mut compare) = (None, None);
         if let Some(list) = self.tabs.active_list() {
             let text = list.read(cx).status_text();
             status = text.main;
             message = text.message;
+            compare = text.compare.map(|text| self.status_compare(text, list.clone(), p, cx));
         }
         let width = self.chrome.status_width.clone();
         let bar = div()
@@ -192,6 +218,7 @@ impl Root {
             .text_color(p.text_secondary)
             .on_mouse_down(MouseButton::Right, cx.listener(|_, _, _, _| {}))
             .child(div().flex_none().child(status))
+            .children(compare)
             .children(message.map(|(text, error)| {
                 div().min_w_0().truncate().when(error, |d| d.text_color(crate::list::ERROR)).child(text)
             }))

@@ -189,12 +189,10 @@ impl FileList {
             self.compare.progress.map(|(done, total)| filemar_core::tf!("list.compare_contents", done, total));
         let Some(c) = self.compare_counts() else {
             if let Some(progress) = progress {
-                out.push_str("  ·  ");
                 out.push_str(&filemar_core::tf!("list.compare", progress));
             }
             return;
         };
-        out.push_str("  ·  ");
         let parts = [
             (c.only_here, filemar_core::tf!("list.only_here", c.only_here)),
             (c.newer, filemar_core::tf!("list.newer", c.newer)),

@@ -19,6 +19,8 @@ pub struct StatusText {
     pub main: String,
     /// The last message (an error in the error color).
     pub message: Option<(String, bool)>,
+    /// "Compare: 2 only here · 1 newer" while comparing (a click selects the differences).
+    pub compare: Option<String>,
 }
 
 impl Render for FileList {
@@ -118,7 +120,8 @@ impl FileList {
             text.push_str("  ·  ");
             text.push_str(&tf!("list.free", free));
         }
-        self.compare_summary(&mut text);
-        StatusText { main: text, message: self.message.clone() }
+        let mut compare = String::new();
+        self.compare_summary(&mut compare);
+        StatusText { main: text, message: self.message.clone(), compare: (!compare.is_empty()).then_some(compare) }
     }
 }
