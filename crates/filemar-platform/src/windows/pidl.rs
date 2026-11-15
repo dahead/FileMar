@@ -9,8 +9,9 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    DEFCONTEXTMENU, IContextMenu, ILFindLastID, ILFree, IQueryAssociations, IShellFolder, SHBindToParent,
-    SHCreateDataObject, SHCreateDefaultContextMenu, SHGetDesktopFolder, SHParseDisplayName,
+    BHID_DataObject, DEFCONTEXTMENU, IContextMenu, ILFindLastID, ILFree, IQueryAssociations, IShellFolder,
+    IShellItemArray, SHBindToParent, SHCreateDefaultContextMenu, SHCreateShellItemArrayFromIDLists, SHGetDesktopFolder,
+    SHParseDisplayName,
 };
 use windows::core::{IUnknown, Interface, PCWSTR};
 
@@ -73,9 +74,14 @@ impl FolderItems {
             // SAFETY: the child PIDLs stay valid during the call (they point into `self.pidls`).
             return Ok(unsafe { folder.GetUIObjectOf::<IDataObject>(owner, &children, None) }?);
         }
+        // `SHCreateDataObject` over the desktop with absolute IDs has no file list (`CF_HDROP`) to give: a shell item
+        // array of the items makes the data object Explorer gives its search results.
         let absolute = self.absolute();
-        // SAFETY: no parent (the desktop) with absolute PIDLs that stay valid during the call.
-        Ok(unsafe { SHCreateDataObject::<_, IDataObject>(None, Some(&absolute), None::<&IDataObject>) }?)
+        // SAFETY: the absolute PIDLs stay valid during the calls; the array and the object are counted references.
+        unsafe {
+            let array: IShellItemArray = SHCreateShellItemArrayFromIDLists(&absolute)?;
+            Ok(array.BindToHandler::<_, IDataObject>(None, &BHID_DataObject)?)
+        }
     }
 
     /// The items' context menu, as Explorer creates it. Items of several folders get the shell's default menu
