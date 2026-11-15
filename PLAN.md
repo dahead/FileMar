@@ -285,7 +285,7 @@ needs it.
 
 **Further fixes and features**
 - [x] `fbd7eb5` Manage Pinned, Favorites and Bookmarks from their header menu (closes the backlog entry).
-- [ ] `f87297b` + `ea0172a` + `8dfacb8` Redo (Ctrl+Y, Ctrl+Shift+Z); file operations as jobs; archive writers tar,
+- [x] `f87297b` + `ea0172a` + `8dfacb8` Redo (Ctrl+Y, Ctrl+Shift+Z); file operations as jobs; archive writers tar,
   tar.gz, tar.xz, tar.zst with levels 0–9 and byte progress; Compress, Extract and links as tasks with undo; undo of
   attribute changes (`Platform::attributes`); restore from and empty the trash as tasks.
 - [ ] `75c2719` tar.xz caps its dictionary at the input size; German entry of the folder tree's "… {} more".

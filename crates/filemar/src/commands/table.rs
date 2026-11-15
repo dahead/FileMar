@@ -64,6 +64,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Exit, File, 4, "Exit", ctrl(Key::Q), true),
     // ---- Edit
     c(Cmd::Undo, Edit, 0, "Undo", ctrl(Key::Z), true),
+    c(Cmd::Redo, Edit, 0, "Redo", ctrl(Key::Y), true),
     c(Cmd::Cut, Edit, 1, "Cut", ctrl(Key::X), true),
     c(Cmd::Copy, Edit, 1, "Copy", ctrl(Key::C), true),
     c(Cmd::Paste, Edit, 1, "Paste", ctrl(Key::V), true),
@@ -232,4 +233,5 @@ pub static ALIASES: &[(Cmd, KeyboardShortcut)] = &[
     (Cmd::Refresh, k(Modifiers::CTRL, Key::R)),
     (Cmd::NextTab, k(Modifiers::CTRL, Key::PageDown)),
     (Cmd::PreviousTab, k(Modifiers::CTRL, Key::PageUp)),
+    (Cmd::Redo, k(Modifiers::CTRL.plus(Modifiers::SHIFT), Key::Z)),
 ];

@@ -1,5 +1,5 @@
-//! The list showing the recycle bin / trash (`::Trash`): which items are selected there, and restoring or
-//! deleting them for good on a worker; the list reads the trash again afterwards.
+//! The list showing the recycle bin / trash (`::Trash`): which items are selected there, and deleting them for
+//! good on a worker; the list reads the trash again afterwards (restoring and emptying are operations' tasks).
 
 use super::FileList;
 use super::receive::Async;
@@ -18,25 +18,15 @@ impl FileList {
         if self.trash.is_empty() || !self.in_trash() { None } else { self.trash.get(i) }
     }
 
-    fn selected_trash_ids(&self) -> Vec<OsString> {
+    /// The ids of the selected trash items.
+    pub fn selected_trash_ids(&self) -> Vec<OsString> {
         self.sel.in_order(&self.view).filter_map(|i| self.trash_entry(i as usize)).map(|e| e.id.clone()).collect()
-    }
-
-    /// Puts the selected trash items back where they were.
-    pub fn restore_selected(&mut self, cx: &mut Context<Self>) {
-        let ids = self.selected_trash_ids();
-        self.trash_job(cx, move |platform| platform.trash_restore(&ids));
     }
 
     /// Deletes the selected trash items for good (asked first by the window).
     pub fn purge_selected(&mut self, cx: &mut Context<Self>) {
         let ids = self.selected_trash_ids();
         self.trash_job(cx, move |platform| platform.trash_purge(Some(&ids)));
-    }
-
-    /// Empties the trash (asked first by the window).
-    pub fn empty_trash(&mut self, cx: &mut Context<Self>) {
-        self.trash_job(cx, |platform| platform.trash_purge(None));
     }
 
     fn trash_job(

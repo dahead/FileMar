@@ -1,6 +1,6 @@
 //! The recycle bin / trash in the window: opening it, restoring the selected items, deleting them for good and
-//! emptying it. Deleting from the trash cannot be undone, so it is asked first (the list does the work on a
-//! worker and reads the trash again).
+//! emptying it. Deleting from the trash cannot be undone, so it is asked first. Restoring (undoable) and emptying
+//! run as tasks of the operations panel; deleting selected items is done by the list on a worker.
 
 use super::Root;
 use crate::commands::Cmd;
@@ -23,9 +23,9 @@ impl Root {
                 }
             }
             Cmd::RestoreFromTrash if in_trash => {
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.restore_selected(cx));
-                }
+                let ids = list.map(|l| l.read(cx).selected_trash_ids()).unwrap_or_default();
+                let policy = filemar_core::file_ops::ConflictPolicy::Ask;
+                crate::ops::start_job(crate::ops::JobSpec::Restore { ids }, policy, &self.id, cx);
             }
             Cmd::Delete | Cmd::DeletePermanently if in_trash => {
                 let n = list.map_or(0, |l| l.read(cx).selected_count());
@@ -66,11 +66,20 @@ impl Root {
         self.open_confirm(
             confirm,
             move |root, answer, _, cx| {
-                let Some(list) = root.active_list().filter(|_| answer == 0) else { return };
-                list.update(cx, |l, cx| match n {
-                    Some(_) => l.purge_selected(cx),
-                    None => l.empty_trash(cx),
-                });
+                if answer != 0 {
+                    return;
+                }
+                match n {
+                    Some(_) => {
+                        if let Some(list) = root.active_list() {
+                            list.update(cx, |l, cx| l.purge_selected(cx));
+                        }
+                    }
+                    None => {
+                        let policy = filemar_core::file_ops::ConflictPolicy::Ask;
+                        crate::ops::start_job(crate::ops::JobSpec::EmptyTrash, policy, &root.id, cx);
+                    }
+                }
             },
             window,
             cx,

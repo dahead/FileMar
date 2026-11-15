@@ -12,6 +12,7 @@ pub mod panel;
 pub mod progress;
 mod spec;
 mod task;
+mod trash_jobs;
 
 pub use spec::JobSpec;
 pub use task::{Compare, Task};
@@ -204,7 +205,7 @@ impl Operations {
 
     /// Whether `window` has undo entries waiting ([`Operations::take_undo`]).
     pub fn has_undo_for(&self, window: &str) -> bool {
-        self.undo.iter().any(|(origin, _)| origin == window)
+        self.undo.iter().any(|(origin, ..)| origin == window)
     }
 
     /// Undo entries of operations started by `window`.

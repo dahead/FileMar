@@ -20,6 +20,10 @@ pub enum JobSpec {
     Extract { archives: Vec<PathBuf>, target: Option<PathBuf> },
     /// Links of `kind` to `sources` in `target`, named `names[i]` (empty: the sources' names).
     Links { sources: Vec<PathBuf>, target: PathBuf, names: Vec<String>, kind: LinkKind },
+    /// Restores the trash items with these ids.
+    Restore { ids: Vec<std::ffi::OsString> },
+    /// Deletes everything in the trash for good.
+    EmptyTrash,
 }
 
 /// The texts of a task's card.
@@ -39,6 +43,8 @@ impl JobSpec {
                 sources.is_empty()
             }
             JobSpec::Extract { archives, .. } => archives.is_empty(),
+            JobSpec::Restore { ids } => ids.is_empty(),
+            JobSpec::EmptyTrash => false,
         }
     }
 
@@ -56,6 +62,10 @@ impl JobSpec {
                 let symlink = |source: &Path, link: &Path| platform.create_symlink(source, link);
                 links_job(&sources, &target, &names, kind, &symlink, p)
             }),
+            JobSpec::Restore { ids } => {
+                Job::spawn("Restore", move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
+            }
+            JobSpec::EmptyTrash => Job::spawn("Empty trash", move |_, p| super::trash_jobs::empty(platform, p)),
         }
     }
 
@@ -96,6 +106,15 @@ impl JobSpec {
                 let running = tf!("Creating links to {} in “{}”", what, to);
                 let done = tf!("Created links to {} in “{}”", what, to);
                 (running, done, detail(sources, Some(target)), vec![target.clone()])
+            }
+            JobSpec::Restore { ids } => {
+                let n = ids.len();
+                let (running, done) = (tf!("Restoring {} items", n), tf!("Restored {} items", n));
+                (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
+            }
+            JobSpec::EmptyTrash => {
+                let (running, done) = (tf!("Emptying the {}", t(trash)), tf!("Emptied the {}", t(trash)));
+                (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
             }
         };
         let mut unique: Vec<PathBuf> = Vec::with_capacity(folders.len());

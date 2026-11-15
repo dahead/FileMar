@@ -68,7 +68,7 @@ impl Progress {
         }
     }
 
-    pub(crate) fn set_phase(&self, phase: Phase) {
+    pub fn set_phase(&self, phase: Phase) {
         let value = match phase {
             Phase::Scanning => 0,
             Phase::Running => 1,
@@ -79,20 +79,20 @@ impl Progress {
         self.phase.store(value, Ordering::Relaxed);
     }
 
-    pub(crate) fn set_totals(&self, bytes: u64, items: u64) {
+    pub fn set_totals(&self, bytes: u64, items: u64) {
         self.total_bytes.store(bytes, Ordering::Relaxed);
         self.total_items.store(items, Ordering::Relaxed);
     }
 
-    pub(crate) fn add_bytes(&self, n: u64) {
+    pub fn add_bytes(&self, n: u64) {
         self.done_bytes.fetch_add(n, Ordering::Relaxed);
     }
 
-    pub(crate) fn add_items(&self, n: u64) {
+    pub fn add_items(&self, n: u64) {
         self.done_items.fetch_add(n, Ordering::Relaxed);
     }
 
-    pub(crate) fn set_current(&self, path: &std::path::Path) {
+    pub fn set_current(&self, path: &std::path::Path) {
         let mut current = self.current.lock().unwrap_or_else(|e| e.into_inner());
         current.clear();
         current.push(path);

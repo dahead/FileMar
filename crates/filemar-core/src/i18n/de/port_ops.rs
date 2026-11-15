@@ -27,4 +27,23 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Created links to {} in “{}”", "Links zu {} in „{}“ erstellt"),
     ("Renaming {}", "{} wird umbenannt"),
     ("Renamed {}", "{} umbenannt"),
+    ("Changing the attributes of {}", "Attribute von {} werden geändert"),
+    ("Changed the attributes of {}", "Attribute von {} geändert"),
+    ("Restoring {} items", "{} Elemente werden wiederhergestellt"),
+    ("Restored {} items", "{} Elemente wiederhergestellt"),
+    ("Emptying the {}", "Der {} wird geleert"),
+    ("Emptied the {}", "Der {} wurde geleert"),
+    ("Not in the trash", "Nicht im Papierkorb"),
+    ("Redone: {}", "Wiederholt: {}"),
+    ("Could not redo {} for “{}”: {}", "{} konnte für „{}“ nicht wiederholt werden: {}"),
+    ("Could not redo {} for {} items: {}", "{} konnte für {} Elemente nicht wiederholt werden: {}"),
+    ("There is no such window.", "Dieses Fenster gibt es nicht."),
+    (
+        "This version of filemar does not run this operation.",
+        "Diese Version von filemar führt diesen Vorgang nicht aus.",
+    ),
+    (
+        "The plugin “{}” wants to empty the {}. This cannot be undone.",
+        "Das Plugin „{}“ möchte den {} leeren. Das kann nicht rückgängig gemacht werden.",
+    ),
 ];

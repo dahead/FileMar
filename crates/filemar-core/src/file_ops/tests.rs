@@ -166,6 +166,32 @@ fn delete_and_trash() {
     assert_eq!(out.errors[0].message, "No trash available");
 }
 
+/// A folder goes to the trash as one item with everything in it (`OP_TRASH` of the plugin API).
+#[test]
+fn trash_takes_folders_whole() {
+    let (_d, src, _dst) = setup();
+    struct FolderTrash(Mutex<Vec<PathBuf>>);
+    impl Trash for FolderTrash {
+        fn trash(&self, paths: &[PathBuf]) -> Vec<(PathBuf, String)> {
+            for p in paths {
+                fs::remove_dir_all(p).unwrap();
+                self.0.lock().unwrap().push(p.clone());
+            }
+            Vec::new()
+        }
+        fn restore(&self, _original: &Path) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let trash = Arc::new(FolderTrash(Mutex::new(Vec::new())));
+    let c = OpContext { trash: trash.clone(), ..ctx(Resolution::Skip) };
+    let out = run_op(OpKind::Trash, &[src.join("dir")], None, &c);
+    assert!(out.errors.is_empty(), "{}", out.errors_text());
+    assert_eq!(out.trashed, [src.join("dir")]);
+    assert_eq!(*trash.0.lock().unwrap(), [src.join("dir")]);
+    assert!(!src.join("dir").exists());
+}
+
 #[cfg(unix)]
 #[test]
 fn links_are_not_followed() {

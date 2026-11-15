@@ -48,6 +48,7 @@ mod terminal_actions;
 mod title_bar;
 mod toolbar;
 mod trash;
+mod undo;
 mod update_host;
 mod update_status;
 mod volumes;
