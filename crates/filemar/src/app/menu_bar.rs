@@ -253,7 +253,7 @@ impl Root {
         let mut entry = MenuEntry::item(command.text(), move |window, cx| {
             entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
         })
-        .shortcut(command.shortcut_label_in(self.second.is_some()))
+        .shortcut(command.shortcut_label())
         .enabled(self.command_enabled(cmd, cx));
         if let Some(on) = self.command_checked(cmd, window, cx) {
             entry = entry.checked(on);

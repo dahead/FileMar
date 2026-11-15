@@ -87,12 +87,7 @@ pub fn file_target(path: &Path) -> Option<(PathBuf, String)> {
 
 /// "Back  Alt+Left" from the command registry.
 pub fn tooltip(label: &str, cmd: crate::commands::Cmd) -> String {
-    tooltip_in(label, cmd, false)
-}
-
-/// [`tooltip`] for a command whose keys the second list takes while it is shown (`second`): "Refresh  F5".
-pub fn tooltip_in(label: &str, cmd: crate::commands::Cmd, second: bool) -> String {
-    match crate::commands::Command::get(cmd).shortcut_label_in(second) {
+    match crate::commands::Command::get(cmd).shortcut_label() {
         Some(s) => format!("{label}  {s}"),
         None => label.to_owned(),
     }

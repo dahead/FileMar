@@ -69,10 +69,7 @@ impl Root {
         }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         let text_input = typing(window) && field_key(shortcut, e.prefer_character_input);
-        // With the second list shown, its commands take their keys (F5 / F6 copy / move to the other list,
-        // commander style) – unless a text field has the keyboard.
-        let second = self.second.is_some() && !typing(window);
-        let command = keymap::command_in(shortcut, second).or_else(|| crate::commands::alias_command(shortcut));
+        let command = keymap::command_for(shortcut).or_else(|| crate::commands::alias_command(shortcut));
         let Some(command) = command else {
             return;
         };

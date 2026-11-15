@@ -322,15 +322,9 @@ impl Command {
         self.ready && !UNAVAILABLE.get().is_some_and(|u| u.contains(&self.id))
     }
 
-    /// The shortcut in effect, as the user reads it (without the second list, see [`Self::shortcut_label_in`]).
+    /// The shortcut in effect, as the user reads it.
     pub fn shortcut_label(&self) -> Option<String> {
-        self.shortcut_label_in(false)
-    }
-
-    /// The shortcut that runs the command while the second list is shown (`second`) or not: F5 belongs to
-    /// "Copy to second list" in one state and to "Refresh" in the other.
-    pub fn shortcut_label_in(&self, second: bool) -> Option<String> {
-        keymap::applying(self.id, second).map(keymap::label)
+        keymap::applying(self.id).map(keymap::label)
     }
 }
 

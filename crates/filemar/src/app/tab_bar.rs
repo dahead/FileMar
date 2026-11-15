@@ -236,7 +236,7 @@ impl Root {
                     let Some(i) = root.tabs.position_of(id) else { return };
                     let others = Windows::others_with_peers(&root.id, cx);
                     let send = root.tab_sender(cx);
-                    let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send, root.second.is_some());
+                    let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send);
                     root.open_menu(entries, e.position, window, cx);
                 }),
             )

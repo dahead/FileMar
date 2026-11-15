@@ -70,8 +70,7 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
         editor.refused = Some((cmd, tf!("filemar keeps {} for itself: {}", keymap::label(shortcut), why)));
         return true;
     }
-    // A command for the second list shares keys with other commands (F5, F6), so it only collides with its kind.
-    match keymap::rival(cmd, shortcut).filter(|c| c.id != cmd) {
+    match keymap::rival(cmd, shortcut) {
         Some(other) => editor.conflict = Some(Conflict { cmd, shortcut, other: other.id }),
         None => assign(cx, cmd, Some(shortcut)),
     }

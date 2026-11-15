@@ -1,6 +1,6 @@
 //! The second list (dual pane, Ctrl+Shift+D): a file list right of the tab's list with its own folder, history and
 //! navigation bar, one per window (saved with the session). The list that was used last has the focus: commands
-//! and keys act on it, and an accent line marks it. Tab switches between the lists; F5 / F6 copy / move the
+//! and keys act on it, and an accent line marks it. Tab switches between the lists; F7 / F8 copy / move the
 //! selection to the other list's folder.
 
 use super::Root;
@@ -57,7 +57,7 @@ impl Root {
         }
     }
 
-    /// The other list's folder (target of F5 / F6 and of Copy / Move to the second list).
+    /// The other list's folder (target of Copy / Move to the second list, F7 / F8).
     pub(super) fn second_list_folder(&self, cx: &gpui::App) -> Option<PathBuf> {
         let second = self.second.as_ref()?;
         Some(if self.second_focused {

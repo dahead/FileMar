@@ -249,20 +249,13 @@ fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bo
 }
 
 /// Context menu of tab `i`.
-pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, second: bool) -> Vec<MenuEntry> {
+pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Vec<MenuEntry> {
     let n = tabs.tabs.len();
     let (id, pinned) = (tabs.tabs[i].id, tabs.tabs[i].pinned);
     let mut entries = vec![
         item(send, tr_mark!("New tab"), Some(Cmd::NewTab), true, TabCmd::NewTab),
         item(send, tr_mark!("Duplicate tab"), None, true, TabCmd::Duplicate(id)),
-        // F5 is "Copy to second list" while the second list is shown.
-        item_with(
-            send,
-            tr_mark!("Refresh"),
-            Command::get(Cmd::Refresh).shortcut_label_in(second),
-            true,
-            TabCmd::Refresh(id),
-        ),
+        item(send, tr_mark!("Refresh"), Some(Cmd::Refresh), true, TabCmd::Refresh(id)),
         item(
             send,
             if pinned { tr_mark!("Unpin tab") } else { tr_mark!("Pin tab") },

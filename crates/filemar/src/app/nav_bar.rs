@@ -177,8 +177,6 @@ impl Root {
                 root.open_recent_menu(at, window, cx);
             }))
             .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
-        // The second list is shown: F5 is "Copy to second list" then, so "Refresh" shows no key.
-        let dual = self.second.is_some();
         let refresh = div()
             .id(if second { "nav_refresh_second" } else { "nav_refresh" })
             .flex()
@@ -191,7 +189,7 @@ impl Root {
             .cursor(CursorStyle::Arrow)
             .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
             .active(|s| s.bg(mix(p.content, p.text, 0.05)))
-            .tooltip(Tooltip::text(crate::nav::tooltip_in(t("Refresh"), Cmd::Refresh, dual)))
+            .tooltip(Tooltip::text(crate::nav::tooltip(t("Refresh"), Cmd::Refresh)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| root.side_nav(second, NavAction::Refresh, window, cx)))
             .child(glyphs::glyph(Glyph::Refresh, 14.0, p.text));
