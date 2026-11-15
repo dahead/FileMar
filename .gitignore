@@ -16,3 +16,4 @@ target/
 # lock files of the host's test plugins (their own workspaces, no dependencies outside this repository)
 /crates/filemar-plugin-host/tests/fault-plugin/Cargo.lock
 /crates/filemar-plugin-host/tests/vfs-plugin/Cargo.lock
+__pycache__/
