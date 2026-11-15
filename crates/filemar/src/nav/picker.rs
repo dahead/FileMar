@@ -1,10 +1,10 @@
-//! Subfolders of a folder for the breadcrumb's picker and the address completion, read on the background executor
-//! (never on the UI thread) and sorted naturally. The last result is kept, so opening the same picker again shows
-//! it at once – and reads the folder again, since nothing tells the picker that a folder changed.
+//! Subfolders of a folder for the breadcrumb's picker and the address completion, read on a thread of their own
+//! (never on the UI thread, nor on GPUI's shared background pool) and sorted naturally. The last result is kept,
+//! so opening the same picker again shows it at once – and reads the folder again, since nothing tells the picker
+//! that a folder changed.
 
-use filemar_core::listing::Listing;
+use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::sort::natural_cmp;
-use filemar_platform::Platform;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -32,18 +32,94 @@ impl Picker {
     }
 }
 
-/// Reads the subfolder names of `folder` (blocking: call it from the background executor).
-pub fn read(folder: &Path, hidden: bool, platform: &dyn Platform) -> Subfolders {
-    let mut listing = Listing::default();
-    let read = platform.dir_reader().read_dir(folder, &mut |name, meta| listing.push_os(name, meta));
+/// Reads the subfolder names of `folder` on a thread of its own: an unreachable server blocks only that thread,
+/// not GPUI's shared background pool.
+pub fn read_in_thread(
+    folder: PathBuf,
+    hidden: bool,
+    reader: Arc<dyn DirReader>,
+) -> impl Future<Output = Subfolders> + Send + 'static {
+    let (tx, rx) = futures::channel::oneshot::channel();
+    let spawned = std::thread::Builder::new().name("subfolders".into()).spawn(move || {
+        let _ = tx.send(read(&folder, hidden, &*reader));
+    });
+    let not_started = spawned.err().map(|e| failed(&e));
+    async move {
+        match not_started {
+            Some(result) => result,
+            None => rx.await.unwrap_or_else(|e| failed(&e)),
+        }
+    }
+}
+
+/// Reads the subfolder names of `folder` (blocking), names only: no metadata of every entry.
+fn read(folder: &Path, hidden: bool, reader: &dyn DirReader) -> Subfolders {
+    let mut dirs: Vec<(String, String)> = Vec::new();
+    let read = reader.read_subfolders(folder, &mut |name, is_hidden| {
+        if hidden || !is_hidden {
+            let name = name.to_string_lossy().into_owned();
+            dirs.push((name.to_lowercase(), name));
+        }
+    });
     match read {
         Ok(()) => {
-            let mut dirs: Vec<usize> = (0..listing.len())
-                .filter(|&i| listing.item(i).is_dir() && (hidden || !listing.item(i).is_hidden()))
-                .collect();
-            dirs.sort_by(|&a, &b| natural_cmp(listing.lower(a), listing.lower(b)));
-            Subfolders::Ready(Arc::new(dirs.into_iter().map(|i| listing.name(i).to_owned()).collect()))
+            dirs.sort_by(|a, b| natural_cmp(&a.0, &b.0));
+            Subfolders::Ready(Arc::new(dirs.into_iter().map(|(_, name)| name).collect()))
         }
-        Err(e) => Subfolders::Failed(filemar_core::tf!("Cannot read this folder: {}", e)),
+        Err(e) => failed(&e),
+    }
+}
+
+fn failed(e: &dyn std::fmt::Display) -> Subfolders {
+    Subfolders::Failed(filemar_core::tf!("Cannot read this folder: {}", e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use filemar_core::listing::ItemMeta;
+    use std::ffi::OsStr;
+    use std::sync::Mutex;
+
+    /// A reader whose full listing panics: the picker must get by with the subfolder names.
+    #[derive(Default)]
+    struct NamesOnly {
+        thread: Mutex<Option<String>>,
+    }
+
+    impl DirReader for NamesOnly {
+        fn read_dir(&self, _: &Path, _: &mut dyn FnMut(&OsStr, ItemMeta)) -> std::io::Result<()> {
+            panic!("a full listing reads the metadata of every entry");
+        }
+
+        fn read_subfolders(&self, _: &Path, visit: &mut dyn FnMut(&OsStr, bool)) -> std::io::Result<()> {
+            *self.thread.lock().unwrap() = std::thread::current().name().map(str::to_owned);
+            for (name, hidden) in [("b10", false), (".git", true), ("B2", false)] {
+                visit(OsStr::new(name), hidden);
+            }
+            Ok(())
+        }
+    }
+
+    fn names(result: Subfolders) -> Vec<String> {
+        match result {
+            Subfolders::Ready(names) => names.to_vec(),
+            Subfolders::Failed(e) => panic!("{e}"),
+        }
+    }
+
+    #[test]
+    fn reads_subfolder_names_only_sorted_naturally() {
+        let reader = NamesOnly::default();
+        assert_eq!(names(read(Path::new("/x"), false, &reader)), ["B2", "b10"]);
+        assert_eq!(names(read(Path::new("/x"), true, &reader)), [".git", "B2", "b10"]);
+    }
+
+    #[test]
+    fn reads_on_a_thread_of_its_own() {
+        let reader = Arc::new(NamesOnly::default());
+        let result = futures::executor::block_on(read_in_thread(PathBuf::from("/x"), false, reader.clone()));
+        assert_eq!(names(result), ["B2", "b10"]);
+        assert_eq!(reader.thread.lock().unwrap().as_deref(), Some("subfolders"));
     }
 }

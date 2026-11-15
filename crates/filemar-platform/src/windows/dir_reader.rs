@@ -283,6 +283,31 @@ mod tests {
         assert!(!WindowsDirReader.enter_link(dir.path()));
     }
 
+    /// Folders, junctions to folders and hidden folders (attribute) are subfolders, files are not.
+    #[test]
+    fn reads_subfolders_with_hidden_attribute() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        std::fs::create_dir(d.join("sub")).unwrap();
+        std::fs::create_dir(d.join("secret")).unwrap();
+        std::fs::write(d.join("file.txt"), "").unwrap();
+        std::process::Command::new("attrib").arg("+h").arg(d.join("secret")).status().unwrap();
+        let junction = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(d.join("to sub"))
+            .arg(d.join("sub"))
+            .output()
+            .unwrap();
+        assert!(junction.status.success());
+        let mut seen = Vec::new();
+        WindowsDirReader
+            .read_subfolders(d, &mut |n, hidden| seen.push((n.to_string_lossy().into_owned(), hidden)))
+            .unwrap();
+        seen.sort();
+        let expected = [("secret", true), ("sub", false), ("to sub", false)];
+        assert_eq!(seen, expected.map(|(n, h)| (n.to_owned(), h)));
+    }
+
     /// No `\\?\` prefix was used: a folder deeper than 260 characters could not be listed.
     #[test]
     fn folders_with_long_paths_are_read() {

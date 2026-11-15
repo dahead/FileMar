@@ -1,6 +1,6 @@
 //! Typing an address (Ctrl+L, a click on the address bar, a new tab): a text field with the whole path selected,
-//! folder name completion below it (read in the background), Enter goes, Esc and losing the focus go back to the
-//! breadcrumbs. Also the breadcrumbs' subfolder picker, whose folders are read in the background too.
+//! folder name completion below it (read on a thread of its own), Enter goes, Esc and losing the focus go back to the
+//! breadcrumbs. Also the breadcrumbs' subfolder picker, whose folders are read the same way.
 
 use super::Root;
 use crate::nav::complete::Completion;
@@ -120,16 +120,14 @@ impl Root {
         .detach();
     }
 
-    /// Recomputes the suggestions; reads the typed folder's subfolders in the background when needed.
+    /// Recomputes the suggestions; reads the typed folder's subfolders on a thread of their own when needed.
     fn update_completion(&mut self, second: bool, cx: &mut Context<Self>) {
         let folder = self.side_folder(second, cx);
         let Some(edit) = self.nav_of(second).edit.as_mut() else { return };
         let text = edit.input.read(cx).text().to_owned();
         let Some(dir) = edit.completion.update(&text, &folder) else { return };
         let shared = Shared::get(cx);
-        let (platform, hidden) = (shared.platform, shared.settings.show_hidden);
-        let read_dir = dir.clone();
-        let task = cx.background_executor().spawn(async move { picker::read(&read_dir, hidden, platform) });
+        let task = picker::read_in_thread(dir.clone(), shared.settings.show_hidden, shared.platform.dir_reader());
         cx.spawn(async move |root, cx| {
             let result = task.await;
             let _ = root.update(cx, |root, cx| {
@@ -224,9 +222,7 @@ impl Root {
                 self.open_menu(vec![loading], at, window, cx);
             }
         }
-        let platform = Shared::get(cx).platform;
-        let read = folder.clone();
-        let task = cx.background_executor().spawn(async move { picker::read(&read, hidden, platform) });
+        let task = picker::read_in_thread(folder.clone(), hidden, Shared::get(cx).platform.dir_reader());
         cx.spawn_in(window, async move |root, cx| {
             let result = task.await;
             let _ = root.update_in(cx, |root, window, cx| {

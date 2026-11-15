@@ -70,6 +70,13 @@ pub trait DirReader: Send + Sync {
         self.read_dir(dir, visit)
     }
 
+    /// Calls `visit` with the name of every subfolder of `dir` and whether it is hidden, without reading the
+    /// metadata of every entry (subfolder picker, address completion). A link to a folder counts as a folder.
+    /// Default: [`subfolders_of`] (a full [`DirReader::read_dir`]).
+    fn read_subfolders(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, bool)) -> io::Result<()> {
+        subfolders_of(self, dir, visit)
+    }
+
     /// Should a recursive walk enter this linked folder? Default: never (avoids cycles and double counting).
     /// The Windows layer enters cloud folders (OneDrive roots are reparse points).
     fn enter_link(&self, _path: &Path) -> bool {
@@ -83,6 +90,20 @@ pub trait DirReader: Send + Sync {
             out(name, stat_std(&dir.join(name)));
         }
     }
+}
+
+/// [`DirReader::read_subfolders`] through a full [`DirReader::read_dir`] (readers whose enumeration delivers the
+/// attributes anyway, and virtual folders).
+pub fn subfolders_of<R: DirReader + ?Sized>(
+    reader: &R,
+    dir: &Path,
+    visit: &mut dyn FnMut(&OsStr, bool),
+) -> io::Result<()> {
+    reader.read_dir(dir, &mut |name, meta| {
+        if meta.attrs & ATTR_DIRECTORY != 0 {
+            visit(name, meta.attrs & ATTR_HIDDEN != 0);
+        }
+    })
 }
 
 /// Metadata of one entry via `std::fs` (link not followed; a link to a folder counts as a folder; dot = hidden).

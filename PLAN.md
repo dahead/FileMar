@@ -297,7 +297,7 @@ needs it.
 - [x] `dd94d4e` Calculated folder sizes and an inline rename survive reloads.
 - [x] `ff283bc` The address bar takes "This PC" and keeps virtual folder paths such as `::Trash`.
 - [x] `d2d0a8a` A file's path typed into the address bar shows its folder with the file selected.
-- [ ] `9ff30a2` Subfolder picker and address completion read only subfolder names on their own thread.
+- [x] `9ff30a2` Subfolder picker and address completion read only subfolder names on their own thread.
 - [ ] `351f8f9` Name search per folder and name, thumbnailers awaited through a pidfd, network monitor, watcher
   counts each changed name once.
 - [ ] `751416c` Esc in an open menu of the menu bar closes it like Explorer.
