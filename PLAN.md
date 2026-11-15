@@ -303,7 +303,7 @@ needs it.
 - [x] `751416c` Esc in an open menu of the menu bar closes it like Explorer.
 - [x] `245cb06` Case-only renames on FAT/exFAT/NTFS under Linux, copies keep owner and set-id bits, ZIPs store links,
   read errors skip one file, hard links counted once, the terminal keeps accents.
-- [ ] `aab3087` The command bar spans the whole window again.
+- [x] `aab3087` The command bar spans the whole window again.
 - [ ] `e23d779` + `bb89f5a` File operations as slim cards at the bottom of the list with Pause / Resume / Cancel; a
   folder copied into itself is refused before it starts; Refresh inside the address bar.
 - [ ] `682df7c` The settings page list is one Tab stop walked with Up / Down / Home / End.
