@@ -28,13 +28,9 @@ impl Render for BatchRename {
                     cx.stop_propagation();
                     cx.emit(RenameOutcome::Cancelled);
                 }
-                "enter" => {
+                "enter" if !crate::widgets::focus::on_button(window) => {
                     cx.stop_propagation();
                     this.start(cx);
-                }
-                "tab" => {
-                    cx.stop_propagation();
-                    this.tab(e.keystroke.modifiers.shift, window, cx);
                 }
                 _ => {}
             }));

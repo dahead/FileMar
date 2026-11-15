@@ -6,6 +6,7 @@
 pub mod controls;
 pub mod drag;
 pub mod dropdown;
+pub mod focus;
 pub mod menu;
 pub mod modal;
 pub mod number_field;
@@ -16,6 +17,7 @@ pub mod slider;
 pub mod text_element;
 pub mod text_input;
 
+pub use focus::{Control, Kind};
 pub use text_input::{InputEvent, TextInput};
 
 use crate::theme::{Palette, metrics as m, mix};
@@ -40,23 +42,27 @@ pub fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &
         .child(input.clone())
 }
 
-/// A standard push button (secondary).
-pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+/// A standard push button (secondary); a Tab stop that Enter and Space click.
+pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let (fill, hover, pressed) = (mix(p.layer, p.text, 0.04), mix(p.layer, p.text, 0.08), mix(p.layer, p.text, 0.02));
-    button_base(id, label, p).bg(fill).hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed))
+    let id = id.into();
+    let inner = button_base(id.clone(), label, p).bg(fill).hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed));
+    focus::control(id, inner, Kind::Button, p)
 }
 
 /// The dialog's default button (accent fill).
-pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let on_accent = if p.dark { gpui::black() } else { gpui::white() };
     let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.content, 0.2));
-    button_base(id, label, p)
+    let id = id.into();
+    let inner = button_base(id.clone(), label, p)
         .bg(p.accent)
         .border_color(p.accent)
         .text_color(on_accent)
         .font_weight(FontWeight::MEDIUM)
         .hover(move |s| s.bg(hover))
-        .active(move |s| s.bg(pressed))
+        .active(move |s| s.bg(pressed));
+    focus::control(id, inner, Kind::Button, p)
 }
 
 /// Shape and frame shared by the push buttons (GPUI allows one hover and one active style per element).
@@ -93,8 +99,8 @@ pub fn flat_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div> {
         .active(|s| s.bg(mix(p.layer, p.text, 0.04)))
 }
 
-/// A check box with its label; the caller adds `on_click`.
-pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+/// A check box with its label; the caller adds `on_click`. A Tab stop that Space toggles.
+pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
     let on_accent = if p.dark { gpui::black() } else { gpui::white() };
     let boxed = div()
         .flex()
@@ -105,7 +111,16 @@ pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<Shared
         .border_1()
         .border_color(if checked { p.accent } else { mix(p.divider, p.text, 0.35) })
         .when(checked, |d| d.bg(p.accent).text_color(on_accent).child("✓"));
-    div().id(id).flex().items_center().gap(px(8.0)).min_h(px(m::CONTROL_HEIGHT)).child(boxed).child(label.into())
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .min_h(px(m::CONTROL_HEIGHT))
+        .child(boxed)
+        .child(label.into());
+    focus::control(id, inner, Kind::Toggle, p)
 }
 
 /// A tooltip: short text (name and shortcut), shown by GPUI after hovering.

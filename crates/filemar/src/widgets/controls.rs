@@ -2,6 +2,7 @@
 //! page list entry, link, small icon button, color swatch, progress bar, busy indicator, label column and help
 //! text. Stateless functions: the caller adds `on_click` and keeps the value.
 
+use super::focus::{Control, Kind, control};
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
@@ -35,8 +36,8 @@ pub fn good_color(_: &Palette) -> Rgba {
     crate::theme::palettes::c(0x3CA05A)
 }
 
-/// A radio button with its label; the caller adds `on_click`.
-pub fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+/// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
+pub fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
     let ring = div()
         .flex()
         .flex_none()
@@ -47,7 +48,16 @@ pub fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedSt
         .border_1()
         .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.35) })
         .when(selected, |d| d.bg(p.accent).child(div().size(px(8.0)).rounded(px(4.0)).bg(on_accent(p))));
-    div().id(id).flex().items_center().gap(px(8.0)).min_h(px(m::CONTROL_HEIGHT)).child(ring).child(label.into())
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .min_h(px(m::CONTROL_HEIGHT))
+        .child(ring)
+        .child(label.into());
+    control(id, inner, Kind::Toggle, p)
 }
 
 /// A row of radio buttons for `options`; `on_pick` gets the chosen value.
@@ -82,21 +92,20 @@ pub fn chip_group<T: Copy + PartialEq + 'static>(
     for (i, &(v, label)) in options.iter().enumerate() {
         let on_pick = on_pick.clone();
         let selected = v == value;
-        row = row.child(
-            div()
-                .id(SharedString::from(format!("{id}-{i}")))
-                .flex()
-                .items_center()
-                .h(px(m::CONTROL_HEIGHT - 4.0))
-                .px(px(10.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
-                .border_1()
-                .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.12) })
-                .when(selected, |d| d.bg(mix(p.content, p.accent, 0.18)).font_weight(FontWeight::MEDIUM))
-                .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.06))))
-                .child(label.to_owned())
-                .on_click(move |_, window, cx| on_pick(v, window, cx)),
-        );
+        let chip_id = ElementId::from(SharedString::from(format!("{id}-{i}")));
+        let chip = div()
+            .id(chip_id.clone())
+            .flex()
+            .items_center()
+            .h(px(m::CONTROL_HEIGHT - 4.0))
+            .px(px(10.0))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .border_1()
+            .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.12) })
+            .when(selected, |d| d.bg(mix(p.content, p.accent, 0.18)).font_weight(FontWeight::MEDIUM))
+            .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.06))))
+            .child(label.to_owned());
+        row = row.child(control(chip_id, chip, Kind::Toggle, p).on_click(move |_, window, cx| on_pick(v, window, cx)));
     }
     row
 }
@@ -115,14 +124,10 @@ pub fn group_box(p: &Palette) -> Div {
 }
 
 /// An entry of a page list (Fluent navigation view): a short accent pill marks the selected page.
-pub fn nav_item(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    selected: bool,
-    p: &Palette,
-) -> Stateful<Div> {
-    div()
-        .id(id)
+pub fn nav_item(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool, p: &Palette) -> Control {
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
         .relative()
         .flex()
         .items_center()
@@ -136,23 +141,22 @@ pub fn nav_item(
         })
         .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.04))))
         .active(|s| s.bg(mix(p.layer, p.text, 0.02)))
-        .child(label.into())
+        .child(label.into());
+    control(id, inner, Kind::Button, p)
 }
 
 /// A text link (Undo, breadcrumb parts).
-pub fn link(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
-    div().id(id).text_color(p.accent).cursor_pointer().hover(|s| s.underline()).child(label.into())
+pub fn link(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let id = id.into();
+    let inner = div().id(id.clone()).text_color(p.accent).cursor_pointer().hover(|s| s.underline()).child(label.into());
+    control(id, inner, Kind::Button, p)
 }
 
 /// A small flat button with a glyph or short text (↑, ↓, ✕, ↺); the caller adds `on_click` and a tooltip.
-pub fn small_button(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    enabled: bool,
-    p: &Palette,
-) -> Stateful<Div> {
-    div()
-        .id(id)
+pub fn small_button(id: impl Into<ElementId>, label: impl Into<SharedString>, enabled: bool, p: &Palette) -> Control {
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
         .flex()
         .flex_none()
         .items_center()
@@ -164,14 +168,17 @@ pub fn small_button(
         .text_size(px(m::FONT_SMALL))
         .when(enabled, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.08))).active(|s| s.bg(mix(p.layer, p.text, 0.04))))
         .when(!enabled, |d| d.text_color(p.text_tertiary))
-        .child(label.into())
+        .child(label.into());
+    let button = control(id, inner, Kind::Button, p);
+    if enabled { button } else { button.passive() }
 }
 
 /// A round color swatch (group colors); `selected` draws a ring around it.
-pub fn swatch(id: impl Into<ElementId>, color: Rgba, size: f32, selected: bool, p: &Palette) -> Stateful<Div> {
+pub fn swatch(id: impl Into<ElementId>, color: Rgba, size: f32, selected: bool, p: &Palette) -> Control {
     let ring = size + 8.0;
-    div()
-        .id(id)
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
         .flex()
         .flex_none()
         .items_center()
@@ -181,7 +188,8 @@ pub fn swatch(id: impl Into<ElementId>, color: Rgba, size: f32, selected: bool, 
         .border_2()
         .border_color(if selected { p.text } else { gpui::transparent_black().into() })
         .hover(|s| s.border_color(p.text_tertiary))
-        .child(div().size(px(size)).rounded(px(size / 2.0)).bg(color))
+        .child(div().size(px(size)).rounded(px(size / 2.0)).bg(color));
+    control(id, inner, Kind::Toggle, p)
 }
 
 /// A determinate progress bar (`fraction` 0…1).
@@ -255,6 +263,8 @@ pub fn separator(p: &Palette) -> Div {
 
 /// A push button that cannot be used now: no hover or press feedback, dimmed text. Give it a tooltip with the
 /// reason where one helps (Fluent: disable only together with the reason).
-pub fn disabled_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
-    super::button_base(id, label, p).bg(mix(p.layer, p.text, 0.02)).text_color(p.text_tertiary)
+pub fn disabled_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let id = id.into();
+    let inner = super::button_base(id.clone(), label, p).bg(mix(p.layer, p.text, 0.02)).text_color(p.text_tertiary);
+    control(id, inner, Kind::Button, p).passive()
 }

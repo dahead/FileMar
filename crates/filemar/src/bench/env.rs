@@ -221,6 +221,22 @@ impl Env<'_> {
         (f32::from(size.width), f32::from(size.height))
     }
 
+    /// Presses and releases `keystroke`: GPUI clicks a focused button when Enter or Space is released.
+    pub fn press(&mut self, keystroke: &str) {
+        self.key(keystroke);
+        let Ok(keystroke) = Keystroke::parse(keystroke) else { return };
+        let up = gpui::PlatformInput::KeyUp(gpui::KeyUpEvent { keystroke });
+        let _ = self.cx.update_window(self.win.into(), |_, window, cx| window.dispatch_event(up, cx));
+    }
+
+    /// The key contexts on the path to the focused element ("Dialog", "Button", "TextInput" …).
+    pub fn focus_contexts(&mut self) -> String {
+        let contexts = self.cx.update_window(self.win.into(), |_, window, _| {
+            window.context_stack().iter().map(|c| format!("{c:?}")).collect::<Vec<_>>().join(" > ")
+        });
+        contexts.unwrap_or_default()
+    }
+
     /// Notes that no screenshots are taken (once per test).
     pub fn note_no_capture(&mut self) {
         self.note("screenshots: GPUI has no frame copy (scripts/headless.sh shot takes them from outside)");

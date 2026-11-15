@@ -19,8 +19,8 @@ impl Root {
             Overlay::GroupName(dialog, _) => dialog.clone().into_any_element(),
             Overlay::ConfirmClose(ids, _) => self.confirm_close_card(ids.len(), p, cx),
         };
-        let backdrop = div()
-            .id("overlay")
+        // Tab moves through the overlay's own fields and buttons only.
+        let backdrop = widgets::focus::dialog_keys(div().id("overlay"))
             .occlude()
             .absolute()
             .inset_0()
@@ -42,7 +42,7 @@ impl Root {
             .id("confirm_close")
             .track_focus(&self.chrome.overlay_focus)
             .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| match e.keystroke.key.as_str() {
-                "enter" => root.confirm_close(true, window, cx),
+                "enter" if !widgets::focus::on_button(window) => root.confirm_close(true, window, cx),
                 "escape" => root.confirm_close(false, window, cx),
                 _ => {}
             }))

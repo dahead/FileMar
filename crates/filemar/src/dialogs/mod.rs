@@ -1,7 +1,8 @@
 //! Modal dialogs of a window: properties, batch rename, disk usage, open with, tab sessions, group name and the
 //! confirmation questions, select by pattern, connect to server. Each dialog is an entity the window shows over a dimmed backdrop
-//! (`widgets::modal::overlay`, hosted by `app/dialog.rs`); it handles Esc (cancel), Enter (default button) and Tab
-//! (focus moves between its fields, never out of the dialog) itself and reports its answer as an event.
+//! (`widgets::modal::overlay`, hosted by `app/dialog.rs`); it handles Esc (cancel) and Enter (default button,
+//! unless a push button has the focus: Enter clicks that one) itself and reports its answer as an event. Tab moves
+//! through its text fields and controls and never leaves it (`widgets::focus`, set up by the overlay).
 //! Background work (sizes, hashes, scans) runs on worker threads that send messages to a foreground task
 //! ([`pump`]); no dialog does I/O on the UI thread.
 
@@ -22,7 +23,7 @@ pub use properties::Properties;
 
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedSender;
-use gpui::{App, Context, FocusHandle, Task, Window};
+use gpui::{Context, Task};
 
 /// The common answer of dialogs that only close (properties, open with).
 #[derive(Clone, Debug)]
@@ -45,22 +46,6 @@ pub fn pump<V: 'static, M: Send + 'static>(
         }
     });
     (tx, task)
-}
-
-/// Moves the focus to the next (or previous) of `order`, wrapping around: Tab stays inside the dialog.
-pub fn cycle_focus(order: &[FocusHandle], back: bool, window: &mut Window, cx: &mut App) {
-    if order.is_empty() {
-        return;
-    }
-    let current = order.iter().position(|f| f.is_focused(window));
-    let n = order.len();
-    let next = match current {
-        Some(i) if back => (i + n - 1) % n,
-        Some(i) => (i + 1) % n,
-        None if back => n - 1,
-        None => 0,
-    };
-    window.focus(&order[next], cx);
 }
 
 /// Starts a named worker thread (dialogs never block the UI thread).

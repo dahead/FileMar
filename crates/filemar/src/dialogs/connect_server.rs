@@ -3,7 +3,7 @@
 //! (`Platform::connect_server`, GVFS); the dialog shows that it is busy and stays open with the reason when it
 //! fails, so the input can be corrected. On success the window shows the share.
 
-use super::{cycle_focus, spawn_worker};
+use super::spawn_worker;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
@@ -130,20 +130,13 @@ impl Render for ConnectServer {
             }
             (None, true) => (String::new(), p.text_secondary),
         };
-        let order: Vec<FocusHandle> =
-            [&self.address, &self.user, &self.password].iter().map(|f| f.read(cx).focus_handle(cx)).collect();
         modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p)
             .id("connect_server")
-            .on_key_down(cx.listener(move |_, e: &KeyDownEvent, window, cx| match e.keystroke.key.as_str() {
-                "escape" => {
+            .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
+                if e.keystroke.key == "escape" {
                     cx.stop_propagation();
                     cx.emit(ConnectEvent::Cancel);
                 }
-                "tab" => {
-                    cx.stop_propagation();
-                    cycle_focus(&order, e.keystroke.modifiers.shift, window, cx);
-                }
-                _ => {}
             }))
             .child(controls::heading(t("Connect to server"), m::FONT_HEADING))
             .child(label("Server address"))

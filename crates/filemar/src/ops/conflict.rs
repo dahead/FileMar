@@ -47,28 +47,33 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
         .gap(px(8.0))
         .child(
             primary_button(("conflict-replace", id), t("Replace"), p)
+                .passive()
                 .tooltip(Tooltip::text(t("Overwrite the existing file")))
                 .on_click(decide(Resolution::Replace)),
         )
         .child(
             button(("conflict-skip", id), t("Skip"), p)
+                .passive()
                 .tooltip(Tooltip::text(t("Keep the existing file, do not copy this one")))
                 .on_click(decide(Resolution::Skip)),
         )
         .child(
             button(("conflict-both", id), t("Keep both"), p)
+                .passive()
                 .tooltip(Tooltip::text(both))
                 .on_click(decide(Resolution::KeepBoth)),
         )
-        .child(checkbox(("conflict-all", id), pending.for_all, t("Apply to all remaining conflicts"), p).on_click(
-            move |_, _, cx| {
-                with_task(id, cx, |task| {
-                    if let Some(c) = &mut task.conflict {
-                        c.for_all = !c.for_all;
-                    }
-                })
-            },
-        ));
+        .child(
+            checkbox(("conflict-all", id), pending.for_all, t("Apply to all remaining conflicts"), p)
+                .passive()
+                .on_click(move |_, _, cx| {
+                    with_task(id, cx, |task| {
+                        if let Some(c) = &mut task.conflict {
+                            c.for_all = !c.for_all;
+                        }
+                    })
+                }),
+        );
     div()
         .flex()
         .flex_col()
@@ -139,6 +144,7 @@ fn same_size(id: u64, pending: &PendingConflict, p: &Palette) -> impl IntoElemen
     match &pending.compare {
         Compare::None => row.child(
             button(("conflict-compare", id), t("Compare contents"), p)
+                .passive()
                 .tooltip(Tooltip::text(t("Compare both files byte by byte")))
                 .on_click(move |_, _, cx| {
                     cx.update_global::<Operations, _>(|ops, _| {

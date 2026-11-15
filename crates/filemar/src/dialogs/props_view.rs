@@ -63,13 +63,14 @@ impl Render for Properties {
         modal::dialog_frame(m::PROPERTIES_WIDTH, p)
             .id("properties")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
                 if selectable::handle_key(&this.selection, e, cx) {
                     cx.stop_propagation();
                     return;
                 }
                 match e.keystroke.key.as_str() {
-                    "escape" | "enter" => cx.emit(DialogEvent::Close),
+                    "escape" => cx.emit(DialogEvent::Close),
+                    "enter" if !crate::widgets::focus::on_button(window) => cx.emit(DialogEvent::Close),
                     "pageup" => this.step(-1, cx),
                     "pagedown" => this.step(1, cx),
                     _ => return,

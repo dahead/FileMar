@@ -153,6 +153,13 @@ impl Focusable for SettingsDialog {
 }
 
 impl SettingsDialog {
+    /// How far the page is scrolled (self-test): 0 at the top.
+    pub fn bench_scroll_offset(&self) -> f32 {
+        -f32::from(self.scroll.offset().y)
+    }
+}
+
+impl SettingsDialog {
     /// The settings on `page`. `group_host` gives the tab groups of all windows, `update_host` the update state.
     pub fn new(
         page: Page,

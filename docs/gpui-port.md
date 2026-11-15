@@ -45,6 +45,13 @@ lists what the app must do.
   `button`, `primary_button`, `flat_button`, `checkbox`, `Tooltip::text("New tab  Ctrl+T")` for `.tooltip(..)`,
   `menu::{PopupMenu, MenuEntry, overlay}` for every popup menu. Add new shared controls here instead of styling
   them inline in several places.
+- **Keyboard focus:** buttons, check boxes, radio buttons, chips, links, swatches and drop-downs are
+  `widgets::focus::Control`s (chain them like a `Stateful<Div>`): Tab stops with a focus ring after keyboard input;
+  GPUI clicks a focused one when Enter or Space is released (a check box or radio button: Space only). A dialog's
+  own Enter (its default button) must step aside while `focus::on_button(window)`. The outermost element of a modal
+  dialog gets `focus::dialog_keys` (key context `Dialog`, Tab stays inside; `widgets::modal::overlay` does it for
+  the hosted dialogs). Controls in the main window's bars and panels are `.passive()`: a click there must not take
+  the file list's focus. A control or text field reached by Tab inside `scroll::scroll_y` scrolls into view.
 - **Animations:** time-based, interruptible, ease-out, durations from `theme::metrics` (`MOTION_*`); request frames
   only while animating, through `anim::request_frame` (20 frames per second without a graphics card), never
   `window.request_animation_frame()` or GPUI's `with_animation` directly; "Reduce motion" skips to the end state

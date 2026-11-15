@@ -7,8 +7,8 @@ use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::i18n::t;
 use gpui::{
-    AppContext as _, Context, Entity, EventEmitter, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AppContext as _, Context, Entity, EventEmitter, FontWeight, IntoElement, ParentElement as _, Render,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 pub enum GroupNameEvent {
@@ -62,22 +62,12 @@ impl GroupName {
         for (i, (name, color)) in PALETTE.iter().enumerate() {
             let (color, selected) = (*color, self.color == *color);
             row = row.child(
-                div()
-                    .id(("swatch", i))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(28.0))
-                    .rounded_full()
-                    .border_2()
-                    .border_color(if selected { p.text } else { gpui::transparent_black().into() })
-                    .hover(|s| s.border_color(p.text_tertiary))
+                widgets::controls::swatch(("swatch", i), rgb(color), 20.0, selected, p)
                     .tooltip(widgets::Tooltip::text(t(name)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.color = color;
                         cx.notify();
-                    }))
-                    .child(div().size(px(20.0)).rounded_full().bg(rgb(color))),
+                    })),
             );
         }
         row

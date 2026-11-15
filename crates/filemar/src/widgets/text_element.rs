@@ -220,8 +220,12 @@ impl Element for TextElement {
             let rect = Bounds::from_corners(point(left + a, bounds.top()), point(left + b, bounds.bottom()));
             (Some(fill(rect, tint)), None)
         };
-        if input.scroll_x != scroll {
-            self.input.update(cx, |input, _| input.scroll_x = scroll);
+        let focused = input.focus.is_focused(window);
+        if input.scroll_x != scroll || input.was_focused != focused {
+            self.input.update(cx, |input, _| {
+                input.scroll_x = scroll;
+                super::focus::reveal_on_focus(focused, &mut input.was_focused, bounds, window);
+            });
         }
         Prepainted { origin: point(left, bounds.top()), line: Some(line), cursor, selection }
     }

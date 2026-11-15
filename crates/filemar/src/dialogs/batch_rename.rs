@@ -3,7 +3,7 @@
 //! computed on the UI thread from names in memory (no I/O); the renames run on a worker and come back as one
 //! [`RenameOutcome::Done`] for the undo stack. The drawing is in `rename_view`.
 
-use super::{cycle_focus, spawn_worker};
+use super::spawn_worker;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 
@@ -171,21 +171,6 @@ impl BatchRename {
 
     pub(super) fn changes(&self) -> usize {
         self.previews.iter().filter(|r| r.is_change()).count()
-    }
-
-    /// The fields in Tab order.
-    pub(super) fn focus_order(&self, cx: &App) -> Vec<FocusHandle> {
-        vec![
-            self.search.read(cx).focus_handle(cx),
-            self.replace.read(cx).focus_handle(cx),
-            self.pattern.read(cx).focus_handle(cx),
-            self.start.read(cx).focus_handle(cx),
-            self.digits.read(cx).focus_handle(cx),
-        ]
-    }
-
-    pub(super) fn tab(&self, back: bool, window: &mut Window, cx: &mut App) {
-        cycle_focus(&self.focus_order(cx), back, window, cx);
     }
 
     /// The preview for the current options (self-test).

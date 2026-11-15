@@ -1,6 +1,7 @@
 //! Scroll areas: a vertically scrolling container tied to a [`ScrollHandle`] and a thin overlay scroll bar
 //! (Fluent: shown only when the content is taller than the area). The bar reads the handle's layout of the last
-//! frame; scrolling redraws the window, so it follows the wheel.
+//! frame; scrolling redraws the window, so it follows the wheel. Keyboard focus moved into the area by Tab scrolls
+//! the focused control into view.
 
 use crate::theme::{Palette, mix};
 use gpui::{
@@ -8,9 +9,16 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, px,
 };
 
-/// A container that scrolls vertically; put it in a parent with a bounded height (`flex_1().min_h_0()`).
+/// A container that scrolls vertically; put it in a parent with a bounded height (`flex_1().min_h_0()`). A control
+/// inside it that gets the keyboard focus by Tab is scrolled into view.
 pub fn scroll_y(id: impl Into<ElementId>, handle: &ScrollHandle) -> Stateful<Div> {
-    div().id(id).flex().flex_col().overflow_y_scroll().track_scroll(handle)
+    div()
+        .on_children_prepainted(super::focus::reveal_listener(handle.clone()))
+        .id(id)
+        .flex()
+        .flex_col()
+        .overflow_y_scroll()
+        .track_scroll(handle)
 }
 
 /// `content` scrolling vertically with an overlay scroll bar on the right; fills its parent.

@@ -273,7 +273,7 @@ needs it.
 - [x] `4a2bef7` I/O: trash listed once per undo/restore, cancelled loads stop, statx pool (4.6).
 - [x] `9f25af4` Memory: shared 128 MB decode budget, icon cache counts bytes, lean scrollback, content search in
   64 KB pieces (4.7).
-- [ ] `d77005f` Keyboard focus in dialogs and settings (5.1); then `.passive()` again on the Cancel button of
+- [x] `d77005f` Keyboard focus in dialogs and settings (5.1); then `.passive()` again on the Cancel button of
   `app/task_cards.rs`.
 - [ ] `c650b9b` Menus by keyboard: F10 / Alt, submenus, tall menus scroll (5.2).
 - [ ] `3fb291a` Shortcuts in tooltips and status texts from the keymap; the editor refuses reserved keys (5.3).

@@ -96,6 +96,11 @@ impl Root {
         self.bench_dialog()?.downcast::<BatchRename>().ok()
     }
 
+    /// The open dialog, if it is a `V`.
+    pub fn bench_dialog_as<V: 'static>(&self) -> Option<Entity<V>> {
+        self.bench_dialog()?.downcast::<V>().ok()
+    }
+
     /// Carries out a tab sessions dialog action (save, open, update, delete).
     pub fn bench_tab_session(&mut self, action: SessionAction, window: &mut Window, cx: &mut Context<Self>) {
         self.tab_session_action(action, window, cx);

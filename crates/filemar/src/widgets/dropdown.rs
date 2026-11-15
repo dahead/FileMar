@@ -94,8 +94,9 @@ pub fn dropdown<V: 'static>(
     let menu = slot.menu_for(&key);
     let open = menu.is_some();
     let click_key = key.clone();
+    let id = gpui::ElementId::from(SharedString::from(format!("dropdown-{key}")));
     let button = div()
-        .id(SharedString::from(format!("dropdown-{key}")))
+        .id(id.clone())
         .flex()
         .items_center()
         .justify_between()
@@ -109,8 +110,9 @@ pub fn dropdown<V: 'static>(
         .border_color(if open { p.accent } else { mix(p.divider, p.text, 0.12) })
         .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
         .child(div().flex_1().overflow_hidden().whitespace_nowrap().text_ellipsis().child(label.into()))
-        .child(div().text_color(p.text_secondary).child("⌄"))
-        .on_click(cx.listener(move |this, _, window, cx| {
+        .child(div().text_color(p.text_secondary).child("⌄"));
+    let button =
+        super::focus::control(id, button, super::Kind::Button, p).on_click(cx.listener(move |this, _, window, cx| {
             let entries = entries(cx);
             DropdownSlot::open(this, click_key.clone(), entries, accessor, window, cx);
         }));
@@ -122,7 +124,7 @@ pub fn dropdown<V: 'static>(
 pub fn menu_button<V: 'static>(
     slot: &OpenMenu,
     key: impl Into<SharedString>,
-    button: gpui::Stateful<gpui::Div>,
+    button: super::Control,
     height: f32,
     accessor: fn(&mut V) -> &mut DropdownSlot,
     entries: impl Fn(&mut App) -> Vec<MenuEntry> + 'static,

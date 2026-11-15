@@ -209,18 +209,20 @@ fn buttons(task: &Task, p: &Palette) -> Vec<AnyElement> {
     let id = task.id;
     if task.is_finished() {
         let remove = button(("op-remove", id), t("Remove"), p)
+            .passive()
             .tooltip(Tooltip::text(t("Remove from the list")))
             .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.remove(id)));
         return vec![remove.into_any_element()];
     }
     let paused = task.is_paused();
-    let pause = button(("op-pause", id), if paused { t("Resume") } else { t("Pause") }, p);
+    let pause = button(("op-pause", id), if paused { t("Resume") } else { t("Pause") }, p).passive();
     let pause = if task.conflict.is_some() {
         pause.opacity(0.5).into_any_element()
     } else {
         pause.on_click(move |_, _, cx| with_task(id, cx, Task::toggle_pause)).into_any_element()
     };
     let cancel = button(("op-cancel", id), t("Cancel"), p)
+        .passive()
         .tooltip(Tooltip::text(t("Stop this operation; what is done stays done")))
         .on_click(move |_, _, cx| with_task(id, cx, Task::cancel));
     vec![pause, cancel.into_any_element()]
@@ -296,6 +298,7 @@ fn errors(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) ->
         .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
     // The text is put together on the click, not copied into the button on every frame.
     let copy = button(("op-copy", id), t("Copy"), p)
+        .passive()
         .tooltip(Tooltip::text(t("Copy the errors to the clipboard")))
         .on_click(move |_, _, cx| {
             let text = cx

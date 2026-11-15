@@ -42,7 +42,8 @@ impl Root {
             };
             let bar = progress::bar(&task.glide, fraction.is_none(), 4.0, p, reduced);
             let cancel = (!cancelled).then(|| {
-                controls::small_button(("task-cancel", id), t("Cancel"), true, p).on_click(cx.listener(
+                // Passive: a click must leave the keyboard focus in the file list.
+                controls::small_button(("task-cancel", id), t("Cancel"), true, p).passive().on_click(cx.listener(
                     move |_, _, _, cx| {
                         Tasks::cancel(id, cx);
                         cx.notify();
