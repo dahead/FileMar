@@ -75,6 +75,13 @@ impl FileList {
                 let shown =
                     columns::Shown { cloud: self.is_cloud(), search: self.search_scope(), trash: self.in_trash() };
                 let avail = area.width() - 2.0 * m::LIST_MARGIN - super::scroll::BAR;
+                if self.auto_widths_stale() {
+                    Icons::ensure(cx);
+                    cx.update_global::<Icons, _>(|icons, cx| {
+                        let mut painter = Painter::new(window, cx);
+                        self.measure_auto_widths(&mut painter, icons);
+                    });
+                }
                 columns::arrange(&mut self.header, &Shared::get(cx).settings, shown, avail);
                 Layout::details(self.header.total_width(), icon, self.group_rows())
             }

@@ -134,6 +134,7 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::GroupBy(GroupBy::Changed), View, 4, tr_mark!("common.group_by"), tr_mark!("common.date_changed"), true),
     sub(Cmd::GroupBy(GroupBy::Size), View, 4, tr_mark!("common.group_by"), tr_mark!("common.size"), true),
     c(Cmd::CalculateFolderSizes, View, 4, tr_mark!("cmd.calculate_folder_sizes"), None, true),
+    c(Cmd::SizeColumnsToFit, View, 4, tr_mark!("cmd.size_all_columns_to_fit"), None, true),
     c(Cmd::AlwaysShowMenuBar, View, 5, tr_mark!("cmd.always_show_menu_bar"), None, true),
     sub(Cmd::Theme(Theme::System), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.use_system_setting"), true),
     sub(Cmd::Theme(Theme::Light), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.light"), true),

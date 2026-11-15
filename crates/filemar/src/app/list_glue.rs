@@ -22,7 +22,9 @@ impl Root {
     ) {
         match event {
             ListEvent::ColumnMenu(at) => {
-                let entries = list.read(cx).column_menu_entries(cx);
+                let mut entries = list.read(cx).column_menu_entries(cx);
+                entries.push(crate::widgets::menu::MenuEntry::Separator);
+                entries.push(self.command_entry(Cmd::SizeColumnsToFit, window, cx));
                 self.open_menu(entries, *at, window, cx);
             }
             ListEvent::OpenInNewTab(path) => {
@@ -63,6 +65,10 @@ impl Root {
     pub(super) fn run_list_command(&mut self, cmd: Cmd, _window: &mut Window, cx: &mut Context<Self>) {
         match cmd {
             Cmd::HiddenItems => toggle(cx, |s| &mut s.show_hidden),
+            Cmd::SizeColumnsToFit => cx.update_global::<Shared, _>(|s, _| {
+                s.settings.column_widths.clear();
+                s.save_settings();
+            }),
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
             Cmd::SortBy(_) | Cmd::SortDescending(_) => {
                 let mut sort = self.active_sort(cx);
@@ -141,6 +147,11 @@ impl Root {
             Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
             // A file, or a folder: the selected one or the shown one.
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
+            // Gray while every column already has its auto width.
+            Cmd::SizeColumnsToFit => {
+                l.mode() == filemar_core::settings::ViewMode::Details
+                    && !Shared::get(cx).settings.column_widths.is_empty()
+            }
             Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => !ro,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !ro,
             Cmd::Open | Cmd::Copy => l.has_selection(),

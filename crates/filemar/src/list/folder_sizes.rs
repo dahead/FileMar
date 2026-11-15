@@ -68,6 +68,11 @@ impl FileList {
         }
     }
 
+    /// How many folder sizes are known (a change widens the Size column's auto width).
+    pub(super) fn sized_count(&self) -> usize {
+        self.sized.items.len()
+    }
+
     /// The size of folder `item` is known (shown in the Size column).
     pub(super) fn folder_size_known(&self, item: u32) -> bool {
         self.sized.generation == self.load_generation && self.sized.items.contains(&item)

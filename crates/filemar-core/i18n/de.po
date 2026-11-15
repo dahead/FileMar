@@ -471,6 +471,9 @@ msgstr "Shell einblenden"
 msgid "cmd.show_thumbnails"
 msgstr "Miniaturansichten anzeigen"
 
+msgid "cmd.size_all_columns_to_fit"
+msgstr "Größe aller Spalten anpassen"
+
 msgid "cmd.slate_dark"
 msgstr "Schiefer (dunkel)"
 

@@ -1,7 +1,9 @@
 //! Columns of the details view: arrangement from the settings, and the header – click sorts, dragging a border
-//! resizes, dragging a header reorders (the others show the insertion point), right-click shows/hides columns
-//! ([`ListEvent::ColumnMenu`] with [`FileList::column_menu_entries`]).
+//! moves width between its two columns (the name fills the rest), a double click on a border gives the column its
+//! auto width again, dragging a header reorders (the others show the insertion point), right-click shows/hides
+//! columns ([`ListEvent::ColumnMenu`] with [`FileList::column_menu_entries`]).
 
+mod auto;
 mod widths;
 
 pub(super) use widths::{Shown, arrange};
@@ -41,6 +43,8 @@ pub(super) struct HeaderState {
     trash: bool,
     /// Width the columns fit into (last paint).
     avail: f32,
+    /// The columns' auto widths (measured from their contents).
+    pub auto: auto::AutoWidths,
 }
 
 impl HeaderState {
@@ -53,8 +57,12 @@ impl HeaderState {
         self.press.is_some() || self.drag.is_some() || self.resize.is_some()
     }
 
+    /// The column whose right border is at `p`. The last border is the list's right edge while the columns fill
+    /// the list: no grip there.
     fn grip_at(&self, p: V2) -> Option<Column> {
-        self.cols.iter().rev().find_map(|&(c, x, w)| {
+        let fills = self.total_width() <= self.avail + 0.5;
+        let n = self.cols.len().saturating_sub(usize::from(fills));
+        self.cols[..n].iter().rev().find_map(|&(c, x, w)| {
             let edge = self.left + x + w;
             ((p.x - edge).abs() <= m::COLUMN_GRIP).then_some(c)
         })
@@ -183,13 +191,27 @@ fn sort_arrow(painter: &mut Painter, center: V2, descending: bool, p: &Palette) 
 }
 
 impl FileList {
-    /// Primary press on the header at window position `p`; returns whether the header took it.
-    pub(super) fn header_down(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
+    /// Primary press on the header at window position `p` (`clicks`: 2 for a double click); returns whether the
+    /// header took it.
+    pub(super) fn header_down(&mut self, p: V2, clicks: usize, cx: &mut Context<Self>) -> bool {
         let h = &mut self.header;
         if !h.bar.contains(p) {
             return false;
         }
-        if let Some(c) = h.grip_at(p) {
+        if let Some(c) = h.grip_at(p)
+            && clicks == 2
+        {
+            // The column left of the border gets its auto width again; the name fills, so its right neighbor does.
+            let i = h.cols.iter().position(|e| e.0 == c).unwrap_or(0);
+            let target = if c == Column::Name { h.cols.get(i + 1).map(|e| e.0) } else { Some(c) };
+            if let Some(target) = target {
+                cx.update_global::<Shared, _>(|s, _| {
+                    if s.settings.column_widths.remove(target.id()).is_some() {
+                        s.save_settings();
+                    }
+                });
+            }
+        } else if let Some(c) = h.grip_at(p) {
             h.resize = Some((c, p.x));
             h.start.clear();
             h.start.extend(h.cols.iter().map(|&(c, _, w)| (c, w)));
@@ -216,7 +238,7 @@ impl FileList {
         if let Some((c, x0)) = h.resize {
             let width = |live: &[(Column, f32)]| live.iter().find(|e| e.0 == c).map(|e| e.1);
             let before = width(&h.live);
-            widths::resize(&h.start, c, p.x - x0, h.avail, &mut h.live);
+            widths::resize(&h.start, c, p.x - x0, &mut h.live);
             // This list follows the pointer; the settings (and with them every other list) change on release.
             if width(&h.live) != before {
                 cx.notify();
@@ -236,14 +258,18 @@ impl FileList {
         false
     }
 
-    /// Primary release: a click sorts, a moved column lands in its new place, a resize saves every shown width.
+    /// Primary release: a click sorts, a moved column lands in its new place, a resize saves the widths it changed
+    /// (not the name's: it fills the rest).
     pub(super) fn header_up(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
         let h = &mut self.header;
         if h.resize.take().is_some() {
             if !h.live.is_empty() {
-                let live = &h.live;
+                let (live, start) = (&h.live, &h.start);
+                let changed = live.iter().filter(|&&(c, w)| {
+                    c != Column::Name && start.iter().find(|e| e.0 == c).is_none_or(|e| (e.1 - w).abs() > 0.01)
+                });
                 cx.update_global::<Shared, _>(|s, _| {
-                    for &(c, w) in live {
+                    for &(c, w) in changed {
                         match s.settings.column_widths.get_mut(c.id()) {
                             Some(saved) => *saved = w,
                             None => _ = s.settings.column_widths.insert(c.id().to_owned(), w),

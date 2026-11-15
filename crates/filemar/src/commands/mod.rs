@@ -106,6 +106,8 @@ pub enum Cmd {
     /// Groups of the details view.
     GroupBy(filemar_core::listing::group::GroupBy),
     CalculateFolderSizes,
+    /// Every column of the details view gets its auto width again (forgets the sizes the user gave them).
+    SizeColumnsToFit,
     Refresh,
     // Go
     Back,

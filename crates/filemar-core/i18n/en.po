@@ -471,6 +471,9 @@ msgstr "Show shell"
 msgid "cmd.show_thumbnails"
 msgstr "Show thumbnails"
 
+msgid "cmd.size_all_columns_to_fit"
+msgstr "Size all columns to fit"
+
 msgid "cmd.slate_dark"
 msgstr "Slate (dark)"
 

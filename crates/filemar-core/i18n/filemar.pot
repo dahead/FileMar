@@ -471,6 +471,9 @@ msgstr ""
 msgid "cmd.show_thumbnails"
 msgstr ""
 
+msgid "cmd.size_all_columns_to_fit"
+msgstr ""
+
 msgid "cmd.slate_dark"
 msgstr ""
 

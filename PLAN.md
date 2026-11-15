@@ -232,10 +232,6 @@ one commit.
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
-- **q. Columns like Explorer**: the details view's columns always fill the list's width – the name column is the
-  master column and takes whatever width is left. The other columns can be sized freely; by default and on a double
-  click on their divider they have the smallest width that keeps their text readable (dates, type). Columns can be
-  reordered by drag & drop (like Explorer or Mike Lischke's Virtual Treeview).
 - **s. Tab drag between windows**: dropping a tab onto the tab bar of another filemar window opens a new window
   instead; the tab must land in the target window at the drop position.
 - **u. Cycle with Sort and View buttons**: the mouse wheel and Ctrl+click on the command bar's Sort and View buttons
