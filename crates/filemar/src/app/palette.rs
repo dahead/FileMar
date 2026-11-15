@@ -349,7 +349,7 @@ impl super::Root {
                 // Opening may block (file associations); never on the UI thread.
                 std::thread::spawn(move || {
                     if let Err(e) = platform.open(&path, filemar_platform::ParentWindow(0)) {
-                        eprintln!("cannot open {}: {e}", path.display());
+                        crate::notice::error(filemar_core::tf!("Cannot open “{}”: {}", path.display(), e));
                     }
                 });
             }

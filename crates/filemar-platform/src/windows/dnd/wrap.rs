@@ -112,7 +112,7 @@ impl IDropTarget_Impl for Wrapper_Impl {
         };
         // The files must exist before the toolkit hands their paths to the app.
         if let Err(e) = virtual_files::write(&drag.original, &drag.files.dir) {
-            eprintln!("cannot write the dropped virtual files: {e}");
+            crate::failure::report(filemar_core::tf!("The dropped files cannot be written: {}", e));
             // SAFETY: `effect` is OLE's valid out pointer; the toolkit's drag ends without a drop.
             unsafe {
                 if !effect.is_null() {

@@ -158,7 +158,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
                         move |_, _, _| {
                             crate::dialogs::spawn_worker("open-releases", move || {
                                 if let Err(e) = platform.open(std::path::Path::new(RELEASES_PAGE), ParentWindow(0)) {
-                                    eprintln!("cannot open {RELEASES_PAGE}: {e}");
+                                    crate::notice::error(filemar_core::tf!("Cannot open “{}”: {}", RELEASES_PAGE, e));
                                 }
                             });
                         },

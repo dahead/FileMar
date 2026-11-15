@@ -52,7 +52,9 @@ impl Root {
                 .detach();
             }
             Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {}
-            Err(e) => eprintln!("cannot drag files out: {e}"),
+            Err(e) => {
+                self.show_message(filemar_core::tf!("The files cannot be dragged to other programs: {}", e), true, cx)
+            }
         }
     }
 }

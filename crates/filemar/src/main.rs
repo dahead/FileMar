@@ -107,6 +107,7 @@ fn main() {
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
         notice::start(cx);
+        filemar_platform::failure::on_failure(notice::error);
         if let Some(text) = settings_problem(&settings_report) {
             notice::error(text);
         }

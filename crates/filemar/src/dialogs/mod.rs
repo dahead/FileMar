@@ -66,6 +66,7 @@ pub fn cycle_focus(order: &[FocusHandle], back: bool, window: &mut Window, cx: &
 /// Starts a named worker thread (dialogs never block the UI thread).
 pub fn spawn_worker(name: &str, job: impl FnOnce() + Send + 'static) {
     if let Err(e) = std::thread::Builder::new().name(name.into()).spawn(job) {
-        eprintln!("filemar: cannot start the {name} thread: {e}");
+        crate::notice::error(filemar_core::tf!("That did not work: {}", e));
+        eprintln!("filemar: cannot start the {name} thread");
     }
 }

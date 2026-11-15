@@ -5,6 +5,7 @@ use crate::AppInfo;
 use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 /// Starts a program without waiting for it; a background thread reaps it when it exits.
 pub(super) fn spawn_detached(program: &str, args: &[String], dir: Option<&Path>) -> io::Result<()> {
@@ -18,15 +19,52 @@ pub(super) fn spawn_detached(program: &str, args: &[String], dir: Option<&Path>)
     Ok(())
 }
 
+/// How long after its start a failed `xdg-open` is still the failure of opening: some desktops keep it running
+/// until the application it started ends, and that application's own end is not ours to report.
+const OPEN_FAILURE_TIME: Duration = Duration::from_secs(10);
+
 pub fn open(path: &Path) -> io::Result<()> {
-    if path.symlink_metadata().is_err() {
+    // An address (`https://…`) is no path to look for.
+    let address = path.to_str().is_some_and(|text| text.contains("://"));
+    if !address && path.symlink_metadata().is_err() {
         return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} does not exist", path.display())));
     }
     let arg = vec![path.to_string_lossy().into_owned()];
-    spawn_detached("xdg-open", &arg, path.parent()).or_else(|_| {
+    open_with_tool("xdg-open", &arg, path).or_else(|_| {
         let gio = vec!["open".to_owned(), arg[0].clone()];
-        spawn_detached("gio", &gio, path.parent())
+        open_with_tool("gio", &gio, path)
     })
+}
+
+/// Starts `xdg-open` or `gio open` for `path`. Whether they found an application shows only in their exit code,
+/// after this call returned: a failure goes to [`crate::failure`].
+fn open_with_tool(tool: &str, args: &[String], path: &Path) -> io::Result<()> {
+    let mut cmd = Command::new(tool);
+    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
+        cmd.current_dir(dir);
+    }
+    let mut child = cmd.spawn()?;
+    let (started, path) = (Instant::now(), path.to_path_buf());
+    std::thread::Builder::new().name("reap-child".into()).spawn(move || {
+        let Ok(status) = child.wait() else { return };
+        if let Some(reason) = open_failure(status.code()).filter(|_| started.elapsed() < OPEN_FAILURE_TIME) {
+            crate::failure::report(filemar_core::tf!("Cannot open “{}”: {}", path.display(), reason));
+        }
+    })?;
+    Ok(())
+}
+
+/// Why opening failed, from the exit code of `xdg-open` (its manual: 2 no such file, 3 a tool is missing,
+/// 4 the action failed – no application for the type is the usual one) or `gio open`. `None`: it worked.
+fn open_failure(code: Option<i32>) -> Option<String> {
+    use filemar_core::i18n::t;
+    match code {
+        Some(0) | None => None,
+        Some(2) => Some(t("the file does not exist").to_owned()),
+        Some(3 | 4) => Some(t("no application opens this type of file").to_owned()),
+        Some(code) => Some(filemar_core::tf!("the system's opener ended with error {}", code)),
+    }
 }
 
 /// Starts `program` with `args` in `dir`; a program that cannot be started without arguments (a document, a URL)
@@ -71,6 +109,15 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         panic!("command did not run");
+    }
+
+    /// The exit code of `xdg-open` was never read: "no application for this type" showed nothing.
+    #[test]
+    fn the_exit_code_of_the_opener_tells_whether_it_worked() {
+        assert_eq!(open_failure(Some(0)), None);
+        assert_eq!(open_failure(None), None, "ended by a signal: not a failure of opening");
+        assert!(open_failure(Some(4)).is_some_and(|reason| reason.contains("application")));
+        assert!(open_failure(Some(1)).is_some_and(|reason| reason.contains('1')));
     }
 
     #[test]

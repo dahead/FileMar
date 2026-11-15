@@ -49,7 +49,7 @@ pub fn rows(r: &mut Rows, renderer: &str, cx: &mut Context<SettingsDialog>) {
             // Opening may start another program: keep it off the UI thread.
             crate::dialogs::spawn_worker("open-config", move || {
                 if let Err(e) = platform.open(&dir, ParentWindow(0)) {
-                    eprintln!("cannot open {}: {e}", dir.display());
+                    crate::notice::error(filemar_core::tf!("Cannot open “{}”: {}", dir.display(), e));
                 }
             });
         })));

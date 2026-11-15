@@ -362,7 +362,7 @@ impl Root {
         let (platform, exe) = (shared.platform, shell.program.clone());
         let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
             if let Err(e) = platform.run_as_user(&exe) {
-                eprintln!("cannot start {} as another user: {e}", exe.display());
+                crate::notice::error(filemar_core::tf!("Cannot start {} as another user: {}", exe.display(), e));
             }
         });
     }

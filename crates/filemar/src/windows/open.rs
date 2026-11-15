@@ -40,7 +40,7 @@ pub fn open_window(session: WindowSession, cx: &mut App) -> Option<WindowHandle<
             Some(handle)
         }
         Err(e) => {
-            eprintln!("filemar: cannot open a window: {e}");
+            crate::notice::error(filemar_core::tf!("Cannot open a window: {}", e));
             None
         }
     }

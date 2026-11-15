@@ -5,6 +5,7 @@
 //! threads, never on the UI thread.
 
 pub mod dnd;
+pub mod failure;
 pub mod image_util;
 pub mod instance;
 pub mod peers;

@@ -22,7 +22,7 @@ pub fn on_launch(target: Target, new_window: bool, cx: &mut App) {
             let platform = crate::shared::Shared::get(cx).platform;
             let _ = std::thread::Builder::new().name("open-file".into()).spawn(move || {
                 if let Err(e) = platform.open(&path, filemar_platform::ParentWindow(0)) {
-                    eprintln!("cannot open {}: {e}", path.display());
+                    crate::notice::error(filemar_core::tf!("Cannot open “{}”: {}", path.display(), e));
                 }
             });
             return;
