@@ -51,9 +51,32 @@ fn rename(folder: &Path, from: &str, to: &str) -> Result<(), String> {
     let (src, dst) = (folder.join(from), folder.join(to));
     // std::fs::rename replaces existing files on Linux; refuse instead.
     if dst.symlink_metadata().is_ok() {
+        if is_case_alias(folder, from, to) {
+            return rename_case(folder, from, to).map_err(|e| e.to_string());
+        }
         return Err(crate::i18n::t("Already exists").into());
     }
     std::fs::rename(&src, &dst).map_err(|e| e.to_string())
+}
+
+/// `new` differs from `old` only in letter case and the folder finds `old` under it: a file system that ignores
+/// case (FAT, exFAT, NTFS mounted on Linux) under a case-sensitive system. No item is named exactly `new`. Reads
+/// the folder: only for a name that already seems taken.
+pub fn is_case_alias(folder: &Path, old: &str, new: &str) -> bool {
+    old != new
+        && PathCase::Insensitive.eq(old, new)
+        && std::fs::read_dir(folder)
+            .is_ok_and(|mut entries| !entries.any(|e| e.is_ok_and(|e| e.file_name() == std::ffi::OsStr::new(new))))
+}
+
+/// Renames `old` to `new`, another spelling of it, through a temporary name: a file system that ignores case may
+/// take a direct rename for "nothing to do". After a failed second step the item gets its old name back.
+pub fn rename_case(folder: &Path, old: &str, new: &str) -> std::io::Result<()> {
+    let temp = folder.join(format!("~filemar-rename-{}", crate::ids::new_id()));
+    std::fs::rename(folder.join(old), &temp)?;
+    std::fs::rename(&temp, folder.join(new)).inspect_err(|_| {
+        let _ = std::fs::rename(&temp, folder.join(old));
+    })
 }
 
 #[cfg(test)]
@@ -99,5 +122,28 @@ mod tests {
         assert_eq!(fs::read_to_string(d.join("taken")).unwrap(), "t");
         let names: Vec<_> = fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert!(names.iter().any(|n| n == "photo.jpg"));
+    }
+
+    #[test]
+    fn a_name_of_its_own_is_no_case_alias() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        fs::write(d.join("a.txt"), "a").unwrap();
+        assert!(is_case_alias(d, "a.txt", "A.txt"));
+        if fs::write(d.join("A.txt"), "A").is_ok() && fs::read_to_string(d.join("a.txt")).unwrap() == "a" {
+            // A case-sensitive file system: both names are items of their own.
+            assert!(!is_case_alias(d, "a.txt", "A.txt"));
+        }
+        assert!(!is_case_alias(d, "a.txt", "b.txt"));
+    }
+
+    #[test]
+    fn rename_case_goes_through_a_temporary_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        fs::write(d.join("photo.JPG"), "1").unwrap();
+        rename_case(d, "photo.JPG", "photo.jpg").unwrap();
+        let names: Vec<_> = fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, ["photo.jpg"]);
     }
 }

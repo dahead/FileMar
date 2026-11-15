@@ -274,7 +274,7 @@ fn build_frame(
     for (i, cache) in rows.iter_mut().enumerate() {
         let row = t.view_row(scroll, i);
         if cache.stamp != row.stamp {
-            build_row(row, colors, font, cache, window);
+            build_row(row, colors, font, cell.width, cache, window);
             cache.stamp = row.stamp;
         }
         selected.push(selection.and_then(|(a, b)| {
@@ -319,11 +319,24 @@ struct RunStyle {
     italic: bool,
 }
 
-fn build_row(row: &Row, colors: &Colors, font: &Font, cache: &mut RowCache, window: &Window) {
+/// How the characters of one text run are placed: as the font lays them out (they keep the grid), or each one at
+/// its cell (one or two cells wide) whatever the fallback font's advance – a run of Cyrillic, Greek or CJK is shaped
+/// in one call, not one per character.
+#[derive(Clone, Copy, PartialEq)]
+enum Placing {
+    Font,
+    Cells(usize),
+}
+
+fn build_row(row: &Row, colors: &Colors, font: &Font, cell_width: Pixels, cache: &mut RowCache, window: &Window) {
     cache.bgs.clear();
     cache.texts.clear();
     let mut run = String::new();
-    let (mut run_col, mut run_style) = (0, None);
+    let (mut run_col, mut run_style, mut run_placing) = (0, None, Placing::Font);
+    let force = |placing| match placing {
+        Placing::Font => None,
+        Placing::Cells(cells) => Some(cell_width * cells as f32),
+    };
     let cells = &row.cells;
     let mut col = 0;
     while col < cells.len() {
@@ -347,22 +360,29 @@ fn build_row(row: &Row, colors: &Colors, font: &Font, cache: &mut RowCache, wind
             strike: cell.attrs & attrs::STRIKE != 0,
             italic: cell.attrs & attrs::ITALIC != 0,
         };
-        let safe = width == 1 && grid_safe(cell.ch);
-        if !safe || run_style != Some(style) {
-            flush(window, font, &mut run, run_col, run_style, cache);
+        let placing = if width == 1 && grid_safe(cell.ch) { Placing::Font } else { Placing::Cells(width) };
+        if run_style != Some(style) || run_placing != placing {
+            flush(window, font, &mut run, run_col, run_style, force(run_placing), cache);
             run_col = col;
             run_style = Some(style);
+            run_placing = placing;
         }
         run.push(cell.ch);
-        if !safe {
-            flush(window, font, &mut run, run_col, run_style.take(), cache);
-        }
         col += width;
     }
-    flush(window, font, &mut run, run_col, run_style, cache);
+    flush(window, font, &mut run, run_col, run_style, force(run_placing), cache);
 }
 
-fn flush(window: &Window, font: &Font, run: &mut String, col: usize, style: Option<RunStyle>, cache: &mut RowCache) {
+/// `force`: the distance from one character to the next ([`Placing::Cells`]), `None`: as the font lays them out.
+fn flush(
+    window: &Window,
+    font: &Font,
+    run: &mut String,
+    col: usize,
+    style: Option<RunStyle>,
+    force: Option<Pixels>,
+    cache: &mut RowCache,
+) {
     let Some(style) = style else {
         run.clear();
         return;
@@ -383,7 +403,7 @@ fn flush(window: &Window, font: &Font, run: &mut String, col: usize, style: Opti
     let underline =
         style.underline.then(|| UnderlineStyle { color: Some(style.fg.into()), thickness: px(1.0), wavy: false });
     let strike = style.strike.then(|| StrikethroughStyle { thickness: px(1.0), color: Some(style.fg.into()) });
-    let line = shape_run(window, SharedString::from(text.to_owned()), f, style.fg, underline, strike);
+    let line = shape_run_placed(window, SharedString::from(text.to_owned()), f, style.fg, underline, strike, force);
     cache.texts.push((col, line));
     run.clear();
 }
@@ -396,6 +416,19 @@ fn shape_run(
     underline: Option<UnderlineStyle>,
     strikethrough: Option<StrikethroughStyle>,
 ) -> ShapedLine {
+    shape_run_placed(window, text, font, color, underline, strikethrough, None)
+}
+
+/// `force`: every character starts this far after the one before (GPUI keeps combining marks with their base).
+fn shape_run_placed(
+    window: &Window,
+    text: SharedString,
+    font: Font,
+    color: Rgba,
+    underline: Option<UnderlineStyle>,
+    strikethrough: Option<StrikethroughStyle>,
+    force: Option<Pixels>,
+) -> ShapedLine {
     let run = TextRun { len: text.len(), font, color: color.into(), background_color: None, underline, strikethrough };
-    window.text_system().shape_line(text, px(m::TERMINAL_FONT), &[run], None)
+    window.text_system().shape_line(text, px(m::TERMINAL_FONT), &[run], force)
 }

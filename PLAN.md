@@ -301,7 +301,7 @@ needs it.
 - [x] `351f8f9` Name search per folder and name, thumbnailers awaited through a pidfd, network monitor, watcher
   counts each changed name once.
 - [x] `751416c` Esc in an open menu of the menu bar closes it like Explorer.
-- [ ] `245cb06` Case-only renames on FAT/exFAT/NTFS under Linux, copies keep owner and set-id bits, ZIPs store links,
+- [x] `245cb06` Case-only renames on FAT/exFAT/NTFS under Linux, copies keep owner and set-id bits, ZIPs store links,
   read errors skip one file, hard links counted once, the terminal keeps accents.
 - [ ] `aab3087` The command bar spans the whole window again.
 - [ ] `e23d779` + `bb89f5a` File operations as slim cards at the bottom of the list with Pause / Resume / Cancel; a

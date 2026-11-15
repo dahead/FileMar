@@ -4,6 +4,8 @@
 
 use super::compress::{Item, Walk};
 use super::format::ArchiveFormat;
+use super::source::Source;
+use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 
@@ -47,12 +49,18 @@ fn tar_into<W: Write>(walk: &Walk, out: W) -> io::Result<W> {
             header.set_size(0);
             tar.append_data(&mut header, format!("{name}/"), io::empty())
         }
-        Item::File(file, name, meta) => {
+        Item::File(file, path, name, meta) => {
             let mut header = tar::Header::new_gnu();
             header.set_metadata(&meta);
-            // A file that grows meanwhile must not write more than its header announces.
-            let data = walk.meter.reader(file).take(meta.len());
-            tar.append_data(&mut header, name, data)
+            // Exactly the size the header announces: a file that grows meanwhile is cut, one that shrinks or fails
+            // to read is filled with zeros (and reported), so the archive stays readable.
+            let failed = Cell::new(None);
+            let data = walk.meter.reader(Source::new(file, meta.len(), true, &failed));
+            tar.append_data(&mut header, name, data)?;
+            if let Some(e) = failed.take() {
+                walk.skip(&path, crate::tf!("Stored incomplete, the rest filled with zeros: {}", e));
+            }
+            Ok(())
         }
         // As a link, with its target text as it is: nothing outside the selection gets into the archive.
         Item::Link(path, name, meta) => match std::fs::read_link(&path) {

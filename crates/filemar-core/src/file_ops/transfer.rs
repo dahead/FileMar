@@ -2,6 +2,7 @@
 //! first for moves with copy + delete as fallback across volumes. Copying the items themselves is
 //! [`super::transfer_copy`].
 
+use super::count::{Counts, counted};
 use super::scan::{Totals, is_link, totals};
 use super::{Conflict, FileIdentity, OpContext, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
 use crate::control::Control;
@@ -20,18 +21,18 @@ pub fn run(
     progress: &Progress,
     outcome: &mut OpOutcome,
 ) {
-    let sizes: Vec<Totals> = request.sources.iter().map(|s| totals(s, control)).collect();
-    let total =
-        sizes.iter().fold(Totals::default(), |a, t| Totals { bytes: a.bytes + t.bytes, items: a.items + t.items });
-    progress.set_totals(total.bytes, total.items);
+    let sources: Vec<&Path> = request.sources.iter().map(PathBuf::as_path).collect();
+    progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
-    let mut transfer = Transfer::new(request.kind == OpKind::Move, ctx, control, progress, outcome);
-    for (src, size) in request.sources.iter().zip(sizes) {
-        if control.checkpoint().is_err() {
-            break;
+    counted(&sources, control, progress, |counts| {
+        let mut transfer = Transfer::new(request.kind == OpKind::Move, ctx, control, progress, outcome, counts);
+        for (i, src) in sources.iter().enumerate() {
+            if control.checkpoint().is_err() {
+                break;
+            }
+            transfer.top_level(src, target, i);
         }
-        transfer.top_level(src, target, size);
-    }
+    });
 }
 
 /// Copies every `(source, destination)` pair: the destination is the new full path (another name, also in the
@@ -39,18 +40,18 @@ pub fn run(
 /// its source gets a free " - Copy" name. The destination's folder must exist.
 pub fn copy_as(pairs: &[(PathBuf, PathBuf)], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
     let mut outcome = OpOutcome::default();
-    let sizes: Vec<Totals> = pairs.iter().map(|(s, _)| totals(s, control)).collect();
-    let total =
-        sizes.iter().fold(Totals::default(), |a, t| Totals { bytes: a.bytes + t.bytes, items: a.items + t.items });
-    progress.set_totals(total.bytes, total.items);
+    let sources: Vec<&Path> = pairs.iter().map(|(s, _)| s.as_path()).collect();
+    progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
-    let mut transfer = Transfer::new(false, ctx, control, progress, &mut outcome);
-    for ((src, dest), size) in pairs.iter().zip(sizes) {
-        if control.checkpoint().is_err() {
-            break;
+    counted(&sources, control, progress, |counts| {
+        let mut transfer = Transfer::new(false, ctx, control, progress, &mut outcome, counts);
+        for (i, (src, dest)) in pairs.iter().enumerate() {
+            if control.checkpoint().is_err() {
+                break;
+            }
+            transfer.top_level_as(src, dest, i);
         }
-        transfer.top_level_as(src, dest, size);
-    }
+    });
     outcome
 }
 
@@ -67,6 +68,8 @@ pub(super) struct Transfer<'a> {
     pub(super) control: &'a Control,
     pub(super) progress: &'a Progress,
     pub(super) outcome: &'a mut OpOutcome,
+    /// The count of the top-level sources, made meanwhile on a thread of its own.
+    counts: &'a Counts,
     /// Decision chosen with "for all".
     for_all: Option<Resolution>,
     /// Of the target folder asked about last (one per operation, except for copies to new names).
@@ -80,11 +83,12 @@ impl<'a> Transfer<'a> {
         control: &'a Control,
         progress: &'a Progress,
         outcome: &'a mut OpOutcome,
+        counts: &'a Counts,
     ) -> Self {
-        Transfer { moving, ctx, control, progress, outcome, for_all: None, folder_ids: None }
+        Transfer { moving, ctx, control, progress, outcome, counts, for_all: None, folder_ids: None }
     }
 
-    fn top_level(&mut self, src: &Path, target: &Path, size: Totals) {
+    fn top_level(&mut self, src: &Path, target: &Path, i: usize) {
         let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("Not found")) };
         let Some(name) = src.file_name() else {
             return self.outcome.error(src, t("Cannot copy or move a root folder"));
@@ -94,7 +98,7 @@ impl<'a> Transfer<'a> {
         }
         if self.same_folder(src, target) {
             if self.moving {
-                self.done(size); // moving into its own folder does nothing
+                self.done_uncopied(Some(i), Totals::default); // moving into its own folder does nothing
                 return;
             }
             let dest = unique_os_name(target, &name.to_owned(), meta.is_dir(), " - Copy");
@@ -103,14 +107,14 @@ impl<'a> Transfer<'a> {
             }
             return;
         }
-        self.item(src, &target.join(name), &meta, Some(size));
+        self.item(src, &target.join(name), &meta, Some(i));
     }
 
-    fn top_level_as(&mut self, src: &Path, dest: &Path, size: Totals) {
+    fn top_level_as(&mut self, src: &Path, dest: &Path, i: usize) {
         let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("Not found")) };
         let case = self.ctx.case;
         let (Some(folder), Some(name)) = (dest.parent().filter(|p| p.is_dir()), dest.file_name()) else {
-            self.done(size);
+            self.done_uncopied(Some(i), Totals::default);
             return self.outcome.error(src, t("Target folder not found"));
         };
         if case.path_key(src) == case.path_key(dest) {
@@ -121,10 +125,10 @@ impl<'a> Transfer<'a> {
             return;
         }
         if self.inside_itself(src, &meta, folder) {
-            self.done(size);
+            self.done_uncopied(Some(i), Totals::default);
             return self.outcome.error(src, t("Cannot copy or move a folder into itself"));
         }
-        self.item(src, dest, &meta, Some(size));
+        self.item(src, dest, &meta, Some(i));
     }
 
     /// The identities of `folder` and its parents, read once per target folder.
@@ -176,22 +180,35 @@ impl<'a> Transfer<'a> {
         self.progress.add_items(size.items);
     }
 
-    /// Copies or moves `src` to `dest`. `size` is known for top-level items.
-    fn item(&mut self, src: &Path, dest: &Path, meta: &Metadata, size: Option<Totals>) {
+    /// Books an item finished without copying it as done: a top-level source (`top`, its index) by what was counted
+    /// of it, an item below one by `below`.
+    fn done_uncopied(&self, top: Option<usize>, below: impl FnOnce() -> Totals) {
+        match top {
+            Some(i) => {
+                if let Some(size) = self.counts.settle(i) {
+                    self.done(size);
+                }
+            }
+            None => self.done(below()),
+        }
+    }
+
+    /// Copies or moves `src` to `dest`; `top`: the index of a top-level source.
+    fn item(&mut self, src: &Path, dest: &Path, meta: &Metadata, top: Option<usize>) {
         self.progress.set_current(src);
         let Ok(dest_meta) = dest.symlink_metadata() else {
-            return self.transfer_new(src, dest, meta, size);
+            return self.transfer_new(src, dest, meta, top);
         };
         if self.same_item(src, dest) {
             // Replacing would destroy the only copy; merging would walk the folder into itself.
-            self.done(size.unwrap_or_else(|| totals(src, self.control)));
+            self.done_uncopied(top, || totals(src, self.control));
             return self.outcome.error(src, t("Source and target are the same item"));
         }
         if meta.is_dir() && !is_link(meta) && dest_meta.is_dir() && !is_link(&dest_meta) {
             return self.merge(src, dest);
         }
         if meta.is_dir() != dest_meta.is_dir() {
-            self.done(size.unwrap_or_else(|| totals(src, self.control)));
+            self.done_uncopied(top, || totals(src, self.control));
             return self.outcome.error(src, t("A file and a folder have the same name"));
         }
         let conflict = Conflict {
@@ -202,7 +219,7 @@ impl<'a> Transfer<'a> {
         };
         let Some(resolution) = self.decide(&conflict) else { return };
         match resolution {
-            Resolution::Skip => self.done(size.unwrap_or(Totals { bytes: meta.len(), items: 1 })),
+            Resolution::Skip => self.done_uncopied(top, || Totals { bytes: meta.len(), items: 1 }),
             Resolution::Replace => self.file(src, dest, meta, Some(&dest_meta)),
             Resolution::KeepBoth => {
                 let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -237,11 +254,11 @@ impl<'a> Transfer<'a> {
     }
 
     /// `dest` does not exist: rename (moves) or copy the whole subtree.
-    fn transfer_new(&mut self, src: &Path, dest: &Path, meta: &Metadata, size: Option<Totals>) {
+    fn transfer_new(&mut self, src: &Path, dest: &Path, meta: &Metadata, top: Option<usize>) {
         if self.moving {
             match fs::rename(src, dest) {
                 Ok(()) => {
-                    self.done(size.unwrap_or_else(|| totals(dest, self.control)));
+                    self.done_uncopied(top, || totals(dest, self.control));
                     self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
                     return;
                 }

@@ -46,6 +46,27 @@ fn permissions_are_kept() {
     assert_eq!(mode(&copy), mode(&src));
 }
 
+/// Review of 2026-11-12: set-id bits and the owner stayed behind. The copy keeps the group (the user's own) and,
+/// with that owner and group, the set-user-id / set-group-id bits of a file and the set-group-id bit of a folder.
+#[test]
+fn set_id_bits_and_the_group_travel_with_their_owner() {
+    let (_d, src, dst) = setup();
+    fs::write(src.join("tool"), "x").unwrap();
+    chmod(&src.join("tool"), 0o6755);
+    fs::create_dir(src.join("shared")).unwrap();
+    chmod(&src.join("shared"), 0o2775);
+    if mode(&src.join("tool")) != 0o6755 || mode(&src.join("shared")) & 0o2000 == 0 {
+        return; // a file system that refuses set-id bits
+    }
+    let out = run_op(OpKind::Copy, std::slice::from_ref(&src), Some(&dst), Resolution::Skip);
+    assert!(out.errors.is_empty(), "{}", out.errors_text());
+    let copy = dst.join("src");
+    assert_eq!(mode(&copy.join("tool")), 0o6755);
+    assert_eq!(mode(&copy.join("shared")), 0o2775);
+    let (from, to) = (fs::metadata(src.join("tool")).unwrap(), fs::metadata(copy.join("tool")).unwrap());
+    assert_eq!((to.uid(), to.gid()), (from.uid(), from.gid()));
+}
+
 /// Review item 10: a replaced read-only file became writable for everyone, and so did every deleted one (also
 /// under its other names).
 #[test]

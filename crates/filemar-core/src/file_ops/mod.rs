@@ -1,5 +1,6 @@
-//! File operation engine: copy, move, delete and move to trash, each on its own thread with a scan
-//! phase, progress, pause / resume / cancel and conflict decisions. They run as [`Job`]s, like the other
+//! File operation engine: copy, move, delete and move to trash, each on its own thread with a count of the
+//! totals (for copy and move on a thread of its own while the copy already runs), progress, pause / resume /
+//! cancel and conflict decisions. They run as [`Job`]s, like the other
 //! operations of the panel (copy to new names, new items, links, attributes, archives).
 //!
 //! Rules:
@@ -17,6 +18,7 @@
 pub mod attrs;
 mod conflict;
 mod copy;
+mod count;
 mod files;
 mod job;
 pub mod links;

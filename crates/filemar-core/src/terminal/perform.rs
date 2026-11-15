@@ -117,7 +117,7 @@ impl Term {
 
     fn put_char(&mut self, c: char) {
         let width = match c.width() {
-            Some(0) => return, // combining marks and other zero-width characters are not drawn
+            Some(0) => return self.combine(c),
             Some(w) => w,
             None => 1,
         };
@@ -160,6 +160,24 @@ impl Term {
             self.cursor.pending_wrap = self.modes.autowrap;
         } else {
             self.cursor.col = col + width;
+        }
+    }
+
+    /// A zero-width character: a combining mark (an accent written after its letter, as in decomposed names) joins
+    /// the character before the cursor where one precomposed character stands for both; other zero-width
+    /// characters are not drawn.
+    fn combine(&mut self, mark: char) {
+        let (row, col) = (self.cursor.row, self.cursor.col);
+        // With a wrap pending the cursor still stands on the last character written.
+        let Some(mut at) = (if self.cursor.pending_wrap { Some(col) } else { col.checked_sub(1) }) else { return };
+        let r = &mut self.grid_mut().rows[row];
+        if at > 0 && r.cells[at].attrs & attrs::SPACER != 0 {
+            at -= 1;
+        }
+        if let Some(c) = unicode_normalization::char::compose(r.cells[at].ch, mark) {
+            r.cells[at].ch = c;
+            r.dirty = true;
+            self.last_char = c;
         }
     }
 
@@ -322,5 +340,19 @@ impl CursorShape {
             5 | 6 => CursorShape::Bar,
             _ => CursorShape::Block,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Term;
+
+    #[test]
+    fn a_decomposed_accent_joins_its_letter() {
+        let mut term = Term::new(10, 2, 0);
+        term.feed("Cafe\u{301} x\u{200b}y".as_bytes());
+        let row = term.view_row(0, 0);
+        let text: String = row.cells.iter().map(|c| c.ch).collect();
+        assert_eq!(text.trim_end(), "Café xy");
     }
 }

@@ -153,7 +153,13 @@ impl FileList {
         let send = self.sender();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
             let result = if !case_only && to.symlink_metadata().is_ok() {
-                Err(filemar_core::tf!("Cannot rename: “{}” already exists in this folder.", new))
+                if filemar_core::rename::is_case_alias(&folder, &original, &new) {
+                    // A file system that ignores case, mounted on Linux: the "existing" item is this one.
+                    filemar_core::rename::rename_case(&folder, &original, &new)
+                        .map_err(|e| filemar_core::tf!("Cannot rename “{}”: {}", original, e))
+                } else {
+                    Err(filemar_core::tf!("Cannot rename: “{}” already exists in this folder.", new))
+                }
             } else {
                 std::fs::rename(&from, &to).map_err(|e| filemar_core::tf!("Cannot rename “{}”: {}", original, e))
             };

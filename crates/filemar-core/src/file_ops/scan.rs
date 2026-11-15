@@ -12,10 +12,15 @@ pub struct Totals {
 
 /// Totals of one path including everything below it.
 pub fn totals(path: &Path, control: &Control) -> Totals {
+    totals_until(path, &|| control.is_cancelled())
+}
+
+/// [`totals`] that ends early (with what it counted so far) once `stop` says so.
+pub fn totals_until(path: &Path, stop: &dyn Fn() -> bool) -> Totals {
     let mut t = Totals::default();
     let mut stack: Vec<PathBuf> = vec![path.to_path_buf()];
     while let Some(p) = stack.pop() {
-        if control.is_cancelled() {
+        if stop() {
             break;
         }
         let Ok(meta) = p.symlink_metadata() else { continue };

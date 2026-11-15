@@ -84,6 +84,8 @@ pub fn scan(
     let mut totals = ScanProgress::default();
     let mut last = Instant::now();
     let mut files: Vec<(String, u64)> = Vec::new();
+    // Files with several names (hard links) seen so far: a later name adds no bytes.
+    let mut linked: std::collections::HashSet<u64> = std::collections::HashSet::new();
     while let Some((index, dir)) = stack.pop() {
         control.checkpoint()?;
         files.clear();
@@ -100,7 +102,8 @@ pub fn scan(
                 }
                 return;
             }
-            let size = if volumes.no_sizes { 0 } else { meta.size };
+            let counted = meta.hard_link_id == 0 || linked.insert(meta.hard_link_id);
+            let size = if volumes.no_sizes || !counted { 0 } else { meta.size };
             totals.files += 1;
             totals.bytes += size;
             if files.len() < FILES_PER_FOLDER {

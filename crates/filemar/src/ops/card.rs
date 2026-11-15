@@ -11,7 +11,6 @@ use crate::list::format;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::selectable::{self, Selectable};
 use crate::widgets::{Tooltip, button, flat_button};
-use filemar_core::file_ops::Phase;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{
@@ -152,7 +151,7 @@ fn body(task: &Task, ctx: &CardCtx, natural: Rc<Cell<f32>>, cx: &App) -> gpui::D
         .child(measure)
         .child(small(task.detail.clone(), p.text_secondary));
     if !task.is_finished() {
-        let indeterminate = task.snapshot.phase == Phase::Scanning;
+        let indeterminate = task.snapshot.indeterminate();
         body = body.child(div().py(px(4.0)).child(progress::bar(&task.glide, indeterminate, 4.0, p, ctx.reduced)));
     }
     body = body.child(state_line(task, p));
@@ -175,7 +174,7 @@ fn compact(task: &Task, p: &Palette, reduced: bool) -> Vec<AnyElement> {
         let (state, color) = final_state(task, p);
         return vec![div().flex_none().text_color(color).child(state).into_any_element()];
     }
-    let indeterminate = task.snapshot.phase == Phase::Scanning;
+    let indeterminate = task.snapshot.indeterminate();
     let bar = div().flex_none().w(px(m::OPS_MINI_BAR_WIDTH)).child(progress::bar(
         &task.glide,
         indeterminate,
@@ -188,7 +187,7 @@ fn compact(task: &Task, p: &Palette, reduced: bool) -> Vec<AnyElement> {
         .min_w(px(36.0))
         .text_size(px(m::FONT_SMALL))
         .text_color(p.text_secondary)
-        .child(format!("{} %", (task.fraction() * 100.0).floor() as u32));
+        .when(!indeterminate, |d| d.child(format!("{} %", (task.fraction() * 100.0).floor() as u32)));
     vec![bar.into_any_element(), percent.into_any_element()]
 }
 
@@ -237,7 +236,7 @@ fn state_line(task: &Task, p: &Palette) -> impl IntoElement {
         (t("Waiting for your decision"), warn(p))
     } else if task.is_paused() {
         (t("Paused"), warn(p))
-    } else if s.phase == Phase::Scanning {
+    } else if s.indeterminate() {
         (t("Counting items …"), p.text_secondary)
     } else {
         ("", p.text)
@@ -263,7 +262,7 @@ fn state_line(task: &Task, p: &Palette) -> impl IntoElement {
         format::size_human(rate as u64, &mut a);
         let _ = write!(text, "  ·  {a}/s");
         let left = s.total_bytes.saturating_sub(s.done_bytes) as f64 / rate;
-        if left >= 1.0 {
+        if left >= 1.0 && !s.counting {
             text.push_str(&tf!("  ·  {} left", duration(left)));
         }
     }

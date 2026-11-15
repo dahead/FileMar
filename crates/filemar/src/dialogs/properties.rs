@@ -411,5 +411,10 @@ fn read_page(
 }
 
 fn add(a: FolderSize, b: FolderSize) -> FolderSize {
-    FolderSize { bytes: a.bytes + b.bytes, files: a.files + b.files, folders: a.folders + b.folders }
+    FolderSize {
+        bytes: a.bytes + b.bytes,
+        allocated: a.allocated + b.allocated,
+        files: a.files + b.files,
+        folders: a.folders + b.folders,
+    }
 }
