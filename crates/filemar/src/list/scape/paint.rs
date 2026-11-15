@@ -1,6 +1,6 @@
-//! One frame of the landscape: sky and ground, the ground grid and the links (one GPUI path each), the visible
-//! blocks back to front (one path of triangles per face, no tessellation), then the labels and the information
-//! panel. Every geometry path is painted before any text, so GPUI draws all of them in one batch.
+//! One frame of the landscape: sky and ground, then in GPUI layers the ground grid and links (one path each) and
+//! the platforms, then the files back to front – near ones as one path of triangles per side (no tessellation),
+//! small far ones as two rectangles – and last the labels and the information panel.
 
 use super::super::FileList;
 use super::super::format;
@@ -11,7 +11,7 @@ use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::i18n::t;
 use filemar_core::scape::camera::Camera;
 use filemar_core::scape::math::{Vec3, vec3};
-use filemar_core::scape::project::{P2, Poly, Projector, faces};
+use filemar_core::scape::project::{P2, Poly, Projector, Side, faces};
 use filemar_core::scape::scene::{Look, Owner};
 use filemar_core::scape::view;
 use gpui::{Bounds, Context, Hitbox, Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point, px};
@@ -50,15 +50,24 @@ impl FileList {
         let mut painter = Painter::new(window, cx);
         painter.clipped(area, |pt| {
             sky_and_ground(pt, &pr, &camera, area, &colors);
-            grid(pt, &pr, &camera, &colors);
-            let mut path = None;
-            for l in &self.scape.scene.links {
-                if let Some((a, b)) = pr.segment(l[0], l[1]) {
-                    line_quad(&mut path, a, b, 2.0);
+            // Geometry in layers: inside one, GPUI keeps the painting order without working out overlaps one by one
+            // (most of a primitive's cost), but paints all its rectangles before its paths. So the ground's lines and
+            // the platforms come first, then the files: small (far) ones as rectangles under the near ones' paths.
+            let platforms = visible.partition_point(|v| self.scape.scene.blocks[v.0 as usize].is_platform());
+            pt.window.paint_layer(area.bounds(), |window| {
+                grid(window, &pr, &camera, &colors);
+                let mut path = None;
+                for l in &self.scape.scene.links {
+                    if let Some((a, b)) = pr.segment(l[0], l[1]) {
+                        line_quad(&mut path, a, b, 2.0);
+                    }
                 }
-            }
-            paint(pt, path, colors.link);
-            self.paint_blocks(pt, &pr, &visible, &colors);
+                paint(window, path, colors.link);
+                self.paint_blocks(window, &pr, &visible[..platforms], &colors);
+            });
+            pt.window.paint_layer(area.bounds(), |window| {
+                self.paint_blocks(window, &pr, &visible[platforms..], &colors);
+            });
             self.paint_labels(pt, &pr, &visible, &mut labels, &colors);
             self.paint_info(pt, area, &colors);
         });
@@ -69,7 +78,7 @@ impl FileList {
         super::input::listen(cx.entity().downgrade(), hitbox, window);
     }
 
-    fn paint_blocks(&self, pt: &mut Painter, pr: &Projector, visible: &[(u32, f32)], c: &ScapeColors) {
+    fn paint_blocks(&self, window: &mut Window, pr: &Projector, visible: &[(u32, f32)], c: &ScapeColors) {
         let eye = pr.eye();
         let mut poly = Poly::default();
         let focus = if self.keyboard_focus { self.sel.cursor } else { None };
@@ -97,13 +106,32 @@ impl FileList {
             if faded_out {
                 base = mix(base, c.horizon, 0.45);
             }
+            // A small block is two rectangles (its body and its top) instead of three sides: at a few pixels the
+            // shapes look the same, and rectangles cost GPUI a fraction of a path.
+            let marked = selected || focused || self.scape.hovered == Some(b);
+            if !marked
+                && !block.is_platform()
+                && pr.pixels(block.aabb.radius() * 2.0, dist) < sm::DETAIL_PIXELS
+                && pr.outline(&block.aabb, &mut poly)
+            {
+                let side = sm::fog(sm::shade(base, sm::side_light(Side::Front)), c.horizon, dist);
+                window.paint_quad(gpui::fill(bounding(poly.points()).bounds(), side));
+                let (lo, hi) = (block.aabb.min, block.aabb.max);
+                let top =
+                    [vec3(lo.x, hi.y, lo.z), vec3(hi.x, hi.y, lo.z), vec3(hi.x, hi.y, hi.z), vec3(lo.x, hi.y, hi.z)];
+                if eye.y > hi.y && pr.polygon(&top, &mut poly) {
+                    let color = sm::fog(base, c.horizon, dist);
+                    window.paint_quad(gpui::fill(bounding(poly.points()).bounds(), color));
+                }
+                continue;
+            }
             faces(&block.aabb, eye, |quad, side| {
                 if !pr.polygon(&quad, &mut poly) {
                     return;
                 }
-                fill(pt, poly.points(), sm::fog(sm::shade(base, sm::side_light(side)), c.horizon, dist));
+                fill(window, poly.points(), sm::fog(sm::shade(base, sm::side_light(side)), c.horizon, dist));
                 if selected || focused {
-                    outline(pt, poly.points(), if focused { 2.0 } else { 1.0 }, c.accent);
+                    outline(window, poly.points(), if focused { 2.0 } else { 1.0 }, c.accent);
                 }
             });
         }
@@ -124,6 +152,7 @@ impl FileList {
         for &(b, dist) in visible.iter().rev() {
             let block = &self.scape.scene.blocks[b as usize];
             let marked = self.scape.hovered == Some(b)
+                || block.owner == Owner::Root
                 || matches!(block.owner, Owner::Row(r) if self.sel.is_selected(self.view[r as usize]));
             let near = if block.is_platform() {
                 dist < sm::PLATFORM_LABEL_DISTANCE
@@ -231,21 +260,30 @@ fn pp(p: P2) -> gpui::Point<Pixels> {
     point(px(p[0]), px(p[1]))
 }
 
+/// The screen rectangle around `pts`.
+fn bounding(pts: &[P2]) -> Rect {
+    let (mut lo, mut hi) = (v2(f32::MAX, f32::MAX), v2(f32::MIN, f32::MIN));
+    for p in pts {
+        (lo.x, lo.y, hi.x, hi.y) = (lo.x.min(p[0]), lo.y.min(p[1]), hi.x.max(p[0]), hi.y.max(p[1]));
+    }
+    Rect::from_min_max(lo, hi)
+}
+
 /// A convex polygon as one path (a triangle fan).
-fn fill(pt: &mut Painter, pts: &[P2], color: Rgba) {
+fn fill(window: &mut Window, pts: &[P2], color: Rgba) {
     let mut path = Path::new(pp(pts[0]));
     for &p in &pts[1..] {
         path.line_to(pp(p));
     }
-    pt.window.paint_path(path, color);
+    window.paint_path(path, color);
 }
 
-fn outline(pt: &mut Painter, pts: &[P2], width: f32, color: Rgba) {
+fn outline(window: &mut Window, pts: &[P2], width: f32, color: Rgba) {
     let mut path = None;
     for i in 0..pts.len() {
         line_quad(&mut path, pts[i], pts[(i + 1) % pts.len()], width);
     }
-    paint(pt, path, color);
+    paint(window, path, color);
 }
 
 /// Adds the line `a`–`b` of `width` pixels to `path` as two triangles (no stroke tessellation).
@@ -263,9 +301,9 @@ fn line_quad(path: &mut Option<Path<Pixels>>, a: P2, b: P2, width: f32) {
     path.push_triangle((c[0], c[2], c[3]), solid);
 }
 
-fn paint(pt: &mut Painter, path: Option<Path<Pixels>>, color: Rgba) {
+fn paint(window: &mut Window, path: Option<Path<Pixels>>, color: Rgba) {
     if let Some(path) = path {
-        pt.window.paint_path(path, color);
+        window.paint_path(path, color);
     }
 }
 
@@ -288,7 +326,7 @@ fn sky_and_ground(pt: &mut Painter, pr: &Projector, camera: &Camera, area: Rect,
 }
 
 /// Grid lines on the ground around the camera (one path).
-fn grid(pt: &mut Painter, pr: &Projector, camera: &Camera, c: &ScapeColors) {
+fn grid(window: &mut Window, pr: &Projector, camera: &Camera, c: &ScapeColors) {
     let snap = |v: f32| (v / sm::GRID_SPACING).round() * sm::GRID_SPACING;
     let (cx, cz, r) = (snap(camera.pos.x), snap(camera.pos.z), sm::GRID_RADIUS);
     let steps = (r / sm::GRID_SPACING) as i32;
@@ -305,5 +343,5 @@ fn grid(pt: &mut Painter, pr: &Projector, camera: &Camera, c: &ScapeColors) {
             }
         }
     }
-    paint(pt, path, c.grid);
+    paint(window, path, c.grid);
 }

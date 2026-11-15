@@ -12,8 +12,10 @@ pub const DRAW_DISTANCE: f32 = 260.0;
 /// Where the fog starts.
 pub const FOG_START: f32 = 40.0;
 /// Blocks drawn per frame at most (nearest first) with a graphics card, and without one.
-pub const BLOCK_BUDGET: usize = 4000;
-pub const BLOCK_BUDGET_SOFTWARE: usize = 1000;
+pub const BLOCK_BUDGET: usize = 10_000;
+pub const BLOCK_BUDGET_SOFTWARE: usize = 5000;
+/// Blocks smaller than this on the screen (pixels) are drawn as two rectangles instead of three sides.
+pub const DETAIL_PIXELS: f32 = 14.0;
 /// Platform labels up to this distance; file labels up to the next one, the nearest ones only.
 pub const PLATFORM_LABEL_DISTANCE: f32 = 90.0;
 pub const FILE_LABEL_DISTANCE: f32 = 18.0;
@@ -81,9 +83,16 @@ impl ScapeColors {
             FileClass::Video => (0.92, 0.55),
             FileClass::Archive => (0.02, 0.65),
             FileClass::Binary => (0.78, 0.45),
-            FileClass::Other => (0.55, 0.12),
+            FileClass::Other => (0.09, 0.18),
         };
-        let light = if self.dark { 0.55 } else { 0.6 };
+        // Others are pale, so they stand apart from the bluish platforms.
+        let light = if class == FileClass::Other {
+            0.72
+        } else if self.dark {
+            0.55
+        } else {
+            0.6
+        };
         gpui::Rgba::from(gpui::hsla(hue, sat, light, 1.0))
     }
 }

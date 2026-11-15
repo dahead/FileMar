@@ -8,10 +8,11 @@ use super::math::{Aabb, Vec3};
 /// A screen point (pixels).
 pub type P2 = [f32; 2];
 
-/// A quad clipped against one plane has at most five corners.
+/// A convex screen polygon: a quad clipped against one plane (at most five corners) or a box's outline (at most
+/// six).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Poly {
-    pub pts: [P2; 5],
+    pub pts: [P2; 8],
     pub len: usize,
 }
 
@@ -125,12 +126,64 @@ impl Projector {
         c.z + r > NEAR && c.x.abs() <= c.z * self.tan_x + r * 1.5 && c.y.abs() <= c.z * self.tan_y + r * 1.5
     }
 
+    /// Screen size (pixels) of a length `size` seen at distance `dist`.
+    pub fn pixels(&self, size: f32, dist: f32) -> f32 {
+        size * self.focal / dist.max(NEAR)
+    }
+
+    /// The outline of box `b` on the screen (the convex hull of its corners); `false` when a corner lies behind
+    /// the near plane (paint its sides then).
+    pub fn outline(&self, b: &Aabb, out: &mut Poly) -> bool {
+        let (lo, hi) = (b.min, b.max);
+        for (i, p) in out.pts.iter_mut().enumerate() {
+            let c = Vec3 {
+                x: if i & 1 == 0 { lo.x } else { hi.x },
+                y: if i & 2 == 0 { lo.y } else { hi.y },
+                z: if i & 4 == 0 { lo.z } else { hi.z },
+            };
+            let v = self.view(c);
+            if v.z <= NEAR {
+                return false;
+            }
+            *p = self.screen(v);
+        }
+        out.len = convex_hull(&mut out.pts);
+        out.len >= 3
+    }
+
     /// The world direction (normalized) through the screen point `p`.
     pub fn ray(&self, p: P2) -> Vec3 {
         let x = (p[0] - self.cx) / self.focal;
         let y = (self.cy - p[1]) / self.focal;
         (self.fwd + self.right * x + self.up * y).normalize()
     }
+}
+
+/// Sorts `pts` and moves their convex hull (counter-clockwise on screen) to the front; returns its length
+/// (Andrew's monotone chain, on the stack).
+fn convex_hull(pts: &mut [P2; 8]) -> usize {
+    pts.sort_unstable_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    let cross = |o: P2, a: P2, b: P2| (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    let mut hull = [[0.0f32; 2]; 16];
+    let mut k = 0;
+    for &p in pts.iter() {
+        while k >= 2 && cross(hull[k - 2], hull[k - 1], p) <= 0.0 {
+            k -= 1;
+        }
+        hull[k] = p;
+        k += 1;
+    }
+    let lower = k + 1;
+    for &p in pts.iter().rev().skip(1) {
+        while k >= lower && cross(hull[k - 2], hull[k - 1], p) <= 0.0 {
+            k -= 1;
+        }
+        hull[k] = p;
+        k += 1;
+    }
+    let len = (k - 1).min(pts.len());
+    pts[..len].copy_from_slice(&hull[..len]);
+    len
 }
 
 /// Calls `face` with each side of `b` that faces `eye`, as a quad of world corners (at most three sides).
@@ -189,6 +242,21 @@ mod tests {
     fn ray_through_the_center_is_forward() {
         let d = projector().ray([400.0, 300.0]);
         assert!(d.distance(vec3(0.0, 0.0, -1.0)) < 1e-5);
+    }
+
+    #[test]
+    fn box_outline_from_above_front_right_is_a_hexagon() {
+        let pr =
+            Projector::new(&Camera { pos: vec3(3.0, 3.0, 6.0), yaw: 0.3, pitch: -0.4 }, [0.0, 0.0], [800.0, 600.0]);
+        let mut out = Poly::default();
+        let b = Aabb { min: Vec3::ZERO, max: vec3(1.0, 1.0, 1.0) };
+        assert!(pr.outline(&b, &mut out) && out.len == 6);
+    }
+
+    #[test]
+    fn hull_of_a_square_with_inner_points_is_the_square() {
+        let mut pts = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.5, 0.5], [0.2, 0.3], [0.7, 0.6], [0.4, 0.4]];
+        assert_eq!(convex_hull(&mut pts), 4);
     }
 
     #[test]

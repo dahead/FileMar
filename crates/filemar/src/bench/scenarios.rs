@@ -27,6 +27,7 @@ pub const NAMES: &[(&str, Group)] = &[
     ("tabs", Group::Scenario(2)),
     ("palette", Group::Scenario(3)),
     ("settings", Group::Scenario(4)),
+    ("landscape", Group::Scenario(5)),
     ("search", Group::Search),
     // Functional self-tests (`super::checks::ALL`, same order); "windows" and "exit" end the process.
     ("fileops", Group::Check(0)),
@@ -109,6 +110,20 @@ pub static SCENARIOS: &[Scenario] = &[
     Scenario {
         label: "Settings window open / close",
         actions: &[Run(Cmd::Settings), CloseDialog, Run(Cmd::Settings), CloseDialog],
+    },
+    Scenario {
+        // Zoom moves the camera here: every step is a frame of the moved landscape (4,096 blocks of the folder).
+        label: "3D landscape: switch, move the camera, back (100k)",
+        actions: &[
+            Run(Cmd::View(ViewMode::Landscape)),
+            Run(Cmd::Zoom(true)),
+            Run(Cmd::Zoom(true)),
+            Run(Cmd::Zoom(true)),
+            Run(Cmd::Zoom(false)),
+            Run(Cmd::Zoom(false)),
+            Run(Cmd::Zoom(false)),
+            Run(Cmd::View(ViewMode::Details)),
+        ],
     },
 ];
 

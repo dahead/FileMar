@@ -10,11 +10,12 @@ newer than this plan go into the phase whose area they belong to.
 
 ## Status
 
-Phases 0–22 are done (Linux checked, mostly headless); their descriptions were removed from this plan once done.
+Phases 0–22 and 24 are done (Linux checked, mostly headless); their descriptions were removed from this plan once
+done. Phase 24 (2026-11-15) added the 3D landscape view (`ViewMode::Landscape`, core `scape`, `list/scape/`).
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
 API; its Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
 
-Still open from phases 0–22:
+Still open from phases 0–22 and 24:
 - Windows: filemar has not been built on Windows since the GPUI port (phase 17); the Windows memory numbers are
   missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
   border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`, Recycle Bin
@@ -23,6 +24,8 @@ Still open from phases 0–22:
 - Linux by hand: clipboard with GNOME / KDE, tray, mouse interaction with tabs, drags with Nautilus / Dolphin on
   Hyprland, eject / mount with a real removable drive, connect to server with a working login, network drives in
   This PC, AppImage and .deb packages, the Codeberg upload; the user's visual check of the UI.
+- The 3D landscape: frame times on real hardware (self-test group `landscape`; headless on llvmpipe the median is
+  2.7 ms), walking and turning with a real mouse and keyboard (headless only with virtual devices).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own
   operations are).
@@ -232,42 +235,6 @@ one commit.
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code. Runs before o.
-
-### Phase 24: 3D landscape view
-
-Goal (user, 2026-11-15): a sixth view mode "3D landscape" in the spirit of SGI's File System Navigator, after the
-proof of concept `dirscape` (GPUI, ~1400 lines): the shown folder is a platform, its files are blocks standing on
-it (height = log of the size, color = file class), subfolders are platforms further back, linked by lines. Lean and
-fast: no new dependency, no own GPU code (the pinned Zed GPUI has no custom GPU drawing), everything drawn with
-GPUI primitives from a CPU projection.
-
-Decided (user, 2026-11-15):
-- `ViewMode::Landscape` inside the existing `FileList` (no own entity), so commands, command bar, shortcuts,
-  settings, the view per folder and the session work as for every view. The root platform is the list's `view`
-  (sorted, filtered): its files and its subfolder platforms are listing items, so selection, context menu,
-  clipboard, delete, properties and type-ahead work unchanged.
-- Subfolders below are read on a worker (`DirReader`, `Control`; 2 levels, ~5000 nodes) and shown for orientation:
-  their items show information on hover; a double click on one navigates there (history, folder cache) and
-  selects it.
-- Keys and mouse: arrow keys move the selection as before and the camera flies along; free walking with the right
-  button held plus W/A/S/D (Q/E down/up, Shift faster); a right click without moving opens the context menu; left
-  drag on empty space turns the view; the wheel moves forward/back; Home flies to the overview; Backspace and Enter
-  stay the normal commands. No rubber band, groups or columns in this view; the rename field sits at the label.
-- Colors come from the palette (light and dark themes), not fixed values.
-- Speed: GPUI `Path` triangles directly (no lyon per face), all geometry before all labels (GPUI draws consecutive
-  paths in one call), fixed arrays and reused buffers per frame (no allocation per face beyond GPUI's own), view
-  space by the camera basis (no matrices), no `PathBuf`/`String` per item (listing indices and a name arena),
-  culling per platform first, a face budget per frame (smaller on a software adapter), labels at fixed text sizes
-  (GPUI's line cache hits), no frames while idle, fly-to through an interruptible ease-out.
-
-Steps (one commit each):
-- **a. Core `scape`**: vector math, camera and flight, projection with near-plane clipping, layout of platforms,
-  blocks, links and labels, picking, file classes, the depth-limited subfolder scan; unit tests.
-- **b. The view**: `ViewMode::Landscape` in settings, zoom, commands, command bar, settings window; painting in
-  `list/scape/`; hover, click, Ctrl/Shift click, double click, right click (context menu), middle click.
-- **c. Camera control**: walking, turning, wheel, Home, the camera following the selection, reduced motion.
-- **d. Subfolders**: background scan, deep items with hover information, navigation by double click.
-- **e. Self-test**: a frame-time check of the view in `FILEMAR_BENCH`; headless check on Linux.
 
 ### Backlog (ideas without a phase yet)
 
