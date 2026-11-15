@@ -244,7 +244,7 @@ needs it.
 - [ ] `6719f94` Long path prefix for file calls, multi-folder drags and opens, virtual drops on a worker, previews
   out of process, drives noticed by `WM_DEVICECHANGE` (review 6.1).
 - [ ] `0245236` Windows previews in the preview pane (setting, off by default; hidden while something covers the pane).
-- [ ] `e2db685` Own memory on Windows from mimalloc's committed memory, not the process commit charge.
+- [x] `e2db685` Own memory on Windows from mimalloc's committed memory, not the process commit charge.
 
 **Review of 2026-11-12, stages 0–6**
 - [ ] `7320a66` Rubber band: the saved selection follows the item count (0.3).
