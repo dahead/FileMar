@@ -45,6 +45,10 @@ pub const MOTION_FAST: f32 = 0.083;
 pub const MOTION_MOVE: f32 = 0.15;
 /// Collapse/expand (tab groups).
 pub const MOTION_COLLAPSE: f32 = 0.2;
+/// One turn of a spinner (search, preview loading).
+pub const SPINNER_PERIOD: f32 = 0.9;
+/// One pass of the busy bar's segment (work of unknown length).
+pub const BUSY_PERIOD: f32 = 1.2;
 /// Frame interval of animations on software rendering without a GPU (20 frames/s, like FileMan).
 pub const LOW_FRAME_RATE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
 

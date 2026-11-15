@@ -269,7 +269,7 @@ needs it.
 - [x] `5bf5b06` The bars are cached views: a change of the list alone repaints only the list (4.1).
 - [x] `0e7e117` Keymap: direct tables both ways (4.2).
 - [x] `d4d0a4d` List work per change, not per frame (4.3).
-- [ ] `61cca54` Animations through the frame limiter, looping indicators honor Reduce motion (4.5).
+- [x] `61cca54` Animations through the frame limiter, looping indicators honor Reduce motion (4.5).
 - [ ] `4a2bef7` I/O: trash listed once per undo/restore, cancelled loads stop, statx pool (4.6).
 - [ ] `9f25af4` Memory: shared 128 MB decode budget, icon cache counts bytes, lean scrollback, content search in
   64 KB pieces (4.7).

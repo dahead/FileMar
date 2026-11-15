@@ -118,7 +118,7 @@ impl DiskUsage {
                     .flex()
                     .items_center()
                     .gap(px(12.0))
-                    .child(controls::busy_indicator("scan", 120.0, p))
+                    .child(controls::busy_indicator(120.0, p))
                     .child(tf!("Scanning … {} in {} files", size, files))
                     .child(button("cancel-scan", t("Cancel"), p).on_click(cx.listener(|this, _, _, cx| {
                         this.control.cancel();

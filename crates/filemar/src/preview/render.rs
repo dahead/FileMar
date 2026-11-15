@@ -8,12 +8,10 @@ use crate::theme::{Palette, metrics as m, mix, mono::mono_font};
 use filemar_core::i18n::t;
 use filemar_platform::preview_host::HostState;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, Context, Font, InteractiveElement as _, IntoElement,
-    ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, StyledText, TextRun, Window, canvas, div,
-    list, px, relative, rgb,
+    AnyElement, App, Context, Font, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
+    StatefulInteractiveElement as _, Styled as _, StyledText, TextRun, Window, canvas, div, list, px, relative, rgb,
 };
 use std::rc::Rc;
-use std::time::Duration;
 
 /// Syntax colors (VS Code's Dark+ / Light+).
 struct SyntaxColors {
@@ -148,14 +146,10 @@ pub fn message(text: impl Into<gpui::SharedString>, p: &Palette) -> AnyElement {
 pub fn spinner(p: &Palette) -> AnyElement {
     let dot = |i: usize| {
         let color = p.text_tertiary;
-        div().size(px(6.0)).rounded_full().bg(color).with_animation(
-            ("preview_dot", i),
-            Animation::new(Duration::from_millis(900)).repeat(),
-            move |d, t| {
-                let phase = (t - i as f32 / 3.0).rem_euclid(1.0);
-                d.opacity(0.25 + 0.75 * (1.0 - (phase * 2.0 - 1.0).abs()))
-            },
-        )
+        crate::anim::looping(div().size(px(6.0)).rounded_full().bg(color), m::SPINNER_PERIOD, move |d, t| {
+            let phase = (t - i as f32 / 3.0).rem_euclid(1.0);
+            d.opacity(0.25 + 0.75 * (1.0 - (phase * 2.0 - 1.0).abs()))
+        })
     };
     div()
         .size_full()

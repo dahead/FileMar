@@ -201,8 +201,16 @@ pub fn panel(
     }
     if animating {
         // Next frame while a card grows or shrinks (asked for while painting).
-        cards = cards
-            .child(canvas(|_, _, _| {}, |_, _, window, cx| anim::request_frame(window, cx)).absolute().size(px(0.0)));
+        cards = cards.child(
+            canvas(
+                |_, _, _| {},
+                |_, _, window, cx| {
+                    anim::request_frame(window, cx);
+                },
+            )
+            .absolute()
+            .size(px(0.0)),
+        );
     }
     panel = panel
         .when_some(place.height, |d, h| d.h(px(h.min(max_height))))

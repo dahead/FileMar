@@ -61,9 +61,8 @@ impl Root {
             let label = paint::chip_label(g, count);
             paint::chip_width(label.is_empty(), text_width(window, font.as_ref(), &label, m::FONT_SMALL))
         });
-        if self.tabs.bar.drag.is_some() {
-            window.request_animation_frame();
-        } else if self.tabs.bar.animating {
+        // A drag moves with the pointer's events; only tabs sliding aside need frames of their own.
+        if self.tabs.bar.animating {
             anim::request_frame(window, cx);
         }
         let clip_right = strip.right - m::NEW_TAB_BUTTON - 4.0;

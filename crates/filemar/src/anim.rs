@@ -5,11 +5,14 @@
 use crate::shared::Shared;
 use crate::theme::metrics;
 use filemar_core::settings::{ReduceMotion, Settings};
-use gpui::{App, Window, WindowId};
+use gpui::{App, EntityId, Window, WindowId};
 use std::cell::RefCell;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
+
+mod looping;
+pub use looping::{frames_asked, looping};
 
 /// Seconds since the first call (the animation clock of every window).
 pub fn now() -> f64 {
@@ -27,8 +30,8 @@ static SOFTWARE: AtomicBool = AtomicBool::new(false);
 static PROBED: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
-    /// Windows with a delayed frame pending (low frame rate), so a frame asks for at most one.
-    static PENDING: RefCell<Vec<WindowId>> = const { RefCell::new(Vec::new()) };
+    /// Views (in their windows) with a delayed frame pending (low frame rate), so a frame asks for at most one.
+    static PENDING: RefCell<Vec<(WindowId, EntityId)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Reads the adapter of `window` once per process (every window shares GPUI's one GPU context).
@@ -56,30 +59,44 @@ pub fn transitions_off(settings: &Settings) -> bool {
     settings.reduce_motion == ReduceMotion::On || low_frame_rate(settings)
 }
 
-/// Asks for the next frame of a functional animation (call while painting): at once, or after
+/// How [`request_frame`] asked for the next frame.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ask {
+    /// At the full frame rate.
+    AtOnce,
+    /// After [`metrics::LOW_FRAME_RATE_INTERVAL`] (low frame rate).
+    Delayed,
+    /// A delayed frame of this view was already pending.
+    Pending,
+}
+
+/// Asks for the next frame of an animation (call while painting): at once, or after
 /// [`metrics::LOW_FRAME_RATE_INTERVAL`] at the low frame rate. Animations are time based, so they keep their
-/// duration and only show fewer steps.
-pub fn request_frame(window: &mut Window, cx: &mut App) {
+/// duration and only show fewer steps. Like GPUI's own request, the next frame renders the view being painted
+/// again (not every view of the window).
+pub fn request_frame(window: &mut Window, cx: &mut App) -> Ask {
     if !low_frame_rate(&Shared::get(cx).settings) {
         window.request_animation_frame();
-        return;
+        return Ask::AtOnce;
     }
-    let id = window.window_handle().window_id();
+    let key = (window.window_handle().window_id(), window.current_view());
     let first = PENDING.with_borrow_mut(|p| {
-        !p.contains(&id) && {
-            p.push(id);
+        !p.contains(&key) && {
+            p.push(key);
             true
         }
     });
-    if first {
-        window
-            .spawn(cx, async move |cx| {
-                cx.background_executor().timer(metrics::LOW_FRAME_RATE_INTERVAL).await;
-                PENDING.with_borrow_mut(|p| p.retain(|w| *w != id));
-                let _ = cx.update(|window, _| window.refresh());
-            })
-            .detach();
+    if !first {
+        return Ask::Pending;
     }
+    window
+        .spawn(cx, async move |cx| {
+            cx.background_executor().timer(metrics::LOW_FRAME_RATE_INTERVAL).await;
+            PENDING.with_borrow_mut(|p| p.retain(|k| *k != key));
+            let _ = cx.update(|_, cx| cx.notify(key.1));
+        })
+        .detach();
+    Ask::Delayed
 }
 
 #[derive(Clone, Copy, Debug)]

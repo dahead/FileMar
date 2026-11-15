@@ -140,7 +140,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
                 .flex()
                 .items_center()
                 .gap(px(12.0))
-                .child(busy_indicator("checking", 80.0, p))
+                .child(busy_indicator(80.0, p))
                 .child(t("Looking for updates …"))
                 .into_any_element()
         }

@@ -11,6 +11,7 @@ use crate::app::Root;
 use crate::commands::Cmd;
 use crate::shared::Shared;
 use filemar_core::listing::sort::SortKey;
+use filemar_core::settings::ReduceMotion;
 use gpui::{App, AppContext as _, WindowHandle};
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -70,9 +71,10 @@ enum Step {
         action: usize,
         issued: Option<f64>,
     },
-    /// Search the subfolders of the 100k folder; `t0` once started.
+    /// Search the subfolders of the 100k folder; `t0` once started, with the frames looping indicators had asked
+    /// for by then.
     Search {
-        t0: Option<Instant>,
+        t0: Option<(Instant, (u32, u32))>,
     },
     /// Functional self-test `index` of [`checks::ALL`].
     Check(usize, Box<dyn check::Check>),
@@ -319,11 +321,11 @@ impl Bench {
             }
             Step::Search { t0: None } => {
                 let _ = win.update(cx, |r, _, cx| r.bench_search("4242", cx));
-                Step::Search { t0: Some(Instant::now()) }
+                Step::Search { t0: Some((Instant::now(), crate::anim::frames_asked())) }
             }
-            Step::Search { t0: Some(t0) } => {
+            Step::Search { t0: Some((t0, asked)) } => {
                 if win.read(cx).is_ok_and(|r| r.bench_search_running(cx)) {
-                    Step::Search { t0: Some(t0) }
+                    Step::Search { t0: Some((t0, asked)) }
                 } else {
                     // Live, not as of the frame: the search may have ended after it was painted.
                     let live = win.read(cx).ok().and_then(|r| r.bench_list_state(cx));
@@ -331,6 +333,7 @@ impl Bench {
                     let ms = ms_since(t0);
                     let what = "Search subfolders of 100k (\"4242\")";
                     let _ = writeln!(self.out, "{what:<44} {ms:7.1} ms  ({shown} results)");
+                    self.spinner_frames(asked, cx);
                     let _ = win.update(cx, |r, _, cx| r.bench_clear_find(cx));
                     self.next_group(Some(Group::Search), cx)
                 }
@@ -386,6 +389,24 @@ impl Bench {
     }
 
     /// Logs median and maximum of the collected samples and clears them.
+    /// The search's spinner asks for its frames through the frame limiter: none with "Reduce motion: On", delayed
+    /// ones (20 frames per second) on a software adapter with "Automatic", else at the full rate.
+    fn spinner_frames(&mut self, (at_once, delayed): (u32, u32), cx: &App) {
+        let (now_at_once, now_delayed) = crate::anim::frames_asked();
+        let (at_once, delayed) = (now_at_once - at_once, now_delayed - delayed);
+        let motion = Shared::get(cx).settings.reduce_motion;
+        let (ok, expected) = match motion {
+            ReduceMotion::On => (at_once == 0 && delayed == 0, "none"),
+            ReduceMotion::Automatic if crate::anim::software_rendering() => {
+                (at_once == 0 && delayed > 0, "only delayed ones")
+            }
+            _ => (at_once > 0 && delayed == 0, "only full-rate ones"),
+        };
+        let verdict = if ok { "OK    " } else { "FAILED" };
+        let what = format!("Spinner frames with reduce motion {motion:?}: {expected}");
+        let _ = writeln!(self.out, "{verdict} {what}   ({at_once} at once, {delayed} delayed)");
+    }
+
     fn line(&mut self, what: &str) {
         let mut v = std::mem::take(&mut self.samples);
         if v.is_empty() {

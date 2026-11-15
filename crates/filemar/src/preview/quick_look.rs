@@ -157,7 +157,7 @@ impl Render for QuickLook {
         let reduced = crate::anim::transitions_off(&shared.settings);
         let p = theme::palette(shared.settings.theme, window);
         if self.step(reduced) {
-            window.request_animation_frame();
+            crate::anim::request_frame(window, cx);
         }
         let k = self.t;
         if k <= 0.0 {

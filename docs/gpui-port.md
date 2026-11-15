@@ -46,8 +46,10 @@ lists what the app must do.
   `menu::{PopupMenu, MenuEntry, overlay}` for every popup menu. Add new shared controls here instead of styling
   them inline in several places.
 - **Animations:** time-based, interruptible, ease-out, durations from `theme::metrics` (`MOTION_*`); request frames
-  only while animating (`window.request_animation_frame()`); "Reduce motion" skips to the end state
-  (`filemar-ui` skill §4).
+  only while animating, through `anim::request_frame` (20 frames per second without a graphics card), never
+  `window.request_animation_frame()` or GPUI's `with_animation` directly; "Reduce motion" skips to the end state
+  (`filemar-ui` skill §4). Looping indicators (spinners, the busy bar) are `anim::looping`: phase from the shared
+  clock, standing still with "Reduce motion: On".
 
 ## Rules that stay
 
