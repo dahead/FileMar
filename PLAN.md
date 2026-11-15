@@ -229,8 +229,6 @@ one commit.
 - **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). Replaces the
   window-wide second list (`app/second.rs`, `DualPane` in the session; no migration code). Nothing is doubled: the
   bars stay single and follow the focused half.
-  - p1. New active tab look (Firefox): the active tab is a lighter rounded fill, no longer joined to the navigation
-    bar and without the colored bar at its top edge; group membership stays visible by the chip and the group line.
   - p2. A split view is two tabs shown side by side; each half is a full tab (folder, history, view, sort, filter,
     session), so the second list is a tab in code. The splitter width belongs to the pair and is saved with it.
   - p3. Tab bar: the two tabs of a pair sit side by side in one shared rounded container; the focused half has the

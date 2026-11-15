@@ -1,4 +1,4 @@
-//! Elements of the tab bar: tabs (Chrome/Firefox style: the active tab joins the navigation bar below it), group
+//! Elements of the tab bar: tabs (Firefox style: the active tab is a lighter rounded fill floating in the bar), group
 //! chips with the continuous group line, and the bar's round buttons. Positions come from the layout
 //! ([`super::bar`]); the window adds the interaction (`app/tab_bar.rs`).
 
@@ -61,28 +61,10 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
             .rounded(px(m::TAB_RADIUS as f32))
             .bg(fill)
     };
-    let r = m::TAB_RADIUS as f32;
     let mut body = div().relative().flex_none().w(px(w)).h(px(h)).overflow_hidden();
     if look.active {
-        body = body
-            .bg(p.layer)
-            .rounded_t(px(r))
-            .border_t_1()
-            .border_l_1()
-            .border_r_1()
-            .border_color(p.divider)
-            // A bar along the top edge in the group color (accent outside groups), like Firefox: the active tab
-            // stands out at a glance, its membership too. It stays clear of the rounded corners.
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left(px(r))
-                    .right(px(r))
-                    .h(px(m::TAB_ACTIVE_BAR))
-                    .rounded_b(px(m::TAB_ACTIVE_BAR / 2.0))
-                    .bg(look.group.unwrap_or(p.accent)),
-            );
+        // A lighter rounded fill with a thin edge, like Firefox; group membership shows by the chip and the line.
+        body = body.child(inner(p.layer).border_1().border_color(p.divider).shadow_sm());
     } else if look.hovered {
         body = body.child(inner(mix(p.window, p.text, 0.07)));
     } else if let Some(tint) = tint {
