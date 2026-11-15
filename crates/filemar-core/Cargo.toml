@@ -29,6 +29,8 @@ lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", 
 ruzstd = "0.9"
 sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
 imagesize = "0.15"
+base64 = "0.23.1"
+ed25519-dalek = { version = "3.0.0", default-features = false }
 
 # Repository-wide checks live in the top-level tests/ folder; they run with this crate
 # because it builds fastest (no UI or platform dependencies).

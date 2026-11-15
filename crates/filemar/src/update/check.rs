@@ -2,18 +2,16 @@
 //! (shares or web folders holding a manifest). Unreachable sources are skipped; only when none answers the check
 //! fails. The newest version wins.
 
-use filemar_core::control::Control;
+use super::fetch::{self, MAX_TEXT};
 use filemar_core::i18n::t;
+use filemar_core::update::signature::{self, PublicKey};
 use filemar_core::update::{self, PackageKind, Release, Version};
 use filemar_platform::Platform;
-use std::io::{self, Write};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// A source that does not answer within this time counts as unreachable (shares may hang for a long time).
 const SOURCE_TIMEOUT: Duration = Duration::from_secs(40);
-/// Manifests and release descriptions are small; anything larger is not one.
-const MAX_TEXT: usize = 4 << 20;
 
 #[derive(Clone)]
 enum Source {
@@ -34,11 +32,12 @@ pub fn run(platform: &'static dyn Platform, user_sources: &str, kind: PackageKin
     let mut sources = vec![Source::Codeberg];
     sources.extend(update::split_sources(user_sources).into_iter().map(Source::User));
     let current = Version::current();
+    let keys = signature::release_keys();
     let (tx, rx) = mpsc::channel();
     for source in &sources {
-        let (tx, source) = (tx.clone(), source.clone());
+        let (tx, source, keys) = (tx.clone(), source.clone(), keys.clone());
         let _ = std::thread::Builder::new().name("update-source".into()).spawn(move || {
-            let result = fetch(platform, &source, kind, current).map_err(|e| format!("{}: {e}", source.label()));
+            let result = fetch(platform, &source, kind, current, &keys).map_err(|e| format!("{}: {e}", source.label()));
             let _ = tx.send(result);
         });
     }
@@ -72,52 +71,78 @@ fn fetch(
     source: &Source,
     kind: PackageKind,
     current: Version,
+    keys: &[PublicKey],
 ) -> Result<Option<Release>, String> {
     let target = update::target();
-    let location = match source {
+    let (location, signed) = match source {
         Source::Codeberg => {
-            let release = match get_text(platform, update::CODEBERG_LATEST) {
+            let release = match fetch::read_text(platform, update::CODEBERG_LATEST, MAX_TEXT) {
                 Ok(text) => text,
                 // No release published yet.
                 Err(e) if e.contains("404") => return Ok(None),
                 Err(e) => return Err(e),
             };
-            match update::release_asset(&release, &update::manifest_name(&target))? {
-                Some(url) => url,
+            let name = update::manifest_name(&target);
+            match update::release_asset(&release, &name)? {
+                Some(url) => (url, update::release_asset(&release, &format!("{name}{}", signature::SUFFIX))?),
                 // The latest release has no package for this platform (yet).
                 None => return Ok(None),
             }
         }
-        Source::User(source) => update::manifest_location(source, &target),
-    };
-    let text = if update::is_web(&location) {
-        get_text(platform, &location)?
-    } else {
-        let bytes = std::fs::read(&location).map_err(|e| e.to_string())?;
-        String::from_utf8(bytes).map_err(|e| e.to_string())?
-    };
-    update::parse_manifest(&text, &location, kind, current)
-}
-
-/// A small text from the web.
-fn get_text(platform: &dyn Platform, url: &str) -> Result<String, String> {
-    let mut out = Limited(Vec::new());
-    platform.download(url, &mut out, &Control::new()).map_err(|e| e.to_string())?;
-    String::from_utf8(out.0).map_err(|e| e.to_string())
-}
-
-struct Limited(Vec<u8>);
-
-impl Write for Limited {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if self.0.len() + buf.len() > MAX_TEXT {
-            return Err(io::Error::other("answer too large"));
+        Source::User(source) => {
+            let location = update::manifest_location(source, &target);
+            let signed = fetch::signature_location(&location);
+            (location, Some(signed))
         }
-        self.0.extend_from_slice(buf);
-        Ok(buf.len())
+    };
+    let text = fetch::read_text(platform, &location, MAX_TEXT)?;
+    // Reading the version needs no trust; everything else in the manifest counts only once it is verified.
+    let Some(release) = update::parse_manifest(&text, &location, kind, current)? else { return Ok(None) };
+    fetch::verify_signed(platform, &text, signed.as_deref(), keys)?;
+    Ok(Some(release))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::update::fetch::fixture;
+
+    /// A folder as `publish.py --share` leaves it, used as a source.
+    fn share(manifest: &str, signature: Option<&str>) -> (tempfile::TempDir, Source) {
+        let dir = tempfile::tempdir().unwrap();
+        let name = update::manifest_name(&update::target());
+        std::fs::write(dir.path().join(&name), manifest).unwrap();
+        if let Some(signature) = signature {
+            std::fs::write(dir.path().join(format!("{name}.sig")), signature).unwrap();
+        }
+        let source = Source::User(dir.path().to_string_lossy().into_owned());
+        (dir, source)
     }
 
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
+    fn check(source: &Source, current: Version, keys: &[PublicKey]) -> Result<Option<Release>, String> {
+        fetch(filemar_platform::current(), source, PackageKind::Tarball, current, keys)
+    }
+
+    #[test]
+    fn a_signed_manifest_gives_the_release() {
+        let (_dir, source) = share(fixture::MANIFEST, Some(fixture::MANIFEST_SIGNATURE));
+        let release = check(&source, Version([0, 1, 0]), &fixture::keys()).unwrap().unwrap();
+        assert_eq!(release.version, Version([99, 0, 0]));
+        assert!(release.package.url.ends_with("f.tar.gz"));
+    }
+
+    #[test]
+    fn an_unsigned_or_changed_manifest_is_refused() {
+        let old = Version([0, 1, 0]);
+        let (_dir, unsigned) = share(fixture::MANIFEST, None);
+        assert!(check(&unsigned, old, &fixture::keys()).is_err());
+        // Another package behind the same signature.
+        let changed = fixture::MANIFEST.replace("f.tar.gz", "g.tar.gz");
+        let (_dir, changed) = share(&changed, Some(fixture::MANIFEST_SIGNATURE));
+        assert!(check(&changed, old, &fixture::keys()).is_err());
+        let (_dir, signed) = share(fixture::MANIFEST, Some(fixture::MANIFEST_SIGNATURE));
+        assert!(check(&signed, old, &[]).is_err(), "a build without a key takes no update");
+        // No newer version: nothing to verify, and no error on every check of a source without signatures.
+        assert_eq!(check(&unsigned, Version([99, 0, 0]), &fixture::keys()), Ok(None));
     }
 }

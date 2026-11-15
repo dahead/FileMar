@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Publishes the current version's packages from dist/ (made by scripts/deploy.sh / deploy.ps1).
 
-Every target found in dist/ for the current version is published: its packages first, its update manifest
-(filemar-update-<target>.json) last, so a client never sees a manifest whose packages are not complete yet.
+Every target found in dist/ for the current version is published: its packages first, then the signature of its
+update manifest and the manifest (filemar-update-<target>.json) last, so a client never sees a manifest whose
+packages are not complete yet. The manifest is signed with the release key (scripts/signing.py, FILEMAR_SIGN_KEY):
+filemar refuses an update without that signature.
 
   python scripts/publish.py --codeberg          release v<version> on Codeberg (token in CODEBERG_TOKEN)
   python scripts/publish.py --share <folder>    a folder (share, web server directory) used as update source
@@ -26,6 +28,10 @@ import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # no __pycache__ in scripts/
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import signing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
@@ -69,9 +75,8 @@ class Target:
         if not self.packages:
             sys.exit(f"{manifest.name} announces no package")
 
-    def files(self):
-        """Packages first, the manifest last."""
-        return [p for p, _ in self.packages] + [self.manifest]
+    def signature(self) -> Path:
+        return self.manifest.with_name(self.manifest.name + signing.SUFFIX)
 
 
 def find_targets(version: str):
@@ -92,7 +97,7 @@ def find_targets(version: str):
 
 def is_old_file(name: str, target: Target, version: str) -> bool:
     """A filemar package of the same target but another version."""
-    if not name.startswith("filemar-") or MANIFEST.match(name) or f"-{version}-" in name:
+    if not name.startswith("filemar-") or name.startswith("filemar-update-") or f"-{version}-" in name:
         return False
     os_name, arch = target.key.split("-", 1)
     return (f"-{target.key}." in name) or (os_name == "linux" and name.endswith(f"-{arch}.AppImage"))
@@ -105,6 +110,8 @@ def publish_share(folder: Path, targets, version: str, dry: bool):
     if not dry:
         folder.mkdir(parents=True, exist_ok=True)
     for target in targets:
+        # Signed before anything is copied: without the release key nothing is published half.
+        signing.sign(target.manifest, dry)
         for path, digest in target.packages:
             print(f"copy {path.name} -> {folder}")
             if dry:
@@ -113,11 +120,12 @@ def publish_share(folder: Path, targets, version: str, dry: bool):
             shutil.copyfile(path, dest)
             if sha256(dest) != digest:
                 sys.exit(f"the copy {dest} is corrupt (SHA-256 does not match)")
-        print(f"copy {target.manifest.name} -> {folder} (last)")
+        print(f"copy {target.signature().name}, {target.manifest.name} -> {folder} (last)")
         if not dry:
-            tmp = folder / (target.manifest.name + ".tmp")
-            shutil.copyfile(target.manifest, tmp)
-            os.replace(tmp, folder / target.manifest.name)
+            for path in (target.signature(), target.manifest):
+                tmp = folder / (path.name + ".tmp")
+                shutil.copyfile(path, tmp)
+                os.replace(tmp, folder / path.name)
     # Only now: the manifests point to the new version already.
     if dry and not folder.is_dir():
         return
@@ -186,15 +194,17 @@ def publish_codeberg(repo: str, targets, version: str, dry: bool):
     else:
         print(f"release {tag} exists (id {release['id']})")
     existing = {a["name"]: a["id"] for a in (release or {}).get("assets", [])}
-    files = [f for t in targets for f in t.files() if not MANIFEST.match(f.name)]
-    files += [t.manifest for t in targets]
+    # Signed before anything is uploaded: without the release key nothing is published half.
+    signatures = [signing.sign(t.manifest, dry) for t in targets]
+    files = [p for t in targets for p, _ in t.packages] + signatures + [t.manifest for t in targets]
     for path in files:
+        size = f" ({path.stat().st_size:,} bytes)" if path.is_file() else ""
         if path.name in existing:
             print(f"replace asset {path.name}")
             if not dry:
                 api.request("DELETE", f"/releases/{release['id']}/assets/{existing[path.name]}")
         else:
-            print(f"upload asset {path.name} ({path.stat().st_size:,} bytes)")
+            print(f"upload asset {path.name}{size}")
         if not dry:
             api.upload(release["id"], path)
     if release:

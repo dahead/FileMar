@@ -43,6 +43,25 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("No update source could be reached.", "Keine Update-Quelle war erreichbar."),
     ("No write permission in the program folder: {}", "Keine Schreibrechte im Programmordner: {}"),
     ("The download failed: {}", "Der Download ist fehlgeschlagen: {}"),
+    ("The download is larger than announced.", "Der Download ist größer als angekündigt."),
+    ("Updates are only downloaded over https: {}", "Updates werden nur über https geladen: {}"),
+    ("The update has no signature – update rejected.", "Das Update hat keine Signatur – Update abgelehnt."),
+    (
+        "There is no key to check the update's signature with – update rejected.",
+        "Es gibt keinen Schlüssel, um die Signatur des Updates zu prüfen – Update abgelehnt.",
+    ),
+    (
+        "The update's signature cannot be read – update rejected.",
+        "Die Signatur des Updates ist nicht lesbar – Update abgelehnt.",
+    ),
+    (
+        "The update is not signed by its publisher – update rejected.",
+        "Das Update ist nicht von seinem Herausgeber signiert – Update abgelehnt.",
+    ),
+    (
+        "The update was changed after it was signed – update rejected.",
+        "Das Update wurde nach dem Signieren verändert – Update abgelehnt.",
+    ),
     ("Cannot save the open tabs: {}", "Die offenen Tabs lassen sich nicht speichern: {}"),
     ("Cannot replace the program: {}", "Das Programm lässt sich nicht ersetzen: {}"),
     ("Cannot start the new version: {}", "Die neue Version lässt sich nicht starten: {}"),

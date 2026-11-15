@@ -1,0 +1,1 @@
+{"version": "99.0.0", "notes": "New", "packages": {"zip": {"url": "f.zip", "size": 3, "sha256": "ab", "exe": "f/filemar", "exe_sha256": "cd"}, "tarball": {"url": "f.tar.gz", "size": 3, "sha256": "ab", "exe": "f/filemar", "exe_sha256": "cd"}, "appimage": {"url": "f.AppImage", "size": 3, "sha256": "ab", "exe": "", "exe_sha256": "cd"}}}
