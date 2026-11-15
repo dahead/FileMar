@@ -2,12 +2,12 @@
 //! (blocking, see [`super::HostContext::query`]).
 
 use super::{context, list_ref, status, text, write_out};
-use crate::protocol::{ListRef, Query, TabAction};
-use filemar_plugin_api::abi::{
-    FmListRef, FmStatus, FmStr, SORT_DESCENDING, TAB_ACTIVATE, TAB_CLOSE, TAB_NEW_GROUP, TAB_PIN, TAB_RENAME_GROUP,
-    TAB_SET_FILTER, TAB_SET_GROUP_BY, TAB_SET_SORT, TAB_SET_VIEW, TAB_TO_GROUP, TAB_UNGROUP, TAB_UNPIN, VIEW_DETAILS,
-    VIEW_LARGE_ICONS,
+use crate::protocol::kinds::{
+    TAB_ACTIVATE, TAB_CLOSE, TAB_NEW_GROUP, TAB_PIN, TAB_RENAME_GROUP, TAB_SET_FILTER, TAB_SET_GROUP_BY, TAB_SET_SORT,
+    TAB_SET_VIEW, TAB_TO_GROUP, TAB_UNGROUP, TAB_UNPIN,
 };
+use crate::protocol::{ListRef, Query, TabAction};
+use filemar_plugin_api::abi::{FmListRef, FmStatus, FmStr, SORT_DESCENDING, VIEW_DETAILS, VIEW_LARGE_ICONS};
 use std::ffi::c_void;
 
 /// What one call changes, besides the tab or list it names.

@@ -77,18 +77,16 @@ impl Root {
         for entry in volume {
             m.push(6, entry);
         }
-        // An entry of a plugin's section: that plugin's entries for its own entries.
-        if let Some(entry) = &row.plugin {
+        // A node of a plugin's section: that plugin's entries for the node's type.
+        if let Some(entry) = &row.plugin
+            && let Some(node_type) = entry.node_type.as_deref()
+        {
             let on = super::plugin_glue::Target {
                 folder: row.path.parent().map_or_else(|| row.path.clone(), Path::to_path_buf),
                 selection: vec![row.path.clone()],
             };
-            // A node of the plugin's: its entries for the node's type; else its entries for its own entries.
-            let types = [entry.node_type.as_deref().unwrap_or("")];
-            let target = match entry.node_type {
-                Some(_) => crate::plugins::registry::MenuTarget::Nodes { plugin: &entry.plugin, types: &types },
-                None => crate::plugins::registry::MenuTarget::OwnEntry(&entry.plugin),
-            };
+            let types = [node_type];
+            let target = crate::plugins::registry::MenuTarget::Nodes { plugin: &entry.plugin, types: &types };
             for entry in super::plugin_glue::menu_entries(&m.root, target, Some(on), cx) {
                 m.push(5, entry);
             }

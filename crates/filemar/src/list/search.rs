@@ -103,7 +103,7 @@ impl FileList {
     pub fn start_search(&mut self, scope: Scope, query: &str, cx: &mut Context<Self>) {
         // A plugin's folder has no folders on the disk to search: the plugin of a container that can be searched
         // is asked for the matches; anywhere else the box filters the loaded items.
-        if filemar_core::virtual_folder::plugin_folder(&self.folder).is_some() {
+        if filemar_core::virtual_folder::vfs_level(&self.folder).is_some() {
             let query = if scope == Scope::Folder { "" } else { query };
             if !self.search_container(query, cx) {
                 self.leave_search(cx);
@@ -268,7 +268,7 @@ impl FileList {
         out.clear();
         // An entry of a virtual file system that lies deeper than the level: its chain.
         if self.in_vfs_level() {
-            let separator = crate::plugins::virtual_folders::info(&self.folder).map(|i| i.separator);
+            let separator = crate::plugins::roots::info(&self.folder).map(|i| i.separator);
             if self.entry_folder(i, separator.as_deref().unwrap_or("/"), out) {
                 return;
             }

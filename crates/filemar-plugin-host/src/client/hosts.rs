@@ -277,8 +277,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         // The user's question about the shared process is void (those about plugins go with their contributions).
         let asked = *host == HostKey::Shared && live.beat.asked();
         live.session.kill();
-        // Provider calls and jobs of its plugins end with no answer.
-        self.waiting.retain(|_, (plugin, _)| !keys.contains(plugin));
+        // The jobs of its plugins end with no answer.
         for key in keys {
             self.jobs.drop_plugin(key);
         }

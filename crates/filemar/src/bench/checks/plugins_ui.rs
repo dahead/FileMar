@@ -1,7 +1,8 @@
-//! The plugins self-test's UI part: status bar progress, tinted rows and cell texts in a real folder, the editable
-//! virtual folder "Text files" (preselection, default view and grouping, Delete in it, the refresh afterwards,
-//! Ctrl+Z / redo), and the benchmarks on the virtual folder "All files" with the 100k folder: listing it with folder
-//! data (cell texts for every item), selecting every item by path and by pattern, and the memory budget after.
+//! The plugins self-test's UI part: status bar progress, tinted rows and the values of a field in a real folder,
+//! the root "Text files" of nodes that stand for real files (preselection, default view and grouping, Delete in it
+//! – their type allows it –, the refresh afterwards, Ctrl+Z / redo), and the benchmarks on the root "All files" with
+//! the 100k folder: listing it with the values of a field for every item, selecting every item by path and by
+//! pattern, and the memory budget after.
 
 use super::super::check::{Env, Flow, StepFn, loaded, step};
 use super::super::plugin_setup::FAULT_ID;
@@ -11,12 +12,12 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-/// The fault plugin's virtual folder `id`.
-fn virtual_folder(id: &str) -> PathBuf {
-    PathBuf::from(format!("{}{FAULT_ID}/{id}", filemar_plugin_api::abi::VIRTUAL_PREFIX))
+/// A level of the fault plugin's roots: the root `root`, the chain `chain` below it.
+fn level(root: &str, chain: &[&str]) -> PathBuf {
+    PathBuf::from(filemar_core::chain::path(FAULT_ID, root, chain))
 }
 
-/// Name, tinted row and "Initial" cell of each shown item.
+/// Name, tinted row and "Initial" value of each shown item.
 fn row(e: &Env, name: &str) -> Option<(bool, Option<String>)> {
     let rows = e.read(|r, cx| {
         r.active_list().map(|l| l.read(cx).bench_plugin_rows(FAULT_ID, "initial", Some(name))).unwrap_or_default()
@@ -115,7 +116,7 @@ fn flood(v: &mut Vec<StepFn<State>>) {
     }));
 }
 
-/// Folder `c/`: the "e" mark tints echo.txt's row, every text file gets its initial as a cell text.
+/// Folder `c/`: the "e" mark tints echo.txt's row, every text file gets its initial as the value of a field.
 fn marks(v: &mut Vec<StepFn<State>>) {
     v.push(checked(|s, e| {
         let c = s.dir("c");
@@ -132,13 +133,13 @@ fn marks(v: &mut Vec<StepFn<State>>) {
         let ok = echo == Some((true, Some("E".into())))
             && fox == Some((false, Some("F".into())))
             && note == Some((false, None));
-        e.check("MARK_TINT_ROW and cell texts in a real folder", ok, format!("{echo:?} {fox:?} {note:?}"));
+        e.check("MARK_TINT_ROW and the values of a field in a real folder", ok, format!("{echo:?} {fox:?} {note:?}"));
     }));
 }
 
-/// The editable virtual folder: defaults and preselection the first time, Delete, refresh, undo and redo.
+/// "Text files": defaults and preselection the first time, Delete, refresh, undo and redo.
 fn text_files(v: &mut Vec<StepFn<State>>) {
-    v.push(checked(|_, e| e.open_tab(virtual_folder("texts"))));
+    v.push(checked(|_, e| e.open_tab(level("places", &["texts"]))));
     v.push(loaded());
     v.push(until(Duration::from_secs(10), |s, e| s.off || shown(e, "fox.txt")));
     v.push(checked(|_, e| {
@@ -146,16 +147,16 @@ fn text_files(v: &mut Vec<StepFn<State>>) {
         let has = |n: &str| sel.iter().any(|x| x == n);
         let wrong = sel.iter().filter(|n| !n.trim_end_matches(".txt").contains('e')).count();
         let ok = has("echo.txt") && !has("fox.txt") && wrong == 0;
-        e.check("Virtual folder: the names with an \"e\" preselected", ok, format!("{} selected", sel.len()));
+        e.check("A level of real files: the names with an \"e\" preselected", ok, format!("{} selected", sel.len()));
         let (mode, grouping) = e.read(|r, cx| {
             let list = r.active_list().map(|l| l.read(cx));
             list.map(|l| (Some(l.mode()), l.grouping().1.to_owned())).unwrap_or_default()
         });
         let ok = mode == Some(filemar_core::settings::ViewMode::Details) && grouping.ends_with("fault");
-        e.check("Virtual folder: its default view and grouping", ok, format!("{mode:?} {grouping}"));
+        e.check("A level of real files: its profile's view and grouping", ok, format!("{mode:?} {grouping}"));
         let echo = row(e, "echo.txt");
         e.check(
-            "Virtual folder: tinted row and cell text",
+            "A level of real files: tinted row and the value of a field",
             echo == Some((true, Some("E".into()))),
             format!("{echo:?}"),
         );
@@ -166,13 +167,13 @@ fn text_files(v: &mut Vec<StepFn<State>>) {
     v.push(until_confirming(Duration::from_secs(10), move |s, e| !fox(s) && !shown(e, "fox.txt")));
     v.push(checked(move |s, e| {
         let ok = !fox(s) && !shown(e, "fox.txt") && shown(e, "echo.txt");
-        e.check("Delete in the editable virtual folder, then its refresh", ok, selected(e));
+        e.check("Delete of a node whose type allows it deletes the real file, then the refresh", ok, selected(e));
         e.run(Cmd::Undo);
     }));
     v.push(until(Duration::from_secs(10), move |s, e| s.off || (fox(s) && shown(e, "fox.txt"))));
     v.push(checked(move |s, e| {
         e.check(
-            "Ctrl+Z brings it back into the virtual folder",
+            "Ctrl+Z brings it back into the level",
             fox(s) && shown(e, "fox.txt"),
             format!("on disk: {}, shown: {}", fox(s), shown(e, "fox.txt")),
         );
@@ -186,15 +187,15 @@ fn text_files(v: &mut Vec<StepFn<State>>) {
     v.push(until(Duration::from_secs(10), move |s, _| s.off || fox(s)));
 }
 
-/// "All files" with the 100k folder: listing with cell texts, selecting all by path and by pattern, memory.
+/// "All files" with the 100k folder: listing with values, selecting all by path and by pattern, memory.
 fn big_folder(v: &mut Vec<StepFn<State>>) {
     call(
         v,
         |_| fields(&["all", &text(&super::super::folder::path())]),
         |s, e| {
-            e.check("The virtual folder \"All files\" lists the 100k folder", s.reply.ok, s.reply.text());
+            e.check("The root \"All files\" lists the 100k folder", s.reply.ok, s.reply.text());
             s.started = Some(Instant::now());
-            e.open_tab(virtual_folder("all"));
+            e.open_tab(level("all", &[]));
         },
     );
     let files = super::super::folder::FILES;
@@ -203,7 +204,7 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
         let ms = s.started.map_or(0.0, |t| t.elapsed().as_secs_f64() * 1000.0);
         let count = e.list_names().0.len();
         e.check(
-            &format!("Virtual folder with {files} items listed in {ms:.0} ms"),
+            &format!("Root with {files} nodes of real files listed in {ms:.0} ms"),
             count == files,
             format!("{count} shown"),
         );
@@ -213,11 +214,7 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
         let ms = s.started.map_or(0.0, |t| t.elapsed().as_secs_f64() * 1000.0);
         let cells =
             e.read(|r, cx| r.active_list().map_or(0, |l| l.read(cx).bench_plugin_cells(FAULT_ID, "initial", "F")));
-        e.check(
-            &format!("Folder data with {files} cell texts shown after {ms:.0} ms"),
-            cells == files,
-            format!("{cells} cells"),
-        );
+        e.check(&format!("{files} values of a field shown after {ms:.0} ms"), cells == files, format!("{cells} cells"));
     }));
     // The plugin makes the 100k paths itself, so the memory check below counts filemar's memory, not the
     // self-test's own lists.
@@ -231,7 +228,7 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
             let ms = s.reply.micros as f64 / 1000.0;
             let n = e.list_names().2.len();
             e.check(
-                &format!("Select {files} paths in the virtual folder: {ms:.0} ms"),
+                &format!("Select {files} paths in the root: {ms:.0} ms"),
                 s.reply.is(&files.to_string()) && n == files,
                 s.reply.text(),
             );
@@ -244,11 +241,7 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
             let ms = s.reply.micros as f64 / 1000.0;
             let n = e.list_names().2.len();
             let ok = s.reply.ok && s.reply.value == n.to_string() && n > 0;
-            e.check(
-                &format!("Select by pattern in the virtual folder: {ms:.0} ms"),
-                ok,
-                format!("{} matched", s.reply.value),
-            );
+            e.check(&format!("Select by pattern in the root: {ms:.0} ms"), ok, format!("{} matched", s.reply.value));
         },
     );
     // The memory held with the folder shown and selected, not the selection request's short peak: freed memory goes
@@ -261,16 +254,17 @@ fn big_folder(v: &mut Vec<StepFn<State>>) {
         let ok = own.is_none_or(|mb| mb <= budget);
         let detail =
             own.map_or("own memory not available here".into(), |mb| format!("{mb:.1} MB (budget {budget:.0} MB)"));
-        e.check("Own memory with the 100k virtual folder", ok, detail);
+        e.check("Own memory with the 100k root", ok, detail);
     }));
-    // After the memory check (the reply's short peak is not the folder's). Below the limit of a reply (`list/plugin_info.rs` `MAX_REPLY_TEXT`): a 100k list is handed over whole.
+    // After the memory check (the reply's short peak is not the folder's). Below the limit of a reply
+    // (`list/plugin_info.rs` `MAX_REPLY_TEXT`): a 100k list is handed over whole.
     call(
         v,
-        |_| fields(&["list"]),
+        |_| fields(&["nodes"]),
         move |s, e| {
             let ms = s.reply.micros as f64 / 1000.0;
             e.check(
-                &format!("get_list of the {files} items: {ms:.0} ms"),
+                &format!("get_node_list of the {files} nodes: {ms:.0} ms"),
                 s.reply.is(&files.to_string()) && s.reply.lines.len() == files,
                 s.reply.text(),
             );

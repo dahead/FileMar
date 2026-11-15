@@ -174,7 +174,7 @@ impl Root {
     /// virtual folders (their names are not on the disk).
     fn update_completion(&mut self, second: bool, cx: &mut Context<Self>) {
         let folder = self.side_folder(second, cx);
-        if filemar_core::virtual_folder::plugin_folder(&folder).is_some() {
+        if filemar_core::virtual_folder::vfs_level(&folder).is_some() {
             return;
         }
         let Some(edit) = self.nav_of(second).edit.as_mut() else { return };

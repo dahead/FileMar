@@ -117,7 +117,7 @@ pub(super) fn icon(
     let real = list.real_path(i).and_then(|p| Some((p.parent()?, p.file_name()?)));
     let on_disk = match real {
         Some((dir, file)) => Some((std::borrow::Cow::Borrowed(dir), file)),
-        None if list.in_plugin_folder() => None,
+        None if list.in_vfs_level() => None,
         None => Some((folder, name)),
     };
     if let Some((folder, name)) = &on_disk {

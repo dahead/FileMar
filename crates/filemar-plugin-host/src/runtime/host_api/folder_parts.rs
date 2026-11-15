@@ -123,6 +123,6 @@ mod tests {
         assert_eq!(known_as("/home/u", "/home/u"), None, "the folder itself");
         let level = "::Vfs:p/root";
         assert_eq!(known_as(level, "::Vfs:p/root/x"), Some("::Vfs:p/root/x"));
-        assert_eq!(known_as("::Plugin:tags/tag/Red", "/home/u/a.txt"), Some("/home/u/a.txt"));
+        assert_eq!(known_as("::Vfs:tags/tag/1", "/home/u/a.txt"), Some("/home/u/a.txt"), "a node of a real file");
     }
 }

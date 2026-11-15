@@ -1,19 +1,17 @@
-//! API 0.5 through the runtime, with filemar's side played by the test: every new blocking call becomes a query
-//! whose reply reaches the plugin, every new action and file operation kind is checked and sent, and the new
-//! event, provider and contribution fields arrive.
+//! The general calls through the runtime, with filemar's side played by the test: every blocking call becomes a
+//! query whose reply reaches the plugin, every action and file operation kind is checked and sent, and the fields
+//! of progress and selection events arrive.
 
 use super::api_tests::{Live, actions, logs};
 use super::*;
 use crate::protocol::{
-    Action, CommandInfo, Contribution, Event, FromHost, Invocation, ListRef, ProvideRequest, Provided, Query, Reply,
-    SelectionInfo, TrashItem,
+    Action, CommandInfo, Event, FolderPart, FromHost, Invocation, ListRef, Query, Reply, SelectionInfo, TrashItem,
 };
 use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
 use filemar_plugin_api::{
-    ArchiveFormat, Attributes, Column, Conflict, Error, Event as SdkEvent, Events, FavoriteKind, FileOperation,
-    FolderData, Host, ListColumn, ListRef as SdkListRef, OperationId, OperationOptions, Plugin, PreviewPlace,
-    ProgressFlags, ProvideReason, ProvideRequest as SdkRequest, Provided as SdkProvided, Search, SearchScope, Select,
-    TabAction, TerminalPlace, TrashId, View, VirtualFolder, WindowAction,
+    ArchiveFormat, Attributes, Conflict, Error, Event as SdkEvent, Events, FavoriteKind, Field, FileOperation, Host,
+    JobShow, ListRef as SdkListRef, OperationOptions, Plugin, PreviewPlace, Search, SearchScope, SelectIn,
+    TerminalPlace, TrashId, Value, WindowAction,
 };
 use std::path::Path;
 
@@ -32,23 +30,9 @@ fn note<T: std::fmt::Debug>(out: &mut Vec<String>, name: &str, result: Result<T,
 impl Plugin for V05 {
     fn load(host: Host) -> Result<Self, String> {
         let e = |e: Error| e.to_string();
-        host.register_column(&Column { id: "hash", title: "Hash", sort: true, group: true, ..Column::default() })
+        host.register_field(&Field { id: "hash", title: "Hash", sort: true, group: true, ..Field::default() })
             .map_err(e)?;
-        let folder = VirtualFolder {
-            id: "dupes",
-            title: "Duplicates",
-            editable: true,
-            sort: Some((ListColumn::Plugin("hash"), true)),
-            group_by: "hash",
-            view: Some(View::Details),
-            ..VirtualFolder::default()
-        };
-        host.register_virtual_folder(&folder).map_err(e)?;
-        let bad = VirtualFolder { id: "bad", sort: Some((ListColumn::Plugin("no space"), false)), ..folder };
-        if host.register_virtual_folder(&bad).is_ok() {
-            return Err("a malformed sort column was accepted".into());
-        }
-        host.subscribe(Events::OPERATION_PROGRESS | Events::SELECTION).map_err(e)?;
+        host.subscribe(Events::JOB_PROGRESS | Events::SELECTION).map_err(e)?;
         Ok(V05 { host })
     }
 
@@ -65,35 +49,21 @@ impl Plugin for V05 {
                     h.commands().map(|c| (c[0].id.clone(), c[0].shortcut.clone(), c[0].enabled)),
                 );
                 note(&mut out, "trash", h.trash().map(|t| (t[0].id.clone(), t[0].original_path.clone(), t[0].size)));
-                note(&mut out, "select", h.select(&Select::paths(&["/x/a", "/x/b"])));
-                note(&mut out, "group", h.tab_action(&tab, &TabAction::NewGroup("G")));
+                note(&mut out, "select", h.select_items(&SelectIn::default(), &["/x/a", "/x/b"], None));
+                note(&mut out, "group", h.tab_group_new(&tab, "G"));
                 note(&mut out, "close", h.window_action(Some("w2"), WindowAction::Close));
                 note(&mut out, "run", h.run_command(None, "NewTab"));
                 note(&mut out, "undo", h.undo(None));
                 note(&mut out, "redo", h.redo(Some("w")));
-                note(&mut out, "cancel", h.cancel_operation(OperationId(5)));
                 note(&mut out, "send", h.terminal_send(&tab, "ls\r"));
                 note(&mut out, "favorite", h.set_favorite("/x", FavoriteKind::Pinned, false));
             }
             "refused" => {
                 // Refused by the host without asking filemar.
-                note(
-                    &mut out,
-                    "pattern",
-                    h.select(&Select { items: filemar_plugin_api::SelectItems::Pattern(" "), ..Select::paths(&[]) }),
-                );
-                note(&mut out, "group", h.tab_action(&tab, &TabAction::ToGroup(0)));
+                note(&mut out, "pattern", h.select_pattern(&SelectIn::default(), " "));
+                note(&mut out, "group", h.group_rename(None, 0, "G"));
                 note(&mut out, "run", h.run_command(None, ""));
-                note(
-                    &mut out,
-                    "cells",
-                    h.set_folder_data(&FolderData {
-                        folder: "/x",
-                        marks: &[],
-                        cells: &[("a", "no space", "t")],
-                        status: "",
-                    }),
-                );
+                note(&mut out, "cells", h.set_item_values("/x", "no space", &[("/x/a", Value::from("t"))]));
             }
             "ops" => ops(h, &mut out),
             other => return Err(format!("unknown {other}")),
@@ -104,20 +74,14 @@ impl Plugin for V05 {
 
     fn event(&mut self, event: &SdkEvent<'_>) {
         match event {
-            SdkEvent::OperationProgress { id, fraction, done_bytes, total_bytes, item } => {
-                self.host.info(&format!("progress {} {fraction:?} {done_bytes}/{total_bytes} {item}", id.0));
+            SdkEvent::JobProgress { job, fraction, done, total, item } => {
+                self.host.info(&format!("progress {job} {fraction:?} {done}/{total} {item}"));
             }
             SdkEvent::Selection { tab, pane, focused, count, paths, .. } => {
                 self.host.info(&format!("selection {tab} {pane:?} {focused:?} {count}/{}", paths.len()));
             }
             _ => {}
         }
-    }
-
-    fn provide(&mut self, request: &SdkRequest<'_>) -> Option<SdkProvided> {
-        let first = request.reason == Some(ProvideReason::First);
-        let selected = if first { vec!["/x/a".to_owned()] } else { Vec::new() };
-        Some(SdkProvided::Items { paths: vec!["/x/a".into(), "/x/b".into()], status: String::new(), selected })
     }
 }
 
@@ -145,7 +109,7 @@ fn ops(h: Host, out: &mut Vec<String>) {
         FileOperation::SetAttributes { sources: &["/a"], attributes },
     ];
     for (i, op) in valid.iter().enumerate() {
-        note(out, "op", h.file_operation(op, if i == 0 { &options } else { &plain }).map(drop));
+        note(out, "op", h.operation(op, if i == 0 { &options } else { &plain }).map(drop));
     }
     let refused = [
         FileOperation::CopyAs { pairs: &[] },
@@ -154,7 +118,7 @@ fn ops(h: Host, out: &mut Vec<String>) {
         FileOperation::NewFile { path: "" },
     ];
     for op in &refused {
-        note(out, "refused", h.file_operation(op, &plain).map(drop));
+        note(out, "refused", h.operation(op, &plain).map(drop));
     }
     let search = Search { list: SdkListRef::tab(7), folder: Some("/x"), query: "*.rs", scope: SearchScope::Subfolders };
     note(out, "search", h.start_search(&search));
@@ -162,12 +126,8 @@ fn ops(h: Host, out: &mut Vec<String>) {
     note(out, "open_with", h.open_with("/a"));
     note(out, "terminal", h.open_terminal(None, TerminalPlace::Panel));
     note(out, "preview", h.show_preview("/a", PreviewPlace::QuickLook));
-    h.progress_start("P", ProgressFlags::STATUS_BAR | ProgressFlags::CANCELLABLE);
-    note(
-        out,
-        "cells",
-        h.set_folder_data(&FolderData { folder: "/x", marks: &[], cells: &[("a", "hash", "h1")], status: "" }),
-    );
+    let _ = h.job_start("P", JobShow { cancellable: true, status_bar: true });
+    note(out, "cells", h.set_item_values("/x", "hash", &[("/x/a", Value::from("h1"))]));
 }
 
 unsafe extern "C" fn v05_init(host: *const FmHostApi) -> *const FmPluginApi {
@@ -257,7 +217,7 @@ fn blocking_calls_ask_filemar_and_report_its_outcome() {
         }),
         Query::TabAction(crate::protocol::TabAction {
             list: tab.clone(),
-            kind: abi::TAB_NEW_GROUP,
+            kind: crate::protocol::kinds::TAB_NEW_GROUP,
             text: "G".into(),
             ..Default::default()
         }),
@@ -265,7 +225,6 @@ fn blocking_calls_ask_filemar_and_report_its_outcome() {
         Query::RunCommand { window: String::new(), id: "NewTab".into() },
         Query::Undo(String::new()),
         Query::Redo("w".into()),
-        Query::CancelOperation(5),
         Query::TerminalSend { list: tab, text: "ls\r".into() },
         Query::Favorite { path: "/x".into(), kind: abi::FAVORITE_PINNED, on: false },
     ];
@@ -273,7 +232,7 @@ fn blocking_calls_ask_filemar_and_report_its_outcome() {
     let log = [
         "selection=(7, Tab, [\"/x/a\"], Some(\"/x/a\"), true) selections=2",
         "commands=(\"NewTab\", \"ctrl-t\", true) trash=(TrashId(\"hex:00\"), \"/x/gone\", 3) select=2 group=42",
-        "close!3 run=() undo=() redo!4 cancel=() send=() favorite=()",
+        "close!3 run=() undo=() redo!4 send=() favorite=()",
     ]
     .join(" ");
     assert_eq!(logs(&seen), [log.as_str()]);
@@ -286,7 +245,7 @@ fn malformed_requests_are_refused_without_asking() {
     let (queries, seen) = run(&live, 4, "refused", filemar);
     assert!(queries.is_empty(), "{queries:?}");
     assert_eq!(logs(&seen), ["pattern!1 group!1 run!1 cells!1"]);
-    assert!(!seen.iter().any(|m| matches!(m, FromHost::FolderData { .. })));
+    assert!(!seen.iter().any(|m| matches!(m, FromHost::FolderPart { .. })));
 }
 
 #[test]
@@ -303,6 +262,7 @@ fn operations_and_actions_carry_every_field() {
     let ops: Vec<&crate::protocol::FileOperation> =
         acts.iter().filter_map(|a| if let Action::FileOperation(op) = a { Some(op) } else { None }).collect();
     let kinds: Vec<u32> = ops.iter().map(|op| op.kind).collect();
+    use crate::protocol::kinds::*;
     use abi::*;
     let expected = [
         OP_COPY,
@@ -339,28 +299,18 @@ fn operations_and_actions_carry_every_field() {
     assert!(
         matches!(others[5], Action::ProgressStart { flags, .. } if *flags == PROGRESS_STATUS_BAR | PROGRESS_CANCELLABLE)
     );
-    let cells =
-        seen.iter().find_map(|m| if let FromHost::FolderData { data, .. } = m { Some(&data.cells) } else { None });
-    let cell = crate::protocol::Cell { name: "a".into(), column: "hash".into(), text: "h1".into() };
-    assert_eq!(cells, Some(&vec![cell]));
+    let values = seen.iter().find_map(|m| match m {
+        FromHost::FolderPart { part: FolderPart::Values { field, values }, .. } => Some((field.as_str(), values)),
+        _ => None,
+    });
+    assert_eq!(values, Some(("hash", &vec![("a".to_owned(), "h1".to_owned())])));
 }
 
 #[test]
-fn new_event_provider_and_contribution_fields_arrive() {
+fn progress_and_selection_events_arrive_with_their_fields() {
     let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
-    let sent = start(&live, storage.path());
-    let folder = sent.iter().find_map(|m| match m {
-        FromHost::Contribute { contribution: Contribution::VirtualFolder(v), .. } => Some(v),
-        _ => None,
-    });
-    let folder = folder.expect("the virtual folder");
-    assert_eq!(
-        (folder.flags, folder.sort.as_str(), folder.sort_order, folder.group_by.as_str(), folder.view),
-        (abi::VIRTUAL_EDITABLE, "plugin:hash", abi::SORT_DESCENDING, "hash", abi::VIEW_DETAILS)
-    );
-
-    let progress =
-        |fraction| Event::OperationProgress { id: 3, fraction, text: "a".into(), done_bytes: 1, total_bytes: 4 };
+    start(&live, storage.path());
+    let progress = |fraction| Event::JobProgress { job: 3, fraction, item: "a".into(), done: 1, total: 4 };
     let selection = Event::Selection {
         window: "w".into(),
         tab: 7,
@@ -378,22 +328,4 @@ fn new_event_provider_and_contribution_fields_arrive() {
     let expected =
         ["progress 3 Some(0.25) 1/4 a", "progress 3 None 1/4 a", "selection 7 Second Some(\"/x/b\") 20000/0"];
     assert_eq!(logs(&answered), expected);
-
-    for (call, reason) in [(20, abi::PROVIDE_FIRST), (21, abi::PROVIDE_REFRESH)] {
-        let request = ProvideRequest {
-            provider: "dupes".into(),
-            kind: abi::PROVIDER_FOLDER,
-            path: "::Plugin:v05/dupes".into(),
-            reason,
-            ..ProvideRequest::default()
-        };
-        live.send(&ToHost::Provide { call, plugin: 1, request });
-        let sent = live.until(|m| matches!(m, FromHost::Provided { .. }));
-        let Some(FromHost::Provided { data: Some(Provided::Items { paths, selected, .. }), .. }) = sent.last() else {
-            panic!("{sent:?}")
-        };
-        assert_eq!(paths.len(), 2);
-        let want: &[&str] = if reason == abi::PROVIDE_FIRST { &["/x/a"] } else { &[] };
-        assert_eq!(selected, want);
-    }
 }

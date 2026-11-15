@@ -7,8 +7,8 @@ use super::Answer;
 use crate::plugins::providers::{self, About};
 use crate::plugins::vfs::contents::{self, Subject};
 use filemar_core::i18n::t;
-use filemar_plugin_api::abi::PROVIDER_VIEWER;
 use filemar_plugin_host::client::{Answer as PluginAnswer, Text};
+use filemar_plugin_host::protocol::kinds::PROVIDER_VIEWER;
 use std::path::Path;
 
 /// Whether `path` names a node of a plugin (nothing on the disk).

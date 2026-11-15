@@ -1,13 +1,15 @@
-//! The fault plugin's commands beyond `ok` / `fail` / `crash` / `hang`, its events and its providers.
+//! The fault plugin's commands beyond `ok` / `fail` / `crash` / `hang`, its events and its answers to requests about
+//! files.
 
 use crate::ui::disc;
 use filemar_plugin_api::{
-    AppEvent, Dialog, DocLine, Document, Event, FileOperation, FolderData, Host, Invocation, Level, LineStyle, ListRef,
-    NavTarget, OperationOptions, OperationResult, ProgressFlags, ProvideReason, ProvideRequest, Provided, ProviderKind,
-    Select, SpanStyle,
+    AppEvent, Control, ControlKind, DocLine, Document, Event, FileOperation, Form, Host, Image, Invocation, JobResult,
+    JobShow, Level, LineStyle, ListRef, NavTarget, OperationOptions, Preview, SelectIn, SpanStyle, TabContent, Text,
+    Value,
 };
+use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -38,21 +40,29 @@ impl Drop for Threads {
 
 /// Where the dialog chain of `dialogs` is: 0 none, 1 question, 2 input, 3 choice, 4 message.
 static STEP: AtomicU8 = AtomicU8::new(0);
+/// The job of the running progress (0: none), and whether the user cancelled it.
+static PROGRESS: AtomicU64 = AtomicU64::new(0);
+static CANCELLED: AtomicBool = AtomicBool::new(false);
+/// The one control of each dialog of the chain.
+const VALUE: &str = "value";
 
 pub fn run(host: Host, threads: &mut Threads, command: &str, invocation: &Invocation<'_>) -> Result<(), String> {
     let e = |e: filemar_plugin_api::Error| e.to_string();
     match command {
         "dialogs" => {
-            let question =
-                Dialog::Question { title: "Fault dialogs", text: "Show the next dialog?", buttons: &["Next", "Stop"] };
-            host.show_dialog(&question).map_err(e)?;
+            let question = Form {
+                title: "Fault dialogs",
+                text: "Show the next dialog?",
+                buttons: &["Next", "Stop"],
+                ..Form::default()
+            };
+            host.show_form(&question).map_err(e)?;
             STEP.store(1, Ordering::Relaxed);
         }
-        "progress" => progress(host, threads, "Fault progress", ProgressFlags::CANCELLABLE),
-        // API 0.5: the same in the status bar.
+        "progress" => progress(host, threads, "Fault progress", JobShow { cancellable: true, status_bar: false }),
+        // The same in the status bar.
         "progress-bar" => {
-            let flags = ProgressFlags::CANCELLABLE | ProgressFlags::STATUS_BAR;
-            progress(host, threads, "Fault status bar progress", flags)
+            progress(host, threads, "Fault status bar progress", JobShow { cancellable: true, status_bar: true })
         }
         "notify" => {
             let name = host.setting("name").unwrap_or_default();
@@ -66,9 +76,9 @@ pub fn run(host: Host, threads: &mut Threads, command: &str, invocation: &Invoca
             let tabs: usize = windows.iter().map(|w| w.tabs.len()).sum();
             let clipboard = host.clipboard().map(|c| c.files.len()).unwrap_or(0);
             let theme = host.theme().map_err(e)?;
-            // API 0.5: a data reply and a status reply.
+            // A data reply and a status reply.
             let selections = host.selections().map_err(e)?.len();
-            let matched = host.select(&Select::paths(&["/w/a"])).map_err(e)?;
+            let matched = host.select_items(&SelectIn::default(), &["/w/a"], None).map_err(e)?;
             let text = format!(
                 "{} items, {} selected in {} · {} windows, {} tabs · clipboard {} files · {} theme · {selections} \
                  lists, {matched} matched",
@@ -95,46 +105,54 @@ pub fn run(host: Host, threads: &mut Threads, command: &str, invocation: &Invoca
             let sources: Vec<&str> = invocation.selection().collect();
             let dir = host.storage_dir();
             let copy = FileOperation::Copy { sources: &sources, target: &dir.to_string_lossy() };
-            host.file_operation(&copy, &OperationOptions::default()).map_err(e)?;
+            host.operation(&copy, &OperationOptions::default()).map_err(e)?;
         }
         other => return Err(format!("unknown command {other}")),
     }
     Ok(())
 }
 
-/// A progress over the setting "count" seconds, on a thread of its own.
-fn progress(host: Host, threads: &mut Threads, title: &'static str, flags: ProgressFlags) {
+/// Work of the plugin's own over the setting "count" seconds, on a thread of its own.
+fn progress(host: Host, threads: &mut Threads, title: &'static str, show: JobShow) {
     let seconds: u32 = host.setting("count").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
     threads.spawn(move |stop| {
-        let id = host.progress_start(title, flags);
+        let Ok(job) = host.job_start(title, show) else { return };
+        CANCELLED.store(false, Ordering::Relaxed);
+        PROGRESS.store(job, Ordering::Relaxed);
         let steps = seconds * 10;
         for step in 0..=steps {
-            if host.progress_cancelled(id) || stop.load(Ordering::Relaxed) {
+            if CANCELLED.load(Ordering::Relaxed) || stop.load(Ordering::Relaxed) {
                 break;
             }
-            host.progress_update(id, Some(step as f32 / steps as f32), &format!("Step {step} of {steps}"));
+            let fraction = f64::from(step) / f64::from(steps);
+            let _ = host.job_progress(job, Some(fraction), 0, 0, &format!("Step {step} of {steps}"));
             std::thread::sleep(Duration::from_millis(100));
         }
-        host.progress_end(id);
+        PROGRESS.store(0, Ordering::Relaxed);
+        let _ = host.job_end(job);
     });
 }
 
-/// Marks the `.txt` files of `folder` (on a thread of its own, as a real plugin would read a folder).
+/// Marks the `.txt` files of `folder` and gives them their initials (on a thread of its own, as a real plugin
+/// would read a folder).
 fn mark_text_files(host: Host, threads: &mut Threads, folder: String) {
     threads.spawn(move |_| {
         let Ok(entries) = std::fs::read_dir(&folder) else { return };
-        let names: Vec<String> = entries
+        let paths: Vec<String> = entries
             .flatten()
-            .filter_map(|e| e.file_name().into_string().ok())
-            .filter(|n| n.ends_with(".txt"))
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".txt"))
+            .map(|e| e.path().to_string_lossy().into_owned())
             .collect();
-        let marks: Vec<(&str, &str)> =
-            names.iter().flat_map(|n| crate::places::marks_of(n).iter().map(move |m| (n.as_str(), *m))).collect();
-        let initials: Vec<String> = names.iter().map(|n| crate::places::initial(n)).collect();
-        let cells: Vec<(&str, &str, &str)> =
-            names.iter().zip(&initials).map(|(n, i)| (n.as_str(), "initial", i.as_str())).collect();
-        let status = format!("Fault plugin: {} text files", names.len());
-        let _ = host.set_folder_data(&FolderData { folder: &folder, marks: &marks, status: &status, cells: &cells });
+        let name = |p: &str| Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let marks: Vec<(&str, &str)> = paths
+            .iter()
+            .flat_map(|p| crate::places::marks_of(&name(p)).iter().map(move |m| (p.as_str(), *m)))
+            .collect();
+        let initials: Vec<(&str, Value)> =
+            paths.iter().map(|p| (p.as_str(), Value::from(crate::places::initial(&name(p))))).collect();
+        let _ = host.set_item_marks(&folder, &marks);
+        let _ = host.set_item_values(&folder, "initial", &initials);
+        let _ = host.set_folder_status(&folder, &format!("Fault plugin: {} text files", paths.len()));
     });
 }
 
@@ -156,41 +174,43 @@ pub fn event(host: Host, threads: &mut Threads, event: &Event<'_>) {
             // The test of the exit looks for it.
             let _ = std::fs::write(host.storage_dir().join("exited"), "exiting");
         }
-        Event::Dialog { button, text, choice, .. } => answer(host, *button, text, *choice),
-        Event::Operation { id, result } => {
-            crate::api::operation_ended(host, id.0, result);
+        Event::Dialog { button, .. } => answer(host, *button, event.value(VALUE).unwrap_or_default()),
+        Event::JobEnded { job, result, errors } => {
+            crate::api::operation_ended(host, *job, *result, errors);
             let text = match result {
-                OperationResult::Done => "Fault copy: done".to_owned(),
-                OperationResult::Failed(errors) => format!("Fault copy failed: {errors}"),
-                OperationResult::Cancelled => "Fault copy: cancelled".to_owned(),
+                JobResult::Done => "Fault copy: done".to_owned(),
+                JobResult::Failed => format!("Fault copy failed: {}", errors.join("\n")),
+                JobResult::Cancelled => "Fault copy: cancelled".to_owned(),
             };
-            host.show_status(&text, !matches!(result, OperationResult::Done));
+            host.show_status(&text, *result != JobResult::Done);
         }
-        Event::ProgressCancelled { .. } => host.show_status("Fault progress cancelled", false),
+        Event::JobCancelled { job } if *job == PROGRESS.load(Ordering::Relaxed) => {
+            CANCELLED.store(true, Ordering::Relaxed);
+            host.show_status("Fault progress cancelled", false);
+        }
         Event::Setting { id, value } => host.info(&format!("setting {id}={value}")),
         _ => {}
     }
 }
 
-/// The dialog chain of `dialogs`: question → input → choice → message.
-fn answer(host: Host, button: Option<usize>, text: &str, choice: Option<usize>) {
+/// The dialog chain of `dialogs`: question → input → choice → message (`value`: the control's value).
+fn answer(host: Host, button: Option<usize>, value: &str) {
     let step = STEP.swap(0, Ordering::Relaxed);
-    let next = match (step, button, choice) {
-        (1, Some(0), _) => host.show_dialog(&Dialog::Input {
-            title: "Fault dialogs",
-            text: "Type something:",
-            value: "",
-            placeholder: "e.g. hello",
-        }),
-        (2, Some(0), _) if !text.is_empty() => host.show_dialog(&Dialog::Choice {
-            title: "Fault dialogs",
-            text: "Pick one:",
-            choices: &["Apples", "Pears", text],
-            selected: 1,
-        }),
-        (3, Some(0), Some(choice)) => {
+    let title = "Fault dialogs";
+    let next = match (step, button) {
+        (1, Some(0)) => {
+            let field = Control { id: VALUE, placeholder: "e.g. hello", required: true, ..Control::default() };
+            host.show_form(&Form { title, text: "Type something:", controls: &[field], ..Form::default() })
+        }
+        (2, Some(0)) if !value.is_empty() => {
+            let choices = [("0", "Apples"), ("1", "Pears"), ("2", value)];
+            let choice = Control { id: VALUE, kind: ControlKind::Choice(&choices), value: "1", ..Control::default() };
+            host.show_form(&Form { title, text: "Pick one:", controls: &[choice], ..Form::default() })
+        }
+        (3, Some(0)) => {
+            let Ok(choice) = value.parse::<usize>() else { return };
             let text = format!("You picked entry {}.", choice + 1);
-            host.show_dialog(&Dialog::Message { title: "Fault dialogs", text: &text, error: false })
+            host.show_form(&Form { title, text: &text, level: Level::Info, ..Form::default() })
         }
         _ => return,
     };
@@ -200,44 +220,43 @@ fn answer(host: Host, button: Option<usize>, text: &str, choice: Option<usize>) 
     }
 }
 
-pub fn provide(host: Host, request: &ProvideRequest<'_>) -> Option<Provided> {
-    match request.kind {
-        ProviderKind::Icon | ProviderKind::Thumbnail => {
-            let size = request.pixels.clamp(16, 256);
-            Some(Provided::Image { width: size, height: size, rgba: disc(size) })
-        }
-        ProviderKind::Preview => {
-            let body = std::fs::read_to_string(request.path).unwrap_or_default();
-            let mut lines = vec![DocLine::new(LineStyle::Heading(1), "Fault file")];
-            lines.push(DocLine {
-                style: LineStyle::Body,
-                spans: vec![("Shown by the ".into(), SpanStyle::Text), ("fault plugin".into(), SpanStyle::Accent)],
-                image: None,
-            });
-            lines.extend(body.lines().map(|l| DocLine::new(LineStyle::Code, l)));
-            let caption = format!("{} lines", body.lines().count());
-            Some(Provided::Document { document: Document { lines, wrap: true }, caption })
-        }
-        ProviderKind::Properties => {
-            let text = std::fs::read_to_string(request.path).unwrap_or_default();
-            let rows = vec![
-                ("Lines".to_owned(), text.lines().count().to_string()),
-                ("Words".to_owned(), text.split_whitespace().count().to_string()),
-                ("Items shown".to_owned(), request.paths.len().to_string()),
-            ];
-            Some(Provided::Rows(rows))
-        }
-        ProviderKind::Folder => Some(crate::places::list(host, request.path, request.reason)),
-        // API 0.7: a `.fault` file in a tab of its own, editable; saving writes the text back.
-        ProviderKind::Viewer if request.reason == Some(ProvideReason::Save) => {
-            Some(match std::fs::write(request.path, request.text) {
-                Ok(()) => Provided::Saved,
-                Err(e) => Provided::Error(e.to_string()),
-            })
-        }
-        ProviderKind::Viewer => Some(match std::fs::read_to_string(request.path) {
-            Ok(text) => Provided::Text { text, editable: true, caption: "Fault file".into() },
-            Err(e) => Provided::Error(e.to_string()),
-        }),
-    }
+/// The icon of `.fault` files and their thumbnails: a disc.
+pub fn image(pixels: u32) -> Image {
+    let size = pixels.clamp(16, 256);
+    Image { width: size, height: size, rgba: disc(size) }
+}
+
+/// The preview of a `.fault` file: a heading, a line with an accent and the file's lines as code.
+pub fn preview(path: &str) -> Preview {
+    let body = std::fs::read_to_string(path).unwrap_or_default();
+    let mut lines = vec![DocLine::new(LineStyle::Heading(1), "Fault file")];
+    lines.push(DocLine {
+        style: LineStyle::Body,
+        spans: vec![("Shown by the ".into(), SpanStyle::Text), ("fault plugin".into(), SpanStyle::Accent)],
+        image: None,
+    });
+    lines.extend(body.lines().map(|l| DocLine::new(LineStyle::Code, l)));
+    let caption = format!("{} lines", body.lines().count());
+    Preview::Document { document: Document { lines, wrap: true }, caption }
+}
+
+/// The Properties rows of a `.txt` file.
+pub fn properties(path: &str, paths: usize) -> Vec<(String, String)> {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    vec![
+        ("Lines".to_owned(), text.lines().count().to_string()),
+        ("Words".to_owned(), text.split_whitespace().count().to_string()),
+        ("Items shown".to_owned(), paths.to_string()),
+    ]
+}
+
+/// A `.fault` file in a tab of its own, editable.
+pub fn viewer(path: &str) -> Result<TabContent, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    Ok(TabContent::Text(Text { text, editable: true, caption: "Fault file".into() }))
+}
+
+/// Saving the edited text of a `.fault` file writes it back.
+pub fn save(path: &str, text: &str) -> Result<(), String> {
+    std::fs::write(path, text).map_err(|e| e.to_string())
 }

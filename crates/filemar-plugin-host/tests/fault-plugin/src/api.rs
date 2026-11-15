@@ -1,25 +1,25 @@
-//! The command `api`: filemar's self-test (`FILEMAR_BENCH_ONLY=plugins`) drives API 0.5 through it. Each run reads
+//! The command `api`: filemar's self-test (`FILEMAR_BENCH_ONLY=plugins`) drives the API through it. Each run reads
 //! one call from `<storage>/api-request` (fields separated by tabs) and writes `<storage>/api-reply`: a first line
 //! `ok <TAB> <value> <TAB> <microseconds>` or `err <TAB> <message>`, then data lines. A file operation's result
 //! arrives later as `<storage>/api-op-<id>` (`done`, `failed <TAB> <errors>` or `cancelled`).
 //!
 //! Calls (see `crates/filemar/src/bench/checks/plugins*.rs` for their use):
-//! - `op <kind> <conflict> <select 0|1> <args…>`: a file operation ([`crate::api_ops`]), value: its id;
+//! - `op <kind> <conflict> <select 0|1> <args…>`: a file operation ([`crate::api_ops`]), value: its job;
 //! - `cancel <id>`, `undo`, `redo`, `trash` (data: `id <TAB> original path`);
 //! - `select <mode> <what> <folder|-> <focus|-> <paths or pattern…>`, value: the matched count;
 //! - `navigate-select <folder> <path…>`: navigate the active list, then select at once (no wait in between);
-//! - `navigate-tab <path>`: navigate to `path` in a new tab (API 0.8: a `.fault` file opens in its own tab);
-//! - `selection` (value: the focused path, data: the selected paths), `list` (value: items, data: names);
+//! - `navigate-tab <path>`: navigate to `path` in a new tab (a `.fault` file opens in its own tab);
+//! - `selection` (value: the focused path, data: the selected paths), `list` (value: items, data: names), `nodes`
+//!   (a list that shows nodes: value: nodes, data: labels);
 //! - `windows` (data: `window <TAB> tab id <TAB> folder <TAB> pinned <TAB> group id <TAB> group <TAB> view`);
 //! - `tab <tab id|0> <action> <args…>` ([`tab_action`]), value: a new group's id;
-//! - `run <command id>`, `all <folder>` (the virtual folder "All files" lists `folder`);
-//! - `flood <n>`: as fast as it can, `n` log lines, `n` progress updates of one card and `n` texts of the status
+//! - `run <command id>`, `all <folder>` (the root "All files" lists `folder`);
+//! - `flood <n>`: as fast as it can, `n` log lines, `n` progress updates of one job and `n` texts of the status
 //!   item "state" (the last ones: `flood <n-1>`, `Fault: flood <n-1>`).
 
 use crate::api_ops;
 use filemar_plugin_api::{
-    Error, Host, ListColumn, ListRef, NavTarget, OperationResult, Pane, ProgressFlags, Select, SelectItems, SelectMode,
-    TabAction, View,
+    Error, Host, JobResult, JobShow, ListColumn, ListRef, NavTarget, Pane, SelectIn, SelectMode, View,
 };
 use std::time::Instant;
 
@@ -60,14 +60,14 @@ pub fn write(dir: &std::path::Path, name: &str, text: &str) {
     }
 }
 
-/// Writes the result of operation `id` for the self-test.
-pub fn operation_ended(host: Host, id: u64, result: &OperationResult<'_>) {
+/// Writes the result of the operation `job` for the self-test.
+pub fn operation_ended(host: Host, job: u64, result: JobResult, errors: &[&str]) {
     let text = match result {
-        OperationResult::Done => "done".to_owned(),
-        OperationResult::Failed(errors) => format!("failed\t{}", errors.replace('\n', " | ")),
-        OperationResult::Cancelled => "cancelled".to_owned(),
+        JobResult::Done => "done".to_owned(),
+        JobResult::Failed => format!("failed\t{}", errors.join(" | ")),
+        JobResult::Cancelled => "cancelled".to_owned(),
     };
-    write(&host.storage_dir(), &format!("api-op-{id}"), &text);
+    write(&host.storage_dir(), &format!("api-op-{job}"), &text);
 }
 
 fn opt(field: Option<&&str>) -> Option<String> {
@@ -81,7 +81,7 @@ fn call(host: Host, f: &[&str]) -> Answer {
         "op" => api_ops::operation(host, &f[1..]),
         "cancel" => {
             let id = arg(1).parse().map_err(|_| "bad id".to_owned())?;
-            host.cancel_operation(filemar_plugin_api::OperationId(id)).map_err(err)?;
+            host.job_cancel(id).map_err(err)?;
             none()
         }
         "undo" => host.undo(None).map_err(err).and_then(|()| none()),
@@ -93,9 +93,8 @@ fn call(host: Host, f: &[&str]) -> Answer {
         "select" => select(host, f),
         "navigate-select" => {
             host.navigate(arg(1), NavTarget::Current, None).map_err(err)?;
-            let paths = &f[2..];
-            let request = Select { folder: Some(arg(1)), ..Select::paths(paths) };
-            Ok((host.select(&request).map_err(err)?.to_string(), Vec::new()))
+            let within = SelectIn { folder: Some(arg(1)), ..SelectIn::default() };
+            Ok((host.select_items(&within, &f[2..], None).map_err(err)?.to_string(), Vec::new()))
         }
         "navigate-tab" => host.navigate(arg(1), NavTarget::NewTab, None).map_err(err).and_then(|()| none()),
         "selection" => {
@@ -105,6 +104,10 @@ fn call(host: Host, f: &[&str]) -> Answer {
         "list" => {
             let info = host.list(&ListRef::ACTIVE).map_err(err)?;
             Ok((info.items.len().to_string(), info.items.into_iter().map(|i| i.name).collect()))
+        }
+        "nodes" => {
+            let info = host.node_list(&ListRef::ACTIVE).map_err(err)?;
+            Ok((info.nodes.len().to_string(), info.nodes.into_iter().map(|n| n.label).collect()))
         }
         "windows" => {
             let mut lines = Vec::new();
@@ -125,13 +128,13 @@ fn call(host: Host, f: &[&str]) -> Answer {
         }
         "flood" => {
             let n: u32 = arg(1).parse().map_err(|_| "bad count".to_owned())?;
-            let id = host.progress_start("Fault flood", ProgressFlags::NONE);
+            let job = host.job_start("Fault flood", JobShow::default()).map_err(err)?;
             for i in 0..n {
                 host.info(&format!("flood {i}"));
-                host.progress_update(id, Some(i as f32 / n as f32), &format!("Step {i}"));
+                let _ = host.job_progress(job, Some(f64::from(i) / f64::from(n)), 0, 0, &format!("Step {i}"));
                 host.set_status_item("state", &format!("Fault: flood {i}"), "").map_err(err)?;
             }
-            host.progress_end(id);
+            host.job_end(job).map_err(err)?;
             none()
         }
         other => Err(format!("unknown call {other}")),
@@ -147,32 +150,30 @@ fn select(host: Host, f: &[&str]) -> Answer {
         _ => SelectMode::Replace,
     };
     let rest = f.get(5..).unwrap_or(&[]);
-    let numbered: Vec<String>;
-    let numbered_refs: Vec<&str>;
-    let items = match arg(2) {
+    let (folder, focus) = (opt(f.get(3)), opt(f.get(4)));
+    let numbered = arg(2) == "numbered";
+    let within = SelectIn { list: ListRef::ACTIVE, folder: if numbered { None } else { folder.as_deref() }, mode };
+    let matched = match arg(2) {
         // The self-test's 100k folder ("file 000000.txt", "file 000001.jpg", …, the extensions in turn), made here so
         // the self-test does not hold 100k paths itself: `numbered <folder> - <count>`.
         "numbered" => {
             const EXTENSIONS: [&str; 6] = ["txt", "jpg", "rs", "pdf", "md", "png"];
             let folder = std::path::Path::new(arg(3));
             let count = arg(5).parse::<usize>().unwrap_or(0);
-            numbered = (0..count)
+            let paths: Vec<String> = (0..count)
                 .map(|i| folder.join(format!("file {i:06}.{}", EXTENSIONS[i % EXTENSIONS.len()])))
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect();
-            numbered_refs = numbered.iter().map(String::as_str).collect();
-            SelectItems::Paths(&numbered_refs)
+            let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+            host.select_items(&within, &paths, None)
         }
-        "all" => SelectItems::All,
-        "none" => SelectItems::None,
-        "invert" => SelectItems::Invert,
-        "pattern" => SelectItems::Pattern(arg(5)),
-        _ => SelectItems::Paths(rest),
+        "all" => host.select_all(&within.list),
+        "none" => host.select_none(&within.list).map(|()| 0),
+        "invert" => host.select_invert(&within.list),
+        "pattern" => host.select_pattern(&within, arg(5)),
+        _ => host.select_items(&within, rest, focus.as_deref()),
     };
-    let (folder, focus) = (opt(f.get(3)), opt(f.get(4)));
-    let folder = if arg(2) == "numbered" { None } else { folder };
-    let request = Select { list: ListRef::ACTIVE, folder: folder.as_deref(), mode, items, focus: focus.as_deref() };
-    Ok((host.select(&request).map_err(err)?.to_string(), Vec::new()))
+    Ok((matched.map_err(err)?.to_string(), Vec::new()))
 }
 
 fn column(text: &str) -> ListColumn<'_> {
@@ -200,26 +201,27 @@ fn view(text: &str) -> View {
 
 /// `tab <tab id|0> <action> <args…>`: actions `activate`, `close`, `pin`, `unpin`, `to-group <id>`, `new-group
 /// <name>`, `ungroup`, `rename-group <id> <name>`, `view <details|list|tiles|medium|large>`, `sort <column> <0|1>`,
-/// `group <column|->`, `filter <text>`.
+/// `group <column|->`, `filter <text>`; the value is a new group's id, else 0.
 fn tab_action(host: Host, f: &[&str]) -> Answer {
     let arg = |i: usize| f.get(i).copied().unwrap_or("");
     let tab: u64 = arg(1).parse().unwrap_or(0);
     let list = if tab == 0 { ListRef::ACTIVE } else { ListRef { window: "", tab, pane: Pane::Tab } };
     let group = || arg(3).parse::<u64>().unwrap_or(0);
-    let action = match arg(2) {
-        "activate" => TabAction::Activate,
-        "close" => TabAction::Close,
-        "pin" => TabAction::Pin,
-        "unpin" => TabAction::Unpin,
-        "to-group" => TabAction::ToGroup(group()),
-        "new-group" => TabAction::NewGroup(arg(3)),
-        "ungroup" => TabAction::Ungroup,
-        "rename-group" => TabAction::RenameGroup { group: group(), name: arg(4) },
-        "view" => TabAction::SetView(view(arg(3))),
-        "sort" => TabAction::SetSort { column: column(arg(3)), descending: arg(4) == "1" },
-        "group" => TabAction::SetGroupBy(opt(f.get(3)).is_some().then(|| column(arg(3)))),
-        "filter" => TabAction::SetFilter(arg(3)),
+    let done = |r: Result<(), Error>| r.map(|()| 0);
+    let value = match arg(2) {
+        "activate" => done(host.tab_activate(&list)),
+        "close" => done(host.tab_close(&list)),
+        "pin" => done(host.tab_pin(&list, true)),
+        "unpin" => done(host.tab_pin(&list, false)),
+        "to-group" => done(host.tab_group(&list, Some(group()))),
+        "new-group" => host.tab_group_new(&list, arg(3)),
+        "ungroup" => done(host.tab_group(&list, None)),
+        "rename-group" => done(host.group_rename(None, group(), arg(4))),
+        "view" => done(host.list_set_view(&list, view(arg(3)))),
+        "sort" => done(host.list_set_sort(&list, column(arg(3)), arg(4) == "1")),
+        "group" => done(host.list_set_grouping(&list, opt(f.get(3)).is_some().then(|| column(arg(3))))),
+        "filter" => done(host.list_set_filter(&list, arg(3))),
         other => return Err(format!("unknown tab action {other}")),
     };
-    Ok((host.tab_action(&list, &action).map_err(err)?.to_string(), Vec::new()))
+    Ok((value.map_err(err)?.to_string(), Vec::new()))
 }

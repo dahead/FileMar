@@ -75,11 +75,6 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     self.emit(HostEvent::Subscribed { plugin, events });
                 }
             }
-            FromHost::FolderData { plugin, data } => {
-                if let Some(plugin) = live.id_of(plugin) {
-                    self.emit(HostEvent::FolderData { plugin, data });
-                }
-            }
             FromHost::FolderPart { plugin, folder, part } => {
                 if let Some(plugin) = live.id_of(plugin) {
                     self.emit(HostEvent::FolderPart { plugin, folder, part });
@@ -90,20 +85,9 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                     self.emit(HostEvent::FolderCleared { plugin, folder });
                 }
             }
-            FromHost::SidebarEntries { plugin, section, entries } => {
-                if let Some(plugin) = live.id_of(plugin) {
-                    self.emit(HostEvent::SidebarEntries { plugin, section, entries });
-                }
-            }
             FromHost::Done { call, ok } => {
                 live.pending.remove(&Pending::Call(call));
                 self.emit(HostEvent::CallDone { call, ok });
-            }
-            FromHost::Provided { call, data } => {
-                live.pending.remove(&Pending::Call(call));
-                if let Some((_, reply)) = self.waiting.remove(&call) {
-                    let _ = reply.try_send(data);
-                }
             }
             FromHost::Asked { call, taken } => {
                 live.pending.remove(&Pending::Call(call));

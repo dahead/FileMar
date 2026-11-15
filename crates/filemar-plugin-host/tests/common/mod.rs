@@ -54,7 +54,7 @@ impl Harness {
             library: fault_library().to_owned(),
             storage_dir: self.storage.path().join(storage),
             settings: Vec::new(),
-            api_minor: filemar_plugin_api::abi::API_MINOR_MIN,
+            api_minor: filemar_plugin_api::abi::API_MINOR,
             process: Process::Shared,
         }
     }

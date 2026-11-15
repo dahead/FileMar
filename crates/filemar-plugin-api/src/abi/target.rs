@@ -32,8 +32,7 @@ impl FmListRef {
         FmListRef { size: size_of::<FmListRef>(), window: FmStr::EMPTY, tab: 0, pane: PANE_ACTIVE };
 }
 
-/// [`super::FmTabInfo::view`], [`super::FmTabAction::value`], [`super::FmVirtualFolder::view`]: unchanged / not
-/// set (only where the docs allow it).
+/// [`super::FmTabInfo::view`], [`super::FmProfile::view`]: unchanged / not set (only where the docs allow it).
 pub const VIEW_DEFAULT: u32 = 0;
 /// The details view (columns).
 pub const VIEW_DETAILS: u32 = 1;
@@ -46,14 +45,13 @@ pub const VIEW_MEDIUM_ICONS: u32 = 4;
 /// Large icons.
 pub const VIEW_LARGE_ICONS: u32 = 5;
 
-/// [`super::FmTabAction::value`] of `TAB_SET_SORT`, [`super::FmVirtualFolder::sort_order`]: A to Z, oldest and
-/// smallest first.
+/// `list_set_sort`, [`super::FmProfile::sort_order`]: A to Z, oldest and smallest first.
 pub const SORT_ASCENDING: u32 = 0;
 /// Z to A, newest and largest first.
 pub const SORT_DESCENDING: u32 = 1;
 
-/// Sort and group columns are named by text ([`super::FmTabAction::text`], [`super::FmVirtualFolder::sort`]):
-/// `"name"`, `"modified"`, `"type"`, `"size"`, `"created"`, `"accessed"`, `"changed"` (sorting; grouping takes all
-/// but `"name"`), or this prefix and the id of one of the calling plugin's columns (`"plugin:hash"`, a column with
-/// `COLUMN_SORT` / `COLUMN_GROUP`). Another plugin's column is `NOT_FOUND`.
+/// Sort and group columns are named by text (`list_set_sort`, `list_set_grouping`): `"name"`, `"modified"`,
+/// `"type"`, `"size"`, `"created"`, `"accessed"`, `"changed"` (sorting; grouping takes all but `"name"`), or this
+/// prefix and the id of one of the calling plugin's fields (`"plugin:hash"`, a field with `FIELD_SORT` /
+/// `FIELD_GROUP`). Another plugin's field is `NOT_FOUND`.
 pub const COLUMN_PLUGIN_PREFIX: &str = "plugin:";

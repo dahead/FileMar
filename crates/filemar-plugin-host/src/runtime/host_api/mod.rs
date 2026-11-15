@@ -1,8 +1,8 @@
 //! The host's side of the plugin ABI: the functions behind `FmHostApi`, one [`HostContext`] per plugin.
 //! Registering contributions is [`register`] and [`ui`] (ids in [`registry`]), events and folder data [`folders`],
-//! translations [`strings`], information [`info`], actions [`actions`], navigation pane sections and virtual folders
-//! [`places`]; API 0.5's selection [`select`], file operations [`ops`], tabs and windows [`tabs`] and general
-//! actions [`general`].
+//! translations [`strings`], information [`info`], actions [`actions`]; selecting [`select`], undo, redo and the
+//! trash [`ops`], file operations [`operations`], windows [`tabs`], tabs and lists [`tab_calls`] and general actions
+//! [`general`].
 
 mod actions;
 mod args;
@@ -21,7 +21,6 @@ mod node_list;
 mod operations;
 mod ops;
 mod per_place;
-mod places;
 mod register;
 mod registry;
 mod secrets;
@@ -43,7 +42,7 @@ use args::{
 
 use crate::protocol::{Action, Contribution, FromHost, LogLevel, PluginKey, Query, QueryId, Reply, Theme};
 use filemar_plugin_api::abi::{self, FmHostApi, FmStatus, FmStr, LOG_DEBUG, LOG_ERROR, LOG_INFO, LOG_WARN};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, SyncSender, sync_channel};
@@ -51,13 +50,12 @@ use std::sync::{Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 use strings::Strings;
 
-/// What every plugin of the host shares: queries waiting for filemar's reply, the next id for queries, dialogs,
-/// operations and progress cards, the progress cards the user cancelled and the jobs filemar cancelled.
+/// What every plugin of the host shares: queries waiting for filemar's reply, the next id for queries, dialogs and
+/// jobs, and the jobs filemar cancelled.
 #[derive(Default)]
 pub struct HostShared {
     queries: Mutex<HashMap<QueryId, SyncSender<Reply>>>,
     next_id: AtomicU64,
-    cancelled: Mutex<HashSet<u64>>,
     /// The jobs cancelled last ([`CANCELLED_JOBS`] at most).
     cancelled_jobs: Mutex<VecDeque<u64>>,
 }
@@ -78,11 +76,6 @@ impl HostShared {
         if let Some(waiting) = lock(&self.queries).remove(&query) {
             let _ = waiting.try_send(reply);
         }
-    }
-
-    /// The user cancelled progress card `id`.
-    pub fn cancel(&self, id: u64) {
-        lock(&self.cancelled).insert(id);
     }
 
     /// filemar cancelled the job `job`.
@@ -119,8 +112,6 @@ pub struct HostContext {
     settings: Mutex<HashMap<String, String>>,
     /// `EVENT_*` flags the plugin subscribed to.
     subscribed: AtomicU32,
-    /// Minor API version the plugin was built for.
-    api_minor: u16,
     shared: std::sync::Arc<HostShared>,
     /// The jobs whose answer is still to come, with their topics.
     jobs: Mutex<HashMap<u64, jobs::JobTopic>>,
@@ -144,8 +135,6 @@ pub struct ContextSpec {
     pub app_version: String,
     pub theme: Theme,
     pub settings: Vec<(String, String)>,
-    /// Minor API version the plugin was built for.
-    pub api_minor: u16,
     pub pulse: std::sync::Arc<super::pulse::Pulse>,
 }
 
@@ -166,7 +155,6 @@ impl HostContext {
             theme: Mutex::new(spec.theme),
             settings: Mutex::new(spec.settings.into_iter().collect()),
             subscribed: AtomicU32::new(0),
-            api_minor: spec.api_minor,
             shared,
             jobs: Mutex::default(),
             started: Mutex::default(),
@@ -184,16 +172,13 @@ impl HostContext {
             host: std::ptr::from_ref(self).cast_mut().cast(),
             log,
             register_command: register::register_command,
-            register_menu_item: register::register_menu_item,
             unregister,
             storage_dir,
             language,
             show_status,
             subscribe: folders::subscribe,
-            register_column: register::register_column,
             register_mark: register::register_mark,
             register_icon: register::register_icon,
-            set_folder_data: folders::set_folder_data,
             clear_folder_data: folders::clear_folder_data,
             app_version,
             translate,
@@ -202,38 +187,24 @@ impl HostContext {
             register_menu_bar_item: ui::register_menu_bar_item,
             register_status_item: ui::register_status_item,
             set_status_item: ui::set_status_item,
-            register_provider: ui::register_provider,
-            register_setting: ui::register_setting,
             get_setting: ui::get_setting,
             set_setting: ui::set_setting,
-            show_dialog: ui::show_dialog,
             get_list: info::get_list,
             get_windows: info::get_windows,
             get_theme: info::get_theme,
             get_clipboard: info::get_clipboard,
             set_clipboard: actions::set_clipboard,
             navigate: actions::navigate,
-            select: select::select,
             refresh: actions::refresh,
             open: actions::open,
-            file_operation: ops::file_operation,
             notify: actions::notify,
-            progress_start: actions::progress_start,
-            progress_update: actions::progress_update,
-            progress_end: actions::progress_end,
-            progress_cancelled: actions::progress_cancelled,
-            plugin_id: places::plugin_id,
-            register_sidebar_section: places::register_sidebar_section,
-            set_sidebar_entries: places::set_sidebar_entries,
-            register_virtual_folder: places::register_virtual_folder,
+            plugin_id,
             get_selection: select::get_selection,
             get_selections: select::get_selections,
             get_commands: info::get_commands,
             get_trash: ops::get_trash,
-            cancel_operation: ops::cancel_operation,
             undo: ops::undo,
             redo: ops::redo,
-            tab_action: tabs::tab_action,
             window_action: tabs::window_action,
             run_command: general::run_command,
             start_search: general::start_search,
@@ -335,12 +306,6 @@ impl HostContext {
         }
     }
 
-    /// Logs on the plugin's behalf (host-side errors about the plugin).
-    /// The minor API version the plugin is treated as built for.
-    pub fn api_minor(&self) -> u16 {
-        self.api_minor
-    }
-
     pub fn log(&self, level: LogLevel, text: String) {
         self.send(FromHost::Log { plugin: self.plugin, level, text });
     }
@@ -362,11 +327,6 @@ impl HostContext {
         for original in registry.originals() {
             self.send(FromHost::Contribute { plugin: self.plugin, contribution: self.strings.translated(original) });
         }
-    }
-
-    /// The user cancelled progress card `id`.
-    pub fn cancel_progress(&self, id: u64) {
-        self.shared.cancel(id);
     }
 
     /// The user changed setting `id`.
@@ -512,6 +472,11 @@ unsafe extern "C" fn unregister(host: *mut c_void, id_str: FmStr) -> FmStatus {
     }
     ctx.send(FromHost::Withdraw { plugin: ctx.plugin, ids });
     FmStatus::OK
+}
+
+unsafe extern "C" fn plugin_id(host: *mut c_void) -> FmStr {
+    // SAFETY: our pointer (ABI contract); the string lives as long as the context.
+    FmStr::new(&unsafe { context(host) }.id)
 }
 
 unsafe extern "C" fn storage_dir(host: *mut c_void) -> FmStr {

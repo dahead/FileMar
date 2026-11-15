@@ -25,7 +25,7 @@ pub(super) fn set_clipboard(clipboard: Clipboard, cx: &mut App) {
 }
 
 pub(super) fn show_dialog(plugin: String, id: u64, dialog: Dialog, cx: &mut App) {
-    let cancelled = Event::Dialog { id, button: -1, text: String::new(), choice: -1, values: Vec::new() };
+    let cancelled = Event::Dialog { id, button: -1, values: Vec::new() };
     let Some(handle) = recent_window(cx) else {
         Shared::get(cx).plugins.send_event(&plugin, cancelled);
         return;
@@ -49,10 +49,8 @@ pub(super) fn show_dialog(plugin: String, id: u64, dialog: Dialog, cx: &mut App)
         root.open_plugin_dialog(
             view,
             move |_, answer, _, cx| {
-                let to_i64 = |v: Option<usize>| v.and_then(|v| i64::try_from(v).ok()).unwrap_or(-1);
-                let (button, choice) = (to_i64(answer.button), to_i64(answer.choice));
-                let (text, values) = (answer.text.clone(), answer.values.clone());
-                let event = Event::Dialog { id, button, text, choice, values };
+                let button = answer.button.and_then(|v| i64::try_from(v).ok()).unwrap_or(-1);
+                let event = Event::Dialog { id, button, values: answer.values.clone() };
                 Shared::get(cx).plugins.send_event(&owner, event);
             },
             window,

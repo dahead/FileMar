@@ -1,10 +1,11 @@
-//! SDK types of API 0.5's file operations: every kind ([`FileOperation`]), how conflicts are solved, archive formats,
+//! SDK types of the file operations: every kind ([`FileOperation`]), how conflicts are solved, archive formats,
 //! attributes, and the items of the trash.
 
-use super::{ListRef, strs};
-use crate::abi::{self, FmAttributes, FmFileOperation, FmStr, FmStrList};
+use super::ListRef;
+use crate::abi::{self, FmAttributes};
 
-/// A file operation run by filemar's engine; see [`crate::abi::FmFileOperation`] and the `OP_*` constants.
+/// A file operation run by filemar's engine ([`crate::Host::operation`]); each kind is a function of the ABI of its
+/// own ([`crate::abi::ops`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileOperation<'a> {
     /// Copy `sources` into the folder `target`.
@@ -121,61 +122,4 @@ pub struct TrashItem {
     /// Bytes (0 for folders).
     pub size: u64,
     pub is_dir: bool,
-}
-
-impl FileOperation<'_> {
-    /// Calls `f` with the raw operation; everything it points to lives for the call.
-    pub(crate) fn with_raw<R>(&self, options: &OperationOptions<'_>, f: impl FnOnce(&FmFileOperation) -> R) -> R {
-        let (mut format, mut level, mut attributes) = (0, abi::ARCHIVE_LEVEL_DEFAULT, abi::FmAttributes::KEEP);
-        let (kind, sources, target, targets): (u32, Vec<&str>, &str, Vec<&str>) = match *self {
-            FileOperation::Copy { sources, target } => (abi::OP_COPY, sources.to_vec(), target, Vec::new()),
-            FileOperation::Move { sources, target } => (abi::OP_MOVE, sources.to_vec(), target, Vec::new()),
-            FileOperation::CopyAs { pairs } => (abi::OP_COPY_AS, firsts(pairs), "", seconds(pairs)),
-            FileOperation::Trash { sources } => (abi::OP_TRASH, sources.to_vec(), "", Vec::new()),
-            FileOperation::Delete { sources } => (abi::OP_DELETE, sources.to_vec(), "", Vec::new()),
-            FileOperation::Rename { source, name } => (abi::OP_RENAME, vec![source], name, Vec::new()),
-            FileOperation::RenameMany { pairs } => (abi::OP_RENAME_MANY, firsts(pairs), "", seconds(pairs)),
-            FileOperation::Compress { sources, archive, format: f, level: l } => {
-                (format, level) = (f as u32, l.unwrap_or(abi::ARCHIVE_LEVEL_DEFAULT));
-                (abi::OP_COMPRESS, sources.to_vec(), archive, Vec::new())
-            }
-            FileOperation::Extract { archives, target } => (abi::OP_EXTRACT, archives.to_vec(), target, Vec::new()),
-            FileOperation::NewFolder { path } => (abi::OP_NEW_FOLDER, Vec::new(), path, Vec::new()),
-            FileOperation::NewFile { path } => (abi::OP_NEW_FILE, Vec::new(), path, Vec::new()),
-            FileOperation::Link { sources, target, names } => (abi::OP_LINK, sources.to_vec(), target, names.to_vec()),
-            FileOperation::Symlink { sources, target, names } => {
-                (abi::OP_SYMLINK, sources.to_vec(), target, names.to_vec())
-            }
-            FileOperation::Restore { items } => {
-                (abi::OP_RESTORE, items.iter().map(|i| i.0.as_str()).collect(), "", Vec::new())
-            }
-            FileOperation::EmptyTrash => (abi::OP_EMPTY_TRASH, Vec::new(), "", Vec::new()),
-            FileOperation::SetAttributes { sources, attributes: a } => {
-                attributes = a.raw();
-                (abi::OP_SET_ATTRIBUTES, sources.to_vec(), "", Vec::new())
-            }
-        };
-        let (sources, targets) = (strs(&sources), strs(&targets));
-        f(&FmFileOperation {
-            size: size_of::<FmFileOperation>(),
-            kind,
-            sources: FmStrList::new(&sources),
-            target: FmStr::new(target),
-            targets: FmStrList::new(&targets),
-            conflict: options.conflict as u32,
-            flags: if options.select { abi::OPF_SELECT } else { 0 },
-            list: options.list.raw(),
-            format,
-            level,
-            attributes,
-        })
-    }
-}
-
-fn firsts<'a>(pairs: &[(&'a str, &'a str)]) -> Vec<&'a str> {
-    pairs.iter().map(|p| p.0).collect()
-}
-
-fn seconds<'a>(pairs: &[(&'a str, &'a str)]) -> Vec<&'a str> {
-    pairs.iter().map(|p| p.1).collect()
 }

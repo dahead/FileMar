@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
-    /// Full real path (also in search results and virtual folders).
+    /// Full real path (also in search results and the trash).
     pub path: String,
     /// Group name when the list is grouped; empty otherwise.
     pub group: String,

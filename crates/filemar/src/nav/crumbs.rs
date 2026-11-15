@@ -37,10 +37,10 @@ impl Crumbs {
         }
         self.of = folder.to_path_buf();
         self.list.clear();
-        // A level of a virtual file system: the folder's title, then one crumb per segment named by the level's
+        // A level of a plugin's root: the root's title, then one crumb per segment named by the level's
         // title (built again each time: the plugin may start later and names levels as it answers them).
         if let Some(parts) = virtual_folder::vfs_level(folder) {
-            let info = crate::plugins::virtual_folders::info(folder);
+            let info = crate::plugins::roots::info(folder);
             let title = info.map_or_else(|| parts.folder.to_owned(), |i| i.title);
             let mut path = filemar_core::chain::path::<&str>(parts.plugin, parts.folder, &[]);
             let width = measure(&title);
@@ -50,21 +50,6 @@ impl Crumbs {
                 let label = crate::plugins::vfs::levels::title(&path).unwrap_or_else(|| segment.into_owned());
                 let width = measure(&label);
                 self.list.push(Crumb { path: PathBuf::from(&path), label, width });
-            }
-            self.of = PathBuf::new();
-            return;
-        }
-        // A plugin's virtual folder: its title, then its argument (built again each time: the plugin may start later).
-        if let Some(parts) = virtual_folder::plugin_folder(folder) {
-            let info = crate::plugins::virtual_folders::info(folder);
-            let title = info.map_or_else(|| parts.folder.to_owned(), |i| i.title);
-            let base = format!("{}{}/{}", virtual_folder::PLUGIN_PREFIX, parts.plugin, parts.folder);
-            let width = measure(&title);
-            self.list.push(Crumb { path: PathBuf::from(&base), label: title, width });
-            if !parts.argument.is_empty() {
-                let label = parts.argument.to_owned();
-                let width = measure(&label);
-                self.list.push(Crumb { path: folder.to_path_buf(), label, width });
             }
             self.of = PathBuf::new();
             return;

@@ -2,12 +2,14 @@
 //! the drives an icon stands for, and a navigation pane section that shows the children of a node.
 
 use super::{HostContext, context, id, read, status, text, texts};
+use crate::protocol::kinds::{
+    MENU_BACKGROUND, MENU_DRIVES, MENU_FILES, MENU_FOLDERS, MENU_SIDEBAR, PROVIDE_FOLDERS, PROVIDER_ICON,
+    PROVIDER_PREVIEW, PROVIDER_PROPERTIES, PROVIDER_THUMBNAIL, PROVIDER_VIEWER,
+};
 use crate::protocol::{Action, Contribution, MENU_NODES, Provider};
 use filemar_plugin_api::abi::{
     DRIVE_ALL, FmDriveMenuItem, FmFileMenuItem, FmFileTypes, FmMenuEntry, FmNodeMenuItem, FmNodeSection,
-    FmPreviewProvider, FmPropertiesProvider, FmStatus, FmStr, FmStrList, MENU_BACKGROUND, MENU_DRIVES, MENU_FILES,
-    MENU_FOLDERS, MENU_SIDEBAR, PROVIDE_FOLDERS, PROVIDER_ICON, PROVIDER_PREVIEW, PROVIDER_PROPERTIES,
-    PROVIDER_THUMBNAIL, PROVIDER_VIEWER,
+    FmPreviewProvider, FmPropertiesProvider, FmStatus, FmStr, FmStrList,
 };
 use std::ffi::c_void;
 
@@ -151,7 +153,6 @@ unsafe fn provider(
             title: text(title)?.to_owned(),
             extensions,
             flags: if folders == 0 { 0 } else { PROVIDE_FOLDERS },
-            nodes: true,
         };
         context(host).contribute(&[], Contribution::Provider(provider))
     }

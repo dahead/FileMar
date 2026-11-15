@@ -1,7 +1,7 @@
-//! Nodes (API 0.9) in a compact form: every text of a list in one string, the nodes as fixed-size records pointing
-//! into it. The same form travels over the socket (no per-node allocation on either side) and is what filemar
-//! keeps for shown children. filemar also keeps the items of a path list of API 0.4 – 0.8 in it (nodes whose id
-//! is a real path).
+//! Nodes in a compact form: every text of a list in one string, the nodes as fixed-size records pointing into it.
+//! The same form travels over the socket (no per-node allocation on either side) and is what filemar keeps for
+//! shown children. A node that stands for a real file and was renamed in a list carries the file's new path as its
+//! id (`real_is_id`).
 
 use serde::{Deserialize, Serialize};
 

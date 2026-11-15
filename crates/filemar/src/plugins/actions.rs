@@ -9,8 +9,9 @@ use super::act_ops::file_operation;
 use super::notes::NoteLevel;
 use super::targets::recent_window;
 use crate::shared::Shared;
-use filemar_plugin_api::abi::{LOG_ERROR, LOG_WARN, PROGRESS_CANCELLABLE, PROGRESS_STATUS_BAR};
+use filemar_plugin_api::abi::{LOG_ERROR, LOG_WARN};
 use filemar_plugin_host::client::Action;
+use filemar_plugin_host::protocol::kinds::{PROGRESS_CANCELLABLE, PROGRESS_STATUS_BAR};
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
 
@@ -20,7 +21,7 @@ pub fn run(plugin: String, action: Action, cx: &mut App) {
         Action::Navigate { path, target, select } => on_window(cx, move |root, window, cx| {
             root.plugin_navigate(PathBuf::from(path), target, select, window, cx);
         }),
-        Action::Refresh(folder) => match filemar_core::virtual_folder::plugin_folder(std::path::Path::new(&folder)) {
+        Action::Refresh(folder) => match filemar_core::virtual_folder::vfs_level(std::path::Path::new(&folder)) {
             // A plugin's virtual folder is refreshed in every window; without an argument with every argument.
             Some(parts) => {
                 let all = parts.argument.is_empty();

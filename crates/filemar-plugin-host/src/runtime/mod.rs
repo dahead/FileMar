@@ -3,12 +3,12 @@
 mod ask;
 mod ask_file;
 mod canvas_events;
+mod copy;
 mod events;
 mod host_api;
 mod loader;
 mod nodes;
 mod pace;
-mod provide;
 mod pulse;
 mod surface_events;
 mod worker;
@@ -109,11 +109,9 @@ fn spawn_writer_within(mut send: impl Write + Send + 'static, limit: u32) -> io:
     Ok(tx)
 }
 
-/// What goes out instead of a message too large for a frame: an empty answer to a provider call (filemar uses its
-/// own), else a line in the plugin's log.
+/// What goes out instead of a message too large for a frame: a failed load, else a line in the plugin's log.
 fn refused(message: &FromHost, why: &str) -> Option<FromHost> {
     match message {
-        FromHost::Provided { call, .. } => Some(FromHost::Provided { call: *call, data: None }),
         FromHost::Loaded { plugin, .. } => Some(FromHost::Loaded { plugin: *plugin, result: Err(why.to_owned()) }),
         other => other.plugin().map(|plugin| {
             let text = format!("not sent to filemar: {why}");
@@ -166,10 +164,6 @@ pub fn serve(mut input: impl Read, out: Sender<FromHost>, loader: Loader) -> io:
                     worker.send(Job::Event(call, event));
                 }
                 None => drop(out.send(FromHost::Done { call, ok: false })),
-            },
-            ToHost::Provide { call, plugin, request } => match plugins.get(&plugin) {
-                Some(worker) => worker.send(Job::Provide(call, request)),
-                None => drop(out.send(FromHost::Provided { call, data: None })),
             },
             ToHost::Ask { call, plugin, ask } => match plugins.get(&plugin) {
                 Some(worker) => worker.send(Job::Ask(call, ask)),
@@ -228,8 +222,6 @@ mod node_ops_tests;
 #[cfg(test)]
 mod node_tests;
 #[cfg(test)]
-mod places_tests;
-#[cfg(test)]
 mod recut_tests;
 #[cfg(test)]
 mod stream_tests;
@@ -239,5 +231,3 @@ mod surface_tests;
 mod tests;
 #[cfg(test)]
 mod view_tests;
-#[cfg(test)]
-mod viewer_tests;

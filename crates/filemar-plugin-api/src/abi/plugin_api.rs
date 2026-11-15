@@ -14,21 +14,6 @@ pub struct FmPluginApi {
     pub invoke: unsafe extern "C" fn(plugin: *mut c_void, invocation: *const FmInvocation) -> FmStatus,
     /// Last call: stop the plugin's threads and free everything. The table is invalid afterwards.
     pub shutdown: unsafe extern "C" fn(plugin: *mut c_void),
-    /// Events of a plugin built for API 0.8: one it subscribed to ([`FmHostApi::subscribe`]) or the answer to a
-    /// dialog, file operation, progress or setting; may be null. Must return quickly.
-    pub event: Option<unsafe extern "C" fn(plugin: *mut c_void, event: *const FmEvent)>,
-    /// Asks one of the plugin's virtual folders ([`FmVirtualFolder`]) – and, a plugin built for API 0.8, one of
-    /// its providers ([`FmProvider`]) – for data: it hands the result to `sink` before it returns (or returns
-    /// without calling it: nothing to show). May be null when the plugin registers neither. A plugin of API 0.9
-    /// is asked about files with the functions of [`file`].
-    pub provide: Option<
-        unsafe extern "C" fn(
-            plugin: *mut c_void,
-            request: *const FmProvideRequest,
-            user: *mut c_void,
-            sink: FmProvideSink,
-        ) -> FmStatus,
-    >,
     // ---- Requests about nodes (API 0.9, [`request`]); each may be null ----
     /// The children of a container.
     pub children: Option<unsafe extern "C" fn(plugin: *mut c_void, request: *const FmChildrenRequest) -> FmStatus>,

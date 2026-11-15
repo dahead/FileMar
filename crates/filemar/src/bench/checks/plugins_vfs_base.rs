@@ -99,7 +99,7 @@ fn changed(v: &mut Vec<StepFn<State>>) {
     v.push(until(Duration::from_secs(5), |_, e| level(e).status == "v2"));
     v.push(frames(2));
     v.push(vfs(|_, e| {
-        let title = crate::plugins::virtual_folders::name(&at(&["watch"])).unwrap_or_default();
+        let title = crate::plugins::roots::name(&at(&["watch"])).unwrap_or_default();
         let (status, selected) = (level(e).status, e.list_names().2);
         let ok = status == "v2" && title == "Watched" && selected == ["w2"];
         e.check("A description changed in place reaches the shown level", ok, format!("{status} {title} {selected:?}"));

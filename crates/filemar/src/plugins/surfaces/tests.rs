@@ -49,7 +49,7 @@ fn folders_get_the_surfaces_for_folders_and_a_level_those_its_profile_names() {
         profile: "p".into(),
         ..VirtualFolder::default()
     };
-    crate::plugins::virtual_folders::add(PLUGIN, root).unwrap();
+    crate::plugins::roots::add(PLUGIN, root).unwrap();
     let level = filemar_core::chain::path::<&str>(PLUGIN, "r", &[]);
     let level = Path::new(&level);
     assert_eq!(view_ids(level), ["roots", "both"]);
@@ -66,6 +66,6 @@ fn folders_get_the_surfaces_for_folders_and_a_level_those_its_profile_names() {
     assert!(mine(view_ids(real)).is_empty());
     remove(PLUGIN, None);
     assert!(get(&Key { plugin: PLUGIN.into(), id: "pane".into() }).is_none());
-    crate::plugins::virtual_folders::remove(PLUGIN, None);
+    crate::plugins::roots::remove(PLUGIN, None);
     crate::plugins::vfs::profiles::remove(PLUGIN, None);
 }

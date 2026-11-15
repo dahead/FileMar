@@ -6,10 +6,10 @@ use super::registry::COMMAND_PREFIX;
 use crate::icons::IconSet;
 use filemar_platform::LocationKind;
 use filemar_plugin_api::abi::{
-    ALIGN_CENTER, ALIGN_RIGHT, COLUMN_FILTER, COLUMN_GROUP, COLUMN_SORT, DRIVE_FIXED, DRIVE_NETWORK, DRIVE_OPTICAL,
-    DRIVE_REMOVABLE, MARK_COLOR_NAME, MARK_TINT_ROW,
+    ALIGN_CENTER, ALIGN_RIGHT, DRIVE_FIXED, DRIVE_NETWORK, DRIVE_OPTICAL, DRIVE_REMOVABLE, MARK_COLOR_NAME,
+    MARK_TINT_ROW,
 };
-use filemar_plugin_host::client::{Column, Icon as IconData, Mark};
+use filemar_plugin_host::client::{Icon as IconData, Mark};
 use gpui::{Rgba, SharedString};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -22,7 +22,7 @@ pub enum CellAlign {
     Right,
 }
 
-/// A column of a running plugin.
+/// A field of a running plugin: a column where it has values or marks.
 #[derive(Clone, Debug)]
 pub struct PluginColumn {
     /// Unique in this process (never reused), so the header can name the column with a `Copy` value.
@@ -36,15 +36,12 @@ pub struct PluginColumn {
     /// Default width in points; 0: filemar's default.
     pub width: f32,
     pub align: CellAlign,
-    /// How its values are formatted and compared: `FIELD_TEXT` for a column of API 0.2 – 0.8, else the kind of
-    /// the field of API 0.9 it shows.
+    /// How its values are formatted and compared: the field's kind (`FIELD_*`).
     pub kind: u32,
-    /// "Sort by", "Group by" and a quick filter chip (API 0.4).
+    /// "Sort by", "Group by" and a quick filter chip.
     pub sort: bool,
     pub group: bool,
     pub filter: bool,
-    /// A field of API 0.9: its values are the nodes' own, in the containers whose profile lists it.
-    pub field: bool,
 }
 
 /// A mark of a running plugin.
@@ -128,11 +125,14 @@ pub fn drive_flag(kind: LocationKind) -> u32 {
 }
 
 impl ViewContributions {
-    pub fn add_column(&mut self, plugin: &str, c: Column) {
+    /// A field: a column in the containers whose profile lists it and in the folders where the plugin gave items
+    /// values or marks for it; sorting, grouping and its filter chip work on the values (or the marks).
+    pub fn add_field(&mut self, plugin: &str, field: filemar_plugin_host::client::Field) {
+        use filemar_plugin_api::abi::{FIELD_FILTER, FIELD_GROUP, FIELD_SORT};
         let mut columns: Vec<PluginColumn> =
-            self.columns.iter().filter(|x| !(x.plugin == plugin && x.id == c.id)).cloned().collect();
+            self.columns.iter().filter(|x| !(x.plugin == plugin && x.id == field.id)).cloned().collect();
         self.next_serial += 1;
-        let align = match c.align {
+        let align = match field.align {
             ALIGN_CENTER => CellAlign::Center,
             ALIGN_RIGHT => CellAlign::Right,
             _ => CellAlign::Left,
@@ -140,43 +140,19 @@ impl ViewContributions {
         columns.push(PluginColumn {
             serial: self.next_serial,
             plugin: plugin.to_owned(),
-            key: format!("{COMMAND_PREFIX}{plugin}.{}", c.id),
-            id: c.id,
-            title: c.title.into(),
-            description: c.description,
-            width: c.width as f32,
+            key: format!("{COMMAND_PREFIX}{plugin}.{}", field.id),
+            id: field.id,
+            title: field.title.into(),
+            description: field.description,
+            width: field.width as f32,
             align,
-            kind: filemar_plugin_api::abi::FIELD_TEXT,
-            sort: c.flags & COLUMN_SORT != 0,
-            group: c.flags & COLUMN_GROUP != 0,
-            filter: c.flags & COLUMN_FILTER != 0,
-            field: false,
+            kind: field.kind,
+            sort: field.flags & FIELD_SORT != 0,
+            group: field.flags & FIELD_GROUP != 0,
+            filter: field.flags & FIELD_FILTER != 0,
         });
         self.columns = columns.into();
         self.generation += 1;
-    }
-
-    /// A field of API 0.9: a column in the containers whose profile lists it; sorting, grouping and its filter
-    /// chip work on the nodes' values.
-    pub fn add_field(&mut self, plugin: &str, field: filemar_plugin_host::client::Field) {
-        use filemar_plugin_api::abi::{FIELD_FILTER, FIELD_GROUP, FIELD_SORT};
-        let (kind, flags) = (field.kind, field.flags);
-        let column = Column {
-            id: field.id,
-            title: field.title,
-            description: field.description,
-            width: field.width,
-            align: field.align,
-            flags: 0,
-        };
-        self.add_column(plugin, column);
-        let mut columns: Vec<PluginColumn> = self.columns.to_vec();
-        if let Some(added) = columns.last_mut() {
-            (added.kind, added.field) = (kind, true);
-            added.sort = flags & FIELD_SORT != 0;
-            (added.group, added.filter) = (flags & FIELD_GROUP != 0, flags & FIELD_FILTER != 0);
-        }
-        self.columns = columns.into();
     }
 
     pub fn add_mark(&mut self, plugin: &str, m: Mark) {
@@ -198,7 +174,7 @@ impl ViewContributions {
         self.generation += 1;
     }
 
-    /// The drives of the kinds `drive_kinds` (`DRIVE_*` flags) are shown with `plugin`'s icon `id` (API 0.9).
+    /// The drives of the kinds `drive_kinds` (`DRIVE_*` flags) are shown with `plugin`'s icon `id`.
     pub fn set_drive_icon(&mut self, plugin: &str, id: &str, drive_kinds: u32) {
         if let Some(icon) = self.icons.iter_mut().find(|i| i.plugin == plugin && i.id == id) {
             icon.drive_kinds = drive_kinds;
@@ -206,21 +182,21 @@ impl ViewContributions {
         }
     }
 
-    /// Takes an image of an icon: the icon's only one (`only`, a plugin of API 0.8), else one more of the icon it
-    /// has under that id. A malformed image (wrong pixel count) is dropped. The plugin's marks that show the icon
+    /// Takes an image of an icon: one more of the icon it has under that id (replacing the one of its size and
+    /// theme). A malformed image (wrong pixel count) is dropped. The plugin's marks that show the icon
     /// follow.
     pub fn add_icon(&mut self, plugin: &str, i: IconData) {
         let Some(image) = crate::icons::icon_from_rgba(i.width, i.height, i.rgba) else { return };
         let known = self.icons.iter_mut().find(|x| x.plugin == plugin && x.id == i.id);
         let icon = match known {
             Some(known) => {
-                known.icon = if i.only { IconSet::one(image, i.dark) } else { known.icon.with(image, i.dark) };
+                known.icon = known.icon.with(image, i.dark);
                 known.icon.clone()
             }
             None => {
                 let icon = IconSet::one(image, i.dark);
-                let (plugin, drive_kinds) = (plugin.to_owned(), i.drive_kinds);
-                self.icons.push(PluginIcon { plugin, id: i.id.clone(), icon: icon.clone(), drive_kinds });
+                let plugin = plugin.to_owned();
+                self.icons.push(PluginIcon { plugin, id: i.id.clone(), icon: icon.clone(), drive_kinds: 0 });
                 icon
             }
         };

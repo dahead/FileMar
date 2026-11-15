@@ -10,7 +10,7 @@ pub use cells::{ColumnValue, Value};
 
 use super::view::{PluginMark, ViewContributions};
 use crate::icons::IconSet;
-use filemar_plugin_host::client::{Cell, FolderData, FolderPart};
+use filemar_plugin_host::client::{Cell, FolderPart};
 use gpui::Rgba;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -188,38 +188,10 @@ impl FolderCache {
         self.folders.get(folder).map(|(marks, ..)| marks.clone())
     }
 
-    /// Takes `plugin`'s data of a folder, replacing its previous data there. Marks the plugin did not register are
-    /// left out.
-    pub fn set(&mut self, plugin: &str, mut data: FolderData, view: &ViewContributions) {
-        // In a level of a virtual file system entries are named by their addresses: kept as what follows the level
-        // (what lists look items up by); names that are no entries of the level name nothing.
-        if filemar_core::virtual_folder::vfs_level(Path::new(&data.folder)).is_some() {
-            let rest = |name: &mut String| match filemar_core::chain::rest(&data.folder, name) {
-                Some(rest) => {
-                    *name = rest.to_owned();
-                    true
-                }
-                None => false,
-            };
-            data.marks.retain_mut(|(name, _)| rest(name));
-            data.cells.retain_mut(|cell| rest(&mut cell.name));
-        }
-        let empty = PluginFolder {
-            plugin: plugin.to_owned(),
-            items: Arc::default(),
-            status: data.status,
-            icons: false,
-            tints: false,
-            mark_columns: Vec::new(),
-            cells: cells::by_column(data.cells),
-        };
-        let part = empty.with_marks(marks_by_item(plugin, data.marks, view));
-        self.store(PathBuf::from(data.folder), part);
-    }
-
-    /// Takes one part of `plugin`'s data of `folder` (API 0.9), replacing that part and keeping the others.
+    /// Takes one part of `plugin`'s data of `folder`, replacing that part and keeping the others. Marks the plugin
+    /// did not register are left out.
     pub fn update(&mut self, plugin: &str, folder: String, part: FolderPart, view: &ViewContributions) {
-        // As in `set`: nodes are named by what follows the level.
+        // In a level nodes are named by what follows the level (what lists look items up by).
         let level = filemar_core::virtual_folder::vfs_level(Path::new(&folder)).is_some();
         let named = |mut pairs: Vec<(String, String)>| {
             if level {
@@ -374,9 +346,18 @@ mod tests {
         view
     }
 
-    fn data(folder: &str, marks: &[(&str, &str)], status: &str) -> FolderData {
+    /// Sets `plugin`'s marks and status text of `folder`.
+    fn set(
+        cache: &mut FolderCache,
+        plugin: &str,
+        folder: &str,
+        marks: &[(&str, &str)],
+        status: &str,
+        view: &ViewContributions,
+    ) {
         let marks = marks.iter().map(|(n, m)| (n.to_string(), m.to_string())).collect();
-        FolderData { folder: folder.into(), marks, status: status.into(), cells: Vec::new() }
+        cache.update(plugin, folder.to_owned(), FolderPart::Marks(marks), view);
+        cache.update(plugin, folder.to_owned(), FolderPart::Status(status.to_owned()), view);
     }
 
     #[test]
@@ -405,8 +386,8 @@ mod tests {
     #[test]
     fn data_of_two_plugins_lives_side_by_side() {
         let (view, mut cache) = (view(), FolderCache::default());
-        cache.set("git", data("/w", &[("a.rs", "m"), ("b.rs", "unknown")], "Git: main"), &view);
-        cache.set("tags", data("/w", &[("b.rs", "red")], ""), &view);
+        set(&mut cache, "git", "/w", &[("a.rs", "m"), ("b.rs", "unknown")], "Git: main", &view);
+        set(&mut cache, "tags", "/w", &[("b.rs", "red")], "", &view);
         let marks = cache.get(Path::new("/w")).unwrap();
         assert_eq!(marks.marks("git", "c", "a.rs").next().map(|m| m.text.as_ref()), Some("M"));
         assert!(marks.marks("git", "c", "b.rs").next().is_none(), "an unknown mark is left out");
@@ -424,7 +405,7 @@ mod tests {
         let elsewhere = entry(&["b", "x.txt"]);
         let named = [(plain.as_str(), "red"), (deep.as_str(), "red"), (odd.as_str(), "red")];
         let other = [(elsewhere.as_str(), "red"), ("x.txt", "red")];
-        cache.set("tags", data(&level, &[named.as_slice(), other.as_slice()].concat(), ""), &view);
+        set(&mut cache, "tags", &level, &[named.as_slice(), other.as_slice()].concat(), "", &view);
         let marks = cache.get(Path::new(&level)).unwrap();
         let marked = |key: &str| marks.marks("tags", "c", key).next().is_some();
         // What a list looks an entry up by: what follows the level in its address.
@@ -448,7 +429,7 @@ mod tests {
     fn an_item_can_have_several_marks() {
         let (mut view, mut cache) = (view(), FolderCache::default());
         view.add_mark("tags", Mark { id: "blue".into(), column: "c".into(), text: "B".into(), ..Mark::default() });
-        cache.set("tags", data("/w", &[("a", "red"), ("a", "blue"), ("b", "blue"), ("a", "red")], ""), &view);
+        set(&mut cache, "tags", "/w", &[("a", "red"), ("a", "blue"), ("b", "blue"), ("a", "red")], "", &view);
         let marks = cache.get(Path::new("/w")).unwrap();
         let texts: Vec<&str> = marks.marks("tags", "c", "a").map(|m| m.text.as_ref()).collect();
         assert_eq!(texts, ["M", "B"], "in order, a repeated mark once");
@@ -461,9 +442,9 @@ mod tests {
     #[test]
     fn new_data_replaces_only_that_plugin() {
         let (view, mut cache) = (view(), FolderCache::default());
-        cache.set("git", data("/w", &[("a.rs", "m")], ""), &view);
-        cache.set("tags", data("/w", &[("b.rs", "red")], ""), &view);
-        cache.set("git", data("/w", &[], "Git: dev"), &view);
+        set(&mut cache, "git", "/w", &[("a.rs", "m")], "", &view);
+        set(&mut cache, "tags", "/w", &[("b.rs", "red")], "", &view);
+        set(&mut cache, "git", "/w", &[], "Git: dev", &view);
         let marks = cache.get(Path::new("/w")).unwrap();
         assert!(marks.has("git") && marks.marks("git", "c", "a.rs").next().is_none());
         assert!(marks.name_color("b.rs", true).is_some());
@@ -472,9 +453,9 @@ mod tests {
     #[test]
     fn clearing_and_removing_a_plugin() {
         let (view, mut cache) = (view(), FolderCache::default());
-        cache.set("git", data("/w", &[("a.rs", "m")], ""), &view);
-        cache.set("git", data("/x", &[("a.rs", "m")], ""), &view);
-        cache.set("tags", data("/x", &[("b.rs", "red")], ""), &view);
+        set(&mut cache, "git", "/w", &[("a.rs", "m")], "", &view);
+        set(&mut cache, "git", "/x", &[("a.rs", "m")], "", &view);
+        set(&mut cache, "tags", "/x", &[("b.rs", "red")], "", &view);
         let before = cache.generation;
         cache.clear("git", "/w");
         assert!(cache.get(Path::new("/w")).is_none() && cache.generation > before);
@@ -487,7 +468,7 @@ mod tests {
     fn the_cache_has_a_limit() {
         let (view, mut cache) = (view(), FolderCache::default());
         for i in 0..MAX_FOLDERS + 10 {
-            cache.set("git", data(&format!("/f{i}"), &[], ""), &view);
+            set(&mut cache, "git", &format!("/f{i}"), &[], "", &view);
         }
         assert_eq!(cache.folders.len(), MAX_FOLDERS);
         assert!(cache.get(Path::new("/f0")).is_none() && cache.get(Path::new("/f265")).is_some());

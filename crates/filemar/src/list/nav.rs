@@ -53,12 +53,11 @@ impl Snapshot {
     }
 }
 
-/// Whether the shown folder may be cached: real folders, and levels of virtual file systems whose plugin asks for
-/// it ([`VIRTUAL_CACHE`]); other plugin folders are read again each time.
+/// Whether the shown folder may be cached: real folders, and levels of plugins' roots whose plugin asks for it
+/// ([`VIRTUAL_CACHE`]); other levels are read again each time.
 fn cacheable(folder: &std::path::Path) -> bool {
-    match filemar_core::virtual_folder::plugin_folder(folder) {
-        Some(parts) if parts.chain => crate::plugins::virtual_folders::info(folder).is_some_and(|i| i.cache),
-        Some(_) => false,
+    match filemar_core::virtual_folder::vfs_level(folder) {
+        Some(_) => crate::plugins::roots::info(folder).is_some_and(|i| i.cache),
         None => true,
     }
 }
@@ -93,7 +92,7 @@ impl FileList {
         self.stale = false;
         self.rename = None;
         // A plugin's levels are named exactly (an SFTP server tells `A` from `a`).
-        let same = |s: &Snapshot| match filemar_core::virtual_folder::plugin_folder(&folder) {
+        let same = |s: &Snapshot| match filemar_core::virtual_folder::vfs_level(&folder) {
             Some(_) => s.folder == folder,
             None => case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()),
         };
@@ -200,7 +199,7 @@ impl FileList {
             return;
         }
         self.apply_plugin_defaults(cx);
-        let names: Vec<String> = if self.in_plugin_folder() {
+        let names: Vec<String> = if self.in_vfs_level() {
             Vec::new()
         } else {
             self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect()
@@ -303,9 +302,9 @@ impl FileList {
         }
         let reader = self.platform.dir_reader();
         let sorted = keep.then_some(self.sort);
-        let reason = self.plugin_reason();
+        let first = self.first_show();
         let query = self.nodes.query.clone();
-        self.loader = Some(Loader::start(self.folder.clone(), reader, self.wake.clone(), sorted, reason, query));
+        self.loader = Some(Loader::start(self.folder.clone(), reader, self.wake.clone(), sorted, first, query));
     }
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).

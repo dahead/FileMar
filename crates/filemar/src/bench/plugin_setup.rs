@@ -25,7 +25,7 @@ struct TestPlugin {
     name: &'static str,
     folder: &'static str,
     variable: &'static str,
-    /// The API minor its manifest declares: the fault plugin keeps the virtual folders of API 0.8 (no scheme).
+    /// The API minor its manifest declares.
     api_minor: u16,
     /// `process` of its manifest: the fixture runs in a host process of its own, the fault plugin in the shared one.
     process: &'static str,
@@ -37,7 +37,7 @@ const PLUGINS: [TestPlugin; 2] = [
         name: "Fault",
         folder: "fault-plugin",
         variable: "FILEMAR_BENCH_FAULT",
-        api_minor: filemar_plugin_api::abi::API_MINOR_MIN,
+        api_minor: filemar_plugin_api::abi::API_MINOR,
         process: "shared",
     },
     TestPlugin {

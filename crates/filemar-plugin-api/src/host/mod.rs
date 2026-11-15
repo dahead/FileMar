@@ -16,7 +16,6 @@ mod node;
 mod ops;
 mod ops_types;
 mod per_place;
-mod places;
 mod secrets;
 mod select;
 mod surface;
@@ -36,16 +35,14 @@ pub use job::JobShow;
 pub use ops_types::*;
 pub use per_place::{FileTypes, MenuPlace};
 pub use secrets::wipe;
-pub use select::{Select, SelectIn, SelectItems, SelectMode, SelectionInfo};
+pub use select::{SelectIn, SelectMode, SelectionInfo};
 pub use surface::{CanvasSurface, NodeLayout, NodeSurface, Surface, SurfaceContent, SurfacePlace, SurfaceTargets};
-pub use tabs::{TabAction, WindowAction};
+pub use tabs::WindowAction;
 pub use target::*;
 pub use types::*;
 pub use ui_types::*;
 
-use crate::abi::{
-    FmColumn, FmCommand, FmFolderData, FmHostApi, FmIcon, FmMark, FmMenuItem, FmStatus, FmStr, FmStrList,
-};
+use crate::abi::{FmCommand, FmHostApi, FmIcon, FmMark, FmStatus, FmStr};
 use std::path::PathBuf;
 
 /// Handle to filemar's plugin host, given to [`crate::Plugin::load`]. Cheap to copy and usable from any thread.
@@ -95,7 +92,7 @@ impl Host {
         self.log(LogLevel::Info, message);
     }
 
-    /// Registers a command (command palette, shortcuts; menu items and buttons run commands).
+    /// Registers a command (command palette, shortcuts; menu entries and buttons run commands).
     pub fn register_command(&self, command: &Command<'_>) -> Result<(), Error> {
         let raw = FmCommand {
             size: size_of::<FmCommand>(),
@@ -108,22 +105,7 @@ impl Host {
         check(unsafe { (self.api.register_command)(self.api.host, &raw) })
     }
 
-    /// Registers a context menu entry that runs one of this plugin's commands.
-    pub fn register_menu_item(&self, item: &MenuItem<'_>) -> Result<(), Error> {
-        let extensions: Vec<FmStr> = item.extensions.iter().map(|e| FmStr::new(e)).collect();
-        let raw = FmMenuItem {
-            size: size_of::<FmMenuItem>(),
-            id: FmStr::new(item.id),
-            command: FmStr::new(item.command),
-            targets: item.targets.0,
-            extensions: FmStrList::new(&extensions),
-            drive_kinds: item.drive_kinds.0,
-        };
-        // SAFETY: valid table; `raw`, `extensions` and the strings live for the call.
-        check(unsafe { (self.api.register_menu_item)(self.api.host, &raw) })
-    }
-
-    /// Removes a contribution by id; removing a command also removes the menu items that run it.
+    /// Removes a contribution by id; removing a command also removes the menu entries that run it.
     pub fn unregister(&self, id: &str) -> Result<(), Error> {
         // SAFETY: valid table; the string is borrowed for the call only.
         check(unsafe { (self.api.unregister)(self.api.host, FmStr::new(id)) })
@@ -152,24 +134,7 @@ impl Host {
         check(unsafe { (self.api.subscribe)(self.api.host, events.0) })
     }
 
-    /// Registers a column of the details view, shown in the folders the plugin sets data for.
-    pub fn register_column(&self, column: &Column<'_>) -> Result<(), Error> {
-        let raw = FmColumn {
-            size: size_of::<FmColumn>(),
-            id: FmStr::new(column.id),
-            title: FmStr::new(column.title),
-            description: FmStr::new(column.description),
-            width: column.width,
-            align: column.align as u32,
-            flags: (if column.sort { crate::abi::COLUMN_SORT } else { 0 })
-                | (if column.group { crate::abi::COLUMN_GROUP } else { 0 })
-                | (if column.filter { crate::abi::COLUMN_FILTER } else { 0 }),
-        };
-        // SAFETY: valid table; `raw` and its strings live for the call.
-        check(unsafe { (self.api.register_column)(self.api.host, &raw) })
-    }
-
-    /// Registers a mark for [`Host::set_folder_data`].
+    /// Registers a mark for [`Host::set_item_marks`].
     pub fn register_mark(&self, mark: &Mark<'_>) -> Result<(), Error> {
         let raw = FmMark {
             size: size_of::<FmMark>(),
@@ -200,24 +165,21 @@ impl Host {
             width: icon.width,
             height: icon.height,
             rgba: icon.rgba.as_ptr(),
-            drive_kinds: icon.drive_kinds.0,
             dark: u32::from(icon.dark),
         };
         // SAFETY: valid table; `raw`, the pixels (length checked above) and the strings live for the call.
         check(unsafe { (self.api.register_icon)(self.api.host, &raw) })
     }
 
-    /// Sets the plugin's data of one folder (marks of its items, cell texts, status bar text), replacing the
-    /// previous data of that folder. Callable from any thread, e.g. when a background job finished.
-    pub fn set_folder_data(&self, data: &FolderData<'_>) -> Result<(), Error> {
-        // SAFETY: valid table; the raw data, its lists and their strings live for the call.
-        check(data.with_raw(|raw| unsafe { (self.api.set_folder_data)(self.api.host, raw) }))
-    }
-
     /// Removes the plugin's data of `folder`; `None`: of every folder.
     pub fn clear_folder_data(&self, folder: Option<&str>) -> Result<(), Error> {
         // SAFETY: valid table; the string is borrowed for the call only.
         check(unsafe { (self.api.clear_folder_data)(self.api.host, FmStr::new(folder.unwrap_or(""))) })
+    }
+
+    /// The plugin's id (from its manifest).
+    pub fn plugin_id(&self) -> String {
+        self.host_string(self.api.plugin_id)
     }
 
     /// filemar's version (`"1.4.0"`).
@@ -236,27 +198,6 @@ impl Host {
     fn host_string(&self, f: unsafe extern "C" fn(*mut std::ffi::c_void) -> FmStr) -> String {
         // SAFETY: valid table; host strings live until `shutdown`, and we copy at once.
         unsafe { f(self.api.host).as_str() }.unwrap_or_default().to_owned()
-    }
-}
-
-impl FolderData<'_> {
-    /// Calls `f` with the raw data; everything it points to lives for the call.
-    pub(crate) fn with_raw<R>(&self, f: impl FnOnce(&FmFolderData) -> R) -> R {
-        let names: Vec<FmStr> = self.marks.iter().map(|m| FmStr::new(m.0)).collect();
-        let ids: Vec<FmStr> = self.marks.iter().map(|m| FmStr::new(m.1)).collect();
-        let cell_names: Vec<FmStr> = self.cells.iter().map(|c| FmStr::new(c.0)).collect();
-        let cell_columns: Vec<FmStr> = self.cells.iter().map(|c| FmStr::new(c.1)).collect();
-        let cell_texts: Vec<FmStr> = self.cells.iter().map(|c| FmStr::new(c.2)).collect();
-        f(&FmFolderData {
-            size: size_of::<FmFolderData>(),
-            folder: FmStr::new(self.folder),
-            names: FmStrList::new(&names),
-            marks: FmStrList::new(&ids),
-            status: FmStr::new(self.status),
-            cell_names: FmStrList::new(&cell_names),
-            cell_columns: FmStrList::new(&cell_columns),
-            cell_texts: FmStrList::new(&cell_texts),
-        })
     }
 }
 

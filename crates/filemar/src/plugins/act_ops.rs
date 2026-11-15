@@ -14,17 +14,19 @@ use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_plugin_api::abi::{
     ARCHIVE_LEVEL_DEFAULT, ARCHIVE_TAR, ARCHIVE_TAR_GZ, ARCHIVE_TAR_XZ, ARCHIVE_ZIP, ATTR_HIDDEN, ATTR_READONLY,
-    ATTR_TIME_KEEP, CONFLICT_KEEP_BOTH, CONFLICT_REPLACE, CONFLICT_SKIP, OP_COMPRESS, OP_COPY, OP_COPY_AS, OP_DELETE,
-    OP_EMPTY_TRASH, OP_EXTRACT, OP_LINK, OP_MOVE, OP_NEW_FILE, OP_NEW_FOLDER, OP_RENAME, OP_RENAME_MANY, OP_RESTORE,
-    OP_SET_ATTRIBUTES, OP_SYMLINK, OP_TRASH, OPF_SELECT, RESULT_CANCELLED, RESULT_FAILED,
+    ATTR_TIME_KEEP, CONFLICT_KEEP_BOTH, CONFLICT_REPLACE, CONFLICT_SKIP, OPF_SELECT, RESULT_CANCELLED, RESULT_FAILED,
 };
 use filemar_plugin_host::client::{Attributes, Event, FileOperation};
+use filemar_plugin_host::protocol::kinds::{
+    OP_COMPRESS, OP_COPY, OP_COPY_AS, OP_DELETE, OP_EMPTY_TRASH, OP_EXTRACT, OP_LINK, OP_MOVE, OP_NEW_FILE,
+    OP_NEW_FOLDER, OP_RENAME, OP_RENAME_MANY, OP_RESTORE, OP_SET_ATTRIBUTES, OP_SYMLINK, OP_TRASH,
+};
 use gpui::{App, AppContext as _};
 use std::path::PathBuf;
 
 /// Tells `plugin` how its operation `id` ended.
 fn operation_ended(plugin: &str, id: u64, result: u32, text: String, cx: &App) {
-    Shared::get(cx).plugins.send_event(plugin, Event::Operation { id, result, text });
+    Shared::get(cx).plugins.send_event(plugin, Event::JobEnded { job: id, result, errors: text });
 }
 
 pub(super) fn file_operation(plugin: String, op: FileOperation, cx: &mut App) {

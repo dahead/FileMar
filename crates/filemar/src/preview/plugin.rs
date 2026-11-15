@@ -5,10 +5,11 @@ use super::doc::{DocBuilder, LineStyle, TextDoc, Tok};
 use super::load::{Loaded, image_loaded};
 use crate::plugins::providers;
 use filemar_plugin_api::abi::{
-    LINE_BULLET, LINE_CODE, LINE_HEADING, LINE_MONO, LINE_QUOTE, PROVIDER_PREVIEW, SPAN_ACCENT, SPAN_CODE,
-    SPAN_COMMENT, SPAN_KEYWORD, SPAN_NUMBER, SPAN_SECONDARY, SPAN_STRING,
+    LINE_BULLET, LINE_CODE, LINE_HEADING, LINE_MONO, LINE_QUOTE, SPAN_ACCENT, SPAN_CODE, SPAN_COMMENT, SPAN_KEYWORD,
+    SPAN_NUMBER, SPAN_SECONDARY, SPAN_STRING,
 };
 use filemar_plugin_host::client::{Answer, DocLine};
+use filemar_plugin_host::protocol::kinds::PROVIDER_PREVIEW;
 
 /// The plugin's preview of the file, folder or node, if a plugin provides one for its type and hands one over;
 /// `stop`: the selection moved on.

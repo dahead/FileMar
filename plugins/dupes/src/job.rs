@@ -1,4 +1,4 @@
-//! A search on its own thread: the progress in the status bar (cancellable), the result stored, the virtual folder
+//! A search on its own thread: the progress in the status bar (cancellable), the result stored, the result root
 //! shown – its tab activated when one shows it, else in a new tab – and the status bar saying what was found.
 
 use crate::saved::Saved;

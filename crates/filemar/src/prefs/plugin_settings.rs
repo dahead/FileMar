@@ -11,8 +11,9 @@ use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::{InputEvent, TextInput, checkbox, text_field};
 use filemar_core::i18n::t;
 use filemar_core::tf;
-use filemar_plugin_api::abi::{SETTING_BOOL, SETTING_CHOICE, SETTING_NUMBER};
+
 use filemar_plugin_host::client::Setting;
+use filemar_plugin_host::protocol::kinds::{SETTING_BOOL, SETTING_CHOICE, SETTING_NUMBER};
 use gpui::{
     App, AppContext as _, BorrowAppContext as _, Context, Entity, FontWeight, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,

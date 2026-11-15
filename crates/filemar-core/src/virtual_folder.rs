@@ -1,7 +1,7 @@
 //! Folders that are not folders on disk: "This PC" (the drives, `::ThisPC`), the recycle bin / trash
 //! (`::Trash`, listed by the file list itself; its items carry their real paths) and a server's share list
-//! (`\\server`) and plugins' virtual folders (`::Plugin:<plugin>/<folder>[/<argument>]`, listed by the plugin; their
-//! items carry their real paths). The platform's [`crate::dir_reader::DirReader`] lists This PC and share lists; their items are
+//! (`\\server`) and the levels of plugins' roots (`::Vfs:<plugin>/<root>/<chain>`, listed by the plugin; see
+//! [`crate::chain`]). The platform's [`crate::dir_reader::DirReader`] lists This PC and share lists; their items are
 //! named so that `folder.join(name)` is the item's real path (a drive root is absolute, so it replaces
 //! `::ThisPC`; a share name below `\\server` gives `\\server\share`). Nothing can be created, renamed or pasted in
 //! them.
@@ -27,39 +27,26 @@ pub fn mount_device(path: &Path) -> Option<&str> {
     path.to_str()?.strip_prefix(MOUNT_PREFIX)
 }
 
-/// Prefix of a plugin's virtual folder (`::Plugin:tags/tag/Red`).
-pub const PLUGIN_PREFIX: &str = "::Plugin:";
-
-/// Prefix of a level of a plugin's virtual file system (API 0.9, [`crate::chain`]): `::Vfs:sftp/remote/home`.
+/// Prefix of a level of a plugin's root ([`crate::chain`]): `::Vfs:sftp/remote/home`.
 pub const VFS_PREFIX: &str = "::Vfs:";
 
-/// The parts of a plugin's virtual folder path.
+/// The parts of the path of a level of a plugin's root.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PluginFolder<'a> {
     pub plugin: &'a str,
+    /// The root's id.
     pub folder: &'a str,
-    /// Everything after the folder id and `/`; may be empty. For a virtual file system the escaped chain of
-    /// segments ([`crate::chain::segments`]).
+    /// Everything after the root's id and `/`: the escaped chain of segments ([`crate::chain::segments`]); empty
+    /// for the root itself.
     pub argument: &'a str,
-    /// A level of a virtual file system ([`VFS_PREFIX`]); else a folder of API 0.4–0.8 with a plain argument.
-    pub chain: bool,
 }
 
-/// The plugin, folder id and argument of a plugin's virtual folder path (either kind).
-pub fn plugin_folder(path: &Path) -> Option<PluginFolder<'_>> {
-    let s = path.to_str()?;
-    let (rest, chain) = match s.strip_prefix(PLUGIN_PREFIX) {
-        Some(rest) => (rest, false),
-        None => (s.strip_prefix(VFS_PREFIX)?, true),
-    };
+/// The plugin, root and chain of the level of a plugin's root that `path` names.
+pub fn vfs_level(path: &Path) -> Option<PluginFolder<'_>> {
+    let rest = path.to_str()?.strip_prefix(VFS_PREFIX)?;
     let (plugin, rest) = rest.split_once('/')?;
     let (folder, argument) = rest.split_once(['/', '\\']).unwrap_or((rest, ""));
-    (!plugin.is_empty() && !folder.is_empty()).then_some(PluginFolder { plugin, folder, argument, chain })
-}
-
-/// The level of a virtual file system that `path` names (API 0.9), not a folder of API 0.4–0.8.
-pub fn vfs_level(path: &Path) -> Option<PluginFolder<'_>> {
-    plugin_folder(path).filter(|p| p.chain)
+    (!plugin.is_empty() && !folder.is_empty()).then_some(PluginFolder { plugin, folder, argument })
 }
 
 /// Whether `path` is "This PC".
@@ -82,7 +69,7 @@ pub fn is_virtual(path: &Path) -> bool {
         || is_trash(path)
         || mount_device(path).is_some()
         || server_root(path).is_some()
-        || plugin_folder(path).is_some()
+        || vfs_level(path).is_some()
 }
 
 /// The folder "Up" leads to: the parent folder; from a share its server's share list; from a drive root or the
@@ -161,15 +148,11 @@ mod tests {
     }
 
     #[test]
-    fn plugin_folders_split_into_their_parts() {
-        let parts = plugin_folder(Path::new("::Plugin:tags/tag/Work/2026"));
-        assert_eq!(parts, Some(PluginFolder { plugin: "tags", folder: "tag", argument: "Work/2026", chain: false }));
-    }
-
-    #[test]
-    fn a_plugin_folder_without_argument_has_an_empty_one() {
-        let parts = plugin_folder(Path::new("::Plugin:tags/all"));
-        assert_eq!(parts.map(|p| p.argument), Some(""));
+    fn levels_split_into_their_parts() {
+        let parts = vfs_level(Path::new("::Vfs:tags/tag/Work/2026"));
+        assert_eq!(parts, Some(PluginFolder { plugin: "tags", folder: "tag", argument: "Work/2026" }));
+        assert_eq!(vfs_level(Path::new("::Vfs:tags/all")).map(|p| p.argument), Some(""));
+        assert_eq!(vfs_level(Path::new("::Plugin:tags/all")), None);
     }
 
     #[test]

@@ -73,6 +73,6 @@ pub fn operation(host: Host, f: &[&str]) -> Answer {
         "attributes" => FileOperation::SetAttributes { sources: after(2), attributes },
         other => return Err(format!("unknown operation {other}")),
     };
-    let id = host.file_operation(&op, &options).map_err(|e| e.to_string())?;
-    Ok((id.0.to_string(), Vec::new()))
+    let job = host.operation(&op, &options).map_err(|e| e.to_string())?;
+    Ok((job.to_string(), Vec::new()))
 }

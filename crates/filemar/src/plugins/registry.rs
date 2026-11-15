@@ -3,8 +3,8 @@
 
 use crate::commands::key::KeyboardShortcut;
 use crate::commands::{alias_command, keymap};
-use filemar_plugin_api::abi::{MENU_BACKGROUND, MENU_DRIVES, MENU_FILES, MENU_FOLDERS, MENU_OWN_ENTRIES, MENU_SIDEBAR};
 use filemar_plugin_host::client::{Contribution, MENU_DROPDOWN, MENU_NODES};
+use filemar_plugin_host::protocol::kinds::{MENU_BACKGROUND, MENU_DRIVES, MENU_FILES, MENU_FOLDERS, MENU_SIDEBAR};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -64,8 +64,6 @@ pub enum MenuTarget<'a> {
     Drive(u32),
     /// Another navigation pane entry.
     Sidebar,
-    /// An entry of this plugin's own navigation pane section.
-    OwnEntry(&'a str),
     /// Nodes of the plugin `plugin` (selected in a list, or one in the navigation pane) with the ids of their
     /// node types.
     Nodes { plugin: &'a str, types: &'a [&'a str] },
@@ -200,7 +198,6 @@ impl PluginMenuItem {
                 self.targets & MENU_DRIVES != 0 && (self.drive_kinds == 0 || self.drive_kinds & kind != 0)
             }
             MenuTarget::Sidebar => self.targets & MENU_SIDEBAR != 0,
-            MenuTarget::OwnEntry(plugin) => self.targets & MENU_OWN_ENTRIES != 0 && self.plugin == plugin,
             MenuTarget::Nodes { plugin, types } => {
                 let takes = |t: &&str| self.node_types.is_empty() || self.node_types.iter().any(|x| x == t);
                 self.targets & MENU_NODES != 0 && self.plugin == plugin && !types.is_empty() && types.iter().all(takes)

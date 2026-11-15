@@ -117,7 +117,7 @@ impl FileList {
 
     /// What plugins name item `item` by in their folder data: its name, in a plugin's virtual folder its path.
     pub(super) fn plugin_key(&self, item: u32) -> Cow<'_, str> {
-        key_of(&self.listing, &self.level, self.in_plugin_folder(), item)
+        key_of(&self.listing, &self.level, self.in_vfs_level(), item)
     }
 
     /// Sorts `order` by the plugin column, if the list is sorted by one; true when it did.
@@ -220,16 +220,11 @@ impl FileList {
 }
 
 impl FileList {
-    /// Whether the plugin column has values in the shown folder (its sort, group and filter entries apply here): a
-    /// field where the shown container's profile lists it or its plugin gave items of the folder values for it,
-    /// another column where its plugin has data for the folder.
+    /// Whether the plugin's field has values in the shown folder (its sort, group and filter entries apply here):
+    /// the shown container's profile lists it, or its plugin gave items of the folder values or marks for it.
     pub fn has_plugin_column(&self, column: &crate::plugins::view::PluginColumn) -> bool {
         let marks = self.plugins.marks.as_ref();
-        if column.field {
-            return self.shows_field(&column.plugin, &column.id)
-                || marks.is_some_and(|m| m.uses(&column.plugin, &column.id));
-        }
-        marks.is_some_and(|m| m.has(&column.plugin))
+        self.shows_field(&column.plugin, &column.id) || marks.is_some_and(|m| m.uses(&column.plugin, &column.id))
     }
 
     /// The values of a plugin column the shown folder's items have, with their counts (a filter chip's choices).

@@ -429,7 +429,7 @@ fn read_node_page(path: &Path, all: &[PathBuf], generation: u64, control: &Contr
     if control.is_cancelled() {
         return;
     }
-    let about = crate::plugins::providers::About { path, ext: &subject.ext, dir: stat.is_container(), node: true };
+    let about = crate::plugins::providers::About { path, ext: &subject.ext, dir: stat.is_container() };
     let sections = crate::plugins::providers::properties(&about, all, &stop);
     if !sections.is_empty() {
         send(PageMsg::Plugins(sections));

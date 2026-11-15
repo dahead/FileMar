@@ -136,10 +136,9 @@ fn a_stopped_host_process_turns_off_its_plugins_only() {
 
 #[test]
 fn a_disabled_plugin_leaves_no_columns_marks_or_folder_data() {
-    use filemar_plugin_host::client::{Column, FolderData, Mark};
+    use filemar_plugin_host::client::{Field, FolderPart, Mark};
     let mut p = plugins(&["git"]);
-    let column =
-        Column { id: "state".into(), title: "Git".into(), description: String::new(), width: 0, align: 1, flags: 0 };
+    let field = Field { id: "state".into(), title: "Git".into(), align: 1, ..Field::default() };
     let mark = Mark {
         id: "m".into(),
         column: "state".into(),
@@ -150,13 +149,12 @@ fn a_disabled_plugin_leaves_no_columns_marks_or_folder_data() {
         flags: 0,
         ..Mark::default()
     };
-    for contribution in [Contribution::Column(column), Contribution::Mark(mark)] {
-        assert_eq!(p.apply(HostEvent::Contributed { plugin: "git".into(), contribution }), Some(Notice::Repaint));
+    for contribution in [Contribution::Field(field), Contribution::Mark(mark)] {
+        assert!(p.apply(HostEvent::Contributed { plugin: "git".into(), contribution }).is_some());
     }
     p.apply(HostEvent::Subscribed { plugin: "git".into(), events: filemar_plugin_api::abi::EVENT_FOLDER });
-    let marks = vec![("a.rs".into(), "m".into())];
-    let data = FolderData { folder: "/w".into(), marks, status: "Git: main".into(), cells: Vec::new() };
-    p.apply(HostEvent::FolderData { plugin: "git".into(), data });
+    let part = FolderPart::Marks(vec![("a.rs".into(), "m".into())]);
+    p.apply(HostEvent::FolderPart { plugin: "git".into(), folder: "/w".into(), part });
     let marks = p.folders.get(Path::new("/w")).expect("folder data");
     assert_eq!(marks.marks("git", "state", "a.rs").next().map(|m| m.label.as_ref()), Some("Modified"));
     assert_eq!(p.view.subscribers(filemar_plugin_api::abi::EVENT_FOLDER).collect::<Vec<_>>(), ["git"]);
@@ -253,24 +251,20 @@ fn ui_contributions_settings_and_progress_go_with_their_plugin() {
 
 #[test]
 fn large_folder_data_no_list_shows_is_dropped() {
-    use filemar_plugin_host::client::{Cell, FolderData};
+    use filemar_plugin_host::client::FolderPart;
     let mut p = plugins(&["a"]);
     let data = |folder: &str, n: usize| {
-        let cell = |i: usize| Cell { name: format!("f{i}"), column: "c".into(), text: "X".into() };
-        FolderData {
-            folder: folder.into(),
-            marks: Vec::new(),
-            status: String::new(),
-            cells: (0..n).map(cell).collect(),
-        }
+        let values = (0..n).map(|i| (format!("f{i}"), "X".to_owned())).collect();
+        let part = FolderPart::Values { field: "c".into(), values };
+        HostEvent::FolderPart { plugin: "a".into(), folder: folder.into(), part }
     };
-    p.apply(HostEvent::FolderData { plugin: "a".into(), data: data("/shown", 30_000) });
+    p.apply(data("/shown", 30_000));
     let shown = p.folders.get(Path::new("/shown")).expect("set");
-    p.apply(HostEvent::FolderData { plugin: "a".into(), data: data("/big", 30_000) });
-    p.apply(HostEvent::FolderData { plugin: "a".into(), data: data("/small", 10) });
+    p.apply(data("/big", 30_000));
+    p.apply(data("/small", 10));
     assert!(p.folders.get(Path::new("/big")).is_some(), "just set: a list may not have taken it yet");
     p.folders.age(std::time::Duration::from_secs(3));
-    p.apply(HostEvent::FolderData { plugin: "a".into(), data: data("/small", 10) });
+    p.apply(data("/small", 10));
     assert!(p.folders.get(Path::new("/big")).is_none(), "no list holds it and it is large");
     assert!(p.folders.get(Path::new("/small")).is_some());
     assert!(p.folders.get(Path::new("/shown")).is_some(), "a list holds it");

@@ -161,7 +161,7 @@ fn read_children(plugin: &str, path: &str, profile: &str, refresh: bool) -> Opti
     loop {
         let msg = match read.next(POLL) {
             Ok(msg) => msg,
-            Err(RecvTimeoutError::Timeout) if crate::plugins::virtual_folders::info(node).is_some() => continue,
+            Err(RecvTimeoutError::Timeout) if crate::plugins::roots::info(node).is_some() => continue,
             Err(_) => return None,
         };
         let JobMsg::Answer { answer, done } = &*msg else { continue };

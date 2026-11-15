@@ -79,12 +79,12 @@ impl Task {
             return None;
         }
         self.progress_sent = Some((now, moved));
-        let event = Event::OperationProgress {
-            id: owner.id,
+        let event = Event::JobProgress {
+            job: owner.id,
             fraction,
-            text: s.current.to_string_lossy().into_owned(),
-            done_bytes: s.done_bytes,
-            total_bytes: s.total_bytes,
+            item: s.current.to_string_lossy().into_owned(),
+            done: s.done_bytes,
+            total: s.total_bytes,
         };
         Some((owner.plugin.clone(), event))
     }

@@ -1,11 +1,11 @@
-//! Events filemar sends the plugins (API 0.3): ended file operations, the theme and language, selection and tab
-//! changes of the windows, cancelled progress cards, changed settings and the exit. Frequent events (folders,
+//! Events filemar sends the plugins: the progress and the end of their file operations, the theme and language,
+//! selection and tab changes of the windows, cancelled work, changed settings and the exit. Frequent events (folders,
 //! selection, tabs) only go to the plugins that subscribed to them; theme, language and exit go to every plugin,
 //! so the host keeps them up to date.
 
 use crate::shared::Shared;
 use crate::theme::Palette;
-use filemar_plugin_api::abi::{APP_EXITING, EVENT_OPERATION_PROGRESS, EVENT_SELECTION, EVENT_TAB};
+use filemar_plugin_api::abi::{APP_EXITING, EVENT_JOB_PROGRESS, EVENT_SELECTION, EVENT_TAB};
 use filemar_plugin_host::client::{Event, Theme};
 use gpui::{App, BorrowAppContext as _, Rgba};
 
@@ -23,7 +23,7 @@ pub fn operations_ended(cx: &mut App) {
     });
     let plugins = &Shared::get(cx).plugins;
     for (plugin, event) in progress {
-        if plugins.view.subscribers(EVENT_OPERATION_PROGRESS).any(|p| p == plugin) {
+        if plugins.view.subscribers(EVENT_JOB_PROGRESS).any(|p| p == plugin) {
             plugins.send_event(&plugin, event);
         }
     }
@@ -33,7 +33,7 @@ pub fn operations_ended(cx: &mut App) {
     let mut selects = Vec::new();
     for ended in ended {
         let (owner, result, text) = (ended.owner, ended.result, ended.text);
-        plugins.send_event(&owner.plugin, Event::Operation { id: owner.id, result, text });
+        plugins.send_event(&owner.plugin, Event::JobEnded { job: owner.id, result, errors: text });
         if let Some(list) = owner.select.filter(|_| !ended.paths.is_empty()) {
             selects.push((list, ended.paths));
         }
@@ -133,7 +133,7 @@ impl super::Plugins {
         if plugin == super::waits::KEY {
             super::waits::cancel(id);
         } else {
-            self.send_event(plugin, Event::ProgressCancelled(id));
+            self.send_event(plugin, Event::JobCancelled(id));
         }
     }
 

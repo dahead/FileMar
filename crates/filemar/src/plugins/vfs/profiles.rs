@@ -57,7 +57,7 @@ pub fn names_background(plugin: &str, id: &str) -> bool {
 pub fn of_level_named(path: &Path, named: &str) -> Option<Arc<Profile>> {
     let level = virtual_folder::vfs_level(path)?;
     let own = (!named.is_empty()).then(|| get(level.plugin, named)).flatten();
-    own.or_else(|| get(level.plugin, &super::super::virtual_folders::profile_id(path)?))
+    own.or_else(|| get(level.plugin, &super::super::roots::profile_id(path)?))
 }
 
 /// The profile of the level `path` as its plugin last described it.
@@ -84,7 +84,7 @@ mod tests {
             profile: "plain".into(),
             ..VirtualFolder::default()
         };
-        super::super::super::virtual_folders::add("profiles-test", folder).unwrap();
+        super::super::super::roots::add("profiles-test", folder).unwrap();
         let path = filemar_core::chain::path("profiles-test", "f", &["a"]);
         let columns = |named: &str| of_level_named(Path::new(&path), named).map(|p| p.fields.clone());
         assert_eq!(columns(""), Some(vec!["name".to_owned()]));
@@ -102,7 +102,7 @@ mod tests {
         assert_eq!(columns("table"), Some(vec!["name".to_owned()]));
         remove("profiles-test", None);
         assert_eq!(columns(""), None);
-        super::super::super::virtual_folders::remove("profiles-test", None);
+        super::super::super::roots::remove("profiles-test", None);
         super::super::levels::forget("profiles-test");
     }
 }

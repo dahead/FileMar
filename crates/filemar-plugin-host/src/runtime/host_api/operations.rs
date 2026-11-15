@@ -4,12 +4,14 @@
 use super::job_start::Started;
 use super::ops::{check, send};
 use super::{HostContext, context, list_ref_value, read, required_texts, status, text, texts, write_out};
+use crate::protocol::kinds::{
+    OP_COMPRESS, OP_COPY, OP_COPY_AS, OP_DELETE, OP_EMPTY_TRASH, OP_EXTRACT, OP_LINK, OP_MOVE, OP_NEW_FILE,
+    OP_NEW_FOLDER, OP_RENAME_MANY, OP_RESTORE, OP_SET_ATTRIBUTES, OP_SYMLINK, OP_TRASH,
+};
 use crate::protocol::{Attributes, FileOperation};
 use filemar_plugin_api::abi::{
     CONFLICT_ASK, FmCompress, FmCopyAs, FmCreate, FmExtract, FmLink, FmListRef, FmOperationOptions, FmRemove, FmRename,
-    FmRestore, FmSetAttributes, FmStatus, FmTransfer, OP_COMPRESS, OP_COPY, OP_COPY_AS, OP_DELETE, OP_EMPTY_TRASH,
-    OP_EXTRACT, OP_LINK, OP_MOVE, OP_NEW_FILE, OP_NEW_FOLDER, OP_RENAME_MANY, OP_RESTORE, OP_SET_ATTRIBUTES,
-    OP_SYMLINK, OP_TRASH,
+    FmRestore, FmSetAttributes, FmStatus, FmTransfer,
 };
 use std::ffi::c_void;
 

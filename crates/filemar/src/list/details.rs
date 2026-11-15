@@ -129,7 +129,7 @@ fn plugin_cell(
     }
     let Some(column) = list.header.plugin(serial) else { return };
     let Some(marks) = list.plugins.marks.as_ref() else { return };
-    let in_plugin = list.in_plugin_folder();
+    let in_plugin = list.in_vfs_level();
     let key = super::plugin_order::key_of(&list.listing, &list.level, in_plugin, item);
     if let Some(text) = marks.cell(&column.plugin, &column.id, &key) {
         let (pos, align) = at(column.align);

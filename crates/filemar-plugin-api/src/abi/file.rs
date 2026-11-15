@@ -1,5 +1,6 @@
-//! Requests about files (API 0.9): what filemar asks a plugin about the files of the types its providers
-//! ([`super::FmProvider`]) are registered for, and how the plugin answers.
+//! Requests about files: what filemar asks a plugin about the files of the types its providers
+//! ([`super::FmFileTypes`], [`super::FmPreviewProvider`], [`super::FmPropertiesProvider`]) are registered for, and
+//! how the plugin answers.
 //!
 //! As the requests about nodes, each is a function of its own in the plugin's table ([`super::FmPluginApi`]) with a
 //! struct of its own, and each is a **job**: the plugin answers it with the host's answer function for that
@@ -27,8 +28,6 @@
 //! thumbnails and text viewer work on what the node holds; the Properties of a node show what it has – its label,
 //! the label of its type, its address and its values under the titles of their fields – and below that the
 //! sections of the providers.
-//!
-//! A plugin built for API 0.8 is asked the same through [`super::FmPluginApi::provide`], about real files only.
 
 use super::{FmDocLine, FmStr, FmStrList};
 

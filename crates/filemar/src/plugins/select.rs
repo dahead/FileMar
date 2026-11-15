@@ -4,11 +4,9 @@
 use super::targets::window_of;
 use crate::list::select_paths::{SelectAnswer, SelectRequest, SelectWhat};
 use crate::list::selection::SelectMode;
-use filemar_plugin_api::abi::{
-    SELECT_ADD, SELECT_ALL, SELECT_INVERT, SELECT_NONE, SELECT_PATHS, SELECT_PATTERN, SELECT_REMOVE, SELECT_REPLACE,
-    SELECT_TOGGLE,
-};
+use filemar_plugin_api::abi::{SELECT_ADD, SELECT_REMOVE, SELECT_REPLACE, SELECT_TOGGLE};
 use filemar_plugin_host::client::{ListRef, QueryId, Replier, Reply, Select};
+use filemar_plugin_host::protocol::kinds::{SELECT_ALL, SELECT_INVERT, SELECT_NONE, SELECT_PATHS, SELECT_PATTERN};
 use gpui::App;
 
 /// Answers a `Query::Select`, now or when the list's load is done.

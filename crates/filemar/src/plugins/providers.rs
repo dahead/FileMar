@@ -5,10 +5,11 @@
 //! was found not to respond (it does not answer the heartbeat).
 
 use super::waits;
-use filemar_plugin_api::abi::{
+
+use filemar_plugin_host::client::{Answer, FileAsk, JobControl, JobMsg, Provider, ProviderClient};
+use filemar_plugin_host::protocol::kinds::{
     PROVIDE_FOLDERS, PROVIDER_ICON, PROVIDER_PREVIEW, PROVIDER_PROPERTIES, PROVIDER_THUMBNAIL, PROVIDER_VIEWER,
 };
-use filemar_plugin_host::client::{Answer, FileAsk, JobControl, JobMsg, Provider, ProviderClient};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{PoisonError, RwLock};
@@ -69,8 +70,8 @@ pub fn remove(plugin: &str, ids: Option<&[String]>) -> bool {
 }
 
 /// What a request is about: a real file or folder, or a node with contents. A node is asked about by the rule
-/// for real files – the provider is found by the extension of the node's label – and only of plugins of API 0.9,
-/// which read what it holds with the host's `read`.
+/// for real files – the provider is found by the extension of the node's label – and the plugin reads what it holds
+/// with the host's `read`.
 #[derive(Clone, Copy, Debug)]
 pub struct About<'a> {
     /// The full path of the file, or the path of the node.
@@ -78,16 +79,15 @@ pub struct About<'a> {
     /// Lowercase, without the dot: of the file's name, or of the node's label.
     pub ext: &'a str,
     pub dir: bool,
-    pub node: bool,
 }
 
 impl<'a> About<'a> {
     pub fn file(path: &'a Path, ext: &'a str, dir: bool) -> About<'a> {
-        About { path, ext, dir, node: false }
+        About { path, ext, dir }
     }
 
     pub fn node(path: &'a Path, ext: &'a str) -> About<'a> {
-        About { path, ext, dir: false, node: true }
+        About { path, ext, dir: false }
     }
 
     fn text(&self) -> String {
@@ -104,7 +104,6 @@ const POLL: Duration = Duration::from_millis(50);
 
 fn applies(p: &Provider, kind: u32, about: &About) -> bool {
     p.kind == kind
-        && (p.nodes || !about.node)
         && if about.dir {
             p.flags & PROVIDE_FOLDERS != 0
         } else {
@@ -271,9 +270,8 @@ mod tests {
                 && applies(&all, PROVIDER_PROPERTIES, &file("rs", false))
         );
         assert!(!applies(&all, PROVIDER_ICON, &file("rs", false)));
-        // A node is asked about by the extension of its label, of plugins of API 0.9 only.
-        let node = About::node(Path::new("::Plugin:p/r/x"), "md");
-        assert!(!applies(&md, PROVIDER_PREVIEW, &node));
-        assert!(applies(&Provider { nodes: true, ..md }, PROVIDER_PREVIEW, &node));
+        // A node is asked about by the extension of its label.
+        let node = About::node(Path::new("::Vfs:p/r/x"), "md");
+        assert!(applies(&md, PROVIDER_PREVIEW, &node));
     }
 }

@@ -3,7 +3,7 @@
 use filemar_core::secret::Secret;
 use serde::{Deserialize, Serialize};
 
-/// An event for a plugin; see `filemar_plugin_api::abi::FmEvent`. Theme, language and setting events also update
+/// An event for a plugin; see `filemar_plugin_api::abi::events`. Theme, language and setting events also update
 /// what the host keeps for the plugin.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Event {
@@ -33,13 +33,11 @@ pub enum Event {
     Language(String),
     /// `APP_*`.
     App(u32),
-    /// `button` / `choice`: -1 for none; `values`: a form's `(field id, value)`, overwritten when dropped (passwords
-    /// among them).
+    /// `button`: -1 for none (cancelled); `values`: the form's `(control id, value)`, overwritten when dropped
+    /// (passwords among them).
     Dialog {
         id: u64,
         button: i64,
-        text: String,
-        choice: i64,
         values: Vec<(String, Secret)>,
     },
     /// A live field of an open form changed.
@@ -48,26 +46,25 @@ pub enum Event {
         field: String,
         value: Secret,
     },
-    /// `result`: `RESULT_*`.
-    Operation {
-        id: u64,
+    /// A file operation the plugin asked for ended; `result`: `RESULT_*`, `errors`: one line per item that failed.
+    JobEnded {
+        job: u64,
         result: u32,
-        text: String,
+        errors: String,
     },
-    /// `fraction` below 0: unknown; `text`: the current item.
-    OperationProgress {
-        id: u64,
+    /// A file operation the plugin asked for made progress; `fraction` below 0: unknown; `item`: the current item.
+    JobProgress {
+        job: u64,
         fraction: f64,
-        text: String,
-        done_bytes: u64,
-        total_bytes: u64,
+        item: String,
+        done: u64,
+        total: u64,
     },
-    ProgressCancelled(u64),
     Setting {
         id: String,
         value: String,
     },
-    /// filemar no longer waits for the answer of the job (API 0.9).
+    /// filemar no longer waits for the answer of the job, or the user cancelled the plugin's own work.
     JobCancelled(u64),
     /// The user paused / resumed the job (API 0.9).
     JobPaused(u64),
@@ -124,9 +121,8 @@ impl Event {
             Event::App(_) => EVENT_APP,
             Event::Dialog { .. } => EVENT_DIALOG,
             Event::DialogChanged { .. } => EVENT_DIALOG_CHANGED,
-            Event::Operation { .. } => EVENT_OPERATION,
-            Event::OperationProgress { .. } => EVENT_OPERATION_PROGRESS,
-            Event::ProgressCancelled(_) => EVENT_PROGRESS,
+            Event::JobEnded { .. } => EVENT_JOB_ENDED,
+            Event::JobProgress { .. } => EVENT_JOB_PROGRESS,
             Event::Setting { .. } => EVENT_SETTING,
             Event::JobCancelled(_) => EVENT_JOB_CANCELLED,
             Event::JobPaused(_) => EVENT_JOB_PAUSED,
@@ -144,7 +140,7 @@ impl Event {
 
     /// Answers, settings and surface events reach the plugin without a subscription.
     pub fn always(&self) -> bool {
-        matches!(self, Event::Canvas(_)) || self.flag() & filemar_plugin_api::abi::EVENT_SUBSCRIBED == 0
+        matches!(self, Event::Canvas(_)) || self.flag() & filemar_plugin_api::abi::EVENT_ALL == 0
     }
 }
 

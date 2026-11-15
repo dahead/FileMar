@@ -47,7 +47,7 @@ impl Drop for Hold {
         if released.is_none() {
             return;
         }
-        let Some(plugin) = virtual_folder::plugin_folder(Path::new(&self.0)).map(|p| p.plugin.to_owned()) else {
+        let Some(plugin) = virtual_folder::vfs_level(Path::new(&self.0)).map(|p| p.plugin.to_owned()) else {
             return;
         };
         if let Some(client) = super::super::providers::client() {
@@ -60,7 +60,7 @@ impl Drop for Hold {
 pub fn held(plugin: &str) -> Vec<String> {
     with(|held| {
         held.keys()
-            .filter(|p| virtual_folder::plugin_folder(Path::new(p.as_str())).is_some_and(|f| f.plugin == plugin))
+            .filter(|p| virtual_folder::vfs_level(Path::new(p.as_str())).is_some_and(|f| f.plugin == plugin))
             .cloned()
             .collect()
     })

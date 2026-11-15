@@ -4,6 +4,7 @@
 //! another build. Change [`PROTOCOL_REVISION`] with every change of the messages below or of [`data`].
 
 mod data;
+pub mod kinds;
 
 pub use data::*;
 
@@ -15,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Bumped on every change of the messages.
-pub const PROTOCOL_REVISION: u32 = 28;
+pub const PROTOCOL_REVISION: u32 = 29;
 
 /// Identifies a build of filemar / the host: both must report the same.
 pub fn build_id() -> String {
@@ -29,8 +30,7 @@ pub const MAX_FRAME: u32 = 96 << 20;
 /// filemar's number for a loaded plugin, valid for one run of the host.
 pub type PluginKey = u32;
 
-/// Number of one call from filemar to a plugin, answered by [`FromHost::Done`], [`FromHost::Provided`] or
-/// [`FromHost::Asked`]; for a [`ToHost::Ask`] and a [`ToHost::AskFile`] also the number of its job.
+/// Number of one call from filemar to a plugin, answered by [`FromHost::Done`] or [`FromHost::Asked`]; for a [`ToHost::Ask`] and a [`ToHost::AskFile`] also the number of its job.
 pub type CallId = u64;
 
 /// Number of one query of a plugin, answered by [`ToHost::Reply`]; unique in one run of the host.
@@ -50,12 +50,10 @@ pub enum ToHost {
     Invoke { call: CallId, plugin: PluginKey, invocation: Invocation },
     /// Hands a plugin an event it subscribed to; answered by [`FromHost::Done`].
     Event { call: CallId, plugin: PluginKey, event: Event },
-    /// Asks a plugin's provider for data; answered by [`FromHost::Provided`].
-    Provide { call: CallId, plugin: PluginKey, request: ProvideRequest },
-    /// Asks a plugin about a node (API 0.9); answered by [`FromHost::Asked`] once the plugin's function returned,
+    /// Asks a plugin about a node; answered by [`FromHost::Asked`] once the plugin's function returned,
     /// and by [`FromHost::JobAnswer`]s – before or after it – with what the plugin answers.
     Ask { call: CallId, plugin: PluginKey, ask: Ask },
-    /// Asks a plugin about a file (API 0.9); answered as [`ToHost::Ask`].
+    /// Asks a plugin about a file; answered as [`ToHost::Ask`].
     AskFile { call: CallId, plugin: PluginKey, ask: FileAsk },
     /// filemar's answer to [`FromHost::Query`].
     Reply { query: QueryId, reply: Reply },
@@ -149,12 +147,7 @@ pub enum FromHost {
         plugin: PluginKey,
         events: u32,
     },
-    /// The plugin's data of one folder, replacing the previous data of that folder.
-    FolderData {
-        plugin: PluginKey,
-        data: FolderData,
-    },
-    /// One part of the plugin's data of one folder (API 0.9), replacing that part.
+    /// One part of the plugin's data of one folder, replacing that part.
     FolderPart {
         plugin: PluginKey,
         folder: String,
@@ -165,21 +158,10 @@ pub enum FromHost {
         plugin: PluginKey,
         folder: String,
     },
-    /// The entries of one of the plugin's navigation pane sections, replacing the previous ones.
-    SidebarEntries {
-        plugin: PluginKey,
-        section: String,
-        entries: Vec<SidebarEntry>,
-    },
     /// Answer to [`ToHost::Invoke`] and [`ToHost::Event`]; an error was logged by the plugin.
     Done {
         call: CallId,
         ok: bool,
-    },
-    /// Answer to [`ToHost::Provide`]; `None`: nothing (the plugin handed over nothing or failed).
-    Provided {
-        call: CallId,
-        data: Option<Provided>,
     },
     /// The plugin asks filemar something; [`ToHost::Reply`] answers.
     Query {
@@ -236,7 +218,6 @@ impl FromHost {
             | FromHost::Pong { .. }
             | FromHost::QueryDropped { .. }
             | FromHost::Done { .. }
-            | FromHost::Provided { .. }
             | FromHost::Asked { .. } => None,
             FromHost::Loaded { plugin, .. }
             | FromHost::Unloaded { plugin }
@@ -245,10 +226,8 @@ impl FromHost {
             | FromHost::Log { plugin, .. }
             | FromHost::Status { plugin, .. }
             | FromHost::Subscribe { plugin, .. }
-            | FromHost::FolderData { plugin, .. }
             | FromHost::FolderPart { plugin, .. }
             | FromHost::ClearFolder { plugin, .. }
-            | FromHost::SidebarEntries { plugin, .. }
             | FromHost::Query { plugin, .. }
             | FromHost::Act { plugin, .. }
             | FromHost::JobAnswer { plugin, .. }
@@ -458,7 +437,7 @@ mod tests {
     #[test]
     fn form_values_are_secrets_that_never_show_in_debug_output() {
         let values = vec![("password".to_owned(), "hunter2".into())];
-        let event = Event::Dialog { id: 1, button: 0, text: String::new(), choice: -1, values };
+        let event = Event::Dialog { id: 1, button: 0, values };
         let answer = ToHost::Event { call: 1, plugin: 1, event };
         assert!(answer.carries_secrets());
         assert!(!format!("{answer:?}").contains("hunter2"));

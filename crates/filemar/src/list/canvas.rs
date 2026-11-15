@@ -75,7 +75,6 @@ impl FileList {
                     cloud: self.is_cloud(),
                     search: self.search_scope(),
                     trash: self.in_trash(),
-                    folder_column: crate::plugins::virtual_folders::shows_folder_column(&self.folder),
                     marks: self.plugins.marks.as_deref(),
                     // Field by field: the header is changed while these are borrowed.
                     vfs: filemar_core::virtual_folder::vfs_level(&self.folder).map(|l| (l.plugin, &self.level.head)),

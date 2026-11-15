@@ -105,7 +105,7 @@ impl FileList {
     /// Appends the plugins' status bar texts of the shown folder. Read from the plugins' data directly (not from
     /// the copy the last paint took): the status bar is built before the list paints.
     pub fn plugin_statuses(&self, text: &mut String, cx: &App) {
-        if !self.virtual_status().is_empty() && self.in_plugin_folder() {
+        if !self.virtual_status().is_empty() && self.in_vfs_level() {
             text.push_str("  ·  ");
             text.push_str(self.virtual_status());
         }
@@ -141,10 +141,8 @@ impl FileList {
         column: &str,
         only: Option<&str>,
     ) -> Vec<(String, bool, Option<String>)> {
-        let marks = self.plugins.marks.as_ref();
         let row = |i: u32| {
-            let key = self.plugin_key(i);
-            let cell = marks.and_then(|m| m.cell(plugin, column, &key)).map(ToString::to_string);
+            let cell = self.bench_cell(plugin, column, i).map(|c| c.into_owned());
             (self.display_name(i as usize).to_owned(), self.plugin_row_tint(i).is_some(), cell)
         };
         let wanted = |i: &&u32| only.is_none_or(|name| self.display_name(**i as usize) == name);
@@ -153,11 +151,20 @@ impl FileList {
 
     /// How many shown rows have `value` in the plugin's cell `column` – counted without copying the rows.
     pub fn bench_plugin_cells(&self, plugin: &str, column: &str, value: &str) -> usize {
-        let Some(marks) = self.plugins.marks.as_ref() else { return 0 };
-        self.view
-            .iter()
-            .filter(|&&i| marks.cell(plugin, column, &self.plugin_key(i)).is_some_and(|c| c == value))
-            .count()
+        self.view.iter().filter(|&&i| self.bench_cell(plugin, column, i).is_some_and(|c| c == value)).count()
+    }
+
+    /// The text of item `i` in the column of `plugin`'s field `column`: its node's value, else the value the
+    /// plugin gave the item in its folder data.
+    fn bench_cell(&self, plugin: &str, column: &str, i: u32) -> Option<std::borrow::Cow<'_, str>> {
+        use filemar_plugin_host::client::Value;
+        match self.node_value(plugin, column, i as usize) {
+            Some(Value::Text(text)) => return Some(text.into()),
+            Some(Value::Number(number)) => return Some(number.to_string().into()),
+            _ => {}
+        }
+        let marks = self.plugins.marks.as_ref()?;
+        marks.cell(plugin, column, &self.plugin_key(i)).map(|c| c.to_string().into())
     }
 
     /// Changes with every change of the selection, the focused item or the shown folder (plugins hear about

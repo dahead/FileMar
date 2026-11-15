@@ -1,4 +1,4 @@
-//! The last search's result: what the virtual folder lists. It is kept in the plugin's storage folder
+//! The last search's result: what the root "Duplicates" lists. It is kept in the plugin's storage folder
 //! (`result.txt`), so a tab showing it survives a restart. After every listing a thread looks at the files: those
 //! that are gone or changed since the search (another size or modification time) drop out, and groups of one file
 //! with them; files of a volume that is away stay, unlisted, until it is back.

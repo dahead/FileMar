@@ -129,13 +129,9 @@ unsafe extern "C" fn surfaces_init(host: *const FmHostApi) -> *const FmPluginApi
     unsafe { filemar_plugin_api::__private::init::<Surfaces>(host) }
 }
 
-/// The linked test plugins of this file, by library name: "surfaces", and "surfaces-0.8" built (it says) for 0.8.
+/// The linked test plugin of this file, by library name.
 pub(super) fn linked(path: &Path) -> Option<Module> {
-    match path.to_str()? {
-        "surfaces" => Some(Module::linked(surfaces_init)),
-        "surfaces-0.8" => Some(Module::linked_as(surfaces_init, 8)),
-        _ => None,
-    }
+    (path == Path::new("surfaces")).then(|| Module::linked(surfaces_init))
 }
 
 fn start(live: &Live, library: &str, storage: &Path) -> Vec<FromHost> {
@@ -180,13 +176,6 @@ fn surfaces_reach_filemar_with_their_content_checked() {
         _ => None,
     });
     assert_eq!(profile.map(|p| p.offers.surfaces.clone()), Some(vec!["tree".to_owned(), "query".to_owned()]));
-}
-
-#[test]
-fn a_plugin_of_0_8_has_no_surfaces() {
-    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
-    let sent = start(&live, "surfaces-0.8", storage.path());
-    assert!(surfaces(&sent).is_empty(), "{sent:?}");
 }
 
 #[test]

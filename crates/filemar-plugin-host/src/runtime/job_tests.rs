@@ -1,13 +1,11 @@
-//! API 0.9's jobs and events through the runtime: work a plugin starts, the file operations it asks for – one
-//! function each –, and events as structs of their own; a plugin whose manifest says 0.8 gets the events of 0.8.
+//! Jobs and events through the runtime: work a plugin starts, the file operations it asks for – one function each –,
+//! and events as structs of their own.
 
 use super::tests::{exchange, load};
 use super::*;
+use crate::protocol::kinds::{OP_COPY, OP_NEW_FOLDER, OP_RENAME_MANY};
 use crate::protocol::{Action, Event, FileOperation, Invocation};
-use filemar_plugin_api::abi::{
-    self, EVENT_OPERATION_PROGRESS, FmHostApi, FmPluginApi, FmStatus, OP_COPY, OP_NEW_FOLDER, OP_RENAME_MANY,
-    RESULT_FAILED,
-};
+use filemar_plugin_api::abi::{self, EVENT_JOB_PROGRESS, FmHostApi, FmPluginApi, FmStatus, RESULT_FAILED};
 use filemar_plugin_api::{
     Conflict, Error, Events, FileOperation as Operation, Host, JobShow, OperationOptions, Plugin,
 };
@@ -48,10 +46,10 @@ impl Jobs {
 
 impl Plugin for Jobs {
     fn load(host: Host) -> Result<Self, String> {
-        // Which progress event a plugin may subscribe to depends on the API its manifest says.
-        let new = host.subscribe(Events::JOB_PROGRESS);
-        let old = host.subscribe(Events::OPERATION_PROGRESS);
-        host.info(&format!("subscribed {} {}", new.is_ok(), old.is_ok()));
+        // A flag that names no event is refused.
+        let unknown = host.subscribe(Events(1 << 15));
+        let progress = host.subscribe(Events::JOB_PROGRESS);
+        host.info(&format!("subscribed {} {}", progress.is_ok(), unknown.is_ok()));
         Ok(Jobs { host })
     }
 
@@ -104,18 +102,14 @@ fn logged(sent: &[FromHost], plugin: PluginKey) -> Vec<&str> {
 #[test]
 fn work_operations_and_events_are_jobs_of_one_vocabulary() {
     let storage = tempfile::tempdir().unwrap();
-    let mut spec = load(1, "jobs", storage.path());
-    if let ToHost::Load(spec) = &mut spec {
-        spec.api_minor = abi::API_MINOR;
-    }
+    let spec = load(1, "jobs", storage.path());
     let event = |call, event| ToHost::Event { call, plugin: 1, event };
-    let failed = Event::Operation { id: started(2), result: RESULT_FAILED, text: "/a: denied\n/b: gone".into() };
-    let progress =
-        Event::OperationProgress { id: started(2), fraction: 0.25, text: "/a".into(), done_bytes: 1, total_bytes: 4 };
+    let failed = Event::JobEnded { job: started(2), result: RESULT_FAILED, errors: "/a: denied\n/b: gone".into() };
+    let progress = Event::JobProgress { job: started(2), fraction: 0.25, item: "/a".into(), done: 1, total: 4 };
     let requests = [
         spec,
         invoke(1, 1, "work"),
-        event(2, Event::ProgressCancelled(started(1))),
+        event(2, Event::JobCancelled(started(1))),
         invoke(3, 1, "operations"),
         event(4, progress),
         event(5, failed),
@@ -126,8 +120,7 @@ fn work_operations_and_events_are_jobs_of_one_vocabulary() {
     let sent = exchange(&requests);
     let logged = logged(&sent, 1);
     assert_eq!(logged[0], "subscribed true false", "{sent:?}");
-    // The subscription reaches filemar under the name it knows the progress of file operations by.
-    assert!(sent.contains(&FromHost::Subscribe { plugin: 1, events: EVENT_OPERATION_PROGRESS }));
+    assert!(sent.contains(&FromHost::Subscribe { plugin: 1, events: EVENT_JOB_PROGRESS }));
     let actions: Vec<&Action> = sent
         .iter()
         .filter_map(|m| match m {
@@ -167,20 +160,4 @@ fn work_operations_and_events_are_jobs_of_one_vocabulary() {
     for call in 1..=8 {
         assert!(sent.contains(&FromHost::Done { call, ok: true }), "{call}: {sent:?}");
     }
-}
-
-#[test]
-fn a_plugin_of_api_08_gets_its_events_in_one_struct() {
-    let storage = tempfile::tempdir().unwrap();
-    let ended = Event::Operation { id: 7, result: RESULT_FAILED, text: "/a: denied".into() };
-    let requests = [
-        load(1, "jobs", storage.path()),
-        ToHost::Event { call: 1, plugin: 1, event: ended },
-        ToHost::Event { call: 2, plugin: 1, event: Event::ProgressCancelled(8) },
-    ];
-    let sent = exchange(&requests);
-    let logged = logged(&sent, 1);
-    assert_eq!(logged[0], "subscribed false true", "{sent:?}");
-    assert!(logged.contains(&"Operation { id: OperationId(7), result: Failed(\"/a: denied\") }"), "{logged:?}");
-    assert!(logged.contains(&"ProgressCancelled { id: ProgressId(8) }"), "{logged:?}");
 }

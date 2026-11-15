@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// plugin gives it none of its own.
 pub fn joined(path: &Path) -> Option<String> {
     let level = virtual_folder::vfs_level(path)?;
-    let info = super::super::virtual_folders::info(path)?;
+    let info = super::super::roots::info(path)?;
     let mut out = format!("{}://", info.scheme);
     for (i, segment) in chain::segments(level.argument).enumerate() {
         if i > 0 {
@@ -85,7 +85,7 @@ pub fn route(text: &str, shown: &Path) -> Option<ToPlugin> {
         return None;
     }
     if let Some((scheme, _)) = typed.split_once("://")
-        && let Some((plugin, folder)) = super::super::virtual_folders::by_scheme(&scheme.to_ascii_lowercase())
+        && let Some((plugin, folder)) = super::super::roots::by_scheme(&scheme.to_ascii_lowercase())
     {
         return Some(ToPlugin { plugin, folder, base: Vec::new(), text: text.to_owned() });
     }

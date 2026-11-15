@@ -1,4 +1,4 @@
-//! Contributions (commands, columns, marks, …) and the plugin's per-folder data.
+//! Contributions (commands, menu entries, marks, …) and the plugin's per-folder data.
 
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,6 @@ pub enum Contribution {
         /// Id of the plugin's menu ([`Contribution::Menu`]) the entry is shown in; empty: the place itself.
         parent: String,
     },
-    Column(Column),
     Mark(Mark),
     Icon(Icon),
     Button(Button),
@@ -69,7 +68,6 @@ impl Contribution {
             | Contribution::MenuBarItem { id, .. }
             | Contribution::SidebarSection { id, .. } => id,
             Contribution::Menu(m) => &m.id,
-            Contribution::Column(c) => &c.id,
             Contribution::Mark(m) => &m.id,
             Contribution::Icon(i) => &i.id,
             Contribution::Button(b) => &b.id,
@@ -100,18 +98,6 @@ pub struct Menu {
     pub parent: String,
 }
 
-/// See `filemar_plugin_api::abi::FmColumn`.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Column {
-    pub id: String,
-    pub title: String,
-    pub description: String,
-    pub width: u32,
-    pub align: u32,
-    /// `COLUMN_*`.
-    pub flags: u32,
-}
-
 /// See `filemar_plugin_api::abi::FmMark`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Mark {
@@ -135,17 +121,13 @@ pub struct Icon {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
-    pub drive_kinds: u32,
     /// The image is for dark themes.
     pub dark: bool,
-    /// The icon has this one image (a plugin of API 0.8); false: the image joins the icon's other images and
-    /// replaces the one of its size and theme.
-    pub only: bool,
 }
 
 impl std::fmt::Debug for Icon {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Icon({} {}x{}, drives {:#x})", self.id, self.width, self.height, self.drive_kinds)
+        write!(f, "Icon({} {}x{}, dark {})", self.id, self.width, self.height, self.dark)
     }
 }
 
@@ -183,9 +165,6 @@ pub struct Provider {
     pub extensions: Vec<String>,
     /// `PROVIDE_*`.
     pub flags: u32,
-    /// The provider is asked about nodes with contents too (a plugin of API 0.9, which reads them with the host's
-    /// `read`); false: about real files only.
-    pub nodes: bool,
 }
 
 /// See `filemar_plugin_api::abi::FmSetting`.
@@ -257,18 +236,7 @@ pub struct SidebarEntry {
     pub has_children: bool,
 }
 
-/// See `filemar_plugin_api::abi::FmFolderData`.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub struct FolderData {
-    pub folder: String,
-    /// (item name, mark id); a name may come several times (several marks, in order).
-    pub marks: Vec<(String, String)>,
-    pub status: String,
-    /// Per-item cell texts.
-    pub cells: Vec<Cell>,
-}
-
-/// Item `name` (as in [`FolderData::marks`]) shows `text` in the plugin's column `column`.
+/// Item `name` (as in [`FolderPart::Marks`]) shows `text` in the column of the plugin's field `column`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Cell {
     pub name: String,
@@ -276,8 +244,8 @@ pub struct Cell {
     pub text: String,
 }
 
-/// One part of a plugin's data of a folder (API 0.9), replacing that part only. Items are named as in
-/// [`FolderData::marks`].
+/// One part of a plugin's data of a folder, replacing that part only. Items are named by their names in a real
+/// folder, by what follows the level among nodes, or by the full path of the real file a node stands for.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum FolderPart {
     /// (item name, mark id); a name may come several times (several marks, in order).

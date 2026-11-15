@@ -2,9 +2,8 @@
 
 use super::host_api::{ContextSpec, HostContext, HostShared};
 use super::loader::{Loader, Module};
-use super::provide;
 use super::pulse::Pulse;
-use crate::protocol::{Ask, CallId, Event, FileAsk, FromHost, Invocation, LoadSpec, LogLevel, ProvideRequest};
+use crate::protocol::{Ask, CallId, Event, FileAsk, FromHost, Invocation, LoadSpec, LogLevel};
 use filemar_plugin_api::abi::{FmInvocation, FmPluginApi, FmStatus, FmStr, FmStrList};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -14,7 +13,6 @@ use std::thread::JoinHandle;
 pub enum Job {
     Invoke(CallId, Invocation),
     Event(CallId, Event),
-    Provide(CallId, ProvideRequest),
     Ask(CallId, Ask),
     AskFile(CallId, FileAsk),
     Unload,
@@ -98,10 +96,6 @@ fn run(
                 let ok = running.as_ref().is_some_and(|r| super::events::deliver(r, &event));
                 let _ = out.send(FromHost::Done { call, ok });
             }
-            Job::Provide(call, request) => {
-                let data = running.as_ref().and_then(|r| provide::ask(r, &request));
-                let _ = out.send(FromHost::Provided { call, data });
-            }
             Job::Ask(call, ask) => {
                 // The request is a job: the plugin answers it through the host, from this call or later.
                 let taken = running.as_ref().is_some_and(|r| super::ask::ask(r, call, &ask));
@@ -145,7 +139,6 @@ fn start(
         app_version: spec.app_version,
         theme: spec.theme,
         settings: spec.settings,
-        api_minor: filemar_plugin_api::abi::unpack_version(module.api_version).1.min(spec.api_minor),
         pulse,
     };
     // Never freed, see `Running`.

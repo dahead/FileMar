@@ -105,7 +105,7 @@ fn top_level(v: &mut Vec<StepFn<State>>) {
         let names = names(e);
         let ok = e.active_path() == at(&["docs"]) && names.iter().any(|n| n == "a.txt");
         e.check("Entering a folder entry shows its level", ok, names.join(", "));
-        let title = crate::plugins::virtual_folders::name(&at(&["docs"])).unwrap_or_default();
+        let title = crate::plugins::roots::name(&at(&["docs"])).unwrap_or_default();
         e.check("A level is named by the title of its description", title == "Documents", title);
         let (status, selected) = (level(e).status, e.list_names().2);
         let ok = status == "3 documents" && selected == ["b.md"];
@@ -143,7 +143,7 @@ fn levels(v: &mut Vec<StepFn<State>>) {
     v.push(until(Duration::from_secs(10), |_, e| e.active_path() == at(&["odd", ".."]) && e.list_loaded()));
     v.push(frames(2));
     v.push(vfs(|_, e| {
-        let title = crate::plugins::virtual_folders::name(&e.active_path()).unwrap_or_default();
+        let title = crate::plugins::roots::name(&e.active_path()).unwrap_or_default();
         let ok = e.active_path() == at(&["odd", ".."]) && title == "in \"..\"";
         e.check("The segment \"..\" reaches the plugin unchanged", ok, title);
     }));
@@ -171,7 +171,7 @@ fn late_batches(v: &mut Vec<StepFn<State>>) {
     v.push(vfs(|_, e| {
         let n = names(e).len();
         e.check("The last batch completes the level", n == 5, n.to_string());
-        let title = crate::plugins::virtual_folders::name(&at(&["slow"])).unwrap_or_default();
+        let title = crate::plugins::roots::name(&at(&["slow"])).unwrap_or_default();
         e.check("A description that comes later names the level", title == "Slow", title);
         e.run(Cmd::Refresh);
         e.root(|r, _, cx| r.go(at(&[]), cx));

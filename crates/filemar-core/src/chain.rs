@@ -117,14 +117,14 @@ fn decode(part: &str) -> Cow<'_, str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::virtual_folder::plugin_folder;
+    use crate::virtual_folder::vfs_level;
     use std::path::Path;
 
     #[test]
     fn every_segment_comes_back_unchanged() {
         let chain = ["", ".", "..", "a/b", r"c\d", "100%", "%2F", "ü ö", "%", " "];
         let p = path("sftp", "remote", &chain);
-        let parts = plugin_folder(Path::new(&p)).unwrap();
+        let parts = vfs_level(Path::new(&p)).unwrap();
         assert_eq!((parts.plugin, parts.folder), ("sftp", "remote"));
         assert_eq!(segment_list(parts.argument), chain);
         assert_eq!(last(parts.argument).as_deref(), Some(" "));
@@ -144,7 +144,7 @@ mod tests {
     fn the_top_of_a_folder_has_no_segments_and_no_parent() {
         let p = path::<&str>("sftp", "remote", &[]);
         assert_eq!(p, "::Vfs:sftp/remote");
-        let argument = plugin_folder(Path::new(&p)).unwrap().argument;
+        let argument = vfs_level(Path::new(&p)).unwrap().argument;
         assert_eq!((segment_list(argument).len(), last(argument)), (0, None));
         assert_eq!(parent(&p, argument), None);
     }
@@ -152,7 +152,7 @@ mod tests {
     #[test]
     fn the_parent_drops_the_last_segment_and_a_child_adds_one() {
         let p = path("sftp", "remote", &["home", "a/b"]);
-        let argument = plugin_folder(Path::new(&p)).unwrap().argument;
+        let argument = vfs_level(Path::new(&p)).unwrap().argument;
         let up = parent(&p, argument).unwrap();
         assert_eq!(up, path("sftp", "remote", &["home"]));
         let top = path::<&str>("sftp", "remote", &[]);

@@ -103,8 +103,6 @@ pub(super) struct Shown<'a> {
     pub cloud: bool,
     pub search: Option<Scope>,
     pub trash: bool,
-    /// A plugin's virtual folder that shows each item's folder.
-    pub folder_column: bool,
     /// The plugins' data of the folder: a plugin's columns show where it has data.
     pub marks: Option<&'a FolderMarks>,
     /// Children of a plugin's container: the plugin and what the container's profile shows – exactly that, in
@@ -145,12 +143,9 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
         }
         return;
     }
-    // A column of API 0.2 – 0.8 shows wherever its plugin has data; a field of API 0.9 where it has values.
+    // A field shows where its plugin gave items values or marks for it.
     let visible = |p: &PluginColumn| {
-        let valued = |m: &crate::plugins::folders::FolderMarks| {
-            if p.field { m.uses(&p.plugin, &p.id) } else { m.has(&p.plugin) }
-        };
-        shown.marks.is_some_and(valued) && !settings.hidden_plugin_columns.contains(&p.key)
+        shown.marks.is_some_and(|m| m.uses(&p.plugin, &p.id)) && !settings.hidden_plugin_columns.contains(&p.key)
     };
     let after = |p: &PluginColumn| settings.plugin_column_after.get(&p.key).map(String::as_str);
     let (search, trash) = (shown.search, shown.trash);
@@ -160,7 +155,7 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, plugins: &Arc<[P
             Column::Folder | Column::Match => continue,
             _ => push(Col::Std(c), h),
         }
-        if c == Column::Name && (trash || shown.folder_column) {
+        if c == Column::Name && trash {
             push(Col::Std(Column::Folder), h);
         }
         if c == Column::Name && search.is_some() {

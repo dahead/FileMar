@@ -125,18 +125,13 @@ unsafe extern "C" fn forms_init(host: *const FmHostApi) -> *const FmPluginApi {
     unsafe { filemar_plugin_api::__private::init::<Forms>(host) }
 }
 
-/// The linked test plugins of this file, by library name: "forms", and "forms-0.8" built (it says) for 0.8.
+/// The linked test plugin of this file, by library name.
 pub(super) fn linked(path: &Path) -> Option<Module> {
-    match path.to_str()? {
-        "forms" => Some(Module::linked(forms_init)),
-        "forms-0.8" => Some(Module::linked_as(forms_init, 8)),
-        _ => None,
-    }
+    (path == Path::new("forms")).then(|| Module::linked(forms_init))
 }
 
 fn start(live: &Live, library: &str, storage: &Path) {
     let ToHost::Load(spec) = super::tests::load(1, library, storage) else { unreachable!() };
-    // The library's own version decides (`forms-0.8`).
     live.send(&ToHost::Load(LoadSpec { plugin: 1, api_minor: filemar_plugin_api::abi::API_MINOR, ..spec }));
     let loaded = live.until(|m| matches!(m, FromHost::Loaded { .. }));
     assert!(loaded.contains(&FromHost::Loaded { plugin: 1, result: Ok(()) }), "{loaded:?}");
@@ -169,7 +164,7 @@ fn a_form_reaches_filemar_with_its_fields_checked() {
     assert_eq!(f[8].label, "A note");
 
     let values = vec![("host".to_owned(), "h.example".into()), ("port".to_owned(), "22".into())];
-    let answer = Event::Dialog { id: *id, button: 0, text: String::new(), choice: -1, values };
+    let answer = Event::Dialog { id: *id, button: 0, values };
     live.send(&ToHost::Event { call: 3, plugin: 1, event: answer });
     let answered = live.until(|m| matches!(m, FromHost::Done { call: 3, .. }));
     assert_eq!(logs(&answered), ["Some(0) 2 host=h.example"]);
@@ -187,7 +182,13 @@ fn a_dialog_without_controls_is_a_message_or_a_question() {
             _ => None,
         })
         .collect();
-    assert_eq!(shown, [(abi::DIALOG_MESSAGE, "Failed", true, 0), (abi::DIALOG_QUESTION, "Sure?", false, 2)]);
+    assert_eq!(
+        shown,
+        [
+            (crate::protocol::kinds::DIALOG_MESSAGE, "Failed", true, 0),
+            (crate::protocol::kinds::DIALOG_QUESTION, "Sure?", false, 2)
+        ]
+    );
 }
 
 #[test]
@@ -204,8 +205,11 @@ fn a_setting_is_a_control_of_the_kinds_the_settings_page_shows() {
         })
         .collect();
     let shown: Vec<(&str, u32, &str)> = settings.iter().map(|s| (s.id.as_str(), s.kind, s.default.as_str())).collect();
-    let expected =
-        [("on", abi::SETTING_BOOL, "false"), ("size", abi::SETTING_NUMBER, "3"), ("mode", abi::SETTING_CHOICE, "ftp")];
+    let expected = [
+        ("on", crate::protocol::kinds::SETTING_BOOL, "false"),
+        ("size", crate::protocol::kinds::SETTING_NUMBER, "3"),
+        ("mode", crate::protocol::kinds::SETTING_CHOICE, "ftp"),
+    ];
     assert_eq!(shown, expected);
     assert_eq!((settings[1].min, settings[1].max), (1.0, 9.0));
     assert_eq!((settings[0].title.as_str(), settings[0].description.as_str()), ("Title", "Help"));
@@ -219,15 +223,6 @@ fn malformed_forms_are_refused() {
     let sent = call(&live, 2, "malformed");
     assert!(actions(&sent).is_empty(), "{sent:?}");
     assert_eq!(logs(&sent), ["refused 5"]);
-}
-
-#[test]
-fn a_plugin_of_an_older_minor_shows_no_form() {
-    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
-    start(&live, "forms-0.8", storage.path());
-    let sent = call(&live, 2, "show");
-    assert!(actions(&sent).is_empty(), "{sent:?}");
-    assert!(sent.contains(&FromHost::Done { call: 2, ok: false }), "{sent:?}");
 }
 
 #[test]

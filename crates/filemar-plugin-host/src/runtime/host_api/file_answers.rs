@@ -3,7 +3,7 @@
 
 use super::context;
 use crate::protocol::{Answer, Text};
-use crate::runtime::provide::{copy_image, copy_lines, copy_rows, copy_text};
+use crate::runtime::copy::{copy_image, copy_lines, copy_rows, copy_text};
 use filemar_plugin_api::abi::{self, FmDocument, FmImage, FmRow, FmStatus, FmText};
 use std::ffi::c_void;
 

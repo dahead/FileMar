@@ -118,7 +118,6 @@ mod tests {
             sort: false,
             group: false,
             filter: false,
-            field: false,
         }
     }
 

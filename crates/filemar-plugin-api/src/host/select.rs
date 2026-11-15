@@ -3,10 +3,10 @@
 use super::info::owned;
 use super::{Error, Host, ListRef, Pane, check, strs};
 use crate::abi::elements;
-use crate::abi::{self, FmSelect, FmSelectItems, FmSelectPattern, FmSelectionInfo, FmStatus, FmStr, FmStrList};
+use crate::abi::{self, FmSelectItems, FmSelectPattern, FmSelectionInfo, FmStatus, FmStr, FmStrList};
 use std::ffi::c_void;
 
-/// How [`Select`] changes the selection.
+/// How a selection call changes the selection ([`SelectIn::mode`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u32)]
 pub enum SelectMode {
@@ -16,68 +16,6 @@ pub enum SelectMode {
     Add = abi::SELECT_ADD,
     Remove = abi::SELECT_REMOVE,
     Toggle = abi::SELECT_TOGGLE,
-}
-
-/// Which items [`Select`] matches.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SelectItems<'a> {
-    /// The items with these full paths.
-    Paths(&'a [&'a str]),
-    /// Every item the list shows.
-    All,
-    /// Clears the selection (the mode is ignored).
-    None,
-    /// Inverts the selection (the mode is ignored).
-    Invert,
-    /// The items whose names match wildcard patterns separated by `;` (`"*.jpg;*.png"`).
-    Pattern(&'a str),
-}
-
-/// A selection request; see [`crate::abi::FmSelect`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Select<'a> {
-    pub list: ListRef<'a>,
-    /// The folder the list must show; `None`: whatever it shows.
-    pub folder: Option<&'a str>,
-    pub mode: SelectMode,
-    pub items: SelectItems<'a>,
-    /// Full path of the item to focus and scroll to; `None`: unchanged (replacing: the first matched item).
-    pub focus: Option<&'a str>,
-}
-
-impl<'a> Select<'a> {
-    /// Replaces the selection of the focused list with the items at `paths`.
-    pub fn paths(paths: &'a [&'a str]) -> Select<'a> {
-        Select {
-            list: ListRef::ACTIVE,
-            folder: None,
-            mode: SelectMode::Replace,
-            items: SelectItems::Paths(paths),
-            focus: None,
-        }
-    }
-
-    /// Calls `f` with the raw request; everything it points to lives for the call.
-    pub(crate) fn with_raw<R>(&self, f: impl FnOnce(&FmSelect) -> R) -> R {
-        let (what, paths, pattern) = match self.items {
-            SelectItems::Paths(p) => (abi::SELECT_PATHS, p, ""),
-            SelectItems::All => (abi::SELECT_ALL, &[][..], ""),
-            SelectItems::None => (abi::SELECT_NONE, &[][..], ""),
-            SelectItems::Invert => (abi::SELECT_INVERT, &[][..], ""),
-            SelectItems::Pattern(p) => (abi::SELECT_PATTERN, &[][..], p),
-        };
-        let paths = strs(paths);
-        f(&FmSelect {
-            size: size_of::<FmSelect>(),
-            list: self.list.raw(),
-            folder: FmStr::new(self.folder.unwrap_or("")),
-            mode: self.mode as u32,
-            what,
-            paths: FmStrList::new(&paths),
-            pattern: FmStr::new(pattern),
-            focus: FmStr::new(self.focus.unwrap_or("")),
-        })
-    }
 }
 
 /// The selection of one list; see [`crate::abi::FmSelectionInfo`].
@@ -159,15 +97,6 @@ impl Host {
         let mut matched = 0;
         // SAFETY: as `select_all`.
         check(unsafe { (self.api.select_invert)(self.api.host, &list.raw(), &mut matched) })?;
-        Ok(matched)
-    }
-
-    /// API 0.8: selects items of a list and returns how many matched. Blocks until filemar answered; while the list loads
-    /// (e.g. right after [`Host::navigate`]) until the load is done.
-    pub fn select(&self, select: &Select<'_>) -> Result<u64, Error> {
-        let mut matched = 0u64;
-        // SAFETY: valid table; the request and `matched` live for the call.
-        check(select.with_raw(|raw| unsafe { (self.api.select)(self.api.host, raw, &mut matched) }))?;
         Ok(matched)
     }
 

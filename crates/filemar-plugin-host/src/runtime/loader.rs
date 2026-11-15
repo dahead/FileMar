@@ -19,12 +19,6 @@ impl Module {
         Module { init, api_version: abi::API_VERSION, _library: None }
     }
 
-    /// A plugin linked into this process that says it was built for minor version `minor` (tests).
-    #[cfg(test)]
-    pub fn linked_as(init: InitFn, minor: u16) -> Module {
-        Module { init, api_version: abi::pack_version(abi::API_MAJOR, minor), _library: None }
-    }
-
     /// Whether this host can run a plugin built for the module's API version.
     pub fn check_version(&self) -> Result<(), String> {
         let (major, minor) = abi::unpack_version(self.api_version);

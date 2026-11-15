@@ -24,12 +24,12 @@ pub use jobs::{JobControl, JobMsg};
 
 pub use crate::protocol::{
     Action, Address, Answer, Ask, AskWhat, Attributes, Blob, Button, CallId, CanvasEvent, CanvasInput, CanvasPixels,
-    Cell, Clipboard, Column, CommandInfo, Contribution, Description, Dialog, DocImage, DocLine, Event, Field, FileAsk,
-    FileOperation, FolderData, FolderPart, FormField, IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo,
-    ListRef, LogLevel, MENU_DROPDOWN, MENU_NODES, Mark, Menu, NodeList, NodeListInfo, NodeParts, NodeRec, NodeType,
-    Offers, OwnedValue, Profile, ProvideRequest, Provided, Provider, Query, QueryId, Reply, Search, Select,
-    SelectionInfo, Setting, SidebarEntry, Span, StatusItem, Surface, SurfaceContent, TabAction, TabInfo, Takeover,
-    Text, Theme, TrashItem, VIRTUAL_CACHE, Value, VirtualFolder, WindowInfo,
+    Cell, Clipboard, CommandInfo, Contribution, Description, Dialog, DocImage, DocLine, Event, Field, FileAsk,
+    FileOperation, FolderPart, FormField, IS_CONTAINER, Icon, Invocation, Item, JobProgress, ListInfo, ListRef,
+    LogLevel, MENU_DROPDOWN, MENU_NODES, Mark, Menu, NodeList, NodeListInfo, NodeParts, NodeRec, NodeType, Offers,
+    OwnedValue, Profile, Provider, Query, QueryId, Reply, Search, Select, SelectionInfo, Setting, SidebarEntry, Span,
+    StatusItem, Surface, SurfaceContent, TabAction, TabInfo, Takeover, Text, Theme, TrashItem, VIRTUAL_CACHE, Value,
+    VirtualFolder, WindowInfo,
 };
 
 use crate::manifest::{Manifest, Process};
@@ -183,12 +183,7 @@ pub enum HostEvent {
         plugin: String,
         events: u32,
     },
-    /// The plugin's data of one folder, replacing its previous data of that folder.
-    FolderData {
-        plugin: String,
-        data: FolderData,
-    },
-    /// One part of the plugin's data of one folder (API 0.9), replacing that part.
+    /// One part of the plugin's data of one folder, replacing that part.
     FolderPart {
         plugin: String,
         folder: String,
@@ -199,7 +194,8 @@ pub enum HostEvent {
         plugin: String,
         folder: String,
     },
-    /// The entries of one of the plugin's navigation pane sections, replacing the previous ones.
+    /// The children of the node one of the plugin's navigation pane sections shows, replacing the previous ones
+    /// (made by filemar from the plugin's answer, not sent by the host).
     SidebarEntries {
         plugin: String,
         section: String,
@@ -304,7 +300,7 @@ impl Replier {
     }
 }
 
-/// Asks plugins' providers from any thread (icon, thumbnail and preview workers); see [`PluginHost::providers`].
+/// Asks plugins about files and nodes from any thread (icon, thumbnail and preview workers); see [`PluginHost::providers`].
 #[derive(Clone)]
 pub struct ProviderClient {
     inbox: Sender<Input>,
@@ -312,18 +308,7 @@ pub struct ProviderClient {
 }
 
 impl ProviderClient {
-    /// Asks `plugin`'s provider and waits for the answer; `None` when the plugin is not running, hands over
-    /// nothing, fails or does not respond (it stopped answering the heartbeat, or stops while this waits).
-    pub fn provide(&self, plugin: &str, request: ProvideRequest) -> Option<Provided> {
-        let call = self.next_call.fetch_add(1, Ordering::Relaxed);
-        let (reply, answer) = sync_channel(1);
-        let input = Input::Provide { call, plugin: plugin.to_owned(), request, reply };
-        self.inbox.send(input).ok()?;
-        answer.recv().ok().flatten()
-    }
-
-    /// Starts a job (API 0.9): asks `plugin` about its virtual file system without waiting. The answer and, after
-    /// [`Provided::Pending`], the later answers and the progress arrive on the returned channel (its end without a
+    /// Starts a job: asks `plugin` about its nodes without waiting. The answer and the later answers and the progress arrive on the returned channel (its end without a
     /// last answer: the plugin stopped). The call's number is the job.
     pub fn job(&self, plugin: &str, ask: Ask) -> (CallId, Receiver<JobMsg>) {
         let call = self.next_call.fetch_add(1, Ordering::Relaxed);
@@ -332,7 +317,7 @@ impl ProviderClient {
         (call, rx)
     }
 
-    /// Starts a job that asks `plugin` about a file (API 0.9), as [`ProviderClient::job`]. A plugin that does not
+    /// Starts a job that asks `plugin` about a file, as [`ProviderClient::job`]. A plugin that does not
     /// respond (it stopped answering the heartbeat) is not asked: the job ends without an answer.
     pub fn file_job(&self, plugin: &str, ask: FileAsk) -> (CallId, Receiver<JobMsg>) {
         let call = self.next_call.fetch_add(1, Ordering::Relaxed);

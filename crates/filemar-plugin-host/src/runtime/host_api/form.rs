@@ -2,14 +2,16 @@
 //! control, and the plugin's errors for the controls of an open dialog.
 
 use super::{context, id, optional_id, read, status, text, texts, write_out};
+use crate::protocol::kinds::{
+    DIALOG_MESSAGE, DIALOG_QUESTION, SETTING_BOOL, SETTING_CHOICE, SETTING_NUMBER, SETTING_TEXT,
+};
 use crate::protocol::{Action, Contribution, DIALOG_FORM, Dialog, FormField, Setting};
 use filemar_core::secret::Secret;
 use filemar_plugin_api::abi::{
     self, CONTROL_ADVANCED, CONTROL_ALL, CONTROL_BUTTON, CONTROL_CHECK, CONTROL_CHOICE, CONTROL_DISABLED,
     CONTROL_HEADING, CONTROL_LIVE, CONTROL_NOTE, CONTROL_NUMBER, CONTROL_REQUIRED, CONTROL_TEXT, DIALOG_BUSY,
-    DIALOG_CLOSE, DIALOG_MESSAGE, DIALOG_QUESTION, FORM_ALL, FORM_KEEP_OPEN, FmControl, FmControlChoices,
-    FmControlRange, FmForm, FmStatus, FmStr, LOG_ERROR, LOG_WARN, SETTING_BOOL, SETTING_CHOICE, SETTING_NUMBER,
-    SETTING_TEXT,
+    DIALOG_CLOSE, FORM_ALL, FORM_KEEP_OPEN, FmControl, FmControlChoices, FmControlRange, FmForm, FmStatus, FmStr,
+    LOG_ERROR, LOG_WARN,
 };
 use std::collections::HashSet;
 use std::ffi::c_void;
@@ -119,8 +121,7 @@ pub(super) unsafe extern "C" fn show_form(host: *mut c_void, form: *const FmForm
     status(unsafe {
         (|| {
             let (ctx, f) = (context(host), read(form)?);
-            // The answer carries the controls' values: a plugin that takes its events as API 0.8 cannot read it.
-            if ctx.api_minor < 9 || f.flags & !FORM_ALL != 0 {
+            if f.flags & !FORM_ALL != 0 {
                 return Err(FmStatus::UNSUPPORTED);
             }
             let (fields, buttons) = (read_controls(f.controls, f.control_count, false)?, texts(f.buttons)?);
@@ -138,7 +139,6 @@ pub(super) unsafe extern "C" fn show_form(host: *mut c_void, form: *const FmForm
                 error: matches!(f.level, LOG_ERROR | LOG_WARN),
                 keep_open: f.flags & FORM_KEEP_OPEN != 0 && !fields.is_empty(),
                 fields,
-                ..Dialog::default()
             };
             let id = ctx.shared.new_id();
             ctx.act(Action::Dialog { id, dialog: shown });

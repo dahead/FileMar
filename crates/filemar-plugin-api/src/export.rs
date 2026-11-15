@@ -1,9 +1,6 @@
 //! The plugin side of the SDK: the [`Plugin`] trait and the glue [`export_plugin!`] exports to the host.
 
-use crate::abi::{
-    self, FmEvent, FmHostApi, FmInvocation, FmPluginApi, FmProvideRequest, FmProvideSink, FmStatus, FmStr,
-};
-use crate::provide::{ProvideRequest, Provided, hand_over};
+use crate::abi::{self, FmHostApi, FmInvocation, FmPluginApi, FmStatus, FmStr};
 use crate::{ActivateRequest, CreateRequest, DeleteRequest, RenameRequest, SearchRequest, TransferRequest};
 use crate::{Address, Answer, Bytes, Children, ChildrenRequest, DescribeRequest, Description, Event, Host, Node};
 use crate::{IconRequest, Image, Preview, PreviewRequest, PropertiesRequest, SaveRequest, TabContent};
@@ -28,20 +25,11 @@ pub trait Plugin: Sized + Send + 'static {
         Err(format!("unknown command {:?}", invocation.command()))
     }
 
-    /// An event the plugin subscribed to ([`Host::subscribe`]). Must return quickly: start long work (such as
-    /// reading a folder's state for [`Host::set_folder_data`]) on a thread of your own.
+    /// An event the plugin subscribed to ([`Host::subscribe`]), or one that always comes (the answer to a dialog,
+    /// what happened to a job). Must return quickly: start long work (such as reading a folder's state for
+    /// [`Host::set_item_marks`]) on a thread of your own.
     fn event(&mut self, event: &Event<'_>) {
         let _ = event;
-    }
-
-    /// API 0.8: answers one of the plugin's providers ([`Host::register_provider`]) – an image, a document or
-    /// rows; `None`: nothing to show (filemar uses its own) – and lists the plugin's virtual folders
-    /// ([`Host::register_virtual_folder`], kind [`crate::ProviderKind::Folder`]) with [`Provided::Items`]. Called on
-    /// the plugin's thread like a command: must return quickly. A plugin of API 0.9 is asked about files and
-    /// nodes with the methods below instead.
-    fn provide(&mut self, request: &ProvideRequest<'_>) -> Option<Provided> {
-        let _ = request;
-        None
     }
 
     /// The children of a container of one of the plugin's roots ([`Host::register_root`]). Answer them here, or
@@ -276,8 +264,6 @@ pub unsafe fn init<P: Plugin>(host: *const FmHostApi) -> *const FmPluginApi {
             plugin: ptr::null_mut(),
             invoke: invoke::<P>,
             shutdown: shutdown::<P>,
-            event: Some(event::<P>),
-            provide: Some(provide::<P>),
             children: Some(crate::ask::children::<P>),
             describe: Some(crate::ask::describe::<P>),
             resolve: Some(crate::ask::resolve::<P>),
@@ -332,21 +318,6 @@ unsafe extern "C" fn invoke<P: Plugin>(plugin: *mut c_void, invocation: *const F
     }
 }
 
-unsafe extern "C" fn event<P: Plugin>(plugin: *mut c_void, event: *const FmEvent) {
-    let instance = plugin.cast::<Instance<P>>();
-    // SAFETY: as `invoke`; an event of a kind this SDK does not know is skipped.
-    let (host, plugin, event) = unsafe {
-        let Some(event) = Event::from_raw(event) else { return };
-        if instance.is_null() {
-            return;
-        }
-        ((*instance).host, &mut (*instance).plugin, event)
-    };
-    if let Err(panic) = catch_unwind(AssertUnwindSafe(|| plugin.event(&event))) {
-        host.error(&format!("panicked in an event: {}", panic_text(&*panic)));
-    }
-}
-
 unsafe extern "C" fn on_event<P: Plugin>(plugin: *mut c_void, kind: u32, event: *const c_void) {
     let instance = plugin.cast::<Instance<P>>();
     // SAFETY: as `invoke`; an event of a kind this SDK does not know is skipped.
@@ -359,35 +330,6 @@ unsafe extern "C" fn on_event<P: Plugin>(plugin: *mut c_void, kind: u32, event: 
     };
     if let Err(panic) = catch_unwind(AssertUnwindSafe(|| plugin.event(&event))) {
         host.error(&format!("panicked in an event: {}", panic_text(&*panic)));
-    }
-}
-
-unsafe extern "C" fn provide<P: Plugin>(
-    plugin: *mut c_void,
-    request: *const FmProvideRequest,
-    user: *mut c_void,
-    sink: FmProvideSink,
-) -> FmStatus {
-    let instance = plugin.cast::<Instance<P>>();
-    // SAFETY: as `invoke`.
-    let (host, plugin, request) = unsafe {
-        let Some(request) = ProvideRequest::from_raw(request) else { return FmStatus::INVALID_ARGUMENT };
-        if instance.is_null() {
-            return FmStatus::INVALID_ARGUMENT;
-        }
-        ((*instance).host, &mut (*instance).plugin, request)
-    };
-    match catch_unwind(AssertUnwindSafe(|| plugin.provide(&request))) {
-        Ok(Some(data)) => {
-            // SAFETY: the host's sink and user pointer, valid for this call.
-            unsafe { hand_over(&data, user, sink) };
-            FmStatus::OK
-        }
-        Ok(None) => FmStatus::OK,
-        Err(panic) => {
-            host.error(&format!("provider {} panicked: {}", request.provider, panic_text(&*panic)));
-            FmStatus::FAILED
-        }
     }
 }
 

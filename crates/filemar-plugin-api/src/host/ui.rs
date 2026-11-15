@@ -1,13 +1,8 @@
-//! [`Host`]'s UI contributions of API 0.3: buttons, toolbars, menu bar entries, status bar items, providers,
-//! settings and dialogs.
+//! [`Host`]'s UI contributions: buttons, toolbars, status bar items, and the values of the plugin's settings.
+//! Dialogs and the settings' descriptions are in [`super::form`], menu entries in [`super::per_place`].
 
-use super::{
-    Button, Dialog, DialogId, Error, Host, MenuBarItem, Provider, Setting, SettingKind, StatusItem, Toolbar, check,
-    string_sink, strs,
-};
-use crate::abi::{
-    self, FmButton, FmDialog, FmMenuBarItem, FmProvider, FmSetting, FmStatus, FmStatusItem, FmStr, FmStrList, FmToolbar,
-};
+use super::{Button, Error, Host, StatusItem, Toolbar, check, string_sink};
+use crate::abi::{FmButton, FmStatus, FmStatusItem, FmStr, FmToolbar};
 
 impl Host {
     /// Adds a button that runs one of the plugin's commands (command bar or one of its toolbars).
@@ -33,20 +28,6 @@ impl Host {
         check(unsafe { (self.api.register_toolbar)(self.api.host, &raw) })
     }
 
-    /// Adds an entry that runs one of the plugin's commands to a menu of the menu bar; in a submenu of the plugin's:
-    /// [`Host::register_menu_entry`] with [`crate::MenuPlace::MenuBar`].
-    pub fn register_menu_bar_item(&self, item: &MenuBarItem<'_>) -> Result<(), Error> {
-        let raw = FmMenuBarItem {
-            size: size_of::<FmMenuBarItem>(),
-            id: FmStr::new(item.id),
-            command: FmStr::new(item.command),
-            menu: item.menu as u32,
-            parent: FmStr::EMPTY,
-        };
-        // SAFETY: as `register_button`.
-        check(unsafe { (self.api.register_menu_bar_item)(self.api.host, &raw) })
-    }
-
     /// Adds an item to the status bar of every window.
     pub fn register_status_item(&self, item: &StatusItem<'_>) -> Result<(), Error> {
         let raw = FmStatusItem {
@@ -68,47 +49,6 @@ impl Host {
         check(unsafe { (self.api.set_status_item)(self.api.host, id, text, tooltip) })
     }
 
-    /// Adds a provider of icons, thumbnails, previews or properties; [`crate::Plugin::provide`] answers it.
-    pub fn register_provider(&self, provider: &Provider<'_>) -> Result<(), Error> {
-        let extensions = strs(provider.extensions);
-        let raw = FmProvider {
-            size: size_of::<FmProvider>(),
-            id: FmStr::new(provider.id),
-            kind: provider.kind as u32,
-            title: FmStr::new(provider.title),
-            extensions: FmStrList::new(&extensions),
-            flags: if provider.folders { abi::PROVIDE_FOLDERS } else { 0 },
-        };
-        // SAFETY: valid table; `raw`, `extensions` and the strings live for the call.
-        check(unsafe { (self.api.register_provider)(self.api.host, &raw) })
-    }
-
-    /// Adds a setting to the plugin's settings page.
-    pub fn register_setting(&self, setting: &Setting<'_>) -> Result<(), Error> {
-        let (kind, min, max, choices) = match setting.kind {
-            SettingKind::Bool => (abi::SETTING_BOOL, 0.0, 0.0, &[][..]),
-            SettingKind::Text => (abi::SETTING_TEXT, 0.0, 0.0, &[][..]),
-            SettingKind::Number { min, max } => (abi::SETTING_NUMBER, min, max, &[][..]),
-            SettingKind::Choice(choices) => (abi::SETTING_CHOICE, 0.0, 0.0, choices),
-        };
-        let values: Vec<FmStr> = choices.iter().map(|(v, _)| FmStr::new(v)).collect();
-        let labels: Vec<FmStr> = choices.iter().map(|(_, l)| FmStr::new(l)).collect();
-        let raw = FmSetting {
-            size: size_of::<FmSetting>(),
-            id: FmStr::new(setting.id),
-            kind,
-            title: FmStr::new(setting.title),
-            description: FmStr::new(setting.description),
-            default: FmStr::new(setting.default),
-            choices: FmStrList::new(&values),
-            choice_labels: FmStrList::new(&labels),
-            min,
-            max,
-        };
-        // SAFETY: valid table; `raw`, both lists and the strings live for the call.
-        check(unsafe { (self.api.register_setting)(self.api.host, &raw) })
-    }
-
     /// The value of one of the plugin's settings (its default until the user changed it).
     pub fn setting(&self, id: &str) -> Result<String, Error> {
         let mut out: Option<String> = None;
@@ -128,41 +68,5 @@ impl Host {
     pub fn set_setting(&self, id: &str, value: &str) -> Result<(), Error> {
         // SAFETY: valid table; the strings are borrowed for the call.
         check(unsafe { (self.api.set_setting)(self.api.host, FmStr::new(id), FmStr::new(value)) })
-    }
-
-    /// Shows a dialog in the window the user works in; the answer comes as [`crate::Event::Dialog`] with the
-    /// returned id.
-    pub fn show_dialog(&self, dialog: &Dialog<'_>) -> Result<DialogId, Error> {
-        let (kind, title, text, buttons, value, placeholder, choices, selected, level) = match *dialog {
-            Dialog::Message { title, text, error } => {
-                let level = if error { abi::LOG_ERROR } else { abi::LOG_INFO };
-                (abi::DIALOG_MESSAGE, title, text, &[][..], "", "", &[][..], 0, level)
-            }
-            Dialog::Question { title, text, buttons } => {
-                (abi::DIALOG_QUESTION, title, text, buttons, "", "", &[][..], 0, abi::LOG_INFO)
-            }
-            Dialog::Input { title, text, value, placeholder } => {
-                (abi::DIALOG_INPUT, title, text, &[][..], value, placeholder, &[][..], 0, abi::LOG_INFO)
-            }
-            Dialog::Choice { title, text, choices, selected } => {
-                (abi::DIALOG_CHOICE, title, text, &[][..], "", "", choices, selected, abi::LOG_INFO)
-            }
-        };
-        let (buttons, choices) = (strs(buttons), strs(choices));
-        let raw = FmDialog {
-            size: size_of::<FmDialog>(),
-            kind,
-            title: FmStr::new(title),
-            text: FmStr::new(text),
-            buttons: FmStrList::new(&buttons),
-            value: FmStr::new(value),
-            placeholder: FmStr::new(placeholder),
-            choices: FmStrList::new(&choices),
-            selected: u32::try_from(selected).unwrap_or(0),
-            level,
-        };
-        // SAFETY: valid table; `raw`, the lists and the strings live for the call.
-        let id = unsafe { (self.api.show_dialog)(self.api.host, &raw) };
-        if id == 0 { Err(Error(FmStatus::FAILED)) } else { Ok(DialogId(id)) }
     }
 }

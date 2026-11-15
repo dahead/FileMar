@@ -130,8 +130,7 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
         }
     }
 
-    /// Tells filemar that `key` (`None`: the process of `host`) stopped or started answering; the provider calls
-    /// waiting for one that stopped end without an answer.
+    /// Tells filemar that `key` (`None`: the process of `host`) stopped or started answering.
     fn report(&mut self, host: &HostKey, key: Option<PluginKey>, ask: Option<bool>) {
         let Some(ask) = ask else { return };
         let plugin = match key {
@@ -142,10 +141,6 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             None => host.speaker(),
         };
         if ask {
-            let keys: Vec<PluginKey> =
-                self.live_mut(host).map_or_else(Vec::new, |l| l.plugins.keys().copied().collect());
-            // The process as a whole holds up every call to it; a plugin only its own.
-            self.waiting.retain(|_, (of, _)| key.map_or(!keys.contains(of), |key| key != *of));
             self.emit(HostEvent::NotResponding { plugin });
         } else {
             self.emit(HostEvent::Responding { plugin });

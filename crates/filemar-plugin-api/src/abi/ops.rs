@@ -1,8 +1,8 @@
-//! File operations (API 0.5): every kind filemar's engine runs, with conflict policies, progress, cancel, undo and
+//! File operations: every kind filemar's engine runs, with conflict policies, progress, cancel, undo and
 //! redo, and the items of the trash.
 //!
-//! An operation runs among filemar's file operations like the user's own, with its card, conflicts and undo. In
-//! API 0.9 each operation is a function of its own (`op_copy`, `op_move`, … in [`super::FmHostApi`]) that takes a
+//! An operation runs among filemar's file operations like the user's own, with its card, conflicts and undo. Each
+//! operation is a function of its own (`op_copy`, `op_move`, … in [`super::FmHostApi`]) that takes a
 //! struct with exactly what the operation needs and the options all of them share ([`FmOperationOptions`]). It is a
 //! **job**: the function writes its number at once, [`super::EVENT_JOB_PROGRESS`] reports progress (when
 //! subscribed), [`super::EVENT_JOB_ENDED`] always reports the end, and [`super::FmHostApi::job_cancel`] cancels
@@ -21,54 +21,11 @@
 //! | `op_restore` | [`FmRestore`] | restores items of the trash |
 //! | `op_empty_trash` | – | empties the trash |
 //! | `op_set_attributes` | [`FmSetAttributes`] | changes attributes and times |
-//!
-//! A plugin built for API 0.8 starts every kind with [`super::FmHostApi::file_operation`] and one
-//! [`FmFileOperation`]: `EVENT_OPERATION_PROGRESS` and `EVENT_OPERATION` report it, `cancel_operation` cancels it.
 
 use super::{FmListRef, FmStr, FmStrList};
 use std::ffi::c_void;
 
-/// [`FmFileOperation::kind`]: copy `sources` into the folder `target`. Undo deletes the copies.
-pub const OP_COPY: u32 = 1;
-/// Move `sources` into the folder `target`. Undo moves them back.
-pub const OP_MOVE: u32 = 2;
-/// Move `sources` (files and folders with everything in them) to the trash. Undo restores them.
-pub const OP_TRASH: u32 = 3;
-/// Delete `sources` (files and folders with everything in them) permanently. filemar asks the user first; not
-/// undoable.
-pub const OP_DELETE: u32 = 4;
-/// Rename the one item in `sources` to the name `target` (a name, not a path). Undoable.
-pub const OP_RENAME: u32 = 5;
-/// Copy each `sources[i]` to the full path `targets[i]` (a new name, also in the same folder: a duplicate).
-/// Undo deletes the copies.
-pub const OP_COPY_AS: u32 = 6;
-/// Rename each `sources[i]` to `targets[i]` (a name, or a full path in the same folder), in any folders, as one
-/// undo step. Swaps (a → b, b → a) work.
-pub const OP_RENAME_MANY: u32 = 7;
-/// Write `sources` into the new archive `target` (a full path) in `format` at `level`. Undo deletes the archive.
-pub const OP_COMPRESS: u32 = 8;
-/// Extract the archives in `sources` (every format filemar reads, including 7z) into the folder `target`. Undo
-/// deletes what was extracted.
-pub const OP_EXTRACT: u32 = 9;
-/// Create the folder `target` (a full path). `CONFLICT_KEEP_BOTH` makes the name unique; any other policy fails
-/// when it exists. With [`OPF_SELECT`] the new folder is selected. Undo deletes it while it is empty.
-pub const OP_NEW_FOLDER: u32 = 10;
-/// Create the empty file `target` (a full path); like [`OP_NEW_FOLDER`].
-pub const OP_NEW_FILE: u32 = 11;
-/// Create links (shortcuts on Windows, symbolic links on Linux) to `sources` in the folder `target`, named like
-/// the sources or by `targets` (names). Undo deletes them.
-pub const OP_LINK: u32 = 12;
-/// Create symbolic links to `sources` in the folder `target`; like [`OP_LINK`].
-pub const OP_SYMLINK: u32 = 13;
-/// Restore the trash items whose ids (`FmTrashItem::id`, from `get_trash`) are in `sources` to their original
-/// places. Undo moves them to the trash again.
-pub const OP_RESTORE: u32 = 14;
-/// Empty the trash. filemar asks the user first; not undoable. `sources` must be empty.
-pub const OP_EMPTY_TRASH: u32 = 15;
-/// Change the attributes and times of `sources` ([`FmFileOperation::attributes`]). Undo restores what changed.
-pub const OP_SET_ATTRIBUTES: u32 = 16;
-
-/// [`FmFileOperation::conflict`]: ask the user about each item whose target exists (filemar's dialog).
+/// [`FmOperationOptions::conflict`]: ask the user about each item whose target exists (filemar's dialog).
 pub const CONFLICT_ASK: u32 = 0;
 /// Leave such items out.
 pub const CONFLICT_SKIP: u32 = 1;
@@ -77,13 +34,13 @@ pub const CONFLICT_REPLACE: u32 = 2;
 /// Keep both: the new item gets a free name (`name (2).txt`).
 pub const CONFLICT_KEEP_BOTH: u32 = 3;
 
-/// [`FmFileOperation::flags`]: when the operation is done, select its results in [`FmFileOperation::list`] (when
+/// [`FmOperationOptions::flags`]: when the operation is done, select its results in [`FmOperationOptions::list`] (when
 /// that list shows the folder they are in).
 pub const OPF_SELECT: u32 = 1 << 0;
 /// All operation flags this API version knows.
 pub const OPF_ALL: u32 = OPF_SELECT;
 
-/// [`FmFileOperation::format`] of [`OP_COMPRESS`]: a ZIP archive.
+/// [`FmCompress::format`]: a ZIP archive.
 pub const ARCHIVE_ZIP: u32 = 1;
 /// An uncompressed tar archive (`level` is ignored).
 pub const ARCHIVE_TAR: u32 = 2;
@@ -95,7 +52,7 @@ pub const ARCHIVE_TAR_XZ: u32 = 4;
 /// filemar's encoder implements.
 pub const ARCHIVE_TAR_ZST: u32 = 5;
 
-/// [`FmFileOperation::level`]: filemar's default level for the format.
+/// [`FmCompress::level`]: filemar's default level for the format.
 pub const ARCHIVE_LEVEL_DEFAULT: u32 = u32::MAX;
 
 /// [`FmAttributes::set`] / [`FmAttributes::clear`]: read-only (Linux: no write bits; clearing it gives the owner
@@ -108,7 +65,7 @@ pub const ATTR_ALL: u32 = ATTR_READONLY | ATTR_HIDDEN;
 /// [`FmAttributes`] times: keep the item's time.
 pub const ATTR_TIME_KEEP: i64 = i64::MIN;
 
-/// What [`OP_SET_ATTRIBUTES`] changes. A flag in both `set` and `clear` is invalid.
+/// What `op_set_attributes` changes ([`FmSetAttributes`]). A flag in both `set` and `clear` is invalid.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FmAttributes {
@@ -130,36 +87,7 @@ impl FmAttributes {
         FmAttributes { set: 0, clear: 0, modified: ATTR_TIME_KEEP, accessed: ATTR_TIME_KEEP, created: ATTR_TIME_KEEP };
 }
 
-/// A file operation of a plugin built for API 0.8; see the `OP_*` kinds for which fields each uses (the others
-/// are ignored).
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FmFileOperation {
-    pub size: usize,
-    /// `OP_*`.
-    pub kind: u32,
-    /// Full paths of files and folders; trash ids for [`OP_RESTORE`].
-    pub sources: FmStrList,
-    /// The target folder, archive path, new path or new name; see the kind.
-    pub target: FmStr,
-    /// Per source: its full target path ([`OP_COPY_AS`]), its new name or path ([`OP_RENAME_MANY`]) or the link's
-    /// name ([`OP_LINK`], [`OP_SYMLINK`]; empty list: the sources' names). As many as `sources`.
-    pub targets: FmStrList,
-    /// `CONFLICT_*` for items whose target exists.
-    pub conflict: u32,
-    /// `OPF_*` flags.
-    pub flags: u32,
-    /// The window whose undo stack (and redo) the operation goes to, and the list [`OPF_SELECT`] selects in.
-    pub list: FmListRef,
-    /// [`OP_COMPRESS`]: `ARCHIVE_*`.
-    pub format: u32,
-    /// [`OP_COMPRESS`]: 0 (store) to 9 (smallest), or [`ARCHIVE_LEVEL_DEFAULT`].
-    pub level: u32,
-    /// [`OP_SET_ATTRIBUTES`]: what changes.
-    pub attributes: FmAttributes,
-}
-
-/// What every file operation of API 0.9 takes besides its own struct.
+/// What every file operation takes besides its own struct.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FmOperationOptions {
@@ -285,7 +213,7 @@ pub struct FmSetAttributes {
 #[derive(Clone, Copy, Debug)]
 pub struct FmTrashItem {
     pub size: usize,
-    /// Opaque id for [`OP_RESTORE`]: the platform's id of the item, also when it is not valid UTF-8 (then in an
+    /// Opaque id for `op_restore` ([`FmRestore`]): the platform's id of the item, also when it is not valid UTF-8 (then in an
     /// escaped form filemar decodes again).
     pub id: FmStr,
     /// Full path the item was deleted from.

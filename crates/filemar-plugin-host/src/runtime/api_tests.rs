@@ -1,17 +1,12 @@
-//! API 0.3 through the runtime, with filemar's side played by the test: UI contributions, queries answered while
-//! the plugin waits, actions, providers and the events that answer dialogs, settings and progress cards.
+//! UI contributions, queries and actions through the runtime, with filemar's side played by the test: queries
+//! answered while the plugin waits, actions, and the events that answer dialogs, settings and cancelled work.
 
 use super::*;
-use crate::protocol::{
-    Action, Contribution, Event, Invocation, ListInfo, LoadSpec, LogLevel, ProvideRequest, Provided, Query, Reply,
-    Theme,
-};
+use crate::protocol::{Action, Contribution, Event, Invocation, ListInfo, LoadSpec, Query, Reply, Theme};
 use filemar_plugin_api::abi::{self, FmHostApi, FmPluginApi};
 use filemar_plugin_api::{
-    Button, Command, Dialog, DocLine, Document, Event as SdkEvent, Events, FileOperation, Host, Level, LineStyle,
-    ListRef, MenuBarItem, MenuBarMenu, NavTarget, OperationOptions, Plugin, ProgressFlags,
-    ProvideRequest as SdkRequest, Provided as SdkProvided, Provider, ProviderKind, Setting, SettingKind, StatusItem,
-    Toolbar,
+    Button, Command, Control, ControlKind, Event as SdkEvent, Events, FileOperation, FileTypes, Form, Host, JobShow,
+    Level, ListRef, MenuBarMenu, MenuEntry, MenuPlace, NavTarget, OperationOptions, Plugin, StatusItem, Toolbar,
 };
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -32,15 +27,13 @@ impl Plugin for Full {
         if host.register_button(&orphan).is_ok() {
             return Err("a button in an unknown toolbar was accepted".into());
         }
-        let menu = MenuBarItem { id: "m", command: "run", menu: MenuBarMenu::Go };
-        host.register_menu_bar_item(&menu).map_err(e)?;
+        let menu = MenuEntry { id: "m", command: "run", ..MenuEntry::default() };
+        host.register_menu_entry(&menu, MenuPlace::MenuBar(MenuBarMenu::Go)).map_err(e)?;
         let status = StatusItem { id: "s", text: "idle", command: "run", ..StatusItem::default() };
         host.register_status_item(&status).map_err(e)?;
-        let preview = Provider { id: "md", kind: ProviderKind::Preview, extensions: &["MD"], ..Provider::default() };
-        host.register_provider(&preview).map_err(e)?;
-        let flag =
-            Setting { id: "flag", kind: SettingKind::Bool, title: "Flag", default: "true", ..Setting::default() };
-        host.register_setting(&flag).map_err(e)?;
+        host.register_preview_provider(&FileTypes { id: "md", extensions: &["MD"] }, false).map_err(e)?;
+        let flag = Control { id: "flag", kind: ControlKind::Check, label: "Flag", value: "true", ..Control::default() };
+        host.define_setting(&flag).map_err(e)?;
         if host.setting_bool("flag") || host.app_version() != "9.9.9" {
             return Err("the stored setting or the version did not arrive".into());
         }
@@ -64,14 +57,15 @@ impl Plugin for Full {
                 h.navigate("/x", NavTarget::NewTab, Some("a")).map_err(|e| e.to_string())?;
                 let options = OperationOptions::default();
                 let rename = FileOperation::Rename { source: "/x/a", name: "b" };
-                h.file_operation(&rename, &options).map_err(|e| e.to_string())?;
-                if h.file_operation(&FileOperation::Rename { source: "/x/a", name: "c/d" }, &options).is_ok() {
+                h.operation(&rename, &options).map_err(|e| e.to_string())?;
+                if h.operation(&FileOperation::Rename { source: "/x/a", name: "c/d" }, &options).is_ok() {
                     return Err("a rename into another folder was accepted".into());
                 }
                 h.notify(Level::Warning, "T", "N");
-                let progress = h.progress_start("Work", ProgressFlags::CANCELLABLE);
-                h.progress_update(progress, Some(0.5), "half");
-                h.show_dialog(&Dialog::Question { title: "Q", text: "?", buttons: &["Yes", "No"] })
+                let show = JobShow { cancellable: true, status_bar: false };
+                let work = h.job_start("Work", show).map_err(|e| e.to_string())?;
+                h.job_progress(work, Some(0.5), 0, 0, "half").map_err(|e| e.to_string())?;
+                h.show_form(&Form { title: "Q", text: "?", buttons: &["Yes", "No"], ..Form::default() })
                     .map_err(|e| e.to_string())?;
                 h.set_status_item("s", "busy", "").map_err(|e| e.to_string())?;
                 h.set_setting("flag", "true").map_err(|e| e.to_string())?;
@@ -89,14 +83,9 @@ impl Plugin for Full {
             SdkEvent::Theme => h.info(&format!("dark {}", h.theme().map(|t| t.dark).unwrap_or(9))),
             SdkEvent::Setting { id, value } => h.info(&format!("setting {id}={value}")),
             SdkEvent::Dialog { button, .. } => h.info(&format!("dialog {button:?}")),
-            SdkEvent::ProgressCancelled { id } => h.info(&format!("cancelled {}", h.progress_cancelled(*id))),
+            SdkEvent::JobCancelled { .. } => h.info("cancelled"),
             _ => {}
         }
-    }
-
-    fn provide(&mut self, request: &SdkRequest<'_>) -> Option<SdkProvided> {
-        let document = Document { lines: vec![DocLine::new(LineStyle::Heading(1), request.path)], wrap: true };
-        Some(SdkProvided::Document { document, caption: "1 line".into() })
     }
 }
 
@@ -257,9 +246,12 @@ fn actions_are_sent_and_answers_come_back_as_events() {
     assert!(
         matches!(acts[0], Action::Navigate { path, target: abi::NAV_NEW_TAB, select } if path == "/x" && select == "a")
     );
-    assert!(matches!(acts[1], Action::FileOperation(op) if op.kind == abi::OP_RENAME && op.target == "b"));
+    let renamed =
+        |op: &crate::protocol::FileOperation| op.kind == crate::protocol::kinds::OP_RENAME_MANY && op.targets == ["b"];
+    assert!(matches!(acts[1], Action::FileOperation(op) if renamed(op)), "{:?}", acts[1]);
     assert!(matches!(acts[2], Action::Notify { level: abi::LOG_WARN, .. }));
-    let Action::ProgressStart { id: progress, flags: abi::PROGRESS_CANCELLABLE, .. } = acts[3] else {
+    let Action::ProgressStart { id: progress, flags: crate::protocol::kinds::PROGRESS_CANCELLABLE, .. } = acts[3]
+    else {
         panic!("{:?}", acts[3])
     };
     assert!(matches!(acts[4], Action::ProgressUpdate { fraction, .. } if (*fraction - 0.5).abs() < 1e-6));
@@ -270,8 +262,8 @@ fn actions_are_sent_and_answers_come_back_as_events() {
     assert_eq!(logs(&sent), ["flag=true"]);
 
     let events = [
-        Event::Dialog { id: *dialog, button: 0, text: String::new(), choice: -1, values: Vec::new() },
-        Event::ProgressCancelled(*progress),
+        Event::Dialog { id: *dialog, button: 0, values: Vec::new() },
+        Event::JobCancelled(*progress),
         Event::Setting { id: "flag".into(), value: "false".into() },
         Event::Theme(Theme { dark: true, ..Theme::default() }),
         Event::Selection {
@@ -289,33 +281,6 @@ fn actions_are_sent_and_answers_come_back_as_events() {
         live.send(&ToHost::Event { call, plugin: 1, event });
     }
     let answered = live.until(|m| matches!(m, FromHost::Done { call: 15, .. }));
-    let expected = ["dialog Some(0)", "cancelled true", "setting flag=false", "dark 1", "selection /x/a"];
+    let expected = ["dialog Some(0)", "cancelled", "setting flag=false", "dark 1", "selection /x/a"];
     assert_eq!(logs(&answered), expected, "folder events were not subscribed to");
-}
-
-#[test]
-fn providers_answer_with_data() {
-    let (storage, live) = (tempfile::tempdir().unwrap(), Live::start());
-    start(&live, storage.path());
-    let request = ProvideRequest {
-        provider: "md".into(),
-        kind: abi::PROVIDER_PREVIEW,
-        path: "/x/a.md".into(),
-        ..ProvideRequest::default()
-    };
-    live.send(&ToHost::Provide { call: 6, plugin: 1, request });
-    let sent = live.until(|m| matches!(m, FromHost::Provided { .. }));
-    let Some(FromHost::Provided { call: 6, data: Some(Provided::Document { lines, wrap: true, caption }) }) =
-        sent.last()
-    else {
-        panic!("{sent:?}")
-    };
-    assert_eq!(caption, "1 line");
-    assert_eq!((lines[0].style, lines[0].level), (abi::LINE_HEADING, 1));
-    assert_eq!(lines[0].spans, [("/x/a.md".to_owned(), abi::SPAN_TEXT)]);
-    let missing = ProvideRequest { provider: "md".into(), kind: abi::PROVIDER_PREVIEW, ..ProvideRequest::default() };
-    live.send(&ToHost::Provide { call: 7, plugin: 9, request: missing });
-    let sent = live.until(|m| matches!(m, FromHost::Provided { .. }));
-    assert_eq!(sent.last(), Some(&FromHost::Provided { call: 7, data: None }), "no such plugin");
-    let _ = LogLevel::Info;
 }

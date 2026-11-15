@@ -1,8 +1,8 @@
 //! What the fault plugin adds to filemar.
 
 use filemar_plugin_api::{
-    Align, Button, Color, Column, Command, DriveKinds, Error, Events, Host, Icon, Mark, MenuBarItem, MenuBarMenu,
-    MenuItem, MenuTargets, Provider, ProviderKind, Setting, SettingKind, StatusItem, Toolbar,
+    Align, Button, Color, Command, Control, ControlKind, DriveKinds, Error, Events, Field, FileTypes, Host, Icon, Mark,
+    MenuBarMenu, MenuEntry, MenuPlace, StatusItem, Toolbar,
 };
 
 /// A gray disc with a hole, `size` × `size` pixels of straight RGBA.
@@ -49,47 +49,33 @@ const COMMANDS: [(&str, &str); 13] = [
     ("api", "Fault API call"),
 ];
 
+/// A field whose column sorts, groups and filters.
+fn field(id: &'static str, title: &'static str, width: u32) -> Field<'static> {
+    Field { id, title, width, align: Align::Center, sort: true, group: true, filter: true, ..Field::default() }
+}
+
 pub fn register(host: &Host) -> Result<(), Error> {
     for (id, title) in COMMANDS {
         let shortcut = if id == "ok" { "ctrl-alt-o" } else { "" };
         host.register_command(&Command { id, title, shortcut, ..Command::default() })?;
     }
-    for (id, command, targets) in
-        [("ok-menu", "ok", MenuTargets::ITEMS), ("fail-menu", "fail", MenuTargets::BACKGROUND)]
-    {
-        host.register_menu_item(&MenuItem { id, command, targets, ..MenuItem::default() })?;
-    }
-    let disc_menu = MenuItem {
-        id: "ok-disc",
-        command: "ok",
-        targets: MenuTargets::DRIVES,
-        drive_kinds: DriveKinds::OPTICAL,
-        ..MenuItem::default()
-    };
-    host.register_menu_item(&disc_menu)?;
-    host.register_column(&Column {
-        id: "fault",
-        title: "Fault",
-        width: 60,
-        align: Align::Center,
-        sort: true,
-        group: true,
-        filter: true,
-        ..Column::default()
-    })?;
-    // API 0.5: per-item cell texts (the name's first letter, from `places::initial`).
-    host.register_column(&Column {
-        id: "initial",
-        title: "Initial",
-        width: 50,
-        align: Align::Center,
-        sort: true,
-        group: true,
-        filter: true,
-        ..Column::default()
+    let entry = |id, command| MenuEntry { id, command, ..MenuEntry::default() };
+    host.register_menu_entry(&entry("ok-menu", "ok"), MenuPlace::Files(&[]))?;
+    host.register_menu_entry(&entry("ok-folders", "ok"), MenuPlace::Folders)?;
+    host.register_menu_entry(&entry("fail-menu", "fail"), MenuPlace::Background)?;
+    host.register_menu_entry(&entry("ok-disc", "ok"), MenuPlace::Drives(DriveKinds::OPTICAL))?;
+    host.register_field(&field("fault", "Fault", 60))?;
+    // Per-item values (the name's first letter, from `places::initial`).
+    host.register_field(&field("initial", "Initial", 50))?;
+    host.register_field(&Field {
+        id: "path",
+        title: "Path",
+        kind: filemar_plugin_api::FieldKind::Path,
+        ..Field::default()
     })?;
     let pixels = disc(48);
-    host.register_icon(&Icon { id: "disc", width: 48, height: 48, rgba: &pixels, drive_kinds: DriveKinds::OPTICAL, dark: false })?;
+    host.register_icon(&Icon { id: "disc", width: 48, height: 48, rgba: &pixels, ..Icon::default() })?;
+    host.set_drive_icon("disc", DriveKinds::OPTICAL)?;
     let green = dot(16, [0x2E, 0xA0, 0x57]);
     host.register_icon(&Icon { id: "dot", width: 16, height: 16, rgba: &green, ..Icon::default() })?;
     let txt = Mark {
@@ -103,7 +89,7 @@ pub fn register(host: &Host) -> Result<(), Error> {
         ..Mark::default()
     };
     host.register_mark(&txt)?;
-    // API 0.5: a tinted row.
+    // A tinted row.
     let e = Mark {
         id: "e",
         column: "fault",
@@ -115,6 +101,7 @@ pub fn register(host: &Host) -> Result<(), Error> {
     };
     host.register_mark(&e)?;
     register_ui(host)?;
+    register_settings(host)?;
     crate::places::register(host)?;
     host.subscribe(Events::FOLDER | Events::SELECTION | Events::TAB | Events::THEME | Events::LANGUAGE | Events::APP)
 }
@@ -131,51 +118,53 @@ fn register_ui(host: &Host) -> Result<(), Error> {
         host.register_button(&Button { id, command, toolbar: "tools", icon, label, ..Button::default() })?;
     }
     host.register_button(&Button { id: "cb-ok", command: "ok", icon: "disc", label: "Fault", ..Button::default() })?;
-    host.register_menu_bar_item(&MenuBarItem { id: "mb-ok", command: "ok", menu: MenuBarMenu::Go })?;
-    host.register_menu_bar_item(&MenuBarItem { id: "mb-notify", command: "notify", menu: MenuBarMenu::Help })?;
+    let entry = |id, command| MenuEntry { id, command, ..MenuEntry::default() };
+    host.register_menu_entry(&entry("mb-ok", "ok"), MenuPlace::MenuBar(MenuBarMenu::Go))?;
+    host.register_menu_entry(&entry("mb-notify", "notify"), MenuPlace::MenuBar(MenuBarMenu::Help))?;
     let status = StatusItem { id: "state", text: "Fault: idle", tooltip: "Run ok", icon: "dot", command: "ok" };
     host.register_status_item(&status)?;
-    for (id, kind, extensions, title) in [
-        ("fault-icon", ProviderKind::Icon, &["fault"][..], ""),
-        ("fault-thumb", ProviderKind::Thumbnail, &["fault"][..], ""),
-        ("fault-preview", ProviderKind::Preview, &["fault"][..], ""),
-        ("fault-viewer", ProviderKind::Viewer, &["fault"][..], ""),
-        ("txt-props", ProviderKind::Properties, &["txt"][..], "Fault plugin"),
-    ] {
-        host.register_provider(&Provider { id, kind, title, extensions, folders: false })?;
-    }
+    let fault = &["fault"][..];
+    host.register_icon_provider(&FileTypes { id: "fault-icon", extensions: fault })?;
+    host.register_thumbnail_provider(&FileTypes { id: "fault-thumb", extensions: fault })?;
+    host.register_preview_provider(&FileTypes { id: "fault-preview", extensions: fault }, false)?;
+    host.register_viewer_provider(&FileTypes { id: "fault-viewer", extensions: fault })?;
+    host.register_properties_provider(&FileTypes { id: "txt-props", extensions: &["txt"] }, "Fault plugin", false)
+}
+
+fn register_settings(host: &Host) -> Result<(), Error> {
     let settings = [
-        Setting {
+        Control {
             id: "greet",
-            kind: SettingKind::Bool,
-            title: "Greet in notifications",
-            default: "true",
-            ..Setting::default()
+            kind: ControlKind::Check,
+            label: "Greet in notifications",
+            value: "true",
+            ..Control::default()
         },
-        Setting {
+        Control {
             id: "name",
-            kind: SettingKind::Text,
-            title: "Name",
-            description: "Who the notification greets.",
-            default: "World",
+            kind: ControlKind::Text,
+            label: "Name",
+            hint: "Who the notification greets.",
+            value: "World",
+            ..Control::default()
         },
-        Setting {
+        Control {
             id: "count",
-            kind: SettingKind::Number { min: 1.0, max: 10.0 },
-            title: "Seconds of progress",
-            default: "3",
-            ..Setting::default()
+            kind: ControlKind::Number { range: Some((1.0, 10.0)) },
+            label: "Seconds of progress",
+            value: "3",
+            ..Control::default()
         },
-        Setting {
+        Control {
             id: "mode",
-            kind: SettingKind::Choice(&[("calm", "Calm"), ("loud", "Loud")]),
-            title: "Mode",
-            default: "calm",
-            ..Setting::default()
+            kind: ControlKind::Choice(&[("calm", "Calm"), ("loud", "Loud")]),
+            label: "Mode",
+            value: "calm",
+            ..Control::default()
         },
     ];
     for setting in &settings {
-        host.register_setting(setting)?;
+        host.define_setting(setting)?;
     }
     Ok(())
 }

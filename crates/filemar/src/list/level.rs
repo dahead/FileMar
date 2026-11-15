@@ -160,7 +160,7 @@ impl FileList {
 
     /// The real path of item `i` (only while a plugin's virtual folder is shown and the entry has one).
     pub(super) fn real_path(&self, i: usize) -> Option<&Path> {
-        if i >= self.level.entries.len() || !self.in_plugin_folder() {
+        if i >= self.level.entries.len() || !self.in_vfs_level() {
             return None;
         }
         Some(self.level.real_path(i)).filter(|p| !p.is_empty()).map(Path::new)
@@ -297,7 +297,7 @@ impl FileList {
         }
         let own = self.node_can(i, filemar_plugin_api::abi::CAN_READ);
         let about = About::node(std::path::Path::new(""), ext);
-        if !own && !providers::has(filemar_plugin_api::abi::PROVIDER_THUMBNAIL, &about) {
+        if !own && !providers::has(filemar_plugin_host::protocol::kinds::PROVIDER_THUMBNAIL, &about) {
             return None;
         }
         let entries = &self.level.entries;
@@ -318,6 +318,6 @@ impl FileList {
 
     /// The status bar text the plugin gave the shown folder.
     pub(super) fn virtual_status(&self) -> &str {
-        if self.in_plugin_folder() { &self.level.head.status } else { "" }
+        if self.in_vfs_level() { &self.level.head.status } else { "" }
     }
 }

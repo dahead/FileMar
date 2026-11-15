@@ -17,7 +17,7 @@ pub fn load(path: &Path, stop: &dyn Fn() -> bool) -> Loaded {
         Ok(subject) => subject,
         Err(e) => return Loaded::Message(e.text()),
     };
-    let about = About { path, ext: &subject.ext, dir: subject.stat.is_container(), node: true };
+    let about = About { path, ext: &subject.ext, dir: subject.stat.is_container() };
     if let Some(loaded) = super::plugin::load(&about, stop) {
         return loaded;
     }

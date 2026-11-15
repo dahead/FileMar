@@ -1,9 +1,10 @@
 //! The host runtime with a plugin built from the SDK and linked into the test: ABI, worker and dispatch end to end.
 
 use super::*;
+use crate::protocol::kinds::MENU_FILES;
 use crate::protocol::{Contribution, Invocation, LoadSpec, LogLevel};
-use filemar_plugin_api::abi::{FmHostApi, FmPluginApi, FmStatus, MENU_FILES};
-use filemar_plugin_api::{Command, Error, Host, MenuItem, MenuTargets, Plugin};
+use filemar_plugin_api::abi::{FmHostApi, FmPluginApi, FmStatus};
+use filemar_plugin_api::{Command, Error, Host, MenuEntry, MenuPlace, Plugin};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -18,14 +19,8 @@ impl Plugin for Echo {
         if host.register_command(&greet) != Err(Error(FmStatus::DUPLICATE_ID)) {
             return Err("a duplicate id was accepted".into());
         }
-        let item = MenuItem {
-            id: "greet-menu",
-            command: "greet",
-            targets: MenuTargets::FILES,
-            extensions: &["md"],
-            ..MenuItem::default()
-        };
-        host.register_menu_item(&item).map_err(|e| e.to_string())?;
+        let item = MenuEntry { id: "greet-menu", command: "greet", ..MenuEntry::default() };
+        host.register_menu_entry(&item, MenuPlace::Files(&["md"])).map_err(|e| e.to_string())?;
         if !host.storage_dir().is_dir() {
             return Err("no storage folder".into());
         }
@@ -83,9 +78,7 @@ pub(super) fn test_loader() -> Loader {
         } else {
             super::view_tests::linked(path)
                 .or_else(|| super::api_tests::linked(path))
-                .or_else(|| super::places_tests::linked(path))
                 .or_else(|| super::api05_tests::linked(path))
-                .or_else(|| super::viewer_tests::linked(path))
                 .or_else(|| super::form_tests::linked(path))
                 .or_else(|| super::file_tests::linked(path))
                 .or_else(|| super::node_tests::linked(path))
@@ -111,9 +104,7 @@ pub(super) fn load(plugin: PluginKey, library: &str, storage: &Path) -> ToHost {
         app_version: "9.9.9".into(),
         theme: crate::protocol::Theme::default(),
         settings: vec![("flag".into(), "false".into())],
-        // The test plugins declare the oldest API this host runs (virtual folders without a scheme); the ones
-        // of a newer API raise it.
-        api_minor: filemar_plugin_api::abi::API_MINOR_MIN,
+        api_minor: filemar_plugin_api::abi::API_MINOR,
     })
 }
 
@@ -236,12 +227,11 @@ fn the_writer_merges_a_flood_of_progress_updates() {
 
 #[test]
 fn the_writer_goes_on_after_an_oversized_message() {
-    use crate::protocol::Provided;
     let wire = Wire::default();
     let out = spawn_writer_within(wire.clone(), 1000).unwrap();
     let big = "x".repeat(2000);
     out.send(FromHost::Log { plugin: 3, level: LogLevel::Info, text: big.clone() }).unwrap();
-    out.send(FromHost::Provided { call: 7, data: Some(Provided::Rows(vec![(big, String::new())])) }).unwrap();
+    out.send(FromHost::Loaded { plugin: 7, result: Err(big) }).unwrap();
     out.send(FromHost::Done { call: 8, ok: true }).unwrap();
     drop(out);
     std::thread::sleep(std::time::Duration::from_millis(200));
@@ -251,7 +241,8 @@ fn the_writer_goes_on_after_an_oversized_message() {
         sent.push(message);
     }
     assert!(matches!(&sent[0], FromHost::Log { plugin: 3, level: LogLevel::Error, text } if text.contains("limit")));
-    assert_eq!(sent[1..], [FromHost::Provided { call: 7, data: None }, FromHost::Done { call: 8, ok: true }]);
+    assert!(matches!(&sent[1], FromHost::Loaded { plugin: 7, result: Err(why) } if why.contains("limit")), "{sent:?}");
+    assert_eq!(sent[2..], [FromHost::Done { call: 8, ok: true }]);
 }
 
 #[test]

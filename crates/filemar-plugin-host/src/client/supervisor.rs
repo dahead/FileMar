@@ -5,9 +5,7 @@ use super::blame::Blame;
 use super::hosts::{Host, HostKey, Pending, State};
 use super::jobs::{JobControl, JobMsg, Jobs};
 use super::{Event, HostConfig, HostEvent, Invocation, LossCause, PluginSpec};
-use crate::protocol::{
-    Ask, CallId, FileAsk, FromHost, PluginKey, ProvideRequest, Provided, QueryId, Reply, Theme, ToHost,
-};
+use crate::protocol::{Ask, CallId, FileAsk, FromHost, PluginKey, QueryId, Reply, Theme, ToHost};
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::time::Instant;
@@ -24,13 +22,6 @@ pub enum Input {
         call: CallId,
         plugin: String,
         request: Request,
-    },
-    /// A provider call; the answer goes to `reply` (dropped: nothing).
-    Provide {
-        call: CallId,
-        plugin: String,
-        request: ProvideRequest,
-        reply: SyncSender<Option<Provided>>,
     },
     /// A job: its answers and progress go to `reply`.
     Job {
@@ -73,7 +64,6 @@ pub enum Input {
 pub enum Request {
     Invoke(Invocation),
     Event(Event),
-    Provide(ProvideRequest),
     Ask(Ask),
     AskFile(FileAsk),
 }
@@ -91,8 +81,6 @@ pub struct Supervisor<F> {
     pub(super) generation: u64,
     /// The next plugin's number, unique across the processes.
     pub(super) next_key: PluginKey,
-    /// Provider calls waiting for their answer, with their plugins.
-    pub(super) waiting: HashMap<CallId, (PluginKey, SyncSender<Option<Provided>>)>,
     pub(super) jobs: Jobs,
     next_call: CallId,
 }
@@ -109,7 +97,6 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             hosts: HashMap::new(),
             generation: 0,
             next_key: 1,
-            waiting: HashMap::new(),
             jobs: Jobs::default(),
             // Far from the ids `PluginHost` hands out.
             next_call: 1 << 62,
@@ -150,13 +137,6 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
                 }
                 Input::Call { call, plugin, request } => {
                     self.call(call, &plugin, request);
-                }
-                Input::Provide { call, plugin, request, reply } => {
-                    // A plugin that does not respond holds up no worker: `reply` is dropped, the answer is nothing.
-                    let key = self.key_of(&plugin).unwrap_or_default();
-                    if self.responds(key) && self.call(call, &plugin, Request::Provide(request)) {
-                        self.waiting.insert(call, (key, reply));
-                    }
                 }
                 Input::Job { call, plugin, request, reply } => {
                     // The job is known before its request leaves: the plugin may answer during the call.
@@ -260,7 +240,6 @@ impl<F: FnMut(HostEvent)> Supervisor<F> {
             &[match request {
                 Request::Invoke(invocation) => ToHost::Invoke { call, plugin, invocation },
                 Request::Event(event) => ToHost::Event { call, plugin, event },
-                Request::Provide(request) => ToHost::Provide { call, plugin, request },
                 Request::Ask(ask) => ToHost::Ask { call, plugin, ask },
                 Request::AskFile(ask) => ToHost::AskFile { call, plugin, ask },
             }],

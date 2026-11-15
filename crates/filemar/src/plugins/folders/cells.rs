@@ -155,12 +155,8 @@ mod tests {
     use super::super::FolderCache;
     use crate::plugins::view::ViewContributions;
     use filemar_core::listing::filter::MarkValue;
-    use filemar_plugin_host::client::{Cell, FolderData, Mark};
+    use filemar_plugin_host::client::{FolderPart, Mark};
     use std::path::Path;
-
-    fn cell(name: &str, column: &str, text: &str) -> Cell {
-        Cell { name: name.into(), column: column.into(), text: text.into() }
-    }
 
     fn folder() -> std::sync::Arc<super::FolderMarks> {
         let mut view = ViewContributions::default();
@@ -174,19 +170,13 @@ mod tests {
             ..Mark::default()
         };
         view.add_mark("p", mark);
-        let data = FolderData {
-            folder: "/w".into(),
-            marks: vec![("a".into(), "m".into()), ("b".into(), "m".into()), ("c".into(), "m".into())],
-            status: String::new(),
-            cells: vec![
-                cell("a", "c", "hash 10"),
-                cell("b", "c", "hash 9"),
-                cell("d", "c", "hash 10"),
-                cell("d", "x", "y"),
-            ],
-        };
         let mut cache = FolderCache::default();
-        cache.set("p", data, &view);
+        let pairs = |p: &[(&str, &str)]| p.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
+        let marks = FolderPart::Marks(pairs(&[("a", "m"), ("b", "m"), ("c", "m")]));
+        cache.update("p", "/w".into(), marks, &view);
+        let c = pairs(&[("a", "hash 10"), ("b", "hash 9"), ("d", "hash 10")]);
+        cache.update("p", "/w".into(), FolderPart::Values { field: "c".into(), values: c }, &view);
+        cache.update("p", "/w".into(), FolderPart::Values { field: "x".into(), values: pairs(&[("d", "y")]) }, &view);
         cache.get(Path::new("/w")).unwrap()
     }
 

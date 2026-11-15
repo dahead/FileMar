@@ -1,6 +1,6 @@
-//! The plugins' blocking tab and window calls (API 0.5): `tab_action` (column names resolved here, the change
-//! applied by the window, `app/plugin_tabs.rs`), `window_action`, `run_command`, `terminal_send` and
-//! `set_favorite`. The host has checked kinds and value ranges already; what exists is checked here.
+//! The plugins' blocking tab and window calls: the actions on a tab or a list (`tab_action`: column names resolved
+//! here, the change applied by the window, `app/plugin_tabs.rs`), `window_action`, `run_command`, `terminal_send`
+//! and `set_favorite`. The host has checked kinds and value ranges already; what exists is checked here.
 
 use super::registry::COMMAND_PREFIX;
 use super::targets::{window_named, window_of};
@@ -12,12 +12,14 @@ use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::{SortKey, SortOrder};
 use filemar_core::settings::ViewMode;
 use filemar_plugin_api::abi::{
-    COLUMN_PLUGIN_PREFIX, FAVORITE_FILE, FAVORITE_FOLDER, FAVORITE_PINNED, SORT_DESCENDING, TAB_ACTIVATE, TAB_CLOSE,
-    TAB_NEW_GROUP, TAB_PIN, TAB_RENAME_GROUP, TAB_SET_FILTER, TAB_SET_GROUP_BY, TAB_SET_SORT, TAB_SET_VIEW,
-    TAB_TO_GROUP, TAB_UNGROUP, TAB_UNPIN, VIEW_DETAILS, VIEW_LARGE_ICONS, VIEW_LIST, VIEW_MEDIUM_ICONS, VIEW_TILES,
-    WINDOW_FOCUS,
+    COLUMN_PLUGIN_PREFIX, FAVORITE_FILE, FAVORITE_FOLDER, FAVORITE_PINNED, SORT_DESCENDING, VIEW_DETAILS,
+    VIEW_LARGE_ICONS, VIEW_LIST, VIEW_MEDIUM_ICONS, VIEW_TILES, WINDOW_FOCUS,
 };
 use filemar_plugin_host::client::{ListRef, Reply, TabAction};
+use filemar_plugin_host::protocol::kinds::{
+    TAB_ACTIVATE, TAB_CLOSE, TAB_NEW_GROUP, TAB_PIN, TAB_RENAME_GROUP, TAB_SET_FILTER, TAB_SET_GROUP_BY, TAB_SET_SORT,
+    TAB_SET_VIEW, TAB_TO_GROUP, TAB_UNGROUP, TAB_UNPIN,
+};
 use gpui::App;
 
 /// Carries out `action` of `plugin` in the window holding its tab.

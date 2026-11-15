@@ -4,13 +4,28 @@ mod common;
 
 use common::{Harness, quick};
 use filemar_plugin_host::client::{
-    Contribution, Event, Heartbeat, HostEvent, ListInfo, LogLevel, LossCause, PluginSpec, ProvideRequest, Provided,
-    Query, Reply, SelectionInfo,
+    Answer, Contribution, Event, FileAsk, FolderPart, Heartbeat, HostEvent, JobMsg, ListInfo, LogLevel, LossCause,
+    PluginHost, PluginSpec, Query, Reply, SelectionInfo, Text,
 };
 use std::time::Duration;
 
+/// What `plugin` answers when asked `ask` about a file; `None`: it does not answer.
+fn file_answer(host: &PluginHost, plugin: &str, ask: FileAsk) -> Option<Answer> {
+    let (_, rx) = host.providers().file_job(plugin, ask);
+    let mut last = None;
+    while let Ok(message) = rx.recv_timeout(Duration::from_secs(10)) {
+        if let JobMsg::Answer { answer, done } = message {
+            last = answer;
+            if done {
+                break;
+            }
+        }
+    }
+    last
+}
+
 #[test]
-fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
+fn a_folder_event_brings_the_parts_of_folder_data_from_the_plugin_thread() {
     let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     let events = h.until_loaded("faults");
@@ -26,19 +41,27 @@ fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
     let event =
         Event::Folder { folder: path.clone(), reason: filemar_plugin_api::abi::FOLDER_SHOWN, names: Vec::new() };
     let call = h.host.send_event("faults", event);
-    let events = h.until(|e| matches!(e, HostEvent::FolderData { .. }));
+    let status = |e: &HostEvent| matches!(e, HostEvent::FolderPart { part: FolderPart::Status(_), .. });
+    let events = h.until(status);
     assert!(events.contains(&HostEvent::CallDone { call, ok: true }), "{events:#?}");
-    let Some(HostEvent::FolderData { data, .. }) = events.last() else { unreachable!() };
-    let mut names: Vec<&str> = data.marks.iter().map(|(name, _)| name.as_str()).collect();
+    let marks = events.iter().find_map(|e| match e {
+        HostEvent::FolderPart { folder, part: FolderPart::Marks(marks), .. } if *folder == path => Some(marks),
+        _ => None,
+    });
+    let mut names: Vec<&str> = marks.expect("marks").iter().map(|(name, _)| name.as_str()).collect();
     names.sort_unstable();
-    assert_eq!(
-        (data.folder.as_str(), names, data.status.as_str()),
-        (path.as_str(), vec!["a.txt", "b.txt"], "Fault plugin: 2 text files")
-    );
+    names.dedup();
+    assert_eq!(names, ["a.txt", "b.txt"], "items of a real folder are named by their names");
+    let text = HostEvent::FolderPart {
+        plugin: "faults".into(),
+        folder: path.clone(),
+        part: FolderPart::Status("Fault plugin: 2 text files".into()),
+    };
+    assert_eq!(events.last(), Some(&text));
 }
 
 #[test]
-fn queries_are_answered_and_providers_hand_over_data() {
+fn queries_are_answered_and_requests_about_files_are_answered() {
     let h = Harness::new(Heartbeat::default());
     h.host.set_plugins(vec![h.spec("faults", "faults")]);
     h.until_loaded("faults");
@@ -66,32 +89,20 @@ fn queries_are_answered_and_providers_hand_over_data() {
 
     let file = h.storage.path().join("a.fault");
     std::fs::write(&file, "one\ntwo\n").expect("write");
-    let request = ProvideRequest {
-        provider: "fault-preview".into(),
-        kind: filemar_plugin_api::abi::PROVIDER_PREVIEW,
-        path: file.to_string_lossy().into_owned(),
-        ..ProvideRequest::default()
-    };
-    let data = h.host.providers().provide("faults", request);
-    let Some(Provided::Document { lines, caption, .. }) = data else { panic!("{data:?}") };
+    let path = file.to_string_lossy().into_owned();
+    let preview = FileAsk::Preview { provider: "fault-preview".into(), path: path.clone() };
+    let data = file_answer(&h.host, "faults", preview);
+    let Some(Answer::Document { lines, caption, .. }) = data else { panic!("{data:?}") };
     assert_eq!((lines.len(), caption.as_str()), (4, "2 lines"));
-    // API 0.7: the file in a tab of its own, then saved.
-    let viewer = |reason, text: &str| ProvideRequest {
-        provider: "fault-viewer".into(),
-        kind: filemar_plugin_api::abi::PROVIDER_VIEWER,
-        path: file.to_string_lossy().into_owned(),
-        reason,
-        text: text.into(),
-        ..ProvideRequest::default()
-    };
-    let data = h.host.providers().provide("faults", viewer(filemar_plugin_api::abi::PROVIDE_FIRST, ""));
-    let text = Provided::Text { text: "one\ntwo\n".into(), editable: true, caption: "Fault file".into() };
-    assert_eq!(data, Some(text));
-    let data = h.host.providers().provide("faults", viewer(filemar_plugin_api::abi::PROVIDE_SAVE, "three\n"));
-    assert_eq!(data, Some(Provided::Saved));
+    // The file in a tab of its own, then saved.
+    let viewer = FileAsk::Viewer { provider: "fault-viewer".into(), path: path.clone(), refresh: false };
+    let text = Text { text: "one\ntwo\n".into(), editable: true, caption: "Fault file".into() };
+    assert_eq!(file_answer(&h.host, "faults", viewer), Some(Answer::Text(text)));
+    let save = FileAsk::Save { provider: "fault-viewer".into(), path, text: "three\n".into() };
+    assert_eq!(file_answer(&h.host, "faults", save), Some(Answer::Done));
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "three\n");
-    let none = h.host.providers().provide("nobody", ProvideRequest::default());
-    assert!(none.is_none());
+    let nobody = FileAsk::Preview { provider: "fault-preview".into(), path: "/a.fault".into() };
+    assert!(file_answer(&h.host, "nobody", nobody).is_none());
 }
 
 #[test]
@@ -119,25 +130,24 @@ fn plugin_registers_and_runs_commands_in_the_host_process() {
     let menu_items = events
         .iter()
         .filter(|e| matches!(e, HostEvent::Contributed { contribution: Contribution::MenuItem { .. }, .. }));
-    assert_eq!(menu_items.count(), 4);
+    assert_eq!(menu_items.count(), 5, "files, folders, the background, optical drives and a node type");
     let places = events.iter().filter(|e| {
         matches!(
             e,
             HostEvent::Contributed {
                 contribution: Contribution::SidebarSection { .. } | Contribution::VirtualFolder(_),
                 ..
-            } | HostEvent::SidebarEntries { .. }
+            }
         )
     });
-    assert_eq!(places.count(), 4, "section, two virtual folders and the section's entries");
-    let folder = events.iter().find_map(|e| match e {
-        HostEvent::Contributed { contribution: Contribution::VirtualFolder(f), .. } => Some(f),
+    assert_eq!(places.count(), 3, "a section and two roots");
+    let texts = events.iter().find_map(|e| match e {
+        HostEvent::Contributed { contribution: Contribution::Profile(p), .. } if p.id == "texts-view" => Some(p),
         _ => None,
     });
-    let folder = folder.expect("the virtual folder");
-    assert_eq!(folder.flags & filemar_plugin_api::abi::VIRTUAL_EDITABLE, filemar_plugin_api::abi::VIRTUAL_EDITABLE);
-    assert_eq!((folder.sort.as_str(), folder.group_by.as_str()), ("plugin:initial", "fault"));
-    assert_eq!(folder.view, filemar_plugin_api::abi::VIEW_DETAILS);
+    let texts = texts.expect("the profile of the text files");
+    assert_eq!((texts.sort.as_str(), texts.group_by.as_str()), ("initial", "fault"));
+    assert_eq!(texts.view, filemar_plugin_api::abi::VIEW_DETAILS);
 
     let call = h.invoke("faults", "ok");
     let events = h.until(|e| matches!(e, HostEvent::CallDone { call: c, .. } if *c == call));
@@ -188,8 +198,9 @@ fn a_hanging_call_is_reported_and_the_user_waits_or_gives_up() {
     let silent = HostEvent::NotResponding { plugin: Some("slow".into()) };
     let events = h.until(|e| *e == silent);
     assert!(!events.iter().any(|e| matches!(e, HostEvent::HostLost { .. })), "nothing ends by itself: {events:#?}");
-    // A provider call does not wait for a plugin that does not respond; the other plugin works on.
-    assert!(h.host.providers().provide("slow", ProvideRequest::default()).is_none());
+    // A request about a file does not wait for a plugin that does not respond; the other plugin works on.
+    let ask = FileAsk::Preview { provider: "fault-preview".into(), path: "/a.fault".into() };
+    assert!(file_answer(&h.host, "slow", ask).is_none());
     let ok = h.invoke("good", "ok");
     h.until(|e| *e == HostEvent::CallDone { call: ok, ok: true });
     // Waiting on: the question comes again.

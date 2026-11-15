@@ -1,49 +1,17 @@
-//! API 0.5's file operations: starting every `OP_*` kind (checked here, run by filemar's engine; the result comes as
-//! events), the trash's items, cancel, undo and redo.
+//! File operations as filemar's engine runs them: checking one before it goes to filemar (the functions per
+//! operation are in [`super::operations`]), the trash's items, undo and redo.
 
-use super::{context, list_ref_value, read, required_texts, status, text, texts};
-use crate::protocol::{Action, Attributes, FileOperation, Query, Reply, TrashItem};
+use super::{context, status, text};
+use crate::protocol::kinds::{
+    OP_COMPRESS, OP_COPY, OP_COPY_AS, OP_DELETE, OP_EMPTY_TRASH, OP_EXTRACT, OP_LINK, OP_MOVE, OP_NEW_FILE,
+    OP_NEW_FOLDER, OP_RENAME, OP_RENAME_MANY, OP_RESTORE, OP_SET_ATTRIBUTES, OP_SYMLINK, OP_TRASH,
+};
+use crate::protocol::{Action, FileOperation, Query, Reply, TrashItem};
 use filemar_plugin_api::abi::{
-    ARCHIVE_LEVEL_DEFAULT, ARCHIVE_TAR_ZST, ARCHIVE_ZIP, ATTR_ALL, CONFLICT_KEEP_BOTH, FmFileOperation, FmStatus,
-    FmStr, FmTrashItem, FmTrashSink, OP_COMPRESS, OP_COPY, OP_COPY_AS, OP_DELETE, OP_EMPTY_TRASH, OP_EXTRACT, OP_LINK,
-    OP_MOVE, OP_NEW_FILE, OP_NEW_FOLDER, OP_RENAME, OP_RENAME_MANY, OP_RESTORE, OP_SET_ATTRIBUTES, OP_SYMLINK,
-    OP_TRASH, OPF_ALL,
+    ARCHIVE_LEVEL_DEFAULT, ARCHIVE_TAR_ZST, ARCHIVE_ZIP, ATTR_ALL, CONFLICT_KEEP_BOTH, FmStatus, FmStr, FmTrashItem,
+    FmTrashSink, OPF_ALL,
 };
 use std::ffi::c_void;
-
-pub(super) unsafe extern "C" fn file_operation(host: *mut c_void, operation: *const FmFileOperation) -> u64 {
-    // SAFETY: our pointer and a struct valid for the call (ABI contract); `size` is checked by `read`.
-    unsafe {
-        (|| {
-            let (ctx, o) = (context(host), read(operation)?);
-            let mut op = FileOperation {
-                id: 0,
-                kind: o.kind,
-                sources: if o.kind == OP_EMPTY_TRASH { texts(o.sources)? } else { required_texts(o.sources)? },
-                target: text(o.target)?.to_owned(),
-                targets: texts(o.targets)?,
-                conflict: o.conflict,
-                flags: o.flags,
-                list: list_ref_value(o.list)?,
-                format: o.format,
-                level: o.level,
-                attributes: Attributes {
-                    set: o.attributes.set,
-                    clear: o.attributes.clear,
-                    modified: o.attributes.modified,
-                    accessed: o.attributes.accessed,
-                    created: o.attributes.created,
-                },
-            };
-            check(&op)?;
-            op.id = ctx.shared.new_id();
-            let id = op.id;
-            send(ctx, op)?;
-            Ok::<_, FmStatus>(id)
-        })()
-    }
-    .unwrap_or(0)
-}
 
 /// Hands the checked operation to filemar; `UNSUPPORTED` when it names a node: file operations act on real
 /// files only until the part of API 0.9 that carries them to nodes is there.
@@ -64,11 +32,17 @@ pub(super) fn check(op: &FileOperation) -> Result<(), FmStatus> {
     let (sources, target) = (op.sources.len(), !op.target.is_empty());
     let pairs = sources > 0 && op.targets.len() == sources && op.targets.iter().all(|t| !t.is_empty());
     let names = op.targets.is_empty() || (op.targets.len() == sources && op.targets.iter().all(|t| name(t)));
+    // A new name, or a full path in the item's own folder: a rename moves nothing.
+    let in_place = |source: &String, target: &String| {
+        let (source, target) = (std::path::Path::new(source), std::path::Path::new(target));
+        name(&target.to_string_lossy()) || (target.is_absolute() && target.parent() == source.parent())
+    };
     let valid = match op.kind {
         OP_COPY | OP_MOVE | OP_EXTRACT => sources > 0 && target,
         OP_TRASH | OP_DELETE | OP_RESTORE => sources > 0,
         OP_RENAME => sources == 1 && name(&op.target),
-        OP_COPY_AS | OP_RENAME_MANY => pairs,
+        OP_COPY_AS => pairs,
+        OP_RENAME_MANY => pairs && op.sources.iter().zip(&op.targets).all(|(s, t)| in_place(s, t)),
         OP_COMPRESS => {
             if !(ARCHIVE_ZIP..=ARCHIVE_TAR_ZST).contains(&op.format)
                 || (op.level > 9 && op.level != ARCHIVE_LEVEL_DEFAULT)
@@ -120,14 +94,6 @@ unsafe fn hand_trash(items: &[TrashItem], user: *mut c_void, sink: FmTrashSink) 
         .collect();
     // SAFETY: guaranteed by the caller; everything lives until the sink returns.
     unsafe { sink(user, raw.as_ptr(), raw.len()) };
-}
-
-pub(super) unsafe extern "C" fn cancel_operation(host: *mut c_void, id: u64) -> FmStatus {
-    if id == 0 {
-        return FmStatus::INVALID_ARGUMENT;
-    }
-    // SAFETY: our pointer (ABI contract).
-    status(unsafe { context(host) }.ask(Query::CancelOperation(id)).map(drop))
 }
 
 pub(super) unsafe extern "C" fn undo(host: *mut c_void, window: FmStr) -> FmStatus {

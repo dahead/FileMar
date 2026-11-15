@@ -45,7 +45,7 @@ pub(super) fn group_entries(root: &Root, cx: &App) -> Vec<MenuEntry> {
         .columns()
         .iter()
         // A field groups only the containers that show it.
-        .filter(|c| c.group && (!c.field || list.as_ref().is_some_and(|l| l.read(cx).has_plugin_column(c))))
+        .filter(|c| c.group && list.as_ref().is_some_and(|l| l.read(cx).has_plugin_column(c)))
         .map(|c| {
             let key = c.key.clone();
             let checked = *chosen == key;

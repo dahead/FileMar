@@ -100,7 +100,7 @@ impl Recut {
             h.set_drive_icon("disc", DriveKinds::OPTICAL),
             h.register_node_section("tables", "Tables", &Address::root("db")),
             // One more image of the icon: another size, for dark themes.
-            h.register_icon(&Icon { id: "disc", width: 2, height: 1, rgba: &[0; 8], dark: true, ..Icon::default() }),
+            h.register_icon(&Icon { id: "disc", width: 2, height: 1, rgba: &[0; 8], dark: true }),
             // Over the icon of a type's nodes: one of filemar's icons, or one of the plugin's.
             h.register_node_type(&NodeType { id: "link", overlay: abi::ICON_LINK, ..NodeType::default() }),
             h.register_node_type(&NodeType { id: "marked", overlay: "disc", ..NodeType::default() }),
@@ -120,17 +120,6 @@ impl Recut {
             // A file is no container, a folder is one.
             h.register_node_type(&NodeType { id: "f", role: Role::File, container: true, ..NodeType::default() }),
             h.register_node_type(&NodeType { id: "d", role: Role::Folder, ..NodeType::default() }),
-            // In API 0.9 an icon does not say which drives it stands for.
-            h.register_icon(&Icon {
-                id: "d2",
-                width: 1,
-                height: 1,
-                rgba: &[0; 4],
-                drive_kinds: DriveKinds::FIXED,
-                dark: false,
-            }),
-            // The entries of a section that shows a node's children are those children.
-            h.set_sidebar_entries("tables", &[]),
         ];
         let count = |results: &[Result<(), filemar_plugin_api::Error>]| results.iter().filter(|r| r.is_ok()).count();
         format!("places {} {} {}", count(&setup), count(&taken), count(&refused))
@@ -191,18 +180,18 @@ fn each_action_on_a_tab_or_a_list_is_a_call_of_its_own() {
         })
         .collect();
     let expected = [
-        (abi::TAB_ACTIVATE, 0, "", 0),
-        (abi::TAB_CLOSE, 0, "", 0),
-        (abi::TAB_PIN, 0, "", 0),
-        (abi::TAB_UNPIN, 0, "", 0),
-        (abi::TAB_TO_GROUP, 3, "", 0),
-        (abi::TAB_UNGROUP, 0, "", 0),
-        (abi::TAB_RENAME_GROUP, 3, "Work", 0),
-        (abi::TAB_SET_VIEW, 0, "", abi::VIEW_TILES),
-        (abi::TAB_SET_SORT, 0, "size", abi::SORT_DESCENDING),
-        (abi::TAB_SET_GROUP_BY, 0, "", 0),
-        (abi::TAB_SET_FILTER, 0, "*.rs", 0),
-        (abi::TAB_NEW_GROUP, 0, "New", 0),
+        (crate::protocol::kinds::TAB_ACTIVATE, 0, "", 0),
+        (crate::protocol::kinds::TAB_CLOSE, 0, "", 0),
+        (crate::protocol::kinds::TAB_PIN, 0, "", 0),
+        (crate::protocol::kinds::TAB_UNPIN, 0, "", 0),
+        (crate::protocol::kinds::TAB_TO_GROUP, 3, "", 0),
+        (crate::protocol::kinds::TAB_UNGROUP, 0, "", 0),
+        (crate::protocol::kinds::TAB_RENAME_GROUP, 3, "Work", 0),
+        (crate::protocol::kinds::TAB_SET_VIEW, 0, "", abi::VIEW_TILES),
+        (crate::protocol::kinds::TAB_SET_SORT, 0, "size", abi::SORT_DESCENDING),
+        (crate::protocol::kinds::TAB_SET_GROUP_BY, 0, "", 0),
+        (crate::protocol::kinds::TAB_SET_FILTER, 0, "*.rs", 0),
+        (crate::protocol::kinds::TAB_NEW_GROUP, 0, "New", 0),
     ];
     assert_eq!(asked, expected);
     let lists: Vec<&ListRef> = queries
@@ -225,15 +214,15 @@ fn each_way_of_selecting_is_a_call_of_its_own() {
     let within = Select { folder: "/x".into(), mode: abi::SELECT_ADD, ..Select::default() };
     let expected = [
         Query::Select(Select {
-            what: abi::SELECT_PATHS,
+            what: crate::protocol::kinds::SELECT_PATHS,
             paths: vec!["/x/a".into(), "/x/b".into()],
             focus: "/x/b".into(),
             ..within.clone()
         }),
-        Query::Select(Select { what: abi::SELECT_PATTERN, pattern: "*.jpg".into(), ..within }),
-        Query::Select(Select { what: abi::SELECT_ALL, ..Select::default() }),
-        Query::Select(Select { what: abi::SELECT_NONE, ..Select::default() }),
-        Query::Select(Select { what: abi::SELECT_INVERT, ..Select::default() }),
+        Query::Select(Select { what: crate::protocol::kinds::SELECT_PATTERN, pattern: "*.jpg".into(), ..within }),
+        Query::Select(Select { what: crate::protocol::kinds::SELECT_ALL, ..Select::default() }),
+        Query::Select(Select { what: crate::protocol::kinds::SELECT_NONE, ..Select::default() }),
+        Query::Select(Select { what: crate::protocol::kinds::SELECT_INVERT, ..Select::default() }),
     ];
     assert_eq!(queries, expected);
     assert_eq!(logs(&seen), ["Ok(2) Ok(2) (Ok(2), Ok(())) Ok(2) true"]);
@@ -331,14 +320,14 @@ fn menu_entries_providers_drive_icons_and_node_sections_register_one_thing_each(
             _ => None,
         })
         .collect();
-    let images: Vec<(u32, bool, bool)> = contributions
+    let images: Vec<(u32, bool)> = contributions
         .iter()
         .filter_map(|c| match c {
-            Contribution::Icon(i) => Some((i.width, i.dark, i.only)),
+            Contribution::Icon(i) => Some((i.width, i.dark)),
             _ => None,
         })
         .collect();
-    assert_eq!(images, [(1, false, false), (2, true, false)], "the second image joins the icon's first");
+    assert_eq!(images, [(1, false), (2, true)], "the second image joins the icon's first");
     let overlays: Vec<&str> = contributions
         .iter()
         .filter_map(|c| match c {
@@ -348,11 +337,11 @@ fn menu_entries_providers_drive_icons_and_node_sections_register_one_thing_each(
         .collect();
     assert_eq!(overlays, [abi::ICON_LINK, "disc"]);
     let expected = [
-        ("m-files", abi::MENU_FILES, 1, 0, 0),
-        ("m-folders", abi::MENU_FOLDERS, 0, 0, 0),
-        ("m-background", abi::MENU_BACKGROUND, 0, 0, 0),
-        ("m-drives", abi::MENU_DRIVES, 0, abi::DRIVE_OPTICAL, 0),
-        ("m-sidebar", abi::MENU_SIDEBAR, 0, 0, 0),
+        ("m-files", crate::protocol::kinds::MENU_FILES, 1, 0, 0),
+        ("m-folders", crate::protocol::kinds::MENU_FOLDERS, 0, 0, 0),
+        ("m-background", crate::protocol::kinds::MENU_BACKGROUND, 0, 0, 0),
+        ("m-drives", crate::protocol::kinds::MENU_DRIVES, 0, abi::DRIVE_OPTICAL, 0),
+        ("m-sidebar", crate::protocol::kinds::MENU_SIDEBAR, 0, 0, 0),
         ("m-nodes", MENU_NODES, 0, 0, 1),
     ];
     assert_eq!(menus, expected);
@@ -366,11 +355,11 @@ fn menu_entries_providers_drive_icons_and_node_sections_register_one_thing_each(
         })
         .collect();
     let expected = [
-        ("p-icon", abi::PROVIDER_ICON, "", "md", 0),
-        ("p-thumbnail", abi::PROVIDER_THUMBNAIL, "", "md", 0),
-        ("p-viewer", abi::PROVIDER_VIEWER, "", "md", 0),
-        ("p-preview", abi::PROVIDER_PREVIEW, "", "md", abi::PROVIDE_FOLDERS),
-        ("p-properties", abi::PROVIDER_PROPERTIES, "Details", "md", 0),
+        ("p-icon", crate::protocol::kinds::PROVIDER_ICON, "", "md", 0),
+        ("p-thumbnail", crate::protocol::kinds::PROVIDER_THUMBNAIL, "", "md", 0),
+        ("p-viewer", crate::protocol::kinds::PROVIDER_VIEWER, "", "md", 0),
+        ("p-preview", crate::protocol::kinds::PROVIDER_PREVIEW, "", "md", crate::protocol::kinds::PROVIDE_FOLDERS),
+        ("p-properties", crate::protocol::kinds::PROVIDER_PROPERTIES, "Details", "md", 0),
     ];
     assert_eq!(providers, expected);
     let drive_icon = crate::protocol::Action::DriveIcon { icon: "disc".into(), drive_kinds: abi::DRIVE_OPTICAL };

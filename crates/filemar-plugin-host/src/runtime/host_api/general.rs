@@ -1,4 +1,4 @@
-//! API 0.5's general actions: filemar's commands, searching, Properties, Open with, terminals, favorites and the
+//! The general actions: filemar's commands, searching, Properties, Open with, terminals, favorites and the
 //! preview. Running a command, typing into a terminal and favorites report filemar's outcome (blocking); the others
 //! are sent as actions.
 

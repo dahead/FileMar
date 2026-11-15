@@ -82,7 +82,6 @@ impl Strings {
         let mut c = c.clone();
         match &mut c {
             Contribution::Command { title, description, .. } => (*title, *description) = (t(title), t(description)),
-            Contribution::Column(col) => (col.title, col.description) = (t(&col.title), t(&col.description)),
             Contribution::Mark(m) => (m.text, m.label) = (t(&m.text), t(&m.label)),
             Contribution::Button(b) => b.label = t(&b.label),
             Contribution::Toolbar { title, .. } => *title = t(title),

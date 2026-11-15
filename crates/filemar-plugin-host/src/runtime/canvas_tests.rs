@@ -213,6 +213,6 @@ fn canvas_events_reach_the_plugin_with_their_kinds() {
 #[test]
 fn canvas_kinds_are_no_flags_and_differ_from_every_flag() {
     for kind in abi::EVENT_CANVAS_KINDS {
-        assert!(!kind.is_power_of_two() && kind & abi::EVENT_SUBSCRIBED == 0, "{kind:#x}");
+        assert!(!kind.is_power_of_two() && kind & abi::EVENT_ALL == 0, "{kind:#x}");
     }
 }

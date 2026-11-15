@@ -40,7 +40,7 @@ impl Root {
                     TAB_KIND_TERMINAL
                 } else if t.is_file() {
                     TAB_KIND_FILE
-                } else if virtual_folder::is_trash(&t.path) || virtual_folder::plugin_folder(&t.path).is_some() {
+                } else if virtual_folder::is_trash(&t.path) || virtual_folder::vfs_level(&t.path).is_some() {
                     TAB_KIND_VIRTUAL
                 } else {
                     TAB_KIND_FOLDER

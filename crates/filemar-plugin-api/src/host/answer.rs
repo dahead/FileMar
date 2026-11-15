@@ -7,8 +7,8 @@
 
 use super::{Error, Host, check};
 use crate::abi::{FmDocument, FmImage, FmStatus, FmStr, FmText};
+use crate::document::{AbiLines, abi_rows};
 use crate::node::AbiNodes;
-use crate::provide::{AbiLines, abi_rows};
 use crate::{Address, Bytes, Description, Document, Image, Node, Text};
 use std::ffi::c_void;
 

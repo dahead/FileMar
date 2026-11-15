@@ -2,11 +2,12 @@
 //! may name, `register_menu`, `register_dropdown_item`, and the commands, takeovers and items of a profile.
 
 use super::{HostContext, context, id, optional_id, read, status, text};
+use crate::protocol::kinds::MENU_BACKGROUND;
 use crate::protocol::{Contribution, MENU_DROPDOWN, Menu, Offers, Takeover};
 use crate::runtime::nodes;
 use filemar_plugin_api::abi::{
-    self, FmMenu, FmMenuEntry, FmProfile, FmStatus, FmStr, FmStrList, MENU_BACKGROUND, MENU_DEPTH_MAX,
-    PROFILE_ITEMS_MAX, SURFACE_ROOTS, TAKEOVERS_MAX,
+    self, FmMenu, FmMenuEntry, FmProfile, FmStatus, FmStr, FmStrList, MENU_DEPTH_MAX, PROFILE_ITEMS_MAX, SURFACE_ROOTS,
+    TAKEOVERS_MAX,
 };
 use std::ffi::c_void;
 

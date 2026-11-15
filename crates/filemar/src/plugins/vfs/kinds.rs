@@ -39,7 +39,7 @@ pub fn note(path: &str, node_type: &str) {
 pub fn of(path: &Path, stop: &dyn Fn() -> bool) -> String {
     let (Some(level), Some(key)) = (virtual_folder::vfs_level(path), path.to_str()) else { return String::new() };
     if level.argument.is_empty() {
-        return super::super::virtual_folders::root_type(path).unwrap_or_default();
+        return super::super::roots::root_type(path).unwrap_or_default();
     }
     if let Some(known) = with(|kinds| kinds.get(key).cloned()) {
         return known;
@@ -58,7 +58,7 @@ pub fn of(path: &Path, stop: &dyn Fn() -> bool) -> String {
 pub fn known(path: &Path) -> Option<String> {
     let level = virtual_folder::vfs_level(path)?;
     if level.argument.is_empty() {
-        return super::super::virtual_folders::root_type(path);
+        return super::super::roots::root_type(path);
     }
     with(|kinds| kinds.get(path.to_str()?).cloned()).filter(|t| !t.is_empty())
 }

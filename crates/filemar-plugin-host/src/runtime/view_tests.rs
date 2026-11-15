@@ -1,19 +1,19 @@
-//! Columns, marks, icons, events and folder data from an SDK plugin through the runtime, and a plugin built for
-//! another API version, which is refused.
+//! Fields, marks, icons, drive icons, events and folder data from an SDK plugin through the runtime, and a plugin
+//! built for another API version, which is refused.
 
 use super::tests::{exchange, load};
 use super::*;
-use crate::protocol::{Column, Contribution, Event, FolderData, Icon, Mark};
+use crate::protocol::{Action, Contribution, Event, Field, FolderPart, Icon, Mark};
 use filemar_plugin_api::abi::{
     self, DRIVE_OPTICAL, EVENT_FOLDER, FOLDER_SHOWN, FmHostApi, FmPluginApi, FmStatus, MARK_COLOR_NAME,
 };
 use filemar_plugin_api::{
-    Align, Color, Column as SdkColumn, DriveKinds, Events, FolderData as SdkFolderData, Host, Icon as SdkIcon,
-    Mark as SdkMark, Plugin,
+    Align, Color, DriveKinds, Events, Field as SdkField, Host, Icon as SdkIcon, Mark as SdkMark, Plugin,
 };
 use std::path::Path;
 
-/// Registers a column, two marks and a disc icon; answers folder events with data and a status message.
+/// Registers a field, two marks and a disc icon for optical drives; answers folder events with marks, a status text
+/// and a status message.
 struct Marks {
     host: Host,
 }
@@ -23,7 +23,7 @@ const PIXELS: [u8; 8] = [255, 0, 0, 255, 0, 0, 255, 128];
 impl Plugin for Marks {
     fn load(host: Host) -> Result<Self, String> {
         let e = |e: filemar_plugin_api::Error| e.to_string();
-        host.register_column(&SdkColumn {
+        host.register_field(&SdkField {
             id: "state",
             title: "State",
             width: 40,
@@ -31,9 +31,9 @@ impl Plugin for Marks {
             ..Default::default()
         })
         .map_err(e)?;
-        let disc =
-            SdkIcon { id: "disc", width: 2, height: 1, rgba: &PIXELS, drive_kinds: DriveKinds::OPTICAL, dark: false };
+        let disc = SdkIcon { id: "disc", width: 2, height: 1, rgba: &PIXELS, dark: false };
         host.register_icon(&disc).map_err(e)?;
+        host.set_drive_icon("disc", DriveKinds::OPTICAL).map_err(e)?;
         let new = SdkMark {
             id: "new",
             column: "state",
@@ -47,7 +47,7 @@ impl Plugin for Marks {
         host.register_mark(&new).map_err(e)?;
         let unknown_column = SdkMark { id: "x", column: "missing", ..SdkMark::default() };
         if host.register_mark(&unknown_column) != Err(filemar_plugin_api::Error(FmStatus::NOT_FOUND)) {
-            return Err("a mark of an unknown column was accepted".into());
+            return Err("a mark of an unknown field was accepted".into());
         }
         let bad = SdkIcon { id: "bad", width: 2, height: 2, rgba: &PIXELS, ..SdkIcon::default() };
         if host.register_icon(&bad).is_ok() {
@@ -64,9 +64,10 @@ impl Plugin for Marks {
             self.host.show_status(&format!("changed {}", names.join(",")), false);
             return;
         }
-        let data = SdkFolderData { folder, marks: &[("a.txt", "new")], status: "Marks: 1", ..Default::default() };
-        if self.host.set_folder_data(&data).is_err() {
-            self.host.error("set_folder_data failed");
+        let item = format!("{folder}/a.txt");
+        let set = self.host.set_item_marks(folder, &[(&item, "new")]);
+        if set.and_then(|()| self.host.set_folder_status(folder, "Marks: 1")).is_err() {
+            self.host.error("the folder's data was refused");
         }
         self.host.show_status("marked", false);
     }
@@ -91,7 +92,7 @@ pub(super) fn linked(path: &Path) -> Option<Module> {
 }
 
 #[test]
-fn columns_marks_icons_and_folder_data_reach_filemar() {
+fn fields_marks_icons_and_folder_data_reach_filemar() {
     let storage = tempfile::tempdir().unwrap();
     let event = Event::Folder { folder: "/w".into(), reason: FOLDER_SHOWN, names: Vec::new() };
     let names = vec!["b.txt".into(), "c d.txt".into()];
@@ -106,8 +107,7 @@ fn columns_marks_icons_and_folder_data_reach_filemar() {
         .iter()
         .filter_map(|m| if let FromHost::Contribute { contribution, .. } = m { Some(contribution) } else { None })
         .collect();
-    let column =
-        Column { id: "state".into(), title: "State".into(), description: "".into(), width: 40, align: 1, flags: 0 };
+    let field = Field { id: "state".into(), title: "State".into(), width: 40, align: 1, ..Field::default() };
     let mark = Mark {
         id: "new".into(),
         column: "state".into(),
@@ -119,25 +119,15 @@ fn columns_marks_icons_and_folder_data_reach_filemar() {
         icon: String::new(),
         overlay: "disc".into(),
     };
-    let icon = Icon {
-        id: "disc".into(),
-        width: 2,
-        height: 1,
-        rgba: PIXELS.to_vec(),
-        drive_kinds: DRIVE_OPTICAL,
-        dark: false,
-        only: true,
-    };
-    assert_eq!(contributions, [&Contribution::Column(column), &Contribution::Icon(icon), &Contribution::Mark(mark)]);
+    let icon = Icon { id: "disc".into(), width: 2, height: 1, rgba: PIXELS.to_vec(), dark: false };
+    assert_eq!(contributions, [&Contribution::Field(field), &Contribution::Icon(icon), &Contribution::Mark(mark)]);
+    let drives = Action::DriveIcon { icon: "disc".into(), drive_kinds: DRIVE_OPTICAL };
+    assert!(sent.contains(&FromHost::Act { plugin: 1, action: drives }), "{sent:?}");
     assert!(sent.contains(&FromHost::Subscribe { plugin: 1, events: EVENT_FOLDER }));
-    let data = FolderData {
-        folder: "/w".into(),
-        marks: vec![("a.txt".into(), "new".into())],
-        status: "Marks: 1".into(),
-        cells: Vec::new(),
-    };
+    let marks = FolderPart::Marks(vec![("a.txt".into(), "new".into())]);
     let at = |m: &FromHost| sent.iter().position(|x| x == m).unwrap();
-    let data_at = at(&FromHost::FolderData { plugin: 1, data });
+    let data_at = at(&FromHost::FolderPart { plugin: 1, folder: "/w".into(), part: marks });
+    at(&FromHost::FolderPart { plugin: 1, folder: "/w".into(), part: FolderPart::Status("Marks: 1".into()) });
     let status_at = at(&FromHost::Status { plugin: 1, error: false, text: "marked".into() });
     let done_at = at(&FromHost::Done { call: 5, ok: true });
     assert!(data_at < status_at && status_at < done_at, "the plugin's answer arrives before the event is done");

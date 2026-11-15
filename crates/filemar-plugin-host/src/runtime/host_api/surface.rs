@@ -64,10 +64,6 @@ pub(super) unsafe extern "C" fn register_surface(host: *mut c_void, surface: *co
     status(unsafe {
         (|| {
             let (ctx, s) = (context(host), read(surface)?);
-            // Its events come as structs of 0.9.
-            if ctx.api_minor < 9 {
-                return Err(FmStatus::UNSUPPORTED);
-            }
             if !(SURFACE_VIEW..=SURFACE_NAVIGATION_PANE).contains(&s.place)
                 || s.targets == 0
                 || s.targets & !SURFACE_TARGETS_ALL != 0

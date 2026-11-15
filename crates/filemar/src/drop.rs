@@ -225,7 +225,7 @@ impl Drag {
             return if moving { DropEffect::Move } else { DropEffect::Copy };
         }
         // Files do not go into the folders of older plugins.
-        let node_target = filemar_core::virtual_folder::plugin_folder(folder).is_some();
+        let node_target = filemar_core::virtual_folder::vfs_level(folder).is_some();
         if folder.as_os_str().is_empty() || crate::archive::in_archive(folder) || node_target {
             return DropEffect::None;
         }

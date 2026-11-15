@@ -18,7 +18,7 @@ This file holds only what is open. What is done lives in the code and in the git
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
 | 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) and the plugin deciding filemar's UI in its roots (26.11: its commands, commands taken over, items for its levels only, submenus and drop-downs, nodes as favorites) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.11 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; surfaces (26.12: views of the list area, pages of the preview pane and panes of the navigation pane holding nodes or docked controls with an editor and buttons) and canvases (26.13: surfaces the plugin draws with display lists, hit areas that are filemar's items, input as events) done, checked on Linux (headless sway), a look at them on a real display and Windows left; of 26.14 the host process of a plugin's own done, checked on Linux (headless sway), Windows left, shared memory open (needs the socket baseline of 26.4 on real hardware); the documentation of 0.9 (26.15) done in `docs/plugins.md`, the whole of 0.9 checked on Linux (headless sway, 318 checks of the group `plugins`), Windows left |
-| 27 – filemar's plugins on API 0.9, replaced calls removed | **planned**, after 26.15 |
+| 27 – filemar's plugins on API 0.9, replaced calls removed | **in progress**: filemar's own and the test plugins on 0.9 and every call that 0.9 replaced removed (`API_MINOR_MIN` 9) done, checked on Linux (headless sway, 318 checks of the group `plugins`), Windows left; left: the decision on "Connect to server" |
 
 ## Rules for all work
 
@@ -38,7 +38,7 @@ local SSD, warm OS cache, release build:
 | Applying watcher changes (e.g. 1,000 new files) | **< 5 ms**, selection and scroll position kept |
 | Memory for the 100k listing | **< 20 MB** |
 | App start to first usable window | **< 150 ms** |
-| filemar's own memory (self-test, incl. the 100k virtual folder) | **≤ 100 MB** |
+| filemar's own memory (self-test, incl. the 100k root) | **≤ 100 MB** |
 
 The listing streams (first batch after a few milliseconds, cached folders without touching the disk); cold caches and
 network shares are measured separately and never block the UI. Measured with criterion (`scripts/bench.sh` /
@@ -94,11 +94,9 @@ starts it.
 
 Rules for every sub-phase:
 
-- The goal is API 0.9 alone (user, 2026-11-14): the plugins that exist today play no role for its design. They are
-  ported once 0.9 is done (phase 27); until then the calls they use stay in place, but nothing new builds on a call
-  that 0.9 replaces.
+- The goal is API 0.9 alone (user, 2026-11-14): the plugins that existed before played no role for its design.
 - One call per purpose (user, 2026-11-14): no two functions, events or requests that do the same; one logic for real
-  and virtual entries wherever a call names an entry. What 0.9 replaces is removed in phase 27 (listed there).
+  and virtual entries wherever a call names an entry.
 - One topic per answer (user, 2026-11-14): an answer holds only what its request asked for – entries are entries, the
   description of a level is a request of its own, a profile is registered once and never sent with data. No field
   rides along "in case filemar needs it".
@@ -155,11 +153,10 @@ The API of 0.9 is complete with 26.13; 26.14 changes no call of it (only `proces
 What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5):
 
 - A call that takes a path takes the path of a node (`node_path` makes it from an address – root and chain –,
-  `node_address` reads it). `navigate`, `select`, `refresh`, `nodes_changed`, `description_changed`, folder data and
-  Copy path, `show_properties` and `show_preview` work with it; `open`, `open_with`, `set_favorite` and
-  `file_operation` answer `UNSUPPORTED` for a node until their sub-phase carries them there (`file_operation`
-  across roots; 26.11: favorites; `open_with` takes a node since 26.10). `open` of a node shows a container in the
-  list and activates any other node (26.8).
+  `node_address` reads it). `navigate`, the `select_*` calls, `refresh`, `nodes_changed`, `description_changed`,
+  folder data and Copy path, `show_properties` and `show_preview` work with it, so do `open` (26.8: a container shows in the list,
+  any other node is activated), `open_with` (26.10) and `set_favorite` (26.11); the `op_*` functions answer
+  `UNSUPPORTED` for a node where they need a real file.
 - Every request about a node is a job with a function of its own in the plugin's table (`children`, `describe`,
   `resolve`, `stat`, `read`, `write`) and is answered – during the call or later, from any thread – with the
   host's answer function of its kind (`answer_nodes`, `answer_message`, `answer_description`, `answer_address`,
@@ -168,11 +165,10 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
 - Every request about a real file is a job too, with a function of its own (`icon`, `thumbnail`, `preview`,
   `properties`, `viewer`, `save`) answered with `answer_image`, `answer_document`, `answer_rows`, `answer_text` or
   `answer_done`; a function that refuses leaves the file to filemar. A file's tab shows a text or a read-only
-  document (rendered Markdown), so `viewer` takes both. filemar asks every plugin this way (`FileAsk`); the host
-  asks a plugin of 0.8 through `provide` and answers the job with what it hands over. Providers are still
-  registered with `register_provider` (one struct for all kinds) until 26.6. The requests name a file by its
-  path; a node with contents is asked about the same way (26.7): its path, the provider found by the extension
-  of its label, only providers of plugins of API 0.9, which read it with `host.read`.
+  document (rendered Markdown), so `viewer` takes both. filemar asks every plugin this way (`FileAsk`); a provider
+  registers per kind (`register_icon_provider` …). The requests name a file by its path; a node with contents is
+  asked about the same way (26.7): its path, the provider found by the extension of its label, which reads it
+  with `host.read`.
 - Fewer copies of a type: the SDK's owned types `Address`, `Description` and `Text` are the IPC messages too
   (serde behind the feature `serde` of the API crate, which only the host turns on; a plugin still builds without
   dependencies). New owned types of 0.9 go the same way. What keeps a form of its own in the IPC, and why: nodes
@@ -210,8 +206,6 @@ What 26.3 – 26.5 built and the later sub-phases take up (in the names of 26.5)
   the job's progress and a way to cancel in the status bar, and each plugin has a limit of open requests of a
   kind (one), so that a silent one holds up only requests to itself – an icon or a thumbnail over the limit is
   asked for again when it is drawn next.
-- The calls of API 0.8 that 0.9 replaces (`provide` for virtual folders and for the providers of real files,
-  `FmColumn`) are in their 0.8 shape and serve the plugins of 0.8 until phase 27.
 
 ### 26.4 – Contents of entries: streams
 
@@ -235,8 +229,7 @@ their own IPC messages. Left:
 
 ### 26.6 – Re-cut: the other types that serve several purposes
 
-The rule of 26.5 for what API 0.1 – 0.8 left behind. Found in the same review; the calls of 0.8 stay for the plugins
-of 0.8 until phase 27, a plugin of 0.9 gets only the new ones.
+The rule of 26.5 for what API 0.1 – 0.8 left behind. Found in the same review.
 
 Done in the ABI, the SDK and the host, with unit tests of the host (the host maps the new calls to the messages
 filemar knows; where filemar's side changed it is said): each event as a struct of its own through `on_event`; jobs with
@@ -448,26 +441,12 @@ every call and event, examples on 0.9 built against the SDK); the whole of 0.9 p
 
 ## Phase 27 – filemar's plugins on API 0.9
 
-Planned (user, 2026-11-14); starts after 26.15.
+filemar's own plugins and the test plugins use 0.9; every call, event, struct and flag that 0.9 replaced is gone
+from the ABI, the SDK, the host and filemar (`API_MINOR_MIN` 9). Checked on Linux (headless sway). Left:
 
-- [ ] Port filemar's own plugins (`plugins/`) and the test plugins to 0.9.
-- [ ] Remove every call, event, struct and flag that 0.9 replaced from the ABI, the SDK, the host and filemar;
-  `API_MINOR_MIN` becomes 9:
-  - replaced by 26.2 – 26.4: `DATA_ITEMS` (entries with a real path), `VIRTUAL_PREFIX` paths, `virtual_path` and
-    `FmProvideRequest::argument`, `VIRTUAL_EDITABLE`, `VIRTUAL_FOLDER_COLUMN` and the `sort`, `sort_order`,
-    `group_by` and `view` of `FmVirtualFolder`, a name in `FmNavigate::select`;
-  - replaced by 26.5: `provide` with `FmProvideRequest`, `FmProvided`, `PROVIDE_*` and `DATA_*`, `FmEntry`,
-    `FmVirtualFolder`, `FmColumn`, `ENTRY_COLUMNS`;
-  - replaced by 26.6: `event` with `FmEvent` (and `EVENT_OPERATION`, `EVENT_OPERATION_PROGRESS`, `EVENT_PROGRESS`;
-    `on_event` takes the name `event`), `file_operation` with `FmFileOperation` and `cancel_operation`,
-    `progress_start` / `_update` / `_end` / `_cancelled`, `show_dialog` with `FmDialog`, `register_setting` with
-    `FmSetting`, `tab_action` with `FmTabAction`, `select` with `FmSelect`, `set_folder_data` with `FmFolderData`,
-    `register_column` with `FmColumn`, `register_sidebar_section` and `set_sidebar_entries` with
-    `FmSidebarEntry`, `register_menu_item` with `FmMenuItem` and the `MENU_*` flags, `FmIcon::drive_kinds`,
-    `register_provider` with `FmProvider`; in the SDK `Dialog`, `Setting`, `TabAction`, `Select`, `FolderData`,
-    `MenuItem`, `Provider`, `SidebarSection` / `SidebarEntry`, `Host::file_operation` and the progress calls;
-  - replaced by 26.11: the SDK's `Host::register_menu_bar_item` with `MenuBarItem` (`register_menu_entry` with
-    `MenuPlace::MenuBar` names a parent menu).
+- [ ] Check filemar's own plugins on 0.9 on Windows (VM): Git marks, Blu-ray, Tags (column, dots, the root and its
+  navigation pane section, tag lists of real files), Dupes (search, the result root, Select, Delete), and the
+  self-test group `plugins`.
 - [ ] Decide "Connect to server" (phase 23): a plugin with a root of files, or the core.
 
 ## Decided, not done yet (user, 2026-11-13)
@@ -479,13 +458,13 @@ Planned (user, 2026-11-14); starts after 26.15.
 
 ## Todo (no phase yet)
 
-- [ ] **Memory check of the 100k virtual folder after other groups** (self-test, 2026-11-14): "Own memory with the
-  100k virtual folder" stays within 100 MB when the group `plugins` runs alone (91.8 MB) but not after `reload`,
+- [ ] **Memory check of the 100k root after other groups** (self-test, 2026-11-14): "Own memory with the
+  100k root" stays within 100 MB when the group `plugins` runs alone (91.8 MB) but not after `reload`,
   `show` and `rename` (104.9 MB before phase 26.2, 106.2 MB after): what those groups leave behind counts.
 - [ ] **Language plugin** (user, 2026-11-13): a plugin that adds UI languages – several – from external gettext
   files (`<code>.po`), next to the languages built into filemar. The core knows only its built-in catalogs today
   (`i18n::Language` indexes them); a plugin API way to hand filemar catalogs is needed (API change, propose first).
-- [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k virtual folder (about
+- [ ] Memory peak of the plugin message pump and of decoding plugin messages in the 100k root (about
   61 MiB of the 110 MiB peak on Windows; user's own topic): e.g. folder data in pieces.
 - [ ] **Mouse-down lost while filemar is starved of CPU** (headless sway, 2026-11-13): with filemar stopped 90 % of
   the time (SIGSTOP / SIGCONT) the mouse-down of a click never reaches the window's elements, the mouse-up does;

@@ -140,8 +140,7 @@ impl Places {
 
     pub fn remove_plugin(&mut self, plugin: &str) {
         self.retain(|s| s.plugin != plugin);
-        let of_plugin =
-            |node: &Path| filemar_core::virtual_folder::plugin_folder(node).is_some_and(|f| f.plugin == plugin);
+        let of_plugin = |node: &Path| filemar_core::virtual_folder::vfs_level(node).is_some_and(|f| f.plugin == plugin);
         self.children.retain(|node, _| !of_plugin(node));
     }
 

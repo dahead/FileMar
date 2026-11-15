@@ -53,7 +53,7 @@ lists what the app must do.
   dialog gets `focus::dialog_keys` (key context `Dialog`, Tab stays inside; `widgets::modal::overlay` does it for
   the hosted dialogs). Controls in the main window's bars and panels are `.passive()`: a click there must not take
   the file list's focus. A control or text field reached by Tab inside `scroll::scroll_y` scrolls into view.
-- **Plugin targets (API 0.5):** a plugin's `ListRef` is resolved in two steps: `plugins/targets.rs` `window_of`
+- **Plugin targets:** a plugin's `ListRef` is resolved in two steps: `plugins/targets.rs` `window_of`
   finds the window (by id, else the window holding the tab, else `recent_window`, the one the user works in), then
   that window's `Root` finds the tab and pane (`app/plugin_targets.rs`, `plugin_list_entity(tab, pane)`).
   `plugins/actions.rs` only dispatches; queries and actions live in `plugins/{info,select,act_ops,act_tabs,

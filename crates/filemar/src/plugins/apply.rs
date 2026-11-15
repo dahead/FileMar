@@ -1,7 +1,7 @@
 //! Taking the plugin host's events: plugin states, contributions, logs, folder data, call results, crashes. What
 //! needs the UI (messages, queries, actions) comes back as a [`Notice`] for [`super::pump`].
 
-use super::{Notice, Plugins, State, providers, virtual_folders};
+use super::{Notice, Plugins, State, providers, roots};
 use filemar_core::settings::PluginOff;
 use filemar_plugin_api::abi::{APP_STARTED, EVENT_APP, EVENT_FOLDER};
 use filemar_plugin_host::client::{Contribution, Event, HostEvent, LossCause};
@@ -24,7 +24,7 @@ impl Plugins {
                 self.ui.withdraw(&plugin, &ids);
                 self.settings.withdraw(&plugin, &ids);
                 self.places.withdraw(&plugin, &ids);
-                virtual_folders::remove(&plugin, Some(&ids));
+                roots::remove(&plugin, Some(&ids));
                 super::vfs::profiles::remove(&plugin, Some(&ids));
                 super::vfs::types::remove(&plugin, Some(&ids));
                 super::surfaces::remove(&plugin, Some(&ids));
@@ -48,10 +48,6 @@ impl Plugins {
                     self.send_event(&plugin, Event::App(APP_STARTED));
                 }
                 return new.then_some(Notice::FolderEvents(plugin));
-            }
-            HostEvent::FolderData { plugin, data } => {
-                self.folders.set(&plugin, data, &self.view);
-                return Some(Notice::Repaint);
             }
             HostEvent::FolderPart { plugin, folder, part } => {
                 self.folders.update(&plugin, folder, part, &self.view);
@@ -175,7 +171,7 @@ impl Plugins {
         self.settings.remove_plugin(plugin);
         self.folders.remove_plugin(plugin);
         self.places.remove_plugin(plugin);
-        virtual_folders::remove(plugin, None);
+        roots::remove(plugin, None);
         super::vfs::profiles::remove(plugin, None);
         super::vfs::types::remove(plugin, None);
         super::surfaces::remove(plugin, None);
@@ -196,7 +192,7 @@ impl Plugins {
     /// A window expanded the plugin's node `node` in its navigation pane: its children are read – what was read
     /// before shows until then – and are the same in every window.
     pub fn expand_node(&mut self, node: &std::path::Path) {
-        let plugin = filemar_core::virtual_folder::plugin_folder(node).map(|f| f.plugin.to_owned());
+        let plugin = filemar_core::virtual_folder::vfs_level(node).map(|f| f.plugin.to_owned());
         if let (Some(plugin), Some(path)) = (plugin, node.to_str()) {
             self.places.want_children(node);
             self.load_section(&plugin, None, Some(path.to_owned()));
@@ -208,7 +204,6 @@ impl Plugins {
             return Some(Notice::Repaint);
         }
         match contribution {
-            Contribution::Column(c) => self.view.add_column(plugin, c),
             Contribution::Mark(m) => self.view.add_mark(plugin, m),
             Contribution::Icon(i) => self.view.add_icon(plugin, i),
             Contribution::Provider(p) => self.images_changed |= providers::add(plugin, p),
@@ -234,7 +229,7 @@ impl Plugins {
             }
             Contribution::VirtualFolder(v) => {
                 let scheme = v.scheme.clone();
-                if let Err(owner) = virtual_folders::add(plugin, v) {
+                if let Err(owner) = roots::add(plugin, v) {
                     let text = filemar_core::tf!(
                         "The plugin “{}” cannot use the address scheme “{}”: the plugin “{}” uses it. Turn that plugin off first.",
                         self.name(plugin),

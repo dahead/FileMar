@@ -1,12 +1,9 @@
-//! API 0.3's UI contributions: buttons, toolbars, menu bar entries, status bar items, providers, settings (with
-//! their values) and dialogs.
+//! UI contributions: buttons, toolbars, menu bar entries, status bar items, and the values of settings.
 
-use super::{context, id, lock, optional_id, read, status, text, texts};
-use crate::protocol::{Action, Button, Contribution, Dialog, Provider, Setting, StatusItem};
+use super::{context, id, lock, optional_id, read, status, text};
+use crate::protocol::{Action, Button, Contribution, StatusItem};
 use filemar_plugin_api::abi::{
-    DIALOG_CHOICE, DIALOG_MESSAGE, FmButton, FmDialog, FmMenuBarItem, FmProvider, FmSetting, FmStatus, FmStatusItem,
-    FmStr, FmStrSink, FmToolbar, LOG_ERROR, LOG_WARN, MENUBAR_FILE, MENUBAR_HELP, PROVIDE_FOLDERS, PROVIDER_ICON,
-    PROVIDER_PROPERTIES, PROVIDER_VIEWER, SETTING_BOOL, SETTING_CHOICE,
+    FmButton, FmMenuBarItem, FmStatus, FmStatusItem, FmStr, FmStrSink, FmToolbar, MENUBAR_FILE, MENUBAR_HELP,
 };
 use std::ffi::c_void;
 
@@ -123,68 +120,6 @@ pub(super) unsafe extern "C" fn set_status_item(
     })
 }
 
-pub(super) unsafe extern "C" fn register_provider(host: *mut c_void, provider: *const FmProvider) -> FmStatus {
-    // SAFETY: as `register_button`.
-    status(unsafe {
-        (|| {
-            let p = read(provider)?;
-            // Virtual folders are not registered as providers; a file's tab is for files only.
-            let kind_ok = (PROVIDER_ICON..=PROVIDER_PROPERTIES).contains(&p.kind) || p.kind == PROVIDER_VIEWER;
-            let flags_ok = p.flags & !PROVIDE_FOLDERS == 0 && (p.kind != PROVIDER_VIEWER || p.flags == 0);
-            if !kind_ok || !flags_ok {
-                return Err(FmStatus::UNSUPPORTED);
-            }
-            let extensions = texts(p.extensions)?
-                .into_iter()
-                .map(|e| e.trim_start_matches('.').to_ascii_lowercase())
-                .filter(|e| !e.is_empty())
-                .collect();
-            let provider = Provider {
-                id: id(p.id)?.to_owned(),
-                kind: p.kind,
-                title: text(p.title)?.to_owned(),
-                extensions,
-                flags: p.flags,
-                nodes: false,
-            };
-            context(host).contribute(&[], Contribution::Provider(provider))
-        })()
-    })
-}
-
-pub(super) unsafe extern "C" fn register_setting(host: *mut c_void, setting: *const FmSetting) -> FmStatus {
-    // SAFETY: as `register_button`.
-    status(unsafe {
-        (|| {
-            let s = read(setting)?;
-            if !(SETTING_BOOL..=SETTING_CHOICE).contains(&s.kind) {
-                return Err(FmStatus::UNSUPPORTED);
-            }
-            let values = texts(s.choices)?;
-            let labels = texts(s.choice_labels)?;
-            if s.kind == SETTING_CHOICE && (values.is_empty() || !(labels.is_empty() || labels.len() == values.len())) {
-                return Err(FmStatus::INVALID_ARGUMENT);
-            }
-            let choices = values
-                .iter()
-                .enumerate()
-                .map(|(i, v)| (v.clone(), labels.get(i).cloned().unwrap_or_else(|| v.clone())))
-                .collect();
-            let setting = Setting {
-                id: id(s.id)?.to_owned(),
-                kind: s.kind,
-                title: text(s.title)?.to_owned(),
-                description: text(s.description)?.to_owned(),
-                default: text(s.default)?.to_owned(),
-                choices,
-                min: s.min,
-                max: s.max,
-            };
-            context(host).contribute(&[], Contribution::Setting(setting))
-        })()
-    })
-}
-
 pub(super) unsafe extern "C" fn get_setting(
     host: *mut c_void,
     setting: FmStr,
@@ -220,37 +155,4 @@ pub(super) unsafe extern "C" fn set_setting(host: *mut c_void, setting: FmStr, v
             Ok(())
         })()
     })
-}
-
-pub(super) unsafe extern "C" fn show_dialog(host: *mut c_void, dialog: *const FmDialog) -> u64 {
-    // SAFETY: our pointer and a struct valid for the call (ABI contract).
-    unsafe {
-        (|| {
-            let (ctx, d) = (context(host), read(dialog)?);
-            if !(DIALOG_MESSAGE..=DIALOG_CHOICE).contains(&d.kind) {
-                return Err(FmStatus::UNSUPPORTED);
-            }
-            let choices = texts(d.choices)?;
-            if d.kind == DIALOG_CHOICE && choices.is_empty() {
-                return Err(FmStatus::INVALID_ARGUMENT);
-            }
-            let dialog = Dialog {
-                kind: d.kind,
-                title: text(d.title)?.to_owned(),
-                text: text(d.text)?.to_owned(),
-                buttons: texts(d.buttons)?,
-                value: text(d.value)?.to_owned(),
-                placeholder: text(d.placeholder)?.to_owned(),
-                selected: d.selected.min(u32::try_from(choices.len().saturating_sub(1)).unwrap_or(0)),
-                choices,
-                error: matches!(d.level, LOG_ERROR | LOG_WARN),
-                fields: Vec::new(),
-                keep_open: false,
-            };
-            let id = ctx.shared.new_id();
-            ctx.act(Action::Dialog { id, dialog });
-            Ok(id)
-        })()
-    }
-    .unwrap_or(0)
 }

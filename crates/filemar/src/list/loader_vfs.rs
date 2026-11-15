@@ -12,7 +12,7 @@ use filemar_core::listing::{
 };
 use filemar_core::virtual_folder;
 use filemar_plugin_api::abi::{NODE_HIDDEN, PLACE_LIST};
-use filemar_plugin_host::client::{Answer, AskWhat, IS_CONTAINER, JobMsg, NodeList, NodeParts, Value};
+use filemar_plugin_host::client::{Answer, AskWhat, JobMsg, NodeList, Value};
 use std::collections::HashSet;
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::path::Path;
@@ -23,21 +23,17 @@ use std::time::Duration;
 /// How often a waiting read looks whether the list left.
 const POLL: Duration = Duration::from_millis(50);
 
-/// Lists a plugin's virtual folder of either kind.
+/// Lists a level of a plugin's root (`first`: this list shows it for the first time).
 pub(super) fn read(
     folder: &Path,
-    reason: u32,
+    first: bool,
     query: Option<&str>,
     sorted: Option<SortOrder>,
     tx: &Sender<Msg>,
     stop: &AtomicBool,
     wake: &super::loader::Wake,
 ) {
-    if virtual_folder::vfs_level(folder).is_some() {
-        read_level(folder, reason, query, sorted, tx, stop, wake);
-    } else {
-        read_paths(folder, reason, sorted, tx, stop);
-    }
+    read_level(folder, first, query, sorted, tx, stop, wake);
 }
 
 /// What the listing keeps of a node: the disk's size, times and attributes when its value of the field
@@ -99,36 +95,6 @@ fn send_listing(listing: Listing, sorted: Option<SortOrder>, tx: &Sender<Msg>) {
     }
 }
 
-/// API 0.4–0.8: the plugin names full paths; those that exist become nodes that stand for them.
-fn read_paths(folder: &Path, reason: u32, sorted: Option<SortOrder>, tx: &Sender<Msg>, stop: &AtomicBool) {
-    let listed = match crate::plugins::virtual_folders::list(folder, reason) {
-        Ok(listed) => listed,
-        Err(e) => {
-            let _ = tx.send(Msg::Done(Err(e)));
-            return;
-        }
-    };
-    let mut entries = NodeList::default();
-    entries.reserve_exact(listed.paths.len(), listed.paths.iter().map(String::len).sum());
-    let mut listing = Listing::with_capacity(listed.paths.len());
-    for path in &listed.paths {
-        if stop.load(Ordering::Relaxed) {
-            return;
-        }
-        let p = Path::new(path);
-        let (Some(name), Some(meta)) = (p.file_name(), disk_meta(p)) else { continue };
-        let label = name.to_string_lossy();
-        let flags = if meta.attrs & ATTR_DIRECTORY != 0 { IS_CONTAINER } else { 0 };
-        entries.push(NodeParts { id: path, label: &label, flags, real_is_id: true, ..NodeParts::default() }, []);
-        listing.push_os(name, meta);
-    }
-    entries.shrink_to_fit();
-    let head = LevelHead { status: listed.status, selected: listed.selected, ..LevelHead::default() };
-    let _ = tx.send(Msg::Level(LevelBatch { entries, head: Some(head) }));
-    send_listing(listing, sorted, tx);
-    let _ = tx.send(Msg::Done(Ok(())));
-}
-
 /// Nodes seen in one read, to refuse an answer that names one twice (two independent 64-bit hashes of each
 /// chain and id).
 struct Ids(HashSet<(u64, u64)>, RandomState, RandomState);
@@ -184,12 +150,12 @@ fn head_of(folder: &Path, path: &str, first: bool, stop: &AtomicBool) -> Result<
     Ok(head)
 }
 
-/// API 0.9: describes and reads a level, streaming its batches; a reload collects them and sends them sorted.
+/// Describes and reads a level, streaming its batches; a reload collects them and sends them sorted.
 /// With `query` the plugin is asked for the nodes below the container that match it (its search) instead of the
 /// container's children: the place of each match shows in the Location column.
 fn read_level(
     folder: &Path,
-    reason: u32,
+    first: bool,
     query: Option<&str>,
     sorted: Option<SortOrder>,
     tx: &Sender<Msg>,
@@ -201,11 +167,10 @@ fn read_level(
     };
     let (Some(parts), Some(path)) = (virtual_folder::vfs_level(folder), folder.to_str()) else { return };
     let client = crate::plugins::providers::client();
-    let (true, Some(client)) = (crate::plugins::virtual_folders::info(folder).is_some(), client) else {
+    let (true, Some(client)) = (crate::plugins::roots::info(folder).is_some(), client) else {
         return fail(filemar_core::tf!("This folder belongs to the plugin “{}”, which is not running.", parts.plugin));
     };
     let not_listed = || filemar_core::tf!("The plugin “{}” did not list this folder.", parts.plugin);
-    let first = reason == filemar_plugin_api::abi::PROVIDE_FIRST;
     let what = match query {
         Some(query) => AskWhat::Search { query: query.to_owned() },
         None => AskWhat::Children { refresh: !first, place: PLACE_LIST },

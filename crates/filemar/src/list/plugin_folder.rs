@@ -1,18 +1,16 @@
-//! A plugin's virtual folder in the list (API 0.5 additions): whether it is editable (`VIRTUAL_EDITABLE`: Delete,
-//! Cut, Rename and dragging out act on the items' real paths), which reason the plugin is asked with
-//! (`PROVIDE_FIRST` the first time this list shows the folder, else `PROVIDE_REFRESH`), the folder's sort, grouping
-//! and view for its first show (API 0.9: its level's profile), the plugin's preselection, keeping the user's
-//! selection by path over a refresh, and reading the folder again after file operations that touched its items'
-//! real paths.
+//! A level of a plugin's root in the list: whether this list shows it for the first time (the plugin's request for
+//! its children says so), its sort, grouping and view for its first show (its profile), the plugin's preselection,
+//! keeping the user's selection by path over a refresh, and reading the level again after file operations that
+//! touched the real files its nodes stand for.
 
 use super::FileList;
 use super::level::LevelBatch;
-use crate::plugins::virtual_folders;
+use crate::plugins::roots;
 use crate::shared::Shared;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::settings::ViewMode;
 use filemar_core::virtual_folder;
-use filemar_plugin_api::abi::{PROVIDE_FIRST, PROVIDE_REFRESH, SORT_DESCENDING};
+use filemar_plugin_api::abi::SORT_DESCENDING;
 use gpui::Context;
 use std::path::{Path, PathBuf};
 
@@ -30,8 +28,6 @@ pub(super) struct PluginFolderState {
     pub progress: Option<filemar_plugin_host::client::JobProgress>,
     /// The level's sort, grouping and view of its first show wait for its description (its profile).
     defaults_due: bool,
-    /// The shown folder is editable (read when its loading starts).
-    editable: bool,
     /// The plugin folders this list showed.
     seen: Vec<PathBuf>,
     /// The title of the button below the plugin's message, and where it was painted last.
@@ -43,15 +39,15 @@ pub(super) struct PluginFolderState {
 
 /// The view a list shows plugin folder `folder` in when the folder has no view of its own: the plugin's.
 pub(super) fn default_view(folder: &Path) -> Option<ViewMode> {
-    let view = virtual_folders::info(folder)?.view;
+    let view = roots::info(folder)?.view;
     crate::plugins::act_tabs::view_mode(view)
 }
 
 impl FileList {
-    /// The shown folder is a virtual one whose items cannot be changed (every virtual folder but a plugin's
-    /// editable one).
+    /// The shown folder is a virtual one whose items cannot be changed: in a plugin's level only nodes whose types
+    /// allow it are changed ([`FileList::may_change_selected`]).
     pub(super) fn read_only_virtual(&self) -> bool {
-        virtual_folder::is_virtual(&self.folder) && !(self.vfolder.editable && self.in_plugin_folder())
+        virtual_folder::is_virtual(&self.folder)
     }
 
     /// Whether new items can go into the shown folder (new folder, paste, links): never into a virtual folder.
@@ -59,33 +55,27 @@ impl FileList {
         !self.is_read_only() && !virtual_folder::is_virtual(&self.folder)
     }
 
-    /// Before the folder's loading starts: whether it is editable, and the reason the plugin is asked with (0 for
-    /// other folders). A folder counts as shown once its plugin runs (a restored tab may show it before).
-    pub(super) fn plugin_reason(&mut self) -> u32 {
-        if !self.in_plugin_folder() {
-            self.vfolder.editable = false;
-            return 0;
+    /// Before the folder's loading starts: whether this list shows the plugin's level for the first time (false
+    /// for other folders). A level counts as shown once its plugin runs (a restored tab may show it before).
+    pub(super) fn first_show(&mut self) -> bool {
+        if !self.in_vfs_level() || roots::info(&self.folder).is_none() {
+            return self.in_vfs_level();
         }
-        let Some(info) = virtual_folders::info(&self.folder) else {
-            self.vfolder.editable = false;
-            return PROVIDE_FIRST;
-        };
-        self.vfolder.editable = info.editable;
         let state = &mut self.vfolder;
         if state.seen.contains(&self.folder) {
-            return PROVIDE_REFRESH;
+            return false;
         }
         if state.seen.len() == SEEN {
             state.seen.remove(0);
         }
         state.seen.push(self.folder.clone());
-        PROVIDE_FIRST
+        true
     }
 
     /// Showing (or reading again) a plugin folder this list has not shown before: the plugin's sort, grouping and
     /// view for it (the view only while the folder has none of its own).
     pub(super) fn apply_plugin_defaults(&mut self, cx: &mut Context<Self>) {
-        if !self.in_plugin_folder() || self.vfolder.seen.contains(&self.folder) {
+        if !self.in_vfs_level() || self.vfolder.seen.contains(&self.folder) {
             return;
         }
         // A level never described may name a profile of its own: its defaults follow its description.
@@ -104,7 +94,7 @@ impl FileList {
     }
 
     fn apply_defaults_now(&mut self, cx: &mut Context<Self>) {
-        let Some(info) = virtual_folders::info(&self.folder) else { return };
+        let Some(info) = roots::info(&self.folder) else { return };
         if let Some(view) = crate::plugins::act_tabs::view_mode(info.view) {
             self.mode = Shared::get(cx).settings.view_for(&self.folder, self.platform.path_case(), Some(view));
         }
@@ -123,10 +113,10 @@ impl FileList {
         }
     }
 
-    /// A refresh starts: the selection is kept by the items' full paths, in a virtual file system by their
-    /// addresses (names are ambiguous in virtual folders). False when the shown folder is no plugin folder.
+    /// A refresh starts: the selection is kept by the nodes' addresses (names are ambiguous in a level). False when
+    /// the shown folder is no level of a plugin.
     pub(super) fn keep_plugin_selection(&mut self) -> bool {
-        if !self.in_plugin_folder() {
+        if !self.in_vfs_level() {
             return false;
         }
         let key = |i: u32| match self.entry_path(i as usize) {
@@ -172,10 +162,10 @@ impl FileList {
     /// The read is done: selects the paths kept for it (items that are gone are left out).
     pub(super) fn apply_plugin_reselect(&mut self) {
         let Some(keys) = self.vfolder.reselect.take() else { return };
-        if !self.in_plugin_folder() {
+        if !self.in_vfs_level() {
             return;
         }
-        let items: Vec<u32> = if self.in_vfs_level() { self.entries_at(&keys) } else { self.items_at(&keys) };
+        let items = self.entries_at(&keys);
         self.sel.clear();
         for &item in &items {
             self.sel.set(item, true);
@@ -208,7 +198,7 @@ impl FileList {
     /// File operations ended that changed `folders`: a shown plugin folder with items there is read again (the
     /// plugin answers with its current items).
     pub fn recheck_plugin_folder(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
-        if folders.is_empty() || !self.in_plugin_folder() || self.is_unloaded() {
+        if folders.is_empty() || !self.in_vfs_level() || self.is_unloaded() {
             return;
         }
         let entries = &self.level.entries;
@@ -221,7 +211,7 @@ impl FileList {
     /// An item renamed inline in a plugin folder keeps its place under its new name (the plugin does not know the
     /// new path, so a refresh would lose it). False when the shown folder is no plugin folder.
     pub(super) fn rename_in_plugin_folder(&mut self, folder: &Path, old: &str, new: &str) -> bool {
-        if !self.in_plugin_folder() {
+        if !self.in_vfs_level() {
             return false;
         }
         let from = folder.join(old);

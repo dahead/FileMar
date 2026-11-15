@@ -32,7 +32,7 @@ pub fn load(plugin: String, section: Option<String>, node: String, events: Event
         loop {
             let msg = match read.next(POLL) {
                 Ok(msg) => msg,
-                Err(RecvTimeoutError::Timeout) if super::virtual_folders::info(path).is_some() => continue,
+                Err(RecvTimeoutError::Timeout) if super::roots::info(path).is_some() => continue,
                 Err(_) => return,
             };
             let JobMsg::Answer { answer, done } = &*msg else { continue };
@@ -59,9 +59,11 @@ pub fn load(plugin: String, section: Option<String>, node: String, events: Event
                         }
                     }));
                 }
-                // A message instead of children, an error or no answer: the node has no children to show.
-                Some(Answer::Message { .. } | Answer::Error(_)) | None => {}
-                Some(_) => {}
+                // A message instead of children or an error: the node has no children to show.
+                Some(Answer::Message { .. } | Answer::Error(_)) => {}
+                // No answer (the request ended unanswered): what is shown stays.
+                None if entries.is_empty() => return,
+                Some(_) | None => {}
             }
             if *done || answer.is_none() {
                 break;

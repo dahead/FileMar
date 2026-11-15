@@ -159,7 +159,7 @@ pub fn show(notice: Notice, cx: &mut App) {
         Notice::RunChanges => super::manage::run(cx),
         Notice::VirtualFolder(plugin) => {
             let of_plugin = move |p: &std::path::Path| {
-                filemar_core::virtual_folder::plugin_folder(p).is_some_and(|f| f.plugin == plugin)
+                filemar_core::virtual_folder::vfs_level(p).is_some_and(|f| f.plugin == plugin)
             };
             refresh_everywhere(&of_plugin, cx);
         }

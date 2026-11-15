@@ -31,19 +31,21 @@
 //!   second, and every host function the plugin calls answers ([`FmHostApi::beat`] does nothing else). After a few
 //!   unanswered requests the user is asked whether to wait or to turn the plugin off. Run long work on your own
 //!   threads anyway – a call holds up the plugin's other calls.
-//! - Queries that filemar answers (`get_list`, `get_selection(s)`, `get_windows`, `get_commands`, `get_trash`,
-//!   `get_clipboard`) block the calling thread until the answer is there; the data is
-//!   handed to a sink callback and borrowed for that callback only. Calls that report filemar's real outcome
-//!   (`select`, `tab_action`, `window_action`, `run_command`, `undo`, `redo`, `cancel_operation`, `terminal_send`,
-//!   `set_favorite`) block the same way. Blocking in `invoke` is allowed, but it holds up the plugin's other calls.
-//! - Dialogs, file operations and progress run asynchronously: their functions return an id at once and the result
-//!   comes later as an event (`EVENT_DIALOG`, `EVENT_OPERATION`, `EVENT_PROGRESS`), without subscribing.
+//! - Queries that filemar answers (`get_list`, `get_node_list`, `get_selection(s)`, `get_windows`,
+//!   `get_commands`, `get_trash`, `get_clipboard`) block the calling thread until the answer is there; the data is
+//!   handed to a sink callback and borrowed for that callback only. Calls that report filemar's real outcome (the
+//!   `select_*`, `tab_*`, `group_rename` and `list_set_*` calls, `window_action`, `run_command`, `undo`, `redo`,
+//!   `job_cancel`, `terminal_send`, `set_favorite`) block the same way. Blocking in `invoke` is allowed, but it holds
+//!   up the plugin's other calls.
+//! - Dialogs and file operations run asynchronously: their functions return an id at once and the result comes
+//!   later as an event (`EVENT_DIALOG`, `EVENT_JOB_ENDED`), without subscribing. Requests filemar sends the plugin
+//!   are jobs it answers during the call or later ([`request`], [`file`], [`node_ops`]).
 //! - Windows, tabs and lists are addressed with [`FmListRef`] (API 0.5); an all-zero reference means the focused
 //!   list of the window the user works in.
 //! - Never unwind (C++ exceptions, Rust panics) across these functions: the host process would abort.
-//! - Ids of contributions (commands, menu items, columns, marks, icons, buttons, toolbars, status items, providers,
-//!   settings, navigation pane sections, virtual folders, node types, fields, profiles, roots, surfaces) are local to the plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64
-//!   bytes. Menus ([`FmMenu`], API 0.9) share it too.
+//! - Ids of contributions (commands, menu entries, marks, icons, buttons, toolbars, status items, providers,
+//!   settings, navigation pane sections, node types, fields, profiles, roots, menus, surfaces) are local to the
+//!   plugin and share one id space: ASCII letters, digits, `_`, `-` and `.`, at most 64 bytes.
 //! - Texts a plugin registers (titles, labels, descriptions) are translated by the host when the plugin ships a
 //!   translation for filemar's language (`i18n/<language>.po` next to its library, a gettext catalog:
 //!   `msgid "English"` / `msgstr "Deutsch"`).
@@ -56,36 +58,10 @@
 //! something new. A change that breaks this (a field moved, a changed meaning) raises [`API_MINOR_MIN`] (while the
 //! major is 0) or [`API_MAJOR`].
 //!
-//! - 0.1: commands, context menu entries, log, storage folder, language.
-//! - 0.2 ([`view`]): status messages, folder events, list columns, item marks with folder data, icons for drives,
-//!   context menu entries for drive kinds.
-//! - 0.3: buttons and toolbars, menu bar entries, status bar items ([`ui`]); icons and overlays of items
-//!   ([`FmMark`]); icon, thumbnail, preview and properties providers ([`provide`]); settings and dialogs
-//!   ([`ui`]); information about lists, windows, the theme and the clipboard ([`info`]); actions – navigate,
-//!   select, refresh, open, clipboard, file operations, notifications, progress ([`actions`]); events for the
-//!   selection, tabs, theme, language, start and exit ([`events`]); translations; the filemar version.
-//! - 0.4: sorting, grouping and quick filters by a plugin's column ([`FmColumn::flags`]) and several marks per item
-//!   ([`FmFolderData`]); navigation pane sections and entries, virtual folders ([`places`]); context menu entries
-//!   for the plugin's own navigation pane entries ([`MENU_OWN_ENTRIES`]); the plugin's id.
-//! - 0.5: addressing windows, tabs and lists ([`target`]); full paths and groups of list items, selections of every
-//!   list, filemar's commands and the trash ([`info`]); selecting by path, pattern, all, none and invert with add /
-//!   remove / toggle modes ([`select`]); every file operation of filemar's engine with conflict policies, progress
-//!   events, cancel, undo and redo ([`ops`]); tab and window actions ([`tabs`]); running commands, searching,
-//!   Properties, Open with, terminals, favorites and the preview ([`general`]); progress in the status bar
-//!   ([`PROGRESS_STATUS_BAR`]); per-item cell texts ([`FmFolderData`]) and tinted rows ([`MARK_TINT_ROW`]); editable
-//!   virtual folders with a preselection and a default sort, grouping and view ([`FmVirtualFolder`],
-//!   [`FmProvided::selected`]). Selection events come for every list.
-//! - 0.6: array elements start with their `size` and are walked by it ([`elements`]), so they can grow;
-//!   [`FmItem::bytes`] and [`FmTrashItem::bytes`] (before `size`); [`FmSidebarEntry::color_dark`];
-//!   [`FOLDER_CHANGED`] names the items that changed; [`EVENT_SELECTION`] carries the number of selected items and
-//!   their paths only up to [`EVENT_PATHS_MAX`]; the last of several dialog buttons is the cancel button
-//!   ([`FmDialog`]); `translate` keeps only translations until `shutdown` and returns an untranslated text as it
-//!   is; calls after `shutdown` do nothing instead of being undefined.
-//! - 0.7: a file's own tab ([`PROVIDER_VIEWER`]): opened from the address bar, its text ([`DATA_TEXT`], editable
-//!   with [`TEXT_EDITABLE`]) or a document, saving the edited text ([`PROVIDE_SAVE`], [`FmProvideRequest::text`],
-//!   [`DATA_SAVED`]), errors for the user ([`DATA_ERROR`]); [`TAB_KIND_FILE`].
-//! - 0.8: [`FmNavigate`] with the path of a file that a viewer provider shows opens the file's own tab
-//!   ([`NAV_CURRENT`], [`NAV_NEW_TAB`]), so a plugin can offer it in the context menu.
+//! - 0.1 – 0.8: the versions before 0.9. Plugins built for them are not run: 0.9 replaced their calls (one
+//!   provider call for every request, virtual folders of real paths, one struct each for every dialog, setting,
+//!   selection, tab action and file operation, progress cards, one struct for every event, columns and folder data
+//!   in one call) and [`API_MINOR_MIN`] is 9.
 //! - 0.9: one dialog ([`form`], [`FmForm`]) with any number of controls ([`FmControl`]) whose values come with
 //!   the answer ([`FmDialogEvent`]), checked by filemar and live by the plugin ([`CONTROL_LIVE`],
 //!   [`EVENT_DIALOG_CHANGED`], [`FmHostApi::dialog_field_error`]); dialogs that stay open while the plugin works
@@ -122,14 +98,12 @@
 //!   ([`FmHostApi::canvas_present`], [`FmHostApi::canvas_transform`], [`FmHostApi::canvas_image`]), hit areas that
 //!   are filemar's items, and their input, size, focus, visibility and motion as events of kinds without flags
 //!   ([`canvas_events`]).
-//!   The calls of 0.8 that these replace stay for the plugins of 0.8 until they are ported:
-//!   [`FmPluginApi::provide`] for providers and virtual folders ([`FmVirtualFolder`], [`DATA_ITEMS`],
-//!   [`VIRTUAL_PREFIX`] paths), [`FmColumn`].
 
 pub mod actions;
 pub mod canvas;
 pub mod canvas_events;
 pub mod command;
+pub mod document;
 pub mod events;
 pub mod file;
 pub mod form;
@@ -141,7 +115,6 @@ pub mod node;
 pub mod node_ops;
 pub mod ops;
 pub mod places;
-pub mod provide;
 pub mod request;
 pub mod select;
 pub mod surface;
@@ -160,6 +133,7 @@ pub use basic::{FmStatus, FmStr, FmStrList};
 pub use canvas::*;
 pub use canvas_events::*;
 pub use command::*;
+pub use document::*;
 pub use elements::{Growable, elements, read_sized, read_struct};
 pub use events::*;
 pub use file::*;
@@ -174,7 +148,6 @@ pub use node_ops::*;
 pub use ops::*;
 pub use places::*;
 pub use plugin_api::FmPluginApi;
-pub use provide::*;
 pub use request::*;
 pub use select::*;
 pub use surface::*;
@@ -190,7 +163,7 @@ pub const API_MAJOR: u16 = 0;
 /// Minor API version: additions; plugins built for an older minor down to [`API_MINOR_MIN`] keep running.
 pub const API_MINOR: u16 = 9;
 /// The oldest minor version of [`API_MAJOR`] the host still runs.
-pub const API_MINOR_MIN: u16 = 8;
+pub const API_MINOR_MIN: u16 = 9;
 /// [`API_MAJOR`] and [`API_MINOR`] packed as `major << 16 | minor`.
 pub const API_VERSION: u32 = pack_version(API_MAJOR, API_MINOR);
 

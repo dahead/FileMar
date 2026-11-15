@@ -1,9 +1,9 @@
 //! filemar's side of the plugins (`docs/plugins.md`): the installed plugins and their state, the plugin host that
 //! runs them (`filemar_plugin_host::client::PluginHost`, started only while a plugin should run) and what they
-//! contributed ([`registry`]: commands and menu entries; [`view`]: columns, marks, icons, event subscriptions;
+//! contributed ([`registry`]: commands and menu entries; [`view`]: fields, marks, icons, event subscriptions;
 //! [`ui`]: buttons, toolbars, menu bar entries, status bar items; [`providers`]; [`settings`]) and their data per
-//! folder ([`folders`]); API 0.4's navigation pane sections ([`places`]) and virtual folders ([`virtual_folders`]);
-//! API 0.9's surfaces ([`surfaces`]). The host's events are taken in [`apply`]; the UI glue – events to the UI thread, messages
+//! folder ([`folders`]); navigation pane sections ([`places`]), roots ([`roots`]), nodes ([`vfs`]) and surfaces
+//! ([`surfaces`]). The host's events are taken in [`apply`]; the UI glue – events to the UI thread, messages
 //! – is [`pump`], queries are answered in [`queries`], actions run in [`actions`], events for the plugins are sent
 //! by [`events`]; notifications and progress cards are [`notes`]. Running a command and the menu entries are
 //! `app/plugin_glue.rs`. Installing, replacing and removing plugins is [`manage`] (files: [`package`]), updates
@@ -31,6 +31,7 @@ pub mod providers;
 pub mod pump;
 pub mod queries;
 pub mod registry;
+pub mod roots;
 mod sections;
 mod select;
 pub mod settings;
@@ -40,7 +41,6 @@ pub mod ui;
 pub mod updates;
 pub mod vfs;
 pub mod view;
-pub mod virtual_folders;
 pub mod waits;
 
 use bundled::Source;

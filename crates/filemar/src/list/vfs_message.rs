@@ -15,7 +15,7 @@ const PAD: f32 = 12.0;
 impl FileList {
     /// The plugin's message for the shown level, if it sent one.
     pub(super) fn plugin_message(&self) -> Option<&str> {
-        let (text, _) = self.level.head.message.as_ref().filter(|_| self.in_plugin_folder())?;
+        let (text, _) = self.level.head.message.as_ref().filter(|_| self.in_vfs_level())?;
         Some(text)
     }
 
@@ -60,7 +60,7 @@ impl FileList {
     /// filemar's key of the message's command.
     fn message_command(&self) -> Option<String> {
         let (_, command) = self.level.head.message.as_ref().filter(|(_, c)| !c.is_empty())?;
-        let plugin = filemar_core::virtual_folder::plugin_folder(&self.folder)?.plugin;
+        let plugin = filemar_core::virtual_folder::vfs_level(&self.folder)?.plugin;
         Some(crate::plugins::registry::command_key(plugin, command))
     }
 

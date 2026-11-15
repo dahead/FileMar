@@ -18,9 +18,6 @@
 //! Stored secrets (`secret_set`, `secret_get`, `secret_delete`): a plugin keeps passwords in the user's credential
 //! store – the Windows Credential Manager, the Secret Service on Linux (GNOME Keyring, KWallet, KeePassXC) –, never
 //! in its storage folder. Its entries are named "filemar plugin <plugin id>: <key>" and belong to it alone.
-//!
-//! A plugin built for API 0.8 shows its dialogs with [`super::FmDialog`] and registers its settings with
-//! [`super::FmSetting`].
 
 use super::{FmStr, FmStrList};
 use std::ffi::c_void;

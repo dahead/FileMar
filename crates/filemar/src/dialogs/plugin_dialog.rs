@@ -1,31 +1,29 @@
-//! A plugin's dialog (API 0.3), drawn by filemar from its description: a message, a question with buttons, a text
-//! field, a list to pick one entry from or a form (API 0.9, [`super::plugin_form`]). Enter takes the default (first)
-//! button; Esc, the close button and the dialog's cancel button ([`cancel_button`]) cancel; the answer goes back to
-//! the plugin as an event.
+//! A plugin's dialog, drawn by filemar from its description: a message, a question with buttons or a form with
+//! controls ([`super::plugin_form`]). Enter takes the default (first) button; Esc, the close button and the dialog's
+//! cancel button ([`cancel_button`]) cancel; the answer goes back to the plugin as an event.
 
 use super::plugin_form::Form;
 use crate::shared::Shared;
-use crate::theme::{metrics as m, mix};
-use crate::widgets::{self, InputEvent, TextInput, controls, modal};
+use crate::theme::metrics as m;
+use crate::widgets::{self, controls, modal};
 use filemar_core::i18n::t;
 use filemar_core::secret::Secret;
-use filemar_plugin_api::abi::{DIALOG_BUSY, DIALOG_CHOICE, DIALOG_ERROR, DIALOG_INPUT, DIALOG_MESSAGE};
+use filemar_plugin_api::abi::{DIALOG_BUSY, DIALOG_ERROR};
 use filemar_plugin_host::client::Dialog;
 use filemar_plugin_host::protocol::DIALOG_FORM;
+use filemar_plugin_host::protocol::kinds::DIALOG_MESSAGE;
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, div, prelude::FluentBuilder as _, px,
+    App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
-/// The answer: the button (`None`: cancelled), the text of a text field, the chosen entry, a form's values (none
-/// when cancelled); `stays`: the form stays open (`keep_open`), busy until the plugin says what happened.
+/// The answer: the button (`None`: cancelled), a form's values (none when cancelled); `stays`: the form stays open
+/// (`keep_open`), busy until the plugin says what happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogAnswer {
     pub button: Option<usize>,
-    pub text: String,
-    pub choice: Option<usize>,
     /// Overwritten when dropped (passwords among them).
     pub values: Vec<(String, Secret)>,
     pub stays: bool,
@@ -43,8 +41,8 @@ enum Waiting {
 }
 
 /// The index of the cancel button of a dialog of `kind` with `buttons` buttons: the last of several buttons of a
-/// question, a text field or a list (filemar's own "Cancel" as well as the plugin's last button). A message has
-/// none: its buttons only close it.
+/// question or a form (filemar's own "Cancel" as well as the plugin's last button). A message has none: its buttons
+/// only close it.
 pub fn cancel_button(kind: u32, buttons: usize) -> Option<usize> {
     (kind != DIALOG_MESSAGE && buttons >= 2).then(|| buttons - 1)
 }
@@ -54,10 +52,6 @@ pub struct PluginDialog {
     /// The plugin's name, shown under the title.
     source: SharedString,
     buttons: Vec<SharedString>,
-    input: Option<Entity<TextInput>>,
-    choice: usize,
-    /// The list's scroll position (a long list scrolls; Up / Down keep the highlighted entry in view).
-    choices_scroll: ScrollHandle,
     /// A form's fields.
     pub(super) form: Option<Form>,
     /// Gets a live field's id and value when it changes (a form).
@@ -83,18 +77,11 @@ pub struct BenchForm {
     pub state: String,
 }
 
-/// Entries of a list shown at once; Page Up / Page Down move by as many.
-const CHOICE_PAGE: usize = 10;
-
 impl EventEmitter<DialogAnswer> for PluginDialog {}
 
 impl Focusable for PluginDialog {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
-        match (&self.input, &self.form) {
-            (Some(input), _) => input.read(cx).focus_handle(cx),
-            (None, Some(form)) => form.first_focus(cx).unwrap_or_else(|| self.focus.clone()),
-            (None, None) => self.focus.clone(),
-        }
+        self.form.as_ref().and_then(|form| form.first_focus(cx)).unwrap_or_else(|| self.focus.clone())
     }
 }
 
@@ -116,33 +103,12 @@ impl PluginDialog {
                 buttons.push(t("Cancel").into());
             }
         }
-        let input = (dialog.kind == DIALOG_INPUT).then(|| {
-            let input = cx.new(|cx| {
-                let mut input = TextInput::new(window, cx).with_placeholder(dialog.placeholder.clone());
-                input.set_text(&dialog.value, cx);
-                input.select_all(cx);
-                input
-            });
-            cx.subscribe(&input, |this, _, e: &InputEvent, cx| match e {
-                InputEvent::Submit => this.answer(Some(0), cx),
-                InputEvent::Cancel => this.answer(None, cx),
-                _ => {}
-            })
-            .detach();
-            input
-        });
-        let choice = (dialog.selected as usize).min(dialog.choices.len().saturating_sub(1));
-        let choices_scroll = ScrollHandle::new();
-        choices_scroll.scroll_to_item(choice);
         let form = (dialog.kind == DIALOG_FORM)
             .then(|| Form::new(std::mem::take(&mut dialog.fields), plugin, &dialog.title, window, cx));
         Self {
             dialog,
             source: source.into(),
             buttons,
-            input,
-            choice,
-            choices_scroll,
             form,
             on_change: None,
             waiting: Waiting::Idle,
@@ -192,7 +158,7 @@ impl PluginDialog {
 
     /// The answer for the close button and Esc.
     pub fn cancelled(&self) -> DialogAnswer {
-        DialogAnswer { button: None, text: String::new(), choice: None, values: Vec::new(), stays: false }
+        DialogAnswer { button: None, values: Vec::new(), stays: false }
     }
 
     pub(super) fn answer(&mut self, button: Option<usize>, cx: &mut Context<Self>) {
@@ -210,10 +176,8 @@ impl PluginDialog {
             cx.notify();
             return;
         }
-        // The cancel button answers like Esc: no button, no text, no choice.
+        // The cancel button answers like Esc: no button, no values.
         let button = button.filter(|&b| Some(b) != cancel);
-        let text = self.input.as_ref().map(|i| i.read(cx).text().to_owned()).unwrap_or_default();
-        let choice = (self.dialog.kind == DIALOG_CHOICE && button.is_some()).then_some(self.choice);
         let values = match (&self.form, button) {
             (Some(form), Some(_)) => form.values(cx),
             _ => Vec::new(),
@@ -223,34 +187,17 @@ impl PluginDialog {
             self.waiting = Waiting::Busy(String::new());
             cx.notify();
         }
-        let text = if button.is_some() { text } else { String::new() };
-        cx.emit(DialogAnswer { button, text, choice, values, stays });
+        cx.emit(DialogAnswer { button, values, stays });
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
-        let last = self.dialog.choices.len().saturating_sub(1);
-        let choice = self.dialog.kind == DIALOG_CHOICE;
         match e.keystroke.key.as_str() {
             "enter" if !widgets::focus::on_button(window) => self.answer(Some(0), cx),
             "escape" => self.answer(None, cx),
-            "up" if choice => self.choice = self.choice.saturating_sub(1),
-            "down" if choice => self.choice = (self.choice + 1).min(last),
-            "pageup" if choice => self.choice = self.choice.saturating_sub(CHOICE_PAGE),
-            "pagedown" if choice => self.choice = (self.choice + CHOICE_PAGE).min(last),
-            "home" if choice => self.choice = 0,
-            "end" if choice => self.choice = last,
             _ => return,
-        }
-        if choice {
-            self.choices_scroll.scroll_to_item(self.choice);
         }
         cx.stop_propagation();
         cx.notify();
-    }
-
-    /// The highlighted entry of a list (self-test).
-    pub fn bench_choice(&self) -> usize {
-        self.choice
     }
 
     /// A form's number of fields, its values now and why its default button is off (self-test).
@@ -261,11 +208,6 @@ impl PluginDialog {
             Waiting::Error(text) => format!("error: {text}"),
         };
         self.form.as_ref().map(|f| BenchForm { fields: f.len(), values: f.values(cx), problem: f.problem(cx), state })
-    }
-
-    /// How far the list is scrolled (self-test): 0 at the top.
-    pub fn bench_choices_offset(&self) -> f32 {
-        -f32::from(self.choices_scroll.offset().y)
     }
 }
 
@@ -325,44 +267,8 @@ impl Render for PluginDialog {
             .when(!self.dialog.text.is_empty(), |d| {
                 d.child(div().mt(px(8.0)).text_color(text_color).child(self.dialog.text.clone()))
             });
-        if let Some(input) = &self.input {
-            frame = frame.child(div().mt(px(10.0)).child(widgets::text_field(input, p, window, cx)));
-        }
         if self.form.is_some() {
             frame = frame.child(super::plugin_form_view::render(self, p, window, cx));
-        }
-        if self.dialog.kind == DIALOG_CHOICE {
-            // A long list scrolls inside the dialog; the highlighted entry stays in view.
-            let mut list = div()
-                .id("plugin_choices")
-                .flex()
-                .flex_col()
-                .max_h(px(CHOICE_PAGE as f32 * m::LIST_ROW_HEIGHT))
-                .overflow_y_scroll()
-                .track_scroll(&self.choices_scroll);
-            for (i, choice) in self.dialog.choices.iter().enumerate() {
-                let selected = i == self.choice;
-                list = list.child(
-                    div()
-                        .id(("plugin_choice", i))
-                        .px(px(10.0))
-                        .h(px(m::LIST_ROW_HEIGHT))
-                        .flex()
-                        .items_center()
-                        .rounded(px(m::RADIUS_CONTROL as f32))
-                        .when(selected, |d| d.bg(mix(p.popup, p.accent, 0.22)))
-                        .hover(|s| s.bg(mix(p.popup, p.text, 0.06)))
-                        .child(choice.clone())
-                        .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
-                            this.choice = i;
-                            if e.click_count() > 1 {
-                                this.answer(Some(0), cx);
-                            }
-                            cx.notify();
-                        })),
-                );
-            }
-            frame = frame.child(controls::group_box(p).mt(px(10.0)).py(px(4.0)).child(list));
         }
         frame.child(modal::button_row(buttons))
     }
@@ -371,13 +277,13 @@ impl Render for PluginDialog {
 #[cfg(test)]
 mod tests {
     use super::cancel_button;
-    use filemar_plugin_api::abi::{DIALOG_CHOICE, DIALOG_INPUT, DIALOG_MESSAGE, DIALOG_QUESTION};
+    use filemar_plugin_host::protocol::DIALOG_FORM;
+    use filemar_plugin_host::protocol::kinds::{DIALOG_MESSAGE, DIALOG_QUESTION};
 
     #[test]
     fn the_last_of_several_buttons_cancels() {
-        // filemar's own OK / Cancel of a text field and of a list.
-        assert_eq!(cancel_button(DIALOG_INPUT, 2), Some(1));
-        assert_eq!(cancel_button(DIALOG_CHOICE, 2), Some(1));
+        // filemar's own OK / Cancel of a form.
+        assert_eq!(cancel_button(DIALOG_FORM, 2), Some(1));
         // A plugin's buttons: the last one, however many there are.
         assert_eq!(cancel_button(DIALOG_QUESTION, 2), Some(1));
         assert_eq!(cancel_button(DIALOG_QUESTION, 3), Some(2));

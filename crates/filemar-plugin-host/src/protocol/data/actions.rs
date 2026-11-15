@@ -5,22 +5,17 @@ use serde::{Deserialize, Serialize};
 use super::{Clipboard, ListRef};
 use filemar_core::secret::Secret;
 
-/// [`Dialog::kind`] of a dialog with controls (`filemar_plugin_api::abi::FmForm`); the kinds below it are the
-/// `DIALOG_*` of the ABI.
+/// [`Dialog::kind`] of a dialog with controls; the kinds without are `kinds::DIALOG_MESSAGE` and `DIALOG_QUESTION`.
 pub const DIALOG_FORM: u32 = 5;
 
-/// See `filemar_plugin_api::abi::FmDialog` and `FmForm`.
+/// A dialog of a plugin; see `filemar_plugin_api::abi::FmForm`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Dialog {
-    /// `DIALOG_*`, or [`DIALOG_FORM`].
+    /// `kinds::DIALOG_*`, or [`DIALOG_FORM`].
     pub kind: u32,
     pub title: String,
     pub text: String,
     pub buttons: Vec<String>,
-    pub value: String,
-    pub placeholder: String,
-    pub choices: Vec<String>,
-    pub selected: u32,
     /// `true` for `LOG_ERROR` / `LOG_WARN`.
     pub error: bool,
     /// [`DIALOG_FORM`]: its controls.

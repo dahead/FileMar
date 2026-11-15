@@ -14,11 +14,6 @@ impl FileList {
         filemar_core::virtual_folder::is_trash(&self.folder)
     }
 
-    /// The list shows a plugin's virtual folder.
-    pub fn in_plugin_folder(&self) -> bool {
-        filemar_core::virtual_folder::plugin_folder(&self.folder).is_some()
-    }
-
     /// The trash entry of item `i` (only while the trash is shown).
     pub(super) fn trash_entry(&self, i: usize) -> Option<&TrashEntry> {
         if self.trash.is_empty() || !self.in_trash() { None } else { self.trash.get(i) }
