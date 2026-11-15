@@ -52,6 +52,19 @@ impl NavBar {
     }
 }
 
+/// The folder as text in the address bar: "This PC" by its name (typed back, it is the virtual folder again) and
+/// the trash by its name when only shown (`typed`: the text a click starts editing), other paths as they are.
+pub fn address_text(folder: &Path, typed: bool) -> std::borrow::Cow<'_, str> {
+    use filemar_core::virtual_folder;
+    if virtual_folder::is_this_pc(folder) {
+        filemar_core::i18n::t("common.this_pc").into()
+    } else if !typed && virtual_folder::is_trash(folder) {
+        filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).into()
+    } else {
+        folder.to_string_lossy()
+    }
+}
+
 /// A typed path: `~` is the home folder, a relative path is relative to the shown folder, quotes are dropped.
 /// "This PC" (also translated) is the virtual folder of the drives; virtual folder paths (`::Trash`) stay as typed.
 pub fn expand(text: &str, folder: &Path) -> PathBuf {

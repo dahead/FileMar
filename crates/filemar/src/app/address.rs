@@ -29,12 +29,7 @@ impl Root {
             return;
         }
         let folder = self.side_folder(second, cx);
-        // "This PC" as its name (typed back, it is the virtual folder again), other paths as they are.
-        let path = if filemar_core::virtual_folder::is_this_pc(&folder) {
-            t("common.this_pc").to_owned()
-        } else {
-            folder.to_string_lossy().into_owned()
-        };
+        let path = crate::nav::address_text(&folder, true).into_owned();
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
             input.forward_keys = true;

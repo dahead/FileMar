@@ -11,6 +11,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, menu::MenuEntry};
 use filemar_core::i18n::t;
+use filemar_core::settings::AddressBar;
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, Window, div, point,
@@ -152,10 +153,15 @@ impl Root {
             return frame.child(self.address_edit(second, p, window, cx)).into_any_element();
         }
         let font = self.font.clone();
-        self.nav_of(second)
-            .crumbs
-            .rebuild(folder, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
         let area = width - 4.0 - ADDRESS_ICON - REFRESH_WIDTH - if second { 0.0 } else { RECENT_WIDTH + 4.0 };
+        let body = if Shared::get(cx).settings.address_bar == AddressBar::Path {
+            vec![address_path(folder, area, font.as_ref(), p, window)]
+        } else {
+            self.nav_of(second)
+                .crumbs
+                .rebuild(folder, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
+            self.crumbs(second, area, p, cx)
+        };
         // The folder's icon in its folder color (inherited from a colored parent), like FileMan's address bar.
         let color = {
             let colors = &Shared::get(cx).settings.folder_colors;
@@ -204,17 +210,7 @@ impl Root {
             .cursor(CursorStyle::IBeam)
             .on_click(cx.listener(move |root, _, window, cx| root.begin_address_edit_on(second, window, cx)))
             .child(icon)
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .items_center()
-                    .pl(px(4.0))
-                    .overflow_hidden()
-                    .children(self.crumbs(second, area, p, cx)),
-            )
+            .child(div().flex().flex_1().min_w_0().h_full().items_center().pl(px(4.0)).overflow_hidden().children(body))
             .when(!second, |d| d.child(recent))
             .child(refresh)
             .into_any_element()
@@ -304,6 +300,27 @@ impl Root {
         }
         out
     }
+}
+
+/// The folder's path as text (address bar style "Path as text"), shortened in the middle when it does not fit.
+fn address_path(
+    folder: &std::path::Path,
+    width: f32,
+    font: Option<&gpui::SharedString>,
+    p: &Palette,
+    window: &Window,
+) -> AnyElement {
+    let text = crate::nav::address_text(folder, false);
+    let max = (width - 2.0 * CRUMB_PAD).max(0.0);
+    let shown = crate::tabs::title::fit_path(window, font, &text, max).unwrap_or_else(|| text.into_owned());
+    div()
+        .flex_none()
+        .px(px(CRUMB_PAD))
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_color(p.text)
+        .child(shown)
+        .into_any_element()
 }
 
 /// One clickable part of the breadcrumbs.

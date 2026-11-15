@@ -1897,6 +1897,9 @@ msgstr ""
 msgid "prefs.add_label"
 msgstr ""
 
+msgid "prefs.address_bar"
+msgstr ""
+
 msgid "prefs.all_selected_items"
 msgstr ""
 
@@ -1936,6 +1939,9 @@ msgstr ""
 msgid "prefs.below_list"
 msgstr ""
 
+msgid "prefs.breadcrumbs_folder_menus"
+msgstr ""
+
 msgid "prefs.cards_disappear_help"
 msgstr ""
 
@@ -1952,6 +1958,9 @@ msgid "prefs.checking"
 msgstr ""
 
 msgid "prefs.chrono_strftime_codes_y"
+msgstr ""
+
+msgid "prefs.click_address_types_path"
 msgstr ""
 
 msgid "prefs.click_press_new_keys"
@@ -2278,6 +2287,9 @@ msgstr ""
 msgid "prefs.panes"
 msgstr ""
 
+msgid "prefs.path_as_text"
+msgstr ""
+
 msgid "prefs.paths_need_no_quotes"
 msgstr ""
 
@@ -2393,6 +2405,9 @@ msgid "prefs.settings_use_now_previous"
 msgstr ""
 
 msgid "prefs.shells_beside_list"
+msgstr ""
+
+msgid "prefs.show_address_as"
 msgstr ""
 
 msgid "prefs.show_button_command_bar"

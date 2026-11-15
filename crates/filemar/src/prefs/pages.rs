@@ -10,7 +10,7 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::switch;
 use filemar_core::i18n::{Language, t};
-use filemar_core::settings::{NewTabPosition, ReduceMotion, Settings, Theme};
+use filemar_core::settings::{AddressBar, NewTabPosition, ReduceMotion, Settings, Theme};
 use filemar_core::tr_mark;
 use gpui::{
     Context, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
@@ -72,6 +72,18 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
         t("prefs.otherwise_alt_f10_shows"),
         s.always_show_menu,
         |s, v| s.always_show_menu = v,
+    );
+
+    r.section(t("prefs.address_bar"));
+    let styles =
+        [(AddressBar::Breadcrumbs, t("prefs.breadcrumbs_folder_menus")), (AddressBar::Path, t("prefs.path_as_text"))];
+    r.choice(
+        t("prefs.show_address_as"),
+        t("prefs.click_address_types_path"),
+        s.address_bar,
+        &styles,
+        |s, v| s.address_bar = v,
+        cx,
     );
 
     r.section(t("prefs.motion_rendering"));

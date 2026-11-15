@@ -1897,6 +1897,9 @@ msgstr "Add folders and files with “Add to favorites” in their context menu.
 msgid "prefs.add_label"
 msgstr "Add:"
 
+msgid "prefs.address_bar"
+msgstr "Address bar"
+
 msgid "prefs.all_selected_items"
 msgstr "All selected items"
 
@@ -1936,6 +1939,9 @@ msgstr "Back up settings"
 msgid "prefs.below_list"
 msgstr "Below the list"
 
+msgid "prefs.breadcrumbs_folder_menus"
+msgstr "Breadcrumbs with folder menus"
+
 msgid "prefs.cards_disappear_help"
 msgstr "5 seconds after it ends; cards with failed items stay, and none goes while the pointer is on it."
 
@@ -1953,6 +1959,9 @@ msgstr "Checking …"
 
 msgid "prefs.chrono_strftime_codes_y"
 msgstr "chrono / strftime codes: %Y year, %m month, %d day, %H hour, %M minute, %S second, %a weekday."
+
+msgid "prefs.click_address_types_path"
+msgstr "In both styles a click on the address bar lets you type a path."
 
 msgid "prefs.click_press_new_keys"
 msgstr "Click and press the new keys"
@@ -2278,6 +2287,9 @@ msgstr "Otherwise every start runs its own filemar. Takes effect after restartin
 msgid "prefs.panes"
 msgstr "Panes"
 
+msgid "prefs.path_as_text"
+msgstr "Path as text"
+
 msgid "prefs.paths_need_no_quotes"
 msgstr "Paths need no quotes; environment variables are expanded."
 
@@ -2394,6 +2406,9 @@ msgstr "Settings from {} are in use now. The previous ones are in {}."
 
 msgid "prefs.shells_beside_list"
 msgstr "Shells beside the list"
+
+msgid "prefs.show_address_as"
+msgstr "Show the folder as"
 
 msgid "prefs.show_button_command_bar"
 msgstr "Show as a button in the command bar"

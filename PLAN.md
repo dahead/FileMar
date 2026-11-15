@@ -242,8 +242,6 @@ one commit.
 - **z. Search options**: Settings › Files and folders › Search box shows "recursive" (search subfolders too, the
   default) as a checkbox, not a combo box; the search box itself gets a toggle button inside its edit field for it.
   New option: show search results in the current tab (default) or in a new tab.
-- **ab. Address bar style**: new Appearance option – breadcrumbs with folder drop-downs (default, as today) or a
-  classic address bar with the path as text.
 - **ac. Confirm before deleting permanently**: deleting to the recycle bin / trash never asks (no option). Deleting
   permanently (Shift+Del, or where there is no recycle bin) asks first if the new option "Confirm before deleting
   permanently" is on (default on); today folders can be deleted without a question. Confirmations of dangerous

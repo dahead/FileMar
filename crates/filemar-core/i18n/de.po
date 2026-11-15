@@ -1897,6 +1897,9 @@ msgstr "Ordner und Dateien kommen mit „Zu Favoriten hinzufügen“ in ihrem Ko
 msgid "prefs.add_label"
 msgstr "Hinzufügen:"
 
+msgid "prefs.address_bar"
+msgstr "Adressleiste"
+
 msgid "prefs.all_selected_items"
 msgstr "Alle ausgewählten Elemente"
 
@@ -1936,6 +1939,9 @@ msgstr "Einstellungen sichern"
 msgid "prefs.below_list"
 msgstr "Unter der Liste"
 
+msgid "prefs.breadcrumbs_folder_menus"
+msgstr "Pfadschaltflächen mit Ordnermenüs"
+
 msgid "prefs.cards_disappear_help"
 msgstr "5 Sekunden nach dem Ende; Karten mit fehlgeschlagenen Elementen bleiben, und keine verschwindet, solange der Mauszeiger darauf ist."
 
@@ -1953,6 +1959,9 @@ msgstr "Wird geprüft …"
 
 msgid "prefs.chrono_strftime_codes_y"
 msgstr "chrono-/strftime-Codes: %Y Jahr, %m Monat, %d Tag, %H Stunde, %M Minute, %S Sekunde, %a Wochentag."
+
+msgid "prefs.click_address_types_path"
+msgstr "In beiden Darstellungen lässt ein Klick in die Adressleiste einen Pfad eingeben."
 
 msgid "prefs.click_press_new_keys"
 msgstr "Klicken und die neuen Tasten drücken"
@@ -2278,6 +2287,9 @@ msgstr "Sonst läuft bei jedem Start ein eigenes filemar. Gilt nach einem Neusta
 msgid "prefs.panes"
 msgstr "Bereiche"
 
+msgid "prefs.path_as_text"
+msgstr "Pfad als Text"
+
 msgid "prefs.paths_need_no_quotes"
 msgstr "Pfade brauchen keine Anführungszeichen; Umgebungsvariablen werden ersetzt."
 
@@ -2394,6 +2406,9 @@ msgstr "Die Einstellungen aus {} gelten jetzt. Die bisherigen liegen in {}."
 
 msgid "prefs.shells_beside_list"
 msgstr "Shells neben der Liste"
+
+msgid "prefs.show_address_as"
+msgstr "Ordner anzeigen als"
 
 msgid "prefs.show_button_command_bar"
 msgstr "Als Schaltfläche in der Befehlsleiste anzeigen"

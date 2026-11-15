@@ -155,6 +155,16 @@ pub enum ReduceMotion {
     Off,
 }
 
+/// How the address bar shows the folder; a click on it turns it into a text field in both styles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AddressBar {
+    /// One button per folder of the path, each with a menu of its subfolders.
+    #[default]
+    Breadcrumbs,
+    /// The path as text, like a classic address bar.
+    Path,
+}
+
 /// Where a new tab opens (Ctrl+T, the "+" button, "Open in new tab", middle click). Pinned tabs stay in front;
 /// a reopened closed tab returns to where it was, a duplicate stands right of its original.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,6 +199,7 @@ pub struct Settings {
     /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
     pub icon_sizes: IconSizes,
     pub always_show_menu: bool,
+    pub address_bar: AddressBar,
     /// The tab bar stays in full screen (F11).
     pub fullscreen_show_tabs: bool,
 
@@ -277,6 +288,7 @@ impl Default for Settings {
             scroll_lines: 3,
             icon_sizes: IconSizes::default(),
             always_show_menu: false,
+            address_bar: AddressBar::Breadcrumbs,
             fullscreen_show_tabs: true,
             default_view: ViewMode::Details,
             sort: SortOrder::default(),
