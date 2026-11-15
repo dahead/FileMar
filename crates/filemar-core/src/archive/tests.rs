@@ -71,7 +71,7 @@ fn extract_selected_items_and_here() {
     let r = extract(&a, &["docs/sub".into()], &target, true, &Control::new()).unwrap();
     assert_eq!(fs::read_to_string(target.join("sub/b.txt")).unwrap(), "b");
     assert!(!target.join("a.txt").exists());
-    assert_eq!(r.created, [fs::canonicalize(&target).unwrap().join("sub")]);
+    assert_eq!(r.created, [target.join("sub")]);
 
     let (folder, _) = extract_here(&a, &Control::new(), &Progress::default()).unwrap();
     assert_eq!(folder, dir.path().join("pack"));

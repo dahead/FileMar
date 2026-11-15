@@ -234,7 +234,7 @@ needs it.
   through `win32_error`.
 - [ ] `9032f51` A copy onto a file in the way no longer deletes that file (`CopyFileEx` HRESULT → `AlreadyExists`);
   port together with the copy engine `941b65c`, never without it.
-- [ ] `09ba43c` Extracting hands back paths without the `\\?\` prefix (lexical zip-slip check).
+- [x] `09ba43c` Extracting hands back paths without the `\\?\` prefix (lexical zip-slip check).
 - [ ] `daa9b05` Batch file arguments double the backslashes before a quote.
 - [ ] `670294a` Restoring from the Recycle Bin picks the newest of two items deleted in the same second.
 - [ ] `9fe7905` Dragging items from several folders builds the data object from a shell item array.
