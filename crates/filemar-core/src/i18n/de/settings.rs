@@ -204,7 +204,10 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Move down", "Nach unten"),
     ("Closes its tabs as well", "Schließt auch ihre Tabs"),
     ("New group", "Neue Gruppe"),
-    ("A new group without tabs at the end of the tab bar", "Eine neue Gruppe ohne Tabs am Ende der Tableiste"),
+    (
+        "A new group without tabs; the tab bar shows it once it has a tab",
+        "Eine neue Gruppe ohne Tabs; die Tableiste zeigt sie, sobald sie einen Tab hat",
+    ),
     ("No tabs", "Keine Tabs"),
     ("Delete group", "Gruppe löschen"),
     ("Removes the group", "Entfernt die Gruppe"),

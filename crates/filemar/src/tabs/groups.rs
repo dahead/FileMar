@@ -39,7 +39,7 @@ impl Tabs {
         if self.group_span(id).is_empty() {
             self.put_empty_group(id, other, up);
         } else if self.group_span(other).is_empty() {
-            // Only the empty chip moves: to the other side of this group.
+            // Only the empty group's place moves: to the other side of this group.
             self.put_empty_group(other, id, !up);
         } else {
             let ids = self.group_tab_ids(id);

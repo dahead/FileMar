@@ -1,5 +1,5 @@
-//! Groups without tabs: they outlive their tabs, keep their place, can be made empty and only end when deleted or
-//! closed.
+//! Groups without tabs: they outlive their tabs and keep their place (the tab bar shows no chip for them), and only
+//! end when deleted or closed.
 
 use super::menu::{TabCmd, apply};
 use super::{Group, Tab, Tabs};
@@ -96,13 +96,14 @@ fn an_empty_group_keeps_its_place_in_the_saved_session() {
 }
 
 #[test]
-fn the_bar_shows_the_chip_of_an_empty_group_in_its_place() {
+fn the_bar_shows_no_chip_for_a_group_without_tabs() {
     let mut tabs = with_empty_b();
+    tabs.new_empty_group();
     let strip = super::bar::Strip { left: 0.0, right: 1000.0, top: 0.0, bottom: 40.0 };
     super::bar::layout(&mut tabs, strip, 0.0, 0.15, &mut |_, _| 30.0);
-    let x = |key: u64| tabs.bar.items.iter().find(|i| i.key == key).map_or(f32::NAN, |i| i.x);
-    let (chip, a2, plain) = (x(super::bar::chip_key("b")), x(tabs.tabs[1].id), x(tabs.tabs[2].id));
-    assert!(a2 < chip && chip < plain, "{a2} {chip} {plain}");
+    let chips: Vec<u64> =
+        (tabs.bar.items.iter()).filter(|i| matches!(i.kind, super::bar::Kind::Chip(_))).map(|i| i.key).collect();
+    assert_eq!(chips, [super::bar::chip_key("a")]);
 }
 
 #[test]

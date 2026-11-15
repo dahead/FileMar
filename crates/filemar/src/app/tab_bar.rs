@@ -270,9 +270,7 @@ impl Root {
         let key = item.key;
         let hovered = !dragging && self.tabs.bar.hovered == Some(key);
         let name = group_label(&group.name);
-        let tip = if count == 0 {
-            filemar_core::tf!("{} – no tabs: a click opens one in it", name)
-        } else if count == 1 {
+        let tip = if count == 1 {
             filemar_core::tf!("{} – 1 tab", name)
         } else {
             filemar_core::tf!("{} – {} tabs", name, count)
@@ -297,10 +295,6 @@ impl Root {
                     cx.stop_propagation();
                     // A fresh press: only a drag that starts from it suppresses its click.
                     root.tabs.bar.suppress_click = false;
-                    // A group without tabs is not dragged.
-                    if count == 0 {
-                        return;
-                    }
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
                     let ids = root.tabs.group_tab_ids(&drag_id);
@@ -309,13 +303,7 @@ impl Root {
             )
             .on_click(cx.listener(move |root, _, window, cx| {
                 if !std::mem::take(&mut root.tabs.bar.suppress_click) {
-                    // A group without tabs has nothing to fold: the click opens a tab in it.
-                    let cmd = if count == 0 {
-                        TabCmd::NewTabInGroup(toggle_id.clone())
-                    } else {
-                        TabCmd::ToggleGroup(toggle_id.clone())
-                    };
-                    root.tab_cmd(cmd, window, cx);
+                    root.tab_cmd(TabCmd::ToggleGroup(toggle_id.clone()), window, cx);
                 }
             }))
             .on_mouse_down(

@@ -2,7 +2,7 @@
 //! shown – its own [`FileList`] (the per-tab cache: switching tabs shows the list at once). Tabs restored from the
 //! session read their folder only when they are first shown.
 //!
-//! Group members always stand together. A group outlives its tabs: without tabs its chip keeps its place. The tab bar's layout and animation state is in [`bar`], its elements in
+//! Group members always stand together. A group outlives its tabs: without tabs it stays (settings, session, "Add tab to group") but has no chip in the tab bar. The tab bar's layout and animation state is in [`bar`], its elements in
 //! [`paint`] (the window wires them up in `app/tab_bar.rs`), group operations in [`groups`], conversion to and from the session in [`session`].
 
 pub mod bar;
@@ -132,7 +132,7 @@ pub struct Group {
     pub collapsed: bool,
     /// The tab the chip stood behind at the last [`Tabs::normalize`] (`None`: first after the pinned tabs) …
     pub after: Option<u64>,
-    /// … and the index of the tab it stood before: where the chip of a group without tabs stays.
+    /// … and the index of the tab it stood before: where a group without tabs stays (a tab added to it opens there).
     pub at: usize,
 }
 

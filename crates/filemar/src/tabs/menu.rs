@@ -312,41 +312,27 @@ pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> 
                 .checked(group.color == color)
         })
         .collect();
-    // A group without tabs: nothing to fold, close or move to a window; "Ungroup" deletes it.
-    let empty = members == 0;
-    let start = tabs.chip_slot(id).unwrap_or(0);
-    let end = if empty { start } else { tabs.group_span(id).end };
+    // Only a group with tabs has a chip, so this menu always has tabs to fold, move and close.
+    let span = tabs.group_span(id);
     let collapse = if group.collapsed { "Expand group" } else { "Collapse group" };
     let mut move_to =
         vec![item(send, "New window", None, members < tabs.tabs.len(), TabCmd::MoveGroupToNewWindow(gid()))];
-    if !empty {
-        other_windows(&mut move_to, others, send, |w| TabCmd::MoveGroupToWindow(gid(), w));
-    }
-    let mut entries = vec![
+    other_windows(&mut move_to, others, send, |w| TabCmd::MoveGroupToWindow(gid(), w));
+    let (start, end) = (span.start, span.end);
+    vec![
         item(send, "Rename group …", None, true, TabCmd::StartRename(gid())),
         MenuEntry::Submenu { label: t("Color").into(), entries: colors },
-    ];
-    if !empty {
-        entries.push(item(send, collapse, None, true, TabCmd::ToggleGroup(gid())));
-    }
-    entries.extend([
+        item(send, collapse, None, true, TabCmd::ToggleGroup(gid())),
         MenuEntry::Separator,
         item(send, "Move group left", None, start > tabs.pinned_count(), TabCmd::MoveGroup(gid(), false)),
         item(send, "Move group right", None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
         MenuEntry::Separator,
         item(send, "New tab in group", None, true, TabCmd::NewTabInGroup(gid())),
-    ]);
-    if !empty {
-        entries.push(MenuEntry::Submenu { label: t("Move group to window").into(), entries: move_to });
-    }
-    entries.push(MenuEntry::Separator);
-    if empty {
-        entries.push(item(send, "Delete group", None, true, TabCmd::Ungroup(gid())));
-    } else {
-        entries.push(item(send, "Ungroup", None, true, TabCmd::Ungroup(gid())));
-        entries.push(item(send, "Close group", None, true, TabCmd::CloseGroup(gid())));
-    }
-    entries
+        MenuEntry::Submenu { label: t("Move group to window").into(), entries: move_to },
+        MenuEntry::Separator,
+        item(send, "Ungroup", None, true, TabCmd::Ungroup(gid())),
+        item(send, "Close group", None, true, TabCmd::CloseGroup(gid())),
+    ]
 }
 
 /// "Folder color" of a tab: colors the tab (and its folder everywhere), like the list's "Folder color".

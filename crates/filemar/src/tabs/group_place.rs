@@ -1,11 +1,12 @@
-//! Where the group chips stand. A group with tabs has its chip before its first tab; a group without tabs keeps
-//! its chip where it stood when its last tab went (behind the tab it stood behind, or at its old index when that
-//! tab is gone too) – never inside another group and never among the pinned tabs.
+//! Where the groups stand. A group with tabs has its chip before its first tab; a group without tabs has no chip in
+//! the tab bar but keeps its place where it stood when its last tab went (behind the tab it stood behind, or at its
+//! old index when that tab is gone too) – never inside another group and never among the pinned tabs. A tab added to
+//! it opens there, and the settings list the groups in this order.
 
 use super::{Group, Tabs};
 
 impl Tabs {
-    /// Index of the tab the chip of the empty group `group` stands before (`tabs.len()`: at the end).
+    /// Index of the tab the empty group `group` stands before (`tabs.len()`: at the end).
     pub fn empty_slot(&self, group: &Group) -> usize {
         let at = group.after.and_then(|id| self.position_of(id)).map_or(group.at, |i| i + 1);
         let at = at.clamp(self.pinned_count(), self.tabs.len());
@@ -19,14 +20,14 @@ impl Tabs {
         at
     }
 
-    /// Index of the tab the chip of group `id` stands before: its first tab, or the slot of an empty group.
+    /// Index of the tab group `id` stands before: its first tab, or the slot of an empty group.
     pub fn chip_slot(&self, id: &str) -> Option<usize> {
         let group = self.group(id)?;
         let span = self.group_span(id);
         Some(if span.is_empty() { self.empty_slot(group) } else { span.start })
     }
 
-    /// Records where every chip stands (called by [`Tabs::normalize`]), so a group that loses its last tab keeps its
+    /// Records where every group stands (called by [`Tabs::normalize`]), so a group that loses its last tab keeps its
     /// place. An empty group is never collapsed.
     pub(super) fn place_groups(&mut self) {
         let pinned = self.pinned_count();
@@ -42,7 +43,7 @@ impl Tabs {
         }
     }
 
-    /// Puts the chip of the empty group `id` before tab `at`.
+    /// Puts the empty group `id` before tab `at`.
     pub(super) fn set_empty_slot(&mut self, id: &str, at: usize) {
         let pinned = self.pinned_count();
         let at = at.clamp(pinned, self.tabs.len());
@@ -54,8 +55,8 @@ impl Tabs {
         self.changed = true;
     }
 
-    /// Groups in tab bar order: by where their chips stand; the chip of an empty group comes before a group that
-    /// starts at the same tab, empty groups at the same place keep their order.
+    /// Groups in tab bar order: by where they stand; an empty group comes before a group that starts at the same tab,
+    /// empty groups at the same place keep their order.
     pub fn group_order(&self) -> Vec<String> {
         let mut order: Vec<(usize, bool, usize)> = self
             .groups
@@ -68,16 +69,6 @@ impl Tabs {
             .collect();
         order.sort_unstable();
         order.into_iter().map(|(_, _, k)| self.groups[k].id.clone()).collect()
-    }
-
-    /// Empty groups by the tab their chips stand before, in bar order (for the tab bar's layout).
-    pub fn empty_chips(&self) -> Vec<(usize, usize)> {
-        let mut chips: Vec<(usize, usize)> = (self.groups.iter().enumerate())
-            .filter(|(_, g)| self.group_span(&g.id).is_empty())
-            .map(|(k, g)| (self.empty_slot(g), k))
-            .collect();
-        chips.sort_unstable();
-        chips
     }
 
     /// Moves the empty group `id` one place to the right (`right`) or left: past a tab or a whole group.
