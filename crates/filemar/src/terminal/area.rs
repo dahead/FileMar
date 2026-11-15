@@ -21,6 +21,8 @@ pub enum AreaAction {
     New(Option<String>),
     Hide,
     ToggleBelow,
+    /// Shells below the list (`true`) or right of it.
+    Below(bool),
     /// A context menu at this window position: for the view, a pill, or the "+" button.
     Menu(MenuKind, Point<Pixels>),
     /// The user pressed somewhere outside the area: the shell gives up the keyboard.
@@ -32,6 +34,8 @@ pub enum MenuKind {
     View(usize),
     Pill(usize),
     Shells,
+    /// Where the shells stand: below or right of the list.
+    Place,
 }
 
 pub type OnAction = Rc<dyn Fn(AreaAction, &mut Window, &mut App)>;
@@ -165,14 +169,17 @@ fn strip_bar(
     let mut right = div().flex().flex_none().items_center().gap(px(2.0));
     if !terms.shell_tab {
         let tip =
-            if terms.below { t("terminal.show_shells_beside_list") } else { t("terminal.show_shells_below_list") };
-        let (on_below, on_hide) = (on.clone(), on.clone());
+            if terms.below { t("terminal.beside_list_right_click") } else { t("terminal.below_list_right_click") };
+        let (on_below, on_place, on_hide) = (on.clone(), on.clone(), on.clone());
         right = right
             .child(
                 icon_button("terminal_arrange", p, h)
                     .child(split_glyph(!terms.below, p))
                     .tooltip(Tooltip::text(tip))
-                    .on_click(move |_, w, cx| on_below(AreaAction::ToggleBelow, w, cx)),
+                    .on_click(move |_, w, cx| on_below(AreaAction::ToggleBelow, w, cx))
+                    .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
+                        on_place(AreaAction::Menu(MenuKind::Place, e.position), w, cx)
+                    }),
             )
             .child(
                 icon_button("terminal_hide", p, h)

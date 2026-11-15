@@ -546,6 +546,9 @@ msgstr "Back"
 msgid "common.batch_file_no_line_break"
 msgstr "A batch file cannot take an argument with a line break"
 
+msgid "common.below_list"
+msgstr "Below the list"
+
 msgid "common.blue"
 msgstr "Blue"
 
@@ -814,6 +817,9 @@ msgstr "Restart shell"
 
 msgid "common.restore"
 msgstr "Restore"
+
+msgid "common.right_list"
+msgstr "Right of the list"
 
 msgid "common.run_administrator"
 msgstr "Run as administrator"
@@ -1945,9 +1951,6 @@ msgstr "autostart"
 msgid "prefs.back_up_settings"
 msgstr "Back up settings"
 
-msgid "prefs.below_list"
-msgstr "Below the list"
-
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr "Breadcrumbs with folder menus"
 
@@ -2391,9 +2394,6 @@ msgstr "Restore open windows and tabs"
 
 msgid "prefs.right_click_section_header"
 msgstr "Right-click a section header in the navigation pane for the same choices."
-
-msgid "prefs.right_list"
-msgstr "Right of the list"
 
 msgid "prefs.row_suffix"
 msgstr " row"
@@ -2965,6 +2965,12 @@ msgstr "Unnamed group"
 msgid "tabs.unpin_tab"
 msgstr "Unpin tab"
 
+msgid "terminal.below_list_right_click"
+msgstr "Show shells below the list (right click: choose the place)"
+
+msgid "terminal.beside_list_right_click"
+msgstr "Show shells beside the list (right click: choose the place)"
+
 msgid "terminal.cannot_start_another_user"
 msgstr "Cannot start {} as another user: {}"
 
@@ -2982,12 +2988,6 @@ msgstr "New shell (right-click: choose)"
 
 msgid "terminal.no_shell_found"
 msgstr "No shell found."
-
-msgid "terminal.show_shells_below_list"
-msgstr "Show shells below the list"
-
-msgid "terminal.show_shells_beside_list"
-msgstr "Show shells beside the list"
 
 msgid "toolbar.new_folder_text_document"
 msgstr "New: folder, text document, tab, window"

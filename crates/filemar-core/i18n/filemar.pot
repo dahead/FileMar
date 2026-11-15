@@ -546,6 +546,9 @@ msgstr ""
 msgid "common.batch_file_no_line_break"
 msgstr ""
 
+msgid "common.below_list"
+msgstr ""
+
 msgid "common.blue"
 msgstr ""
 
@@ -813,6 +816,9 @@ msgid "common.restart_shell"
 msgstr ""
 
 msgid "common.restore"
+msgstr ""
+
+msgid "common.right_list"
 msgstr ""
 
 msgid "common.run_administrator"
@@ -1945,9 +1951,6 @@ msgstr ""
 msgid "prefs.back_up_settings"
 msgstr ""
 
-msgid "prefs.below_list"
-msgstr ""
-
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr ""
 
@@ -2390,9 +2393,6 @@ msgid "prefs.restore_open_windows_tabs"
 msgstr ""
 
 msgid "prefs.right_click_section_header"
-msgstr ""
-
-msgid "prefs.right_list"
 msgstr ""
 
 msgid "prefs.row_suffix"
@@ -2965,6 +2965,12 @@ msgstr ""
 msgid "tabs.unpin_tab"
 msgstr ""
 
+msgid "terminal.below_list_right_click"
+msgstr ""
+
+msgid "terminal.beside_list_right_click"
+msgstr ""
+
 msgid "terminal.cannot_start_another_user"
 msgstr ""
 
@@ -2981,12 +2987,6 @@ msgid "terminal.new_shell_right_click"
 msgstr ""
 
 msgid "terminal.no_shell_found"
-msgstr ""
-
-msgid "terminal.show_shells_below_list"
-msgstr ""
-
-msgid "terminal.show_shells_beside_list"
 msgstr ""
 
 msgid "toolbar.new_folder_text_document"

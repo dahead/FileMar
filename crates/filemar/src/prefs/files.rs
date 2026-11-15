@@ -232,7 +232,7 @@ pub fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
         r.choice(t("common.shell"), &help, index, &options, set, cx);
     }
     r.section(t("prefs.shells_beside_list"));
-    let places = [(true, t("prefs.below_list")), (false, t("prefs.right_list"))];
+    let places = [(true, t("common.below_list")), (false, t("common.right_list"))];
     r.choice(t("prefs.place"), "", s.terminal_below, &places, |s, v| s.terminal_below = v, cx);
     r.toggle(
         Command::get(Cmd::ShellFollowsFolder).text(),

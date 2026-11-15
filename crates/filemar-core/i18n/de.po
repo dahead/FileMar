@@ -546,6 +546,9 @@ msgstr "Zurück"
 msgid "common.batch_file_no_line_break"
 msgstr "Eine Batchdatei kann kein Argument mit Zeilenumbruch annehmen"
 
+msgid "common.below_list"
+msgstr "Unter der Liste"
+
 msgid "common.blue"
 msgstr "Blau"
 
@@ -814,6 +817,9 @@ msgstr "Shell neu starten"
 
 msgid "common.restore"
 msgstr "Wiederherstellen"
+
+msgid "common.right_list"
+msgstr "Rechts neben der Liste"
 
 msgid "common.run_administrator"
 msgstr "Als Administrator ausführen"
@@ -1945,9 +1951,6 @@ msgstr "Autostart"
 msgid "prefs.back_up_settings"
 msgstr "Einstellungen sichern"
 
-msgid "prefs.below_list"
-msgstr "Unter der Liste"
-
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr "Pfadschaltflächen mit Ordnermenüs"
 
@@ -2391,9 +2394,6 @@ msgstr "Geöffnete Fenster und Tabs wiederherstellen"
 
 msgid "prefs.right_click_section_header"
 msgstr "Dieselben Optionen gibt es per Rechtsklick auf eine Abschnittsüberschrift im Navigationsbereich."
-
-msgid "prefs.right_list"
-msgstr "Rechts neben der Liste"
 
 msgid "prefs.row_suffix"
 msgstr " Zeile"
@@ -2965,6 +2965,12 @@ msgstr "Gruppe ohne Namen"
 msgid "tabs.unpin_tab"
 msgstr "Tab lösen"
 
+msgid "terminal.below_list_right_click"
+msgstr "Shells unter der Liste zeigen (Rechtsklick: Position wählen)"
+
+msgid "terminal.beside_list_right_click"
+msgstr "Shells neben der Liste zeigen (Rechtsklick: Position wählen)"
+
 msgid "terminal.cannot_start_another_user"
 msgstr "{} kann nicht als anderer Benutzer gestartet werden: {}"
 
@@ -2982,12 +2988,6 @@ msgstr "Neue Shell (Rechtsklick: auswählen)"
 
 msgid "terminal.no_shell_found"
 msgstr "Keine Shell gefunden."
-
-msgid "terminal.show_shells_below_list"
-msgstr "Shells unter der Liste anzeigen"
-
-msgid "terminal.show_shells_beside_list"
-msgstr "Shells neben der Liste anzeigen"
 
 msgid "toolbar.new_folder_text_document"
 msgstr "Neu: Ordner, Textdokument, Tab, Fenster"

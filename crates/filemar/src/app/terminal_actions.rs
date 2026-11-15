@@ -168,12 +168,15 @@ impl Root {
                 terms.hidden = true;
                 self.focus_list(window, cx);
             }
-            AreaAction::ToggleBelow => {
+            AreaAction::ToggleBelow | AreaAction::Below(_) => {
                 let below = cx.update_global::<Shared, _>(|s, _| {
                     let now = if terms.sessions.is_empty() { s.settings.terminal_below } else { terms.below };
-                    s.settings.terminal_below = !now;
+                    s.settings.terminal_below = match action {
+                        AreaAction::Below(below) => below,
+                        _ => !now,
+                    };
                     s.save_settings();
-                    !now
+                    s.settings.terminal_below
                 });
                 let terms = &mut self.tabs.active_tab_mut().terms;
                 terms.below = below;
@@ -327,6 +330,14 @@ impl Root {
                 entries
             }
             MenuKind::Pill(index) => session_entries(index),
+            MenuKind::Place => [(true, t("common.below_list")), (false, t("common.right_list"))]
+                .into_iter()
+                .map(|(below, label)| {
+                    // `run` takes plain functions: the place travels as the index (1 = below).
+                    let place = run(|r, i, w, cx| r.area_action(AreaAction::Below(i == 1), w, cx), usize::from(below));
+                    MenuEntry::item(label, place).checked(terms.below == below)
+                })
+                .collect(),
             MenuKind::Shells => {
                 let shells = Shared::get(cx).shell_list().unwrap_or_default();
                 let entity = cx.entity();
