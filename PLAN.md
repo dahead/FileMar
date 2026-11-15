@@ -11,8 +11,10 @@ newer than this plan go into the phase whose area they belong to.
 ## Status
 
 Phases 0–21 are done (Linux checked, mostly headless); their descriptions were removed from this plan once done.
-Current phase: **22 – Fixes and features from the plugin-API state, without the plugin API** (in progress since
-2026-11-15).
+Phase **22 – Fixes and features from the plugin-API state, without the plugin API** is done (2026-11-15): every
+item below is ported; Linux checked with `cargo check`/clippy, the core and platform tests and the self-test groups
+commands, tabs, settings, fileops, zip, rename, keyboard, reload, groups, sessions and windows (headless). Its
+Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
 
 Still open from phases 0–21:
 - Windows: filemar has not been built on Windows since the GPUI port (phase 17); the Windows memory numbers are
