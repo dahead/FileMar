@@ -1,5 +1,6 @@
 //! Windows implementation of the [`Platform`] trait.
 
+mod attributes;
 mod autostart;
 mod border;
 mod clipboard;
@@ -91,6 +92,10 @@ impl Platform for WindowsPlatform {
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Insensitive))).clone()
+    }
+
+    fn attributes(&self) -> Arc<dyn filemar_core::file_ops::attrs::Attributes> {
+        Arc::new(attributes::WindowsAttributes)
     }
 
     fn type_icon(&self, ext: &str, is_dir: bool, size: u32) -> Option<Image> {

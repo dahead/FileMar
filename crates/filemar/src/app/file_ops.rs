@@ -306,8 +306,8 @@ impl Root {
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel();
         let _ = std::thread::Builder::new().name("undo".into()).spawn(move || {
-            let attrs = filemar_core::file_ops::attrs::NoAttributes;
-            let reverted = undo::undo(&entry, platform.path_case(), &platform.trash(), &attrs, None);
+            let attrs = platform.attributes();
+            let reverted = undo::undo(&entry, platform.path_case(), &platform.trash(), &*attrs, None);
             let _ = tx.send((entry, reverted));
         });
         cx.spawn_in(window, async move |root, cx| {
