@@ -5,8 +5,8 @@
 
 use super::rows::Rows;
 use super::{
-    Page, SettingsDialog, SettingsEvent, about, custom, dates, files, folder_apps, pages, places, sections, shortcuts,
-    updates,
+    Page, SettingsDialog, SettingsEvent, about, custom, dates, favorites, files, folder_apps, pages, sections,
+    shortcuts, updates,
 };
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -85,8 +85,7 @@ impl SettingsDialog {
             .w(px(m::SETTINGS_NAV_WIDTH))
             .gap(px(2.0))
             .child(text_field(&self.search, p, window, cx).mb(px(8.0)));
-        let caps = Shared::get(cx).platform.capabilities();
-        for page in Page::ALL.into_iter().filter(|page| page.available(caps)) {
+        for page in Page::ALL.into_iter() {
             let selected = !searching && page == self.page;
             let item = nav_item(("page", page as usize), page.title(), selected, p);
             // Only the shown page's entry is a Tab stop; a click on another one moves it there.
@@ -109,8 +108,7 @@ impl SettingsDialog {
         if m.control || m.alt || m.shift || m.platform {
             return;
         }
-        let caps = Shared::get(cx).platform.capabilities();
-        let pages: Vec<Page> = Page::ALL.into_iter().filter(|page| page.available(caps)).collect();
+        let pages: Vec<Page> = Page::ALL.into_iter().collect();
         let (at, last) = (pages.iter().position(|&page| page == self.page).unwrap_or(0), pages.len().saturating_sub(1));
         let to = match e.keystroke.key.as_str() {
             "up" => at.saturating_sub(1),
@@ -147,11 +145,10 @@ impl SettingsDialog {
         let search = self.search.read(cx).text().trim().to_owned();
         let filter = search.to_lowercase();
         let mut rows = Rows::new(&filter, p, self.menus.view());
-        let caps = Shared::get(cx).platform.capabilities();
         // One copy per render, not one per page (the pages need `cx` while they read the settings).
         let settings = Shared::get(cx).settings.clone();
         if rows.searching() {
-            for page in Page::ALL.into_iter().filter(|page| page.available(caps)) {
+            for page in Page::ALL.into_iter() {
                 self.page_rows(page, &settings, &mut rows, window, cx);
             }
             if rows.shown == 0 {
@@ -173,11 +170,9 @@ impl SettingsDialog {
                 files::files(r, s, self, window, cx);
                 folder_apps::rows(self, r, s, window, cx);
                 dates::rows(r, s, self, window, cx);
-                sections::sections(r, s, cx);
+                sections::sections(r, s);
             }
-            Page::Pinned => places::pinned(self, r, s, cx),
-            Page::Favorites => places::favorites(self, r, s, cx),
-            Page::Bookmarks => places::bookmarks(self, r, s, cx),
+            Page::Favorites => favorites::favorites(self, r, s, cx),
             Page::Shell => files::shell(r, s, cx),
             Page::Windows => pages::windows(r, s, cx),
             Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),

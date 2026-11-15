@@ -8,7 +8,7 @@ use crate::prefs::Page;
 use crate::shared::Shared;
 use crate::tabs::menu::TabCmd;
 use crate::windows;
-use filemar_core::history::FolderList;
+use filemar_core::places::{Favorite, Favorites as _};
 use gpui::{BorrowAppContext as _, Context, Window, point, px};
 
 impl Root {
@@ -89,8 +89,8 @@ impl Root {
                 let path = self.tabs.active_tab().path.to_string_lossy().into_owned();
                 cx.update_global::<Shared, _>(|s, _| {
                     let case = s.platform.path_case();
-                    if !s.settings.favorites.remove_folder(&path, case) {
-                        s.settings.favorites.add_folder(&path, case);
+                    if !s.settings.favorites.remove_path(&path, case) {
+                        s.settings.favorites.add(Favorite::new(&path, false), case);
                     }
                     s.save_settings();
                 });

@@ -81,7 +81,7 @@ text):
 | Zoom (Ctrl+wheel, Ctrl+Plus/Minus) cycles the views List – Details – Tiles – medium – large icons | Zoom changes the icon size of the current view (details/list 16–96 px, tiles up to 256, medium up to 128, large up to 512 px); the view is chosen in View | the user's decision (2026-11-07): zooming should not switch the layout |
 | Settings page "System" | its contents are on the other pages (Replace Explorer and autostart under General, export/import under About filemar) | fewer pages, each setting where it is looked for |
 | Git, compare two lists, paste as link / hard link | not in filemar | the user's decision (2026-11-15): core features only, no featureitis |
-| Sidebar sections Pinned, Favorites, Quick access, OneDrive, This PC | the same, plus Bookmarks (GTK bookmarks, Linux) and Network (mounts and network drives) | Linux has both kinds of locations |
+| Sidebar sections Pinned, Favorites, Quick access, OneDrive, This PC | one Favorites list (folders and files; Explorer pins and GTK bookmarks can be imported), Quick access, Cloud, Drives, Network (mounts and network drives) | one list the user keeps instead of three |
 
 ### 1.3 Crates
 
@@ -224,13 +224,10 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **j. One Favorites list**: Pinned, Favorites (folders and files) and GTK Bookmarks become one "Favorites" list with
-  one navigation pane section and one settings page (bookmarks can still be imported). Old pinned entries and
-  favorite files are dropped (no migration code; the user agreed).
 - **k. Settings window**: page list with icons, rows in Fluent style (title and help on the left, control on the
-  right, one spacing scale), sections as cards. Pages stay separate (General, Shell, Windows and tabs, …); only the
-  three places pages merge into Favorites. The hash algorithm moves from the settings into the Properties dialog
-  (chosen next to the hash, remembered). All other settings stay.
+  right, one spacing scale), sections as cards. Pages stay separate (General, Shell, Windows and tabs, …). The hash
+  algorithm moves from the settings into the Properties dialog (chosen next to the hash, remembered). All other
+  settings stay.
 - **l. Large icons and thumbnails**: thumbnails stay small at large icon sizes (bug) – they get the resolution of the
   icon size up to the 512 px maximum.
 - **m. List all tabs and the tab bar**: the menu shows each group as a header (group color and name) with its tabs

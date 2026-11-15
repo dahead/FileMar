@@ -102,7 +102,7 @@ impl Root {
         m.action(0, t("Open file location"), SideAction::ShowInFolder(path.to_path_buf()));
         clipboard_entries(m, path, false, true);
         delete_entry(m, path);
-        m.action(4, t("Remove from favorites"), SideAction::RemoveFavoriteFile(path.to_path_buf()));
+        m.action(4, t("Remove from favorites"), SideAction::RemoveFavorite(path.to_path_buf()));
     }
 
     /// A folder, drive or location.
@@ -143,31 +143,12 @@ impl Root {
             delete_entry(m, path);
         }
         let case = shared.platform.path_case();
-        let system = shared.pins.active();
-        let pinned = if system {
-            shared.pins.contains(path, case)
-        } else {
-            shared.settings.pinned_folders.iter().any(|x| case.eq(x, &path.to_string_lossy()))
-        };
-        let pin = match (pinned, system) {
-            (true, true) => (t("Unpin from Quick access"), SideAction::Unpin(path.clone())),
-            (true, false) => (t("Unpin from navigation pane"), SideAction::Unpin(path.clone())),
-            (false, true) => (t("Pin to Quick access"), SideAction::Pin(path.clone())),
-            (false, false) => (t("Pin to navigation pane"), SideAction::Pin(path.clone())),
-        };
-        m.action(4, pin.0, pin.1);
-        let favorite = shared.settings.favorites.iter().any(|f| case.eq(f, &path.to_string_lossy()));
+        let favorite =
+            filemar_core::places::Favorites::contains_path(&shared.settings.favorites, &path.to_string_lossy(), case);
         if favorite {
             m.action(4, t("Remove from favorites"), SideAction::RemoveFavorite(path.clone()));
         } else {
-            let added = path.to_string_lossy().into_owned();
-            m.cmd(4, Cmd::AddToFavorites, move |_, _, cx| {
-                cx.update_global::<Shared, _>(|s, _| {
-                    let case = s.platform.path_case();
-                    filemar_core::history::FolderList::add_folder(&mut s.settings.favorites, &added, case);
-                    s.save_settings();
-                });
-            });
+            m.action(4, Command::get(Cmd::AddToFavorites).text(), SideAction::AddFavorite(path.clone()));
         }
         m.push(4, color_submenu(&m.root, path));
         let (fm, terminal) = (path.clone(), path.clone());

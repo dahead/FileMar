@@ -192,12 +192,10 @@ pub struct Settings {
     pub show_sidebar: bool,
     pub show_status_bar: bool,
     pub show_command_bar: bool,
-    pub favorites: Vec<String>,
-    /// Files among the favorites (the navigation pane shows them after the favorite folders; a click opens them).
-    pub favorite_files: Vec<String>,
-    pub pinned_folders: Vec<String>,
-    /// Entries of Pinned, Favorites and Bookmarks the navigation pane leaves out (Settings → Pinned …).
-    pub hidden_places: crate::places::HiddenPlaces,
+    /// The favorite folders and files, in the navigation pane's order.
+    pub favorites: Vec<crate::places::Favorite>,
+    /// Favorites the navigation pane leaves out (kept in the list; Settings → Favorites).
+    pub hidden_favorites: Vec<String>,
     /// Order and visibility of the navigation pane's sections.
     pub sidebar_sections: crate::sidebar::SectionLayout,
 
@@ -269,9 +267,7 @@ impl Default for Settings {
             show_status_bar: true,
             show_command_bar: true,
             favorites: Vec::new(),
-            favorite_files: Vec::new(),
-            pinned_folders: Vec::new(),
-            hidden_places: Default::default(),
+            hidden_favorites: Vec::new(),
             sidebar_sections: Default::default(),
             restore_tabs: true,
             single_instance: true,
@@ -431,7 +427,7 @@ mod tests {
         let mut s = Settings { theme: Theme::Midnight, show_hidden: true, ..Default::default() };
         s.sort = SortOrder { key: SortKey::Size, descending: true };
         s.folder_colors.set(Path::new("/data"), Some(Rgb(1, 2, 3)));
-        s.favorites.push("/home/me".into());
+        s.favorites.push(crate::places::Favorite::new("/home/me", false));
         s.column_widths.insert("name".into(), 320.0);
         s.save(dir.path()).unwrap();
         assert_eq!(Settings::load(dir.path(), PathCase::Sensitive), (s, Default::default()));
@@ -443,7 +439,7 @@ mod tests {
         let mut s = Settings { show_hidden: true, language: "de".into(), ..Default::default() };
         s.sort = SortOrder { key: SortKey::Size, descending: true };
         s.folder_colors.set(Path::new("/data"), Some(Rgb(1, 2, 3)));
-        s.favorites.push("/home/me".into());
+        s.favorites.push(crate::places::Favorite::new("/home/me", false));
         s.column_widths.insert("name".into(), 320.0);
         s.shortcuts.insert("new_tab".into(), "ctrl-shift-t".into());
         s.folder_views.insert("/a".into(), ViewMode::Tiles);

@@ -4,6 +4,7 @@
 use super::Root;
 use crate::commands::Cmd;
 use crate::shared::Shared;
+use filemar_core::places::Favorites as _;
 use gpui::{App, Window};
 
 impl Root {
@@ -68,7 +69,7 @@ impl Root {
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path.to_string_lossy();
                 let case = Shared::get(cx).platform.path_case();
-                Some(s.favorites.iter().any(|f| case.eq(f, &path)))
+                Some(s.favorites.contains_path(&path, case))
             }
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
             Cmd::GroupBy(by) => Some(s.group_by == by),

@@ -22,26 +22,10 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let pins = Shared::get(cx).pins.snapshot();
-        if pins.version != self.chrome.sidebar.pins_seen {
-            self.chrome.sidebar.pins_seen = pins.version;
-            if std::mem::take(&mut self.chrome.sidebar.pin_pending)
-                && let Some(e) = pins.error.clone()
-            {
-                self.show_message(e, true, cx);
-            }
-        }
         let shared = Shared::get(cx);
         let locations = shared.locations.get().map(Vec::as_slice);
         let net = shared.network.snapshot();
-        let marks = shared.bookmarks.active().then(|| shared.bookmarks.snapshot());
-        let sources = crate::sidebar::Sources {
-            locations,
-            net: &net,
-            pins: &pins,
-            bookmarks: marks.as_deref(),
-            case: shared.platform.path_case(),
-        };
+        let sources = crate::sidebar::Sources { locations, net: &net, case: shared.platform.path_case() };
         self.chrome.sidebar.sync(&shared.settings, shared.settings_version, &sources);
         if locations.is_none() && !self.chrome.sidebar.waiting {
             // The locations are read in the background: look again shortly.

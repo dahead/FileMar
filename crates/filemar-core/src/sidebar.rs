@@ -1,32 +1,26 @@
 //! Order and visibility of the navigation pane's sections. The user moves sections up and down and hides the ones
 //! not wanted (setting, header context menu); sections missing from a stored order (added in a later version) are
-//! appended in their default place.
+//! appended in their default place, stored names this version does not know are skipped.
 
 use crate::tr_mark;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SidebarSection {
-    /// Windows: the folders pinned in Explorer's Quick access; Linux: filemar's own pinned folders.
-    Pinned,
     /// filemar's own favorite folders and files.
     Favorites,
     /// The system's user folders (Home, Desktop, Documents, Downloads …).
     QuickAccess,
     Cloud,
-    /// Linux: the GTK bookmarks (Nautilus, the GTK file dialog).
-    Bookmarks,
     Drives,
     Network,
 }
 
 impl SidebarSection {
-    pub const ALL: [SidebarSection; 7] = [
-        SidebarSection::Pinned,
+    pub const ALL: [SidebarSection; 5] = [
         SidebarSection::Favorites,
         SidebarSection::QuickAccess,
         SidebarSection::Cloud,
-        SidebarSection::Bookmarks,
         SidebarSection::Drives,
         SidebarSection::Network,
     ];
@@ -34,11 +28,9 @@ impl SidebarSection {
     /// The header text (US English key).
     pub fn title(self) -> &'static str {
         match self {
-            SidebarSection::Pinned => tr_mark!("Pinned"),
             SidebarSection::Favorites => tr_mark!("Favorites"),
             SidebarSection::QuickAccess => tr_mark!("Quick access"),
             SidebarSection::Cloud => tr_mark!("Cloud"),
-            SidebarSection::Bookmarks => tr_mark!("Bookmarks"),
             SidebarSection::Drives => tr_mark!("Drives"),
             SidebarSection::Network => tr_mark!("Network"),
         }
@@ -49,8 +41,16 @@ impl SidebarSection {
 #[serde(default)]
 pub struct SectionLayout {
     /// Display order (sections missing here follow in their default order).
+    #[serde(deserialize_with = "known_sections")]
     pub order: Vec<SidebarSection>,
+    #[serde(deserialize_with = "known_sections")]
     pub hidden: Vec<SidebarSection>,
+}
+
+/// The stored section names this version knows (an older or newer version may have others).
+fn known_sections<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<SidebarSection>, D::Error> {
+    let names = Vec::<String>::deserialize(d)?;
+    Ok(names.iter().filter_map(|n| SidebarSection::ALL.into_iter().find(|s| format!("{s:?}") == *n)).collect())
 }
 
 impl Default for SectionLayout {
@@ -139,21 +139,28 @@ mod tests {
 
     #[test]
     fn missing_sections_are_appended() {
-        let layout = SectionLayout { order: vec![Drives, Pinned], hidden: Vec::new() };
-        assert_eq!(layout.ordered(), vec![Drives, Pinned, Favorites, QuickAccess, Cloud, Bookmarks, Network]);
+        let layout = SectionLayout { order: vec![Drives, Cloud], hidden: Vec::new() };
+        assert_eq!(layout.ordered(), vec![Drives, Cloud, Favorites, QuickAccess, Network]);
+    }
+
+    #[test]
+    fn unknown_stored_sections_are_skipped() {
+        let layout: SectionLayout =
+            toml::from_str("order = [\"Pinned\", \"Drives\"]\nhidden = [\"Bookmarks\"]").unwrap();
+        assert_eq!((layout.order, layout.hidden), (vec![Drives], Vec::new()));
     }
 
     #[test]
     fn move_skips_hidden_sections() {
         let mut layout = SectionLayout::default();
         layout.set_hidden(Favorites, true);
-        assert!(layout.move_section(QuickAccess, -1));
-        assert_eq!(&layout.ordered()[..3], &[QuickAccess, Pinned, Favorites]);
+        assert!(layout.move_section(Cloud, -1));
+        assert_eq!(&layout.ordered()[..3], &[Favorites, Cloud, QuickAccess]);
     }
 
     #[test]
     fn first_section_cannot_move_up() {
         let layout = SectionLayout::default();
-        assert!(!layout.can_move(Pinned, -1));
+        assert!(!layout.can_move(Favorites, -1));
     }
 }

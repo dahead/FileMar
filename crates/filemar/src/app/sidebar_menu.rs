@@ -1,5 +1,5 @@
 //! The context menu of a navigation pane section header: move the section, hide it, show hidden sections, and for
-//! Pinned, Favorites and Bookmarks "Manage …" (their settings page); a row's menu is `side_row_menu.rs`.
+//! Favorites "Manage …" (its settings page); a row's menu is `side_row_menu.rs`.
 
 use super::Root;
 use crate::shared::Shared;
@@ -31,7 +31,7 @@ impl Root {
         ];
         entries.push(MenuEntry::Separator);
         entries.push(self.sections_submenu(cx));
-        // Pinned, Favorites and Bookmarks are lists the user keeps: their settings page manages them.
+        // The favorites are a list the user keeps: its settings page manages it.
         if crate::prefs::Page::managing(section).is_some() {
             entries.push(MenuEntry::Separator);
             entries.push(MenuEntry::item(t("Manage …"), run(SideAction::Manage(section))));
@@ -47,7 +47,6 @@ impl Root {
         let sections: Vec<MenuEntry> = layout
             .ordered()
             .into_iter()
-            .filter(|&s| s != Section::Bookmarks || shared.platform.capabilities().bookmarks)
             .map(|s| {
                 let hidden = layout.is_hidden(s);
                 let weak = weak.clone();

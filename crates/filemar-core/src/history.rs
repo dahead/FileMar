@@ -1,4 +1,4 @@
-//! Navigation history per tab (back / forward), recent folders and ordered folder lists (favorites, pinned).
+//! Navigation history per tab (back / forward) and recent folders.
 
 use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
@@ -74,51 +74,6 @@ impl RecentFolders {
     }
 }
 
-/// Ordered list of folders (favorites, pinned): no duplicates, can be reordered.
-pub trait FolderList {
-    fn add_folder(&mut self, path: &str, case: PathCase) -> bool;
-    fn remove_folder(&mut self, path: &str, case: PathCase) -> bool;
-    /// Moves an entry up (`-1`) or down (`+1`); returns false at the ends.
-    fn move_folder(&mut self, index: usize, delta: isize) -> bool;
-    /// Moves the entry at `from` to position `to` (the entries between shift by one, drag and drop); false when
-    /// either is out of range or they are the same.
-    fn move_to(&mut self, from: usize, to: usize) -> bool;
-}
-
-impl FolderList for Vec<String> {
-    fn add_folder(&mut self, path: &str, case: PathCase) -> bool {
-        if self.iter().any(|p| case.eq(p, path)) {
-            return false;
-        }
-        self.push(path.to_owned());
-        true
-    }
-
-    fn remove_folder(&mut self, path: &str, case: PathCase) -> bool {
-        let before = self.len();
-        self.retain(|p| !case.eq(p, path));
-        self.len() != before
-    }
-
-    fn move_folder(&mut self, index: usize, delta: isize) -> bool {
-        let Some(target) = index.checked_add_signed(delta).filter(|&t| t < self.len()) else { return false };
-        if index >= self.len() {
-            return false;
-        }
-        self.swap(index, target);
-        true
-    }
-
-    fn move_to(&mut self, from: usize, to: usize) -> bool {
-        if from == to || from >= self.len() || to >= self.len() {
-            return false;
-        }
-        let entry = self.remove(from);
-        self.insert(to, entry);
-        true
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,29 +110,5 @@ mod tests {
             r.visit(&format!("/{i}"), CASE);
         }
         assert_eq!(r.0.len(), MAX_RECENT);
-    }
-
-    #[test]
-    fn folder_lists() {
-        let mut f: Vec<String> = Vec::new();
-        assert!(f.add_folder("/a", CASE));
-        assert!(!f.add_folder("/A", CASE));
-        f.add_folder("/b", CASE);
-        assert!(f.move_folder(1, -1));
-        assert_eq!(f, ["/b", "/a"]);
-        assert!(!f.move_folder(0, -1));
-        assert!(f.remove_folder("/B", CASE));
-        assert_eq!(f, ["/a"]);
-    }
-
-    #[test]
-    fn move_to_shifts_the_entries_between() {
-        let mut f: Vec<String> = ["/a", "/b", "/c", "/d"].map(String::from).to_vec();
-        assert!(f.move_to(0, 2));
-        assert_eq!(f, ["/b", "/c", "/a", "/d"]);
-        assert!(f.move_to(3, 0));
-        assert_eq!(f, ["/d", "/b", "/c", "/a"]);
-        assert!(!f.move_to(1, 1));
-        assert!(!f.move_to(0, 4));
     }
 }

@@ -1,4 +1,4 @@
-//! The rows of one managed list (Pinned, Favorites, Bookmarks): a check box whether the navigation pane shows the
+//! The rows of the favorites list: a check box whether the navigation pane shows the
 //! entry, its name and path, up / down and remove. Where the list can be reordered the rows are also dragged to
 //! their new place: an accent line above the row under the pointer shows where the entry lands. What a change
 //! does to the list is the caller's [`Apply`].

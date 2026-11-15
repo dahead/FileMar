@@ -1,25 +1,20 @@
-//! The navigation pane's sections on the files page: shown or hidden and their order. The lists inside Pinned,
-//! Favorites and Bookmarks have pages of their own (`places/`).
+//! The navigation pane's sections on the files page: shown or hidden and their order. The favorites have a page of
+//! their own (`favorites/`).
 
-use super::SettingsDialog;
 use super::rows::{Rows, update_settings};
-use crate::shared::Shared;
 use crate::widgets::Tooltip;
 use crate::widgets::controls::{help_text, small_button};
 use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 use filemar_core::sidebar::SidebarSection as Section;
-use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
+use gpui::{ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 
 /// The sections of the navigation pane: a check box each (shown) with up / down to reorder them.
-pub fn sections(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub fn sections(r: &mut Rows, s: &Settings) {
     r.section(t("Navigation pane sections"));
     let help = t("Right-click a section header in the navigation pane for the same choices.");
-    let bookmarks = Shared::get(cx).platform.capabilities().bookmarks;
     let layout = &s.sidebar_sections;
-    // Bookmarks are the GTK bookmarks (Linux only).
-    let sections: Vec<Section> =
-        layout.ordered().into_iter().filter(|&x| x != Section::Bookmarks || bookmarks).collect();
+    let sections: Vec<Section> = layout.ordered();
     let titles: Vec<&str> = sections.iter().map(|x| t(x.title())).collect();
     let mut texts = titles.clone();
     texts.push(help);

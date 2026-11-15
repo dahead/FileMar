@@ -289,17 +289,8 @@ pub trait Platform: Send + Sync {
     /// reads every round, without reading the user folders, cloud folders and bookmarks again. Fast as well.
     fn drive_locations(&self) -> Vec<Location>;
     /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux), for
-    /// "Import pinned folders". Blocking: call it from a worker.
+    /// "Import from the system" in Settings → Favorites. Blocking: call it from a worker.
     fn system_pinned_folders(&self) -> Vec<PathBuf>;
-    /// Pins `path` in the system's file manager or unpins it (only with `Capabilities::system_pins`). Blocking:
-    /// call it from a worker.
-    fn set_system_pinned(&self, path: &Path, pin: bool) -> io::Result<()>;
-    /// The system's bookmarks in their order (only with `Capabilities::bookmarks`, else empty). Blocking: call it
-    /// from a worker.
-    fn bookmarks(&self) -> Vec<Location>;
-    /// Changes the system's bookmarks in place, keeping what filemar does not show (labels, other schemes).
-    /// Blocking: call it from a worker.
-    fn edit_bookmarks(&self, edit: &BookmarkEdit) -> io::Result<()>;
     /// Size and free space of the volume holding `path`. May block on network paths.
     fn disk_space(&self, path: &Path) -> Option<DiskSpace>;
 

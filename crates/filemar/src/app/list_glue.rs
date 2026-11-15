@@ -7,8 +7,8 @@ use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
-use filemar_core::history::FolderList as _;
 use filemar_core::listing::sort::SortOrder;
+use filemar_core::places::{Favorite, Favorites as _};
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
 
 impl Root {
@@ -104,11 +104,8 @@ impl Root {
         let items = list.read(cx).selected_items();
         let shared = Shared::get(cx);
         let (s, case) = (&shared.settings, shared.platform.path_case());
-        let favorite = |(path, dir): &(std::path::PathBuf, bool)| {
-            let list = if *dir { &s.favorites } else { &s.favorite_files };
-            let path = path.to_string_lossy();
-            list.iter().any(|f| case.eq(f, &path))
-        };
+        let favorite =
+            |(path, _): &(std::path::PathBuf, bool)| s.favorites.contains_path(&path.to_string_lossy(), case);
         (items.len(), items.iter().filter(|i| favorite(i)).count())
     }
 
@@ -119,12 +116,11 @@ impl Root {
         cx.update_global::<Shared, _>(|s, _| {
             let case = s.platform.path_case();
             for (path, dir) in &items {
-                let list = if *dir { &mut s.settings.favorites } else { &mut s.settings.favorite_files };
-                let path = path.to_string_lossy();
+                let (list, path) = (&mut s.settings.favorites, path.to_string_lossy());
                 if add {
-                    list.add_folder(&path, case);
+                    list.add(Favorite::new(&path, !*dir), case);
                 } else {
-                    list.remove_folder(&path, case);
+                    list.remove_path(&path, case);
                 }
             }
             s.save_settings();

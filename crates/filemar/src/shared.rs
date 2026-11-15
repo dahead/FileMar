@@ -41,10 +41,6 @@ pub struct Shared {
     pub update: crate::update::Updater,
     /// Network drives and mounts: reachability, reconnecting.
     pub network: crate::network::NetworkMonitor,
-    /// The system's pinned folders (Windows: Explorer's Quick access) for the navigation pane.
-    pub pins: crate::sidebar::SystemPins,
-    /// The system's bookmarks (Linux: the GTK bookmarks) for the navigation pane and the settings.
-    pub bookmarks: crate::sidebar::SystemBookmarks,
 }
 
 impl Global for Shared {}
@@ -86,9 +82,7 @@ impl Shared {
             system_language,
             config_dir,
             update,
-            network: crate::network::NetworkMonitor::start(platform, repaint.clone()),
-            pins: crate::sidebar::SystemPins::start(platform, repaint.clone()),
-            bookmarks: crate::sidebar::SystemBookmarks::start(platform, repaint),
+            network: crate::network::NetworkMonitor::start(platform, repaint),
         }
     }
 

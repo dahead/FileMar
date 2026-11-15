@@ -46,7 +46,7 @@ pub enum PaletteEvent {
 pub struct JumpSources {
     /// (tab index, title, path)
     pub tabs: Vec<(usize, String, String)>,
-    /// (path, "Favorite" / "Pinned" / "Recent")
+    /// (path, "Favorite" / "Recent")
     pub folders: Vec<(String, &'static str)>,
     /// Recently opened files, newest first.
     pub files: Vec<String>,
@@ -309,13 +309,9 @@ impl super::Root {
             sources.tabs.push((i, tab.short_title(cx).into_owned(), tab.path.to_string_lossy().into_owned()));
         }
         let s = &shared.settings;
-        sources.folders.extend(s.favorites.iter().map(|f| (f.clone(), tr_mark!("Favorite"))));
-        match &shared.pins.snapshot().folders {
-            Some(pins) => {
-                sources.folders.extend(pins.iter().map(|f| (f.to_string_lossy().into_owned(), tr_mark!("Pinned"))))
-            }
-            None => sources.folders.extend(s.pinned_folders.iter().map(|f| (f.clone(), tr_mark!("Pinned")))),
-        }
+        // Favorite files are jumped to through Recent files and their folder.
+        let folders = s.favorites.iter().filter(|f| !f.is_file());
+        sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("Favorite"))));
         let current = self.tabs.active_tab().path.to_string_lossy();
         let case = shared.platform.path_case();
         sources

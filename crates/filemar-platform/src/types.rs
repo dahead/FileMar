@@ -53,27 +53,9 @@ pub struct Capabilities {
     pub mount_volumes: bool,
     /// Servers can be connected by address ([`crate::Platform::connect_server`], Linux GVFS).
     pub connect_server: bool,
-    /// The navigation pane's Pinned section shows the system's pinned folders (Explorer's Quick access) and
-    /// pinning changes them ([`crate::Platform::set_system_pinned`]); otherwise it is filemar's own list.
-    pub system_pins: bool,
-    /// The system keeps a bookmarks file filemar lists and edits ([`crate::Platform::bookmarks`], Linux: the GTK
-    /// bookmarks shared with Nautilus and the GTK file dialog).
-    pub bookmarks: bool,
     /// The system's preview handlers can show files in a native window ([`crate::Platform::attach_preview_host`],
     /// Windows: PDF, Office, mail as in Explorer's preview pane).
     pub preview_handlers: bool,
-}
-
-/// A change to the system's bookmarks ([`crate::Platform::edit_bookmarks`]). Entries are named by path, so a
-/// change made from an older reading never hits the wrong line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum BookmarkEdit {
-    /// Removes the bookmarks of this folder.
-    Remove(PathBuf),
-    /// Moves the bookmark of this folder to this position among the folder bookmarks.
-    Move(PathBuf, usize),
-    /// Adds bookmarks for these folders at the end (folders already bookmarked are skipped).
-    Add(Vec<PathBuf>),
 }
 
 /// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.

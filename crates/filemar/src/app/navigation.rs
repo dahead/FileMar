@@ -6,7 +6,7 @@ use crate::nav::NavAction;
 use crate::shared::Shared;
 use crate::sidebar::SideAction;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::history::FolderList;
+use filemar_core::places::{Favorite, Favorites as _};
 use gpui::{BorrowAppContext as _, Context, Pixels, Point, Window};
 use std::path::PathBuf;
 
@@ -111,20 +111,8 @@ impl Root {
             }
             SideAction::GoNewTab(path) => self.open_in_new_tab(path, cx),
             SideAction::NewWindow(path) => self.open_new_window(&path, cx),
-            // Windows: Explorer's Quick access (read again by a worker); Linux: filemar's own list.
-            SideAction::Pin(path) if Shared::get(cx).pins.active() => {
-                self.chrome.sidebar.pin_pending = true;
-                Shared::get(cx).pins.set(path, true);
-            }
-            SideAction::Unpin(path) if Shared::get(cx).pins.active() => {
-                self.chrome.sidebar.pin_pending = true;
-                Shared::get(cx).pins.set(path, false);
-            }
-            SideAction::Pin(path) => settings(cx, &|s| {
-                s.pinned_folders.add_folder(&path.to_string_lossy(), case);
-            }),
-            SideAction::Unpin(path) => settings(cx, &|s| {
-                s.pinned_folders.remove_folder(&path.to_string_lossy(), case);
+            SideAction::AddFavorite(path) => settings(cx, &|s| {
+                s.favorites.add(Favorite::new(&path.to_string_lossy(), false), case);
             }),
             // Among the sections the pane shows (empty ones are not there).
             SideAction::MoveSection(section, delta) => {
@@ -143,10 +131,7 @@ impl Root {
                 }
             }
             SideAction::RemoveFavorite(path) => settings(cx, &|s| {
-                s.favorites.remove_folder(&path.to_string_lossy(), case);
-            }),
-            SideAction::RemoveFavoriteFile(path) => settings(cx, &|s| {
-                s.favorite_files.remove_folder(&path.to_string_lossy(), case);
+                s.favorites.remove_path(&path.to_string_lossy(), case);
             }),
             // Opened like a double click in a list (on a worker; errors in the status bar).
             SideAction::OpenFile(path) => {

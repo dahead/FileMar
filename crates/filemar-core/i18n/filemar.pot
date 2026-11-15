@@ -116,9 +116,6 @@ msgstr ""
 msgid "All of them are in the list already."
 msgstr ""
 
-msgid "All of them are pinned already."
-msgstr ""
-
 msgid "All selected items"
 msgstr ""
 
@@ -209,9 +206,6 @@ msgstr ""
 msgid "Blue"
 msgstr ""
 
-msgid "Bookmarks"
-msgstr ""
-
 msgid "Both {}"
 msgstr ""
 
@@ -234,9 +228,6 @@ msgid "Cancel and quit"
 msgstr ""
 
 msgid "Cancelled"
-msgstr ""
-
-msgid "Cannot change the bookmarks: {}"
 msgstr ""
 
 msgid "Cannot change the permissions: {}"
@@ -279,9 +270,6 @@ msgid "Cannot open “{}” with {}: {}"
 msgstr ""
 
 msgid "Cannot open “{}”: {}"
-msgstr ""
-
-msgid "Cannot pin {}: {}"
 msgstr ""
 
 msgid "Cannot read the ZIP file: {}"
@@ -327,9 +315,6 @@ msgid "Cannot start the new version: {}"
 msgstr ""
 
 msgid "Cannot start {} as another user: {}"
-msgstr ""
-
-msgid "Cannot unpin {}: {}"
 msgstr ""
 
 msgid "Capacity"
@@ -836,9 +821,6 @@ msgstr ""
 msgid "Expand group"
 msgstr ""
 
-msgid "Explorer's Quick access: removing a folder unpins it in Explorer as well. Explorer keeps the order."
-msgstr ""
-
 msgid "Export"
 msgstr ""
 
@@ -876,12 +858,6 @@ msgid "Fast, lightweight file manager"
 msgstr ""
 
 msgid "Favorite"
-msgstr ""
-
-msgid "Favorite files"
-msgstr ""
-
-msgid "Favorite folders"
 msgstr ""
 
 msgid "Favorites"
@@ -1060,7 +1036,7 @@ msgstr ""
 msgid "Import and export"
 msgstr ""
 
-msgid "Import bookmarks"
+msgid "Import from the system"
 msgstr ""
 
 msgid "Import …"
@@ -1432,19 +1408,13 @@ msgstr ""
 msgid "No application for this file type was found."
 msgstr ""
 
-msgid "No bookmarks."
-msgstr ""
-
 msgid "No color"
 msgstr ""
 
 msgid "No custom commands yet."
 msgstr ""
 
-msgid "No favorite files."
-msgstr ""
-
-msgid "No favorite folders."
+msgid "No favorites."
 msgstr ""
 
 msgid "No file operations"
@@ -1465,10 +1435,7 @@ msgstr ""
 msgid "No other folders visited yet"
 msgstr ""
 
-msgid "No pinned folders found."
-msgstr ""
-
-msgid "No pinned folders."
+msgid "No paths found."
 msgstr ""
 
 msgid "No preview available"
@@ -1759,19 +1726,7 @@ msgstr ""
 msgid "Pin tab"
 msgstr ""
 
-msgid "Pin to Quick access"
-msgstr ""
-
-msgid "Pin to navigation pane"
-msgstr ""
-
 msgid "Pink"
-msgstr ""
-
-msgid "Pinned"
-msgstr ""
-
-msgid "Pinned folders"
 msgstr ""
 
 msgid "Place"
@@ -1892,9 +1847,6 @@ msgid "Relative (5 min ago, Yesterday)"
 msgstr ""
 
 msgid "Remove"
-msgstr ""
-
-msgid "Remove bookmark"
 msgstr ""
 
 msgid "Remove finished"
@@ -2229,9 +2181,6 @@ msgstr ""
 msgid "Show thumbnails"
 msgstr ""
 
-msgid "Shown at the top of the navigation pane. Drag an entry or use the arrows to change the order."
-msgstr ""
-
 msgid "Shown only in cloud folders (OneDrive)."
 msgstr ""
 
@@ -2382,9 +2331,6 @@ msgstr ""
 msgid "That did not work: {}"
 msgstr ""
 
-msgid "The GTK bookmarks, shared with the GTK file dialog and file managers such as Nautilus. Hiding an entry only affects filemar."
-msgstr ""
-
 msgid "The archive cannot be read: {}"
 msgstr ""
 
@@ -2410,9 +2356,6 @@ msgid "The dropped files cannot be written: {}"
 msgstr ""
 
 msgid "The file dialog could not open: {}"
-msgstr ""
-
-msgid "The file lists no paths."
 msgstr ""
 
 msgid "The files cannot be dragged to other programs: {}"
@@ -2614,12 +2557,6 @@ msgid "Unmount"
 msgstr ""
 
 msgid "Unnamed group"
-msgstr ""
-
-msgid "Unpin from Quick access"
-msgstr ""
-
-msgid "Unpin from navigation pane"
 msgstr ""
 
 msgid "Unpin tab"
@@ -2901,9 +2838,6 @@ msgid_plural "{} folders"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "{} folders pinned."
-msgstr ""
-
 msgid "{} folders, {} files ({})"
 msgstr ""
 
@@ -3015,6 +2949,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{}; left as {}: {}"
+msgstr ""
+
+msgid "“Import from the system” adds the folders pinned in the system's file manager: Explorer's Quick access on Windows, the GTK bookmarks (Nautilus) on Linux."
 msgstr ""
 
 msgid "“Open with” in a folder's context menu offers these programs. {path} is the folder."

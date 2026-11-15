@@ -59,8 +59,9 @@ pub fn parse_bookmarks(text: &str) -> Vec<Location> {
         .collect()
 }
 
+/// The GTK bookmarks (shared with Nautilus and the GTK file dialog), for "Import from the system".
 pub fn bookmarks() -> Vec<Location> {
-    parse_bookmarks(&std::fs::read_to_string(super::bookmarks::file()).unwrap_or_default())
+    parse_bookmarks(&std::fs::read_to_string(xdg::config_home().join("gtk-3.0/bookmarks")).unwrap_or_default())
 }
 
 /// `\040` style escapes in mountinfo paths.
