@@ -1,5 +1,6 @@
 //! Questions: a title, a sentence and buttons, the first one the default (Enter), the last one the cancel button
-//! (Esc; or the one given to [`Confirm::cancel_with`]); Tab reaches every button. Used for "Open 42 files?", "Close 5 tabs?" and "A file
+//! (Esc); a question about something that cannot be undone makes the cancel button the default
+//! ([`Confirm::dangerous`]). Tab reaches every button. Used for "Open 42 files?", "Close 5 tabs?" and "A file
 //! operation is still running"; build them with [`Confirm::open_files`], [`Confirm::close_tabs`] and
 //! [`Confirm::exit_while_busy`].
 
@@ -22,6 +23,8 @@ pub struct Confirm {
     text: SharedString,
     /// Default first, cancel last.
     buttons: Vec<SharedString>,
+    /// The button Enter chooses, drawn as the primary one.
+    default: usize,
     width: f32,
     focus: FocusHandle,
 }
@@ -41,7 +44,20 @@ impl Confirm {
         buttons: Vec<SharedString>,
         cx: &mut Context<Self>,
     ) -> Self {
-        Confirm { title: title.into(), text: text.into(), buttons, width: m::CONFIRM_WIDTH, focus: cx.focus_handle() }
+        Confirm {
+            title: title.into(),
+            text: text.into(),
+            buttons,
+            default: 0,
+            width: m::CONFIRM_WIDTH,
+            focus: cx.focus_handle(),
+        }
+    }
+
+    /// The answer cannot be undone (deleting for good): Enter chooses the cancel button.
+    pub fn dangerous(mut self) -> Self {
+        self.default = self.cancel_index();
+        self
     }
 
     /// The index of the cancel button.
@@ -85,7 +101,7 @@ impl Render for Confirm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
         let buttons = self.buttons.iter().enumerate().map(|(i, label)| {
-            let b = if i == 0 {
+            let b = if i == self.default {
                 primary_button(("answer", i), label.clone(), p)
             } else {
                 button(("answer", i), label.clone(), p)
@@ -99,7 +115,7 @@ impl Render for Confirm {
                 // Enter on a focused button clicks that button.
                 "enter" if !focus::on_button(window) => {
                     cx.stop_propagation();
-                    cx.emit(Chosen(0));
+                    cx.emit(Chosen(this.default));
                 }
                 "escape" => {
                     cx.stop_propagation();

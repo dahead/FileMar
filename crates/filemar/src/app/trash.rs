@@ -53,8 +53,13 @@ impl Root {
         })
     }
 
-    /// Asks before deleting `n` selected trash items (`None`: emptying the trash) for good.
+    /// Deletes `n` selected trash items (`None`: empties the trash) for good, after asking unless the setting
+    /// "Confirm before deleting permanently" is off.
     pub(super) fn confirm_purge(&mut self, n: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        if !Shared::get(cx).settings.confirm_delete_permanently {
+            self.purge(n, cx);
+            return;
+        }
         let trash = t(Shared::get(cx).platform.capabilities().trash_name);
         let (title, button) = match n {
             Some(1) => (t("ops.delete_item_permanently").to_owned(), t("common.delete").to_owned()),
@@ -62,27 +67,31 @@ impl Root {
             None => (tf!("ops.empty_confirm", trash), tf!("ops.empty", trash)),
         };
         let text = t("ops.cannot_undone");
-        let confirm = cx.new(|cx| Confirm::new(title, text, vec![button.into(), t("common.cancel").into()], cx));
+        let buttons = vec![button.into(), t("common.cancel").into()];
+        let confirm = cx.new(|cx| Confirm::new(title, text, buttons, cx).dangerous());
         self.open_confirm(
             confirm,
             move |root, answer, _, cx| {
-                if answer != 0 {
-                    return;
-                }
-                match n {
-                    Some(_) => {
-                        if let Some(list) = root.active_list() {
-                            list.update(cx, |l, cx| l.purge_selected(cx));
-                        }
-                    }
-                    None => {
-                        let policy = filemar_core::file_ops::ConflictPolicy::Ask;
-                        crate::ops::start_job(crate::ops::JobSpec::EmptyTrash, policy, &root.id, cx);
-                    }
+                if answer == 0 {
+                    root.purge(n, cx)
                 }
             },
             window,
             cx,
         );
+    }
+
+    fn purge(&mut self, n: Option<usize>, cx: &mut Context<Self>) {
+        match n {
+            Some(_) => {
+                if let Some(list) = self.active_list() {
+                    list.update(cx, |l, cx| l.purge_selected(cx));
+                }
+            }
+            None => {
+                let policy = filemar_core::file_ops::ConflictPolicy::Ask;
+                crate::ops::start_job(crate::ops::JobSpec::EmptyTrash, policy, &self.id, cx);
+            }
+        }
     }
 }

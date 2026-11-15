@@ -1990,6 +1990,9 @@ msgstr "Colors"
 msgid "prefs.columns_details_view"
 msgstr "Columns of the details view"
 
+msgid "prefs.confirm_delete_permanently"
+msgstr "Confirm before deleting permanently"
+
 msgid "prefs.copy_filemar_was_installed"
 msgstr "This copy of filemar was installed by a package manager, which also updates it."
 
@@ -2463,6 +2466,9 @@ msgstr "The tabs stay open"
 
 msgid "prefs.this_window"
 msgstr "this window"
+
+msgid "prefs.trash_never_asks"
+msgstr "Also when deleting in the trash or emptying it. Moving to the trash never asks: it can be undone."
 
 msgid "prefs.try_again"
 msgstr "Try again"

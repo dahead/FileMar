@@ -242,6 +242,8 @@ pub struct Settings {
     /// filemar keeps running in the background with its icon in the notification area: closing the last window
     /// leaves it running, and started at sign-in its windows wait there.
     pub run_in_background: bool,
+    /// Ask before deleting permanently (Shift+Del, deleting in the trash, emptying it); moving to the trash never asks.
+    pub confirm_delete_permanently: bool,
     /// Ask before closing three or more tabs at once (close other tabs, tabs to the right, close group).
     pub confirm_close_tabs: bool,
     /// Where new tabs open.
@@ -310,6 +312,7 @@ impl Default for Settings {
             restore_tabs: true,
             single_instance: false,
             run_in_background: false,
+            confirm_delete_permanently: true,
             confirm_close_tabs: false,
             new_tab_position: NewTabPosition::Right,
             tab_title_full_path: true,

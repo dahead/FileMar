@@ -4,9 +4,11 @@
 //! redo: `undo.rs`), and short messages in the status bar.
 
 use super::Root;
+use crate::dialogs::confirm::Confirm;
 use crate::ops::{self, Operations};
 use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
+use filemar_core::i18n::t;
 use filemar_core::undo::{UndoEntry, UndoStack};
 use filemar_platform::AppInfo;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Window};
@@ -19,8 +21,6 @@ const MESSAGE_TIME: Duration = Duration::from_secs(8);
 
 /// The modal dialogs of the file operations.
 pub enum OpsDialog {
-    /// "Delete permanently" for these paths.
-    ConfirmDelete(Vec<PathBuf>),
     /// "Extract to": the archives, the target folder field and the subscription to its Enter / Esc.
     ExtractTo(
         Vec<PathBuf>,
@@ -196,7 +196,8 @@ impl Root {
         Some(folder.to_path_buf())
     }
 
-    /// Delete: to the trash (undoable). Permanently (Shift+Del): after a confirmation.
+    /// Delete: to the trash (undoable). Permanently (Shift+Del): after a confirmation, unless the setting
+    /// "Confirm before deleting permanently" is off.
     pub(super) fn delete_selected(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
@@ -207,10 +208,28 @@ impl Root {
         if paths.is_empty() {
             return;
         }
-        if permanent {
-            self.open_ops_dialog(OpsDialog::ConfirmDelete(paths), window, cx);
-        } else {
+        if !permanent {
             ops::start(OpKind::Trash, paths, None, &self.id, cx);
+        } else if !Shared::get(cx).settings.confirm_delete_permanently {
+            ops::start(OpKind::Delete, paths, None, &self.id, cx);
+        } else {
+            let question = match &paths[..] {
+                [one] => {
+                    let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    filemar_core::tf!("ops.permanently_delete", name)
+                }
+                _ => filemar_core::tf!("ops.permanently_delete_items", paths.len()),
+            };
+            let buttons = vec![t("common.delete").into(), t("common.cancel").into()];
+            let text = t("ops.cannot_undone");
+            let confirm = cx.new(|cx| Confirm::new(question, text, buttons, cx).dangerous());
+            let paths = std::cell::RefCell::new(paths);
+            let answer = move |root: &mut Root, answer, _: &mut Window, cx: &mut Context<Root>| {
+                if answer == 0 {
+                    ops::start(OpKind::Delete, paths.take(), None, &root.id, cx);
+                }
+            };
+            self.open_confirm(confirm, answer, window, cx);
         }
     }
 
@@ -228,7 +247,6 @@ impl Root {
             Some(OpsDialog::ExtractTo(_, input, _) | OpsDialog::TransferTo(_, input, _)) => {
                 crate::widgets::TextInput::focus(input, window, cx)
             }
-            Some(OpsDialog::ConfirmDelete(_)) => window.focus(&self.fops.dialog_focus, cx),
             None => {}
         }
     }
@@ -237,14 +255,6 @@ impl Root {
         self.fops.dialog = None;
         self.focus_list(window, cx);
         cx.notify();
-    }
-
-    /// The confirmation was answered with "Delete".
-    pub(super) fn confirm_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(OpsDialog::ConfirmDelete(paths)) = self.fops.dialog.take() {
-            ops::start(OpKind::Delete, paths, None, &self.id, cx);
-        }
-        self.close_ops_dialog(window, cx);
     }
 
     /// An undoable change made by this window (rename, new folder, extract, a finished operation). Folder colors

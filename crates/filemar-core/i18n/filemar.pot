@@ -1990,6 +1990,9 @@ msgstr ""
 msgid "prefs.columns_details_view"
 msgstr ""
 
+msgid "prefs.confirm_delete_permanently"
+msgstr ""
+
 msgid "prefs.copy_filemar_was_installed"
 msgstr ""
 
@@ -2462,6 +2465,9 @@ msgid "prefs.tabs_stay_open"
 msgstr ""
 
 msgid "prefs.this_window"
+msgstr ""
+
+msgid "prefs.trash_never_asks"
 msgstr ""
 
 msgid "prefs.try_again"

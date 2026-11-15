@@ -58,6 +58,12 @@ pub fn files(
         s.show_thumbnails,
         |s, v| s.show_thumbnails = v,
     );
+    r.toggle(
+        t("prefs.confirm_delete_permanently"),
+        t("prefs.trash_never_asks"),
+        s.confirm_delete_permanently,
+        |s, v| s.confirm_delete_permanently = v,
+    );
     r.toggle(t("prefs.hide_card_finished_file"), t("prefs.cards_disappear_help"), s.ops_panel_auto_close, |s, v| {
         s.ops_panel_auto_close = v
     });

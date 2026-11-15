@@ -242,10 +242,6 @@ one commit.
 - **z. Search options**: Settings › Files and folders › Search box shows "recursive" (search subfolders too, the
   default) as a checkbox, not a combo box; the search box itself gets a toggle button inside its edit field for it.
   New option: show search results in the current tab (default) or in a new tab.
-- **ac. Confirm before deleting permanently**: deleting to the recycle bin / trash never asks (no option). Deleting
-  permanently (Shift+Del, or where there is no recycle bin) asks first if the new option "Confirm before deleting
-  permanently" is on (default on); today folders can be deleted without a question. Confirmations of dangerous
-  actions have No / Cancel as the default button.
 - **ad. Zoom the side panes**: Ctrl+mouse wheel zooms the navigation pane's tree and the preview pane.
 - **ae. Filter in the command bar**: the filter button does not open a new bar below; a click turns the button in
   place into an edit field, with the quick filter chips to its right in the same row.

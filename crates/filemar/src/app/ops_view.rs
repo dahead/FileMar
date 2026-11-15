@@ -1,5 +1,5 @@
 //! What the file operations draw in the window: the status bar entry (summary and overall progress, a click shows
-//! the cards; short messages) and the modal dialogs above the content (permanent delete, extract to, copy / move to). The cards
+//! the cards; short messages) and the modal dialogs above the content (extract to, copy / move to). The cards
 //! themselves are `op_cards.rs`.
 
 use super::Root;
@@ -11,7 +11,6 @@ use crate::widgets::{Tooltip, button, primary_button, text_field};
 use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::settings::ReduceMotion;
-use filemar_core::tf;
 use gpui::{
     AnyElement, BorrowAppContext as _, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -83,22 +82,6 @@ impl Root {
 
     fn ops_dialog(&self, dialog: &OpsDialog, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (title, body, primary, cancel_label) = match dialog {
-            OpsDialog::ConfirmDelete(paths) => {
-                let question = match &paths[..] {
-                    [one] => {
-                        let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        tf!("ops.permanently_delete", name)
-                    }
-                    _ => tf!("ops.permanently_delete_items", paths.len()),
-                };
-                let body = div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .child(question)
-                    .child(div().text_color(p.text_secondary).child(t("ops.cannot_undone")));
-                (t("common.delete_permanently"), body.into_any_element(), t("common.delete"), t("common.cancel"))
-            }
             OpsDialog::ExtractTo(_, input, _) => {
                 let body = div()
                     .flex()
@@ -135,10 +118,7 @@ impl Root {
         let card = div()
             .id("ops-dialog")
             .occlude()
-            .w(px(match dialog {
-                OpsDialog::ExtractTo(..) | OpsDialog::TransferTo(..) => m::DIALOG_WIDTH + 120.0,
-                OpsDialog::ConfirmDelete(_) => m::DIALOG_WIDTH,
-            }))
+            .w(px(m::DIALOG_WIDTH + 120.0))
             .flex()
             .flex_col()
             .gap(px(16.0))
@@ -186,7 +166,6 @@ impl Root {
 
     pub(super) fn ops_dialog_accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.fops.dialog {
-            Some(OpsDialog::ConfirmDelete(_)) => self.confirm_delete(window, cx),
             Some(OpsDialog::ExtractTo(archives, input, _)) => {
                 let target = input.read(cx).text().trim().to_owned();
                 if target.is_empty() {

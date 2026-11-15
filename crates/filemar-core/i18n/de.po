@@ -1990,6 +1990,9 @@ msgstr "Farben"
 msgid "prefs.columns_details_view"
 msgstr "Spalten der Detailansicht"
 
+msgid "prefs.confirm_delete_permanently"
+msgstr "Vor dem endgültigen Löschen fragen"
+
 msgid "prefs.copy_filemar_was_installed"
 msgstr "Diese filemar-Kopie wurde mit einer Paketverwaltung installiert, die sie auch aktualisiert."
 
@@ -2463,6 +2466,9 @@ msgstr "Die Tabs bleiben offen"
 
 msgid "prefs.this_window"
 msgstr "dieses Fenster"
+
+msgid "prefs.trash_never_asks"
+msgstr "Auch beim Löschen im Papierkorb und beim Leeren. Das Verschieben in den Papierkorb fragt nie: Es lässt sich rückgängig machen."
 
 msgid "prefs.try_again"
 msgstr "Erneut versuchen"
