@@ -270,6 +270,10 @@ one commit.
 
 ### Backlog (ideas without a phase yet)
 
+- [ ] Real message ids for UI texts (user, 2026-11-15): every gettext msgid becomes a stable id (e.g.
+  `menu.edit.copy_path`) instead of the US English text; the US English text moves into its own catalog (`en.po`)
+  like every other language. Touches `t` / `tf!` / `tn!` / `tr_mark!` in all crates, the extractor and checks of
+  `filemar-i18n`, `filemar.pot`, every `.po` and the test `i18n_catalogs` (English complete as well as German).
 - [ ] Compare two selected files: with exactly two files selected (in one list, or one in each of the two lists),
   a command "Compare files" (registry, context menu, Edit or Tools menu) opens a dialog that compares them by
   checksum (algorithm as in Properties, core `hash`; both hashes shown side by side) and, if the user asks for
