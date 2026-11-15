@@ -14,11 +14,11 @@ This file holds only what is open. What is done lives in the code and in the git
 | Phase | State |
 |---|---|
 | 0–22 | **done**, checked on Linux (headless sway); on Windows built, self-test passed on the VM (incl. the group `plugins`), many parts never tried by hand (list below) |
-| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server", decided after phase 26 |
+| 23 – Lean core: features into plugins | **in progress**: Markdown, code and data preview, media columns, compare, the Makefile and shipping the plugins with filemar done; left: "Connect to server" as a plugin with a root of files |
 | 24 – Text viewer, tab placement, soak test, release key, open ends | **planned** |
 | 25 – File operations as calm cards | **done**, checked on Linux (headless sway) incl. Pause, Paused, Resume and Cancel |
 | 26 – Plugin API 0.9: forms, nodes of a plugin's own, views drawn by plugins | **in progress**: forms and stored secrets (26.1), listing (26.2), the foundation (26.3: addresses, jobs, profiles), streams (26.4) and the re-cut (26.5: node types, fields, nodes and one function per request about a node or a real file; 26.6: one type or call per purpose for events, jobs, file operations, dialogs and settings, tabs and lists, selecting, a folder's data, lists of nodes, menu entries, providers and navigation pane sections) and the look of nodes (26.7: icons with several images and overlays, the tree of nodes in the navigation pane, previews, thumbnails, Properties and tabs of nodes with contents, pictures in documents) and operations on nodes (26.8: activate, search, rename, delete, new, copy and move inside one root as jobs of the plugin, turned on by the capabilities of the node types) and copy and move between real folders and nodes (26.9: through filemar's file operations, with conflicts, Resume, times and valid local names) and other programs (26.10: node types with the role of a file or a folder, file nodes opened in programs and written back, dragged out fetched) and the plugin deciding filemar's UI in its roots (26.11: its commands, commands taken over, items for its levels only, submenus and drop-downs, nodes as favorites) done, checked on Linux (headless sway); of 26.5 only the measurement on real hardware is left, of 26.6 the labels of typed values in groups and filter chips, of 26.7 – 26.11 a look at it on a real display, of 26.9 the throughput on real hardware, of 26.10 a check on Windows and virtual files there; surfaces (26.12: views of the list area, pages of the preview pane and panes of the navigation pane holding nodes or docked controls with an editor and buttons) and canvases (26.13: surfaces the plugin draws with display lists, hit areas that are filemar's items, input as events) done, checked on Linux (headless sway), a look at them on a real display and Windows left; of 26.14 the host process of a plugin's own done, checked on Linux (headless sway), Windows left, shared memory open (needs the socket baseline of 26.4 on real hardware); the documentation of 0.9 (26.15) done in `docs/plugins.md`, the whole of 0.9 checked on Linux (headless sway, 318 checks of the group `plugins`), Windows left |
-| 27 – filemar's plugins on API 0.9, replaced calls removed | **in progress**: filemar's own and the test plugins on 0.9 and every call that 0.9 replaced removed (`API_MINOR_MIN` 9) done, checked on Linux (headless sway, 318 checks of the group `plugins`), Windows left; left: the decision on "Connect to server" |
+| 27 – filemar's plugins on API 0.9, replaced calls removed | **done**: filemar's own and the test plugins on 0.9 and every call that 0.9 replaced removed (`API_MINOR_MIN` 9) done, checked on Linux (headless sway, 318 checks of the group `plugins`), Windows left |
 
 ## Rules for all work
 
@@ -67,8 +67,8 @@ plugins (`plugins/`) and its code leaves the app. Stay in filemar: Copy hash (th
 search (names and contents), opening and extracting ZIP files, the Authenticode signature in Properties (Windows
 only; user, 2026-11-13).
 
-- [ ] "Connect to server" (Linux, `gio mount`) stays in the core for now (user, 2026-11-14); whether a file system
-  plugin of API 0.9 (phase 26) replaces it is decided once phase 26 is done.
+- [ ] "Connect to server" becomes a plugin with a root of files on API 0.9 (user, 2026-11-15) and its code (Linux,
+  `gio mount`) leaves the core.
 
 ## Phase 24 – Text viewer, tab placement, soak test, release key, open ends
 
@@ -447,7 +447,6 @@ from the ABI, the SDK, the host and filemar (`API_MINOR_MIN` 9). Checked on Linu
 - [ ] Check filemar's own plugins on 0.9 on Windows (VM): Git marks, Blu-ray, Tags (column, dots, the root and its
   navigation pane section, tag lists of real files), Dupes (search, the result root, Select, Delete), and the
   self-test group `plugins`.
-- [ ] Decide "Connect to server" (phase 23): a plugin with a root of files, or the core.
 
 ## Decided, not done yet (user, 2026-11-13)
 
