@@ -177,6 +177,20 @@ impl Platform for WindowsPlatform {
         crate::capture(command, args, dir)
     }
 
+    fn run_output(
+        &self,
+        program: &str,
+        args: &[&str],
+        env: &[(&str, &str)],
+        dir: &Path,
+    ) -> io::Result<(Option<i32>, Vec<u8>)> {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW, as in `run_capture`.
+        let mut command = std::process::Command::new(program);
+        command.creation_flags(0x0800_0000);
+        crate::output_with(command, args, env, dir)
+    }
+
     fn file_details(&self, path: &Path) -> crate::FileDetails {
         details::file_details(path)
     }

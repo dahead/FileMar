@@ -50,21 +50,18 @@ impl FileList {
     }
 
     pub(super) fn git_state(&self, item: u32) -> Option<GitState> {
-        self.git_status()?.items.get(self.listing.name(item as usize)).copied()
+        self.git_status()?.state(self.listing.name(item as usize))
     }
 }
 
 fn read_status(platform: &'static dyn filemar_platform::Platform, folder: &std::path::Path) -> Option<FolderStatus> {
-    let root = git::find_root(folder, &|p| p.symlink_metadata().is_ok())?;
-    let relative = folder.strip_prefix(&root).ok()?;
-    let mut prefix = String::new();
-    for part in relative.components() {
-        prefix.push_str(&part.as_os_str().to_string_lossy());
-        prefix.push('/');
-    }
-    let args = ["-c", "core.quotepath=off", "status", "--porcelain=v1", "-z", "-b", "--ignored", "--", "."];
-    let output = platform.run_capture("git", &args, folder).ok()?;
-    Some(git::parse_status(&output, &prefix))
+    let run =
+        |args: &[&str], env: &[(&str, &str)], accepted: &[i32]| match platform.run_output("git", args, env, folder) {
+            Ok((Some(code), output)) if accepted.contains(&code) => Some(output),
+            _ => None,
+        };
+    let ignore_case = platform.path_case() == filemar_core::paths::PathCase::Insensitive;
+    git::read_status(folder, ignore_case, &run)
 }
 
 /// Color of a state's letter in the Git column.

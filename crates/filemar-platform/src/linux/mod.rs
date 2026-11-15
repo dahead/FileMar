@@ -192,6 +192,16 @@ impl Platform for LinuxPlatform {
         crate::capture(command, args, dir)
     }
 
+    fn run_output(
+        &self,
+        program: &str,
+        args: &[&str],
+        env: &[(&str, &str)],
+        dir: &Path,
+    ) -> io::Result<(Option<i32>, Vec<u8>)> {
+        crate::output_with(std::process::Command::new(program), args, env, dir)
+    }
+
     fn file_details(&self, path: &Path) -> crate::FileDetails {
         details::file_details(path)
     }

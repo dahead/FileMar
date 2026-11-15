@@ -252,7 +252,7 @@ needs it.
 - [x] `f7021e0` F5 / F6 for the second list are keymap commands (0.5); the tab menu's Refresh entry then shows its
   key from the keymap again (`shortcut_label_in`).
 - [x] `5737750` Terminal cd: no injection through folder names, no cd into a running program (0.6).
-- [ ] `4b3f63e` + `164819c` Git: a repository's configuration starts no programs; items inside untracked folders are
+- [x] `4b3f63e` + `164819c` Git: a repository's configuration starts no programs; items inside untracked folders are
   marked – applied to filemar's built-in Git (core `git`, `list/git.rs`).
 - [ ] `941b65c` Copy engine: same file, replace by temporary name, permissions, links, attributes, reflink (1).
 - [ ] `a77383b` Settings: an unknown value costs its field only, atomic save, import asks and keeps a copy (2.1).

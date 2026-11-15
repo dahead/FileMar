@@ -1,8 +1,15 @@
-//! Git status of a folder's items: parsing `git status --porcelain=v1 -z -b --ignored` (run by the app on a worker)
-//! into one state per item of the shown folder; a folder item gets the most important state of anything below it.
+//! Git status of a folder's items: `git status --porcelain=v1 -z -b --ignored` (run by the app on a worker, with the
+//! arguments of [`safe`]) parsed into one state per item of the shown folder; a folder item gets the most important
+//! state of anything below it.
+
+pub mod safe;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+/// Runs git with these arguments and extra environment in the shown folder and returns its standard output, or
+/// `None` when it failed (an exit code not among the accepted ones) or could not start.
+pub type RunGit<'a> = &'a dyn Fn(&[&str], &[(&str, &str)], &[i32]) -> Option<Vec<u8>>;
 
 /// State of an item, most important last (a folder shows the highest state of its contents).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -53,6 +60,36 @@ pub struct FolderStatus {
     pub tracking: String,
     /// State per item name of the folder.
     pub items: HashMap<String, GitState>,
+    /// The state of every item: the folder is (inside) an untracked or ignored folder, which git reports only as a
+    /// whole ("?? build/"), so its items are not listed.
+    pub all: Option<GitState>,
+}
+
+impl FolderStatus {
+    /// The state of the item `name` of the folder.
+    pub fn state(&self, name: &str) -> Option<GitState> {
+        self.items.get(name).copied().or(self.all)
+    }
+}
+
+/// Reads the Git status of `folder` (blocking: call from a worker); `None` outside a repository or when git failed.
+/// The repository may be of unknown origin (an extracted archive, a download): [`safe`] keeps its configuration
+/// from starting programs. With `ignore_case` (Windows) the folder's path may differ in case from git's paths.
+pub fn read_status(folder: &Path, ignore_case: bool, run: RunGit) -> Option<FolderStatus> {
+    let root = find_root(folder, &|p| p.symlink_metadata().is_ok())?;
+    let relative = folder.strip_prefix(&root).ok()?;
+    let mut prefix = String::new();
+    for part in relative.components() {
+        prefix.push_str(&part.as_os_str().to_string_lossy());
+        prefix.push('/');
+    }
+    let filters = run(&safe::LIST_FILTERS, &safe::ENV, &[0, 1])?;
+    let overrides = safe::filter_overrides(&filters)?;
+    let mut args = safe::BEFORE_STATUS.to_vec();
+    args.extend(overrides.iter().map(String::as_str));
+    args.extend(safe::STATUS_ARGS);
+    let output = run(&args, &safe::ENV, &[0])?;
+    Some(parse_status(&output, &prefix, ignore_case))
 }
 
 /// The repository's work tree containing `folder`: the nearest ancestor with a `.git` entry (folder or file).
@@ -69,10 +106,14 @@ pub fn find_root(folder: &Path, exists: &dyn Fn(&Path) -> bool) -> Option<PathBu
 
 /// Parses the output of `git status --porcelain=v1 -z -b --ignored` run in `folder`, where `prefix` is the
 /// folder's path relative to the work tree root with `/` separators ("" for the root itself, else ending in `/`).
-pub fn parse_status(output: &[u8], prefix: &str) -> FolderStatus {
+/// With `ignore_case` (Windows) the prefix may differ in case from the paths git writes (an address typed in
+/// another case).
+pub fn parse_status(output: &[u8], prefix: &str, ignore_case: bool) -> FolderStatus {
     let mut status = FolderStatus::default();
     let text = String::from_utf8_lossy(output);
     let mut entries = text.split('\0');
+    // The length of the folder `all` comes from: the innermost one decides ("?? a/" and "!! a/b/").
+    let mut all_from = 0;
     while let Some(entry) = entries.next() {
         if entry.len() < 3 {
             continue;
@@ -89,7 +130,14 @@ pub fn parse_status(output: &[u8], prefix: &str) -> FolderStatus {
             entries.next();
         }
         let Some(state) = state else { continue };
-        let Some(rest) = path.strip_prefix(prefix) else { continue };
+        if path.ends_with('/') && strip_prefix(prefix, path, ignore_case).is_some() {
+            // The shown folder is this folder or lies inside it.
+            if path.len() > all_from {
+                (status.all, all_from) = (Some(state), path.len());
+            }
+            continue;
+        }
+        let Some(rest) = strip_prefix(path, prefix, ignore_case) else { continue };
         let name = rest.split('/').next().unwrap_or(rest);
         if name.is_empty() {
             continue;
@@ -98,6 +146,21 @@ pub fn parse_status(output: &[u8], prefix: &str) -> FolderStatus {
         *slot = (*slot).max(state);
     }
     status
+}
+
+/// `text` without `prefix`; with `ignore_case` the two may differ in case.
+fn strip_prefix<'a>(text: &'a str, prefix: &str, ignore_case: bool) -> Option<&'a str> {
+    if !ignore_case {
+        return text.strip_prefix(prefix);
+    }
+    let mut rest = text.chars();
+    for p in prefix.chars() {
+        let c = rest.next()?;
+        if c != p && !c.to_lowercase().eq(p.to_lowercase()) {
+            return None;
+        }
+    }
+    Some(rest.as_str())
 }
 
 fn state_of(code: &str) -> Option<GitState> {
@@ -135,7 +198,7 @@ mod tests {
 
     #[test]
     fn root_folder_states() {
-        let s = parse_status(OUTPUT, "");
+        let s = parse_status(OUTPUT, "", false);
         assert_eq!(s.branch, "main");
         assert_eq!(s.tracking, "ahead 2");
         assert_eq!(s.items["notes.txt"], GitState::Untracked);
@@ -147,7 +210,7 @@ mod tests {
 
     #[test]
     fn subfolder_states() {
-        let s = parse_status(OUTPUT, "src/");
+        let s = parse_status(OUTPUT, "src/", false);
         assert_eq!(s.items.len(), 3);
         assert_eq!(s.items["lib.rs"], GitState::Modified);
         assert_eq!(s.items["new"], GitState::Added);
@@ -155,10 +218,32 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_inside_an_untracked_or_ignored_one_has_its_state_everywhere() {
+        let output = b"## main\0?? notes/\0!! target/\0";
+        assert_eq!(parse_status(output, "", false).all, None);
+        assert_eq!(parse_status(output, "notes/", false).all, Some(GitState::Untracked));
+        assert_eq!(parse_status(output, "notes/2026/", false).state("a.txt"), Some(GitState::Untracked));
+        assert_eq!(parse_status(output, "target/debug/", false).all, Some(GitState::Ignored));
+        assert_eq!(parse_status(output, "notesx/", false).all, None);
+        // The innermost folder decides.
+        let nested = b"?? a/\0!! a/b/\0";
+        assert_eq!(parse_status(nested, "a/b/c/", false).all, Some(GitState::Ignored));
+        assert_eq!(parse_status(nested, "a/", false).all, Some(GitState::Untracked));
+    }
+
+    #[test]
+    fn the_prefix_may_differ_in_case_where_names_do() {
+        assert_eq!(parse_status(OUTPUT, "SRC/", false).items.len(), 0);
+        let s = parse_status(OUTPUT, "SRC/", true);
+        assert_eq!(s.items["lib.rs"], GitState::Modified);
+        assert_eq!(parse_status("?? Über/\0".as_bytes(), "über/x/", true).all, Some(GitState::Untracked));
+    }
+
+    #[test]
     fn detached_head_and_new_repository() {
-        let s = parse_status(b"## HEAD (no branch)\0", "");
+        let s = parse_status(b"## HEAD (no branch)\0", "", false);
         assert_eq!(s.branch, "");
-        let s = parse_status(b"## No commits yet on trunk\0", "");
+        let s = parse_status(b"## No commits yet on trunk\0", "", false);
         assert_eq!(s.branch, "trunk");
     }
 
@@ -169,3 +254,6 @@ mod tests {
         assert_eq!(find_root(Path::new("/w/other"), &exists), None);
     }
 }
+
+#[cfg(test)]
+mod hostile_repo_tests;
