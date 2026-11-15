@@ -33,9 +33,8 @@ pub fn shells() -> Vec<ShellInfo> {
             continue;
         }
         let family = match name.as_str() {
-            "sh" | "bash" | "zsh" | "fish" | "dash" | "ksh" | "mksh" | "oksh" | "yash" | "ash" | "busybox" => {
-                ShellFamily::Posix
-            }
+            "fish" => ShellFamily::Fish,
+            "sh" | "bash" | "zsh" | "dash" | "ksh" | "mksh" | "oksh" | "yash" | "ash" | "busybox" => ShellFamily::Posix,
             _ => ShellFamily::Other,
         };
         shells.push(ShellInfo { id: name.clone(), name, program: path, args: Vec::new(), family });
@@ -121,6 +120,13 @@ impl PtyControl for LinuxPty {
         Ok(())
     }
 
+    fn shell_in_foreground(&self) -> bool {
+        // The shell leads the session, so its process group has its pid; a shell with job control hands the
+        // terminal to the group of the program it runs and takes it back at its prompt.
+        !self.exited.load(Ordering::Acquire)
+            && rustix::termios::tcgetpgrp(self.master.as_fd()).is_ok_and(|group| group == self.pid)
+    }
+
     fn kill(&self) {
         // The shell leads its own process group (setsid): hang up everything running in the terminal.
         if !self.exited.load(Ordering::Acquire) {
@@ -144,5 +150,36 @@ impl io::Read for EioIsEof {
             Err(e) if e.raw_os_error() == Some(rustix::io::Errno::IO.raw_os_error()) => Ok(0),
             other => other,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write as _;
+    use std::time::{Duration, Instant};
+
+    fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
+        let start = Instant::now();
+        while !done() {
+            assert!(start.elapsed() < Duration::from_secs(10), "timed out: {what}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// At its prompt the shell has the terminal; while a program it started runs, that program has it.
+    #[test]
+    fn a_running_program_takes_the_foreground() {
+        let Some(shell) = shells().into_iter().find(|s| s.family == ShellFamily::Posix) else { return };
+        let dir = std::env::temp_dir();
+        let SpawnedPty { reader, mut writer, control } = spawn(&shell, &dir, PtySize { cols: 80, rows: 24 }).unwrap();
+        // Keep the output drained, as the terminal does.
+        std::thread::spawn(move || std::io::copy(&mut { reader }, &mut std::io::sink()));
+        wait_for("the shell at its prompt", || control.shell_in_foreground());
+        writer.write_all(b" sleep 30\r").unwrap();
+        wait_for("sleep in the foreground", || !control.shell_in_foreground());
+        writer.write_all(b"\x03").unwrap();
+        wait_for("the shell back at its prompt", || control.shell_in_foreground());
+        control.kill();
     }
 }

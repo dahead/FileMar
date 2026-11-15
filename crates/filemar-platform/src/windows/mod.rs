@@ -25,6 +25,7 @@ mod pidl;
 mod pins;
 mod preview_host;
 mod pty;
+mod pty_tree;
 mod registry;
 mod shell;
 mod tray;

@@ -12,6 +12,10 @@ pub struct PtySize {
 /// Control of a running shell. Dropping it ends the shell.
 pub trait PtyControl: Send {
     fn resize(&self, size: PtySize) -> io::Result<()>;
+    /// The shell itself has the terminal: no other program it started is waiting for input there (a Python
+    /// prompt, ssh, a password question). Only then may filemar type a command for the shell. May look at the
+    /// running processes: call it from a worker. When it cannot be told: `false`.
+    fn shell_in_foreground(&self) -> bool;
     /// Ends the shell and everything it started in the terminal.
     fn kill(&self);
 }
