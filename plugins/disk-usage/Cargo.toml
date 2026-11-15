@@ -1,0 +1,22 @@
+# filemar's Disk usage plugin: a view of the list area that draws the shown folder as a squarified treemap of its
+# sizes. A separate package (plugin.toml, scripts/plugins.py); its version is the one in plugin.toml.
+[package]
+name = "filemar-disk-usage-plugin"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "filemar_disk_usage"
+crate-type = ["cdylib"]
+
+[dependencies]
+filemar-plugin-api = { path = "../../crates/filemar-plugin-api" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+tempfile = "3"

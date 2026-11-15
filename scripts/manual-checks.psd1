@@ -159,6 +159,9 @@
             @{ Id = 'tags-dupes'; Title = 'Tags and duplicates'; Needs = 'the File tags and Duplicate finder plugins'
                Steps = 'Tag two files in {fixtures}; search duplicates in {fixtures}\dupes.'
                Expect = 'Tags show in the column and the navigation pane; the duplicate finder lists copy 1.txt and copy 2.txt, not other.txt.' }
+            @{ Id = 'disk-usage'; Title = 'Disk usage'; Needs = 'the Disk usage plugin'
+               Steps = 'Open {fixtures}; View -> Disk usage; double-click the cell of links; then Up.'
+               Expect = 'A treemap of {fixtures} with its size in the header; links shows a.txt only (the junction and the folder link are not entered); Up shows {fixtures} again at once, without scanning.' }
         ) }
     )
 }

@@ -11,12 +11,9 @@ Open work only. When something is done, delete its line (git keeps the history).
   password questions on stdin, `LC_ALL=C`, 60 s timeout, a second password question = wrong login, an unknown
   host key reported, "already mounted" counts as success) and found the folder with `gio info` ("local path").
   Windows needs its own way (e.g. `WNetAddConnection2` for SMB, own clients for SFTP / FTP / WebDAV).
-- [ ] **Disk usage plugin (Windows and Linux):** "Disk usage …" in the Tools menu and the list's context menu as
-  a plugin with a canvas (API 0.9), for the single selected folder, else the shown one. Removed from filemar; the
-  old version scanned on a worker (cancelable, progress every 200 ms) into a size tree that keeps every
-  subfolder but only the 24 largest files per folder (the rest summed in one "smaller files" node), skipped mount
-  points and reparse points, drew a squarified treemap (Bruls, Huizing, van Wijk) three levels deep; a click on
-  a folder zooms in, the path above goes back up, "Show in list" opens the zoomed folder, Esc closes.
+- [ ] A plugin's command that shows one of its views in a tab (an API call, e.g. `list_set_view` with a surface), so
+  Disk usage gets "Disk usage …" in the Tools menu and the folders' context menu; needs an API change – propose
+  first.
 - [ ] **Language plugin:** adds UI languages from external gettext files (`<code>.po`) next to the built-in ones.
   The core knows only its built-in catalogs (`i18n::Language` indexes them); needs an API change – propose first.
 - [ ] Shared memory under streams, large images and canvas frames between filemar and a host; keep it only where it

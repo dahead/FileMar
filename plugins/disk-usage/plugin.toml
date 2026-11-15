@@ -1,0 +1,10 @@
+id = "disk-usage"
+name = "Disk usage"
+version = "1.0.0"
+author = "filemar"
+description = "Shows the shown folder as a treemap of its sizes, three levels deep: a view of the list area (View → Disk usage), scanned once and kept while you move through its subfolders."
+url = "https://codeberg.org/dahead/FileMar"
+update_url = "https://codeberg.org/dahead/FileMar/releases/download/plugins/disk-usage.json"
+api = "0.9"
+library = "filemar_disk_usage"
+platforms = ["linux", "windows"]

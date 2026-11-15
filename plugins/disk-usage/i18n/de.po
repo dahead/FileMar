@@ -1,0 +1,66 @@
+# German texts of the Disk usage plugin.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Disk usage"
+msgstr "Speicherbelegung"
+
+msgid "bytes"
+msgstr "Bytes"
+
+msgid "{} in 1 file"
+msgstr "{} in 1 Datei"
+
+msgid "{} in {} files"
+msgstr "{} in {} Dateien"
+
+msgid "1 folder"
+msgstr "1 Ordner"
+
+msgid "{} folders"
+msgstr "{} Ordner"
+
+msgid "From the scan of {}"
+msgstr "Aus dem Einlesen von {}"
+
+msgid "Rescan"
+msgstr "Neu einlesen"
+
+msgid "Scan the folder again"
+msgstr "Den Ordner neu einlesen"
+
+msgid "Nothing in this folder takes space"
+msgstr "Nichts in diesem Ordner belegt Platz"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Stop scanning"
+msgstr "Das Einlesen beenden"
+
+msgid "Scanning …"
+msgstr "Wird eingelesen …"
+
+msgid "Scanning … {}"
+msgstr "Wird eingelesen … {}"
+
+msgid "1 smaller file"
+msgstr "1 kleinere Datei"
+
+msgid "{} smaller files"
+msgstr "{} kleinere Dateien"
+
+msgid "Disk usage shows the folders of drives"
+msgstr "Die Speicherbelegung zeigt Ordner auf Laufwerken"
+
+msgid "The scan was cancelled"
+msgstr "Das Einlesen wurde abgebrochen"
+
+msgid "Waiting for the scan of {}"
+msgstr "Wartet auf das Einlesen von {}"
+
+msgid "Disk usage of {}"
+msgstr "Speicherbelegung von {}"

@@ -108,7 +108,7 @@ compatibility with it is required.
   plugin defines – nothing in it presumes files (files are a definition set the SDK ships); nothing in filemar touches
   the disk with the path of a node. `cargo test -p filemar-plugin-host` builds `tests/fault-plugin` (its own
   workspace) into `target/tmp`.
-- `plugins/<name>/`: filemar's own plugins (`git`, `bluray`, `tags`, `dupes`), workspace members built as `cdylib` against the public
+- `plugins/<name>/`: filemar's own plugins (`git`, `bluray`, `tags`, `dupes`, `disk-usage`, …), workspace members built as `cdylib` against the public
   API only, each with `plugin.toml` (its version and API version – raise `api` only when the plugin uses something new) and
   `i18n/de.po` (their German texts live there, not in core `i18n`). They ship inside filemar's packages
   (`publish/plugins/`, installed into the program's plugin folder, off until turned on – `install.sh
