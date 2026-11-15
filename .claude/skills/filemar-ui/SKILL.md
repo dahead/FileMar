@@ -56,7 +56,10 @@ Humans are lazy, impatient and creatures of habit. Design for that.
 
 ## 3. Tabs (model: Chrome / Firefox)
 
-- The **active tab** is clearly highlighted (joins the content area, stronger background, no ambiguity).
+- The **active tab** is clearly highlighted as a whole: a lighter rounded fill, like Firefox (no ambiguity).
+- **Split view** (Firefox / Chrome): the two tabs shown side by side sit in one shared rounded container in the tab
+  bar; the focused half has the lighter fill. A pair can belong to a tab group. The bars above the lists are not
+  doubled: they follow the focused half.
 - **Tab groups**: a colored chip with the group name in front of its tabs; every member tab carries a continuous
   line/underline in the group color, so membership is visible at a glance. The selected group is highlighted as a whole.
 - **Collapse / expand a group by clicking its chip** with a short animation: member tabs shrink into / grow out of

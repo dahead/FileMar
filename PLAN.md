@@ -227,9 +227,10 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Improve comparing the two lists** (user, 2026-11-15: kept and improved, not removed; core `compare`,
-  `app/compare.rs`, `list/compare.rs`). The chips (b1) need each list's own chip row from step p.
-  - b1. While comparing, each list's quick filter chip row gets compare chips in the mark colors with counts:
-    "Only here (3)", "Newer (2)", "Older (1)", "Different (1)", "Hide same"; they explain the colors and filter.
+  `app/compare.rs`, `list/compare.rs`).
+  - b1. While comparing, the quick filter chip row gets compare chips in the mark colors with the counts of the
+    focused list: "Only here (3)", "Newer (2)", "Older (1)", "Different (1)", "Hide same"; they explain the colors
+    and filter that list.
   - b2. Marks readable without color: a small symbol next to the bar (`+` only here, `▲` newer, `▼` older,
     `≠` different); mark colors come from the palette (every theme), not fixed RGB values.
   - b3. A sortable "Compare" column in the details view, so the differences can be sorted to the top.
@@ -247,11 +248,26 @@ one commit.
   - b12. The comparison runs on a worker instead of the UI thread (100k items must not cost frame time); measured
     in the self-test.
   - b13. No flicker while loading: the old marks stay until the new ones are ready.
-- **p. Second list as a full view**: today the second list shares one command bar, filter box and quick filter chips
-  with the first list; the bar sits over the left list but acts on whichever list has the focus. Each view gets
-  everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
-  reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
-  second tab view in code.
+- **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). Replaces the
+  window-wide second list (`app/second.rs`, `DualPane` in the session; no migration code). Nothing is doubled: the
+  bars stay single and follow the focused half.
+  - p1. New active tab look (Firefox): the active tab is a lighter rounded fill, no longer joined to the navigation
+    bar and without the colored bar at its top edge; group membership stays visible by the chip and the group line.
+  - p2. A split view is two tabs shown side by side; each half is a full tab (folder, history, view, sort, filter,
+    session), so the second list is a tab in code. The splitter width belongs to the pair and is saved with it.
+  - p3. Tab bar: the two tabs of a pair sit side by side in one shared rounded container; the focused half has the
+    lighter fill. A pair can be in a tab group (both halves in the same group). Dragging the container moves the
+    pair; dragging a half out of it ends the pair. A click on a half shows the pair with that half focused.
+  - p4. One navigation bar, command bar, filter field and chip row, showing and acting on the focused half; a small
+    ◧◨ symbol in the navigation bar shows the focused half and switches it. The other half shows its selection in
+    the inactive (gray) color; Tab switches the focus between the halves.
+  - p5. A slim header line per half: its folder and state badges (an active filter with ×); a click focuses it.
+  - p6. The status bar splits into two halves, one per half (items, selection, free space, compare totals).
+  - p7. Making and ending pairs (registry commands, every way): Ctrl+Shift+D splits the active tab (the new half
+    opens in the same folder) or ends its split (both tabs stay, side by side); tab context menu "Split with tab ▸"
+    and "Separate split view"; dragging a tab onto the left or right edge of the list area pairs it (the drop
+    preview shows the half it fills). Closing one half leaves the other as a normal tab. F7 / F8 copy / move to
+    the other half; comparing (step b) works on the pair.
 - **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
   time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
   done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.
