@@ -53,7 +53,8 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
         editor.refused = Some((cmd, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.")));
         return true;
     }
-    match keymap::command_for(shortcut).filter(|c| c.id != cmd) {
+    // A command for the second list shares keys with other commands (F5, F6), so it only collides with its kind.
+    match keymap::rival(cmd, shortcut).filter(|c| c.id != cmd) {
         Some(other) => editor.conflict = Some(Conflict { cmd, shortcut, other: other.id }),
         None => assign(cx, cmd, Some(shortcut)),
     }
@@ -224,10 +225,9 @@ fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> gpui:
 /// Keys that are not commands (fixed).
 fn other_keys(r: &mut Rows) {
     r.section(t("Other keys"));
-    let rows: [(&str, &str); 6] = [
+    let rows: [(&str, &str); 5] = [
         ("Alt | F10", t("Show or hide the menu bar")),
         ("A … Z", t("Type a name: jumps to the matching item")),
-        ("F5 | F6", t("Copy / move to the other list (while the second list is shown)")),
         (t("Middle click"), t("Close a tab or shell; open a folder in a new tab")),
         ("Esc", t("Close dialogs, menus and the search")),
         (t("Ctrl+C in a shell"), t("Copy the selection, without one: interrupt the program")),

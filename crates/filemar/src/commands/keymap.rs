@@ -37,9 +37,39 @@ pub fn shortcut(cmd: Cmd) -> Option<KeyboardShortcut> {
     if map.is_empty() { COMMANDS[i].default_shortcut } else { map[i] }
 }
 
-/// The ready command using `shortcut`, if any.
+/// Commands for the second list (dual pane). Their shortcuts may be those of another command – by default F5 and
+/// F6, like Refresh and Next pane: while the second list is shown they win, otherwise the other command does.
+pub fn for_second_list(cmd: Cmd) -> bool {
+    matches!(cmd, Cmd::CopyToSecondList | Cmd::MoveToSecondList)
+}
+
+/// The ready command `shortcut` runs; `second`: the second list is shown (and no text field has the keyboard).
+/// Of two commands with these keys, the one that belongs to that state runs.
+pub fn command_in(shortcut: KeyboardShortcut, second: bool) -> Option<&'static Command> {
+    let mut using = COMMANDS.iter().filter(|c| c.shown() && self::shortcut(c.id) == Some(shortcut));
+    let first = using.next()?;
+    if for_second_list(first.id) == second {
+        return Some(first);
+    }
+    using.find(|c| for_second_list(c.id) == second).or(Some(first))
+}
+
+/// The ready command using `shortcut` without the second list, if any.
 pub fn command_for(shortcut: KeyboardShortcut) -> Option<&'static Command> {
-    COMMANDS.iter().filter(|c| c.shown()).find(|c| self::shortcut(c.id) == Some(shortcut))
+    command_in(shortcut, false)
+}
+
+/// The ready command of the same kind as `cmd` (for the second list or not) using `shortcut`: the one a new
+/// shortcut of `cmd` would collide with.
+pub fn rival(cmd: Cmd, shortcut: KeyboardShortcut) -> Option<&'static Command> {
+    let kind = for_second_list(cmd);
+    COMMANDS.iter().find(|c| c.shown() && for_second_list(c.id) == kind && self::shortcut(c.id) == Some(shortcut))
+}
+
+/// The shortcut of `cmd` when pressing it runs `cmd` in this state (`second` as for [`command_in`]): what menus
+/// and tooltips show.
+pub fn applying(cmd: Cmd, second: bool) -> Option<KeyboardShortcut> {
+    shortcut(cmd).filter(|&s| command_in(s, second).is_some_and(|c| c.id == cmd))
 }
 
 /// Shortcut text for the settings file in GPUI's keystroke notation: "ctrl-alt-shift-<key>" with [`Key::name`]s
@@ -111,6 +141,29 @@ pub fn key_label(key: Key) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// F5 / F6 by default: Refresh / Next pane, with the second list Copy / Move to it. (The keymap is the
+    /// process's: this test only reads it, like every other test.)
+    #[test]
+    fn the_second_list_takes_its_keys_while_it_is_shown() {
+        let f5 = KeyboardShortcut::new(Modifiers::NONE, Key::F5);
+        let f6 = KeyboardShortcut::new(Modifiers::NONE, Key::F6);
+        let run = |s, second| command_in(s, second).map(|c| c.id);
+        assert_eq!(run(f5, false), Some(Cmd::Refresh));
+        assert_eq!(run(f6, false), Some(Cmd::FocusNextPane));
+        assert_eq!(run(f5, true), Some(Cmd::CopyToSecondList));
+        assert_eq!(run(f6, true), Some(Cmd::MoveToSecondList));
+        assert_eq!(run(KeyboardShortcut::new(Modifiers::SHIFT, Key::F6), true), Some(Cmd::FocusPreviousPane));
+        // Menus show the key only where it runs the command.
+        assert_eq!(applying(Cmd::Refresh, false), Some(f5));
+        assert_eq!(applying(Cmd::Refresh, true), None);
+        assert_eq!(applying(Cmd::MoveToSecondList, true), Some(f6));
+        assert_eq!(applying(Cmd::MoveToSecondList, false), None);
+        assert_eq!(applying(Cmd::NewTab, true), shortcut(Cmd::NewTab));
+        // The shortcut editor: F5 for a second-list command collides with the other second-list command only.
+        assert_eq!(rival(Cmd::MoveToSecondList, f5).map(|c| c.id), Some(Cmd::CopyToSecondList));
+        assert_eq!(rival(Cmd::NewTab, f5).map(|c| c.id), Some(Cmd::Refresh));
+    }
 
     #[test]
     fn format_writes_gpui_keystroke_notation() {

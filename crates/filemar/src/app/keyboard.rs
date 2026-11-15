@@ -63,23 +63,13 @@ impl Root {
             self.cycle_focus(!m.shift, window, cx);
             return;
         }
-        // With the second list shown: F5 / F6 copy / move to the other list (commander style) – unless a text
-        // field has the keyboard.
-        if self.second.is_some() && !typing(window) && !m.control && !m.alt && !m.platform {
-            let cmd = match ks.key.as_str() {
-                "f5" if !m.shift => Some(crate::commands::Cmd::CopyToSecondList),
-                "f6" if !m.shift => Some(crate::commands::Cmd::MoveToSecondList),
-                _ => None,
-            };
-            if let Some(cmd) = cmd {
-                cx.stop_propagation();
-                self.run_command(cmd, window, cx);
-                return;
-            }
-        }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         let text_input = typing(window) && field_key(shortcut, e.prefer_character_input);
-        let Some(command) = keymap::command_for(shortcut).or_else(|| crate::commands::alias_command(shortcut)) else {
+        // With the second list shown, its commands take their keys (F5 / F6 copy / move to the other list,
+        // commander style) – unless a text field has the keyboard.
+        let second = self.second.is_some() && !typing(window);
+        let command = keymap::command_in(shortcut, second).or_else(|| crate::commands::alias_command(shortcut));
+        let Some(command) = command else {
             return;
         };
         // F6 leaves a text field as well (focus cycle).

@@ -86,6 +86,8 @@ impl Root {
                         }),
                     )
             };
+        // The second list is shown: F5 is "Copy to second list" then, so "Refresh" shows no key.
+        let dual = self.second.is_some();
         div()
             .id(if second { "nav_second" } else { "nav_main" })
             .flex()
@@ -119,7 +121,7 @@ impl Root {
                 "nav_refresh",
                 Glyph::Refresh,
                 true,
-                tooltip(t("Refresh"), Cmd::Refresh),
+                crate::nav::tooltip_in(t("Refresh"), Cmd::Refresh, dual),
                 NavAction::Refresh,
                 cx,
             ))
