@@ -232,7 +232,7 @@ needs it.
   only maximizes on Windows); status bar double click; self-test with real input (`windows/input.rs`, `checks/snap.rs`).
 - [ ] `2a62b93` Windows errors as their text instead of an HRESULT ("os error -2147024891"): every conversion goes
   through `win32_error`.
-- [ ] `9032f51` A copy onto a file in the way no longer deletes that file (`CopyFileEx` HRESULT → `AlreadyExists`);
+- [x] `9032f51` A copy onto a file in the way no longer deletes that file (`CopyFileEx` HRESULT → `AlreadyExists`);
   port together with the copy engine `941b65c`, never without it.
 - [x] `09ba43c` Extracting hands back paths without the `\\?\` prefix (lexical zip-slip check).
 - [ ] `daa9b05` Batch file arguments double the backslashes before a quote.
