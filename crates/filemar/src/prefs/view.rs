@@ -1,6 +1,7 @@
 //! Drawing of the settings window: search box and page list on the left, the page (or the search results over
 //! all pages) on the right in a scroll area, "Close" at the bottom. Keys: Esc clears the search or closes, Tab
-//! moves through the search box, the page list and the page's controls, a recorded shortcut takes every key first.
+//! moves through the search box, the page list (one stop, like a list in Windows: Up, Down, Home and End choose the
+//! page) and the page's controls, a recorded shortcut takes every key first.
 
 use super::rows::Rows;
 use super::{
@@ -86,12 +87,46 @@ impl SettingsDialog {
         let caps = Shared::get(cx).platform.capabilities();
         for page in Page::ALL.into_iter().filter(|page| page.available(caps)) {
             let selected = !searching && page == self.page;
-            nav = nav.child(
-                nav_item(("page", page as usize), page.title(), selected, p)
-                    .on_click(cx.listener(move |this, _, window, cx| this.show_page(page, window, cx))),
-            );
+            let item = nav_item(("page", page as usize), page.title(), selected, p);
+            // Only the shown page's entry is a Tab stop; a click on another one moves it there.
+            let item = if page == self.page {
+                item.focus_handle(&self.nav_focus).on_key_down(cx.listener(Self::nav_key))
+            } else {
+                item.passive()
+            };
+            nav = nav.child(item.on_click(cx.listener(move |this, _, window, cx| {
+                window.focus(&this.nav_focus, cx);
+                this.show_page(page, window, cx);
+            })));
         }
         nav
+    }
+
+    /// Up, Down, Home and End on the page list show the page above, below, first or last.
+    fn nav_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let m = e.keystroke.modifiers;
+        if m.control || m.alt || m.shift || m.platform {
+            return;
+        }
+        let caps = Shared::get(cx).platform.capabilities();
+        let pages: Vec<Page> = Page::ALL.into_iter().filter(|page| page.available(caps)).collect();
+        let (at, last) = (pages.iter().position(|&page| page == self.page).unwrap_or(0), pages.len().saturating_sub(1));
+        let to = match e.keystroke.key.as_str() {
+            "up" => at.saturating_sub(1),
+            "down" => (at + 1).min(last),
+            "home" => 0,
+            "end" => last,
+            _ => return,
+        };
+        cx.stop_propagation();
+        let searching = !self.search.read(cx).text().trim().is_empty();
+        if let Some(&page) = pages.get(to)
+            && (to != at || searching)
+        {
+            self.show_page(page, window, cx);
+            // `show_page` gives the Shortcuts page's recorder the focus; the list keeps it while it is walked.
+            window.focus(&self.nav_focus, cx);
+        }
     }
 
     fn footer(&self, p: &Palette, cx: &mut Context<Self>) -> Div {

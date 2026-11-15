@@ -24,6 +24,8 @@ pub struct Slider {
     max: i64,
     step: i64,
     suffix: SharedString,
+    /// The suffix after the value 1 (" row" instead of " rows").
+    suffix_one: SharedString,
     width: f32,
     dragging: bool,
     focus: FocusHandle,
@@ -48,12 +50,14 @@ impl Slider {
         suffix: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) -> Self {
+        let suffix = suffix.into();
         Slider {
             value: value.clamp(min, max),
             min,
             max,
             step: step.max(1),
-            suffix: suffix.into(),
+            suffix_one: suffix.clone(),
+            suffix,
             width: m::SETTINGS_CHOICE_WIDTH - 70.0,
             dragging: false,
             focus: cx.focus_handle().tab_stop(true),
@@ -69,8 +73,14 @@ impl Slider {
         }
     }
 
-    pub fn set_suffix(&mut self, suffix: impl Into<SharedString>) {
-        self.suffix = suffix.into();
+    /// The unit after the value: `one` after 1, `other` after every other value.
+    pub fn set_suffixes(&mut self, one: impl Into<SharedString>, other: impl Into<SharedString>) {
+        self.suffix_one = one.into();
+        self.suffix = other.into();
+    }
+
+    fn suffix_for(&self, value: i64) -> &str {
+        if value == 1 { &self.suffix_one } else { &self.suffix }
     }
 
     fn snap(&self, v: i64) -> i64 {
@@ -194,6 +204,6 @@ impl Render for Slider {
             .border_1()
             .border_color(if focused { mix(p.accent, p.content, 0.4) } else { gpui::transparent_black().into() })
             .child(self.paint_track(p))
-            .child(div().min_w(px(56.0)).child(format!("{}{}", self.value, self.suffix)))
+            .child(div().min_w(px(56.0)).child(format!("{}{}", self.value, self.suffix_for(self.value))))
     }
 }

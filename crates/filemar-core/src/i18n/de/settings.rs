@@ -57,6 +57,7 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Size of large icons", "Größe der großen Symbole"),
     ("Scroll speed", "Scrollgeschwindigkeit"),
     ("Rows per mouse wheel notch", "Zeilen pro Mausrad-Raste"),
+    (" row", " Zeile"),
     (" rows", " Zeilen"),
     ("Sort direction", "Sortierrichtung"),
     ("Columns of the details view", "Spalten der Detailansicht"),

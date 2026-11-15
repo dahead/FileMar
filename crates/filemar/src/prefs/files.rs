@@ -96,7 +96,7 @@ pub fn files(
     let sliders = d.sliders.get_or_insert_with(|| Sliders::new(s, cx));
     sliders.large_icons.update(cx, |sl, cx| sl.set_value(i64::from(s.large_icon_size), cx));
     sliders.scroll_lines.update(cx, |sl, cx| {
-        sl.set_suffix(t(" rows"));
+        sl.set_suffixes(t(" row"), t(" rows"));
         sl.set_value(i64::from(s.scroll_lines), cx)
     });
     let (large, lines) = (sliders.large_icons.clone(), sliders.scroll_lines.clone());
