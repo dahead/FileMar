@@ -32,7 +32,6 @@ pub struct WindowSession {
     pub active_tab: usize,
     pub geometry: WindowGeometry,
     pub sidebar_width: f32,
-    pub dual_pane: DualPane,
     /// Unix seconds; set for closed windows.
     pub closed_at: Option<i64>,
 }
@@ -52,14 +51,6 @@ impl Default for WindowGeometry {
     fn default() -> Self {
         Self { x: None, y: None, width: 1280, height: 780, maximized: false }
     }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct DualPane {
-    pub visible: bool,
-    pub path: String,
-    pub width: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -83,7 +74,14 @@ pub struct TabState {
     /// Share of the tab's area the terminals take.
     pub terminal_ratio: f32,
     pub terminals_hidden: bool,
+    /// A split view: this tab is the left half, the next tab the right one.
+    pub split: bool,
+    /// Share of the split view's width the left half takes (saved with the left half).
+    pub split_ratio: f32,
 }
+
+/// The two halves of a new split view are equally wide.
+pub const SPLIT_RATIO: f32 = 0.5;
 
 impl Default for TabState {
     fn default() -> Self {
@@ -101,6 +99,8 @@ impl Default for TabState {
             terminals_below: true,
             terminal_ratio: 0.4,
             terminals_hidden: false,
+            split: false,
+            split_ratio: SPLIT_RATIO,
         }
     }
 }

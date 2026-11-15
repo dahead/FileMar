@@ -1,5 +1,5 @@
-//! View → Compare the two lists: marks what differs between the tab's list and the second list, compared again on
-//! a worker whenever either list's items change (sorting and filtering do not count); Edit → Select differences
+//! View → Compare the two lists: marks what differs between the two halves of the shown split view, compared again
+//! on a worker whenever either list's items change (sorting and filtering do not count); Edit → Select differences
 //! selects what the other side lacks. The marks shown stay until new ones are ready, so nothing flickers.
 
 use super::Root;
@@ -15,7 +15,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// What marks are computed from: the tab, the items of both lists and the options.
+/// What marks are computed from: the split view (its left half), the items of both lists and the options.
 type CompareKey = (u64, ListingStamp, ListingStamp, CompareOptions);
 
 /// How often the status bar shows the byte comparison's progress.
@@ -28,8 +28,8 @@ pub(super) struct CompareState {
     done: Option<CompareKey>,
     /// The comparison running on a worker (one at a time; a newer state is compared once it is done).
     running: Option<Running>,
-    /// Tab whose list has marks.
-    tab: Option<u64>,
+    /// The split view whose lists have marks: (left, right) tab ids.
+    pair: Option<(u64, u64)>,
     /// Byte comparison results, kept between comparisons of the same two folders.
     contents: Arc<Mutex<ContentCache>>,
     /// How far the compare bar is open (0 … 1, animated).
@@ -53,46 +53,50 @@ impl Drop for Running {
 }
 
 impl Root {
-    /// Turns comparing on (opening the second list if needed) or off.
+    /// Turns comparing on (splitting the active tab if needed, the left half keeps the focus) or off.
     pub(super) fn toggle_compare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.compare.on = !self.compare.on;
-        if self.compare.on && self.second.is_none() {
-            self.toggle_second_list(window, cx);
-            self.second_focused = false;
-            self.focus_list(window, cx);
+        if self.compare.on && self.tabs.active_partner().is_none() {
+            let left = self.tabs.active;
+            self.toggle_split(window, cx);
+            self.focus_half(left, window, cx);
         }
         cx.notify();
     }
 
+    /// The shown split view: (left, right) tab ids.
+    fn shown_pair(&self) -> Option<(u64, u64)> {
+        let (left, right) = self.tabs.pair_of(self.tabs.active)?;
+        Some((self.tabs.tabs[left].id, self.tabs.tabs[right].id))
+    }
+
+    fn list_of(&self, id: u64) -> Option<gpui::Entity<FileList>> {
+        self.tabs.tabs.iter().find(|t| t.id == id).and_then(|t| t.list.clone())
+    }
+
     /// Keeps the marks of both lists up to date (before drawing; constant time unless a comparison starts).
     pub(super) fn sync_compare(&mut self, cx: &mut Context<Self>) {
-        let tab_id = self.tabs.active_tab().id;
-        let wanted = self.compare.on && self.second.is_some();
-        // The marks belong to one tab's list: a tab switch or turning off clears them there.
-        if let Some(old) = self.compare.tab.filter(|&id| !wanted || id != tab_id) {
-            if let Some(list) = self.tabs.tabs.iter().find(|t| t.id == old).and_then(|t| t.list.clone()) {
+        let pair = self.shown_pair();
+        let wanted = self.compare.on && pair.is_some();
+        // The marks belong to one split view's lists: showing another tab or turning off clears them there.
+        if let Some(old) = self.compare.pair.filter(|&old| !wanted || Some(old) != pair) {
+            for list in [old.0, old.1].into_iter().filter_map(|id| self.list_of(id)) {
                 list.update(cx, |l, cx| {
                     l.set_compare(None, cx);
                     l.set_compare_progress(None, cx);
                 });
             }
-            if let Some(second) = &self.second {
-                second.list.update(cx, |l, cx| {
-                    l.set_compare(None, cx);
-                    l.set_compare_progress(None, cx);
-                });
-            }
-            self.compare.tab = None;
+            self.compare.pair = None;
             self.compare.done = None;
             self.compare.running = None;
         }
-        if !wanted {
-            self.compare.on &= self.second.is_some();
+        let Some((left, right)) = pair.filter(|_| wanted) else {
+            self.compare.on &= pair.is_some();
             return;
-        }
-        let (Some(a), Some(second)) = (self.tabs.active_list().cloned(), self.second.as_ref()) else { return };
-        let b = second.list.clone();
-        self.compare.tab = Some(tab_id);
+        };
+        let (Some(a), Some(b)) = (self.list_of(left), self.list_of(right)) else { return };
+        let tab_id = left;
+        self.compare.pair = Some((left, right));
         let options = Shared::get(cx).settings.compare;
         // Other options make a running comparison (maybe a long byte comparison) pointless; changed items wait for
         // it to end.
@@ -157,10 +161,10 @@ impl Root {
         }
     }
 
-    /// The two lists while comparing: (left = the tab's list, right = the second list).
+    /// The two lists while comparing: (left half, right half).
     fn compared_lists(&self) -> Option<(gpui::Entity<FileList>, gpui::Entity<FileList>)> {
-        let second = self.second.as_ref().filter(|_| self.compare.on)?;
-        Some((self.tabs.active_list()?.clone(), second.list.clone()))
+        let (left, right) = self.shown_pair().filter(|_| self.compare.on)?;
+        Some((self.list_of(left)?, self.list_of(right)?))
     }
 
     /// Copy differences → / ←: enabled while comparing, the source has differences and the target takes files.
@@ -174,7 +178,7 @@ impl Root {
     }
 
     /// Copies what differs (only here, newer, different; folders only here as a whole) from one list into the
-    /// other's folder – `to_right` from the tab's list into the second list. A normal copy: progress, the conflicts
+    /// other's folder – `to_right` from the left half into the right one. A normal copy: progress, the conflicts
     /// (the files that are older or different over there) asked, undo.
     pub(super) fn copy_differences(&mut self, to_right: bool, cx: &mut Context<Self>) {
         if self.compare_command_enabled(Cmd::CopyDifferences(to_right), cx) != Some(true) {
@@ -190,8 +194,8 @@ impl Root {
         self.transfer_paths_to(filemar_core::file_ops::OpKind::Copy, paths, read_only, target, cx);
     }
 
-    /// Navigate together: `list` (the tab's list, or with `second` the second list) went from `from` to `to`; while
-    /// comparing, the other list opens its subfolder of the same name, or its parent when both went up. Its own
+    /// Navigate together: the left half (with `second` the right one) went from `from` to `to`; while comparing,
+    /// the other half opens its subfolder of the same name, or its parent when both went up. Its own
     /// navigation event is not followed back.
     pub(super) fn compare_follow(&mut self, second: bool, from: &Path, to: &Path, cx: &mut Context<Self>) {
         if self.compare.echo.as_deref() == Some(to) {
@@ -240,10 +244,9 @@ impl Root {
         self.compare_progress(None, cx);
         let Some(result) = result else { return };
         let (tab_id, stamp_a, stamp_b, _) = key;
-        if self.compare.tab == Some(tab_id)
-            && let (Some(a), Some(second)) = (self.tabs.active_list().cloned(), self.second.as_ref())
+        if let Some((left, right)) = self.compare.pair.filter(|p| p.0 == tab_id)
+            && let (Some(a), Some(b)) = (self.list_of(left), self.list_of(right))
         {
-            let b = second.list.clone();
             if a.read(cx).listing_stamp().same_indices(stamp_a) {
                 a.update(cx, |l, cx| l.set_compare(Some((stamp_a, result.a)), cx));
             }

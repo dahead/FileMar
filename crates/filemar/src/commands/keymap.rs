@@ -163,15 +163,15 @@ pub fn key_label(key: Key) -> &'static str {
 mod tests {
     use super::*;
 
-    /// F5 to F8 by default: Refresh, Next pane, Copy / Move to second list, whether the second list is shown or not.
+    /// F5 to F8 by default: Refresh, Next pane, Copy / Move to the other half, whether a split view is shown or not.
     /// (The keymap is the process's: this test only reads it, like every other test.)
     #[test]
     fn function_keys_run_one_command_each() {
         let f = |key| command_for(KeyboardShortcut::new(Modifiers::NONE, key)).map(|c| c.id);
         assert_eq!(f(Key::F5), Some(Cmd::Refresh));
         assert_eq!(f(Key::F6), Some(Cmd::FocusNextPane));
-        assert_eq!(f(Key::F7), Some(Cmd::CopyToSecondList));
-        assert_eq!(f(Key::F8), Some(Cmd::MoveToSecondList));
+        assert_eq!(f(Key::F7), Some(Cmd::CopyToOtherHalf));
+        assert_eq!(f(Key::F8), Some(Cmd::MoveToOtherHalf));
         assert_eq!(applying(Cmd::Refresh), shortcut(Cmd::Refresh));
         let f5 = KeyboardShortcut::new(Modifiers::NONE, Key::F5);
         assert_eq!(rival(Cmd::NewTab, f5).map(|c| c.id), Some(Cmd::Refresh));

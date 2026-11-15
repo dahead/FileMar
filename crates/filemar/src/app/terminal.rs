@@ -90,15 +90,17 @@ impl Root {
         }
     }
 
-    /// The active tab's content: file list and terminals, or only terminals in a shell tab.
+    /// Tab `index`'s content (the active tab or its other half): file list and terminals, or only terminals in a
+    /// shell tab. Its terminals' actions act on the active tab: a press in a half focuses it first.
     pub(super) fn tab_area(
         &mut self,
+        index: usize,
         list: AnyElement,
         p: &'static Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let focused = self.focused_terminal(window, cx).is_some();
+        let focused = index == self.tabs.active && self.focused_terminal(window, cx).is_some();
         let root = cx.entity();
         let on: area::OnAction = Rc::new(move |action, window, cx| {
             root.update(cx, |root, cx| root.area_action(action, window, cx));
@@ -109,7 +111,7 @@ impl Root {
                 .map(crate::commands::keymap::label)
                 .unwrap_or_default()
         );
-        let terms = &self.tabs.active_tab().terms;
+        let terms = &self.tabs.tabs[index].terms;
         if !terms.visible() {
             return list;
         }
@@ -209,12 +211,13 @@ impl Root {
         dir
     }
 
-    /// Shells of the active tab follow its folder when the setting is on (called after the list navigated).
-    pub(super) fn terminals_follow(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+    /// Shells of tab `tab_id` follow its folder when the setting is on (called after its list navigated).
+    pub(super) fn terminals_follow(&mut self, tab_id: u64, path: &std::path::Path, cx: &mut Context<Self>) {
         if !Shared::get(cx).settings.terminal_follows_folder {
             return;
         }
-        let sessions = self.tabs.active_tab().terms.sessions.clone();
+        let Some(tab) = self.tabs.tabs.iter().find(|t| t.id == tab_id) else { return };
+        let sessions = tab.terms.sessions.clone();
         for s in sessions {
             s.update(cx, |s, _| s.follow(path));
         }

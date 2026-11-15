@@ -3,7 +3,6 @@
 
 use super::Root;
 use crate::commands::Cmd;
-use crate::nav::NavAction;
 use crate::prefs::Page;
 use crate::shared::Shared;
 use crate::tabs::menu::TabCmd;
@@ -29,14 +28,6 @@ impl Root {
         match cmd {
             // Zoom acts on the pane with the keyboard: the navigation pane, or the list.
             Cmd::Zoom(larger) if self.chrome.sidebar_focus.is_focused(window) => self.zoom_sidebar(larger, cx),
-            Cmd::Back | Cmd::Forward | Cmd::ParentFolder if self.second_has_focus() => {
-                let action = match cmd {
-                    Cmd::Back => NavAction::Back,
-                    Cmd::Forward => NavAction::Forward,
-                    _ => NavAction::Up,
-                };
-                self.second_nav(action, cx);
-            }
             Cmd::Back => self.history_jump(true, 1, cx),
             Cmd::Forward => self.history_jump(false, 1, cx),
             Cmd::ParentFolder => self.go_up(cx),
@@ -46,7 +37,7 @@ impl Root {
                     self.focus_search(scope, window, cx);
                 }
             }
-            Cmd::SecondList => self.toggle_second_list(window, cx),
+            Cmd::SplitView => self.toggle_split(window, cx),
             Cmd::CompareLists => self.toggle_compare(window, cx),
             Cmd::CopyDifferences(to_right) => self.copy_differences(to_right, cx),
             Cmd::EnterAddress => self.begin_address_edit(window, cx),
@@ -133,8 +124,8 @@ impl Root {
             | Cmd::ShowMoreOptions
             | Cmd::OpenInSystemFileManager
             | Cmd::OpenInTerminal
-            | Cmd::CopyToSecondList
-            | Cmd::MoveToSecondList
+            | Cmd::CopyToOtherHalf
+            | Cmd::MoveToOtherHalf
             | Cmd::CopyTo
             | Cmd::MoveTo
             | Cmd::FolderColor(_) => self.run_ops_command(cmd, window, cx),

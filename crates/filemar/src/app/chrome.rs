@@ -10,7 +10,7 @@ use crate::tabs::group_name::GroupName;
 use crate::tabs::menu::BarAction;
 use crate::theme::metrics as m;
 use crate::windows::{self, TabBundle, WindowInfo};
-use filemar_core::session::{DualPane, WindowGeometry, WindowSession};
+use filemar_core::session::{WindowGeometry, WindowSession};
 use gpui::{Context, Entity, FocusHandle, Subscription, Window, WindowBounds};
 
 /// A small dialog of the tab bar over the window.
@@ -42,8 +42,6 @@ pub struct Chrome {
     pub caption_hover: Option<super::title_bar::Caption>,
     /// The OS window title last set.
     pub title: String,
-    /// The second list's saved state (folder and width also while it is hidden).
-    pub dual_pane: DualPane,
     /// The window under a detached tab drag, which shows a gap for the tabs.
     pub hover_target: Option<gpui::WindowHandle<Root>>,
     /// The border color last given to the system (Windows 11 draws the border; `None` = nothing sent yet).
@@ -71,7 +69,6 @@ impl Chrome {
             title_move: false,
             caption_hover: None,
             title: String::new(),
-            dual_pane: session.dual_pane.clone(),
             hover_target: None,
             border_sent: None,
             status_width: Default::default(),
@@ -150,7 +147,6 @@ impl Root {
             active_tab: bundle.active,
             geometry: self.chrome.geometry,
             sidebar_width: self.chrome.sidebar_width,
-            dual_pane: self.dual_pane_session(cx),
             closed_at: None,
         }
     }

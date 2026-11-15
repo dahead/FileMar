@@ -42,10 +42,10 @@ mod overlay;
 mod palette;
 pub mod parts;
 mod preview;
-mod second;
 mod side_row_menu;
 mod sidebar;
 mod sidebar_menu;
+mod split;
 mod tab_actions;
 mod tab_bar;
 mod tab_drag;
@@ -107,9 +107,8 @@ pub struct Root {
     /// The search box, the command bar's filter and the quick filter chips (`find_box.rs`, `filter_field.rs`,
     /// `chips.rs`).
     find: crate::find::FindUi,
-    /// The second list (dual pane, `second.rs`) and whether it has the focus.
-    second: Option<second::SecondPane>,
-    second_focused: bool,
+    /// The split view's splitter (`split.rs`).
+    split: split::SplitUi,
     /// Comparing the two lists (`compare.rs`).
     compare: compare::CompareState,
     /// The bars as cached views, made at the first render (`parts.rs`).
@@ -139,18 +138,13 @@ impl Root {
             dialogs: Default::default(),
             chrome,
             find,
-            second: None,
-            second_focused: false,
+            split: Default::default(),
             compare: Default::default(),
             parts: None,
         };
         root.init_file_ops(window, cx);
         root.restore_terminals(&saved_tabs, window, cx);
         root.ensure_list(window, cx);
-        let dual = &root.chrome.dual_pane;
-        if dual.visible && !dual.path.is_empty() {
-            root.open_second(std::path::PathBuf::from(&dual.path), window, cx);
-        }
         root.init_chrome(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.
@@ -158,9 +152,17 @@ impl Root {
         root
     }
 
-    /// Creates the file list of the active tab when it is shown for the first time (restored tabs load lazily).
+    /// Creates the file lists of the active tab and its other half when they are shown for the first time
+    /// (restored tabs load lazily).
     fn ensure_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let tab = self.tabs.active_tab_mut();
+        self.ensure_list_at(self.tabs.active, window, cx);
+        if let Some(other) = self.tabs.active_partner() {
+            self.ensure_list_at(other, window, cx);
+        }
+    }
+
+    fn ensure_list_at(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let tab = &mut self.tabs.tabs[index];
         // Shell tabs have no file list.
         if tab.list.is_some() || tab.terms.shell_tab {
             return;
@@ -192,7 +194,7 @@ impl Root {
         let observe = self.observe_list(&list, cx);
         self.list_subs.push((id, sub));
         self.list_subs.push((id, observe));
-        self.tabs.active_tab_mut().list = Some(list);
+        self.tabs.tabs[index].list = Some(list);
     }
 
     fn list_event(&mut self, tab_id: u64, event: &ListEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -204,20 +206,17 @@ impl Root {
                 tab.path = to.clone();
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
                 let (from, to) = (from.clone(), to.clone());
-                self.terminals_follow(&to, cx);
+                self.terminals_follow(tab_id, &to, cx);
                 self.tabs.changed = true;
-                if self.tabs.active_tab().id == tab_id {
-                    self.compare_follow(false, &from, &to, cx);
+                if let Some(right) = self.half_of(tab_id) {
+                    self.compare_follow(right, &from, &to, cx);
                 }
             }
             ListEvent::Shown(folder) => {
                 tab.path = folder.clone();
                 self.tabs.changed = true;
             }
-            ListEvent::ContextMenu(at) => {
-                self.second_focused = false;
-                self.show_list_context_menu(*at, window, cx)
-            }
+            ListEvent::ContextMenu(at) => self.show_list_context_menu(*at, window, cx),
             _ => {
                 if let Some(list) = tab.list.clone() {
                     self.list_glue_event(list, event, window, cx);

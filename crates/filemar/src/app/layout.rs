@@ -9,7 +9,7 @@ use crate::shared::Shared;
 use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
 use gpui::{
-    AnyElement, Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
+    Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     NavigationDirection, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
     prelude::FluentBuilder as _, px,
 };
@@ -25,11 +25,6 @@ impl Render for Root {
         let settings = &Shared::get(cx).settings;
         let p = theme::palette(settings.theme, window);
         let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);
-        let preview_width = match (settings.show_preview, settings.preview_width) {
-            (false, _) => 0.0,
-            (true, w) if w > 0.0 => w,
-            _ => m::PREVIEW_WIDTH,
-        };
         let bars = !self.chrome.tab_only;
         // Full screen (F11) shows the tab bar unless the setting turns it off.
         let tab_bar = bars && (settings.fullscreen_show_tabs || !window.is_fullscreen());
@@ -38,12 +33,8 @@ impl Render for Root {
             self.show_message(message, true, cx);
         }
         self.follow_drives(cx);
-        let content: AnyElement = match self.tabs.active_list().cloned() {
-            Some(list) => list.into_any_element(),
-            None => div().into_any_element(),
-        };
         self.sync_previews(window, cx);
-        let content = self.tab_area(content, p, window, cx);
+        let content = self.content_area(p, window, cx);
         let mut root = div()
             .id("root")
             .track_focus(&self.focus)
@@ -63,8 +54,8 @@ impl Render for Root {
                 root.alt_used();
                 root.menu_bar.keyboard = None;
             }))
-            // Mouse back / forward buttons; a press over the second list focuses it first (its capture handler),
-            // so Back / Forward act on that list.
+            // Mouse back / forward buttons; a press over a half of a split view focuses it first (its capture
+            // handler), so Back / Forward act on that half.
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
                 cx.listener(|root, _, window, cx| root.run_command(Cmd::Back, window, cx)),
@@ -113,15 +104,9 @@ impl Render for Root {
             .min_w_0()
             .h_full()
             .bg(p.content)
-            .capture_any_mouse_down(cx.listener(|root, _, _, cx| root.set_second_focused(false, cx)))
             .child(content)
-            .children(self.main_list_marker(p))
             .children(self.card_stack(p, window, cx));
         row = row.child(main);
-        let sidebar_width = if bars && show_sidebar { self.chrome.sidebar_width } else { 0.0 };
-        let row_width =
-            f32::from(window.viewport_size().width) - sidebar_width - if bars { preview_width } else { 0.0 };
-        row = row.children(self.second_pane(row_width, p, cx));
         if bars {
             row = row.children(self.preview_pane_element());
         }

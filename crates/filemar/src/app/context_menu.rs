@@ -189,8 +189,8 @@ impl Root {
             Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !read_only,
             Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !read_only,
             Cmd::Copy | Cmd::Open => list.has_selection(),
-            Cmd::CopyToSecondList => self.second_list_folder(cx).is_some() && list.has_selection(),
-            Cmd::MoveToSecondList => self.second_list_folder(cx).is_some() && list.has_selection() && !read_only,
+            Cmd::CopyToOtherHalf => self.other_half_folder().is_some() && list.has_selection(),
+            Cmd::MoveToOtherHalf => self.other_half_folder().is_some() && list.has_selection() && !read_only,
             Cmd::CopyTo => list.has_selection(),
             Cmd::MoveTo => list.has_selection() && !read_only,
             Cmd::PasteIntoFolder => self.selected_single_folder(cx).is_some(),
@@ -243,8 +243,8 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::Delete);
         self.entry(2, Cmd::CopyTo);
         self.entry(2, Cmd::MoveTo);
-        self.entry(2, Cmd::CopyToSecondList);
-        self.entry(2, Cmd::MoveToSecondList);
+        self.entry(2, Cmd::CopyToOtherHalf);
+        self.entry(2, Cmd::MoveToOtherHalf);
         self.entry(2, Cmd::CreateShortcut);
         // Archive.
         self.entry(3, Cmd::ExtractHere);

@@ -20,16 +20,6 @@ impl Root {
         }
         let tab = self.tabs.active_tab();
         let n = self.tabs.tabs.len();
-        if let (Some(second), true) = (&self.second, self.second_focused) {
-            match cmd {
-                Cmd::Back => return !second.history.back.is_empty(),
-                Cmd::Forward => return !second.history.forward.is_empty(),
-                Cmd::ParentFolder => {
-                    return filemar_core::virtual_folder::parent(second.list.read(cx).folder(), true).is_some();
-                }
-                _ => {}
-            }
-        }
         match cmd {
             Cmd::Back => !tab.history.back.is_empty(),
             Cmd::Forward => !tab.history.forward.is_empty(),

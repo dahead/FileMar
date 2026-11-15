@@ -1,7 +1,8 @@
 //! Commands that hand the selection to other programs or places: Open with (the system dialog on Windows, a menu
 //! of the applications for the file type elsewhere), Run as administrator, Open in the system file manager, Open
 //! in terminal, Create shortcut, the system's own context menu ("Show more options"), custom commands, and copying
-//! or moving the selection into another folder (the second list). Everything that may block runs on a worker.
+//! or moving the selection into another folder (the other half of a split view). Everything that may block runs on
+//! a worker.
 
 use super::Root;
 use crate::ops;

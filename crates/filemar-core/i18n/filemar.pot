@@ -234,10 +234,10 @@ msgstr ""
 msgid "cmd.copy_name"
 msgstr ""
 
-msgid "cmd.copy_path"
+msgid "cmd.copy_other_half"
 msgstr ""
 
-msgid "cmd.copy_second_list"
+msgid "cmd.copy_path"
 msgstr ""
 
 msgid "cmd.copy_to"
@@ -357,7 +357,7 @@ msgstr ""
 msgid "cmd.midnight_dark"
 msgstr ""
 
-msgid "cmd.move_second_list"
+msgid "cmd.move_other_half"
 msgstr ""
 
 msgid "cmd.move_to"
@@ -462,9 +462,6 @@ msgstr ""
 msgid "cmd.sand_light"
 msgstr ""
 
-msgid "cmd.second_list"
-msgstr ""
-
 msgid "cmd.select_all"
 msgstr ""
 
@@ -508,6 +505,9 @@ msgid "cmd.slate_dark"
 msgstr ""
 
 msgid "cmd.space"
+msgstr ""
+
+msgid "cmd.split_view"
 msgstr ""
 
 msgid "cmd.status_bar"

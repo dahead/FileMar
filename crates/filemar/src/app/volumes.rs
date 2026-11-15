@@ -79,7 +79,7 @@ impl Root {
     }
 
     /// Every list of this window that showed the removed volume goes to This PC: the active tab, the tabs in the
-    /// background and the second list.
+    /// background and the other halves of split views.
     pub(crate) fn leave_volume(&mut self, volume: &Path, cx: &mut Context<Self>) {
         let case = Shared::get(cx).platform.path_case();
         let this_pc = || PathBuf::from(filemar_core::virtual_folder::THIS_PC);
@@ -99,12 +99,6 @@ impl Root {
                 tab.path = this_pc();
             }
             self.tabs.changed = true;
-        }
-        if let Some(second) = &self.second {
-            let list = second.list.clone();
-            if case.is_under(list.read(cx).folder(), volume) {
-                list.update(cx, |l, cx| l.navigate(this_pc(), cx));
-            }
         }
         cx.notify();
     }

@@ -1,5 +1,5 @@
 //! Edit → "Copy to …" / "Move to …": the target folder is typed like an address or chosen with the system's folder
-//! dialog ("Browse …"). The field starts with the second list's folder when it is shown, otherwise with the target
+//! dialog ("Browse …"). The field starts with the other half's folder in a split view, otherwise with the target
 //! used last in this window, otherwise with the shown folder.
 
 use super::Root;
@@ -14,7 +14,7 @@ impl Root {
     pub(super) fn open_transfer_to(&mut self, kind: OpKind, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let shown = list.read(cx).folder().to_path_buf();
-        let target = self.second_list_folder(cx).or_else(|| self.fops.last_target.clone()).unwrap_or(shown);
+        let target = self.other_half_folder().or_else(|| self.fops.last_target.clone()).unwrap_or(shown);
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
             input.set_text(target.to_string_lossy().into_owned(), cx);

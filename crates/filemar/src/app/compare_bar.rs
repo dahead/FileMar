@@ -26,7 +26,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let comparing = self.compare.on && self.second.is_some();
+        let comparing = self.compare.on && self.tabs.active_partner().is_some();
         let now = crate::anim::now();
         let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
         self.compare.bar.set(if comparing { 1.0 } else { 0.0 }, now, duration);

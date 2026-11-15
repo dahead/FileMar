@@ -150,10 +150,9 @@ impl Root {
         cx.notify();
     }
 
-    /// Every list of this window: the tabs' and the second list.
+    /// Every list of this window (each half of a split view is a tab).
     pub(super) fn all_lists(&self) -> Vec<gpui::Entity<crate::list::FileList>> {
-        let tabs = self.tabs.tabs.iter().filter_map(|t| t.list.clone());
-        tabs.chain(self.second.as_ref().map(|s| s.list.clone())).collect()
+        self.tabs.tabs.iter().filter_map(|t| t.list.clone()).collect()
     }
 
     /// Lists of this window showing one of `folders` read it again (a drag out of the window moved files: the

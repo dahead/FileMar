@@ -127,10 +127,10 @@ pub static SCENARIOS: &[Scenario] = &[
         ],
     },
     Scenario {
-        // The second list opens on the 100k folder too; the comparison runs on a worker, so none of these frames
-        // may pay for it.
+        // The other half of the split view opens on the 100k folder too; the comparison runs on a worker, so none of
+        // these frames may pay for it.
         label: "Compare the two lists: on, select differences, off (100k)",
-        actions: &[Run(Cmd::CompareLists), Run(Cmd::SelectDifferences), Run(Cmd::CompareLists), Run(Cmd::SecondList)],
+        actions: &[Run(Cmd::CompareLists), Run(Cmd::SelectDifferences), Run(Cmd::CompareLists), Run(Cmd::SplitView)],
     },
 ];
 

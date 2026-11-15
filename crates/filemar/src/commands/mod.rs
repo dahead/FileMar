@@ -56,8 +56,8 @@ pub enum Cmd {
     Paste,
     /// Paste into the selected folder (context menu of a folder).
     PasteIntoFolder,
-    CopyToSecondList,
-    MoveToSecondList,
+    CopyToOtherHalf,
+    MoveToOtherHalf,
     /// The selection to a folder chosen in a dialog.
     CopyTo,
     MoveTo,
@@ -91,7 +91,7 @@ pub enum Cmd {
     Zoom(bool),
     HiddenItems,
     ShowThumbnails,
-    SecondList,
+    SplitView,
     /// Mark what differs between the two lists.
     CompareLists,
     /// How the two lists' files are told apart.

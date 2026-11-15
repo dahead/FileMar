@@ -1,5 +1,6 @@
 //! Keyboard focus between the panes (F6 / Shift+F6 like Explorer, Tab / Shift+Tab like FileMan): address bar →
-//! filter → navigation pane → file list → second list → shell, skipping what is not shown.
+//! filter → navigation pane → file list (the left half of a split view) → the right half → shell, skipping what is not
+//! shown.
 
 use super::Root;
 use crate::shared::Shared;
@@ -19,7 +20,7 @@ const ORDER: [Pane; 6] = [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List
 
 impl Root {
     fn current_pane(&self, window: &Window, cx: &gpui::App) -> Pane {
-        if self.chrome.nav.editing() || self.second.as_ref().is_some_and(|s| s.nav.editing()) {
+        if self.chrome.nav.editing() {
             Pane::Address
         } else if self.search_focused(window, cx) || self.filter_focused(window, cx) {
             Pane::Filter
@@ -27,7 +28,7 @@ impl Root {
             Pane::Sidebar
         } else if self.focused_terminal(window, cx).is_some() {
             Pane::Shell
-        } else if self.second_has_focus() {
+        } else if self.tabs.active_is_right() {
             Pane::Second
         } else {
             Pane::List
@@ -41,16 +42,15 @@ impl Root {
             Pane::Address => !tab_only,
             Pane::Filter => !tab_only && tab.list.is_some(),
             Pane::Sidebar => !tab_only && Shared::get(cx).settings.show_sidebar,
-            Pane::List => tab.list.is_some(),
-            Pane::Second => !tab_only && self.second.is_some(),
+            Pane::List => tab.list.is_some() || self.tabs.active_partner().is_some(),
+            Pane::Second => self.tabs.active_partner().is_some(),
             Pane::Shell => tab.terms.visible() && tab.terms.active_session().is_some(),
         }
     }
 
     /// An inline rename is open in one of the lists (Tab stays there).
     pub(super) fn renaming(&self, cx: &gpui::App) -> bool {
-        let second = self.second.as_ref().map(|s| &s.list);
-        self.tabs.active_list().into_iter().chain(second).any(|l| l.read(cx).is_renaming())
+        self.shown_lists().any(|l| l.read(cx).is_renaming())
     }
 
     /// Moves the keyboard focus to the next (`forward`) or previous shown pane.
@@ -64,11 +64,8 @@ impl Root {
         let Some(next) = next else { return };
         // Leave the current pane: no text field, shell or sidebar keeps the keyboard.
         self.chrome.nav.end_edit();
-        if let Some(second) = self.second.as_mut() {
-            second.nav.end_edit();
-        }
         self.chrome.sidebar.focus = None;
-        self.second_focused = false;
+        let halves = self.tabs.pair_of(self.tabs.active);
         match next {
             Pane::Address => self.begin_address_edit(window, cx),
             Pane::Filter => {
@@ -78,9 +75,14 @@ impl Root {
                 }
             }
             Pane::Sidebar => self.focus_sidebar(window, cx),
-            Pane::List => self.focus_list(window, cx),
+            Pane::List => match halves {
+                Some((left, _)) => self.focus_half(left, window, cx),
+                None => self.focus_list(window, cx),
+            },
             Pane::Second => {
-                self.second_focused = true;
+                if let Some((_, right)) = halves {
+                    self.focus_half(right, window, cx);
+                }
                 self.focus_list(window, cx);
             }
             Pane::Shell => {

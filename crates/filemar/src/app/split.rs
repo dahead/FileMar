@@ -1,0 +1,168 @@
+//! The split view in the window (Ctrl+Shift+D, like Firefox and Chrome): the active tab and its other half shown
+//! side by side with a splitter between them; each half is a full tab with its own list and shells. The active tab
+//! is the focused half: commands and keys act on it, an accent line marks it, a press in the other half focuses
+//! that one first. F7 / F8 copy / move the selection to the other half's folder.
+
+use super::Root;
+use crate::list::FileList;
+use crate::theme::{Palette, metrics as m};
+use gpui::{
+    AnyElement, Context, CursorStyle, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    Pixels, Point, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px, relative,
+};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+/// Window state of the split view: the splitter drag and the width of the row the halves share.
+#[derive(Default)]
+pub(super) struct SplitUi {
+    /// The splitter is dragged: pointer x and the left half's share when it started.
+    drag: Option<(f32, f32)>,
+    /// Width of the row both halves share (measured while drawing).
+    row: Rc<std::cell::Cell<f32>>,
+}
+
+impl Root {
+    /// The lists on screen: the active tab's and its other half's.
+    pub fn shown_lists(&self) -> impl Iterator<Item = &Entity<FileList>> {
+        let partner = self.tabs.active_partner().and_then(|i| self.tabs.tabs[i].list.as_ref());
+        self.tabs.active_list().into_iter().chain(partner)
+    }
+
+    /// The list commands act on: the active tab's (the focused half of a split view).
+    pub fn active_list(&self) -> Option<Entity<FileList>> {
+        self.tabs.active_list().cloned()
+    }
+
+    /// The other half's folder (target of Copy / Move to the other half, F7 / F8).
+    pub(super) fn other_half_folder(&self) -> Option<PathBuf> {
+        let other = self.tabs.active_partner()?;
+        let tab = &self.tabs.tabs[other];
+        (!tab.terms.shell_tab).then(|| tab.path.clone())
+    }
+
+    /// Ctrl+Shift+D: splits the active tab (the new half opens in the same folder and gets the focus) or ends its
+    /// split view (both tabs stay, side by side).
+    pub(super) fn toggle_split(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let active = self.tabs.active;
+        if self.tabs.partner(active).is_some() {
+            self.tabs.separate(active);
+        } else {
+            let folder = self.tabs.active_tab().path.clone();
+            self.tabs.split(active, folder);
+        }
+        self.activate_tab(self.tabs.active, window, cx);
+        crate::windows::session::schedule_save(cx);
+    }
+
+    /// Focuses half `index` of the shown split view (a press in it, Tab, F6).
+    pub(super) fn focus_half(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if index != self.tabs.active {
+            self.activate_tab(index, window, cx);
+        }
+    }
+
+    /// Which half of the shown split view tab `id` is (`Some(true)`: the right one).
+    pub(super) fn half_of(&self, id: u64) -> Option<bool> {
+        let (left, right) = self.tabs.pair_of(self.tabs.active)?;
+        [(left, false), (right, true)].into_iter().find(|&(i, _)| self.tabs.tabs[i].id == id).map(|(_, r)| r)
+    }
+
+    /// The content of the list area: the active tab's list with its shells, or both halves of its split view.
+    pub(super) fn content_area(
+        &mut self,
+        p: &'static Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let active = self.tabs.active;
+        let Some((left, right)) = self.tabs.pair_of(active) else {
+            return self.half(active, p, window, cx);
+        };
+        let ratio = self.tabs.split_ratio(active);
+        let dragging = self.split.drag.is_some();
+        let measured = self.split.row.clone();
+        let left_half = self.half(left, p, window, cx);
+        let right_half = self.half(right, p, window, cx);
+        let splitter = div()
+            .id("split_splitter")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(px(-m::SPLITTER_GRIP / 2.0))
+            .w(px(m::SPLITTER_GRIP))
+            .cursor(CursorStyle::ResizeLeftRight)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |root, e: &gpui::MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    root.split.drag = Some((f32::from(e.position.x), ratio));
+                }),
+            );
+        div()
+            .relative()
+            .size_full()
+            .flex()
+            .flex_row()
+            .child(div().flex_none().h_full().w(relative(ratio)).child(left_half))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .border_l_1()
+                    .border_color(if dragging { p.accent } else { p.divider })
+                    .child(right_half)
+                    .child(splitter),
+            )
+            .child(canvas(move |b, _, _| measured.set(f32::from(b.size.width)), |_, _, _, _| {}).absolute().inset_0())
+            .when(dragging, |d| d.child(crate::widgets::drag::tracker(cx, Self::split_drag_move, Self::split_drag_end)))
+            .into_any_element()
+    }
+
+    /// Tab `index` as one half: its list with its shells; a press in it focuses it, the focused half of a split
+    /// view has the accent line at its top.
+    fn half(&mut self, index: usize, p: &'static Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let tab = &self.tabs.tabs[index];
+        let (id, split) = (tab.id, tab.split.is_some());
+        let list: AnyElement = match tab.list.clone() {
+            Some(list) => list.into_any_element(),
+            None => div().into_any_element(),
+        };
+        let marked = split && index == self.tabs.active;
+        let content = self.tab_area(index, list, p, window, cx);
+        div()
+            .id(("half", id))
+            .relative()
+            .size_full()
+            .capture_any_mouse_down(cx.listener(move |root, _, window, cx| {
+                if let Some(i) = root.tabs.position_of(id) {
+                    root.focus_half(i, window, cx);
+                }
+            }))
+            .child(content)
+            .when(marked, |d| d.child(accent_line(p)))
+            .into_any_element()
+    }
+
+    fn split_drag_move(&mut self, pos: Point<Pixels>, _: &mut Window, cx: &mut Context<Self>) {
+        let Some((x0, ratio0)) = self.split.drag else { return };
+        let row = self.split.row.get().max(1.0);
+        let ratio = ratio0 + (f32::from(pos.x) - x0) / row;
+        let min = (m::SPLIT_MIN_WIDTH / row).min(0.5);
+        self.tabs.set_split_ratio(self.tabs.active, ratio.clamp(min, 1.0 - min));
+        cx.notify();
+    }
+
+    fn split_drag_end(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.split.drag = None;
+        crate::windows::session::schedule_save(cx);
+        cx.notify();
+    }
+}
+
+/// The 2-point accent line at the top of the focused half.
+fn accent_line(p: &Palette) -> gpui::Div {
+    div().absolute().top_0().left_0().right_0().h(px(m::FOCUS_LINE)).bg(p.accent)
+}

@@ -13,8 +13,38 @@ pub fn tab_state(tab: &Tab) -> TabState {
         pinned: tab.pinned,
         view: tab.view,
         history: tab.history.clone(),
+        split: false,
+        split_ratio: tab.split_ratio,
         ..tab.saved.clone()
     }
+}
+
+/// The saved states of `tabs` in order; a split view is saved as its left half marked `split` (only when its
+/// right half is the next tab of `tabs`).
+pub fn tab_states<'a>(tabs: impl IntoIterator<Item = &'a Tab>) -> Vec<TabState> {
+    let tabs: Vec<&Tab> = tabs.into_iter().collect();
+    let mut states: Vec<TabState> = tabs.iter().map(|t| tab_state(t)).collect();
+    for (i, pair) in tabs.windows(2).enumerate() {
+        states[i].split = pair[0].split == Some(pair[1].id) && pair[1].split == Some(pair[0].id);
+    }
+    states
+}
+
+/// Tabs from saved states, with their split views paired again (tabs with an empty folder are left out).
+pub fn tabs_from_states(states: Vec<TabState>) -> Vec<Tab> {
+    let mut tabs: Vec<Tab> = states.into_iter().map(tab_from_state).collect();
+    for i in 1..tabs.len() {
+        if tabs[i - 1].saved.split {
+            let (a, b) = (tabs[i - 1].id, tabs[i].id);
+            tabs[i - 1].split = Some(b);
+            tabs[i].split = Some(a);
+        }
+    }
+    for tab in &mut tabs {
+        tab.saved.split = false;
+    }
+    tabs.retain(|t| !t.path.to_string_lossy().trim().is_empty());
+    tabs
 }
 
 /// A tab from its saved state; its folder is read when the tab is first shown.
@@ -28,6 +58,8 @@ pub fn tab_from_state(state: TabState) -> Tab {
         view: state.view,
         default_view: false,
         list: None,
+        split: None,
+        split_ratio: if state.split_ratio > 0.0 { state.split_ratio } else { filemar_core::session::SPLIT_RATIO },
         pending_select: None,
         saved: TabState { history: Default::default(), ..state },
         terms: Default::default(),
@@ -37,14 +69,14 @@ pub fn tab_from_state(state: TabState) -> Tab {
 impl Tabs {
     /// Tabs from a saved window or a bundle moved from another window.
     pub fn from_bundle(bundle: TabBundle) -> Tabs {
-        let tabs = bundle.tabs.into_iter().filter(|t| !t.path.trim().is_empty()).map(tab_from_state).collect();
+        let tabs = tabs_from_states(bundle.tabs);
         Tabs::new(tabs, bundle.groups.into_iter().map(Group::from).collect(), bundle.active)
     }
 
     /// All tabs as a bundle (session saving, a window merging into another one).
     pub fn bundle(&self) -> TabBundle {
         TabBundle {
-            tabs: self.tabs.iter().map(tab_state).collect(),
+            tabs: tab_states(&self.tabs),
             groups: self.groups.iter().map(TabGroup::from).collect(),
             active: self.active,
         }
@@ -65,7 +97,7 @@ impl Tabs {
             .collect();
         self.groups.retain(|g| !groups.iter().any(|m| m.id == g.id));
         let taken = self.take_tabs(ids);
-        let mut tabs: Vec<TabState> = taken.iter().map(tab_state).collect();
+        let mut tabs: Vec<TabState> = tab_states(&taken);
         for tab in &mut tabs {
             if tab.group_id.as_ref().is_some_and(|gid| !groups.iter().any(|g| &g.id == gid)) {
                 tab.group_id = None;
@@ -87,7 +119,7 @@ impl Tabs {
                 self.groups.push(group);
             }
         }
-        let tabs: Vec<Tab> = bundle.tabs.into_iter().map(tab_from_state).collect();
+        let tabs: Vec<Tab> = tabs_from_states(bundle.tabs);
         let shown = tabs.get(bundle.active).or(tabs.first()).map(|t| t.id);
         let ids = tabs.iter().map(|t| t.id).collect();
         self.tabs.splice(at..at, tabs);

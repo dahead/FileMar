@@ -41,9 +41,9 @@ impl Root {
             Cmd::ShowMoreOptions => self.show_native_menu(window, cx),
             Cmd::OpenInSystemFileManager => self.open_in_system_file_manager(cx),
             Cmd::OpenInTerminal => self.open_in_terminal(cx),
-            Cmd::CopyToSecondList | Cmd::MoveToSecondList => {
-                let kind = if cmd == Cmd::CopyToSecondList { OpKind::Copy } else { OpKind::Move };
-                if let Some(target) = self.second_list_folder(cx) {
+            Cmd::CopyToOtherHalf | Cmd::MoveToOtherHalf => {
+                let kind = if cmd == Cmd::CopyToOtherHalf { OpKind::Copy } else { OpKind::Move };
+                if let Some(target) = self.other_half_folder() {
                     self.transfer_selection_to(kind, target, cx);
                 }
             }

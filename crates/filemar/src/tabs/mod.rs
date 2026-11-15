@@ -18,6 +18,9 @@ pub mod list_menu;
 pub mod menu;
 pub mod paint;
 pub mod session;
+mod split;
+#[cfg(test)]
+mod split_tests;
 #[cfg(test)]
 mod tests;
 pub mod title;
@@ -54,6 +57,10 @@ pub struct Tab {
     /// Opened by New tab: starts in the default view from the settings, also in a folder with a view of its own.
     pub default_view: bool,
     pub list: Option<Entity<FileList>>,
+    /// The other half of the split view this tab is in (its id; [`split`]).
+    pub split: Option<u64>,
+    /// Share of the split view's width the left half takes (kept on the left half).
+    pub split_ratio: f32,
     /// Embedded shells of the tab (`terminal::tab`).
     pub terms: crate::terminal::tab::TabTerminals,
     /// Item to select once the list exists and has read the folder (`/select` from the command line).
@@ -74,6 +81,8 @@ impl Tab {
             view: None,
             default_view: false,
             list: None,
+            split: None,
+            split_ratio: filemar_core::session::SPLIT_RATIO,
             pending_select: None,
             saved: TabState::default(),
             terms: Default::default(),
@@ -287,7 +296,12 @@ impl Tabs {
         if self.tabs.len() <= 1 || index >= self.tabs.len() {
             return false;
         }
+        // Closing a half of a split view shows the other half.
+        let partner = self.partner(index).filter(|_| index == self.active);
         let tab = self.tabs.remove(index);
+        if let Some(p) = partner {
+            self.active = if p > index { p - 1 } else { p };
+        }
         let group = tab.group.as_deref().and_then(|g| self.group(g)).map(TabGroup::from);
         let state = session::tab_state(&tab);
         if self.closed.len() == MAX_CLOSED {
@@ -437,6 +451,7 @@ impl Tabs {
                 tab.group = None;
             }
         }
+        self.normalize_splits();
         if let Some(id) = active_id {
             self.active = self.position_of(id).unwrap_or(0);
         }

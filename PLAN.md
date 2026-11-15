@@ -226,24 +226,19 @@ menu (where it concerns the item or folder), shortcut and command palette. Unava
 out; only a submenu that would be empty is hidden. Steps are named a, b, c, … (sub-steps a1, a2, …); each step is
 one commit.
 
-- **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). Replaces the
-  window-wide second list (`app/second.rs`, `DualPane` in the session; no migration code). Nothing is doubled: the
-  bars stay single and follow the focused half.
-  - p2. A split view is two tabs shown side by side; each half is a full tab (folder, history, view, sort, filter,
-    session), so the second list is a tab in code. The splitter width belongs to the pair and is saved with it.
+- **p. Split view as a tab pair** (user, 2026-11-15; model: the split view of Firefox and Chrome). A split view is
+  two tabs shown side by side (`tabs/split.rs`, `app/split.rs`); the active tab is the focused half, the bars stay
+  single and follow it. Ctrl+Shift+D splits or separates, Tab switches the halves, F7 / F8 and comparing work on the
+  pair.
   - p3. Tab bar: the two tabs of a pair sit side by side in one shared rounded container; the focused half has the
     lighter fill. A pair can be in a tab group (both halves in the same group). Dragging the container moves the
     pair; dragging a half out of it ends the pair. A click on a half shows the pair with that half focused.
-  - p4. One navigation bar, command bar, filter field and chip row, showing and acting on the focused half; a small
-    ◧◨ symbol in the navigation bar shows the focused half and switches it. The other half shows its selection in
-    the inactive (gray) color; Tab switches the focus between the halves.
+  - p4. A small ◧◨ symbol in the navigation bar shows the focused half and switches it. The other half shows its
+    selection in the inactive (gray) color.
   - p5. A slim header line per half: its folder and state badges (an active filter with ×); a click focuses it.
   - p6. The status bar splits into two halves, one per half (items, selection, free space, compare totals).
-  - p7. Making and ending pairs (registry commands, every way): Ctrl+Shift+D splits the active tab (the new half
-    opens in the same folder) or ends its split (both tabs stay, side by side); tab context menu "Split with tab ▸"
-    and "Separate split view"; dragging a tab onto the left or right edge of the list area pairs it (the drop
-    preview shows the half it fills). Closing one half leaves the other as a normal tab. F7 / F8 copy / move to
-    the other half; comparing the two lists (marks, compare bar, navigating together) works on the pair.
+  - p7. Making and ending pairs, every way: tab context menu "Split with tab ▸" and "Separate split view"; dragging a
+    tab onto the left or right edge of the list area pairs it (the drop preview shows the half it fills).
 - **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
   time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
   done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.

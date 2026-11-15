@@ -50,7 +50,6 @@ impl Root {
             return;
         }
         // The tab's bar acts on the tab's list.
-        self.set_second_focused(false, cx);
         list.update(cx, |l, cx| {
             l.focus_find(scope, cx);
             l.take_find_focus();

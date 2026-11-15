@@ -234,11 +234,11 @@ msgstr "Unterschiede in die rechte Liste kopieren"
 msgid "cmd.copy_name"
 msgstr "Namen kopieren"
 
+msgid "cmd.copy_other_half"
+msgstr "In die andere Hälfte kopieren"
+
 msgid "cmd.copy_path"
 msgstr "Pfad kopieren"
-
-msgid "cmd.copy_second_list"
-msgstr "In die zweite Liste kopieren"
 
 msgid "cmd.copy_to"
 msgstr "Kopieren nach …"
@@ -357,8 +357,8 @@ msgstr "Miami (dunkel)"
 msgid "cmd.midnight_dark"
 msgstr "Mitternacht (dunkel)"
 
-msgid "cmd.move_second_list"
-msgstr "In die zweite Liste verschieben"
+msgid "cmd.move_other_half"
+msgstr "In die andere Hälfte verschieben"
 
 msgid "cmd.move_to"
 msgstr "Verschieben nach …"
@@ -462,9 +462,6 @@ msgstr "Salbei (hell)"
 msgid "cmd.sand_light"
 msgstr "Sand (hell)"
 
-msgid "cmd.second_list"
-msgstr "Zweite Liste"
-
 msgid "cmd.select_all"
 msgstr "Alles auswählen"
 
@@ -509,6 +506,9 @@ msgstr "Schiefer (dunkel)"
 
 msgid "cmd.space"
 msgstr "Leertaste"
+
+msgid "cmd.split_view"
+msgstr "Geteilte Ansicht"
 
 msgid "cmd.status_bar"
 msgstr "Statusleiste"

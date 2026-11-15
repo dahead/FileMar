@@ -61,12 +61,6 @@ impl Root {
     }
 
     pub(super) fn nav_action(&mut self, action: NavAction, window: &mut Window, cx: &mut Context<Self>) {
-        if self.second_has_focus() {
-            self.second_nav(action, cx);
-            self.focus_list(window, cx);
-            cx.notify();
-            return;
-        }
         match action {
             NavAction::Back => self.history_jump(true, 1, cx),
             NavAction::Forward => self.history_jump(false, 1, cx),
@@ -105,7 +99,6 @@ impl Root {
                 Shared::get(cx).network.check_now();
             }
             SideAction::Go(path) => {
-                self.second_focused = false;
                 self.go(path, cx);
                 self.focus_list(window, cx);
             }
@@ -141,7 +134,6 @@ impl Root {
             }
             SideAction::ShowInFolder(path) => {
                 if let (Some(folder), Some(name)) = (path.parent(), path.file_name()) {
-                    self.second_focused = false;
                     self.go(folder.to_path_buf(), cx);
                     if let Some(list) = self.active_list() {
                         let name = name.to_string_lossy().into_owned();
@@ -171,10 +163,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let history = match &self.second {
-            Some(s) if self.second_focused => &s.history,
-            _ => &self.tabs.active_tab().history,
-        };
+        let history = &self.tabs.active_tab().history;
         let list = if back { &history.back } else { &history.forward };
         let weak = cx.weak_entity();
         let entries: Vec<MenuEntry> = list

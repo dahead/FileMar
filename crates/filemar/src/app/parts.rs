@@ -118,8 +118,8 @@ impl Root {
         self.parts(cx).sidebar.clone().cached(style).into_any_element()
     }
 
-    /// Follows `list` (a tab's or the second list): the bars are built again only when what they show of it
-    /// changed, not for every repaint of the list.
+    /// Follows `list` (a tab's, also the other half of a split view): the bars are built again only when what they
+    /// show of it changed, not for every repaint of the list.
     pub(super) fn observe_list(&mut self, list: &Entity<FileList>, cx: &mut Context<Self>) -> Subscription {
         let mut seen = list.read(cx).chrome_stamp();
         cx.observe(list, move |_, list, cx| {

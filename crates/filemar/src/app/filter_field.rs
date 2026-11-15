@@ -51,7 +51,6 @@ impl Root {
             return;
         }
         // The command bar acts on the tab's list.
-        self.set_second_focused(false, cx);
         self.chrome.nav.edit = None;
         let input = self.find.filter.clone();
         input.update(cx, |i, cx| i.select_all(cx));
