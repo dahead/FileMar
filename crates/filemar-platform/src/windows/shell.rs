@@ -58,7 +58,8 @@ fn execute_in(
 /// Starts `program` (resolved on the `PATH` with `PATHEXT`, or a document / URL) through the shell.
 pub fn launch(program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
     let resolved = resolve_program(program);
-    let line = args.iter().map(|a| quote_arg(a)).collect::<Vec<_>>().join(" ");
+    // A batch file (`code` is `code.cmd`) is run by cmd.exe, which needs other quoting than a program.
+    let line = filemar_core::command_line::windows_line(&resolved, args)?;
     let verb = elevated.then_some("runas");
     let params = (!line.is_empty()).then_some(line.as_str());
     match execute_in(&resolved, verb, params, Some(dir), ParentWindow(0)) {
@@ -99,33 +100,6 @@ fn resolve_program(program: &str) -> std::path::PathBuf {
 pub fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
     let found = resolve_program(program);
     found.is_absolute().then_some(found)
-}
-
-/// Quotes one argument for a Windows command line (`CommandLineToArgvW` rules).
-fn quote_arg(arg: &str) -> String {
-    if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {
-        return arg.to_owned();
-    }
-    let mut out = String::from('"');
-    let mut backslashes = 0;
-    for c in arg.chars() {
-        match c {
-            '\\' => backslashes += 1,
-            '"' => {
-                out.extend(std::iter::repeat_n('\\', backslashes * 2 + 1));
-                out.push('"');
-                backslashes = 0;
-            }
-            _ => {
-                out.extend(std::iter::repeat_n('\\', backslashes));
-                out.push(c);
-                backslashes = 0;
-            }
-        }
-    }
-    out.extend(std::iter::repeat_n('\\', backslashes * 2));
-    out.push('"');
-    out
 }
 
 fn cancelled(e: &windows::core::Error) -> bool {

@@ -27,6 +27,7 @@ mod shell;
 mod shell_folders;
 pub mod temp_folder;
 mod terminal;
+mod thumbnailer_sandbox;
 mod thumbnailers;
 mod thumbnails;
 mod tray;

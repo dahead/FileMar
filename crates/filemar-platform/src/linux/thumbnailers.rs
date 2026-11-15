@@ -3,6 +3,7 @@
 //! the file pickers all use the same thumbnails (Thumbnail Managing Standard).
 
 use super::mime::MimeDb;
+use super::thumbnailer_sandbox as sandbox;
 use super::xdg;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -99,9 +100,12 @@ pub fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     let dir = root.join(folder);
     create_private_dir(&dir).ok()?;
     let target = dir.join(&file_name);
+    // The thumbnailer writes into a folder of its own (the only one it can write to in the sandbox); `store`
+    // reads the result and writes the cache file itself. Without that folder: next to the cache file, as before.
+    let scratch = scratch_dir().unwrap_or_else(|| dir.clone());
     // Ends in .png: some thumbnailers pick the output format from the extension.
     let thread = format!("{:?}", std::thread::current().id()).replace(|c: char| !c.is_ascii_digit(), "");
-    let tmp = dir.join(format!("filemar-{}-{thread}-{file_name}", std::process::id()));
+    let tmp = scratch.join(format!("filemar-{}-{thread}-{file_name}", std::process::id()));
     let ok = run(exec, path, &uri, &tmp, px) && store(&tmp, &target, &uri, mtime, meta.len(), px).is_some();
     let _ = std::fs::remove_file(&tmp);
     if ok {
@@ -115,12 +119,23 @@ pub fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     None
 }
 
-/// Runs a thumbnailer command line (`%i` path, `%u` URI, `%o` output, `%s` size) with a time limit.
+/// Where thumbnailers write: a folder in filemar's own temporary folder.
+fn scratch_dir() -> Option<PathBuf> {
+    let dir = crate::temp::dir().ok()?.join("thumbnailer");
+    create_private_dir(&dir).ok()?;
+    Some(dir)
+}
+
+/// Runs a thumbnailer command line (`%i` path, `%u` URI, `%o` output, `%s` size) with a time limit, in the
+/// sandbox when the system has one.
 fn run(exec: &str, path: &Path, uri: &str, out: &Path, size: u32) -> bool {
     let mut parts = exec.split_whitespace().map(|arg| expand(arg, path, uri, out, size));
     let Some(program) = parts.next() else { return false };
-    let child =
-        Command::new(program).args(parts).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    let mut command = match (sandbox::available(), out.parent()) {
+        (true, Some(out_dir)) => sandbox::command(&program, path, out_dir),
+        _ => Command::new(program),
+    };
+    let child = command.args(parts).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     let Ok(mut child) = child else { return false };
     let start = Instant::now();
     loop {

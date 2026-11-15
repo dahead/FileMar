@@ -45,7 +45,8 @@ over again (instructions in the file header). Before implementing a feature, che
   Linux: same cargo commands, `scripts/build.sh [--patch|--no-bump]`, `scripts/bench.sh [--save-baseline|--add-new]`,
   `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
-  Claude may run `publish.py --dry-run` but never publishes.
+  Claude may run `publish.py --dry-run` but never publishes. Updates are signed with the release key
+  (`scripts/signing.py`, public half in `assets/update-key.pub`); Claude never creates, reads or uses the private key.
   Linux builds need a C toolchain plus X11/Wayland dev headers (Debian/Ubuntu:
   `build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev`).
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
@@ -77,7 +78,9 @@ over again (instructions in the file header). Before implementing a feature, che
   `natural_cmp` (test `natural_key_agrees_with_natural_cmp`).
 - `crates/filemar-platform`: `Platform` trait (`filemar_platform::current()`); `src/windows/` and `src/linux/` are the
   only places for OS-specific code. Shared code next to them must stay cfg-free (`trash.rs`, `instance.rs`,
-  `thumbnail.rs`, `image_util.rs`). Icons/thumbnails/clipboard/locations may block: call them from workers. On Windows
+  `thumbnail.rs`, `image_util.rs`). `local_socket` is the one socket between filemar's processes (Linux: path
+  sockets in the user's runtime folder, same user only), `temp::dir()` the private temporary folder of this process
+  (removed at exit) – never write into the shared temp folder directly. Icons/thumbnails/clipboard/locations may block: call them from workers. On Windows
   COM is initialized single-threaded per thread (`util::ensure_com`, same model as the `trash` crate). All Linux
   dependencies are pure Rust, so Linux code can be checked on Windows:
   `cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform` (`--tests` would also build the
