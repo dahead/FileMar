@@ -5,6 +5,9 @@ use super::{CursorShape, Saved, Term};
 use unicode_width::UnicodeWidthChar;
 use vtparse::{CsiParam, VTActor};
 
+/// The zero-width joiner of emoji sequences (👩‍💻 is 👩, ZWJ, 💻).
+const ZWJ: char = '\u{200d}';
+
 impl Term {
     /// An empty cell in the current background color.
     pub(crate) fn blank(&self) -> Cell {
@@ -116,6 +119,9 @@ impl Term {
     }
 
     fn put_char(&mut self, c: char) {
+        if std::mem::take(&mut self.joining) && self.join(c) {
+            return;
+        }
         let width = match c.width() {
             Some(0) => return self.combine(c),
             Some(w) => w,
@@ -150,9 +156,9 @@ impl Term {
         let r = &mut grid.rows[row];
         r.dirty = true;
         let wide = if width == 2 { attrs::WIDE } else { 0 };
-        r.cells[col] = Cell { ch: c, fg: pen.fg, bg: pen.bg, attrs: pen.attrs | wide };
+        r.cells[col] = Cell { ch: c, fg: pen.fg, bg: pen.bg, attrs: pen.attrs | wide, marks: 0 };
         if width == 2 {
-            r.cells[col + 1] = Cell { ch: ' ', fg: pen.fg, bg: pen.bg, attrs: pen.attrs | attrs::SPACER };
+            r.cells[col + 1] = Cell { ch: ' ', fg: pen.fg, bg: pen.bg, attrs: pen.attrs | attrs::SPACER, marks: 0 };
         }
         self.last_char = c;
         if col + width >= cols {
@@ -163,22 +169,48 @@ impl Term {
         }
     }
 
-    /// A zero-width character: a combining mark (an accent written after its letter, as in decomposed names) joins
-    /// the character before the cursor where one precomposed character stands for both; other zero-width
-    /// characters are not drawn.
-    fn combine(&mut self, mark: char) {
+    /// The cell the character before the cursor stands in (the first half of a double-width one): with a wrap
+    /// pending the cursor still stands on the last character written.
+    fn before_cursor(&self) -> Option<(usize, usize)> {
         let (row, col) = (self.cursor.row, self.cursor.col);
-        // With a wrap pending the cursor still stands on the last character written.
-        let Some(mut at) = (if self.cursor.pending_wrap { Some(col) } else { col.checked_sub(1) }) else { return };
-        let r = &mut self.grid_mut().rows[row];
-        if at > 0 && r.cells[at].attrs & attrs::SPACER != 0 {
+        let mut at = if self.cursor.pending_wrap { col } else { col.checked_sub(1)? };
+        if at > 0 && self.grid().rows[row].cells[at].attrs & attrs::SPACER != 0 {
             at -= 1;
         }
-        if let Some(c) = unicode_normalization::char::compose(r.cells[at].ch, mark) {
+        Some((row, at))
+    }
+
+    /// A zero-width character joins the character before the cursor: a combining mark (an accent written after its
+    /// letter, as in decomposed names) becomes one precomposed character with it where one exists; any other is
+    /// kept with the cell and drawn with it (marks without a precomposed form, joiners and variation selectors of
+    /// emoji sequences). Nothing before the cursor: it is dropped.
+    fn combine(&mut self, mark: char) {
+        let Some((row, at)) = self.before_cursor() else { return };
+        let r = &mut self.grid_mut().rows[row];
+        r.dirty = true;
+        if r.cells[at].marks == 0
+            && let Some(c) = unicode_normalization::char::compose(r.cells[at].ch, mark)
+        {
             r.cells[at].ch = c;
-            r.dirty = true;
             self.last_char = c;
+            return;
         }
+        r.add_mark(at, mark);
+        // A zero-width joiner glues the next character (the next emoji of a sequence) to this cell as well.
+        self.joining = mark == ZWJ;
+    }
+
+    /// The character after a zero-width joiner joins the cell the joiner was added to; false when the cursor no
+    /// longer stands behind that cell.
+    fn join(&mut self, c: char) -> bool {
+        let Some((row, at)) = self.before_cursor() else { return false };
+        let r = &mut self.grid_mut().rows[row];
+        if !r.marks(&r.cells[at]).ends_with(ZWJ) {
+            return false;
+        }
+        r.add_mark(at, c);
+        r.dirty = true;
+        true
     }
 
     fn esc(&mut self, intermediates: &[u8], byte: u8) {
@@ -347,12 +379,62 @@ impl CursorShape {
 mod tests {
     use super::super::Term;
 
+    fn text(term: &Term, row: usize) -> String {
+        let cols = term.cols() - 1;
+        let line = term.view_line(0, row);
+        term.text((line, 0), (line, cols))
+    }
+
     #[test]
     fn a_decomposed_accent_joins_its_letter() {
         let mut term = Term::new(10, 2, 0);
-        term.feed("Cafe\u{301} x\u{200b}y".as_bytes());
+        term.feed("Cafe\u{301} x".as_bytes());
         let row = term.view_row(0, 0);
-        let text: String = row.cells.iter().map(|c| c.ch).collect();
-        assert_eq!(text.trim_end(), "Café xy");
+        assert_eq!(row.cells[3].ch, 'é');
+        assert_eq!(row.marks(&row.cells[3]), "");
+        assert_eq!(text(&term, 0), "Café x");
+    }
+
+    #[test]
+    fn marks_without_a_precomposed_form_stay_with_their_letter() {
+        let mut term = Term::new(10, 2, 0);
+        // q with a combining dot below and a combining arrow above: no single character stands for either.
+        term.feed("q\u{323}\u{20d7}z".as_bytes());
+        let row = term.view_row(0, 0);
+        assert_eq!(row.marks(&row.cells[0]), "\u{323}\u{20d7}");
+        assert_eq!(row.cells[1].ch, 'z');
+        assert_eq!(text(&term, 0), "q\u{323}\u{20d7}z");
+    }
+
+    #[test]
+    fn an_emoji_sequence_fills_one_double_cell() {
+        let mut term = Term::new(10, 2, 0);
+        let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+        term.feed(format!("{family}x\u{2764}\u{fe0f}").as_bytes());
+        let row = term.view_row(0, 0);
+        assert_eq!(row.cells[0].ch, '\u{1f468}');
+        assert_eq!(row.marks(&row.cells[0]), "\u{200d}\u{1f469}\u{200d}\u{1f467}");
+        assert_eq!(row.cells[2].ch, 'x');
+        assert_eq!(row.marks(&row.cells[3]), "\u{fe0f}");
+        assert_eq!(text(&term, 0), format!("{family}x\u{2764}\u{fe0f}"));
+        let (_, col, _) = term.cursor();
+        assert_eq!(col, 4);
+    }
+
+    #[test]
+    fn a_mark_at_the_wrap_point_joins_the_last_character() {
+        let mut term = Term::new(3, 2, 0);
+        term.feed("abq\u{323}".as_bytes());
+        let row = term.view_row(0, 0);
+        assert_eq!(row.marks(&row.cells[2]), "\u{323}");
+    }
+
+    #[test]
+    fn an_overwritten_cell_loses_its_marks() {
+        let mut term = Term::new(10, 2, 0);
+        term.feed("q\u{323}\rx".as_bytes());
+        let row = term.view_row(0, 0);
+        assert_eq!(row.marks(&row.cells[0]), "");
+        assert_eq!(text(&term, 0), "x");
     }
 }

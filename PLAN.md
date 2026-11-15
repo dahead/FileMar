@@ -307,7 +307,7 @@ needs it.
 - [x] `e23d779` + `bb89f5a` File operations as slim cards at the bottom of the list with Pause / Resume / Cancel; a
   folder copied into itself is refused before it starts; Refresh inside the address bar.
 - [x] `682df7c` The settings page list is one Tab stop walked with Up / Down / Home / End.
-- [ ] `c6e88f7` The terminal keeps combining marks and ZWJ emoji sequences.
+- [x] `c6e88f7` The terminal keeps combining marks and ZWJ emoji sequences.
 - [ ] `c6bb2eb` Freed memory goes back to the OS 300 ms after the last frame.
 - [ ] `50aa9e0` UI texts in built-in gettext catalogs (`de.po`) with plurals, dates and number marks per language.
 - [x] `1e37cd3` Self-test: progress while creating the 100k folder, results per group.

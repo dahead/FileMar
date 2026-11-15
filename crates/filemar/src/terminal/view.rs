@@ -290,11 +290,13 @@ fn build_frame(
     let mut marked_line = None;
     if scroll == 0 && t.modes().cursor_visible {
         let (row, col, shape) = t.cursor();
-        let here = t.view_row(0, row).cells[col];
+        let line = t.view_row(0, row);
+        let here = line.cells[col];
         let width = if here.attrs & attrs::WIDE != 0 { 2.0 } else { 1.0 };
         let glyph = (focused && shape == CursorShape::Block && here.ch != ' ').then(|| {
             let (_, bg) = colors.resolve(&here);
-            shape_run(window, here.ch.to_string().into(), font.clone(), bg, None, None)
+            let text: String = std::iter::once(here.ch).chain(line.marks(&here).chars()).collect();
+            shape_run(window, text.into(), font.clone(), bg, None, None)
         });
         cursor = Some((row, col, width, shape, glyph));
         marked_line = marked.filter(|m| !m.is_empty()).map(|m| {
@@ -333,6 +335,9 @@ fn build_row(row: &Row, colors: &Colors, font: &Font, cell_width: Pixels, cache:
     cache.texts.clear();
     let mut run = String::new();
     let (mut run_col, mut run_style, mut run_placing) = (0, None, Placing::Font);
+    // The run holds a cell with zero-width characters: such a cell is a run of its own, so an emoji sequence the
+    // font draws as several glyphs cannot push the cells after it out of the grid.
+    let mut run_marked = false;
     let force = |placing| match placing {
         Placing::Font => None,
         Placing::Cells(cells) => Some(cell_width * cells as f32),
@@ -360,14 +365,19 @@ fn build_row(row: &Row, colors: &Colors, font: &Font, cell_width: Pixels, cache:
             strike: cell.attrs & attrs::STRIKE != 0,
             italic: cell.attrs & attrs::ITALIC != 0,
         };
-        let placing = if width == 1 && grid_safe(cell.ch) { Placing::Font } else { Placing::Cells(width) };
-        if run_style != Some(style) || run_placing != placing {
+        let marks = row.marks(cell);
+        let marked = !marks.is_empty();
+        let plain = width == 1 && !marked && grid_safe(cell.ch);
+        let placing = if plain { Placing::Font } else { Placing::Cells(width) };
+        if run_marked || marked || run_style != Some(style) || run_placing != placing {
             flush(window, font, &mut run, run_col, run_style, force(run_placing), cache);
             run_col = col;
             run_style = Some(style);
             run_placing = placing;
         }
+        run_marked = marked;
         run.push(cell.ch);
+        run.push_str(marks);
         col += width;
     }
     flush(window, font, &mut run, run_col, run_style, force(run_placing), cache);
