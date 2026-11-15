@@ -4,6 +4,10 @@
 log, then quits **without saving** settings or session (the user's files stay as they were). Single instance and
 update checks are off in this mode.
 
+The log gets each group's results as soon as the group is done. Before the first group, the 100k test folder is
+created once (not timed; with a virus scanner this can take minutes): progress lines every 10,000 files go to the
+log meanwhile, while the window just shows the usual start.
+
 | Variable | Meaning |
 |---|---|
 | `FILEMAR_BENCH=<log>` | run the self-test, append the results to `<log>` (also printed to stderr) |
