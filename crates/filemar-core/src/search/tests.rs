@@ -95,3 +95,59 @@ fn non_ascii_terms_match_in_any_case_including_a_final_sigma() {
     assert_eq!(hit("über"), Some(2));
     assert_eq!(hit("ÖDE"), None);
 }
+
+fn scan(bytes: &[u8], term: &str) -> (Option<(usize, String)>, usize) {
+    let mut scanner = scan::Scanner::default();
+    let found = scanner.find(&mut &bytes[..], &scan::Needle::new(&term.to_lowercase())).unwrap();
+    (found, scanner.capacity())
+}
+
+#[test]
+fn a_long_line_is_searched_in_pieces() {
+    let mut text = b"first\n".to_vec();
+    text.extend(std::iter::repeat_n(b'x', 4 << 20));
+    text.extend(b"Needle\n");
+    let (found, held) = scan(&text, "needle");
+    let (line, snippet) = found.unwrap();
+    assert_eq!(line, 2);
+    assert!(snippet.starts_with('…') && snippet.ends_with("Needle"), "{snippet}");
+    assert!(held < 3 * scan::PIECE, "{held} bytes held for a 4 MB line");
+}
+
+#[test]
+fn a_match_across_the_cut_between_pieces_is_found() {
+    for start in scan::PIECE - 5..=scan::PIECE {
+        let mut text = vec![b'x'; start];
+        text.extend(b"needle");
+        text.extend(vec![b'y'; scan::PIECE]);
+        assert_eq!(scan(&text, "NEEDLE").0.map(|(n, _)| n), Some(1), "match at {start}");
+        assert!(scan(&text, "needles").0.is_none());
+    }
+    // Non-ASCII: two-byte characters, so some cuts fall inside a character.
+    for start in 0..4 {
+        let mut text = "ä".repeat(scan::PIECE / 2 - 4).into_bytes();
+        text.extend(vec![b'x'; start]);
+        text.extend("ÖDE".as_bytes());
+        text.extend("ä".repeat(scan::PIECE).into_bytes());
+        assert_eq!(scan(&text, "öde").0.map(|(n, _)| n), Some(1), "match at {start}");
+    }
+}
+
+#[test]
+fn utf16_files_are_read_in_pieces() {
+    let dir = tempfile::tempdir().unwrap();
+    // A surrogate pair (😀) lands on the edge of a 64 KB block for one of the paddings.
+    for pad in [0usize, 1] {
+        let text = format!("eins\n{}😀\nzwei {} Nadel\n", "a".repeat(32 * 1024 - 1 + pad), "b".repeat(100_000));
+        for big_endian in [false, true] {
+            let mut bytes = if big_endian { vec![0xFE, 0xFF] } else { vec![0xFF, 0xFE] };
+            for unit in text.encode_utf16() {
+                bytes.extend(if big_endian { unit.to_be_bytes() } else { unit.to_le_bytes() });
+            }
+            let file = dir.path().join("wide.txt");
+            fs::write(&file, &bytes).unwrap();
+            assert_eq!(find_in_file(&file, "nadel").unwrap().map(|(n, _)| n), Some(3));
+            assert_eq!(find_in_file(&file, "a😀").unwrap().map(|(n, _)| n), Some(2), "pad {pad}");
+        }
+    }
+}

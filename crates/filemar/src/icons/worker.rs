@@ -137,7 +137,7 @@ fn run(platform: &dyn Platform, job: Job) -> Output {
 }
 
 /// The platform's RGBA image as a GPUI image (BGRA, as the sprite atlas wants it).
-fn render_image(mut image: Image) -> Option<(Arc<RenderImage>, u32, u32)> {
+pub(super) fn render_image(mut image: Image) -> Option<(Arc<RenderImage>, u32, u32)> {
     let (w, h) = (image.width, image.height);
     if w == 0 || h == 0 || image.rgba.len() != (w as usize) * (h as usize) * 4 {
         return None;

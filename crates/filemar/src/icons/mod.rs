@@ -6,8 +6,8 @@
 //!
 //! Type icons and type names stay for the whole session. Item icons and thumbnails are keyed by folder and name: they
 //! stay when another folder or tab is shown, so switching back shows them at once; only the waiting requests of the
-//! left folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond [`MAX_THUMBNAILS`] and
-//! [`MAX_ITEM_ICONS`] images.
+//! left folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond [`MAX_THUMBNAIL_BYTES`]
+//! and [`MAX_ITEM_ICON_BYTES`] of pixels (images drawn in the last batch always stay).
 
 mod worker;
 
@@ -25,12 +25,11 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use worker::{Done, Job, Live, Output, Queue, Request};
 
-/// Thumbnail images kept at most, counted in units of up to 256 × 256 pixels (a 512 px thumbnail counts four);
-/// the least recently shown go first.
-const MAX_THUMBNAILS: usize = 400;
-/// Pixels of one unit of [`MAX_THUMBNAILS`].
-const THUMBNAIL_UNIT: usize = 256 * 256;
-const MAX_ITEM_ICONS: usize = 2000;
+/// Bytes of thumbnail pixels kept (each image is held once more in the window's sprite atlas): 128 thumbnails of
+/// 256 px, about 900 of 96 px. The least recently shown go first.
+const MAX_THUMBNAIL_BYTES: usize = 32 << 20;
+/// The same for item icons (per file: programs and shortcuts on Windows): 2,000 of 32 px.
+const MAX_ITEM_ICON_BYTES: usize = 8 << 20;
 /// "No image" answers remembered; one more forgets them all, and the files shown are asked for again.
 const MAX_MISSING: usize = 4000;
 
@@ -38,7 +37,7 @@ enum Slot {
     /// Requested for this folder generation (0: any folder).
     Pending(u64),
     Missing,
-    /// `cost`: units of the thumbnail budget (1 for icons).
+    /// `cost`: bytes of pixels.
     Ready {
         icon: Icon,
         last_used: u64,
@@ -67,8 +66,9 @@ pub struct Icons {
     frame: u64,
     slots: HashMap<u64, Slot>,
     names: HashMap<u64, Option<String>>,
+    /// Bytes of the ready thumbnails.
     thumbnails: usize,
-    /// Ready item icons (per file, e.g. programs and shortcuts on Windows).
+    /// Bytes of the ready item icons (per file, e.g. programs and shortcuts on Windows).
     item_icons: usize,
     /// Lists that looked up something not ready yet: notified when results arrive.
     waiting: Vec<WeakEntity<FileList>>,
@@ -148,51 +148,75 @@ impl Icons {
     fn receive(&mut self) -> Vec<WeakEntity<FileList>> {
         self.frame += 1;
         while let Ok(done) = self.rx.try_recv() {
-            match done.out {
-                Output::Name(name) => {
-                    self.names.insert(done.key, name);
-                }
-                Output::Skipped => {
-                    if matches!(self.slots.get(&done.key), Some(Slot::Pending(g)) if *g == done.generation) {
-                        self.slots.remove(&done.key);
-                    }
-                }
-                Output::Image(None) => {
-                    // "No image" is remembered so the file is not asked for with every frame – but not for good:
-                    // the table would grow with every file shown, and a failure may have been a passing one.
-                    if self.missing >= MAX_MISSING {
-                        self.slots.retain(|_, slot| !matches!(slot, Slot::Missing));
-                        self.missing = 0;
-                    }
-                    if !matches!(self.slots.insert(done.key, Slot::Missing), Some(Slot::Missing)) {
-                        self.missing += 1;
-                    }
-                }
-                Output::Image(Some((image, width, height))) => {
-                    let thumbnail = done.key & 0xF == KIND_THUMB;
-                    let per_folder = is_per_folder(done.key);
-                    let pixels = width as usize * height as usize;
-                    let cost = if thumbnail { pixels.div_ceil(THUMBNAIL_UNIT).max(1) } else { 1 };
-                    if thumbnail {
-                        self.thumbnails += cost;
-                    }
-                    self.item_icons += (per_folder && !thumbnail) as usize;
-                    let icon = Icon { image, width, height };
-                    let slot = Slot::Ready { icon, last_used: self.frame, per_folder, thumbnail, cost };
-                    if let Some(Slot::Ready { icon, .. }) = self.slots.insert(done.key, slot) {
-                        self.evicted.push(icon.image);
-                    }
-                }
-            }
+            self.accept(done);
         }
-        if self.thumbnails > MAX_THUMBNAILS {
-            self.thumbnails =
-                self.thumbnails.saturating_sub(self.evict(true, self.thumbnails - MAX_THUMBNAILS * 3 / 4));
-        }
-        if self.item_icons > MAX_ITEM_ICONS {
-            self.item_icons -= self.evict(false, self.item_icons - MAX_ITEM_ICONS * 3 / 4);
-        }
+        self.trim();
         std::mem::take(&mut self.waiting)
+    }
+
+    /// Stores one result of the workers.
+    fn accept(&mut self, done: Done) {
+        let slot = match done.out {
+            Output::Name(name) => {
+                self.names.insert(done.key, name);
+                return;
+            }
+            Output::Skipped => {
+                if matches!(self.slots.get(&done.key), Some(Slot::Pending(g)) if *g == done.generation) {
+                    self.slots.remove(&done.key);
+                }
+                return;
+            }
+            Output::Image(None) => {
+                // "No image" is remembered so the file is not asked for with every frame – but not for good: the
+                // table would grow with every file shown, and a failure may have been a passing one.
+                if self.missing >= MAX_MISSING {
+                    self.slots.retain(|_, slot| !matches!(slot, Slot::Missing));
+                    self.missing = 0;
+                }
+                self.missing += 1;
+                Slot::Missing
+            }
+            Output::Image(Some((image, width, height))) => {
+                let thumbnail = done.key & 0xF == KIND_THUMB;
+                let per_folder = is_per_folder(done.key);
+                let cost = width as usize * height as usize * 4;
+                if thumbnail {
+                    self.thumbnails += cost;
+                } else if per_folder {
+                    self.item_icons += cost;
+                }
+                let icon = Icon { image, width, height };
+                Slot::Ready { icon, last_used: self.frame, per_folder, thumbnail, cost }
+            }
+        };
+        match self.slots.insert(done.key, slot) {
+            Some(Slot::Missing) => self.missing -= 1,
+            Some(old) => self.forget(old),
+            None => {}
+        }
+    }
+
+    /// Takes a replaced image out of the budgets.
+    fn forget(&mut self, slot: Slot) {
+        if let Slot::Ready { icon, per_folder, thumbnail, cost, .. } = slot {
+            if thumbnail {
+                self.thumbnails -= cost;
+            } else if per_folder {
+                self.item_icons -= cost;
+            }
+            self.evicted.push(icon.image);
+        }
+    }
+
+    /// Evicts the least recently used images of a kind over its budget, down to three quarters of it.
+    fn trim(&mut self) {
+        if self.thumbnails > MAX_THUMBNAIL_BYTES {
+            self.thumbnails -= self.evict(true, self.thumbnails - MAX_THUMBNAIL_BYTES * 3 / 4);
+        }
+        if self.item_icons > MAX_ITEM_ICON_BYTES {
+            self.item_icons -= self.evict(false, self.item_icons - MAX_ITEM_ICON_BYTES * 3 / 4);
+        }
     }
 
     /// A list shows another folder: `old` (its previous generation, 0 for none) is dropped with its waiting
@@ -331,7 +355,7 @@ impl Icons {
         }
     }
 
-    /// Drops the least recently used thumbnails (or item icons) until `excess` units are free; returns the units.
+    /// Drops the least recently used thumbnails (or item icons) until `excess` bytes are free; returns the bytes.
     /// Only waiting lists repaint after a batch, so an image shown by an idle list may go – it is asked for again
     /// when that list paints next.
     fn evict(&mut self, thumbnails: bool, excess: usize) -> usize {
@@ -378,4 +402,41 @@ fn hash_key(kind: u64, add: impl FnOnce(&mut DefaultHasher)) -> u64 {
     let mut h = DefaultHasher::new();
     add(&mut h);
     (h.finish() & !0xF) | kind
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn thumbnail(icons: &mut Icons, n: u64, px: u32) {
+        let key = hash_key(KIND_THUMB, |h| n.hash(h));
+        let image = filemar_platform::Image { width: px, height: px, rgba: vec![0; (px * px * 4) as usize] };
+        let out = Output::Image(worker::render_image(image));
+        icons.accept(Done { key, generation: 1, out });
+    }
+
+    #[test]
+    fn thumbnails_stay_within_their_byte_budget() {
+        let mut icons = Icons::new(filemar_platform::current(), Arc::new(|| {}));
+        // 200 thumbnails of 256 px are 50 MB of pixels, shown one batch after another.
+        for n in 0..200 {
+            icons.frame += 1;
+            thumbnail(&mut icons, n, 256);
+            icons.trim();
+        }
+        assert!(icons.thumbnails <= MAX_THUMBNAIL_BYTES, "{} bytes kept", icons.thumbnails);
+        let kept: usize = icons.slots.values().map(|s| if let Slot::Ready { cost, .. } = s { *cost } else { 0 }).sum();
+        assert_eq!(kept, icons.thumbnails);
+        // The newest ones stay.
+        assert!(matches!(icons.slots.get(&hash_key(KIND_THUMB, |h| 199u64.hash(h))), Some(Slot::Ready { .. })));
+    }
+
+    #[test]
+    fn a_replaced_thumbnail_leaves_the_budget() {
+        let mut icons = Icons::new(filemar_platform::current(), Arc::new(|| {}));
+        thumbnail(&mut icons, 1, 64);
+        thumbnail(&mut icons, 1, 64);
+        assert_eq!(icons.thumbnails, 64 * 64 * 4);
+        assert_eq!(icons.evicted.len(), 1);
+    }
 }

@@ -1,13 +1,15 @@
 //! Full-text search: finds files containing a text (case-insensitive substring, no wildcards) and reports
 //! the first matching line. Skipped: cloud-only files, empty files, files over 50 MB, binary files
-//! (NUL in the first 4 KB, unless UTF-16) and known binary formats by extension.
+//! (NUL in the first 4 KB, unless UTF-16) and known binary formats by extension. Lines are read in pieces of
+//! 64 KB, so a search thread holds a few hundred KB however long a file's lines are.
 
+use super::scan::{Needle, Scanner, Utf16Reader};
 use super::{SearchOptions, walk};
 use crate::control::Control;
 use crate::dir_reader::DirReader;
 use crate::listing::{ATTR_DIRECTORY, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS, ItemMeta};
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, mpsc};
@@ -109,6 +111,7 @@ pub fn content_search(
     if term.is_empty() {
         return 0;
     }
+    let needle = Needle::new(&term);
     let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(2, 8));
     let hits = AtomicUsize::new(0);
     let (tx, rx) = mpsc::sync_channel::<(PathBuf, ItemMeta)>(1024);
@@ -116,12 +119,13 @@ pub fn content_search(
     std::thread::scope(|s| {
         for _ in 0..workers {
             s.spawn(|| {
+                let mut scanner = Scanner::default();
                 loop {
                     let Ok((path, meta)) = rx.lock().unwrap_or_else(|e| e.into_inner()).recv() else { return };
                     if control.is_cancelled() || hits.load(Ordering::Relaxed) >= options.max_results {
                         continue; // drain the queue so the walker can finish
                     }
-                    if let Ok(Some((line, snippet))) = find_in_file(&path, &term)
+                    if let Ok(Some((line, snippet))) = find_with(&path, &needle, &mut scanner)
                         && hits.fetch_add(1, Ordering::Relaxed) < options.max_results
                     {
                         on_hit(ContentHit { path, meta, line, snippet });
@@ -157,12 +161,17 @@ fn has_skipped_extension(name: &str) -> bool {
 /// First line of `path` containing `term_lower` (lowercase), as (1-based line number, snippet).
 /// `Ok(None)` for binary files and files without a match.
 pub fn find_in_file(path: &Path, term_lower: &str) -> io::Result<Option<(usize, String)>> {
+    find_with(path, &Needle::new(term_lower), &mut Scanner::default())
+}
+
+/// [`find_in_file`] with a prepared needle and the buffers of the calling thread.
+fn find_with(path: &Path, needle: &Needle, scanner: &mut Scanner) -> io::Result<Option<(usize, String)>> {
     let mut file = BufReader::with_capacity(64 * 1024, File::open(path)?);
     let head = file.fill_buf()?;
     if head.starts_with(&[0xFF, 0xFE]) || head.starts_with(&[0xFE, 0xFF]) {
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
-        return Ok(find_in_text(&decode_utf16(&bytes), term_lower));
+        let big_endian = head[0] == 0xFE;
+        file.consume(2);
+        return scanner.find(&mut Utf16Reader::new(file, big_endian), needle);
     }
     if memchr::memchr(0, &head[..head.len().min(BINARY_PROBE)]).is_some() {
         return Ok(None);
@@ -170,54 +179,7 @@ pub fn find_in_file(path: &Path, term_lower: &str) -> io::Result<Option<(usize, 
     if head.starts_with(&[0xEF, 0xBB, 0xBF]) {
         file.consume(3);
     }
-    let ascii_term = term_lower.is_ascii();
-    let finder = memchr::memmem::Finder::new(term_lower.as_bytes());
-    let mut line = Vec::with_capacity(256);
-    let mut lower = Vec::with_capacity(256);
-    let mut lower_text = String::with_capacity(256);
-    // Non-ASCII terms compare character by character; a final sigma counts as a sigma on both sides (the
-    // lowercasing of whole strings turns a word's last Σ into ς, character by character it stays σ).
-    let fold = |c: char| char::to_lowercase(c).map(|c| if c == 'ς' { 'σ' } else { c });
-    let term_folded: String = if ascii_term { String::new() } else { term_lower.chars().flat_map(fold).collect() };
-    let mut number = 0;
-    loop {
-        line.clear();
-        if file.read_until(b'\n', &mut line)? == 0 {
-            return Ok(None);
-        }
-        number += 1;
-        let found = if ascii_term {
-            lower.clear();
-            lower.extend(line.iter().map(u8::to_ascii_lowercase));
-            finder.find(&lower).is_some()
-        } else {
-            // Lowercased into a buffer kept across lines: no allocation per line.
-            lower_text.clear();
-            lower_text.extend(String::from_utf8_lossy(&line).chars().flat_map(fold));
-            lower_text.contains(&term_folded)
-        };
-        if found {
-            let text = String::from_utf8_lossy(&line);
-            return Ok(Some((number, snippet(text.trim(), term_lower))));
-        }
-    }
-}
-
-fn find_in_text(text: &str, term_lower: &str) -> Option<(usize, String)> {
-    text.lines()
-        .enumerate()
-        .find(|(_, l)| l.to_lowercase().contains(term_lower))
-        .map(|(i, l)| (i + 1, snippet(l.trim(), term_lower)))
-}
-
-fn decode_utf16(bytes: &[u8]) -> String {
-    let big_endian = bytes.starts_with(&[0xFE, 0xFF]);
-    let units = bytes[2..]
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|c| if big_endian { u16::from_be_bytes([c[0], c[1]]) } else { u16::from_le_bytes([c[0], c[1]]) });
-    char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+    scanner.find(&mut file, needle)
 }
 
 /// The line, or for lines over 200 characters a 200-character window starting 60 before the match.

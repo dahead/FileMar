@@ -77,11 +77,27 @@ impl Row {
         self.dirty = true;
     }
 
+    /// Drops trailing blank cells (with the default background and no attributes) and their memory: a history row
+    /// keeps only what it shows. A wrapped row stays whole – its blanks are part of the line that goes on.
+    pub(super) fn trim(&mut self) {
+        if self.wrapped {
+            return;
+        }
+        let len = self.cells.iter().rposition(|c| *c != Cell::BLANK).map_or(0, |i| i + 1);
+        self.cells.truncate(len);
+        if self.cells.capacity() - len >= TRIM_SLACK {
+            self.cells.shrink_to_fit();
+        }
+    }
+
     /// The text of the row without trailing blanks.
     pub fn text_len(&self) -> usize {
         self.cells.iter().rposition(|c| c.ch != ' ' || c.attrs & attrs::SPACER != 0).map_or(0, |i| i + 1)
     }
 }
+
+/// Unused cells a trimmed row may keep allocated (16 bytes each) before its memory is given back.
+const TRIM_SLACK: usize = 8;
 
 /// One screen: `rows` visible rows of `cols` cells and (primary screen only) the lines scrolled off the top. History
 /// rows may be shorter than `cols` (the missing cells are blank).
@@ -123,10 +139,11 @@ impl Grid {
         }
     }
 
-    fn push_history(&mut self, row: Row) {
+    fn push_history(&mut self, mut row: Row) {
         if self.max_history == 0 {
             return;
         }
+        row.trim();
         if self.history.len() >= self.max_history {
             self.history.pop_front();
             self.dropped += 1;
@@ -233,14 +250,19 @@ impl Grid {
         }
     }
 
-    /// Sets the width of every row (no reflow: longer rows are cut, shorter ones padded).
+    /// Sets the width of every row (no reflow: longer rows are cut, shorter screen rows padded; history rows stay
+    /// short).
     pub fn set_cols(&mut self, cols: usize) {
         if cols == self.cols {
             return;
         }
         self.cols = cols;
-        for row in self.rows.iter_mut().chain(self.history.iter_mut()) {
+        for row in &mut self.rows {
             row.cells.resize(cols, Cell::BLANK);
+            row.dirty = true;
+        }
+        for row in self.history.iter_mut().filter(|r| r.cells.len() > cols) {
+            row.cells.truncate(cols);
             row.dirty = true;
         }
         for i in 0..self.rows.len() {
@@ -298,5 +320,49 @@ impl Grid {
     /// Absolute line number of visible row `row` when the view is scrolled back by `scroll` lines.
     pub fn view_line(&self, scroll: usize, row: usize) -> u64 {
         self.dropped + (self.history.len() - scroll.min(self.history.len()) + row) as u64
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_rows_keep_only_what_they_show() {
+        let mut g = Grid::new(120, 2, 1000);
+        let colored = Cell { ch: ' ', bg: Color::Indexed(1), ..Cell::BLANK };
+        for n in 0..500 {
+            g.rows[0].cells[0].ch = 'a';
+            g.rows[0].cells[1] = if n == 0 { colored } else { Cell { ch: 'b', ..Cell::BLANK } };
+            g.scroll_up(0, 2, 1, Cell::BLANK, true);
+        }
+        assert_eq!(g.history.len(), 500);
+        let cells: usize = g.history.iter().map(|r| r.cells.capacity()).sum();
+        assert!(cells <= 500 * (2 + TRIM_SLACK), "{cells} cells allocated for 500 two-character lines");
+        // A colored blank is content; an empty line holds nothing.
+        assert_eq!(g.history[0].cells, [Cell { ch: 'a', ..Cell::BLANK }, colored]);
+        g.scroll_up(0, 2, 2, Cell::BLANK, true);
+        assert!(g.history.back().is_some_and(|r| r.cells.is_empty()));
+    }
+
+    #[test]
+    fn wrapped_rows_stay_whole_in_the_history() {
+        let mut g = Grid::new(10, 2, 10);
+        g.rows[0].cells[0].ch = 'a';
+        g.rows[0].wrapped = true;
+        g.scroll_up(0, 2, 1, Cell::BLANK, true);
+        assert_eq!(g.history[0].cells.len(), 10);
+    }
+
+    #[test]
+    fn a_new_width_keeps_history_rows_short() {
+        let mut g = Grid::new(10, 2, 10);
+        g.rows[0].cells[0].ch = 'a';
+        g.scroll_up(0, 2, 1, Cell::BLANK, true);
+        g.set_cols(40);
+        assert_eq!(g.history[0].cells.len(), 1);
+        assert_eq!(g.rows[0].cells.len(), 40);
+        g.set_lines(3, 0, true);
+        assert_eq!(g.rows[0].cells.len(), 40, "a row back from the history is padded");
     }
 }
