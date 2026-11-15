@@ -231,8 +231,6 @@ one commit.
   - b1. While comparing, the quick filter chip row gets compare chips in the mark colors with the counts of the
     focused list: "Only here (3)", "Newer (2)", "Older (1)", "Different (1)", "Hide same"; they explain the colors
     and filter that list.
-  - b2. Marks readable without color: a small symbol next to the bar (`+` only here, `▲` newer, `▼` older,
-    `≠` different); mark colors come from the palette (every theme), not fixed RGB values.
   - b3. A sortable "Compare" column in the details view, so the differences can be sorted to the top.
   - b4. Next / previous difference (registry command: shortcut, menu, palette), like a diff tool.
   - b5. The compare text in the status bar is clickable and selects the differences.

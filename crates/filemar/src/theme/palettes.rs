@@ -19,6 +19,10 @@ pub struct Palette {
     pub text_tertiary: Rgba,
     pub divider: Rgba,
     pub accent: Rgba,
+    /// Something added or in order (compare: only on this side); clearly apart from the accent.
+    pub success: Rgba,
+    /// Something to look at (compare: same time, other size); clearly apart from the accent and `success`.
+    pub caution: Rgba,
 }
 
 /// `0xRRGGBB` as an opaque GPUI color (const, so the theme table stays a set of constants).
@@ -34,35 +38,37 @@ const fn channel(rgb: u32, shift: u32) -> f32 {
 #[expect(clippy::too_many_arguments)]
 #[rustfmt::skip]
 const fn p(dark: bool, window: u32, layer: u32, content: u32, popup: u32, text: u32, text2: u32, text3: u32,
-           divider: u32, accent: u32) -> Palette {
+           divider: u32, accent: u32, success: u32, caution: u32) -> Palette {
     Palette {
         dark, window: c(window), layer: c(layer), content: c(content), popup: c(popup), text: c(text),
         text_secondary: c(text2), text_tertiary: c(text3), divider: c(divider), accent: c(accent),
+        success: c(success), caution: c(caution),
     }
 }
 
 #[rustfmt::skip]
 mod table {
     use super::{Palette, p};
+    // Columns: dark, window, layer, content, popup, text, secondary, tertiary, divider, accent, success, caution.
     // Windows 11 light / dark (Explorer look).
-    pub const LIGHT: Palette = p(false, 0xF3F3F3, 0xF9F9F9, 0xFFFFFF, 0xF9F9F9, 0x1B1B1B, 0x5F5F5F, 0x8A8A8A, 0xE5E5E5, 0x005FB8);
-    pub const DARK: Palette = p(true, 0x1F1F1F, 0x272727, 0x191919, 0x2C2C2C, 0xFFFFFF, 0xCFCFCF, 0x9D9D9D, 0x333333, 0x4CC2FF);
+    pub const LIGHT: Palette = p(false, 0xF3F3F3, 0xF9F9F9, 0xFFFFFF, 0xF9F9F9, 0x1B1B1B, 0x5F5F5F, 0x8A8A8A, 0xE5E5E5, 0x005FB8, 0x0F7B0F, 0x9D5D00);
+    pub const DARK: Palette = p(true, 0x1F1F1F, 0x272727, 0x191919, 0x2C2C2C, 0xFFFFFF, 0xCFCFCF, 0x9D9D9D, 0x333333, 0x4CC2FF, 0x6CCB5F, 0xE0A030);
     // neutral charcoal with an amber accent
-    pub const GRAPHITE: Palette = p(true, 0x18181A, 0x222225, 0x1C1C1F, 0x2A2A2E, 0xECECEE, 0xB4B4BA, 0x86868E, 0x34343A, 0xE8A33D);
+    pub const GRAPHITE: Palette = p(true, 0x18181A, 0x222225, 0x1C1C1F, 0x2A2A2E, 0xECECEE, 0xB4B4BA, 0x86868E, 0x34343A, 0xE8A33D, 0x7BC47F, 0xE06C75);
     // deep navy with a sky-blue accent
-    pub const MIDNIGHT: Palette = p(true, 0x0D1420, 0x141E2E, 0x101927, 0x1B2739, 0xE3EAF4, 0xA7B4C8, 0x7686A0, 0x24324A, 0x4AA8FF);
+    pub const MIDNIGHT: Palette = p(true, 0x0D1420, 0x141E2E, 0x101927, 0x1B2739, 0xE3EAF4, 0xA7B4C8, 0x7686A0, 0x24324A, 0x4AA8FF, 0x5FD38D, 0xF2B84B);
     // blue-gray with a teal accent
-    pub const SLATE: Palette = p(true, 0x1F282D, 0x273238, 0x222C31, 0x2F3B42, 0xE4EBEE, 0xAAB8BF, 0x7D8D95, 0x35434A, 0x2BB3A3);
+    pub const SLATE: Palette = p(true, 0x1F282D, 0x273238, 0x222C31, 0x2F3B42, 0xE4EBEE, 0xAAB8BF, 0x7D8D95, 0x35434A, 0x2BB3A3, 0x9BD45F, 0xF0B44C);
     // warm paper with a terracotta accent
-    pub const SAND: Palette = p(false, 0xE9E2D6, 0xF2EDE4, 0xFBF9F5, 0xFFFDF9, 0x2B2520, 0x5E554C, 0x8A8076, 0xDDD4C6, 0xB0532C);
+    pub const SAND: Palette = p(false, 0xE9E2D6, 0xF2EDE4, 0xFBF9F5, 0xFFFDF9, 0x2B2520, 0x5E554C, 0x8A8076, 0xDDD4C6, 0xB0532C, 0x3F7D3A, 0x7A5AA6);
     // cool green-gray with a forest accent
-    pub const SAGE: Palette = p(false, 0xDCE5DF, 0xE9EFEB, 0xF8FAF8, 0xFFFFFF, 0x1C2822, 0x4D5C54, 0x7A8880, 0xCCD8D0, 0x2D7A57);
+    pub const SAGE: Palette = p(false, 0xDCE5DF, 0xE9EFEB, 0xF8FAF8, 0xFFFFFF, 0x1C2822, 0x4D5C54, 0x7A8880, 0xCCD8D0, 0x2D7A57, 0x1F6FB2, 0x9D5D00);
     // red-black night, coral-red text, cyan secondary text, signal-yellow accent
-    pub const CYBERPUNK: Palette = p(true, 0x140507, 0x1E070B, 0x0E0305, 0x2A0A10, 0xFF7066, 0x4FE6F0, 0xA8483F, 0x5A1520, 0xFCEE0A);
+    pub const CYBERPUNK: Palette = p(true, 0x140507, 0x1E070B, 0x0E0305, 0x2A0A10, 0xFF7066, 0x4FE6F0, 0xA8483F, 0x5A1520, 0xFCEE0A, 0x3DF58A, 0xFF9F1C);
     // dark navy blue with neon-yellow accent and secondary text
-    pub const NEON: Palette = p(true, 0x0A1033, 0x0F1A4A, 0x070C27, 0x16246A, 0xEAF0FF, 0xDDEB3C, 0x7C8CC8, 0x23358C, 0xF2FF00);
+    pub const NEON: Palette = p(true, 0x0A1033, 0x0F1A4A, 0x070C27, 0x16246A, 0xEAF0FF, 0xDDEB3C, 0x7C8CC8, 0x23358C, 0xF2FF00, 0x39FF88, 0xFF8C1A);
     // purple night sky, hot-pink accent, aqua secondary text
-    pub const MIAMI: Palette = p(true, 0x2A0E45, 0x35125A, 0x1E0933, 0x431A70, 0xFFE9F6, 0x5CE6EA, 0xB487D0, 0x5E2A8A, 0xFF2E97);
+    pub const MIAMI: Palette = p(true, 0x2A0E45, 0x35125A, 0x1E0933, 0x431A70, 0xFFE9F6, 0x5CE6EA, 0xB487D0, 0x5E2A8A, 0xFF2E97, 0x5CFF9D, 0xFFB347);
 }
 
 /// Windows 11 light / dark with the system's accent color, once it is known.

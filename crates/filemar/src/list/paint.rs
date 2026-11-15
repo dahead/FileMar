@@ -118,6 +118,7 @@ pub(super) fn icon(
             if it.is_link() {
                 link_mark(painter, target, c.palette);
             }
+            super::compare::badge(painter, target, list.compare_mark(item), c.palette);
         }
         None => {
             let folder = color.map(|c| gpui::rgb(u32::from_be_bytes([0, c.0, c.1, c.2])));
@@ -129,6 +130,7 @@ pub(super) fn icon(
             if it.is_link() {
                 link_mark(painter, target, c.palette);
             }
+            super::compare::badge(painter, target, list.compare_mark(item), c.palette);
         }
     }
 }

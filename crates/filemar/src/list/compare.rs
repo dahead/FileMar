@@ -1,9 +1,10 @@
-//! Compare marks of the two lists (View → Compare the two lists): a colored bar at each item that differs from
-//! the other list's folder, items that are the same faded, totals in the status bar, and "Select differences".
+//! Compare marks of the two lists (View → Compare the two lists): a colored bar and a symbol on the icon at each
+//! item that differs from the other list's folder, items that are the same faded, totals in the status bar, and
+//! "Select differences".
 
 use super::FileList;
 use super::content::ListingStamp;
-use super::geom::{Rect, v2};
+use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
 use filemar_core::compare::CompareMark;
@@ -76,10 +77,10 @@ impl FileList {
 pub(super) fn color(mark: CompareMark, p: &Palette) -> Option<Rgba> {
     match mark {
         CompareMark::Same => None,
-        CompareMark::OnlyHere => Some(gpui::rgb(0x3CA05A)),
+        CompareMark::OnlyHere => Some(p.success),
         CompareMark::Newer => Some(p.accent),
         CompareMark::Older => Some(p.text_tertiary),
-        CompareMark::Different => Some(gpui::rgb(0xD29922)),
+        CompareMark::Different => Some(p.caution),
     }
 }
 
@@ -88,4 +89,38 @@ pub(super) fn bar(painter: &mut Painter, rect: Rect, mark: Option<CompareMark>, 
     let Some(color) = mark.and_then(|k| color(k, p)) else { return };
     let r = Rect::from_min_max(v2(rect.left() + 1.0, rect.top() + 4.0), v2(rect.left() + 4.0, rect.bottom() - 4.0));
     painter.rect(r, m::RADIUS_CONTROL as f32 / 2.0, color);
+}
+
+/// The mark as a symbol at the upper right corner of the icon in `icon`, so it reads without telling colors
+/// apart: `+` only here, an arrow up / down for newer / older, `≠` different (the lower corners hold the link and
+/// unreachable marks).
+pub(super) fn badge(painter: &mut Painter, icon: Rect, mark: Option<CompareMark>, p: &Palette) {
+    let Some((mark, fill)) = mark.and_then(|k| Some((k, color(k, p)?))) else { return };
+    let r = (icon.width() * 0.28).clamp(5.0, 10.0);
+    let c = V2 { x: icon.max.x - r * 0.8, y: icon.min.y + r * 0.8 };
+    painter.circle_filled(c, r + 1.0, p.content);
+    painter.circle_filled(c, r, fill);
+    let luma = 0.299 * fill.r + 0.587 * fill.g + 0.114 * fill.b;
+    let ink: Rgba = if luma > 0.6 { gpui::rgb(0x1A1A1A) } else { gpui::white().into() };
+    let (d, w) = (r * 0.5, (r / 4.0).max(1.2));
+    match mark {
+        CompareMark::Same => {}
+        CompareMark::OnlyHere => {
+            painter.polyline(&[c - v2(d, 0.0), c + v2(d, 0.0)], w, ink);
+            painter.polyline(&[c - v2(0.0, d), c + v2(0.0, d)], w, ink);
+        }
+        CompareMark::Newer => {
+            painter.polyline(&[c + v2(-d, d * 0.5), c - v2(0.0, d * 0.6), c + v2(d, d * 0.5)], w, ink)
+        }
+        CompareMark::Older => {
+            painter.polyline(&[c - v2(d, d * 0.5), c + v2(0.0, d * 0.6), c + v2(d, -d * 0.5)], w, ink)
+        }
+        CompareMark::Different => {
+            // Thin lines: three strokes in a small circle.
+            let (gap, thin) = (d * 0.5, (w * 0.75).max(1.0));
+            painter.polyline(&[c - v2(d, gap), c + v2(d, -gap)], thin, ink);
+            painter.polyline(&[c + v2(-d, gap), c + v2(d, gap)], thin, ink);
+            painter.polyline(&[c + v2(-d * 0.35, d * 1.1), c + v2(d * 0.35, -d * 1.1)], thin, ink);
+        }
+    }
 }
