@@ -166,6 +166,11 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "Close other tabs, close tabs to the right and close group.",
         "Andere Tabs schließen, Tabs rechts schließen und Gruppe schließen.",
     ),
+    ("Show the full path in tab titles", "Vollständigen Pfad in Tab-Titeln anzeigen"),
+    (
+        "Long paths are shortened in the middle; the folder name stays visible.",
+        "Lange Pfade werden in der Mitte gekürzt; der Ordnername bleibt sichtbar.",
+    ),
     ("Each file opens in its default application.", "Jede Datei wird mit ihrer Standard-App geöffnet."),
     ("A file operation is still running", "Ein Dateivorgang läuft noch"),
     ("{} file operations are still running", "{} Dateivorgänge laufen noch"),

@@ -157,6 +157,12 @@ pub fn windows(r: &mut Rows, s: &Settings) {
         s.confirm_close_tabs,
         |s, v| s.confirm_close_tabs = v,
     );
+    r.toggle(
+        t("Show the full path in tab titles"),
+        t("Long paths are shortened in the middle; the folder name stays visible."),
+        s.tab_title_full_path,
+        |s, v| s.tab_title_full_path = v,
+    );
 
     r.section(t("Instances"));
     r.toggle(
