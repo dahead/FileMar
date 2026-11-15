@@ -931,6 +931,9 @@ msgstr "Nur Ordner"
 msgid "For all remaining conflicts"
 msgstr "Für alle weiteren Konflikte"
 
+msgid "For new tabs. The magnifier in the search box switches it at any time."
+msgstr "Für neue Tabs. Die Lupe im Suchfeld schaltet jederzeit um."
+
 msgid "Forget the views of {} folders"
 msgstr "Ansichten von {} Ordnern vergessen"
 
@@ -948,6 +951,9 @@ msgstr "Vollzugriff"
 
 msgid "Full screen"
 msgstr "Vollbild"
+
+msgid "Full screen with F11. Shift+F11 also offers full screen with the current tab only."
+msgstr "Vollbild mit F11. Umschalt+F11 bietet zusätzlich Vollbild nur mit dem aktuellen Tab."
 
 msgid "Full screen with the current tab only"
 msgstr "Vollbild nur mit dem aktuellen Tab"
@@ -2034,6 +2040,12 @@ msgstr "Wird gelesen … {} in {} Dateien"
 msgid "Scroll speed"
 msgstr "Scrollgeschwindigkeit"
 
+msgid "Search box"
+msgstr "Suchfeld"
+
+msgid "Search box looks in"
+msgstr "Suchfeld sucht in"
+
 msgid "Search file contents"
 msgstr "Dateiinhalte durchsuchen"
 
@@ -2174,6 +2186,9 @@ msgstr "Vollständigen Pfad in Tab-Titeln anzeigen"
 
 msgid "Show the operations"
 msgstr "Vorgänge zeigen"
+
+msgid "Show the tab bar in full screen"
+msgstr "Tableiste im Vollbild anzeigen"
 
 msgid "Show the update in the settings"
 msgstr "Das Update in den Einstellungen zeigen"
@@ -2785,6 +2800,9 @@ msgstr[1] "{}  ·  {} Elemente"
 
 msgid "{} (default)"
 msgstr "{} (Standard)"
+
+msgid "{} (software, no graphics card)"
+msgstr "{} (Software, keine Grafikkarte)"
 
 msgid "{} ({} bytes)"
 msgstr "{} ({} Bytes)"

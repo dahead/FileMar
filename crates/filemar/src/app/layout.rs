@@ -30,6 +30,8 @@ impl Render for Root {
             _ => m::PREVIEW_WIDTH,
         };
         let bars = !self.chrome.tab_only;
+        // Full screen (F11) shows the tab bar unless the setting turns it off.
+        let tab_bar = bars && (settings.fullscreen_show_tabs || !window.is_fullscreen());
         self.sync_compare(cx);
         if let Some(message) = Shared::get(cx).network.take_message() {
             self.show_message(message, true, cx);
@@ -81,10 +83,10 @@ impl Render for Root {
             .text_size(px(m::FONT_BODY))
             .when_some(self.font.clone(), |d, font| d.font_family(font));
         if bars {
-            root = root
-                .child(self.title_part(cx))
-                .children(super::menu_bar::slot(self, p, window, cx))
-                .child(self.nav_part_element(cx));
+            if tab_bar {
+                root = root.child(self.title_part(cx));
+            }
+            root = root.children(super::menu_bar::slot(self, p, window, cx)).child(self.nav_part_element(cx));
             // A shell tab has no files to act on: no command bar.
             if !self.tabs.active_tab().terms.shell_tab && Shared::get(cx).settings.show_command_bar {
                 root = root.child(self.command_part(cx));

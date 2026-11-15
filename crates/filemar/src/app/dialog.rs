@@ -178,8 +178,8 @@ impl Root {
         }
         let groups = super::group_host::WindowGroups::shared(&self.id);
         let updates = super::update_host::SharedUpdates::shared();
-        let dialog =
-            cx.new(|cx| SettingsDialog::new(page, String::from("GPUI (wgpu / DirectX)"), groups, updates, window, cx));
+        let renderer = renderer_name(window);
+        let dialog = cx.new(|cx| SettingsDialog::new(page, renderer, groups, updates, window, cx));
         let kind = Kind::Settings(dialog.clone());
         self.show_dialog(
             dialog,
@@ -424,4 +424,16 @@ impl Root {
         }
         cx.notify();
     }
+}
+
+/// The graphics adapter GPUI renders with (About page): its name and driver, marked when it is a software adapter.
+fn renderer_name(window: &Window) -> String {
+    let Some(gpu) = window.gpu_specs() else { return String::from("GPUI") };
+    let device = [gpu.device_name.as_str(), gpu.driver_name.as_str()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let name = if device.is_empty() { String::from("GPUI") } else { format!("GPUI, {device}") };
+    if gpu.is_software_emulated { filemar_core::tf!("{} (software, no graphics card)", name) } else { name }
 }

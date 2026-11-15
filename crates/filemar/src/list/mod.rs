@@ -304,7 +304,7 @@ impl FileList {
             async_rx,
             load_generation: 0,
             icon_generation: (0, u64::MAX),
-            find: FindState::default(),
+            find: FindState::new(settings),
             find_timer: None,
             search: None,
             focus: cx.focus_handle(),

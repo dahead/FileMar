@@ -24,6 +24,12 @@ pub struct FindState {
 }
 
 impl FindState {
+    /// Empty, with the search box's default scope from the settings (this folder or its subfolders).
+    pub fn new(settings: &filemar_core::settings::Settings) -> Self {
+        let scope = if settings.search_recursive { Scope::Subfolders } else { Scope::Folder };
+        FindState { scope, ..Default::default() }
+    }
+
     /// Whether the chips bar is worth showing: a filter, quick filter or search is active.
     pub fn is_active(&self) -> bool {
         !self.text.trim().is_empty() || !self.quick.is_empty()

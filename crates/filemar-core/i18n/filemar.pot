@@ -931,6 +931,9 @@ msgstr ""
 msgid "For all remaining conflicts"
 msgstr ""
 
+msgid "For new tabs. The magnifier in the search box switches it at any time."
+msgstr ""
+
 msgid "Forget the views of {} folders"
 msgstr ""
 
@@ -947,6 +950,9 @@ msgid "Full control"
 msgstr ""
 
 msgid "Full screen"
+msgstr ""
+
+msgid "Full screen with F11. Shift+F11 also offers full screen with the current tab only."
 msgstr ""
 
 msgid "Full screen with the current tab only"
@@ -2034,6 +2040,12 @@ msgstr ""
 msgid "Scroll speed"
 msgstr ""
 
+msgid "Search box"
+msgstr ""
+
+msgid "Search box looks in"
+msgstr ""
+
 msgid "Search file contents"
 msgstr ""
 
@@ -2173,6 +2185,9 @@ msgid "Show the full path in tab titles"
 msgstr ""
 
 msgid "Show the operations"
+msgstr ""
+
+msgid "Show the tab bar in full screen"
 msgstr ""
 
 msgid "Show the update in the settings"
@@ -2784,6 +2799,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} (default)"
+msgstr ""
+
+msgid "{} (software, no graphics card)"
 msgstr ""
 
 msgid "{} ({} bytes)"

@@ -65,6 +65,17 @@ pub fn files(
         |s, v| s.ops_panel_auto_close = v,
     );
 
+    r.section(t("Search box"));
+    let scopes = [(false, t("This folder")), (true, t("Subfolders"))];
+    r.choice(
+        t("Search box looks in"),
+        t("For new tabs. The magnifier in the search box switches it at any time."),
+        s.search_recursive,
+        &scopes,
+        |s, v| s.search_recursive = v,
+        cx,
+    );
+
     r.section(t("View"));
     let views = [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons, ViewMode::LargeIcons]
         .map(|v| (v, Command::get(Cmd::View(v)).text()));

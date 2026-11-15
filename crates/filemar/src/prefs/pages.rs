@@ -96,8 +96,7 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
         |s, v| s.reduce_motion = v,
         cx,
     );
-    // No renderer choice: GPUI always renders through the graphics API (the system's software driver without a
-    // graphics card). `Settings::renderer` stays in the settings file but has no UI.
+    // No renderer choice: GPUI picks the adapter itself and offers no way to choose one (`Settings::renderer`).
 }
 
 /// A switch for a setting kept by the OS, disabled until its state is known.
@@ -164,6 +163,12 @@ pub fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
         t("Close other tabs, close tabs to the right and close group."),
         s.confirm_close_tabs,
         |s, v| s.confirm_close_tabs = v,
+    );
+    r.toggle(
+        t("Show the tab bar in full screen"),
+        t("Full screen with F11. Shift+F11 also offers full screen with the current tab only."),
+        s.fullscreen_show_tabs,
+        |s, v| s.fullscreen_show_tabs = v,
     );
     r.toggle(
         t("Show the full path in tab titles"),

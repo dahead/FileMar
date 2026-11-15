@@ -224,9 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **n. Implement the dead settings**: `fullscreen_show_tabs` (tab bar in full screen), `search_recursive` (default
-  scope of the search box), `renderer` (GPU or software adapter, as far as GPUI allows choosing it; otherwise
-  report back).
 - **o. Consistency audit** (after p, as the very last step; read-only): a table of every command and where it is reachable (menu bar, context
   menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
   a suggestion. Shown to the user; the gaps are closed after the user has seen it.

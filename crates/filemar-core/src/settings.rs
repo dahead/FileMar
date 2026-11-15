@@ -153,6 +153,8 @@ pub struct Settings {
     pub theme: Theme,
     /// "" = follow the operating system.
     pub language: String,
+    /// No UI and no effect: GPUI picks the graphics adapter itself (wgpu on Linux, the first Direct3D 11
+    /// adapter on Windows) and offers no choice.
     pub renderer: RendererChoice,
     pub reduce_motion: ReduceMotion,
     pub show_hidden: bool,
@@ -165,6 +167,7 @@ pub struct Settings {
     /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
     pub icon_sizes: IconSizes,
     pub always_show_menu: bool,
+    /// The tab bar stays in full screen (F11).
     pub fullscreen_show_tabs: bool,
 
     // File list
@@ -178,6 +181,7 @@ pub struct Settings {
     /// Last view chosen per folder (path key -> view).
     pub folder_views: BTreeMap<String, ViewMode>,
     pub folder_colors: FolderColors,
+    /// The search box of a new tab searches subfolders instead of filtering the folder.
     pub search_recursive: bool,
     /// Rows scrolled per mouse wheel notch (1–10).
     pub scroll_lines: u32,
