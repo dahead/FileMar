@@ -31,6 +31,9 @@ pub enum Glyph {
     /// Arrows up and down (previous / next difference).
     ArrowUp,
     ArrowDown,
+    /// Arrows right and left (copy the differences to the other list).
+    ArrowRight,
+    ArrowLeft,
 }
 
 /// The glyph as a 16 × 16 element (`filled`: the "on" state of star and eye).
@@ -156,6 +159,14 @@ pub fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
         Glyph::ArrowDown => {
             p.line((0.0, -6.0), (0.0, 6.0));
             p.polyline(&[(-4.5, 1.5), (0.0, 6.0), (4.5, 1.5)]);
+        }
+        Glyph::ArrowRight => {
+            p.line((-6.0, 0.0), (6.0, 0.0));
+            p.polyline(&[(1.5, -4.5), (6.0, 0.0), (1.5, 4.5)]);
+        }
+        Glyph::ArrowLeft => {
+            p.line((-6.0, 0.0), (6.0, 0.0));
+            p.polyline(&[(-1.5, -4.5), (-6.0, 0.0), (-1.5, 4.5)]);
         }
     }
 }

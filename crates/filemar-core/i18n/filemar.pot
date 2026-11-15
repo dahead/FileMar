@@ -222,6 +222,12 @@ msgstr ""
 msgid "cmd.connect_server"
 msgstr ""
 
+msgid "cmd.copy_differences_left"
+msgstr ""
+
+msgid "cmd.copy_differences_right"
+msgstr ""
+
 msgid "cmd.copy_name"
 msgstr ""
 

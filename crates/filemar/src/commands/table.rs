@@ -91,6 +91,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::SelectDifferences, Edit, 4, tr_mark!("cmd.select_differences"), None, true),
     c(Cmd::GoToDifference(true), Edit, 4, tr_mark!("cmd.next_difference"), key(Key::F9), true),
     c(Cmd::GoToDifference(false), Edit, 4, tr_mark!("cmd.previous_difference"), shift(Key::F9), true),
+    c(Cmd::CopyDifferences(true), Edit, 4, tr_mark!("cmd.copy_differences_right"), None, true),
+    c(Cmd::CopyDifferences(false), Edit, 4, tr_mark!("cmd.copy_differences_left"), None, true),
     sub(Cmd::FolderColor(0), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.red"), true),
     sub(Cmd::FolderColor(1), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.orange"), true),
     sub(Cmd::FolderColor(2), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.yellow"), true),

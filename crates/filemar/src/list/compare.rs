@@ -181,6 +181,13 @@ impl FileList {
         }
     }
 
+    /// Paths of the shown items worth copying to the other side (only here, newer, different).
+    pub fn difference_paths(&self) -> Vec<std::path::PathBuf> {
+        let Some(marks) = self.marks() else { return Vec::new() };
+        let differs = |i: &u32| marks.get(*i as usize).is_some_and(|k| k.differs());
+        self.view.iter().copied().filter(differs).map(|i| self.item_path(i as usize)).collect()
+    }
+
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
     pub fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };

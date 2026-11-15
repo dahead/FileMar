@@ -272,11 +272,24 @@ impl Root {
     pub fn transfer_selection_to(&mut self, kind: OpKind, target: PathBuf, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        let paths = list.selected_paths();
+        let (paths, read_only) = (list.selected_paths(), list.is_read_only());
+        self.transfer_paths_to(kind, paths, read_only, target, cx);
+    }
+
+    /// Copies or moves `paths` into `target`; from a read-only folder (an archive) they are extracted first and
+    /// only copied.
+    pub(super) fn transfer_paths_to(
+        &mut self,
+        kind: OpKind,
+        paths: Vec<PathBuf>,
+        read_only: bool,
+        target: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
         if paths.is_empty() || crate::archive::in_archive(&target) {
             return;
         }
-        if list.is_read_only() {
+        if read_only {
             if kind == OpKind::Copy {
                 // Extracted first, then copied (like a drop of ZIP items).
                 let items = paths;

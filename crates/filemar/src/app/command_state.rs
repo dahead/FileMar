@@ -14,6 +14,7 @@ impl Root {
             .or_else(|| self.trash_command_enabled(cmd, cx))
             .or_else(|| self.preview_command_enabled(cmd, cx))
             .or_else(|| self.list_command_enabled(cmd, cx))
+            .or_else(|| self.compare_command_enabled(cmd, cx))
         {
             return on;
         }

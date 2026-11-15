@@ -1,6 +1,7 @@
 //! The compare bar: while the two lists are compared it slides open below the command bar with one chip per mark
 //! (its color, symbol and count; a click shows only those items in the focused list), a chip that hides the same
-//! items, buttons to the previous / next difference, the compare mode (View → Compare by ▸), while files are compared byte by byte how far it is with an × that
+//! items, buttons to the previous / next difference and to copy the differences to the right / left list, the compare
+//! mode (View → Compare by ▸), while files are compared byte by byte how far it is with an × that
 //! stops it, and an × that ends comparing.
 
 use super::Root;
@@ -75,8 +76,16 @@ impl Root {
                 .on_click(move |_, _, cx| target.update(cx, |l, cx| l.set_compare_show(hide, cx)))
                 .child(filemar_core::tf!("list.compare_hide_same", c.same)),
         );
-        for (id, glyph, next) in [("compare_prev", Glyph::ArrowUp, false), ("compare_next", Glyph::ArrowDown, true)] {
-            let cmd = Cmd::GoToDifference(next);
+        let buttons = [
+            ("compare_prev", Glyph::ArrowUp, Cmd::GoToDifference(false)),
+            ("compare_next", Glyph::ArrowDown, Cmd::GoToDifference(true)),
+            ("compare_copy_right", Glyph::ArrowRight, Cmd::CopyDifferences(true)),
+            ("compare_copy_left", Glyph::ArrowLeft, Cmd::CopyDifferences(false)),
+        ];
+        for (id, glyph, cmd) in buttons {
+            if id == "compare_copy_right" {
+                row = row.child(toolbar::divider(p));
+            }
             let item = Item::icon(id, glyph)
                 .enabled(self.command_enabled(cmd, cx))
                 .tooltip(toolbar::tooltip(Command::get(cmd).text(), Some(cmd)));

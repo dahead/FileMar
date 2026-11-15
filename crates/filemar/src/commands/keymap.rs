@@ -223,19 +223,20 @@ mod tests {
             GroupBy::Changed,
         ];
         let colors = (0..=8).chain([super::super::NO_FOLDER_COLOR]);
-        let all: Vec<Cmd> = views
-            .into_iter()
-            .map(Cmd::View)
-            .chain(Theme::ALL.into_iter().map(Cmd::Theme))
-            .chain(keys.into_iter().map(Cmd::SortBy))
-            .chain(groups.into_iter().map(Cmd::GroupBy))
-            .chain([CompareMode::Fast, CompareMode::Content, CompareMode::Size].map(Cmd::CompareMode))
-            .chain(
-                [true, false].into_iter().flat_map(|b| [Cmd::Zoom(b), Cmd::SortDescending(b), Cmd::GoToDifference(b)]),
-            )
-            .chain(colors.map(Cmd::FolderColor))
-            .chain((1..=9).map(Cmd::SwitchTab))
-            .collect();
+        let all: Vec<Cmd> =
+            views
+                .into_iter()
+                .map(Cmd::View)
+                .chain(Theme::ALL.into_iter().map(Cmd::Theme))
+                .chain(keys.into_iter().map(Cmd::SortBy))
+                .chain(groups.into_iter().map(Cmd::GroupBy))
+                .chain([CompareMode::Fast, CompareMode::Content, CompareMode::Size].map(Cmd::CompareMode))
+                .chain([true, false].into_iter().flat_map(|b| {
+                    [Cmd::Zoom(b), Cmd::SortDescending(b), Cmd::GoToDifference(b), Cmd::CopyDifferences(b)]
+                }))
+                .chain(colors.map(Cmd::FolderColor))
+                .chain((1..=9).map(Cmd::SwitchTab))
+                .collect();
         for cmd in all {
             assert!(index(cmd).is_some(), "{cmd:?} is not in the command table");
         }

@@ -4,7 +4,8 @@
 
 use super::Root;
 use super::compare_work::{ContentCache, Job, Progress};
-use crate::list::ListingStamp;
+use crate::commands::Cmd;
+use crate::list::{FileList, ListingStamp};
 use crate::shared::Shared;
 use filemar_core::compare::{CompareOptions, Comparison};
 use filemar_core::control::Control;
@@ -151,6 +152,39 @@ impl Root {
         for list in self.shown_lists().cloned().collect::<Vec<_>>() {
             list.update(cx, |l, cx| l.set_compare_progress(progress, cx));
         }
+    }
+
+    /// The two lists while comparing: (left = the tab's list, right = the second list).
+    fn compared_lists(&self) -> Option<(gpui::Entity<FileList>, gpui::Entity<FileList>)> {
+        let second = self.second.as_ref().filter(|_| self.compare.on)?;
+        Some((self.tabs.active_list()?.clone(), second.list.clone()))
+    }
+
+    /// Copy differences → / ←: enabled while comparing, the source has differences and the target takes files.
+    pub(super) fn compare_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+        let Cmd::CopyDifferences(to_right) = cmd else { return None };
+        let Some((left, right)) = self.compared_lists() else { return Some(false) };
+        let (from, to) = if to_right { (left, right) } else { (right, left) };
+        let differs = from.read(cx).compare_totals().is_some_and(|c| c.only_here + c.newer + c.different > 0);
+        let to = to.read(cx);
+        Some(differs && to.plain_folder().is_some() && !to.is_read_only())
+    }
+
+    /// Copies what differs (only here, newer, different; folders only here as a whole) from one list into the
+    /// other's folder – `to_right` from the tab's list into the second list. A normal copy: progress, the conflicts
+    /// (the files that are older or different over there) asked, undo.
+    pub(super) fn copy_differences(&mut self, to_right: bool, cx: &mut Context<Self>) {
+        if self.compare_command_enabled(Cmd::CopyDifferences(to_right), cx) != Some(true) {
+            return;
+        }
+        let Some((left, right)) = self.compared_lists() else { return };
+        let (from, to) = if to_right { (left, right) } else { (right, left) };
+        let Some(target) = to.read(cx).plain_folder().map(std::path::Path::to_path_buf) else { return };
+        let (paths, read_only) = {
+            let from = from.read(cx);
+            (from.difference_paths(), from.is_read_only())
+        };
+        self.transfer_paths_to(filemar_core::file_ops::OpKind::Copy, paths, read_only, target, cx);
     }
 
     /// The × of the progress chip: the byte comparison stops, the times decide for the files left (until the lists

@@ -222,6 +222,12 @@ msgstr "In ZIP komprimieren"
 msgid "cmd.connect_server"
 msgstr "Mit Server verbinden …"
 
+msgid "cmd.copy_differences_left"
+msgstr "Unterschiede in die linke Liste kopieren"
+
+msgid "cmd.copy_differences_right"
+msgstr "Unterschiede in die rechte Liste kopieren"
+
 msgid "cmd.copy_name"
 msgstr "Namen kopieren"
 

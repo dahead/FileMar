@@ -78,6 +78,8 @@ pub enum Cmd {
     SelectDifferences,
     /// The next / previous item that differs from the other list (`true` = next).
     GoToDifference(bool),
+    /// Copy what differs into the other list's folder (`true`: from the left list to the right one).
+    CopyDifferences(bool),
     CopyPath,
     /// The names of the selected items (or of the shown folder) to the clipboard.
     CopyName,
