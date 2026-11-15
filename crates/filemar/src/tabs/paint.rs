@@ -71,16 +71,16 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
             .border_l_1()
             .border_r_1()
             .border_color(p.divider)
-            // A bar along the left edge in the group color (accent outside groups): active at a glance, membership
-            // too. It stays clear of the rounded corner above and keeps the same distance from the bottom.
+            // A bar along the top edge in the group color (accent outside groups), like Firefox: the active tab
+            // stands out at a glance, its membership too. It stays clear of the rounded corners.
             .child(
                 div()
                     .absolute()
-                    .left_0()
-                    .top(px(r))
-                    .bottom(px(r))
-                    .w(px(m::TAB_ACTIVE_BAR))
-                    .rounded(px(m::TAB_ACTIVE_BAR / 2.0))
+                    .top_0()
+                    .left(px(r))
+                    .right(px(r))
+                    .h(px(m::TAB_ACTIVE_BAR))
+                    .rounded_b(px(m::TAB_ACTIVE_BAR / 2.0))
                     .bg(look.group.unwrap_or(p.accent)),
             );
     } else if look.hovered {
@@ -112,6 +112,7 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .text_color(if look.active { p.text } else { p.text_secondary })
+                        .when(look.active, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
                         .child(look.title.clone()),
                 )
             },

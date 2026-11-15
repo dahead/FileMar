@@ -224,10 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **m. List all tabs and the tab bar**: the menu shows each group as a header (group color and name) with its tabs
-  indented below, all texts aligned, no tab twice; the active tab gets an accent bar and bold text instead of a
-  check mark. In the tab bar every member tab carries a continuous line in its group color, and the active tab is
-  clearly highlighted.
 - **n. Implement the dead settings**: `fullscreen_show_tabs` (tab bar in full screen), `search_recursive` (default
   scope of the search box), `renderer` (GPU or software adapter, as far as GPUI allows choosing it; otherwise
   report back).

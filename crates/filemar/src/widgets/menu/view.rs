@@ -70,29 +70,46 @@ impl PopupMenu {
                    check: Option<bool>,
                    enabled: bool,
                    dot: Option<Rgba>,
-                   bold: bool| {
+                   (bold, indent, current): (bool, bool, bool)| {
             div()
                 .id(i)
+                .relative()
                 .flex()
                 .items_center()
                 .h(px(m::MENU_ITEM_HEIGHT))
                 .px(px(8.0))
+                .when(indent, |d| d.pl(px(8.0 + m::MENU_INDENT)))
                 .gap(px(8.0))
                 .rounded(px(m::RADIUS_CONTROL as f32))
+                .when(current, |d| {
+                    d.bg(mix(p.popup, p.text, 0.05)).child(
+                        div().absolute().left_0().top(px(6.0)).bottom(px(6.0)).w(px(3.0)).rounded(px(1.5)).bg(p.accent),
+                    )
+                })
                 .when(hovered && enabled, |d| d.bg(mix(p.popup, p.text, 0.08)))
                 .when(!enabled, |d| d.text_color(p.text_tertiary))
                 .when(checks, |d| {
                     d.child(div().flex_none().w(px(14.0)).child(if check == Some(true) { "✓" } else { "" }))
                 })
                 .when(dots, |d| d.child(div().flex_none().size(px(10.0)).rounded_full().when_some(dot, |d, c| d.bg(c))))
-                .child(div().flex_1().whitespace_nowrap().when(bold, |d| d.font_weight(FontWeight::BOLD)).child(label))
+                .child(
+                    div()
+                        .flex_1()
+                        .whitespace_nowrap()
+                        .when(bold, |d| d.font_weight(FontWeight::BOLD))
+                        .when(current, |d| d.font_weight(FontWeight::SEMIBOLD))
+                        .child(label),
+                )
                 .children(right.map(|r| div().pl(px(24.0)).text_color(p.text_secondary).child(r)))
         };
         match entry {
             MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
-            MenuEntry::Item { label, shortcut, checked, enabled, dot, middle, bold, tooltip, .. } => {
+            MenuEntry::Header { label, color } => header(label.clone(), *color, i > 0, p),
+            MenuEntry::Item {
+                label, shortcut, checked, enabled, dot, middle, bold, tooltip, indent, current, ..
+            } => {
                 let (middle, tooltip) = (middle.clone(), tooltip.clone());
-                row(label.clone(), shortcut.clone(), *checked, *enabled, *dot, *bold)
+                row(label.clone(), shortcut.clone(), *checked, *enabled, *dot, (*bold, *indent, *current))
                     .on_hover(cx.listener(move |this, over: &bool, window, cx| {
                         if *over {
                             this.hover(i, window, cx);
@@ -113,7 +130,7 @@ impl PopupMenu {
             }
             MenuEntry::Submenu { label, .. } => {
                 let sub = self.sub.as_ref().filter(|(s, _)| *s == i).map(|(_, menu)| menu.clone());
-                row(label.clone(), Some("›".into()), None, true, None, false)
+                row(label.clone(), Some("›".into()), None, true, None, (false, false, false))
                     .relative()
                     .on_hover(cx.listener(move |this, over: &bool, window, cx| {
                         if *over {
@@ -135,6 +152,37 @@ impl PopupMenu {
             }
         }
     }
+}
+
+/// A header row: the label on a chip in `color` (tab groups), else in small secondary text; `gap`: space above it.
+fn header(label: SharedString, color: Option<Rgba>, gap: bool, p: &Palette) -> AnyElement {
+    let title = match color {
+        Some(c) => {
+            // Dark text on light colors (yellow), white on the others – like the group chips of the tab bar.
+            let luma = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+            let text: Rgba = if luma > 0.65 { gpui::rgb(0x1A1A1A) } else { gpui::white().into() };
+            div()
+                .flex()
+                .items_center()
+                .h(px(m::GROUP_CHIP_HEIGHT))
+                .px(px(m::GROUP_CHIP_PAD))
+                .rounded_full()
+                .bg(c)
+                .text_color(text)
+                .text_size(px(m::FONT_SMALL))
+                .whitespace_nowrap()
+                .child(label)
+        }
+        None => div().text_color(p.text_secondary).text_size(px(m::FONT_SMALL)).whitespace_nowrap().child(label),
+    };
+    div()
+        .flex()
+        .items_center()
+        .h(px(m::MENU_ITEM_HEIGHT))
+        .px(px(4.0))
+        .when(gap, |d| d.mt(px(4.0)))
+        .child(title)
+        .into_any_element()
 }
 
 /// Shows `menu` at window position `at` above everything else (snapped into the window).

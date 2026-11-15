@@ -1,4 +1,4 @@
-//! Menu entries: items with label, shortcut, check mark, colored dot and tooltip, submenus and separators.
+//! Menu entries: items with label, shortcut, check mark, colored dot and tooltip, submenus, headers and separators.
 
 use gpui::{App, Rgba, SharedString, Window};
 use std::rc::Rc;
@@ -22,6 +22,15 @@ pub enum MenuEntry {
         bold: bool,
         /// Shown on hover (the tab list shows each tab's folder).
         tooltip: Option<SharedString>,
+        /// Starts one step in, below a [`MenuEntry::Header`] (the tabs of a group).
+        indent: bool,
+        /// The current one of a list (the active tab): an accent bar at its left edge and bold text.
+        current: bool,
+    },
+    /// A title over the entries that follow, not choosable; `color` shows it as a colored chip (tab groups).
+    Header {
+        label: SharedString,
+        color: Option<Rgba>,
     },
     Submenu {
         label: SharedString,
@@ -43,7 +52,25 @@ impl MenuEntry {
             middle: None,
             bold: false,
             tooltip: None,
+            indent: false,
+            current: false,
         }
+    }
+
+    /// Indents the entry one step (below a header).
+    pub fn indented(mut self) -> Self {
+        if let MenuEntry::Item { indent, .. } = &mut self {
+            *indent = true;
+        }
+        self
+    }
+
+    /// Marks the entry as the current one of a list (accent bar, bold text) instead of a check mark.
+    pub fn current(mut self, on: bool) -> Self {
+        if let MenuEntry::Item { current, .. } = &mut self {
+            *current = on;
+        }
+        self
     }
 
     /// A tooltip shown on hover.
@@ -103,7 +130,7 @@ impl MenuEntry {
         match self {
             MenuEntry::Item { enabled, .. } => *enabled,
             MenuEntry::Submenu { .. } => true,
-            MenuEntry::Separator => false,
+            MenuEntry::Separator | MenuEntry::Header { .. } => false,
         }
     }
 }
@@ -111,17 +138,22 @@ impl MenuEntry {
 /// A copy of an entry that shares its action.
 pub(super) fn shallow_copy(e: &MenuEntry) -> MenuEntry {
     match e {
-        MenuEntry::Item { label, shortcut, checked, enabled, action, dot, middle, bold, tooltip } => MenuEntry::Item {
-            label: label.clone(),
-            shortcut: shortcut.clone(),
-            checked: *checked,
-            enabled: *enabled,
-            action: action.clone(),
-            dot: *dot,
-            middle: middle.clone(),
-            bold: *bold,
-            tooltip: tooltip.clone(),
-        },
+        MenuEntry::Item { label, shortcut, checked, enabled, action, dot, middle, bold, tooltip, indent, current } => {
+            MenuEntry::Item {
+                label: label.clone(),
+                shortcut: shortcut.clone(),
+                checked: *checked,
+                enabled: *enabled,
+                action: action.clone(),
+                dot: *dot,
+                middle: middle.clone(),
+                bold: *bold,
+                tooltip: tooltip.clone(),
+                indent: *indent,
+                current: *current,
+            }
+        }
+        MenuEntry::Header { label, color } => MenuEntry::Header { label: label.clone(), color: *color },
         MenuEntry::Submenu { label, entries } => {
             MenuEntry::Submenu { label: label.clone(), entries: entries.iter().map(shallow_copy).collect() }
         }

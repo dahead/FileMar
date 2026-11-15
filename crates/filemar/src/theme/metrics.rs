@@ -19,6 +19,8 @@ pub const STATUS_BAR_HEIGHT: f32 = 26.0;
 pub const CONTROL_HEIGHT: f32 = 32.0;
 /// Menu entries.
 pub const MENU_ITEM_HEIGHT: f32 = 28.0;
+/// How far an indented menu entry (below a header) starts in.
+pub const MENU_INDENT: f32 = 16.0;
 pub const MENU_MIN_WIDTH: f32 = 220.0;
 
 /// Buttons, text fields, list highlights.
@@ -103,7 +105,7 @@ pub const TAB_MIN_WIDTH: f32 = 100.0;
 /// Below this width only the active tab shows its close button.
 pub const TAB_CLOSE_MIN_WIDTH: f32 = 96.0;
 pub const TAB_RADIUS: u8 = 8;
-/// Width of the bright bar along the left edge of the active tab.
+/// Height of the bright bar along the top edge of the active tab.
 pub const TAB_ACTIVE_BAR: f32 = 3.0;
 /// Opacity of the group color behind an inactive member tab.
 pub const TAB_GROUP_TINT: f32 = 0.10;
@@ -118,7 +120,7 @@ pub const GROUP_CHIP_HEIGHT: f32 = 22.0;
 pub const GROUP_CHIP_PAD: f32 = 9.0;
 /// Chip of an unnamed group (a colored dot).
 pub const GROUP_CHIP_DOT: f32 = 22.0;
-pub const GROUP_LINE: f32 = 2.0;
+pub const GROUP_LINE: f32 = 3.0;
 /// Space between a group chip and its neighbors.
 pub const GROUP_CHIP_MARGIN: f32 = 4.0;
 /// Dragging a tab this far above or below the tab bar detaches it (new window or another window).
