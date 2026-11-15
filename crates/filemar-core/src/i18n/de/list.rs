@@ -161,5 +161,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Close", "Schließen"),
     ("No preview for this file type", "Keine Vorschau für diesen Dateityp"),
     ("Cannot read the file: {}", "Die Datei kann nicht gelesen werden: {}"),
+    ("Not a regular file", "Keine normale Datei"),
     ("Only the beginning of the file is shown.", "Nur der Anfang der Datei wird angezeigt."),
 ];
