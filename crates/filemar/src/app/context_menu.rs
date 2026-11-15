@@ -161,13 +161,7 @@ impl Root {
             Cmd::Undo => self.can_undo(),
             Cmd::Redo => self.can_redo(),
             Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::Rename => list.has_selection() && !read_only,
-            Cmd::Paste
-            | Cmd::PasteAsLink
-            | Cmd::PasteAsHardLink
-            | Cmd::NewFolder
-            | Cmd::NewTextDocument
-            | Cmd::FolderColor(_)
-            | Cmd::PasteIntoFolder
+            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::FolderColor(_) | Cmd::PasteIntoFolder
                 if read_only =>
             {
                 false
@@ -199,8 +193,7 @@ impl MenuBuilder<'_> {
             self.entry(2, Cmd::Properties);
             return;
         }
-        let (folders, count, files, zips) =
-            (list.selected_folders(), list.selected_count(), list.selected_files(), list.selected_archives());
+        let (folders, count, zips) = (list.selected_folders(), list.selected_count(), list.selected_archives());
         // The double click action, in bold (Explorer).
         if Command::get(Cmd::Open).shown() {
             self.separator_for(0);
@@ -225,10 +218,7 @@ impl MenuBuilder<'_> {
             self.entry(1, Cmd::PasteIntoFolder);
         }
         self.entry(1, Cmd::CopyPath);
-        self.submenu(1, tr_mark!("Copy path as"));
-        if files > 0 {
-            self.entry(1, Cmd::CopyHash);
-        }
+        self.entry(1, Cmd::CopyName);
         self.entry(2, Cmd::Rename);
         self.entry(2, Cmd::Delete);
         if zips > 0 {
@@ -317,10 +307,9 @@ impl MenuBuilder<'_> {
         self.submenu(0, tr_mark!("Sort by"));
         self.entry(0, Cmd::Refresh);
         self.entry(1, Cmd::Paste);
-        self.submenu(1, tr_mark!("Paste special"));
         self.submenu_of(1, tr_mark!("New"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(1, Cmd::CopyPath);
-        self.submenu(1, tr_mark!("Copy path as"));
+        self.entry(1, Cmd::CopyName);
         self.entry(2, Cmd::ToggleFavorite);
         self.entry(2, Cmd::OpenInSystemFileManager);
         self.entry(2, Cmd::OpenInTerminal);

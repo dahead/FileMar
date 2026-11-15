@@ -9,7 +9,6 @@ use crate::commands::{Cmd, Command};
 use crate::ops::{self, clip::CutMark};
 use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
-use filemar_core::file_ops::links::LinkKind;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use filemar_core::tr_mark;
@@ -78,13 +77,7 @@ impl Root {
 
     /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder); with `link` as links to
     /// them instead of copies ("Paste as link").
-    pub(super) fn paste(
-        &mut self,
-        into: Option<PathBuf>,
-        link: Option<LinkKind>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn paste(&mut self, into: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         if self.fops.clip_reading {
             return;
         }
@@ -105,11 +98,8 @@ impl Root {
             let _ = root.update(cx, |root, cx| {
                 root.fops.clip_reading = false;
                 match files {
-                    Ok(Some(files)) if !files.paths.is_empty() => match link {
-                        Some(kind) => root.make_links(kind, files.paths, target, cx),
-                        None => root.paste_files(files, target, cx),
-                    },
-                    Ok(_) if !paste_into && link.is_none() && root.paste_content(cx) => {}
+                    Ok(Some(files)) if !files.paths.is_empty() => root.paste_files(files, target, cx),
+                    Ok(_) if !paste_into && root.paste_content(cx) => {}
                     Ok(_) => root.show_message(t("There are no files on the clipboard").to_owned(), true, cx),
                     Err(e) => root.show_message(tf!("Could not read the clipboard: {}", e), true, cx),
                 }
@@ -146,10 +136,10 @@ impl Root {
         true
     }
 
-    /// Links of `kind` to `sources` in `target`, as a job of the operations panel; the new links can be undone like
+    /// Symbolic links to `sources` in `target`, as a job of the operations panel; the new links can be undone like
     /// a copy.
-    pub fn make_links(&mut self, kind: LinkKind, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
-        let spec = ops::JobSpec::Links { sources, target, names: Vec::new(), kind };
+    pub fn make_links(&mut self, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
+        let spec = ops::JobSpec::Links { sources, target, names: Vec::new() };
         ops::start_job(spec, filemar_core::file_ops::ConflictPolicy::Ask, &self.id, cx);
     }
 

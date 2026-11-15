@@ -3,7 +3,7 @@
 
 use super::look::Icon;
 use filemar_core::archive::{self, ArchiveFormat};
-use filemar_core::file_ops::links::{LinkKind, links_job};
+use filemar_core::file_ops::links::links_job;
 use filemar_core::file_ops::{self, Job, OpContext, OpKind, OpRequest};
 use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
@@ -21,8 +21,8 @@ pub enum JobSpec {
     Compress { sources: Vec<PathBuf>, target: PathBuf, format: ArchiveFormat, level: Option<u32> },
     /// The archives into `target`, or (`None`) each into a new folder next to it.
     Extract { archives: Vec<PathBuf>, target: Option<PathBuf> },
-    /// Links of `kind` to `sources` in `target`, named `names[i]` (empty: the sources' names).
-    Links { sources: Vec<PathBuf>, target: PathBuf, names: Vec<String>, kind: LinkKind },
+    /// Symbolic links to `sources` in `target`, named `names[i]` (empty: the sources' names).
+    Links { sources: Vec<PathBuf>, target: PathBuf, names: Vec<String> },
     /// Restores the trash items with these ids.
     Restore { ids: Vec<std::ffi::OsString> },
     /// Deletes everything in the trash for good.
@@ -78,9 +78,9 @@ impl JobSpec {
                     archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref())
                 })
             }
-            JobSpec::Links { sources, target, names, kind } => Job::spawn("Links", move |_, p| {
+            JobSpec::Links { sources, target, names } => Job::spawn("Links", move |_, p| {
                 let symlink = |source: &Path, link: &Path| platform.create_symlink(source, link);
-                links_job(&sources, &target, &names, kind, &symlink, p)
+                links_job(&sources, &target, &names, &symlink, p)
             }),
             JobSpec::Restore { ids } => {
                 Job::spawn(tr_mark!("Restore"), move |c, p| super::trash_jobs::restore(&ids, platform, c, p))

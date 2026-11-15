@@ -36,7 +36,6 @@ mod runner;
 mod shared;
 mod sidebar;
 mod tabs;
-mod tasks;
 mod terminal;
 mod theme;
 mod toolbar;

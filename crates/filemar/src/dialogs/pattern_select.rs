@@ -1,6 +1,6 @@
-//! "Select by pattern …" / "Deselect by pattern …": a name pattern (`*.jpg; *.png`) for the active list. While
-//! typing the dialog says how many shown items match; the button names the action and the count, and stays
-//! disabled (with the reason next to the field) while nothing matches.
+//! "Select by pattern …": a name pattern (`*.jpg; *.png`) for the active list, and whether the matching items are
+//! selected or deselected. While typing the dialog says how many shown items match; the button names the action and
+//! the count, and stays disabled (with the reason next to the field) while nothing matches.
 
 use crate::list::FileList;
 use crate::shared::Shared;
@@ -16,7 +16,7 @@ use gpui::{
 /// The dialog's answer.
 pub enum PatternEvent {
     Cancel,
-    /// Apply `pattern` (select or deselect, as the dialog was opened).
+    /// Apply `pattern` (select, or deselect with `select = false`).
     Apply {
         pattern: String,
         select: bool,
@@ -40,8 +40,9 @@ impl Focusable for PatternSelect {
 }
 
 impl PatternSelect {
-    /// `last` is the pattern used last in this window (preselected, so Enter repeats it).
-    pub fn new(list: Entity<FileList>, select: bool, last: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// `last` is the pattern used last in this window (preselected, so Enter repeats it); the dialog starts with
+    /// "Select".
+    pub fn new(list: Entity<FileList>, last: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder("*.jpg; *.png");
             input.set_text(last, cx);
@@ -55,7 +56,7 @@ impl PatternSelect {
             _ => {}
         })
         .detach();
-        let mut this = Self { list, select, input, matches: None };
+        let mut this = Self { list, select: true, input, matches: None };
         this.count(cx);
         this
     }
@@ -89,8 +90,7 @@ impl PatternSelect {
 impl Render for PatternSelect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        let (title, action) =
-            if self.select { (t("Select by pattern"), t("Select")) } else { (t("Deselect by pattern"), t("Deselect")) };
+        let action = if self.select { t("Select") } else { t("Deselect") };
         let label = match self.matches {
             Some(n) if n > 0 => format!("{action} ({n})"),
             _ => action.to_owned(),
@@ -102,6 +102,19 @@ impl Render for PatternSelect {
         };
         let cancel = widgets::button("pattern_cancel", t("Cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PatternEvent::Cancel)));
+        let this = cx.entity().downgrade();
+        let mode = controls::radio_group(
+            "pattern_mode",
+            self.select,
+            &[(true, t("Select")), (false, t("Deselect"))],
+            p,
+            move |select, _, cx| {
+                let _ = this.update(cx, |d, cx| {
+                    d.select = select;
+                    cx.notify();
+                });
+            },
+        );
         let status_color = if self.matches == Some(0) { controls::error_color(p) } else { p.text_secondary };
         modal::dialog_frame(m::CONFIRM_WIDTH, p)
             .id("pattern_select")
@@ -111,10 +124,11 @@ impl Render for PatternSelect {
                     cx.emit(PatternEvent::Cancel);
                 }
             }))
-            .child(controls::heading(title, m::FONT_HEADING))
+            .child(controls::heading(t("Select by pattern"), m::FONT_HEADING))
             .child(div().mt(px(12.0)).mb(px(4.0)).child(t("Names matching")))
             .child(widgets::text_field(&self.input, p, window, cx))
             .child(div().mt(px(6.0)).text_size(px(m::FONT_SMALL)).text_color(status_color).child(self.status()))
+            .child(div().mt(px(10.0)).child(mode))
             .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))
     }
 }

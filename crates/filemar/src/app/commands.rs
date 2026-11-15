@@ -120,8 +120,6 @@ impl Root {
             | Cmd::Copy
             | Cmd::Paste
             | Cmd::PasteIntoFolder
-            | Cmd::PasteAsLink
-            | Cmd::PasteAsHardLink
             | Cmd::ExtractHere
             | Cmd::ExtractTo
             | Cmd::CompressToZip
@@ -183,9 +181,7 @@ impl Root {
                 }
             }
             Cmd::RenameMultiple => self.batch_rename_selected(window, cx),
-            Cmd::SelectByPattern | Cmd::DeselectByPattern => {
-                self.open_pattern_select(cmd == Cmd::SelectByPattern, window, cx);
-            }
+            Cmd::SelectByPattern => self.open_pattern_select(window, cx),
             Cmd::Rename if list.is_some_and(|l| l.read(cx).selected_count() > 1) => {
                 self.batch_rename_selected(window, cx);
             }

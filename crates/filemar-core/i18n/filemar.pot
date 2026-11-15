@@ -218,9 +218,6 @@ msgstr ""
 msgid "Calculate folder sizes"
 msgstr ""
 
-msgid "Calculating {} …"
-msgstr ""
-
 msgid "Cancel"
 msgstr ""
 
@@ -231,9 +228,6 @@ msgid "Cancel and quit"
 msgstr ""
 
 msgid "Cancelled"
-msgstr ""
-
-msgid "Cancelling …"
 msgstr ""
 
 msgid "Cannot change the bookmarks: {}"
@@ -294,9 +288,6 @@ msgid "Cannot read the folder: {}"
 msgstr ""
 
 msgid "Cannot read this folder: {}"
-msgstr ""
-
-msgid "Cannot read “{}”: {}"
 msgstr ""
 
 msgid "Cannot remove {}: {}"
@@ -515,13 +506,10 @@ msgstr ""
 msgid "Copy all errors"
 msgstr ""
 
-msgid "Copy hash"
+msgid "Copy name"
 msgstr ""
 
 msgid "Copy path"
-msgstr ""
-
-msgid "Copy path as"
 msgstr ""
 
 msgid "Copy the errors to the clipboard"
@@ -704,12 +692,6 @@ msgstr ""
 msgid "Deselect"
 msgstr ""
 
-msgid "Deselect by pattern"
-msgstr ""
-
-msgid "Deselect by pattern …"
-msgstr ""
-
 msgid "Details"
 msgstr ""
 
@@ -890,9 +872,6 @@ msgstr ""
 msgid "File"
 msgstr ""
 
-msgid "File URI"
-msgstr ""
-
 msgid "File contents"
 msgstr ""
 
@@ -940,16 +919,10 @@ msgstr ""
 msgid "Folder color"
 msgstr ""
 
-msgid "Folder path"
-msgstr ""
-
 msgid "Folders"
 msgstr ""
 
 msgid "Folders and drives open in filemar instead of the system's file manager. Can be undone at any time."
-msgstr ""
-
-msgid "Folders cannot be hard-linked"
 msgstr ""
 
 msgid "Folders keep the view you chose there last."
@@ -1046,9 +1019,6 @@ msgid "Hide; the operation goes on"
 msgstr ""
 
 msgid "Hide; the operations go on"
-msgstr ""
-
-msgid "Hide; the task goes on"
 msgstr ""
 
 msgid "Home"
@@ -1510,9 +1480,6 @@ msgstr ""
 msgid "No write permission in the program folder: {}"
 msgstr ""
 
-msgid "None of the {} files could be read"
-msgstr ""
-
 msgid "Not a file or folder – not stored"
 msgstr ""
 
@@ -1696,16 +1663,7 @@ msgstr ""
 msgid "Paste a hash to compare"
 msgstr ""
 
-msgid "Paste as hard link"
-msgstr ""
-
-msgid "Paste as link"
-msgstr ""
-
 msgid "Paste into folder"
-msgstr ""
-
-msgid "Paste special"
 msgstr ""
 
 msgid "Pasted image.bmp"
@@ -1739,9 +1697,6 @@ msgid "Pasted text.txt"
 msgstr ""
 
 msgid "Path"
-msgstr ""
-
-msgid "Path with forward slashes"
 msgstr ""
 
 msgid "Paths need no quotes; environment variables are expanded."
@@ -1844,9 +1799,6 @@ msgid "Quick look"
 msgstr ""
 
 msgid "Quit when finished"
-msgstr ""
-
-msgid "Quoted path"
 msgstr ""
 
 msgid "Read"
@@ -2140,6 +2092,9 @@ msgid "Select by pattern …"
 msgstr ""
 
 msgid "Select differences"
+msgstr ""
+
+msgid "Select none"
 msgstr ""
 
 msgid "Separate several patterns with “;”. * stands for any text, ? for one character."
@@ -2882,12 +2837,6 @@ msgstr ""
 msgid "{} can be removed safely now."
 msgstr ""
 
-msgid "{} cancelled"
-msgstr ""
-
-msgid "{} copied"
-msgstr ""
-
 msgid "{} different"
 msgstr ""
 
@@ -2979,22 +2928,10 @@ msgstr ""
 msgid "{} of {} MB"
 msgstr ""
 
-msgid "{} of {} files copied"
-msgstr ""
-
-msgid "{} of {} files copied; {} files could not be read"
-msgstr ""
-
-msgid "{} of {} files copied; “{}” could not be read"
-msgstr ""
-
 msgid "{} of {} items"
 msgstr ""
 
 msgid "{} of {} will be renamed"
-msgstr ""
-
-msgid "{} of {} – {}"
 msgstr ""
 
 msgid "{} older"

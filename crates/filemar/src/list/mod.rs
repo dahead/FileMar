@@ -10,7 +10,6 @@ pub mod budget;
 mod canvas;
 mod columns;
 mod compare;
-mod custom;
 mod details;
 mod drag;
 mod filtering;

@@ -202,7 +202,7 @@ impl Root {
     }
 }
 
-/// Cut (when `movable`), Copy, Paste into (folders), Copy path and Copy path as.
+/// Cut (when `movable`), Copy, Paste into (folders), Copy path and Copy name.
 fn clipboard_entries(m: &mut Entries, path: &Path, folder: bool, movable: bool) {
     let paths = vec![path.to_path_buf()];
     let shown = path.parent().map_or_else(|| path.to_path_buf(), Path::to_path_buf);
@@ -214,22 +214,12 @@ fn clipboard_entries(m: &mut Entries, path: &Path, folder: bool, movable: bool) 
     m.cmd(2, Cmd::Copy, move |root, window, cx| root.put_on_clipboard(p.clone(), false, s.clone(), window, cx));
     if folder {
         let into = path.to_path_buf();
-        m.cmd(2, Cmd::PasteIntoFolder, move |root, window, cx| root.paste(Some(into.clone()), None, window, cx));
+        m.cmd(2, Cmd::PasteIntoFolder, move |root, window, cx| root.paste(Some(into.clone()), window, cx));
     }
     let full = path.to_path_buf();
     m.cmd(2, Cmd::CopyPath, move |_, _, cx| copy_path(&full, PathFormat::Full, cx));
-    let entries = crate::commands::COMMANDS
-        .iter()
-        .filter(|c| c.shown() && c.submenu == Some("Copy path as"))
-        .filter_map(|c| match c.id {
-            Cmd::CopyPathAs(format) => {
-                let target = path.to_path_buf();
-                Some(MenuEntry::item(c.text(), move |_, cx| copy_path(&target, format, cx)))
-            }
-            _ => None,
-        })
-        .collect();
-    m.push(2, MenuEntry::Submenu { label: t("Copy path as").into(), entries });
+    let target = path.to_path_buf();
+    m.cmd(2, Cmd::CopyName, move |_, _, cx| copy_path(&target, PathFormat::Name, cx));
 }
 
 /// Delete: moves the item to the trash (undoable, like Del in the list).

@@ -310,11 +310,11 @@ impl Root {
         );
     }
 
-    /// Edit → Select / Deselect by pattern for the active list; the status bar shows the new selection.
-    pub(super) fn open_pattern_select(&mut self, select: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Edit → Select by pattern (select or deselect) for the active list; the status bar shows the new selection.
+    pub(super) fn open_pattern_select(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let last = self.dialogs.pattern.clone();
-        let dialog = cx.new(|cx| PatternSelect::new(list, select, &last, window, cx));
+        let dialog = cx.new(|cx| PatternSelect::new(list, &last, window, cx));
         self.show_dialog(
             dialog,
             Kind::Other,

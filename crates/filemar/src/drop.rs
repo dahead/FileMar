@@ -268,8 +268,8 @@ pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App
         DropEffect::Move => OpKind::Move,
         DropEffect::Link => {
             let Some(root) = window.root::<crate::app::Root>().flatten() else { return };
-            let (paths, kind) = (drag.paths.to_vec(), filemar_core::file_ops::links::LinkKind::Symbolic);
-            root.update(cx, |root, cx| root.make_links(kind, paths, folder, cx));
+            let paths = drag.paths.to_vec();
+            root.update(cx, |root, cx| root.make_links(paths, folder, cx));
             return;
         }
         DropEffect::None => return,

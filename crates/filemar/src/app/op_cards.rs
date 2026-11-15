@@ -1,5 +1,5 @@
-//! The card stack at the bottom center of the file list: the window's small jobs ("Copy hash", `task_cards.rs`) and
-//! the cards of the file operations this window shows (`crate::ops::card`). From three operations on, one summary
+//! The card stack at the bottom center of the file list: the cards of the file operations this window shows
+//! (`crate::ops::card`). From three operations on, one summary
 //! card stands for them (`4 file operations`, `41 % · 1 waits for a decision · about 1 min left`, the overall bar,
 //! Pause all, ⋯ with Cancel all / Copy all errors / Remove finished, ✕); its chevron folds the single cards out above
 //! it, the height animated. While the pointer is on the stack, finished cards do not go away by themselves.
@@ -32,11 +32,8 @@ impl Root {
     ) -> Option<AnyElement> {
         let reduced = Self::reduced_motion(cx);
         let mut stack = div().flex().flex_col().items_center().gap(px(8.0)).max_w_full();
-        let tasks = self.task_cards(p, reduced, cx);
-        let shown = !tasks.is_empty();
-        stack = stack.children(tasks);
         let ops = self.op_cards(p, reduced, window, cx);
-        let shown = shown || ops.is_some();
+        let shown = ops.is_some();
         stack = stack.children(ops);
         let id = self.id.clone();
         // Clicks on the cards stay there (the list behind them does not react).

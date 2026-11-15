@@ -236,7 +236,6 @@ mod tests {
     /// Every value the app builds a parametrized command with has its entry, so [`Command::get`] never falls back.
     #[test]
     fn every_parametrized_command_is_in_the_table() {
-        use filemar_core::copy_path::PathFormat;
         use filemar_core::listing::{group::GroupBy, sort::SortKey};
         use filemar_core::settings::{Theme, ViewMode};
         let views = [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons, ViewMode::LargeIcons];
@@ -258,9 +257,6 @@ mod tests {
             GroupBy::Accessed,
             GroupBy::Changed,
         ];
-        // The full path is `Cmd::CopyPath`.
-        let formats =
-            [PathFormat::Name, PathFormat::Folder, PathFormat::Quoted, PathFormat::Uri, PathFormat::ForwardSlashes];
         let colors = (0..=8).chain([super::super::NO_FOLDER_COLOR]);
         let all: Vec<Cmd> = views
             .into_iter()
@@ -268,7 +264,6 @@ mod tests {
             .chain(Theme::ALL.into_iter().map(Cmd::Theme))
             .chain(keys.into_iter().map(Cmd::SortBy))
             .chain(groups.into_iter().map(Cmd::GroupBy))
-            .chain(formats.into_iter().map(Cmd::CopyPathAs))
             .chain([true, false].into_iter().flat_map(|b| [Cmd::Zoom(b), Cmd::SortDescending(b)]))
             .chain(colors.map(Cmd::FolderColor))
             .chain((1..=9).map(Cmd::SwitchTab))

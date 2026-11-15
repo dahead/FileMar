@@ -224,9 +224,6 @@ out; only a submenu that would be empty is hidden. Steps are named a, b, c, … 
 one commit.
 
 - **b. Remove** (approved): "Compare the two lists" and "Select differences" (core `compare`, marks, status text).
-- **c. Remove / replace** (approved): "Paste special" (paste as link / hard link; "Create shortcut" stays), "Copy path
-  as ▸" (replaced by "Copy path" and a new "Copy name"), the "Copy hash" command (the hash stays in Properties),
-  "Deselect by pattern" (the "Select by pattern" dialog chooses select or deselect). **Add** "Select none".
 - **d. Shortcuts**: F5 is always Refresh and F6 always Next pane; "Copy to second list" / "Move to second list" get
   F7 / F8 (they keep a shortcut).
 - **e. Copy to … / Move to …** with a folder picker (preselected: the second list's folder when it is open, otherwise

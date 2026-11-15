@@ -54,9 +54,6 @@ pub enum Cmd {
     Cut,
     Copy,
     Paste,
-    /// Symbolic / hard links to the files on the clipboard, in the shown folder.
-    PasteAsLink,
-    PasteAsHardLink,
     /// Paste into the selected folder (context menu of a folder).
     PasteIntoFolder,
     CopyToSecondList,
@@ -70,17 +67,15 @@ pub enum Cmd {
     EmptyTrash,
     ShowFileOperations,
     SelectAll,
+    SelectNone,
     InvertSelection,
-    /// Select / deselect the items matching a name pattern (`*.jpg`).
+    /// Select or deselect the items matching a name pattern (`*.jpg`); the dialog chooses which.
     SelectByPattern,
-    DeselectByPattern,
     /// Select what differs from the other list (while comparing).
     SelectDifferences,
     CopyPath,
-    /// Copy path variants (Edit → Copy path as).
-    CopyPathAs(filemar_core::copy_path::PathFormat),
-    /// Hash of the selected files to the clipboard (algorithm from the settings).
-    CopyHash,
+    /// The names of the selected items (or of the shown folder) to the clipboard.
+    CopyName,
     /// Color of the selected folders: index into `folder_colors::PALETTE`, [`NO_FOLDER_COLOR`] removes it.
     FolderColor(u8),
     // View
@@ -205,9 +200,6 @@ pub fn set_platform(platform: &dyn filemar_platform::Platform) {
     }
     if !caps.network_dialogs {
         unavailable.extend([Cmd::MapNetworkDrive, Cmd::DisconnectNetworkDrive]);
-    }
-    if filemar_core::copy_path::PathStyle::native() == filemar_core::copy_path::PathStyle::Unix {
-        unavailable.push(Cmd::CopyPathAs(filemar_core::copy_path::PathFormat::ForwardSlashes));
     }
     let _ = UNAVAILABLE.set(unavailable);
 }

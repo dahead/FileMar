@@ -218,9 +218,6 @@ msgstr "Berechnen"
 msgid "Calculate folder sizes"
 msgstr "Ordnergrößen berechnen"
 
-msgid "Calculating {} …"
-msgstr "{} wird berechnet …"
-
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -232,9 +229,6 @@ msgstr "Abbrechen und beenden"
 
 msgid "Cancelled"
 msgstr "Abgebrochen"
-
-msgid "Cancelling …"
-msgstr "Wird abgebrochen …"
 
 msgid "Cannot change the bookmarks: {}"
 msgstr "Die Lesezeichen können nicht geändert werden: {}"
@@ -295,9 +289,6 @@ msgstr "Der Ordner kann nicht gelesen werden: {}"
 
 msgid "Cannot read this folder: {}"
 msgstr "Dieser Ordner kann nicht gelesen werden: {}"
-
-msgid "Cannot read “{}”: {}"
-msgstr "„{}“ kann nicht gelesen werden: {}"
 
 msgid "Cannot remove {}: {}"
 msgstr "{} kann nicht entfernt werden: {}"
@@ -515,14 +506,11 @@ msgstr "Kopieren"
 msgid "Copy all errors"
 msgstr "Alle Fehler kopieren"
 
-msgid "Copy hash"
-msgstr "Hash kopieren"
+msgid "Copy name"
+msgstr "Namen kopieren"
 
 msgid "Copy path"
 msgstr "Pfad kopieren"
-
-msgid "Copy path as"
-msgstr "Pfad kopieren als"
 
 msgid "Copy the errors to the clipboard"
 msgstr "Die Fehler in die Zwischenablage kopieren"
@@ -704,12 +692,6 @@ msgstr "Absteigend"
 msgid "Deselect"
 msgstr "Abwählen"
 
-msgid "Deselect by pattern"
-msgstr "Nach Muster abwählen"
-
-msgid "Deselect by pattern …"
-msgstr "Nach Muster abwählen …"
-
 msgid "Details"
 msgstr "Details"
 
@@ -890,9 +872,6 @@ msgstr "Februar"
 msgid "File"
 msgstr "Datei"
 
-msgid "File URI"
-msgstr "Datei-URI"
-
 msgid "File contents"
 msgstr "Dateiinhalte"
 
@@ -940,17 +919,11 @@ msgstr "Ordner"
 msgid "Folder color"
 msgstr "Ordnerfarbe"
 
-msgid "Folder path"
-msgstr "Ordnerpfad"
-
 msgid "Folders"
 msgstr "Ordner"
 
 msgid "Folders and drives open in filemar instead of the system's file manager. Can be undone at any time."
 msgstr "Ordner und Laufwerke öffnen sich in filemar statt im Dateimanager des Systems. Jederzeit rückgängig zu machen."
-
-msgid "Folders cannot be hard-linked"
-msgstr "Ordner können nicht hart verlinkt werden"
 
 msgid "Folders keep the view you chose there last."
 msgstr "Ordner behalten die Ansicht, die dort zuletzt gewählt wurde."
@@ -1047,9 +1020,6 @@ msgstr "Ausblenden; der Vorgang läuft weiter"
 
 msgid "Hide; the operations go on"
 msgstr "Ausblenden; die Vorgänge laufen weiter"
-
-msgid "Hide; the task goes on"
-msgstr "Ausblenden; die Aufgabe läuft weiter"
 
 msgid "Home"
 msgstr "Pos1"
@@ -1510,9 +1480,6 @@ msgstr "Keine Update-Quelle war erreichbar."
 msgid "No write permission in the program folder: {}"
 msgstr "Keine Schreibrechte im Programmordner: {}"
 
-msgid "None of the {} files could be read"
-msgstr "Keine der {} Dateien konnte gelesen werden"
-
 msgid "Not a file or folder – not stored"
 msgstr "Keine Datei und kein Ordner – nicht gespeichert"
 
@@ -1696,17 +1663,8 @@ msgstr "Einfügen"
 msgid "Paste a hash to compare"
 msgstr "Hashwert zum Vergleichen einfügen"
 
-msgid "Paste as hard link"
-msgstr "Als Hardlink einfügen"
-
-msgid "Paste as link"
-msgstr "Als Verknüpfung einfügen"
-
 msgid "Paste into folder"
 msgstr "In Ordner einfügen"
-
-msgid "Paste special"
-msgstr "Inhalte einfügen"
 
 msgid "Pasted image.bmp"
 msgstr "Eingefügtes Bild.bmp"
@@ -1740,9 +1698,6 @@ msgstr "Eingefügter Text.txt"
 
 msgid "Path"
 msgstr "Pfad"
-
-msgid "Path with forward slashes"
-msgstr "Pfad mit Schrägstrichen"
 
 msgid "Paths need no quotes; environment variables are expanded."
 msgstr "Pfade brauchen keine Anführungszeichen; Umgebungsvariablen werden ersetzt."
@@ -1845,9 +1800,6 @@ msgstr "Schnellvorschau"
 
 msgid "Quit when finished"
 msgstr "Beenden, wenn fertig"
-
-msgid "Quoted path"
-msgstr "Pfad in Anführungszeichen"
 
 msgid "Read"
 msgstr "Lesen"
@@ -2141,6 +2093,9 @@ msgstr "Nach Muster auswählen …"
 
 msgid "Select differences"
 msgstr "Unterschiede auswählen"
+
+msgid "Select none"
+msgstr "Nichts auswählen"
 
 msgid "Separate several patterns with “;”. * stands for any text, ? for one character."
 msgstr "Mehrere Muster mit „;“ trennen. * steht für beliebigen Text, ? für ein Zeichen."
@@ -2882,12 +2837,6 @@ msgstr "{} Bytes"
 msgid "{} can be removed safely now."
 msgstr "{} kann jetzt sicher entfernt werden."
 
-msgid "{} cancelled"
-msgstr "{} abgebrochen"
-
-msgid "{} copied"
-msgstr "{} kopiert"
-
 msgid "{} different"
 msgstr "{} verschieden"
 
@@ -2979,23 +2928,11 @@ msgstr "{} von {}"
 msgid "{} of {} MB"
 msgstr "{} von {} MB"
 
-msgid "{} of {} files copied"
-msgstr "{} von {} Dateien kopiert"
-
-msgid "{} of {} files copied; {} files could not be read"
-msgstr "{} von {} Dateien kopiert; {} Dateien konnten nicht gelesen werden"
-
-msgid "{} of {} files copied; “{}” could not be read"
-msgstr "{} von {} Dateien kopiert; „{}“ konnte nicht gelesen werden"
-
 msgid "{} of {} items"
 msgstr "{} von {} Elementen"
 
 msgid "{} of {} will be renamed"
 msgstr "{} von {} werden umbenannt"
-
-msgid "{} of {} – {}"
-msgstr "{} von {} – {}"
 
 msgid "{} older"
 msgstr "{} älter"

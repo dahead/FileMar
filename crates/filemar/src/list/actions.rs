@@ -219,6 +219,11 @@ impl FileList {
         cx.notify();
     }
 
+    pub fn select_none(&mut self, cx: &mut Context<Self>) {
+        self.sel.clear();
+        cx.notify();
+    }
+
     pub fn invert_selection(&mut self, cx: &mut Context<Self>) {
         self.sel.invert(&self.view);
         cx.notify();

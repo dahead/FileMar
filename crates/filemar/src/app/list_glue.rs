@@ -139,16 +139,7 @@ impl Root {
         Some(match cmd {
             Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
             Cmd::RenameMultiple => l.selected_count() > 1 && !ro,
-            Cmd::Paste
-            | Cmd::PasteAsLink
-            | Cmd::PasteAsHardLink
-            | Cmd::NewFolder
-            | Cmd::NewTextDocument
-            | Cmd::PasteIntoFolder
-                if ro =>
-            {
-                false
-            }
+            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::PasteIntoFolder if ro => false,
             Cmd::FolderColor(_) => l.selected_folders() > 0 && !ro,
             Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0,
             Cmd::OpenWith | Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
@@ -156,7 +147,6 @@ impl Root {
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !ro,
             Cmd::Open | Cmd::Copy => l.has_selection(),
             Cmd::SelectDifferences => l.is_comparing(),
-            Cmd::CopyHash => l.selected_files() > 0 && !ro,
             Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
@@ -203,17 +193,14 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::CreateShortcut => l.create_shortcuts(),
         Cmd::Refresh => l.refresh(cx),
         Cmd::SelectAll => l.select_all(cx),
+        Cmd::SelectNone => l.select_none(cx),
         Cmd::InvertSelection => l.invert_selection(cx),
         Cmd::SelectDifferences => l.select_differences(cx),
         Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
         Cmd::NewFolder => l.create_new(true),
         Cmd::NewTextDocument => l.create_new(false),
         Cmd::CopyPath => l.copy_paths(PathFormat::Full, cx),
-        Cmd::CopyPathAs(format) => l.copy_paths(format, cx),
-        Cmd::CopyHash => {
-            let algorithm = Shared::get(cx).settings.hash_algorithm;
-            l.copy_hashes(algorithm, cx);
-        }
+        Cmd::CopyName => l.copy_paths(PathFormat::Name, cx),
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
         Cmd::View(mode) => l.set_mode(mode, cx),
         Cmd::Zoom(larger) => l.zoom(larger, cx),

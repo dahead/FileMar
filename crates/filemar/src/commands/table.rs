@@ -3,7 +3,6 @@
 
 use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_shift, key, shift};
-use filemar_core::copy_path::PathFormat;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
@@ -71,8 +70,6 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Copy, Edit, 1, tr_mark!("Copy"), ctrl(Key::C), true),
     c(Cmd::Paste, Edit, 1, tr_mark!("Paste"), ctrl(Key::V), true),
     c(Cmd::PasteIntoFolder, Edit, 1, tr_mark!("Paste into folder"), None, true),
-    sub_key(Cmd::PasteAsLink, Edit, 1, tr_mark!("Paste special"), tr_mark!("Paste as link"), None),
-    sub_key(Cmd::PasteAsHardLink, Edit, 1, tr_mark!("Paste special"), tr_mark!("Paste as hard link"), None),
     c(Cmd::CopyToSecondList, Edit, 1, tr_mark!("Copy to second list"), key(Key::F5), true),
     c(Cmd::MoveToSecondList, Edit, 1, tr_mark!("Move to second list"), key(Key::F6), true),
     c(Cmd::Rename, Edit, 2, tr_mark!("Rename"), key(Key::F2), true),
@@ -83,17 +80,12 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::EmptyTrash, Edit, 2, tr_mark!("Empty trash"), None, true),
     c(Cmd::ShowFileOperations, Edit, 3, tr_mark!("Show file operations …"), None, true),
     c(Cmd::SelectAll, Edit, 4, tr_mark!("Select all"), ctrl(Key::A), true),
+    c(Cmd::SelectNone, Edit, 4, tr_mark!("Select none"), None, true),
     c(Cmd::InvertSelection, Edit, 4, tr_mark!("Invert selection"), None, true),
     c(Cmd::SelectByPattern, Edit, 4, tr_mark!("Select by pattern …"), None, true),
-    c(Cmd::DeselectByPattern, Edit, 4, tr_mark!("Deselect by pattern …"), None, true),
     c(Cmd::SelectDifferences, Edit, 4, tr_mark!("Select differences"), None, true),
     c(Cmd::CopyPath, Edit, 4, tr_mark!("Copy path"), ctrl_shift(Key::C), true),
-    sub(Cmd::CopyPathAs(PathFormat::Name), Edit, 4, tr_mark!("Copy path as"), tr_mark!("Name"), true),
-    sub(Cmd::CopyPathAs(PathFormat::Folder), Edit, 4, tr_mark!("Copy path as"), tr_mark!("Folder path"), true),
-    sub(Cmd::CopyPathAs(PathFormat::Quoted), Edit, 4, tr_mark!("Copy path as"), tr_mark!("Quoted path"), true),
-    sub(Cmd::CopyPathAs(PathFormat::Uri), Edit, 4, tr_mark!("Copy path as"), tr_mark!("File URI"), true),
-    sub(Cmd::CopyPathAs(PathFormat::ForwardSlashes), Edit, 4, tr_mark!("Copy path as"), tr_mark!("Path with forward slashes"), true),
-    c(Cmd::CopyHash, Edit, 4, tr_mark!("Copy hash"), None, true),
+    c(Cmd::CopyName, Edit, 4, tr_mark!("Copy name"), None, true),
     sub(Cmd::FolderColor(0), Edit, 5, tr_mark!("Folder color"), tr_mark!("Red"), true),
     sub(Cmd::FolderColor(1), Edit, 5, tr_mark!("Folder color"), tr_mark!("Orange"), true),
     sub(Cmd::FolderColor(2), Edit, 5, tr_mark!("Folder color"), tr_mark!("Yellow"), true),
