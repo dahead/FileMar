@@ -1,84 +1,13 @@
 //! The real host process with a real plugin library (`tests/fault-plugin`): loading, calls, crashes and hangs.
 
+mod common;
+
+use common::{Harness, quick};
 use filemar_plugin_host::client::{
-    Contribution, Event, Heartbeat, HostConfig, HostEvent, Invocation, ListInfo, LogLevel, LossCause, PluginHost,
-    PluginSpec, ProvideRequest, Provided, Query, Reply, SelectionInfo,
+    Contribution, Event, Heartbeat, HostEvent, ListInfo, LogLevel, LossCause, PluginSpec, ProvideRequest, Provided,
+    Query, Reply, SelectionInfo,
 };
-use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::OnceLock;
-use std::sync::mpsc::{Receiver, channel};
-use std::time::{Duration, Instant};
-
-/// Builds the fault plugin once into its own target folder (the workspace's is locked while tests run).
-fn fault_library() -> &'static Path {
-    static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
-    LIBRARY.get_or_init(|| {
-        let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fault-plugin/Cargo.toml");
-        let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fault-plugin");
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-        let status = Command::new(cargo)
-            .args(["build", "--quiet", "--manifest-path"])
-            .arg(&manifest)
-            .arg("--target-dir")
-            .arg(&target)
-            .status()
-            .expect("running cargo");
-        assert!(status.success(), "building the fault plugin failed");
-        use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
-        target.join("debug").join(format!("{DLL_PREFIX}filemar_fault_plugin{DLL_SUFFIX}"))
-    })
-}
-
-struct Harness {
-    host: PluginHost,
-    events: Receiver<HostEvent>,
-    storage: tempfile::TempDir,
-}
-
-impl Harness {
-    fn new(heartbeat: Heartbeat) -> Harness {
-        let mut config = HostConfig::new(PathBuf::from(env!("CARGO_BIN_EXE_filemar-plugin-host")), "en".into());
-        config.heartbeat = heartbeat;
-        let (tx, events) = channel();
-        let host = PluginHost::start(config, move |event| drop(tx.send(event))).expect("supervisor");
-        Harness { host, events, storage: tempfile::tempdir().expect("temp dir") }
-    }
-
-    /// A plugin `id` from the fault library; `storage` names its storage folder (it picks faults while loading).
-    fn spec(&self, id: &str, storage: &str) -> PluginSpec {
-        PluginSpec {
-            id: id.into(),
-            library: fault_library().to_owned(),
-            storage_dir: self.storage.path().join(storage),
-            settings: Vec::new(),
-            api_minor: filemar_plugin_api::abi::API_MINOR_MIN,
-        }
-    }
-
-    /// Collects events until one matches `done`; panics after 20 s.
-    fn until(&self, done: impl Fn(&HostEvent) -> bool) -> Vec<HostEvent> {
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let mut seen = Vec::new();
-        loop {
-            let left = deadline.saturating_duration_since(Instant::now());
-            let event = self.events.recv_timeout(left).unwrap_or_else(|_| panic!("timed out; events: {seen:#?}"));
-            let found = done(&event);
-            seen.push(event);
-            if found {
-                return seen;
-            }
-        }
-    }
-
-    fn until_loaded(&self, plugin: &str) -> Vec<HostEvent> {
-        self.until(|e| matches!(e, HostEvent::Loaded { plugin: p } if p == plugin))
-    }
-
-    fn invoke(&self, plugin: &str, command: &str) -> u64 {
-        self.host.invoke(plugin, Invocation { command: command.into(), ..Invocation::default() })
-    }
-}
+use std::time::Duration;
 
 #[test]
 fn a_folder_event_brings_folder_data_from_the_plugin_thread() {
@@ -178,11 +107,6 @@ fn plugins_hear_about_the_exit_before_the_host_ends() {
     drop(storage);
 }
 
-/// A heartbeat that reports a silent plugin after 300 ms.
-fn quick() -> Heartbeat {
-    Heartbeat { interval: Duration::from_millis(100), misses: 3 }
-}
-
 #[test]
 fn plugin_registers_and_runs_commands_in_the_host_process() {
     let h = Harness::new(Heartbeat::default());
@@ -248,7 +172,7 @@ fn crashing_plugin_is_disabled_and_the_others_load_again() {
     let call = h.invoke("bad", "crash");
     let events = h.until_loaded("good");
     assert!(events.contains(&HostEvent::CallDone { call, ok: false }), "{events:#?}");
-    assert!(events.contains(&HostEvent::HostLost { cause: LossCause::Crash }), "{events:#?}");
+    assert!(events.iter().any(|e| common::lost(e, LossCause::Crash, &["bad", "good"])), "{events:#?}");
     assert!(events.contains(&HostEvent::Disabled { plugin: "bad".into(), cause: LossCause::Crash }), "{events:#?}");
     assert!(!events.contains(&HostEvent::Loaded { plugin: "bad".into() }), "{events:#?}");
 }
@@ -276,7 +200,7 @@ fn a_hanging_call_is_reported_and_the_user_waits_or_gives_up() {
     h.host.give_up(Some("slow"));
     let events = h.until_loaded("good");
     assert!(events.contains(&HostEvent::CallDone { call, ok: false }), "{events:#?}");
-    assert!(events.contains(&HostEvent::HostLost { cause: LossCause::Hang }), "{events:#?}");
+    assert!(events.iter().any(|e| common::lost(e, LossCause::Hang, &["good", "slow"])), "{events:#?}");
     assert!(events.contains(&HostEvent::Disabled { plugin: "slow".into(), cause: LossCause::Hang }), "{events:#?}");
     assert!(!events.contains(&HostEvent::Loaded { plugin: "slow".into() }), "{events:#?}");
 }

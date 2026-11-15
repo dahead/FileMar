@@ -330,7 +330,12 @@ update_key = "ssh-ed25519 …" # needed for updates: the publisher's public key
 api = "0.8"                 # plugin API the plugin is built for (major.minor)
 library = "tags"            # file name without lib prefix / .so / .dll
 platforms = ["linux", "windows"]
+process = "shared"          # optional: "shared" (default) or "own" – a host process of its own
 ```
+
+`process = "own"` is for plugins with heavy libraries (database drivers, SSH, 3D): the plugin runs alone in a
+`filemar-plugin-host` process of its own, so its crash or hang takes down no other plugin. It costs the memory of
+one more process; the API is the same in both. Settings → Plugins says so in the plugin's details.
 
 A plugin built for a newer API version than filemar's, another major or a minor below `API_MINOR_MIN` (today 0.8) is
 not loaded. A plugin built for an older minor runs unchanged and uses only what its version knows: its smaller
@@ -699,19 +704,23 @@ credential store, a file) – so a call that waits for another plugin never coun
 `Pong` names the plugins that ran a call through the whole interval without a sign of life. After 5 unanswered
 requests in a row (`plugin_heartbeat_misses` in the settings file, not in the settings window) filemar shows a bar
 in every window: "The plugin “X” is not responding." with **Wait** and **Turn off**. Wait: the bar goes and comes
-again after as many more unanswered requests. Turn off: the host is ended and started again without the plugin,
-which is disabled (`Hung`). The bar goes by itself when the plugin answers again. A host that does not answer the
-pings at all gets the same bar ("The plugins are not responding.", **Wait** / **Restart plugins**). While a plugin
+again after as many more unanswered requests. Turn off: the plugin's host process is ended and started again without
+the plugin, which is disabled (`Hung`). The bar goes by itself when the plugin answers again. The shared host
+process, when it does not answer the pings at all, gets the same bar ("The plugins are not responding.", **Wait** /
+**Restart plugins**); for a process of a plugin's own (`process = "own"`) it is that plugin's bar. While a plugin
 does not respond, provider calls for it (icons, thumbnails, previews, properties) end without an answer instead of
 holding up their workers; jobs wait on and are cancelled by whoever started them.
 
-When the host dies, the plugins with a request in flight are the suspects: a single
-suspect is disabled at once; with several, each gets a strike and two strikes disable. A crash on a plugin's own
-thread outside any call has no suspect; the host is
-just restarted. After three restarts within a minute the host stays off until the plugin list changes. filemar gets
-all of this as `client::HostEvent`s (`HostLost`, `Disabled`, `NotResponding`, `Responding`, `Stopped`, …) and
-removes the contributions. An empty
-plugin list ends the host (waiting until the process is gone) and is answered with `Idle`.
+Every host process – the shared one and each of a plugin's own – is watched, restarted and stopped on its own;
+a crash or a hang of one ends only its plugins (`HostLost` names them), the others run on. When the shared process
+dies, the plugins with a request in flight are the suspects: a single suspect is disabled at once; with several,
+each gets a strike and two strikes disable. A crash on a plugin's own thread outside any call has no suspect; the
+process is just restarted. In a process of its own the plugin is the only suspect, in a call or not. After three
+restarts within a minute a process stays off until the plugin list changes (`Stopped` names its plugins). filemar
+gets all of this as `client::HostEvent`s (`HostLost`, `Disabled`, `NotResponding`, `Responding`, `Stopped`, …) and
+removes the contributions of the plugins concerned. The query numbers filemar sees carry the generation of the
+process that asked, so replies find their process. An empty plugin list ends every host process (waiting until they
+are gone) and is answered with one `Idle`.
 
 ## Shipping
 
@@ -728,7 +737,9 @@ filemar-plugin-host`); `cargo run -p filemar` builds only filemar.
 `cargo test -p filemar-plugin-host`: unit tests, the runtime with SDK plugins linked into the test (columns, marks,
 icons, events, folder data; a plugin of another API version is refused; API 0.3 with filemar's side played by the
 test: UI contributions, queries answered while the plugin waits, actions, providers, the events that answer dialogs,
-settings and progress), and `tests/host_process.rs` with the real host process and the fault plugin (built into
+settings and progress), `tests/own_process.rs` (plugins in processes of their own: crashes and hangs end only
+their process, queries across processes, one `Idle`, a plugin moved into a process of its own), and
+`tests/host_process.rs` with the real host process and the fault plugin (built into
 `target/tmp/fault-plugin` by the test itself: commands `ok`, `crash`, `hang`, a folder event answered from the
 plugin's thread, queries answered through `PluginHost::reply`, a preview through `ProviderClient`, the exit event
 before the host ends; a storage folder named `crash-on-load` / `hang-on-load` fails while loading; a hanging call

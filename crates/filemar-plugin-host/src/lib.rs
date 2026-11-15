@@ -4,8 +4,9 @@
 //! both sides of that separation:
 //! - the host process (`filemar-plugin-host`, [`runtime`]): loads every plugin library on a thread of its own,
 //!   implements the plugin API (`filemar_plugin_api::abi`) and talks to filemar over a local socket;
-//! - filemar's side ([`client`]): starts the host, restarts it after a crash or a hang, finds the plugin that caused
-//!   it and disables it, and turns the host's messages into [`client::HostEvent`]s for the UI.
+//! - filemar's side ([`client`]): starts the host processes (one shared, one for each plugin of `process = "own"`),
+//!   restarts one after a crash or a hang, finds the plugin that caused it and disables it, and turns the hosts'
+//!   messages into [`client::HostEvent`]s for the UI.
 //!
 //! [`manifest`] reads the plugin folder; [`protocol`] is the internal IPC between the two.
 

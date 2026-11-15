@@ -1,6 +1,6 @@
 //! Plugins in the self-test: only for the group `plugins` (`FILEMAR_BENCH_ONLY=plugins`), and only the test plugins
 //! of the plugin host: the fault plugin (`crates/filemar-plugin-host/tests/fault-plugin`) and the fixture of API 0.9
-//! (`tests/vfs-plugin`). They are installed into a plugin folder of their own below the temp folder, so the user's
+//! (`tests/vfs-plugin`, in a host process of its own). They are installed into a plugin folder of their own below the temp folder, so the user's
 //! plugins and their data stay untouched; the configuration's plugin settings are only read (nothing is saved in
 //! this mode).
 //!
@@ -27,6 +27,8 @@ struct TestPlugin {
     variable: &'static str,
     /// The API minor its manifest declares: the fault plugin keeps the virtual folders of API 0.8 (no scheme).
     api_minor: u16,
+    /// `process` of its manifest: the fixture runs in a host process of its own, the fault plugin in the shared one.
+    process: &'static str,
 }
 
 const PLUGINS: [TestPlugin; 2] = [
@@ -36,6 +38,7 @@ const PLUGINS: [TestPlugin; 2] = [
         folder: "fault-plugin",
         variable: "FILEMAR_BENCH_FAULT",
         api_minor: filemar_plugin_api::abi::API_MINOR_MIN,
+        process: "shared",
     },
     TestPlugin {
         id: VFS_ID,
@@ -43,6 +46,7 @@ const PLUGINS: [TestPlugin; 2] = [
         folder: "vfs-plugin",
         variable: "FILEMAR_BENCH_VFS",
         api_minor: filemar_plugin_api::abi::API_MINOR,
+        process: "own",
     },
 ];
 
@@ -116,12 +120,13 @@ fn write_plugin(root: &Path, p: &TestPlugin) -> Result<(), String> {
     std::fs::create_dir_all(root.join("plugin-data")).map_err(|e| e.to_string())?;
     let manifest = format!(
         "id = \"{}\"\nname = \"{}\"\nversion = \"0.0.0\"\napi = \"{}.{}\"\nlibrary = \"{}\"\nplatforms = \
-         [\"linux\", \"windows\"]\n",
+         [\"linux\", \"windows\"]\nprocess = \"{}\"\n",
         p.id,
         p.name,
         filemar_plugin_api::abi::API_MAJOR,
         p.api_minor,
-        crate_library(p)
+        crate_library(p),
+        p.process
     );
     std::fs::write(dir.join(filemar_plugin_host::manifest::MANIFEST_FILE), manifest).map_err(|e| e.to_string())?;
     let name = library.file_name().ok_or("no library file name")?;

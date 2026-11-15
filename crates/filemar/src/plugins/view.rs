@@ -265,14 +265,6 @@ impl ViewContributions {
         self.generation += 1;
     }
 
-    pub fn clear(&mut self) {
-        self.columns = Arc::from(Vec::new());
-        self.marks.clear();
-        self.icons.clear();
-        self.subscriptions.clear();
-        self.generation += 1;
-    }
-
     fn retain_columns(&mut self, keep: impl Fn(&PluginColumn) -> bool) {
         if !self.columns.iter().all(&keep) {
             self.columns = self.columns.iter().filter(|c| keep(c)).cloned().collect::<Vec<_>>().into();

@@ -157,10 +157,6 @@ impl UiContributions {
         self.menus.retain(|m| m.plugin != plugin);
     }
 
-    pub fn clear(&mut self) {
-        *self = UiContributions::default();
-    }
-
     /// The buttons of the command bar, in the order they were registered.
     pub fn command_bar(&self) -> impl Iterator<Item = &PluginButton> {
         self.buttons.iter().filter(|b| b.toolbar.is_empty())

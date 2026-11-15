@@ -77,16 +77,6 @@ pub fn remove(plugin: &str, ids: Option<&[String]>) {
     }
 }
 
-pub fn clear() {
-    let mut all = Vec::new();
-    write(|t| all = std::mem::take(t));
-    for def in all {
-        widgets::forget(&def.key);
-        nodes::forget(&def.key);
-        canvas::forget(&def.key);
-    }
-}
-
 /// The surface `key` as it is registered now.
 pub fn get(key: &Key) -> Option<Arc<Def>> {
     TABLE.read().unwrap_or_else(PoisonError::into_inner).iter().find(|d| d.key == *key).cloned()

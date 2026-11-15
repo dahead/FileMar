@@ -68,16 +68,6 @@ pub fn remove(plugin: &str, ids: Option<&[String]>) -> bool {
     images
 }
 
-/// Removes every provider.
-pub fn clear() -> bool {
-    let mut images = false;
-    write(|t| {
-        images = t.entries.iter().any(|e| matches!(e.provider.kind, PROVIDER_ICON | PROVIDER_THUMBNAIL));
-        t.entries.clear();
-    });
-    images
-}
-
 /// What a request is about: a real file or folder, or a node with contents. A node is asked about by the rule
 /// for real files – the provider is found by the extension of the node's label – and only of plugins of API 0.9,
 /// which read what it holds with the host's `read`.

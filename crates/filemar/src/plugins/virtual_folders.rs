@@ -56,10 +56,6 @@ pub fn remove(plugin: &str, ids: Option<&[String]>) {
     write(|t| t.retain(|e| !(e.plugin == plugin && ids.is_none_or(|ids| ids.contains(&e.folder.id)))));
 }
 
-pub fn clear() {
-    write(Vec::clear);
-}
-
 /// What a virtual folder path names, while its plugin runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Info {

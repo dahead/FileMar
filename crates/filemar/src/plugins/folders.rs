@@ -333,13 +333,6 @@ impl FolderCache {
         }
     }
 
-    pub fn clear_all(&mut self) {
-        if !self.folders.is_empty() {
-            self.folders.clear();
-            self.generation += 1;
-        }
-    }
-
     fn drop_plugin_in(&mut self, plugin: &str, within: impl Fn(&Path) -> bool) {
         let mut changed = false;
         self.folders.retain(|folder, (marks, ..)| {

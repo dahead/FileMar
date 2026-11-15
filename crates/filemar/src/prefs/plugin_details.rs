@@ -52,6 +52,10 @@ pub fn details(i: usize, update: Option<&UpdateState>, p: &'static Palette, cx: 
             out = out.child(field(t("Web site"), div().child(site)));
         }
         out = out.child(field(t("Data folder"), help_text(plugins.data_dir(&manifest.id).display().to_string(), p)));
+        if manifest.process == filemar_plugin_host::manifest::Process::Own {
+            let own = t("Runs in a process of its own: its crash or hang stops no other plugin.");
+            out = out.child(field(t("Process"), help_text(own, p)));
+        }
     }
     out = out.child(field(t("Folder"), help_text(plugin.dir.display().to_string(), p)));
     if plugin.source.ships() {

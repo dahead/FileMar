@@ -107,18 +107,31 @@ fn a_plugin_that_does_not_respond_is_listed_until_it_answers_or_stops() {
     p.apply(silent(Some("b")));
     p.apply(HostEvent::Disabled { plugin: "a".into(), cause: LossCause::Hang });
     assert_eq!(p.silent, [Some("b".to_owned())]);
-    p.apply(HostEvent::HostLost { cause: LossCause::Hang });
+    p.apply(HostEvent::HostLost { cause: LossCause::Hang, plugins: vec!["b".into()] });
     assert!(p.silent.is_empty());
 }
 
 #[test]
-fn losing_the_host_clears_every_contribution() {
-    let mut p = plugins(&["a"]);
-    p.apply(HostEvent::Loaded { plugin: "a".into() });
-    p.apply(HostEvent::Contributed { plugin: "a".into(), contribution: command("x") });
-    assert_eq!(p.apply(HostEvent::HostLost { cause: LossCause::Hang }), Some(Notice::Repaint));
-    assert!(p.contributions.commands().is_empty());
-    assert_eq!(p.installed[0].state, State::Loading);
+fn losing_a_host_process_clears_the_contributions_of_its_plugins_only() {
+    let mut p = plugins(&["a", "b"]);
+    for id in ["a", "b"] {
+        p.apply(HostEvent::Loaded { plugin: id.into() });
+        p.apply(HostEvent::Contributed { plugin: id.into(), contribution: command(id) });
+    }
+    let lost = HostEvent::HostLost { cause: LossCause::Hang, plugins: vec!["a".into()] };
+    assert_eq!(p.apply(lost), Some(Notice::Repaint));
+    assert_eq!(p.contributions.commands().len(), 1);
+    assert_eq!((&p.installed[0].state, &p.installed[1].state), (&State::Loading, &State::Running));
+}
+
+#[test]
+fn a_stopped_host_process_turns_off_its_plugins_only() {
+    let mut p = plugins(&["a", "b"]);
+    for id in ["a", "b"] {
+        p.apply(HostEvent::Loaded { plugin: id.into() });
+    }
+    p.apply(HostEvent::Stopped { reason: "gone".into(), plugins: vec!["b".into()] });
+    assert_eq!((&p.installed[0].state, &p.installed[1].state), (&State::Running, &State::Stopped("gone".into())));
 }
 
 #[test]

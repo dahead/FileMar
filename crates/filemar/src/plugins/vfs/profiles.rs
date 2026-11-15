@@ -34,10 +34,6 @@ pub fn remove(plugin: &str, ids: Option<&[String]>) {
     write(|t| t.retain(|e| !(e.plugin == plugin && ids.is_none_or(|ids| ids.contains(&e.profile.id)))));
 }
 
-pub fn clear() {
-    write(Vec::clear);
-}
-
 /// `plugin`'s profile `id`.
 pub fn get(plugin: &str, id: &str) -> Option<Arc<Profile>> {
     let table = TABLE.read().unwrap_or_else(PoisonError::into_inner);

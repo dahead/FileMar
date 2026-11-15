@@ -31,10 +31,6 @@ impl SettingDefs {
         self.defs.retain(|d| d.plugin != plugin);
     }
 
-    pub fn clear(&mut self) {
-        self.defs.clear();
-    }
-
     /// The settings of `plugin`, in the order it registered them.
     pub fn of<'a>(&'a self, plugin: &'a str) -> impl Iterator<Item = &'a Setting> {
         self.defs.iter().filter(move |d| d.plugin == plugin).map(|d| &d.setting)

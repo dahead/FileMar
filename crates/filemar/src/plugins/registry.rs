@@ -127,11 +127,6 @@ impl Contributions {
         self.menu_items.retain(|m| m.plugin != plugin);
     }
 
-    pub fn clear(&mut self) {
-        self.commands.clear();
-        self.menu_items.clear();
-    }
-
     /// Every command, in the order the plugins registered them.
     pub fn commands(&self) -> &[PluginCommand] {
         &self.commands

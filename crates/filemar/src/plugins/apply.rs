@@ -119,11 +119,12 @@ impl Plugins {
                 return Some(Notice::Repaint);
             }
             HostEvent::Action { plugin, action } => return Some(Notice::Action { plugin, action }),
-            HostEvent::HostLost { .. } => {
-                self.clear_contributions();
-                for plugin in &mut self.installed {
-                    if plugin.state == State::Running {
-                        plugin.state = State::Loading;
+            HostEvent::HostLost { plugins, .. } => {
+                // Only the plugins of the lost host process; those in other processes run on.
+                for id in &plugins {
+                    self.remove_plugin(id);
+                    if self.state_of(id) == Some(&State::Running) {
+                        self.set_state(id, State::Loading);
                     }
                 }
                 return Some(Notice::Repaint);
@@ -138,9 +139,13 @@ impl Plugins {
                 return Some(Notice::Disabled { name: self.name(&plugin), id: plugin, cause });
             }
             HostEvent::Idle => return self.host_idle(),
-            HostEvent::Stopped { reason } => {
-                self.clear_contributions();
-                self.set_running_state(State::Stopped(reason.clone()));
+            HostEvent::Stopped { reason, plugins } => {
+                for id in &plugins {
+                    self.remove_plugin(id);
+                    if matches!(self.state_of(id), Some(State::Loading | State::Running)) {
+                        self.set_state(id, State::Stopped(reason.clone()));
+                    }
+                }
                 let text = filemar_core::tf!("Plugins are off: {}", reason);
                 return Some(Notice::Status { text, error: true });
             }
@@ -178,24 +183,6 @@ impl Plugins {
         super::vfs::kinds::forget(plugin);
         self.notes.remove_plugin(plugin);
         self.images_changed |= providers::remove(plugin, None);
-    }
-
-    /// Removes every contribution (the host is gone).
-    fn clear_contributions(&mut self) {
-        self.silent.clear();
-        super::queries::drop_reads(None);
-        self.contributions.clear();
-        self.view.clear();
-        self.ui.clear();
-        self.settings.clear();
-        self.folders.clear_all();
-        self.places.clear();
-        virtual_folders::clear();
-        super::vfs::profiles::clear();
-        super::vfs::types::clear();
-        super::surfaces::clear();
-        self.notes.progress.clear();
-        self.images_changed |= providers::clear();
     }
 
     /// Reads the children of `node` for `plugin`'s navigation pane section `section` (nothing for a section

@@ -1999,6 +1999,9 @@ msgstr ""
 msgid "Previous tab"
 msgstr ""
 
+msgid "Process"
+msgstr ""
+
 msgid "Product"
 msgstr ""
 
@@ -2293,6 +2296,9 @@ msgid "Run as administrator"
 msgstr ""
 
 msgid "Running"
+msgstr ""
+
+msgid "Runs in a process of its own: its crash or hang stops no other plugin."
 msgstr ""
 
 msgid "Sage (light)"

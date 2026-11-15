@@ -145,11 +145,6 @@ impl Places {
         self.children.retain(|node, _| !of_plugin(node));
     }
 
-    pub fn clear(&mut self) {
-        self.retain(|_| false);
-        self.children.clear();
-    }
-
     fn retain(&mut self, keep: impl Fn(&PluginSection) -> bool) {
         let before = self.sections.len();
         self.sections.retain(|s| keep(s));

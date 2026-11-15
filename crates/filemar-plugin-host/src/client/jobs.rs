@@ -31,7 +31,7 @@ struct Job {
     tx: Sender<JobMsg>,
 }
 
-/// The jobs in flight. Dropping one (or all, when the host is lost) closes its channel: its reader sees the end.
+/// The jobs in flight. Dropping one (or those of a lost host process) closes its channel: its reader sees the end.
 #[derive(Default)]
 pub(super) struct Jobs {
     map: HashMap<CallId, Job>,
@@ -73,10 +73,6 @@ impl Jobs {
     /// The plugin is gone: its jobs end without an answer.
     pub fn drop_plugin(&mut self, plugin: PluginKey) {
         self.map.retain(|_, j| j.plugin != plugin);
-    }
-
-    pub fn clear(&mut self) {
-        self.map.clear();
     }
 }
 

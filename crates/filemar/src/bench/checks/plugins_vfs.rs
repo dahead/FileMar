@@ -7,7 +7,7 @@
 //! 26.4, the requests about real files of 26.5 and the calls of 26.6 follow in their own files.
 
 use super::super::check::{Env, StepFn, act, frames, wait_until};
-use super::super::plugin_setup::{VFS_ID, vfs_failed};
+use super::super::plugin_setup::{FAULT_ID, VFS_ID, vfs_failed};
 use super::plugins::State;
 use crate::dialogs::plugin_dialog::{BenchForm, PluginDialog};
 use std::time::Duration;
@@ -99,6 +99,57 @@ pub fn steps(v: &mut Vec<StepFn<State>>) {
     super::plugins_vfs_level::steps(v);
     super::plugins_vfs_surface::steps(v);
     super::plugins_vfs_canvas::steps(v);
+    own_process(v);
+}
+
+/// 26.14, last of the group: the fixture runs in a host process of its own (`bench/plugin_setup.rs`), so when the
+/// fault plugin crashes the shared one, filemar asks about the fault plugin only and the fixture answers on without
+/// loading again.
+fn own_process(v: &mut Vec<StepFn<State>>) {
+    use crate::plugins::State as Run;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    const CRASH: &str = "plugin.fault.crash";
+    let left = Arc::new(AtomicBool::new(false));
+    let skip = |s: &State| s.off || s.vfs_off;
+    let state = |e: &Env, id: &str| e.shared().plugins.plugin(id).map(|p| p.state.clone());
+    v.push(act(move |s: &mut State, e: &mut Env| {
+        if skip(s) {
+            return;
+        }
+        let process = e.shared().plugins.plugin(VFS_ID).and_then(|p| p.manifest.as_ref().ok()).map(|m| m.process);
+        let own = process == Some(filemar_plugin_host::manifest::Process::Own);
+        e.check("The fixture of API 0.9 runs in a host process of its own", own, format!("{process:?}"));
+        e.root(|r, _, cx| r.run_plugin_command(CRASH, None, cx));
+    }));
+    let seen = left.clone();
+    v.push(wait_until(Duration::from_secs(20), move |s: &mut State, e: &mut Env| {
+        if state(e, VFS_ID) != Some(Run::Running) {
+            seen.store(true, Ordering::Relaxed);
+        }
+        skip(s) || (matches!(state(e, FAULT_ID), Some(Run::Off(_))) && e.read(|r, _| r.has_dialog()))
+    }));
+    v.push(frames(2));
+    v.push(act(move |s: &mut State, e: &mut Env| {
+        if skip(s) {
+            return;
+        }
+        let fault = state(e, FAULT_ID);
+        let ok = fault == Some(Run::Off(filemar_core::settings::PluginOff::Crashed)) && e.read(|r, _| r.has_dialog());
+        e.check("A plugin that crashed the shared host process is turned off and named", ok, format!("{fault:?}"));
+        let vfs = state(e, VFS_ID);
+        let ok = vfs == Some(Run::Running) && running(e) && !left.load(Ordering::Relaxed);
+        e.check("The plugin in a process of its own runs on without loading again", ok, format!("{vfs:?}"));
+        // "Keep it off".
+        e.key("escape");
+    }));
+    v.push(until(Duration::from_secs(5), |_, e| !e.read(|r, _| r.has_dialog())));
+    open_form(v);
+    v.push(vfs(|_, e| {
+        e.check("It still answers: its form opens", form(e).is_some(), String::new());
+        e.key("escape");
+    }));
+    v.push(until(Duration::from_secs(5), |_, e| form(e).is_none()));
 }
 
 /// Stored secrets: the fixture stores, reads back and removes one through the real credential store. A session

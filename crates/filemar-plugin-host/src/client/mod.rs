@@ -2,8 +2,10 @@
 //!
 //! [`PluginHost`] never blocks its caller: requests go to a supervisor thread and everything that happens comes back
 //! as [`HostEvent`]s through the callback given to [`PluginHost::start`] (called on that thread; the UI forwards
-//! them to its own thread). A crash of the host ends every plugin's contributions ([`HostEvent::HostLost`]);
-//! the plugin that caused it is disabled ([`HostEvent::Disabled`]) and the others are loaded again in a new host.
+//! them to its own thread). The plugins run in one shared host process, except those whose manifest asks for a
+//! process of their own (`process = "own"`). A crash of a host process ends the contributions of its plugins
+//! ([`HostEvent::HostLost`]); the plugin that caused it is disabled ([`HostEvent::Disabled`]) and the others are
+//! loaded again in a new process.
 //!
 //! No call has a time limit. While calls are open, the supervisor asks the host for its heartbeat
 //! ([`Heartbeat`]): a plugin – or the host as a whole – that leaves several requests in a row unanswered is
@@ -12,7 +14,9 @@
 
 mod blame;
 mod heartbeat;
+mod hosts;
 mod jobs;
+mod messages;
 mod session;
 mod supervisor;
 
@@ -28,7 +32,7 @@ pub use crate::protocol::{
     Text, Theme, TrashItem, VIRTUAL_CACHE, Value, VirtualFolder, WindowInfo,
 };
 
-use crate::manifest::Manifest;
+use crate::manifest::{Manifest, Process};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -98,6 +102,8 @@ pub struct PluginSpec {
     pub settings: Vec<(String, String)>,
     /// The API minor its manifest declares.
     pub api_minor: u16,
+    /// The host process it runs in: the shared one, or one of its own.
+    pub process: Process,
 }
 
 impl PluginSpec {
@@ -109,6 +115,7 @@ impl PluginSpec {
             storage_dir: storage_root.join(&manifest.id),
             settings: Vec::new(),
             api_minor: manifest.api_version().map_or(0, |(_, minor)| minor),
+            process: manifest.process,
         }
     }
 }
@@ -242,7 +249,8 @@ pub enum HostEvent {
     QueryDropped {
         query: QueryId,
     },
-    /// `plugin` (`None`: the host as a whole) left several heartbeat requests in a row unanswered: the user
+    /// `plugin` (`None`: the shared host process as a whole; a process of a plugin's own is that plugin) left
+    /// several heartbeat requests in a row unanswered: the user
     /// decides with [`PluginHost::keep_waiting`] or [`PluginHost::give_up`]. Provider calls waiting for it ended
     /// without an answer, and new ones do until it responds.
     NotResponding {
@@ -257,10 +265,11 @@ pub enum HostEvent {
         plugin: String,
         action: Action,
     },
-    /// The host died: every contribution of every plugin is gone. The plugins that are not disabled load again in
-    /// a new host (`Loaded` with their contributions follows).
+    /// A host process died: every contribution of its `plugins` is gone. The ones that are not disabled load again
+    /// in a new process (`Loaded` with their contributions follows). Plugins in other host processes run on.
     HostLost {
         cause: LossCause,
+        plugins: Vec<String>,
     },
     /// The plugin crashed the host, or the user gave up on it, and it stays off until it is in [`PluginHost::set_plugins`] again; filemar
     /// should record this (Settings → Plugins) and tell the user.
@@ -268,10 +277,11 @@ pub enum HostEvent {
         plugin: String,
         cause: LossCause,
     },
-    /// The host cannot run (cannot start, another build, keeps crashing): all plugins are off and their
+    /// A host process cannot run (cannot start, another build, keeps crashing): its `plugins` are off and their
     /// contributions gone until the next [`PluginHost::set_plugins`].
     Stopped {
         reason: String,
+        plugins: Vec<String>,
     },
     /// Answer to a [`PluginHost::set_plugins`] that left no host process running (an empty list, or the host cannot
     /// start): the plugins' files are no longer in use and may be replaced or deleted.
@@ -370,9 +380,10 @@ impl PluginHost {
         let _ = self.inbox.send(Input::Decide { plugin: plugin.map(str::to_owned), wait: true });
     }
 
-    /// The user's answer to [`HostEvent::NotResponding`]: no longer wait. The host is ended and started again
-    /// without `plugin`, which is disabled ([`HostEvent::Disabled`], cause [`LossCause::Hang`]); `None`: with
-    /// every plugin.
+    /// The user's answer to [`HostEvent::NotResponding`]: no longer wait. The host process of `plugin` is ended
+    /// and started again without it, which is disabled ([`HostEvent::Disabled`], cause [`LossCause::Hang`]); a
+    /// process of the plugin's own is not started again. `None`: the shared process is started again with every
+    /// plugin.
     pub fn give_up(&self, plugin: Option<&str>) {
         let _ = self.inbox.send(Input::Decide { plugin: plugin.map(str::to_owned), wait: false });
     }

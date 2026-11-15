@@ -37,6 +37,21 @@ pub struct Manifest {
     pub library: String,
     /// `"windows"` and / or `"linux"`.
     pub platforms: Vec<String>,
+    /// Which host process the plugin runs in.
+    #[serde(default)]
+    pub process: Process,
+}
+
+/// Which host process a plugin runs in (`process` in `plugin.toml`).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum Process {
+    /// `"shared"`: in the one host process of every plugin that asks for nothing else.
+    #[default]
+    Shared,
+    /// `"own"`: in a host process of its own (heavy libraries such as database drivers, SSH or 3D), so that its
+    /// crash or hang takes down no other plugin.
+    Own,
 }
 
 /// Why a manifest cannot be used.
@@ -185,6 +200,15 @@ mod tests {
             let bad_id = manifest("0.1", "").replace("\"tags\"\nname", &format!("\"{id}\"\nname"));
             assert_eq!(Manifest::parse(&bad_id), Err(ManifestError::InvalidId(id.into())));
         }
+    }
+
+    #[test]
+    fn parse_reads_the_process_and_refuses_unknown_ones() {
+        assert_eq!(Manifest::parse(&manifest("0.9", "")).map(|m| m.process), Ok(Process::Shared));
+        let own = format!("{}process = \"own\"\n", manifest("0.9", ""));
+        assert_eq!(Manifest::parse(&own).map(|m| m.process), Ok(Process::Own));
+        let odd = format!("{}process = \"pool\"\n", manifest("0.9", ""));
+        assert!(matches!(Manifest::parse(&odd), Err(ManifestError::Unreadable(_))));
     }
 
     #[test]

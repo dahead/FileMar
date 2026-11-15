@@ -59,11 +59,6 @@ pub fn remove(plugin: &str, ids: Option<&[String]>) {
     write_fields(|t| t.retain(|(p, f, ..)| !(p == plugin && ids.is_none_or(|ids| ids.contains(f)))));
 }
 
-pub fn clear() {
-    write(Vec::clear);
-    write_fields(Vec::clear);
-}
-
 /// `plugin`'s node type `id`.
 pub fn get(plugin: &str, id: &str) -> Option<Arc<NodeType>> {
     let table = TABLE.read().unwrap_or_else(PoisonError::into_inner);
