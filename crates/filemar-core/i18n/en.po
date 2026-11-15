@@ -878,6 +878,9 @@ msgstr "View"
 msgid "common.window"
 msgstr "Window {}"
 
+msgid "common.window_noun"
+msgstr "Window"
+
 msgid "common.write"
 msgstr "Write"
 
@@ -1900,6 +1903,9 @@ msgstr "Add:"
 msgid "prefs.address_bar"
 msgstr "Address bar"
 
+msgid "prefs.all_filemar_windows"
+msgstr "Also the windows of other filemar processes."
+
 msgid "prefs.all_selected_items"
 msgstr "All selected items"
 
@@ -2116,8 +2122,8 @@ msgstr "Full screen with F11. Shift+F11 also offers full screen with the current
 msgid "prefs.general"
 msgstr "General"
 
-msgid "prefs.groups_all_windows"
-msgstr "Groups of all windows"
+msgid "prefs.groups_of_window"
+msgstr "Groups by window"
 
 msgid "prefs.hide_card_finished_file"
 msgstr "Hide the card of a finished file operation by itself"

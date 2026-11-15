@@ -878,6 +878,9 @@ msgstr ""
 msgid "common.window"
 msgstr ""
 
+msgid "common.window_noun"
+msgstr ""
+
 msgid "common.write"
 msgstr ""
 
@@ -1900,6 +1903,9 @@ msgstr ""
 msgid "prefs.address_bar"
 msgstr ""
 
+msgid "prefs.all_filemar_windows"
+msgstr ""
+
 msgid "prefs.all_selected_items"
 msgstr ""
 
@@ -2116,7 +2122,7 @@ msgstr ""
 msgid "prefs.general"
 msgstr ""
 
-msgid "prefs.groups_all_windows"
+msgid "prefs.groups_of_window"
 msgstr ""
 
 msgid "prefs.hide_card_finished_file"

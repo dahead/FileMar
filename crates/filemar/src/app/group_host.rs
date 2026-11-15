@@ -1,9 +1,9 @@
-//! The real [`GroupHost`] of the settings' tab groups page: the groups of every open window (from the windows
-//! registry) plus the windows of other filemar processes as move targets; changes run as tab commands in their
-//! window, so every tab bar shows them at once.
+//! The real [`GroupHost`] of the settings' tab groups page: every open filemar window with its groups – this
+//! process' ones from the windows registry, the other processes' ones as they last reported them. Changes run as
+//! tab commands in their window (in another process through a peer request), so every tab bar shows them at once.
 
 use super::Root;
-use crate::prefs::groups::{GroupCmd, GroupHost, GroupInfo, WindowInfo};
+use crate::prefs::groups::{GroupCmd, GroupHost, WindowInfo};
 use crate::tabs::menu::TabCmd;
 use crate::windows::Windows;
 use gpui::App;
@@ -26,42 +26,47 @@ impl GroupHost for WindowGroups {
             id: w.id.clone(),
             title: w.title.clone(),
             tabs: w.tabs,
-            groups: w
-                .groups
-                .iter()
-                .map(|g| GroupInfo { id: g.id.clone(), name: g.name.clone(), color: g.color, tabs: g.tabs })
-                .collect(),
+            groups: w.groups.clone(),
             own: w.id == self.own,
         });
         let peers = crate::runner::peer_windows(cx).iter().map(|p| WindowInfo {
             id: p.id.clone(),
             title: p.title.clone(),
-            tabs: 0,
-            groups: Vec::new(),
+            tabs: p.tabs,
+            groups: p.groups.clone(),
             own: false,
         });
         own.chain(peers).collect()
     }
 
     fn apply(&self, window: &str, cmd: GroupCmd, cx: &mut App) {
-        let Some(handle) = Windows::get(cx).list.iter().find(|w| w.id == window).map(|w| w.handle) else { return };
-        // The settings run inside a window's update: the command runs right after it.
-        cx.defer(move |cx| {
-            let _ = handle.update(cx, |root: &mut Root, window, cx| {
-                let cmd = match cmd {
-                    GroupCmd::Rename(g, name) => TabCmd::Rename(g, name),
-                    GroupCmd::Recolor(g, color) => TabCmd::Recolor(g, color),
-                    GroupCmd::Reorder(g, up) => TabCmd::ReorderGroup(g, up),
-                    GroupCmd::MoveToNewWindow(g) => TabCmd::MoveGroupToNewWindow(g),
-                    GroupCmd::MoveToWindow(g, target) => TabCmd::MoveGroupToWindow(g, target),
-                    GroupCmd::Ungroup(g) => TabCmd::Ungroup(g),
-                    GroupCmd::Close(g) => TabCmd::CloseGroup(g),
-                    GroupCmd::NewGroup => TabCmd::NewGroup,
-                };
-                root.tab_cmd(cmd, window, cx);
-                cx.notify();
-            });
-            cx.refresh_windows();
-        });
+        if Windows::get(cx).handle_of(window).is_some() {
+            apply_local(window, cmd, cx);
+        } else {
+            crate::runner::peer_answers::group_cmd_to_peer(window, cmd, cx);
+        }
     }
+}
+
+/// Runs `cmd` in this process' window `window` (the window tells the other processes when its groups changed).
+pub fn apply_local(window: &str, cmd: GroupCmd, cx: &mut App) {
+    let Some(handle) = Windows::get(cx).handle_of(window) else { return };
+    // The settings run inside a window's update: the command runs right after it.
+    cx.defer(move |cx| {
+        let _ = handle.update(cx, |root: &mut Root, window, cx| {
+            let cmd = match cmd {
+                GroupCmd::Rename(g, name) => TabCmd::Rename(g, name),
+                GroupCmd::Recolor(g, color) => TabCmd::Recolor(g, color),
+                GroupCmd::Reorder(g, up) => TabCmd::ReorderGroup(g, up),
+                GroupCmd::MoveToNewWindow(g) => TabCmd::MoveGroupToNewWindow(g),
+                GroupCmd::MoveToWindow(g, target) => TabCmd::MoveGroupToWindow(g, target),
+                GroupCmd::Ungroup(g) => TabCmd::Ungroup(g),
+                GroupCmd::Close(g) => TabCmd::CloseGroup(g),
+                GroupCmd::NewGroup => TabCmd::NewGroup,
+            };
+            root.tab_cmd(cmd, window, cx);
+            cx.notify();
+        });
+        cx.refresh_windows();
+    });
 }

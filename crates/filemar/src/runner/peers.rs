@@ -35,6 +35,9 @@ pub enum PeerRequest {
     /// Tabs `ids` of this process' window `window` were dropped on window `to` of process `from` at its x `x` (a
     /// drag the system carried, Wayland): they go there.
     Take { window: String, ids: Vec<u64>, from: u32, to: String, x: f32 },
+    /// A change of a group of this process' window `window`, from the settings of another process; window ids in
+    /// `cmd` are already this process' ones.
+    Group { window: String, cmd: crate::prefs::groups::GroupCmd },
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -53,6 +56,12 @@ pub struct PeerWindow {
     pub title: String,
     /// The window on screen (logical pixels: x, y, width, height); `None` where the system does not tell.
     pub rect: Option<[i32; 4]>,
+    /// Number of tabs.
+    #[serde(default)]
+    pub tabs: usize,
+    /// Tab groups in tab bar order (the settings' tab groups page).
+    #[serde(default)]
+    pub groups: Vec<crate::windows::GroupInfo>,
 }
 
 impl PeerWindow {

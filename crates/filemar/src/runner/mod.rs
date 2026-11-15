@@ -4,7 +4,7 @@
 
 mod exit;
 mod outside;
-mod peer_answers;
+pub mod peer_answers;
 pub mod peers;
 mod tray;
 

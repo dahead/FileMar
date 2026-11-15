@@ -29,8 +29,8 @@ impl TabBundle {
     }
 }
 
-/// A group as other windows see it (group menus, the settings page).
-#[derive(Clone, Debug, PartialEq)]
+/// A group as other windows and processes see it (group menus, the settings page).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroupInfo {
     pub id: String,
     pub name: String,
@@ -125,23 +125,25 @@ pub fn init(font: Option<String>, cx: &mut App) {
     .detach();
 }
 
-/// Adds or refreshes window `info` (its tabs, groups or title changed). Returns whether anything changed.
+/// Adds or refreshes window `info` (its tabs, groups or title changed). Returns whether anything changed. The
+/// other processes learn of a new window and of changed tabs or groups (their settings list every window's groups).
 pub fn publish(info: WindowInfo, cx: &mut App) -> bool {
-    let mut opened = false;
+    let mut announce = false;
     let changed = cx.update_global::<Windows, _>(|w, _| match w.list.iter_mut().find(|x| x.id == info.id) {
         Some(old) if old.same_content(&info) && old.bounds == info.bounds => false,
         Some(old) => {
+            announce = old.tabs != info.tabs || old.groups != info.groups;
             *old = info;
             true
         }
         None => {
             w.focus_order.push(info.id.clone());
             w.list.push(info);
-            opened = true;
+            announce = true;
             true
         }
     });
-    if opened {
+    if announce {
         crate::runner::windows_changed(cx);
     }
     changed

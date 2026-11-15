@@ -232,10 +232,6 @@ one commit.
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
-- **w. Tab groups in the settings: pick the window**: the page keeps all it does (name, color, order, move to
-  another window, ungroup, close), but there is no way to name another filemar window. It lists all open filemar
-  windows (also those of other filemar processes) to pick the window whose groups it shows and the target of "move
-  to another window".
 - **x. Custom shell**: the settings have no way to add a custom shell (name, program, arguments); add it.
 - **y. Shell position from the main window**: a button in the shell pane's header (next to the shell tabs) switches
   the pane's position (click cycles, right click opens a menu), not only the settings.

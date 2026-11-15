@@ -878,6 +878,9 @@ msgstr "Ansicht"
 msgid "common.window"
 msgstr "Fenster {}"
 
+msgid "common.window_noun"
+msgstr "Fenster"
+
 msgid "common.write"
 msgstr "Schreiben"
 
@@ -1900,6 +1903,9 @@ msgstr "Hinzufügen:"
 msgid "prefs.address_bar"
 msgstr "Adressleiste"
 
+msgid "prefs.all_filemar_windows"
+msgstr "Auch die Fenster anderer filemar-Prozesse."
+
 msgid "prefs.all_selected_items"
 msgstr "Alle ausgewählten Elemente"
 
@@ -2116,8 +2122,8 @@ msgstr "Vollbild mit F11. Umschalt+F11 bietet zusätzlich Vollbild nur mit dem a
 msgid "prefs.general"
 msgstr "Allgemein"
 
-msgid "prefs.groups_all_windows"
-msgstr "Gruppen aller Fenster"
+msgid "prefs.groups_of_window"
+msgstr "Gruppen je Fenster"
 
 msgid "prefs.hide_card_finished_file"
 msgstr "Karte eines beendeten Dateivorgangs von selbst ausblenden"

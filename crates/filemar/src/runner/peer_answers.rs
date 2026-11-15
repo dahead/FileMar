@@ -44,6 +44,10 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
             }
             PeerAnswer::Done
         }
+        PeerRequest::Group { window, cmd } => {
+            crate::app::group_host::apply_local(&window, cmd, cx);
+            PeerAnswer::Done
+        }
         PeerRequest::Give { bundle, window, at, x } => {
             set_hover(None, cx);
             let under = at.and_then(|(x, y)| Windows::get(cx).window_at(point(px(x), px(y)), ""));
@@ -77,7 +81,14 @@ fn own_windows(cx: &App) -> Vec<PeerWindow> {
             let v = |p: Pixels| f32::from(p).round() as i32;
             [v(b.origin.x), v(b.origin.y), v(b.size.width), v(b.size.height)]
         });
-        PeerWindow { pid, id: info.id.clone(), title: info.title.clone(), rect }
+        PeerWindow {
+            pid,
+            id: info.id.clone(),
+            title: info.title.clone(),
+            rect,
+            tabs: info.tabs,
+            groups: info.groups.clone(),
+        }
     })
     .collect()
 }
@@ -140,6 +151,29 @@ pub fn give_to_peer(window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut Ap
 pub fn peer_of(window: &str, cx: &App) -> Option<u32> {
     let known = super::peer_windows(cx).iter().find(|w| w.id == window).map(|w| w.pid);
     known.or_else(|| window.split_once('/').and_then(|(pid, _)| pid.parse().ok()).filter(|&p| p != std::process::id()))
+}
+
+/// A change of a group of window `window` (`<pid>/<session id>`) of another process, from the settings' tab groups
+/// page. Window ids in `cmd` are turned into that process' ones (its own windows without the process id, this
+/// process' windows with it).
+pub fn group_cmd_to_peer(window: &str, cmd: crate::prefs::groups::GroupCmd, cx: &App) {
+    use crate::prefs::groups::GroupCmd;
+    let Some(pid) = peer_of(window, cx) else { return };
+    let Some(peers) = Runner::try_get(cx).and_then(|r| r.peers.as_ref()) else { return };
+    let own = format!("{pid}/");
+    let local = |id: &str| id.strip_prefix(&own).map(str::to_owned);
+    let cmd = match cmd {
+        GroupCmd::MoveToWindow(g, target) => {
+            let target = local(&target).unwrap_or_else(|| match peer_of(&target, cx) {
+                Some(_) => target,
+                None => format!("{}/{target}", std::process::id()),
+            });
+            GroupCmd::MoveToWindow(g, target)
+        }
+        other => other,
+    };
+    let window = local(window).unwrap_or_else(|| window.to_owned());
+    peers.send(pid, PeerRequest::Group { window, cmd });
 }
 
 /// Tabs `ids` of window `window` in process `pid` were dropped on this process' window `to` at its x `x`: that
