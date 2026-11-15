@@ -83,7 +83,10 @@ format, so older logs compare line by line. What differs from the egui version:
   names `mimalloc` (`Platform::named_memory`), on Windows mimalloc's committed memory. The GPU driver and the C
   libraries allocate through the system allocator and are not part of it (with llvmpipe they are ~65 MB of the
   private memory). Without mimalloc the private memory is checked. A failed budget does not stop the other
-  measurements.
+  measurements. Before each figure the memory freed so far goes back to the OS, as it does 300 ms after the last
+  frame in normal use (`allocator::activity`): mimalloc purges only on later allocator activity, so a figure taken
+  right after the work held freed memory by chance (up to ~20 MB). "Freed memory given back …" is the time this
+  release takes on the UI thread.
 - **Heap profile:** a build with `--no-default-features --features dhat-heap` (and symbols:
   `CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`) writes `dhat-heap.json` into
   the current folder when the self-test ends; `python3 scripts/dhat_top.py dhat-heap.json [end|gmax|total]` lists

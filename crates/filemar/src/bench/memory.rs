@@ -27,6 +27,13 @@ impl Budget {
     /// Logs the working set / RSS (with its peak), the private memory and filemar's own memory against the budget,
     /// as `what` ("Memory after start", …).
     pub fn log(&mut self, out: &mut String, platform: &dyn Platform, settings: &Settings, what: &str) {
+        // What an idle filemar holds: the memory freed by the work just measured goes back first, as it does after
+        // a pause (`allocator::activity`). The time is the UI thread's cost of that release.
+        let t0 = std::time::Instant::now();
+        crate::allocator::release_free_memory();
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        let release_what = what.replacen("Memory", "Freed memory given back", 1);
+        let _ = writeln!(out, "{release_what:<44} {ms:7.1} ms");
         if let Some((now, peak)) = platform.memory_usage() {
             let _ = writeln!(out, "{what:<44} {:7.1} MB   (peak {:.1} MB)", mb(now), mb(peak));
         }
