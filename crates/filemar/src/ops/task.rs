@@ -1,7 +1,8 @@
 //! One operation as the UI sees it: the running job, its progress snapshot, transfer rate, a pending conflict with
-//! the optional content comparison, and the outcome and undo step once it has finished.
+//! the optional content comparison, the outcome and undo step once it has finished, and which window shows its card.
 
 use super::Wake;
+use super::look::Icon;
 use super::progress::Glide;
 use super::spec::TaskText;
 use filemar_core::control::Control;
@@ -25,23 +26,26 @@ pub struct Task {
     /// "Copying 3 items to “Documents”" while running, "Copied …" afterwards.
     title_running: String,
     title_done: String,
-    /// Where the items come from (and go to), secondary text.
+    /// Where the items come from (and go to): the title's tooltip.
     pub detail: String,
+    /// The line icon of its card.
+    pub icon: Icon,
     pub control: Control,
     progress: Arc<Progress>,
     job: Option<Job>,
     /// Conflicts the user decides (`None`: the operation's policy answers them).
     conflicts: Option<Receiver<ConflictRequest>>,
     pub conflict: Option<PendingConflict>,
-    /// Collapsed or expanded by the user (`None`: automatic, see [`Task::is_collapsed`]).
-    pub collapsed: Option<bool>,
     pub outcome: Option<OpOutcome>,
     /// The finished operation's undo step, until the operations hand it to the window.
     pub(super) undo: Option<UndoEntry>,
-    /// Errors as "path: message" lines (selectable and copyable), built once at the end.
+    /// Errors as "path: message" lines (copied), built once at the end.
     pub errors_text: String,
+    /// Errors as "name · message" lines (the list in the card, selectable), built once at the end.
+    pub errors_shown: String,
     pub snapshot: ProgressSnapshot,
     pub started: Instant,
+    pub finished_at: Option<Instant>,
     rate: Rate,
     /// The error list is expanded.
     pub errors_open: bool,
@@ -49,10 +53,13 @@ pub struct Task {
     pub folders: Vec<PathBuf>,
     /// The progress bar's shown value, gliding to the reported one.
     pub glide: Glide,
-    /// The panel was opened for this task because it took long (once per task).
-    pub(super) auto_opened: bool,
-    /// Since when the task wants the panel to be shown (long-running or a new conflict), until a window shows it.
-    pub(super) wants_panel: Option<Instant>,
+    /// The card was shown because the task took long (once per task).
+    pub(super) auto_shown: bool,
+    /// Since when the task wants its card to be shown (long-running, a new conflict, failed items), until a window
+    /// shows it.
+    pub(super) wants_card: Option<Instant>,
+    /// Session id of the window that shows the card (`None`: hidden, the status bar still counts the task).
+    pub card: Option<String>,
 }
 
 /// A conflict waiting for the user's decision.
@@ -91,28 +98,36 @@ impl Task {
             title_running: text.running,
             title_done: text.done,
             detail: text.detail,
+            icon: text.icon,
             control: job.control.clone(),
             progress: job.progress.clone(),
             snapshot: job.progress.snapshot(),
             job: Some(job),
             conflicts,
             conflict: None,
-            collapsed: None,
             outcome: None,
             undo: None,
             errors_text: String::new(),
+            errors_shown: String::new(),
             started: Instant::now(),
+            finished_at: None,
             rate: Rate::default(),
             errors_open: false,
             folders: text.folders,
             glide: Glide::default(),
-            auto_opened: false,
-            wants_panel: None,
+            auto_shown: false,
+            wants_card: None,
+            card: None,
         }
     }
 
     pub fn title(&self) -> &str {
         if self.is_finished() { &self.title_done } else { &self.title_running }
+    }
+
+    /// The title while it runs (also for a cancelled one: it did not do what the done title says).
+    pub fn running_title(&self) -> &str {
+        &self.title_running
     }
 
     pub fn is_finished(&self) -> bool {
@@ -124,10 +139,14 @@ impl Task {
         self.progress.snapshot()
     }
 
-    /// Whether the card shows one line only: as the user chose, else finished without errors. A pending conflict
-    /// always shows (it needs a decision).
-    pub fn is_collapsed(&self) -> bool {
-        self.conflict.is_none() && self.collapsed.unwrap_or(self.is_finished() && self.error_count() == 0)
+    /// Ended by Cancel.
+    pub fn is_cancelled(&self) -> bool {
+        self.outcome.as_ref().is_some_and(|o| o.cancelled)
+    }
+
+    /// How long it ran (until now while it runs).
+    pub fn elapsed(&self) -> Duration {
+        self.finished_at.unwrap_or_else(Instant::now).saturating_duration_since(self.started)
     }
 
     pub fn is_paused(&self) -> bool {
@@ -136,14 +155,6 @@ impl Task {
 
     pub fn error_count(&self) -> usize {
         self.outcome.as_ref().map_or(0, |o| o.errors.len())
-    }
-
-    /// Progress of this operation (0..=1), by bytes where known, else by items.
-    pub fn fraction(&self) -> f32 {
-        let s = &self.snapshot;
-        let (done, total) =
-            if s.total_bytes > 0 { (s.done_bytes, s.total_bytes) } else { (s.done_items, s.total_items) };
-        if total == 0 { 0.0 } else { (done as f64 / total as f64).min(1.0) as f32 }
     }
 
     /// Bytes per second while copying, once measured.
@@ -174,7 +185,7 @@ impl Task {
                         for_all: false,
                         compare: Compare::None,
                     });
-                    self.wants_panel = Some(now);
+                    self.wants_card = Some(now);
                 }
                 Err(TryRecvError::Empty | TryRecvError::Disconnected) => {}
             }
@@ -187,8 +198,11 @@ impl Task {
         self.undo = result.undo;
         self.snapshot = self.progress.snapshot();
         self.errors_text = outcome.errors_text();
+        self.errors_shown = shown_errors(&outcome);
         self.conflict = None;
-        self.wants_panel = None;
+        self.finished_at = Some(now);
+        // Failed items are shown even when the operation was quick or its card was hidden.
+        self.wants_card = (!outcome.cancelled && !outcome.errors.is_empty()).then_some(now);
         self.outcome = Some(outcome);
         self.outcome.as_ref()
     }
@@ -237,6 +251,26 @@ impl Task {
             let _ = c.reply.send(Decision { resolution, for_all: c.for_all });
         }
     }
+}
+
+/// Error lines shown in a card (Copy takes all of them).
+pub const MAX_ERROR_LINES: usize = 200;
+
+/// The first [`MAX_ERROR_LINES`] errors as "name · message" lines.
+fn shown_errors(outcome: &OpOutcome) -> String {
+    let mut out = String::new();
+    for e in outcome.errors.iter().take(MAX_ERROR_LINES) {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        match e.path.file_name() {
+            Some(name) => out.push_str(&name.to_string_lossy()),
+            None => out.push_str(&e.path.to_string_lossy()),
+        }
+        out.push_str(" · ");
+        out.push_str(&e.message);
+    }
+    out
 }
 
 impl PendingConflict {

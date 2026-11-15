@@ -144,14 +144,18 @@ pub const SIDEBAR_ROW_HEIGHT: f32 = 28.0;
 pub const SIDEBAR_INDENT: f32 = 16.0;
 
 // ---- File operations (phase 7)
-/// Default size of the "File operations" panel.
-pub const OPS_PANEL_WIDTH: f32 = 520.0;
-pub const OPS_PANEL_HEIGHT: f32 = 440.0;
-pub const OPS_PANEL_MIN_WIDTH: f32 = 380.0;
-/// The panel closes this long after all operations are done (time to see the result, like Explorer).
-pub const OPS_AUTO_CLOSE: std::time::Duration = std::time::Duration::from_secs(2);
-/// Width of the small progress bar in a collapsed operation card.
-pub const OPS_MINI_BAR_WIDTH: f32 = 72.0;
+/// Width of a card at the bottom of the file list (file operations, small jobs); narrow windows shrink it.
+pub const OPS_CARD_WIDTH: f32 = 560.0;
+/// A card's icon column (16 px icon and gap): the lines below its header start here.
+pub const OPS_CARD_INDENT: f32 = 26.0;
+/// Height of a card's compact buttons and icon buttons.
+pub const OPS_CARD_BUTTON: f32 = 28.0;
+/// From this many cards on, one summary card stands for them and the single cards fold out above it.
+pub const OPS_STACK_FROM: usize = 3;
+/// The folded-out single cards scroll beyond this share of the window's height.
+pub const OPS_STACK_MAX_SHARE: f32 = 0.5;
+/// A finished card without errors goes away this long after its operation ended (like a toast).
+pub const OPS_DONE_SHOWN: std::time::Duration = std::time::Duration::from_secs(5);
 /// The expanded error list of one operation scrolls beyond this height.
 pub const OPS_ERRORS_HEIGHT: f32 = 160.0;
 /// Progress bar of the file operations in the status bar.

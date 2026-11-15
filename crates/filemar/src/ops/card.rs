@@ -1,45 +1,23 @@
-//! One operation in the panel: title, source/target, progress bar, state and numbers, the current item, a pending
-//! conflict (both files side by side, decided right here, [`super::conflict`]) and the errors (copyable). With several
-//! operations a card collapses to one line (title, small progress bar and percentage, or how it ended) and expands
-//! again, its height animated; finished cards without errors collapse by themselves.
+//! The card of one file operation at the bottom of the file list (look: [`super::look`]). While it runs: its icon,
+//! the title with names only (full paths in the tooltip), one secondary line (`11,186 of 40,000 · 182 MB/s · about
+//! 20 s left`), a thin bar and the current item; Pause, Cancel and ✕ (hides the card, the operation goes on). A
+//! conflict is decided inside the card ([`super::conflict`]). When it ends: a check, what was done and how long it
+//! took, Undo while it is the window's newest step; failed items as a warning with a list that folds out.
 
-use super::task::Task;
+use super::look::{self, Icon};
+use super::task::{MAX_ERROR_LINES, Task};
 use super::{Operations, progress};
-use crate::anim::Anim;
-use crate::glyphs::{self, Glyph};
 use crate::list::format;
 use crate::theme::{Palette, metrics as m};
+use crate::widgets::Tooltip;
 use crate::widgets::selectable::{self, Selectable};
-use crate::widgets::{Tooltip, button, flat_button};
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{
-    AnyElement, App, BorrowAppContext as _, ClipboardItem, Entity, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, canvas, div, prelude::FluentBuilder as _,
-    px,
+    AnyElement, App, BorrowAppContext as _, ClipboardItem, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::rc::Rc;
-
-/// Error lines shown in a card (all of them are copied).
-const MAX_ERROR_LINES: usize = 200;
-
-/// Fluent "success" foreground for light and dark surfaces.
-pub fn success(p: &Palette) -> Rgba {
-    crate::theme::palettes::c(if p.dark { 0x6CCB5F } else { 0x0F7B0F })
-}
-
-/// Fluent "critical" foreground.
-pub fn error(p: &Palette) -> Rgba {
-    crate::theme::palettes::c(if p.dark { 0xFF99A4 } else { 0xC42B1C })
-}
-
-/// Fluent "caution" foreground.
-pub fn warn(p: &Palette) -> Rgba {
-    crate::theme::palettes::c(if p.dark { 0xFCE100 } else { 0x9D5D00 })
-}
 
 /// Runs `f` on task `id` of the global (a button of its card was pressed).
 pub(super) fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
@@ -50,300 +28,233 @@ pub(super) fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
     });
 }
 
-/// The open state of a card (0 = one line, 1 = everything) as it animates, and the height of everything below its
-/// header, measured while painting (the height the animation grows to).
-pub struct CardAnim {
-    open: Anim,
-    natural: Rc<Cell<f32>>,
-}
+/// Undoes an operation (the window's Undo).
+pub type Undo = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// The cards' animations by task id (kept by the window; the panel is drawn from a shared reference).
-pub type CardAnims = RefCell<HashMap<u64, CardAnim>>;
-
-/// Before the first measurement a card is assumed this tall below its header.
-const ESTIMATED_BODY: f32 = 72.0;
-
-/// What every card of the panel needs.
+/// What every card of a window needs.
 pub struct CardCtx<'a> {
     pub p: &'a Palette,
     pub reduced: bool,
     /// Error texts can be selected through it.
     pub selection: &'a Entity<Selectable>,
-    /// Several operations: cards can collapse to one line.
-    pub collapsible: bool,
-    pub anims: &'a CardAnims,
-    /// [`anim::now`] and the collapse duration (0 with reduced motion).
-    pub now: f64,
-    pub duration: f32,
+    /// The operation whose undo step is the newest of the window, and how to undo it.
+    pub undo: Option<(u64, Undo)>,
 }
 
-/// The card of one operation; the flag says whether it is still animating (the panel asks for frames).
-pub fn card(task: &Task, ctx: &CardCtx, cx: &App) -> (AnyElement, bool) {
+/// The card of one operation.
+pub fn card(task: &Task, ctx: &CardCtx, cx: &App) -> AnyElement {
     let (id, p) = (task.id, ctx.p);
-    let collapsed = ctx.collapsible && task.is_collapsed();
-    let (open, moving, natural) = {
-        let mut anims = ctx.anims.borrow_mut();
-        let target = if collapsed { 0.0 } else { 1.0 };
-        let a = anims.entry(id).or_insert_with(|| CardAnim { open: Anim::new(target), natural: Rc::default() });
-        a.open.set(target, ctx.now, ctx.duration);
-        (a.open.get(ctx.now, ctx.duration), a.open.is_moving(ctx.now, ctx.duration), a.natural.clone())
-    };
-    let title = div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(task.title().to_owned());
-    let mut header = div().flex().items_center().gap(px(8.0));
-    if ctx.collapsible {
-        let glyph = glyphs::glyph(if collapsed { Glyph::Right } else { Glyph::Down }, 12.0, p.text_secondary);
-        let tip = if collapsed { t("Show details") } else { t("Hide details") };
-        // The chevron and the title toggle the card (a pending conflict keeps it open).
-        let toggle = div()
-            .id(("op-toggle", id))
-            .flex()
-            .flex_1()
-            .min_w_0()
-            .items_center()
-            .gap(px(6.0))
-            .cursor_pointer()
-            .tooltip(Tooltip::text(tip))
-            .on_click(move |_, _, cx| with_task(id, cx, |t| t.collapsed = Some(!t.is_collapsed())))
-            .child(glyph)
-            .child(title);
-        header = header.child(toggle);
+    let (finished, errors, cancelled) = (task.is_finished(), task.error_count(), task.is_cancelled());
+    let (icon, icon_color) = if !finished || cancelled {
+        (task.icon, p.text_secondary)
+    } else if errors > 0 {
+        (Icon::Warning, look::warn(p))
     } else {
-        header = header.child(title);
-    }
-    header = if collapsed { header.children(compact(task, p, ctx.reduced)) } else { header.children(buttons(task, p)) };
-    let mut card = div()
-        .flex()
-        .flex_col()
-        .p(px(12.0))
-        .rounded(px(m::RADIUS_OVERLAY as f32))
-        .bg(p.content)
-        .border_1()
-        .border_color(p.divider)
-        .child(header);
-    if open > 0.0 || moving {
-        let body = body(task, ctx, natural.clone(), cx);
-        card = if moving {
-            // Growing or shrinking: the body is clipped to the animated share of its measured height.
-            let full = if natural.get() > 0.0 { natural.get() } else { ESTIMATED_BODY };
-            card.child(div().flex_none().overflow_hidden().h(px(full * open)).child(body))
-        } else {
-            card.child(body)
-        };
-    }
-    (card.into_any_element(), moving)
-}
-
-/// Everything below the header; measures its own height into `natural` while painting.
-fn body(task: &Task, ctx: &CardCtx, natural: Rc<Cell<f32>>, cx: &App) -> gpui::Div {
-    let (id, p) = (task.id, ctx.p);
-    let measure = canvas(move |bounds, _, _| natural.set(f32::from(bounds.size.height)), |_, _, _, _| {})
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full();
-    let mut body = div()
-        .relative()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .gap(px(4.0))
-        .pt(px(4.0))
-        .child(measure)
-        .child(small(task.detail.clone(), p.text_secondary));
-    if !task.is_finished() {
-        let indeterminate = task.snapshot.indeterminate();
-        body = body.child(div().py(px(4.0)).child(progress::bar(&task.glide, indeterminate, 4.0, p, ctx.reduced)));
-    }
-    body = body.child(state_line(task, p));
-    if !task.is_finished() && !task.snapshot.current.as_os_str().is_empty() {
-        body = body.child(small(task.snapshot.current.to_string_lossy().into_owned(), p.text_tertiary));
+        (Icon::Done, p.accent)
+    };
+    let title_text = if cancelled { task.running_title() } else { task.title() };
+    let title = div()
+        .id(("op-title", id))
+        .truncate()
+        .child(title_text.to_owned())
+        .when(!task.detail.is_empty(), |d| d.tooltip(Tooltip::text(task.detail.clone())));
+    let header = look::header(look::icon_cell(icon, icon_color), title, sub_line(task, p)).children(buttons(task, ctx));
+    let mut card = look::card(p).child(header);
+    if !finished && task.conflict.is_none() {
+        let fill = if task.is_paused() { p.text_tertiary } else { p.accent };
+        let bar = progress::bar_in(&task.glide, task.snapshot.indeterminate(), 4.0, fill, p, ctx.reduced);
+        card = card.child(look::indented().child(bar));
+        if let Some(name) = task.snapshot.current.file_name() {
+            let current = div().truncate().text_size(px(m::FONT_SMALL)).text_color(p.text_tertiary);
+            card = card.child(look::indented().child(current.child(name.to_string_lossy().into_owned())));
+        }
     }
     if let Some(pending) = &task.conflict {
-        body = body.child(super::conflict::view(id, pending, p));
+        card = card.child(look::indented().child(super::conflict::view(id, pending, p)));
     }
-    if task.error_count() > 0 {
-        body = body.child(errors(task, p, ctx.selection, cx));
+    if errors > 0 && task.errors_open {
+        card = card.child(look::indented().child(error_list(task, p, ctx.selection, cx)));
     }
-    body
+    card.into_any_element()
 }
 
-/// The one-line state of a collapsed card: a small progress bar with the percentage while it runs, else how it
-/// ended.
-fn compact(task: &Task, p: &Palette, reduced: bool) -> Vec<AnyElement> {
+/// Pause / Resume, Cancel and ✕ while it runs; Undo and ✕ when it is done.
+fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
+    let (id, p) = (task.id, ctx.p);
+    let mut out = Vec::with_capacity(3);
     if task.is_finished() {
-        let (state, color) = final_state(task, p);
-        return vec![div().flex_none().text_color(color).child(state).into_any_element()];
-    }
-    let indeterminate = task.snapshot.indeterminate();
-    let bar = div().flex_none().w(px(m::OPS_MINI_BAR_WIDTH)).child(progress::bar(
-        &task.glide,
-        indeterminate,
-        4.0,
-        p,
-        reduced,
-    ));
-    let percent = div()
-        .flex_none()
-        .min_w(px(36.0))
-        .text_size(px(m::FONT_SMALL))
-        .text_color(p.text_secondary)
-        .when(!indeterminate, |d| d.child(format!("{} %", (task.fraction() * 100.0).floor() as u32)));
-    vec![bar.into_any_element(), percent.into_any_element()]
-}
-
-/// How a finished operation ended, in words and color.
-fn final_state(task: &Task, p: &Palette) -> (&'static str, Rgba) {
-    match task.outcome.as_ref().map(|o| (o.cancelled, o.errors.len())) {
-        Some((true, _)) => (t("Cancelled"), p.text_secondary),
-        Some((false, 0)) | None => (t("Done"), success(p)),
-        Some((false, _)) => (t("Done with errors"), error(p)),
-    }
-}
-
-fn small(text: String, color: Rgba) -> gpui::Div {
-    div().truncate().text_size(px(m::FONT_SMALL)).text_color(color).child(text)
-}
-
-fn buttons(task: &Task, p: &Palette) -> Vec<AnyElement> {
-    let id = task.id;
-    if task.is_finished() {
-        let remove = button(("op-remove", id), t("Remove"), p)
-            .passive()
+        let undo = ctx.undo.as_ref().filter(|(of, _)| *of == id && task.error_count() == 0 && !task.is_cancelled());
+        if let Some((_, undo)) = undo {
+            let undo = undo.clone();
+            let button = look::button(("op-undo", id), t("Undo"), false, p)
+                .tooltip(Tooltip::text(t("Undo this operation")))
+                .on_click(move |_, window, cx| undo(window, cx));
+            out.push(button.into_any_element());
+        }
+        let remove = look::icon_button(("op-remove", id), Icon::Close, p)
             .tooltip(Tooltip::text(t("Remove from the list")))
-            .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.remove(id)));
-        return vec![remove.into_any_element()];
+            .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.hide(id)));
+        out.push(remove.into_any_element());
+        return out;
     }
-    let paused = task.is_paused();
-    let pause = button(("op-pause", id), if paused { t("Resume") } else { t("Pause") }, p).passive();
-    let pause = if task.conflict.is_some() {
-        pause.opacity(0.5).into_any_element()
-    } else {
-        pause.on_click(move |_, _, cx| with_task(id, cx, Task::toggle_pause)).into_any_element()
-    };
-    let cancel = button(("op-cancel", id), t("Cancel"), p)
-        .passive()
+    if task.conflict.is_none() {
+        let pause = if task.is_paused() {
+            look::button(("op-resume", id), t("Resume"), false, p)
+                .on_click(move |_, _, cx| with_task(id, cx, Task::toggle_pause))
+                .into_any_element()
+        } else {
+            look::icon_button(("op-pause", id), Icon::Pause, p)
+                .tooltip(Tooltip::text(t("Pause")))
+                .on_click(move |_, _, cx| with_task(id, cx, Task::toggle_pause))
+                .into_any_element()
+        };
+        out.push(pause);
+    }
+    let cancel = look::button(("op-cancel", id), t("Cancel"), false, p)
         .tooltip(Tooltip::text(t("Stop this operation; what is done stays done")))
         .on_click(move |_, _, cx| with_task(id, cx, Task::cancel));
-    vec![pause, cancel.into_any_element()]
+    let hide = look::icon_button(("op-hide", id), Icon::Close, p)
+        .tooltip(Tooltip::text(t("Hide; the operation goes on")))
+        .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.hide(id)));
+    out.push(cancel.into_any_element());
+    out.push(hide.into_any_element());
+    out
 }
 
-/// "Copying · 1.2 GB of 3.4 GB · 120 of 300 items · 45 MB/s · 1 min left", or the final state.
-fn state_line(task: &Task, p: &Palette) -> impl IntoElement {
-    let s = &task.snapshot;
-    let (state, color) = if task.is_finished() {
-        final_state(task, p)
-    } else if task.conflict.is_some() {
-        (t("Waiting for your decision"), warn(p))
-    } else if task.is_paused() {
-        (t("Paused"), warn(p))
-    } else if s.indeterminate() {
-        (t("Counting items …"), p.text_secondary)
-    } else {
-        ("", p.text)
-    };
-    let mut text = String::new();
-    let mut a = String::new();
-    if s.total_bytes > 0 {
-        let mut total = String::new();
-        format::size_human(s.done_bytes.min(s.total_bytes), &mut a);
-        format::size_human(s.total_bytes, &mut total);
-        text.push_str(&tf!("{} of {}", a, total));
-    }
-    if s.total_items > 0 {
-        if !text.is_empty() {
-            text.push_str("  ·  ");
+/// The secondary line: progress in numbers, the waiting decision, or how it ended.
+fn sub_line(task: &Task, p: &Palette) -> gpui::Div {
+    let (id, s) = (task.id, &task.snapshot);
+    let line = look::sub(p);
+    if let Some(outcome) = &task.outcome {
+        if outcome.cancelled {
+            let counts = counts(task, false);
+            let text =
+                if counts.is_empty() { t("Cancelled").to_owned() } else { format!("{} · {counts}", t("Cancelled")) };
+            return line.child(text);
         }
-        let (mut done, mut total) = (String::new(), String::new());
-        format::thousands(s.done_items.min(s.total_items), &mut done);
-        format::thousands(s.total_items, &mut total);
-        text.push_str(&tf!("{} of {} items", done, total));
+        let errors = outcome.errors.len();
+        if errors == 0 {
+            let took = duration(task.elapsed().as_secs_f64().max(1.0));
+            let text =
+                if s.done_bytes > 0 { tf!("{} in {}", size(s.done_bytes), took) } else { tf!("Done in {}", took) };
+            return line.child(text);
+        }
+        let failed = if errors == 1 { t("1 item failed").to_owned() } else { tf!("{} items failed", errors) };
+        let list = if task.errors_open { t("Hide list") } else { t("Show list") };
+        let toggle = look::link(("op-errors", id), list, p)
+            .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
+        // The text is put together on the click, not copied into the link on every frame.
+        let copy = look::link(("op-copy", id), t("Copy"), p)
+            .tooltip(Tooltip::text(t("Copy the errors to the clipboard")))
+            .on_click(move |_, _, cx| {
+                let text = Operations::get(cx)
+                    .tasks
+                    .iter()
+                    .find(|t| t.id == id)
+                    .map(|task| format!("{}\n{}", task.title(), task.errors_text));
+                if let Some(text) = text {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
+            });
+        return line.child(failed).child("·").child(toggle).child("·").child(copy);
     }
+    if task.conflict.is_some() {
+        return line.child(look::dot(look::warn(p))).child(t("Waiting for your decision"));
+    }
+    if s.indeterminate() {
+        return line.child(t("Counting items …"));
+    }
+    if task.is_paused() {
+        return line.child(format!("{} · {}", t("Paused"), counts(task, true)));
+    }
+    let mut text = counts(task, task.rate().is_none());
     if let Some(rate) = task.rate() {
-        format::size_human(rate as u64, &mut a);
-        let _ = write!(text, "  ·  {a}/s");
-        let left = s.total_bytes.saturating_sub(s.done_bytes) as f64 / rate;
-        if left >= 1.0 && !s.counting {
-            text.push_str(&tf!("  ·  {} left", duration(left)));
+        text.push_str(&format!(" · {}/s", size(rate as u64)));
+        if let Some(left) = time_left(task) {
+            text.push_str(" · ");
+            text.push_str(&tf!("about {} left", duration(left)));
         }
     }
-    div()
-        .flex()
-        .items_center()
-        .gap(px(8.0))
-        .when(!state.is_empty(), |d| d.child(div().font_weight(FontWeight::SEMIBOLD).text_color(color).child(state)))
-        .child(div().flex_1().min_w_0().truncate().text_color(p.text_secondary).child(text))
+    line.child(text)
 }
 
-fn duration(secs: f64) -> String {
+/// "11,186 of 40,000", with `bytes` also " · 1.1 GB of 2.4 GB".
+fn counts(task: &Task, bytes: bool) -> String {
+    let s = &task.snapshot;
+    let mut parts: Vec<String> = Vec::with_capacity(2);
+    if s.total_items > 0 {
+        parts.push(tf!("{} of {}", number(s.done_items.min(s.total_items)), number(s.total_items)));
+    }
+    if bytes && s.total_bytes > 0 {
+        parts.push(tf!("{} of {}", size(s.done_bytes.min(s.total_bytes)), size(s.total_bytes)));
+    }
+    parts.join(" · ")
+}
+
+/// Seconds left at the current rate, once it is known and the totals are counted.
+pub fn time_left(task: &Task) -> Option<f64> {
+    let s = &task.snapshot;
+    let rate = task.rate()?;
+    let left = s.total_bytes.saturating_sub(s.done_bytes) as f64 / rate;
+    (left >= 1.0 && !s.counting).then_some(left)
+}
+
+/// The summary card's line: `41 % · 1 waits for a decision · about 1 min left`.
+pub fn summary_line(ops: &Operations) -> String {
+    let mut parts = vec![format!("{} %", (ops.fraction() * 100.0).floor() as u32)];
+    match ops.tasks.iter().filter(|t| t.conflict.is_some()).count() {
+        0 => {}
+        1 => parts.push(t("1 waits for a decision").to_owned()),
+        n => parts.push(tf!("{} wait for a decision", n)),
+    }
+    // Operations run side by side: the slowest decides.
+    if let Some(left) = ops.active().filter_map(time_left).reduce(f64::max) {
+        parts.push(tf!("about {} left", duration(left)));
+    }
+    if ops.active_count() == 0 {
+        parts.clear();
+        parts.push(ops.summary());
+    }
+    parts.join(" · ")
+}
+
+/// The failed items, "name · reason" per line (selectable; Copy takes them all with full paths).
+fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
+    let id = task.id;
+    div()
+        .id(("op-error-list", id))
+        .max_h(px(m::OPS_ERRORS_HEIGHT))
+        .overflow_y_scroll()
+        .px(px(10.0))
+        .py(px(8.0))
+        .rounded(px(6.0))
+        .bg(p.content)
+        .text_size(px(m::FONT_SMALL))
+        .child(selectable::label(selection, format!("op-errors-{id}"), task.errors_shown.clone(), p, cx))
+        .when(task.error_count() > MAX_ERROR_LINES, |d| {
+            let more = tf!("… {} more (Copy shows all)", task.error_count() - MAX_ERROR_LINES);
+            d.child(div().text_color(p.text_secondary).child(more))
+        })
+}
+
+fn size(bytes: u64) -> String {
+    let mut out = String::new();
+    format::size_human(bytes, &mut out);
+    out
+}
+
+fn number(n: u64) -> String {
+    let mut out = String::new();
+    format::thousands(n, &mut out);
+    out
+}
+
+/// "20 s", "3 min", "1 h 5 min".
+pub fn duration(secs: f64) -> String {
     let secs = secs.round() as u64;
     match secs {
         0..60 => format!("{secs} s"),
         60..3600 => format!("{} min", secs.div_ceil(60)),
         _ => format!("{} h {} min", secs / 3600, (secs % 3600) / 60),
     }
-}
-
-fn errors(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
-    let id = task.id;
-    let label = match (task.errors_open, task.error_count()) {
-        (true, _) => t("Hide errors").to_owned(),
-        (false, 1) => t("Show 1 error").to_owned(),
-        (false, n) => tf!("Show {} errors", n),
-    };
-    let toggle = flat_button(("op-errors", id), p)
-        .text_color(error(p))
-        .child(label)
-        .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
-    // The text is put together on the click, not copied into the button on every frame.
-    let copy = button(("op-copy", id), t("Copy"), p)
-        .passive()
-        .tooltip(Tooltip::text(t("Copy the errors to the clipboard")))
-        .on_click(move |_, _, cx| {
-            let text = cx
-                .global::<Operations>()
-                .tasks
-                .iter()
-                .find(|t| t.id == id)
-                .map(|task| format!("{}\n{}", task.title(), task.errors_text));
-            if let Some(text) = text {
-                cx.write_to_clipboard(ClipboardItem::new_string(text));
-            }
-        });
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(4.0))
-        .pt(px(4.0))
-        .child(div().flex().items_center().gap(px(8.0)).child(toggle).child(copy))
-        .when(task.errors_open, |d| {
-            d.child(
-                div()
-                    .id(("op-error-list", id))
-                    .max_h(px(m::OPS_ERRORS_HEIGHT))
-                    .overflow_y_scroll()
-                    .p(px(8.0))
-                    .rounded(px(m::RADIUS_CONTROL as f32))
-                    .bg(p.layer)
-                    .text_size(px(m::FONT_MONO))
-                    .text_color(p.text_secondary)
-                    .child(selectable::label(selection, format!("op-errors-{id}"), shown_errors(task), p, cx))
-                    .when(task.error_count() > MAX_ERROR_LINES, |d| {
-                        d.child(div().child(tf!("… {} more (Copy shows all)", task.error_count() - MAX_ERROR_LINES)))
-                    }),
-            )
-        })
-}
-
-/// The first [`MAX_ERROR_LINES`] lines of the errors (one selectable text).
-fn shown_errors(task: &Task) -> String {
-    if task.error_count() <= MAX_ERROR_LINES {
-        return task.errors_text.trim_end().to_owned();
-    }
-    let mut out = String::new();
-    for line in task.errors_text.lines().take(MAX_ERROR_LINES) {
-        out.push_str(line);
-        out.push('\n');
-    }
-    out.truncate(out.trim_end().len());
-    out
 }

@@ -83,23 +83,6 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal
         .child(label.into())
 }
 
-/// A flat button for bars (command bar, navigation bar): no frame until hovered.
-pub fn flat_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div> {
-    div()
-        .id(id)
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .gap(px(6.0))
-        .h(px(m::CONTROL_HEIGHT))
-        .min_w(px(m::CONTROL_HEIGHT))
-        .px(px(8.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .hover(|s| s.bg(mix(p.layer, p.text, 0.07)))
-        .active(|s| s.bg(mix(p.layer, p.text, 0.04)))
-}
-
 /// A check box with its label; the caller adds `on_click`. A Tab stop that Space toggles.
 pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
     let on_accent = if p.dark { gpui::black() } else { gpui::white() };

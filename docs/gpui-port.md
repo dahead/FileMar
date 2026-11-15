@@ -42,7 +42,7 @@ lists what the app must do.
   threads never touch GPUI state directly – send a message and wake a foreground task (`cx.spawn`).
 - **Widgets (`crate::widgets`):** `TextInput` (entity: `cx.new(|cx| TextInput::new(window, cx))`, emits
   `InputEvent::{Changed, Submit, Cancel, Blur, Key}`; `text_field(&input, p, window, cx)` draws its frame),
-  `button`, `primary_button`, `flat_button`, `checkbox`, `Tooltip::text("New tab  Ctrl+T")` for `.tooltip(..)`,
+  `button`, `primary_button`, `checkbox`, `Tooltip::text("New tab  Ctrl+T")` for `.tooltip(..)`,
   `menu::{PopupMenu, MenuEntry, overlay}` for every popup menu. Add new shared controls here instead of styling
   them inline in several places.
 - **Keyboard focus:** buttons, check boxes, radio buttons, chips, links, swatches and drop-downs are

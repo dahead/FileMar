@@ -140,6 +140,13 @@ pub fn start_copy_as(pairs: Vec<(PathBuf, PathBuf)>, ctx: OpContext) -> std::io:
     Job::spawn("CopyAs", move |control, progress| JobResult::created(copy_as(&pairs, &ctx, control, progress)))
 }
 
+/// The first of `sources` that `target` is or lies in, by the paths' text (no disk access, so the UI can refuse the
+/// operation before it starts): a folder cannot be copied or moved into itself. Links into a source are only found
+/// by the running operation.
+pub fn into_itself<'a>(sources: &'a [PathBuf], target: &Path, case: PathCase) -> Option<&'a Path> {
+    sources.iter().map(PathBuf::as_path).find(|source| case.is_under(target, source))
+}
+
 /// Runs `request` on the calling thread.
 pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
     progress.set_phase(Phase::Scanning);

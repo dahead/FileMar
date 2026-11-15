@@ -1,6 +1,6 @@
 //! The navigation bar of the window (state and logic in `crate::nav`): back, forward and up (right click: history
-//! menu), the address bar with breadcrumbs or the typed address, refresh, and the slot for the search box at its
-//! right end.
+//! menu), the address bar with breadcrumbs or the typed address and, inside it at its right end, recent folders and
+//! refresh (like Explorer and the browsers), and the slot for the search box at the bar's right end.
 
 use super::Root;
 use crate::commands::Cmd;
@@ -19,6 +19,8 @@ use gpui::{
 
 /// Width of the recent folders drop-down at the right end of the address bar.
 const RECENT_WIDTH: f32 = 26.0;
+/// Width of the refresh button at the very right of the address bar.
+const REFRESH_WIDTH: f32 = 28.0;
 /// The folder icon at the start of the address bar (with its left padding).
 const ADDRESS_ICON: f32 = 22.0;
 
@@ -64,7 +66,7 @@ impl Root {
         };
         let can_up = filemar_core::virtual_folder::parent(&folder, true).is_some();
         let buttons = 8.0 + 3.0 * (m::NAV_BUTTON + 2.0) + 6.0;
-        let right = 6.0 + m::NAV_BUTTON + 8.0 + search.as_ref().map_or(0.0, |_| find_width + 10.0);
+        let right = 6.0 + 8.0 + search.as_ref().map_or(0.0, |_| find_width + 10.0);
         let address_width = (width - buttons - right).max(0.0);
         let address = self.address_bar(second, &folder, address_width, p, window, cx);
         let nav_button =
@@ -86,8 +88,6 @@ impl Root {
                         }),
                     )
             };
-        // The second list is shown: F5 is "Copy to second list" then, so "Refresh" shows no key.
-        let dual = self.second.is_some();
         div()
             .id(if second { "nav_second" } else { "nav_main" })
             .flex()
@@ -117,14 +117,6 @@ impl Root {
                 cx,
             ))
             .child(div().flex_1().min_w_0().mx(px(6.0)).child(address))
-            .child(nav_button(
-                "nav_refresh",
-                Glyph::Refresh,
-                true,
-                crate::nav::tooltip_in(t("Refresh"), Cmd::Refresh, dual),
-                NavAction::Refresh,
-                cx,
-            ))
             .children(search.map(|s| div().flex_none().w(px(find_width)).ml(px(8.0)).child(s)))
             .into_any_element()
     }
@@ -156,7 +148,7 @@ impl Root {
         self.nav_of(second)
             .crumbs
             .rebuild(folder, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
-        let area = width - 4.0 - ADDRESS_ICON - if second { 0.0 } else { RECENT_WIDTH + 4.0 };
+        let area = width - 4.0 - ADDRESS_ICON - REFRESH_WIDTH - if second { 0.0 } else { RECENT_WIDTH + 4.0 };
         // The folder's icon in its folder color (inherited from a colored parent), like FileMan's address bar.
         let color = {
             let colors = &Shared::get(cx).settings.folder_colors;
@@ -185,6 +177,24 @@ impl Root {
                 root.open_recent_menu(at, window, cx);
             }))
             .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
+        // The second list is shown: F5 is "Copy to second list" then, so "Refresh" shows no key.
+        let dual = self.second.is_some();
+        let refresh = div()
+            .id(if second { "nav_refresh_second" } else { "nav_refresh" })
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .w(px(REFRESH_WIDTH))
+            .h_full()
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .cursor(CursorStyle::Arrow)
+            .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
+            .active(|s| s.bg(mix(p.content, p.text, 0.05)))
+            .tooltip(Tooltip::text(crate::nav::tooltip_in(t("Refresh"), Cmd::Refresh, dual)))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |root, _, window, cx| root.side_nav(second, NavAction::Refresh, window, cx)))
+            .child(glyphs::glyph(Glyph::Refresh, 14.0, p.text));
         frame
             .cursor(CursorStyle::IBeam)
             .on_click(cx.listener(move |root, _, window, cx| root.begin_address_edit_on(second, window, cx)))
@@ -201,6 +211,7 @@ impl Root {
                     .children(self.crumbs(second, area, p, cx)),
             )
             .when(!second, |d| d.child(recent))
+            .child(refresh)
             .into_any_element()
     }
 

@@ -58,8 +58,8 @@ pub fn files(
         |s, v| s.show_thumbnails = v,
     );
     r.toggle(
-        t("Close the file operations panel when everything is done"),
-        t("A short moment after the last operation ends; it stays open after errors or while the pointer is on it."),
+        t("Hide the card of a finished file operation by itself"),
+        t("5 seconds after it ends; cards with failed items stay, and none goes while the pointer is on it."),
         s.ops_panel_auto_close,
         |s, v| s.ops_panel_auto_close = v,
     );

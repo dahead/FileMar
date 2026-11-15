@@ -221,7 +221,7 @@ pub struct Settings {
     pub new_tab_position: NewTabPosition,
     /// Tab titles show the folder's full path instead of its name (shortened in the middle when it does not fit).
     pub tab_title_full_path: bool,
-    /// The file operations panel closes by itself shortly after all operations are done (not after errors).
+    /// A finished file operation's card goes away by itself 5 s after it ended (not after errors).
     pub ops_panel_auto_close: bool,
 
     // Terminal

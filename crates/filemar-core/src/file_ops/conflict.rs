@@ -55,7 +55,7 @@ impl ConflictHandler for FixedDecision {
 /// How an operation answers its conflicts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ConflictPolicy {
-    /// The user decides each conflict (the operations panel asks).
+    /// The user decides each conflict (the operation's card asks).
     #[default]
     Ask,
     /// Every conflict gets this answer without asking.

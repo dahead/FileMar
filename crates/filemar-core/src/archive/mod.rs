@@ -1,5 +1,5 @@
 //! Archives (ZIP, tar, tar.gz/xz/zst) as read-only folders, extracting them (also 7z) and compressing into any of them
-//! but 7z, also as jobs of the operations panel.
+//! but 7z, also as file operations of the app.
 //!
 //! A path inside an archive looks like `C:\x\a.zip\sub\dir`: the first component with an archive ending
 //! ([`ArchiveFormat::browsable`]) that is an existing file is the archive, the rest is the folder inside it.
